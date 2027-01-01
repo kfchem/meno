@@ -63,10 +63,16 @@ vi.mock("../pyEnv", () => ({
 }));
 
 import type { PythonPlugin } from "../calc/catalog";
+import { ChemNotAsked } from "../roles/client";
 import { IDLE_MS } from "./idle";
 import { onWorkerStopped, stopWorker, workerOf, workerRunning } from "./process";
+import { appsJobs } from "../../test/appsJobs";
+import { appsPlugins } from "../../test/appsPlugins";
 
-const plugin = { id: "manyread", name: "manyread", profile: "plugin-manyread", worker: "plugins/manyread/0.2.1/worker.py" } as unknown as PythonPlugin;
+appsJobs();
+appsPlugins();
+
+const plugin = { id: "manyread", name: "manyread", profile: "plugin-manyread", worker: "plugins/manyread/0.2.1/worker.py", roles: [], reads: [], writes: [] } as unknown as PythonPlugin;
 
 describe("a model plugin's worker asked to converse", () => {
   beforeEach(() => {
@@ -97,9 +103,11 @@ describe("a model plugin's worker asked to converse", () => {
     backend.keyless = true;
     const w = workerOf(plugin);
     await vi.advanceTimersByTimeAsync(20);
-    const answer = (await w).chem.request("converse", asked).catch((e: Error) => e.message);
+    const answer = (await w).chem.request("converse", asked).catch((e: Error) => e);
     await vi.advanceTimersByTimeAsync(0);
-    expect(await answer).toBe("No key is kept for cclib: add it in Settings, Conversations");
+    expect(await answer).toMatchObject({ message: "No key is kept for cclib: add it in Settings, Conversations" });
+    // (and as one its worker was never handed: what it held went nowhere)
+    expect(await answer).toBeInstanceOf(ChemNotAsked);
   });
 });
 
@@ -187,5 +195,35 @@ describe("a plugin's worker gone unused", () => {
     backend.jobs = [{ id: "j1", plugin: "manyread", state: "done" }];
     await vi.advanceTimersByTimeAsync(IDLE_MS);
     expect(backend.killed).toEqual(["w1"]);
+  });
+});
+
+describe("a plugin that brings a bridge", () => {
+  // (the outside entrance's: a program outside Meno starts its bridge, and Meno's backend listens itself - docs/PLUGINS.md, *Roles*)
+  const door = { id: "door", name: "Door", profile: "plugin-door", worker: "plugins/door/0.1.0/worker.py", roles: ["outside-entrance"], reads: [], writes: [] } as unknown as PythonPlugin;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    Object.assign(backend, { spawned: [], killed: [], sent: [], jobs: [], answering: true });
+  });
+  afterEach(async () => {
+    await stopWorker(door.id);
+    await stopWorker(plugin.id);
+    vi.useRealTimers();
+  });
+
+  it("has no worker started, whoever asks and however often - and every other plugin's starts as ever", async () => {
+    for (let i = 0; i < 2; i++) {
+      const asked = workerOf(door).then(
+        () => "started",
+        (e: Error) => e.message,
+      );
+      await vi.advanceTimersByTimeAsync(20);
+      expect(await asked).toBe("Door starts nothing in Meno: a program outside Meno starts what it brings.");
+    }
+    expect(backend.spawned).toEqual([]);
+    expect(workerRunning(door.id)).toBe(false);
+    const other = workerOf(plugin);
+    await vi.advanceTimersByTimeAsync(20);
+    expect((await other).id).toBe("w1");
   });
 });

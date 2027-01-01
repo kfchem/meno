@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { readMolfile } from "../../../../lib/chem/ctfile";
-import type { ChemClient } from "../../../../lib/roles/client";
+import { v3000 } from "../../../../lib/chem/testdata/v3000";
+import { ChemRefusal, type ChemClient } from "../../../../lib/roles/client";
 import type { Model } from "../store/types";
-import { blocksOf, conformersGrowing, conformersOf } from "./make3d";
+import { conformersGrowing, conformersOf } from "./make3d";
+import { blocksOf, type Block } from "./blocks3d";
+import { drawnGroupsOf } from "../../../../lib/chem/stereoOpen";
 import { hasConfiguration, madeAs, mirroredConfiguration, mirroredPart, reflectedConformers } from "./pageMirror";
 
 /** Butan-2-ol drawn: C1-C2(-O5)-C3-C4, its O on a wedge out of C2, up or down - the same places, mirror images. */
@@ -85,10 +88,8 @@ function plugin(wrongWhenMirrored = false) {
   return { chem, asked };
 }
 
-/** The plugin that finds stereoisomers: the drawing's one centre given, nothing left open. */
-const stereo = {
-  request: async (op: string) => (op === "stereo_elements" ? { read: true, elements: [{ kind: "centre", at: 1, state: "specified" }] } : Promise.reject(new Error(`no ${op} here`))),
-} as unknown as ChemClient;
+/** Meno counts the stereoisomers: the drawing's one centre given, nothing left open. */
+const stereo = null;
 
 describe("the page's mirror images", () => {
   it("makes one of two enantiomers itself and the other as its mirror image, by which identity comes first", async () => {
@@ -288,17 +289,13 @@ describe("the page's mirror images", () => {
   }
 
   /**
-   * The plugin that makes stereoisomers: given one whole (Meno's count, chem/menoIsomers), it makes it where it is one of `isomers`,
-   * and says it cannot be made in 3D where it is not. `_at`: the centres Meno leaves open, by its own reading.
+   * A plugin chosen to find stereoisomers: it finds `isomers`, so many as are asked for. `_at`: the centres Meno leaves open, by its own
+   * reading.
    */
   const opener = (_at: number[], isomers: { centres: ReturnType<typeof centre>[]; doubles: [] }[]) =>
     ({
-      request: async (op: string, args: { configured: { centres: ReturnType<typeof centre>[] } }) => {
-        if (op !== "stereoisomers") return Promise.reject(new Error(`no ${op} here`));
-        const key = (cs: readonly ReturnType<typeof centre>[]) => JSON.stringify([...cs].sort((p, q) => p.atom - q.atom));
-        const one = isomers.find((i) => key(i.centres) === key(args.configured.centres));
-        return one ? { isomers: [{ configured: one, smiles: key(one.centres) }], free: false } : { isomers: [], free: true };
-      },
+      request: async (op: string, args: { most: number }) =>
+        op === "stereoisomers" ? { isomers: isomers.slice(0, args.most).map((configured) => ({ configured, smiles: JSON.stringify(configured) })), free: !isomers.length } : Promise.reject(new Error(`no ${op} here`)),
     }) as unknown as ChemClient;
 
   it("gives each stereoisomer its own, where one is made itself and the other as its mirror image", async () => {
@@ -313,7 +310,7 @@ describe("the page's mirror images", () => {
       const { chem, asked } = shaper();
       const [block] = blocksOf(open, [1]);
       const made = await conformersOf(chem, opener([1], isomers), block, "all");
-      // (one asked for itself, one as its mirror image: each its own, in Meno's order whichever way they were listed)
+      // (one asked for itself, one as its mirror image: each its own, in the order the plugin gives them)
       expect(asked).toEqual([1, 1]);
       expect(made).toHaveLength(2);
       made.forEach((c, k) => expect(isomers.some((i) => hasConfiguration(c, block.part, i)), `${order} ${k}`).toBe(true));
@@ -412,6 +409,125 @@ describe("the page's mirror images", () => {
     } finally {
       now.mockRestore();
     }
+  });
+
+  describe("a stereoisomer the plugin refuses", () => {
+    // (butane-2,3-diol, its stereo open or drawn: two enantiomers and a meso form - told apart in the mirror by whether their senses agree)
+    const drawn = (stereo?: "up"): Model => ({
+      atoms: [...butanol("up").atoms, { id: 6, x: 2.6, y: -1.5, r: 0.9, el: "O" }],
+      bonds: [...butanol("up").bonds.map((b) => (b.id === 14 ? { ...b, stereo } : b)), { id: 15, a: 3, b: 6, order: 1, stereo }],
+    });
+    const diol = (stereo?: "up") => blocksOf(drawn(stereo), [1])[0];
+    const isomers = (
+      [
+        [1, -1],
+        [-1, 1],
+        [1, 1],
+      ] as const
+    ).map(([p, q]) => ({ centres: [centre(1, [0, 2, 4], p), centre(2, [1, 3, 5], q)], doubles: [] as [] }));
+    type Centres = { centres: { sense: number }[] };
+    const agree = (iso: Centres) => iso.centres[0].sense === iso.centres[1].sense;
+    const WORDS = "all 50 structures made of it came out as another stereoisomer";
+    /** `shaper`'s plugin, refusing what `refused` says it cannot make - a whole request, where one of several is such. */
+    const refusing = (refused: (iso: Centres) => boolean) => {
+      const base = shaper();
+      let [asked, refusals] = [0, 0];
+      const chem = {
+        request: async (op: string, args: { isomers: Centres[] }) => {
+          asked++;
+          if (args.isomers.some(refused)) {
+            refusals++;
+            throw new ChemRefusal(WORDS);
+          }
+          const got = (await base.chem.request(op as never, args as never)) as unknown as { isomers: object[] };
+          return { isomers: got.isomers.map((c) => ({ ...c, energies: [-1] })) };
+        },
+      } as unknown as ChemClient;
+      return { chem, asked: () => asked, refusals: () => refusals };
+    };
+    const rounds = { window: 3, first: 10, most: 5000 };
+    type Made = { how?: { label: string; text: string }[]; frames: number[][] };
+    /** The page's three ways to ask: whole, in rounds, and growing - the stereoisomers Meno's count, or a plugin's given. */
+    const ways: [string, (chem: ChemClient, block: Block, which: "one" | "all", stereo?: ChemClient | null) => Promise<Made[]>][] = [
+      ["whole", (chem, block, which, stereo = null) => conformersOf(chem, stereo, block, which, {}, 10)],
+      ["in rounds", (chem, block, which, stereo = null) => conformersOf(chem, stereo, block, which, {}, 10, rounds)],
+      ["growing", async (chem, block, which, stereo = null) => (await conformersGrowing(chem, stereo, block, which, {}, { calculations: {} }, rounds, () => false)).first],
+      ["growing, after a first look", async (chem, block, which, stereo = null) => (await conformersGrowing(chem, stereo, block, which, {}, { calculations: {} }, rounds, () => false, undefined, 2)).first],
+    ];
+    const text = (c: Made) => (c.how ?? []).map((r) => r.text).join("; ");
+
+    it.each(ways)("is left out, and said, where the drawing leaves others to make: %s", async (_way, make) => {
+      const { part } = diol();
+      for (const [refused, left] of [
+        [agree, isomers.slice(0, 2)],
+        [(iso: Centres) => !agree(iso), isomers.slice(2)],
+      ] as const) {
+        const said = `${3 - left.length} stereoisomer${left.length === 2 ? "" : "s"} cannot be made in 3D`;
+        const all = await make(refusing(refused).chem, diol(), "all");
+        expect(all).toHaveLength(left.length);
+        for (const iso of left) expect(all.filter((c) => hasConfiguration(c, part, iso))).toHaveLength(1);
+        for (const c of all) expect(text(c)).toContain(said);
+        // (asked for one: the first there is, whichever was refused before it)
+        const one = await make(refusing(refused).chem, diol(), "one");
+        expect(one).toHaveLength(1);
+        expect(left.some((iso) => hasConfiguration(one[0], part, iso))).toBe(true);
+      }
+      // (none refused: nothing said of it)
+      for (const c of await make(refusing(() => false).chem, diol(), "all")) expect(text(c)).not.toContain("cannot be made in 3D");
+    });
+
+    it.each(ways)("is followed by the next alone, where one is asked for and more are left: %s", async (_way, make) => {
+      let first: string | undefined;
+      const senses = (iso: Centres) => iso.centres.map((c) => c.sense).join();
+      const made = await make(refusing((iso) => senses(iso) === (first ??= senses(iso))).chem, diol(), "one");
+      expect(made).toHaveLength(1);
+      expect(isomers.filter((iso) => hasConfiguration(made[0], diol().part, iso)).map(senses)).not.toEqual([first]);
+      expect(text(made[0])).toContain("1 stereoisomer cannot be made in 3D");
+    });
+
+    it.each(ways.slice(1))("is asked for once, each search a stereoisomer's own: %s", async (_way, make) => {
+      const meso = refusing(agree);
+      await make(meso.chem, diol(), "all");
+      expect(meso.refusals()).toBe(1);
+    });
+
+    it.each(ways)("is refused in the plugin's words where none is left, or where it is the one drawn: %s", async (_way, make) => {
+      await expect(make(refusing(() => true).chem, diol(), "all")).rejects.toThrow(WORDS);
+      await expect(make(refusing(() => true).chem, diol(), "one")).rejects.toThrow(WORDS);
+      const one = refusing(() => true);
+      await expect(make(one.chem, diol("up"), "one")).rejects.toThrow(WORDS);
+      expect(one.asked()).toBe(1);
+    });
+
+    it.each(ways)("is refused in the plugin's words where it is a group's half, its other never made alone: %s", async (_way, make) => {
+      // (its two centres one OR group: the one drawn, or its mirror image)
+      const { atoms, bonds } = drawn("up");
+      const at = new Map(atoms.map((a, i) => [a.id, i]));
+      const molblock = v3000(
+        atoms.map((a) => ({ el: a.el, x: a.x, y: a.y })),
+        bonds.map((b) => ({ a: at.get(b.a)!, b: at.get(b.b)!, order: 1, ...(b.stereo === "up" ? { stereo: "up" as const } : {}) })),
+        [{ name: "STEREL1", atoms: [1, 2] }],
+      );
+      const read = [...drawnGroupsOf([molblock])!.read.values()];
+      const both = [1, -1].map((s) => ({ configured: { centres: read.map((c) => ({ ...c, sense: s * c.sense })), doubles: [] }, smiles: `${s}` }));
+      const stereo = { request: async () => ({ isomers: both, free: false }) } as unknown as ChemClient;
+      expect(await make(refusing(() => false).chem, { ...diol("up"), molblock }, "all", stereo)).toHaveLength(2);
+      const half = refusing(() => true);
+      await expect(make(half.chem, { ...diol("up"), molblock }, "all", stereo)).rejects.toThrow(WORDS);
+      expect(half.asked()).toBe(1);
+    });
+
+    it.each(ways)("is not what a plugin that stopped is: that ends it, none asked after it: %s", async (_way, make) => {
+      let asked = 0;
+      const chem = {
+        request: () => {
+          asked++;
+          return Promise.reject(new Error("RDKit stopped"));
+        },
+      } as unknown as ChemClient;
+      await expect(make(chem, diol(), "all")).rejects.toThrow("RDKit stopped");
+      expect(asked).toBe(1);
+    });
   });
 
   it("growing, gives each stereoisomer its own - one as its mirror image, reflected - as conformersOf gives them", async () => {

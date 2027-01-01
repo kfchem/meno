@@ -8,10 +8,9 @@
  * that is not as this says is refused, never guessed at. Meno names none
  * of its plugins: the catalogue does.
  */
-import { compareVersions, versionParts } from "./depends";
-import { CONTRACTS, EXTENSION, markOf, PROGRAM, QUOTED_TABLES_MOST, quotedTableOf, SYSTEMS, type Mark, type QuotedTableDecl, type System } from "./manifest";
-import { SYSTEM_NAMES } from "./here";
-import { isRole, type RoleId } from "./roles";
+import { versionParts } from "./depends";
+import { EXTENSION, markOf, PROGRAM, QUOTED_TABLES_MOST, quotedTableOf, SYSTEMS, type Mark, type QuotedTableDecl, type System } from "./manifest";
+import { isRole, isRoleOrWas, type RoleId } from "./roles";
 
 /** The form of catalogue Meno reads. */
 export const CATALOGUE_SCHEMA = 1;
@@ -79,7 +78,7 @@ export type Retired = { id: string; name: string; why: string };
  * the plugin's own program writes it - that program, so that the plugin is
  * named first for it.
  */
-export type FileKind = { id: string; name: string; extensions: string[]; marks: Mark[]; writtenBy?: string };
+export type FileKind = { id: string; name: string; extensions: string[]; marks: Mark[]; writtenBy?: string; gives?: "drawing"; bytes?: true };
 
 /**
  * A catalogue, as it was signed: when it was issued - UTC, to the second
@@ -134,7 +133,7 @@ function quotedTablesOf(v: unknown): QuotedTableDecl[] | null {
 }
 
 /** The kinds of file an entry reads that marks tell, read strictly; null, where one is not as Meno takes it. */
-function fileKindsOf(v: unknown): FileKind[] | null {
+function fileKindsOf(v: unknown, contract: number): FileKind[] | null {
   if (v == null) return [];
   if (!Array.isArray(v)) return null;
   const out: FileKind[] = [];
@@ -149,7 +148,7 @@ function fileKindsOf(v: unknown): FileKind[] | null {
     if (!Array.isArray(extensions) || !extensions.every((e) => typeof e === "string" && EXTENSION.test(e))) return null;
     if (!marks?.length || marks.some((m) => m == null)) return null;
     if (writtenBy !== undefined && !(typeof writtenBy === "string" && PROGRAM.test(writtenBy))) return null;
-    out.push({ id, name, extensions: [...new Set(extensions as string[])], marks: marks as Mark[], ...(writtenBy ? { writtenBy } : {}) });
+    out.push({ id, name, extensions: [...new Set(extensions as string[])], marks: marks as Mark[], ...(writtenBy ? { writtenBy } : {}), ...(contract >= 2 && k?.gives === "drawing" ? { gives: "drawing" as const, ...(k.bytes === true ? { bytes: true as const } : {}) } : {}) });
   }
   return out;
 }
@@ -186,12 +185,13 @@ function entryOf(raw: unknown): CatalogueEntry | string {
   const systems = Array.isArray(systemsRaw) && systemsRaw.every((s) => SYSTEMS.includes(s as System)) ? (systemsRaw as System[]) : null;
   if (!systems) unknown.push("a system");
   const list = (v: unknown, ok: (s: string) => boolean): string[] | null => (v == null ? [] : Array.isArray(v) && v.every((s) => typeof s === "string" && ok(s)) ? [...new Set(v as string[])] : null);
-  const roles = list(e.roles, isRole);
+  // (a role Meno does itself now, passed over: its plugin offered for the rest)
+  const roles = list(e.roles, isRoleOrWas)?.filter(isRole);
   const kinds = list(e.kinds, (k) => KIND.test(k));
   const reads = list(e.reads, (k) => KIND.test(k));
   if (!roles) unknown.push("a role");
   if (!kinds || !reads) unknown.push("a kind");
-  const fileKinds = fileKindsOf(e.fileKinds);
+  const fileKinds = fileKindsOf(e.fileKinds, contract);
   if (!fileKinds) unknown.push("a kind of file");
   const quotedTables = quotedTablesOf(e.quotedTables);
   if (!quotedTables) unknown.push("a table of atoms");
@@ -219,7 +219,7 @@ function entryOf(raw: unknown): CatalogueEntry | string {
     licence,
     contract,
     systems: systems ?? [],
-    roles: newer ? [] : (roles as RoleId[]),
+    roles: newer ? [] : roles!,
     kinds: newer ? [] : kinds!,
     reads: newer ? [] : reads!,
     fileKinds: newer ? [] : fileKinds!,
@@ -274,32 +274,4 @@ export function acceptCatalogue(raw: unknown): { catalogue: Catalogue } | { why:
   if (!retired) return { why: "Its plugins no longer offered are not as Meno takes them" };
   if (retired.some((r) => plugins.some((p) => p.id === r.id))) return { why: "It offers a plugin it says is no longer offered" };
   return { catalogue: { schema: CATALOGUE_SCHEMA, issued, plugins, ...(retired.length ? { retired } : {}) } };
-}
-
-/**
- * What Settings offers of a plugin on offer, beside the version of it
- * that is here, if any:
- * - `add`: none of it is here;
- * - `update`: an older version is here;
- * - `here`: this version, or a newer one, is;
- * - `not-here`: it is not made for this system, or for this Meno; `why` says which.
- */
-export type Offer = { entry: CatalogueEntry; offer: "add" | "update" | "here" } | { entry: CatalogueEntry; offer: "not-here"; why: string };
-
-/** What each plugin on offer is, beside what is here (`here`, each plugin's version by its id), on this system, for this Meno. */
-export function offersOf(catalogue: Catalogue, here: ReadonlyMap<string, string>, system: System | null, contracts: readonly number[] = CONTRACTS): Offer[] {
-  return catalogue.plugins.map((entry): Offer => {
-    const mine = here.get(entry.id);
-    // (one that says what this Meno does not know: a newer Meno's)
-    if (entry.newer) return { entry, offer: "not-here", why: mine ? "Its newer versions are for a newer Meno" : "It is for a newer Meno" };
-    if (!contracts.includes(entry.contract)) return { entry, offer: "not-here", why: mine ? "Its newer versions are for a newer Meno" : "It is for a newer Meno" };
-    if (system && entry.systems.length && !entry.systems.includes(system)) return { entry, offer: "not-here", why: `For ${entry.systems.map((s) => SYSTEM_NAMES[s]).join(" and ")} only` };
-    if (mine == null) return { entry, offer: "add" };
-    return { entry, offer: compareVersions(mine, entry.version) < 0 ? "update" : "here" };
-  });
-}
-
-/** The plugins on offer that fill a role, for this system and this Meno, not here yet: what Meno offers where a role is asked of and no plugin here fills it. */
-export function offeredFor(role: RoleId, offers: readonly Offer[]): CatalogueEntry[] {
-  return offers.filter((o) => o.offer === "add" && o.entry.roles.includes(role)).map((o) => o.entry);
 }

@@ -62,6 +62,21 @@ describe("a caption", () => {
     const [first, second] = [texts(svg).find((t) => t.text === "1a")!, texts(svg).find((t) => t.text === "85 %")!];
     expect(second.y).toBeGreaterThan(first.y);
   });
+  it("may be numbers, 0 among them: an energy above the lowest, say", async () => {
+    const { svg } = await draw({ items: [{ file: "a.mol", id: 7, value: 0 }, { file: "b.mol", id: 8, value: 1.5 }] });
+    expect(texts(svg).map((t) => t.text).sort()).toEqual(["0", "1.5", "7", "8"]);
+  });
+  it("of several values has a line for each, one under another in the list's order, evenly apart; the next row clear of them all", async () => {
+    const value = ["A 1.2", 0, "C 3.4"];
+    const { svg } = await draw({ columns: 1, items: [{ file: "a.mol", id: "1a", value }, { file: "a.mol", id: "1b" }] });
+    const at = ["1a", "A 1.2", "0", "C 3.4"].map((t) => texts(svg).find((x) => x.text === t)!.y);
+    const step = at[1] - at[0];
+    expect(step).toBeGreaterThan(1.25); // (more than the letters' size: no line on another)
+    for (let k = 2; k < 4; k++) expect(at[k] - at[k - 1]).toBeCloseTo(step, 3);
+    expect(box(segments(svg).slice(2)).y0).toBeGreaterThan(at[3]);
+    // (a list of one is that one value)
+    expect((await draw({ items: [{ file: "a.mol", id: "1a", value: ["85 %"] }] })).svg).toBe((await draw({ items: [{ file: "a.mol", id: "1a", value: "85 %" }] })).svg);
+  });
 });
 
 describe("a grid", () => {
@@ -103,6 +118,19 @@ describe("one bond length", () => {
   });
 });
 
+describe("the same structure twice in a row", () => {
+  it("has its wedge the same way round both times, narrow at the centre the file names", async () => {
+    // (2-methylbutane-2,3-diol: its wedge from its CH, with three bonds drawn, to the carbon with four - the narrow end is not
+    //  the one with more bonds, which is all that is left to go by where the narrow end's number is not the structure's own)
+    const diol = mol("diol", [["C", 0, 0], ["C", 1.5, 0], ["O", -0.75, 1.3], ["C", -0.75, -1.3], ["O", 3, 0], ["C", 1.5, 1.5], ["C", 1.5, -1.5]], [[1, 2, 1, 1], [1, 3], [1, 4], [2, 5], [2, 6], [2, 7]]);
+    const { svg } = await drawFigures({ figures: [{ name: "f", items: [{ file: "d.mol", keepLayout: true }, { file: "d.mol", keepLayout: true }] }] }, () => diol).then((all) => all[0]);
+    const wedges = [...svg.matchAll(/<path d="([^"]+)"/g)].map((m) => (m[1].match(/-?[\d.]+/g) ?? []).map(Number)).filter((n) => n.length >= 6);
+    expect(wedges).toHaveLength(2);
+    const [one, two] = wedges.map((n) => n.map((v, i) => (v - n[i % 2]).toFixed(3)));
+    expect(two).toEqual(one);
+  });
+});
+
 describe("keepLayout", () => {
   const points = (segs: Seg[]) => segs.flatMap((s) => [[s.x1, s.y1], [s.x2, s.y2]]);
   it("draws the file's coordinates, scaled and shifted and nothing else", async () => {
@@ -131,6 +159,31 @@ describe("keepLayout", () => {
 });
 
 describe("an arrow between two items", () => {
+  it("is as long as the canvas draws it for its words, up to twelve ems, words too long for it then in lines, with a bond's length at either end", async () => {
+    const one = async (over: string) => {
+      const { svg, drawn } = await draw({ items: [{ file: "a.mol", arrowAfter: { over } }, { file: "b.mol" }] });
+      const [a] = drawn.arrows!;
+      const [left, right] = [a.x - a.length / 2, a.x + a.length / 2];
+      const atoms = drawn.atoms.map((p) => p.x);
+      expect(left - Math.max(...atoms.filter((x) => x < a.x))).toBeGreaterThanOrEqual(1.8 - 1e-6);
+      expect(Math.min(...atoms.filter((x) => x > a.x)) - right).toBeGreaterThanOrEqual(1.8 - 1e-6);
+      // (letters of 10 pt to a bond of 14.4: 1.25 to the world's 1.8)
+      const ys = texts(svg).map((t) => t.y);
+      return { ems: a.length / 1.25, high: Math.max(...ys) - Math.min(...ys) };
+    };
+    const short = await one("Pd/C");
+    const fits = await one("HNO3, H2SO4, 0 °C");
+    const long = await one("Pd(PPh3)4 (5 mol%), K2CO3, dioxane, H2O, 100 °C, 12 h");
+    // (three bonds with short words; as the words are; twelve ems at the most)
+    expect(short.ems).toBeCloseTo(3 * 1.44, 6);
+    expect(fits.ems).toBeGreaterThan(3 * 1.44 + 1);
+    expect(long.ems).toBeGreaterThan(fits.ems);
+    expect(long.ems).toBeLessThanOrEqual(12 + 1e-6);
+    // (one line, its numerals a little lower; and lines either side of the arrow)
+    expect(short.high).toBe(0);
+    expect(long.high).toBeGreaterThan(4 * fits.high);
+  });
+
   it("stands between them, with its words over it and under it", async () => {
     const { svg, drawn } = await draw({ items: [{ file: "a.mol", arrowAfter: { over: "Pd/C", under: "rt" } }, { file: "b.mol" }] });
     expect(drawn.arrows).toHaveLength(1);
@@ -173,6 +226,26 @@ describe("a highlight", () => {
       const { drawn } = await draw({ items: [{ file: "o.mol", keepLayout, highlight: { atoms: [3] } }] });
       expect(drawn.atoms.filter((a) => a.highlight).map((a) => a.el)).toEqual(["O"]);
     }
+  });
+  it("in several colours, each part of the list in its own; one with no colour in the usual one", async () => {
+    const { svg, drawn } = await draw({ items: [{ file: "o.mol", highlight: [{ atoms: [1], color: "#ff0000" }, { atoms: [3], bonds: [2], color: "#0066cc" }, { atoms: [2] }] }] });
+    expect(drawn.atoms.map((a) => [a.el, a.highlight])).toEqual([["C", "#ff0000"], ["C", "#ffd400"], ["O", "#0066cc"]]);
+    expect(drawn.bonds.map((b) => b.highlight)).toEqual([undefined, "#0066cc"]);
+    // (the atom's shape, and for the blue the bond's too)
+    expect(["#ff0000", "#0066cc", "#ffd400"].map((c) => filled(svg, c).length)).toEqual([1, 2, 1]);
+  });
+  it("a list of one is that one highlight, to the byte", async () => {
+    const highlight = { atoms: [2], bonds: [1], color: "#ff0000" };
+    expect((await draw({ items: [{ file: "a.mol", highlight: [highlight] }] })).svg).toBe((await draw({ items: [{ file: "a.mol", highlight }] })).svg);
+  });
+  it("of one atom or bond in two colours is refused; twice in one colour is one", async () => {
+    await expect(draw({ items: [{ file: "a.mol", highlight: [{ atoms: [1, 2], color: "#ff0000" }, { atoms: [2] }] }] })).rejects.toThrow('figure "f", item 1 (a.mol): "highlight" has atom 2 in two colours, #ff0000 and #ffd400.');
+    await expect(draw({ items: [{ file: "a.mol", highlight: [{ bonds: [1], color: "#ff0000" }, { bonds: [1], color: "#0066cc" }] }] })).rejects.toThrow('"highlight" has bond 1 in two colours');
+    const { drawn } = await draw({ items: [{ file: "a.mol", highlight: [{ atoms: [1, 2], color: "#ff00aa" }, { atoms: [2, 3], color: "#FF00AA" }] }] });
+    expect(drawn.atoms.every((a) => a.highlight?.toLowerCase() === "#ff00aa")).toBe(true);
+  });
+  it("a number the file does not have is refused in any part of the list", async () => {
+    await expect(draw({ items: [{ file: "a.mol", highlight: [{ atoms: [1] }, { atoms: [4] }] }] })).rejects.toThrow("atom 4 is not in the file, which has 3");
   });
 });
 
@@ -235,11 +308,11 @@ describe("a mistake", () => {
     const m = await fails({ items: [{ file: "a.mol", highlight: { bonds: [3] } }] });
     expect(m).toContain("item 1");
     expect(m).toMatch(/bond 3 is not in the file, which has 2/);
-    expect(await fails({ items: [{ file: "a.mol", highlight: { atoms: [0] } }] })).toMatch(/atom 0 is not in the file/);
+    expect(await fails({ items: [{ file: "a.mol", highlight: { atoms: [0] } }] })).toContain('number 1 of "atoms" of "highlight" takes a whole number from 1, not 0.');
   });
   it("an unknown style names the figure, or the manifest", async () => {
-    expect(await fails({ style: "nope" })).toContain('figure "table": unknown style "nope"');
-    expect(await fails({}, { style: "nope" })).toContain('The manifest: unknown style "nope"');
+    expect(await fails({ style: "nope" })).toMatch(/^figure "table": "style" takes "meno", .*, not "nope"\.$/);
+    expect(await fails({}, { style: "nope" })).toMatch(/^The manifest: "style" takes "meno", .*, not "nope"\.$/);
   });
   it("a file that is not a structure's names the item", async () => {
     files["empty.mol"] = "nothing here";
@@ -250,6 +323,10 @@ describe("a mistake", () => {
     expect(await fails({ columns: 2, items: [{ file: "a.mol", arrowAfter: { over: "x" } }, { file: "b.mol" }] })).toContain("item 1");
     expect(await fails({ items: [{ file: "a.mol" }, { file: "b.mol", arrowAfter: {} }] })).toContain("item 2");
     expect(await fails({ items: [{ file: "a.mol", record: 2 }] })).toContain("item 1");
+  });
+  it("two figures of one name are refused: the second would be written over the first", async () => {
+    const f = { name: "table", items: [{ file: "a.mol" }] };
+    await expect(drawFigures({ figures: [f, { ...f, name: "row" }, f] }, read)).rejects.toThrow('figure "table": the name is used twice.');
   });
 });
 

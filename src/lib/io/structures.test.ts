@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { registerKinds } from "../../lib/io/kinds";
 import { MANIFESTS } from "../../lib/plugins/known";
 import { checkedStructures, readStructures } from "./structures";
+import { stepsOf } from "../../testing/steps";
 import sampleSdf from "../../samples/cholesterol.sdf?raw";
 import sampleRxn from "../../samples/esterification.rxn?raw";
 import samplePdb from "../../samples/cholesterol.pdb?raw";
@@ -147,7 +148,7 @@ function het(
   x: number,
   y: number,
   z: number,
-  more: { altLoc?: string; resSeq?: number; name?: string; resName?: string; element?: string } = {},
+  more: { altLoc?: string; resSeq?: number; name?: string; resName?: string; element?: string; chainID?: string; iCode?: string } = {},
 ): string {
   const line = Array(80).fill(" ");
   const put = (from: number, s: string) => [...s].forEach((c, i) => (line[from - 1 + i] = c));
@@ -156,8 +157,9 @@ function het(
   put(14, more.name ?? el);
   put(17, more.altLoc ?? " ");
   put(18, more.resName ?? "LIG");
-  put(22, "A");
+  put(22, more.chainID ?? "A");
   put(23, String(more.resSeq ?? 1).padStart(4));
+  put(27, more.iCode ?? " ");
   put(31, x.toFixed(3).padStart(8));
   put(39, y.toFixed(3).padStart(8));
   put(47, z.toFixed(3).padStart(8));
@@ -165,6 +167,9 @@ function het(
   return line.join("");
 }
 const conect = (from: number, ...to: number[]) => "CONECT" + [from, ...to].map((n) => String(n).padStart(5)).join("");
+
+/** Water in 3D, as an SD file. */
+const readable = ["", "  Meno            3D", "", "  2  1  0  0  0  0  0  0  0  0999 V2000", "    0.0000    0.0000    0.1000 O   0  0  0  0  0  0  0  0  0  0  0  0", "    0.7600    0.5900    0.5000 H   0  0  0  0  0  0  0  0  0  0  0  0", "  1  2  1  0", "M  END", "$$$$", ""].join("\n");
 
 describe("an SD file of records in 3D, as Meno's own reader gives it", () => {
   // (two records, each three atoms spread in depth, titled on their first lines - one not)
@@ -209,6 +214,26 @@ describe("a PDB file, as Meno's own reader gives it", () => {
     ].join("\n");
     const m = readStructures("pdb", "x.pdb", text).molecules3d![0];
     expect(m.bonds.map((b) => [b.a1, b.a2])).toEqual([[0, 1], [0, 3], [1, 2]]);
+  });
+
+  it("bonds water by distance to nothing but a metal and its own hydrogens, and no two atoms of different alternate locations; a CONECT record's bond stays", () => {
+    // (columns 17 the alternate location, 18-20 the residue's name, 23-26 its number)
+    const as = (line: string, alt: string, name: string, seq: number) => `${line.slice(0, 16)}${alt}${name.padStart(3)} A${String(seq).padStart(4)}${line.slice(26)}`;
+    const bonds = (...lines: string[]) => readStructures("pdb", "x.pdb", lines.join("\n")).molecules3d![0].bonds.map((b) => [b.a1, b.a2]);
+    const [c, o] = [as(het(1, "C", 0, 0, 0), " ", "LIG", 1), as(het(2, "O", 1.4, 0, 0), " ", "HOH", 2)];
+    expect(bonds(c, o)).toEqual([]);
+    expect(bonds(c, o, conect(1, 2))).toEqual([[0, 1]]);
+    expect(bonds(as(het(1, "O", 0, 0, 0), " ", "HOH", 1), as(het(2, "H", 0.96, 0, 0), " ", "HOH", 1))).toEqual([[0, 1]]);
+    expect(bonds(as(het(1, "ZN", 0, 0, 0), " ", " ZN", 1), as(het(2, "O", 1.95, 0, 0), " ", "HOH", 2))).toEqual([[0, 1]]);
+    const two = (a: string, b: string) => bonds(as(het(1, "C", 0, 0, 0), a, "LIG", 1), as(het(2, "C", 1.5, 0, 0), b, "LIG", 2));
+    expect([two("A", "B"), two("A", "A"), two(" ", "B")]).toEqual([[], [[0, 1]], [[0, 1]]]);
+  });
+
+  it("bonds a calcium to the two O of a carboxylate that hold it, not to its carbon between them - but where CONECT gives that bond", () => {
+    const atoms = [het(1, "CA", 0, 0, 0, { element: "CA" }), het(2, "O", 2.226, 1.093, 0), het(3, "O", 2.226, -1.093, 0), het(4, "C", 2.832, 0, 0), het(5, "C", 4.352, 0, 0)];
+    const bonds = (...more: string[]) => readStructures("pdb", "x.pdb", [...atoms, ...more].join("\n")).molecules3d![0].bonds.map((b) => [b.a1, b.a2]);
+    expect(bonds()).toEqual([[0, 1], [0, 2], [1, 3], [2, 3], [3, 4]]);
+    expect(bonds(conect(1, 2, 3, 4), conect(4, 1, 2, 3, 5))).toEqual([[0, 1], [0, 2], [0, 3], [1, 3], [2, 3], [3, 4]]);
   });
 
   it("takes no CONECT record's bond to a serial number two atoms carry, as a file past the format's 99,999 atoms numbers them over again; their bonds are by distance", () => {
@@ -268,6 +293,23 @@ describe("a PDB file, as Meno's own reader gives it", () => {
     expect(readStructures("pdb", "x.pdb", het(1, "C", 0, 0, 0)).molecules3d![0].biopolymer).toBeUndefined();
   });
 
+  it("keeps the names and residues of a file with no chain, apart from what a chain is drawn by", () => {
+    const text = [het(1, "C", 0, 0, 0, { name: "C7", resSeq: 301 }), het(2, "O", 1.4, 0, 0, { name: "O7", resSeq: 301 })].join("\n");
+    const m = readStructures("pdb", "x.pdb", text).molecules3d![0];
+    expect(m.fileResidues).toMatchObject({ names: ["C7", "O7"], residueOf: [0, 0], residues: [{ name: "LIG", chain: "A", seq: 301, standard: false }] });
+    // (an SD file's molecule has none)
+    expect("fileResidues" in readStructures("sdf", "w.sdf", readable).molecules3d![0]).toBe(false);
+  });
+
+  it("ends a chain after the atom shown last before its TER record, atoms in another place before it or not", () => {
+    const ca = (serial: number, resSeq: number, alt: string, x: number) => `ATOM  ${String(serial).padStart(5)}  CA ${alt}GLY A${String(resSeq).padStart(4)}    ${x.toFixed(3).padStart(8)}   0.000   0.000  0.50 10.00           C`;
+    const text = [ca(1, 1, "A", 0), ca(2, 1, "B", 0.4), ca(3, 2, "A", 3.8), ca(4, 2, "B", 4.2), "TER       5      GLY A   2", ca(6, 3, " ", 7.6), het(7, "O", 9, 9, 9, { resName: "HOH", resSeq: 9 })].join("\n");
+    const { biopolymer: bp, atoms } = readStructures("pdb", "x.pdb", text).molecules3d![0];
+    expect(atoms.map((a) => a.x)).toEqual([0, 3.8, 7.6, 9]);
+    expect(bp!.residues.map((r) => r.ends ?? false)).toEqual([false, true, false, false]);
+    expect([bp!.altLocs, bp!.occupancies, bp!.tempFactors]).toEqual([["A", "A", "", ""], [0.5, 0.5, 0.5, 1], [10, 10, 10, 0]]);
+  });
+
   it("shows each atom in one place: its residue's first alternate location", () => {
     const text = [het(1, "C", 0, 0, 0, { altLoc: "A" }), het(2, "C", 0.3, 0, 0, { altLoc: "B" }), het(3, "O", 1.4, 0, 0, { altLoc: "A" }), het(4, "O", 1.5, 0.3, 0, { altLoc: "B" }), het(5, "N", 9, 9, 9)].join("\n");
     const m = readStructures("pdb", "x.pdb", text).molecules3d![0];
@@ -295,6 +337,13 @@ describe("a PDB file, as Meno's own reader gives it", () => {
     const unlike = [...model(1, [het(1, "C", 0, 0, 0)]), ...model(2, [het(1, "N", 0, 0, 0), het(2, "O", 1.2, 0, 0)])].join("\n");
     const two = readStructures("pdb", "x.pdb", unlike).molecules3d!;
     expect(two.map((m) => m.atoms.map((a) => a.el))).toEqual([["C"], ["N", "O"]]);
+    // (the same elements at the same places in the list, by another name or in another residue: another molecule, under its own)
+    for (const other of [{ name: "CX" }, { resSeq: 11 }, { resName: "ALA" }, { chainID: "B" }, { iCode: "A" }]) {
+      const each = readStructures("pdb", "x.pdb", [...model(1, [het(1, "C", 0, 0, 0)]), ...model(2, [het(1, "C", 0, 0, 0.5, other)])].join("\n")).molecules3d!;
+      expect(each.map((m) => m.frames)).toEqual([undefined, undefined]);
+      const was = { name: "C", resSeq: 1, resName: "LIG", chainID: "A", iCode: "" };
+      expect(each.map(({ fileResidues: bp }) => ({ name: bp!.names[0], resSeq: bp!.residues[0].seq, resName: bp!.residues[0].name, chainID: bp!.residues[0].chain, iCode: bp!.residues[0].iCode }))).toEqual([was, { ...was, ...other }]);
+    }
   });
 
   it("says so where it holds no atoms", () => {
@@ -372,10 +421,15 @@ describe("a file with no coordinates, damaged (reader fuzzing, 2026-10-13)", () 
   it("is not laid out where the reader marks a record cut short - its atoms made up for lines it lacks", async () => {
     const { laidOutWhereUnplaced } = await import("./unplaced");
     // (999 atoms said, one given: 998 made-up carbons at the origin, laid out in seconds)
-    const cut = { atoms: Array.from({ length: 999 }, () => ({ el: "C", x: 0, y: 0, z: 0 })), bonds: [], ct: { cut: true } } as never;
-    const t = performance.now();
-    expect(laidOutWhereUnplaced([cut])[0]).toBe(cut);
-    expect(performance.now() - t).toBeLessThan(200);
+    const of = (n: number, ct: object) => ({ atoms: Array.from({ length: n }, () => ({ el: "C", x: 0, y: 0, z: 0 })), bonds: [], ct }) as never;
+    const cut = of(999, { cut: true });
+    // (nor laid out and then left aside - its work counted, not timed, the first time it is asked, as a layout made is kept: three steps
+    //  an atom, to see that none has a place; one not cut short is laid out, at a hundred thousand steps for twenty atoms)
+    let read: unknown[] = [];
+    const steps = stepsOf(() => (read = laidOutWhereUnplaced([cut])));
+    expect(read[0]).toBe(cut);
+    expect(steps).toBeLessThan(10 * 999);
+    expect(stepsOf(() => void laidOutWhereUnplaced([of(20, {})]))).toBeGreaterThan(10 * 999);
   });
 
   it("draws a double bond a file with no places leaves open as open: but-2-ene straight on, 3-methylpent-2-ene with its code 3 (Brecher 2006, ST-4.4)", async () => {

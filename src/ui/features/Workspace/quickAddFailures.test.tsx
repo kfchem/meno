@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import { DrawAs } from "./QuickAdd";
-import { readSmiles, notDrawnSaid, offerDone } from "./quickAddSmiles";
+import { readSmiles, notDrawnSaid, offerDone, faultInField } from "./quickAddSmiles";
+import { SmilesNotRead } from "../../../lib/chem/smilesWhy";
+import { readSmiles as readOwn, SmilesError } from "../../../lib/chem/smiles";
 import { resolve } from "./chem/resolve";
 import { lookUpName, type LookupSteps } from "./chem/nameLookupRun";
 import { NoPlugin } from "../../../lib/roles/worker";
@@ -12,6 +14,49 @@ import type { PythonPlugin } from "../../../lib/calc/catalog";
 
 /** What the back end says where it will not start a worker: made-up text naming a file, as such text does. */
 const REFUSED = "forbidden path: /home/someone/data/uv/plugin-x/venv/bin/python";
+
+describe("Quick Add, where Meno's own reader refuses a SMILES typed", () => {
+  /** The reader's refusal of `smiles`, as the page's reading passes it on. */
+  const refusal = (smiles: string) => {
+    try {
+      readOwn(smiles);
+    } catch (e) {
+      if (e instanceof SmilesError) return new SmilesNotRead(e);
+    }
+    throw new Error(`${smiles} was read`);
+  };
+
+  it("says why in the reader's words, and where: the characters at fault in the SMILES, no plugin offered", async () => {
+    const said = await readSmiles("CC(C", async () => Promise.reject(refusal("CC(C")), "Sketchkit");
+    expect(said).toEqual({ error: "This SMILES could not be read: a ( is not closed.", needs: null, place: { at: 2, length: 1 } });
+    // (an error not the reader's: no place)
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(await readSmiles("CCO", async () => Promise.reject(new Error("It could not be laid out.")), "Sketchkit")).toEqual({ error: "It could not be laid out.", needs: null });
+  });
+
+  it("says of a name with a slip in it that there is no such name, no letter of it at fault; of a SMILES with one, what is wrong with it", async () => {
+    // (each a text neither the reader nor the dictionary reads)
+    const NAMES = ["benzaldehide", "Benzaldehide", "acetanilde", "cocane", "4-nitrobenzaldehide", "2,4-dinitrophenl", "N,N-dimethylanilin", "acetic acd", "benzo[a]pyrn", "bicyclo[2.2.1]heptn", "(R)-carvn", "TBDPSX", "\u03b1-pinen"];
+    const SMILES = ["CC(C", "Cq", "CCQ", "CC(=O)Xylene", "c1ccccc1Q", "c1ccccc1foo", "C[Xx]C", "C/C=C/Foo", "bonco", "NaCl", "CC-Q", "CH3CH2OH", "c1cc[nH]c1x"];
+    const said = async (text: string) => readSmiles(text, async () => Promise.reject(refusal(text)), "Sketchkit");
+    for (const name of NAMES) expect(await said(name), name).toEqual({ error: `Meno has no compound by the name \u201c${name}\u201d.`, needs: null });
+    for (const smiles of SMILES) expect(await said(smiles), smiles).toMatchObject({ error: expect.stringMatching(/^This SMILES could not be read: /), place: { at: expect.any(Number) } });
+    // (a compound found whose own SMILES is refused is no name typed)
+    expect(await readSmiles("benzaldehide", async () => Promise.reject(refusal("benzaldehide")), "Sketchkit", "compound")).toMatchObject({ error: expect.stringMatching(/^This SMILES/) });
+  });
+
+  it("selects those characters in the field as it stands - past the spaces before it - and none once the field holds other text", () => {
+    // (C[O-](C)C: the reader's 2nd to 5th characters, [O-], at fault)
+    expect(faultInField("C[O-](C)C", "C[O-](C)C", { at: 1, length: 4 })).toEqual([1, 5]);
+    expect(faultInField("  C[O-](C)C ", "C[O-](C)C", { at: 1, length: 4 })).toEqual([3, 7]);
+    // (a ( not closed: that one character)
+    expect(faultInField("CC(C", "CC(C", { at: 2, length: 1 })).toEqual([2, 3]);
+    // (a place past its end held to it)
+    expect(faultInField("CC", "CC", { at: 2, length: 3 })).toEqual([2, 2]);
+    // (typed on since: nothing selected)
+    expect(faultInField("CC(CC", "CC(C", { at: 2, length: 1 })).toBeNull();
+  });
+});
 
 describe("Quick Add, where a plugin or the back end fails it", () => {
   afterEach(() => vi.restoreAllMocks());

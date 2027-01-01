@@ -7,11 +7,13 @@
  * through a helix, wide through a strand, ending in an arrowhead at its
  * C-terminal end, a thin tube elsewhere; the band's face turned as each
  * peptide's plane is (its carbonyl oxygen says which way), so a helix's
- * band winds round its axis. Pure: over the places a molecule's atoms are
- * drawn at, about its centre, in the page's units.
+ * band winds round its axis. Where a residue's side chain is asked for by
+ * itself, the line goes through that residue's own atom, so that the side
+ * chain stands on the band (`controls`). Pure: over the places a molecule's
+ * atoms are drawn at, about its centre, in the page's units.
  */
 import * as THREE from "three";
-import type { Biopolymer, ChainRun, Structure } from "../../../../lib/chem/biopolymer";
+import type { Biopolymer, ChainRun, ChainsDrawn, Structure } from "../../../../lib/chem/biopolymer";
 
 /** How wide and how thick the band is, in ångströms: through a helix, a strand and elsewhere; and how wide a strand's arrowhead starts. */
 export const RIBBON_SIZE = {
@@ -21,8 +23,17 @@ export const RIBBON_SIZE = {
   arrow: 2.6,
 };
 
-/** A ribbon's colours: by its secondary structure, its chain, or along its sequence. */
-export type RibbonColours = "structure" | "chain" | "sequence";
+/** A ribbon's colours: by its secondary structure, its chain, or along its sequence - or one colour (lib/chem/style3d). */
+export type RibbonColours = "structure" | "chain" | "sequence" | `#${string}`;
+
+/** What a molecule's ribbons are coloured by: the style's way - but for the chains the chemist has given a colour of their own, by their letters. */
+export type RibbonsBy = RibbonColours | { rest: RibbonColours; chains: ReadonlyMap<string, string> };
+
+/** How a molecule's ribbons are coloured in a look: `by`, the style's way, and the colours chosen for its chains there (`said`, `Molecule3D.chainsDrawn`). */
+export function ribbonsBy(by: RibbonColours, said: ChainsDrawn | undefined): RibbonsBy {
+  const own = (said?.chains ?? []).flatMap((c) => (c.colour ? [[c.chain, c.colour] as const] : []));
+  return own.length ? { rest: by, chains: new Map(own) } : by;
+}
 
 /** Each kind's colour: muted, as the surfaces' are (lib/chem/style3d). */
 export const STRUCTURE_COLOURS: Record<Structure | "coil", string> = { helix: "#c75a6b", strand: "#e2b04a", coil: "#a8adb3" };
@@ -37,12 +48,14 @@ const SIDES = 10;
 export type RibbonPoint = { at: THREE.Vector3; along: THREE.Vector3; across: THREE.Vector3; w: number; h: number; colour: THREE.Color; residue: number };
 
 /** Each residue's colour in a run, as `by` says. */
-function coloursOf(bp: Biopolymer, run: ChainRun, by: RibbonColours, chainIndex: Map<string, number>): THREE.Color[] {
+function coloursOf(bp: Biopolymer, run: ChainRun, all: RibbonsBy, chainIndex: Map<string, number>): THREE.Color[] {
+  // (a run is one chain's)
+  const by = typeof all === "string" ? all : ((all.chains.get(bp.residues[run.residues[0]].chain) as `#${string}` | undefined) ?? all.rest);
   return run.residues.map((r, i) => {
     if (by === "chain") return new THREE.Color(CHAIN_COLOURS[(chainIndex.get(bp.residues[r].chain) ?? 0) % CHAIN_COLOURS.length]);
     // (from blue at its start to red at its end)
     if (by === "sequence") return new THREE.Color().setHSL((2 / 3) * (1 - i / Math.max(1, run.residues.length - 1)), 0.45, 0.55);
-    return new THREE.Color(STRUCTURE_COLOURS[bp.structure[r] ?? "coil"]);
+    return new THREE.Color(by === "structure" ? STRUCTURE_COLOURS[bp.structure[r] ?? "coil"] : by);
   });
 }
 
@@ -51,6 +64,33 @@ function chainsOf(bp: Biopolymer): Map<string, number> {
   const m = new Map<string, number>();
   for (const r of bp.residues) if (!m.has(r.chain)) m.set(r.chain, m.size);
   return m;
+}
+
+/** How much a ribbon's line goes through each residue's own backbone atom, by the residue: 0, smoothly past it, to 1, through it. */
+export type Through = ArrayLike<number> | null;
+
+/**
+ * The control points of a run's line: its backbone atoms, `p` - but where
+ * the line is to go through an atom (`w`, 0 to 1, for each), as far off it
+ * as brings the line there. A uniform cubic B-spline passes its control
+ * point c[i] at (c[i-1] + 4 c[i] + c[i+1]) / 6 (its ends, carried on in a
+ * line, at the ends themselves): each row asks that much of the way `w`
+ * from the control point to the line there to be the atom. The rows are
+ * diagonally dominant, so they are solved in one sweep down and one up.
+ */
+function controls(p: readonly THREE.Vector3[], w: readonly number[]): readonly THREE.Vector3[] {
+  const n = p.length;
+  if (!w.some((x, i) => x > 0 && i > 0 && i < n - 1)) return p;
+  const over = new Float64Array(n);
+  const c = p.map((v) => v.clone());
+  for (let i = 1; i < n - 1; i++) {
+    const side = w[i] / 6;
+    const own = 1 - w[i] / 3 - side * over[i - 1];
+    over[i] = side / own;
+    c[i].addScaledVector(c[i - 1], -side).multiplyScalar(1 / own);
+  }
+  for (let i = n - 2; i > 0; i--) c[i].addScaledVector(c[i + 1], -over[i]);
+  return c;
 }
 
 /**
@@ -63,26 +103,29 @@ export function ribbonPoints(
   places: ArrayLike<number>,
   run: ChainRun,
   bp: Biopolymer,
-  by: RibbonColours,
+  by: RibbonsBy,
   scale: number,
   k: number,
   steps = STEPS,
   chainIndex = chainsOf(bp),
+  through: Through = null,
 ): RibbonPoint[] {
   const n = run.trace.length;
   if (n < 2) return [];
   const at = (i: number) => new THREE.Vector3(places[3 * i], places[3 * i + 1], places[3 * i + 2]);
   const p = run.trace.map(at);
+  const q = through ? controls(p, run.residues.map((r) => through[r])) : p;
   // the ends carried on in a line, for the curve's first and last stretch
   // (so that it begins on the first atom and ends on the last)
-  const ctrl = (i: number) => (i < 0 ? p[0].clone().multiplyScalar(2).sub(p[1]) : i >= n ? p[n - 1].clone().multiplyScalar(2).sub(p[n - 2]) : p[i]);
+  const carried = (c: readonly THREE.Vector3[], i: number) => (i < 0 ? c[0].clone().multiplyScalar(2).sub(c[1]) : i >= n ? c[n - 1].clone().multiplyScalar(2).sub(c[n - 2]) : c[i]);
+  const ctrl = (i: number) => carried(q, i);
   // which way each residue's band is turned: towards its carbonyl oxygen,
   // or else square to the chain's bend there - each turned as the one
   // before it, so that the band does not flip
   const guides: THREE.Vector3[] = [];
   for (let i = 0; i < n; i++) {
     const g = run.guide[i];
-    let v = g != null ? at(g).sub(p[i]) : ctrl(i + 1).clone().sub(p[i]).cross(ctrl(i - 1).clone().sub(p[i]));
+    let v = g != null ? at(g).sub(p[i]) : carried(p, i + 1).clone().sub(p[i]).cross(carried(p, i - 1).clone().sub(p[i]));
     if (v.lengthSq() < 1e-12) v = new THREE.Vector3(0, 0, 1);
     v.normalize();
     if (i > 0 && v.dot(guides[i - 1]) < 0) v.negate();
@@ -143,10 +186,21 @@ export function ribbonPoints(
 /** A ribbon as triangles: where each corner is, which way it faces, its colour, and the residue each is of. */
 export type RibbonMesh = { positions: Float32Array; normals: Float32Array; colours: Float32Array; indices: Uint32Array; residues: Int32Array };
 
-/** The ribbons of a molecule's runs, drawn round their points (`ribbonPoints`): a band of `SIDES` sides, each end closed. */
-export function ribbonMesh(places: ArrayLike<number>, runs: readonly ChainRun[], bp: Biopolymer, by: RibbonColours, scale: number, k: number): RibbonMesh {
+/** Corner `s` of the `SIDES` round a ribbon's point: about its middle by `c` across it and `sn` up from it, half as wide as `hw` and as thick as `hh`. */
+function cornerOf(pt: RibbonPoint, up: THREE.Vector3, s: number): { at: THREE.Vector3; c: number; sn: number; hw: number; hh: number } {
+  const hw = Math.max(pt.w / 2, 1e-6);
+  const hh = Math.max(pt.h / 2, 1e-6);
+  const th = (2 * Math.PI * s) / SIDES;
+  const c = Math.cos(th);
+  const sn = Math.sin(th);
+  return { at: pt.at.clone().addScaledVector(pt.across, c * hw).addScaledVector(up, sn * hh), c, sn, hw, hh };
+}
+
+/** The ribbons of a molecule's runs, drawn round their points (`ribbonPoints`): a band of `SIDES` sides, each end closed - at `scale` of their full size, or each run at its own, none for one at 0. */
+export function ribbonMesh(places: ArrayLike<number>, runs: readonly ChainRun[], bp: Biopolymer, by: RibbonsBy, scale: number | ArrayLike<number>, k: number, through: Through = null): RibbonMesh {
   const chainIndex = chainsOf(bp);
-  const lines = runs.map((run) => ribbonPoints(places, run, bp, by, scale, k, STEPS, chainIndex)).filter((l) => l.length >= 2);
+  const sizeOf = (i: number) => (typeof scale === "number" ? scale : scale[i]);
+  const lines = runs.map((run, i) => (sizeOf(i) > 0 ? ribbonPoints(places, run, bp, by, sizeOf(i), k, STEPS, chainIndex, through) : [])).filter((l) => l.length >= 2);
   const count = lines.reduce((s, l) => s + l.length * SIDES + 2, 0);
   const tris = lines.reduce((s, l) => s + (l.length - 1) * SIDES * 2 + 2 * SIDES, 0);
   const positions = new Float32Array(3 * count);
@@ -175,13 +229,8 @@ export function ribbonMesh(places: ArrayLike<number>, runs: readonly ChainRun[],
     const first = v;
     for (const pt of line) {
       const up = pt.along.clone().cross(pt.across);
-      const hw = Math.max(pt.w / 2, 1e-6);
-      const hh = Math.max(pt.h / 2, 1e-6);
       for (let s = 0; s < SIDES; s++) {
-        const th = (2 * Math.PI * s) / SIDES;
-        const c = Math.cos(th);
-        const sn = Math.sin(th);
-        const pos = pt.at.clone().addScaledVector(pt.across, c * hw).addScaledVector(up, sn * hh);
+        const { at: pos, c, sn, hw, hh } = cornerOf(pt, up, s);
         // (square to an ellipse's edge)
         const nor = pt.across.clone().multiplyScalar(c / hw).addScaledVector(up, sn / hh).normalize();
         put(pos, nor, pt.colour, pt.residue);
@@ -216,51 +265,120 @@ export function ribbonMesh(places: ArrayLike<number>, runs: readonly ChainRun[],
 }
 
 /**
- * A ribbon's residues as spheres, each round its own corners: what the
- * pointer is found over, a residue at a time - a protein's ribbons are
- * hundreds of thousands of triangles, too many to try one by one as the
- * pointer moves, or as the view moves under it.
+ * A molecule's ribbons as the pointer is found on them: their lines, and
+ * round each stretch of one, from a point to the next, a sphere - so that of
+ * a protein's hundred thousand triangles only those of the few stretches a
+ * ray passes are made, and met.
  */
-export type RibbonSpheres = { residues: Int32Array; centres: Float32Array; radii: Float32Array };
+export type RibbonBand = { lines: RibbonPoint[][]; stretches: { line: number; from: number }[]; centres: Float32Array; radii: Float32Array };
 
-export function ribbonSpheres(m: Pick<RibbonMesh, "positions" | "residues">): RibbonSpheres {
-  const slot = new Map<number, number>();
-  for (const r of m.residues) if (!slot.has(r)) slot.set(r, slot.size);
-  const n = slot.size;
-  const centres = new Float64Array(3 * n);
-  const counts = new Uint32Array(n);
-  m.residues.forEach((r, v) => {
-    const k = slot.get(r)!;
-    for (let a = 0; a < 3; a++) centres[3 * k + a] += m.positions[3 * v + a];
-    counts[k]++;
-  });
-  for (let k = 0; k < n; k++) for (let a = 0; a < 3; a++) centres[3 * k + a] /= counts[k];
-  const radii = new Float32Array(n);
-  m.residues.forEach((r, v) => {
-    const k = slot.get(r)!;
-    const d = Math.hypot(m.positions[3 * v] - centres[3 * k], m.positions[3 * v + 1] - centres[3 * k + 1], m.positions[3 * v + 2] - centres[3 * k + 2]);
-    if (d > radii[k]) radii[k] = d;
-  });
-  return { residues: Int32Array.from(slot.keys()), centres: Float32Array.from(centres), radii };
+/** The stretches of a ribbon at some of its residues (`at`), as triangles of their own: which of the ribbon's corners they have, and each triangle's three among those. */
+export function stretchesOf(made: Pick<RibbonMesh, "residues" | "indices">, at: Iterable<number>): { corners: Uint32Array; indices: Uint32Array } {
+  const { residues, indices } = made;
+  const lit = new Set(at);
+  // (each corner's place among theirs, from 1: 0 where its residue is none of them, -1 until a triangle has it)
+  const place = new Int32Array(residues.length);
+  for (let i = 0; i < residues.length; i++) if (lit.has(residues[i])) place[i] = -1;
+  const corners: number[] = [];
+  const some: number[] = [];
+  for (let t = 0; t < indices.length; t += 3) {
+    if (!place[indices[t]] || !place[indices[t + 1]] || !place[indices[t + 2]]) continue;
+    for (let k = t; k < t + 3; k++) {
+      const i = indices[k];
+      if (place[i] < 0) place[i] = corners.push(i);
+      some.push(place[i] - 1);
+    }
+  }
+  return { corners: Uint32Array.from(corners), indices: Uint32Array.from(some) };
 }
 
-const near = new THREE.Vector3();
-const centre = new THREE.Vector3();
-
-/** The residue a ray meets first among a ribbon's spheres, in the ribbon's own frame, where along the ray, and the point; none, where it meets none. */
-export function residueOnRay(s: RibbonSpheres, ray: THREE.Ray): { residue: number; distance: number; point: THREE.Vector3 } | null {
-  let best: { residue: number; distance: number } | null = null;
-  for (let k = 0; k < s.residues.length; k++) {
-    centre.fromArray(s.centres, 3 * k);
-    const along = centre.clone().sub(ray.origin).dot(ray.direction);
-    ray.at(along, near);
-    const off = near.distanceToSquared(centre);
-    const r2 = s.radii[k] * s.radii[k];
-    if (off > r2) continue;
-    // (where the ray enters the sphere)
-    const t = along - Math.sqrt(r2 - off);
-    if (t < 0 && along < 0) continue;
-    if (!best || t < best.distance) best = { residue: s.residues[k], distance: t };
+/**
+ * The stretches of a ribbon (`made`) at some of its residues, as `g`'s
+ * triangles: its corners, each grown as much as its residue is (`of`, 0 to
+ * 1). Found once for a ribbon and its residues and kept, so that as they
+ * light up only how much each corner is grown is written. Whether there are
+ * any.
+ */
+export function fillStretches(g: THREE.BufferGeometry, made: RibbonMesh, of: ReadonlyMap<number, number>): boolean {
+  const kept = g.userData as { made?: RibbonMesh; at?: ReadonlySet<number>; corners?: Uint32Array };
+  if (kept.made !== made || !kept.at || !kept.corners || kept.at.size !== of.size || [...of.keys()].some((r) => !kept.at!.has(r))) {
+    const { corners, indices } = stretchesOf(made, of.keys());
+    const at = (from: Float32Array) => {
+      const to = new Float32Array(3 * corners.length);
+      for (let k = 0; k < corners.length; k++) for (let c = 0; c < 3; c++) to[3 * k + c] = from[3 * corners[k] + c];
+      return new THREE.BufferAttribute(to, 3);
+    };
+    // (what the graphics card holds of the last ones let go)
+    g.dispose();
+    g.setAttribute("position", at(made.positions));
+    g.setAttribute("normal", at(made.normals));
+    g.setAttribute("grown", new THREE.BufferAttribute(new Float32Array(corners.length), 1));
+    g.setIndex(new THREE.BufferAttribute(indices, 1));
+    kept.made = made;
+    kept.at = new Set(of.keys());
+    kept.corners = corners;
   }
-  return best ? { ...best, point: ray.at(best.distance, new THREE.Vector3()) } : null;
+  const grown = g.getAttribute("grown") as THREE.BufferAttribute;
+  const corners = kept.corners!;
+  for (let k = 0; k < corners.length; k++) (grown.array as Float32Array)[k] = of.get(made.residues[corners[k]]) ?? 0;
+  grown.needsUpdate = true;
+  return corners.length > 0;
+}
+
+/** The ribbons of a molecule's runs for the pointer: the same as `ribbonMesh` draws, at their full size. */
+export function ribbonBand(places: ArrayLike<number>, runs: readonly ChainRun[], bp: Biopolymer, k: number, through: Through = null): RibbonBand {
+  const chainIndex = chainsOf(bp);
+  const lines = runs.map((run) => ribbonPoints(places, run, bp, "structure", 1, k, STEPS, chainIndex, through)).filter((l) => l.length >= 2);
+  const stretches = lines.flatMap((l, line) => Array.from({ length: l.length - 1 }, (_, from) => ({ line, from })));
+  const centres = new Float32Array(3 * stretches.length);
+  const radii = new Float32Array(stretches.length);
+  stretches.forEach(({ line, from }, i) => {
+    const [p, q] = [lines[line][from], lines[line][from + 1]];
+    for (const [a, v] of [(p.at.x + q.at.x) / 2, (p.at.y + q.at.y) / 2, (p.at.z + q.at.z) / 2].entries()) centres[3 * i + a] = v;
+    // (a little over, for what a place kept in single precision loses)
+    radii[i] = (p.at.distanceTo(q.at) / 2 + Math.max(p.w, p.h, q.w, q.h) / 2) * (1 + 1e-5);
+  });
+  return { lines, stretches, centres, radii };
+}
+
+const middle = new THREE.Vector3();
+const met = new THREE.Vector3();
+
+/** The residue whose ribbon a ray meets first - the band's own triangles, as drawn - in the ribbon's own frame, and how far along the ray; none, where it meets none. */
+export function residueOnRay(band: RibbonBand, ray: THREE.Ray): { residue: number; distance: number } | null {
+  let distance = Infinity;
+  let residue = -1;
+  const { x: ox, y: oy, z: oz } = ray.origin;
+  const { x: dx, y: dy, z: dz } = ray.direction;
+  for (let i = 0; i < band.stretches.length; i++) {
+    const cx = band.centres[3 * i] - ox;
+    const cy = band.centres[3 * i + 1] - oy;
+    const cz = band.centres[3 * i + 2] - oz;
+    const t = cx * dx + cy * dy + cz * dz;
+    const r = band.radii[i];
+    if (cx * cx + cy * cy + cz * cz - t * t > r * r) continue;
+    // (all of it farther than what is met already)
+    if (t - r > distance) continue;
+    const { line, from } = band.stretches[i];
+    const points = band.lines[line];
+    const [p, q] = [points[from], points[from + 1]];
+    const round = (pt: RibbonPoint) => {
+      const up = pt.along.clone().cross(pt.across);
+      return Array.from({ length: SIDES }, (_, s) => cornerOf(pt, up, s).at);
+    };
+    const [a, b] = [round(p), round(q)];
+    const meet = (u: THREE.Vector3, v: THREE.Vector3, w: THREE.Vector3, of: number) => {
+      const d = ray.intersectTriangle(u, v, w, false, met) ? met.distanceTo(ray.origin) : Infinity;
+      if (d < distance) [distance, residue] = [d, of];
+    };
+    for (let s = 0; s < SIDES; s++) {
+      const n = (s + 1) % SIDES;
+      meet(a[s], a[n], b[s], p.residue);
+      meet(a[n], b[n], b[s], p.residue);
+      // (each end closed)
+      if (from === 0) meet(middle.copy(p.at), a[n], a[s], p.residue);
+      if (from === points.length - 2) meet(middle.copy(q.at), b[s], b[n], q.residue);
+    }
+  }
+  return residue < 0 ? null : { residue, distance };
 }

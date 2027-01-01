@@ -33,6 +33,15 @@ describe("a conversation's card as drawn", () => {
     expect(d.regions).toEqual([{ key: "conversation:1", part: "card", rect: d.rect, z: 0, cursor: "default" }]);
   });
 
+  it("draws its line, selected, in the colour of what is picked: eased between it and a hairline's as the caller eases `selected`", () => {
+    const line = (selected?: number) => (cardParts(card([reply("hello")], selected == null ? {} : { selected })).shapes[0] as { line: { color: string } }).line.color;
+    expect(line()).toBe(COLORS.hairline);
+    expect(line(0)).toBe(COLORS.hairline);
+    expect(line(1)).toBe(COLORS.highlight);
+    // (half way: each of red, green and blue half way between #d1d9e0 and #1e90ff)
+    expect(line(0.5)).toBe("#78b5f0");
+  });
+
   it("gives its history the room its ask area leaves: 44 by default, the hairline over the area, and the view that much shorter as it grows", () => {
     const d = cardParts(card([reply("hello")], { ask: 81 }));
     const hair = d.shapes.find((s) => s.key === "conversation:1:ask") as { y0: number; y1: number };
@@ -108,6 +117,14 @@ describe("a conversation's card as drawn", () => {
     const hair = (over: Partial<CardOf>) => cardParts(card([reply("hello")], over)).shapes.find((s) => s.key === "conversation:1:ask")!.opacity;
     expect(hair({})).toBe(1);
     expect(hair({ opacity: 0.5 })).toBe(0.5);
+  });
+
+  it("with its field away - a session outside Meno joined - gives its history the whole card, 648, and its hairline goes with the field", () => {
+    const hair = (over: Partial<CardOf>) => cardParts(card([reply("hello")], over)).shapes.find((s) => s.key === "conversation:1:ask")!.opacity;
+    // (the field eased away: its room as present as it is - the caller's ask, 44 x field - and the hairline as present too)
+    expect([hair({ field: 1 }), hair({ field: 0.25, opacity: 0.5 }), hair({ field: 0 })]).toEqual([1, 0.125, 0]);
+    expect([cardParts(card([reply("hello")], { ask: 0, field: 0 })).view, cardParts(card([reply("hello")], { ask: 22, field: 0.5 })).view]).toEqual([648, 626]);
+    expect([cardView(FRAME, 0), cardView(FRAME, 22)]).toEqual([648, 626]);
   });
 
   it("makes a line of a question of each line it was written on, whichever way the new line was written - none lost, none doubled", () => {

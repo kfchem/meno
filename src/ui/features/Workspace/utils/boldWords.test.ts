@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 import type { FigureDrawn } from "../../../../lib/figure/drawn";
 import type { PageObject } from "../../../../lib/pdf/figures";
 import { pageTextFrom } from "../../../../lib/pdf/text";
-import { boldInBox, figureRead, type FigureJob } from "./structuresRead";
+import { figureRead, type FigureJob } from "./structuresRead";
+import { boldInBox } from "./boxWords";
 
 type B = [number, number, number, number];
 
@@ -61,6 +62,13 @@ describe("a figure's job, read: the weight of the page's letters reaches the com
   it("reads a bold number after words as its own: \"From the alcohol 12, 64%\" gives 12 where the 12 is bold, none where all is one weight", () => {
     expect(row([["From the alcohol ", false], ["12", true], [", 64%", false]])).toEqual(["12"]);
     expect(row([["From the alcohol 12, 64%", false]])).toEqual([]);
+  });
+
+  it("tells a word before or after the number by the blank in either's box, and a name's piece by there being none", () => {
+    expect(row([["alcohol", false], [" 12", true], [", 64%", false]])).toEqual(["12"]);
+    expect(row([["12 ", true], ["lactam", false]])).toEqual(["12"]);
+    expect(row([["L", false], ["4", true]])).toEqual([]);
+    expect(row([["24", true], ["l", false]])).toEqual([]);
   });
 
   it("reads the bold number before its plain yield, and the number heading a plain line", () => {

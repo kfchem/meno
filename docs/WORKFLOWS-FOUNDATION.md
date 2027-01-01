@@ -288,7 +288,7 @@ method, basis and treatment.
 
 **A method and a basis, whatever their case** (2026-11-01; lib/nodes
 `alikeIn`). Wherever values are compared for how they were worked out -
-*Rank*, *Relative*, *Ensemble energy*, *Populations*, *Duplicates*,
+*Rank*, *Relative*, *Ensemble energy*, *Populations*, *Remove duplicates*,
 *Barrier*, and sums made by *Add* - a method or a basis named in another
 case is the same one: inputs name them either way ("B3LYP", "b3lyp"), and
 a program prints each as its input named it. Each is shown as read. Case
@@ -355,7 +355,8 @@ collection.
 
 What it compares (`src/lib/chem/identity.ts`, 2026-10-21):
 - each atom's element, charge, mass number and unpaired electrons, and the
-  bonds between them;
+  bonds between them; the unpaired electron and the charge of a pi system
+  are the system's (*Identity*, below: `perception/openShell`);
 - a lent bond - an arrow, or a coordination line - in the one form Meno
   writes it in (`src/lib/chem/perception/lentBond.ts`, the maintainer's
   ruling of 2026-12-03): between two main-group atoms as the drawing with
@@ -386,12 +387,59 @@ What it compares (`src/lib/chem/identity.ts`, 2026-10-21):
   another hydrogen, bridges two atoms, is on a metal, or is in a pi system
   bound to one.
 
+**How the text is found** (`search` in `src/lib/chem/perception/symmetry.ts`):
+atoms alike by all their neighbours say are parted by taking one of them
+first, the ranks refined again, and so on until each atom stands alone; of
+all the texts so written the least is the structure's. An alike atom is
+followed down one way only to begin with. Where that writes a text a way
+already gone wrote, the two orders show a symmetry of the structure, which
+takes every way on from the one onto a way on from the other, so none of
+them is gone. That is refinement with individualisation, pruned by the
+automorphisms found: B. D. McKay, Congr. Numer. 30, 45 (1981); B. D. McKay
+and A. Piperno, J. Symb. Comput. 60, 94 (2014). It leaves out only orders
+that write what one kept writes, so the text is the least all the same.
+Every search is one of these, the layout's and identity's.
+
+**Hydrogens written as atoms** (`endsAlike`). A CH2's two hydrogens, where
+a file or a molecule in 3D writes them, are alike whatever else the
+molecule has; so are a tert-butyl's three methyls and a CF3's fluorines.
+Atoms of one kind, each bonded to one and the same atom alone, are swapped
+by a symmetry with all else held, so none of them is tried after another
+and they take no step: cyclooctane is searched in five steps with its
+sixteen hydrogens written, as with them counted. The swaps are among the
+automorphisms given back. Not so where a configuration names one of them
+or is set at the atom they are on, or where a metal's donors are given
+their places: those are searched as before, and stay apart where the
+configuration parts them.
+
+Identity's search has `200 + 20 n + n^2` steps for `n` atoms, and the
+layout's `200 + 20 n` (`settleBudget`), a step being one atom taken first.
+The steps it needs grow about as the square of the number of alike groups.
+Counted over the structures of Meno's tests (some 8,500, complexes among
+them), peptides of up to 80 residues and cages made to be the worst, the most
+was 3,320, for 80 phenylalanines in a row, whose 881 atoms give it 793,981;
+octakis(tri-tert-butylsilyl)cuneane takes 495 of its 14,984. All of these
+have one text however their atoms are numbered. What still grows without
+bound is a row of parts whose atoms the ranks leave alike and no symmetry
+joins, such as bare cuneanes on a row of metals: each is a way of its own for
+every way of those before it.
+
 The texts are compared, not their keys. `identity` also says whether the
-canonical search was complete: where it ran out of steps (`settleBudget`),
+canonical search was complete: where it ran out of steps,
 one structure may be written two ways, so a duplicate can be missed, but two
 different structures are never written the same - save the few that identity
-does not yet tell apart, listed under *Duplicates, and what judges them*
-(*what identity joins*). A drawing's structures are
+does not yet tell apart, listed under *Remove duplicates, and what judges them*
+(*what identity joins*). There it gives a second text, `cut`, that is the
+same for every numbering: each class of alike atoms with what its atoms are,
+how many, what stands round each and how it is set, and the same again with
+each atom in turn taken for one of its own (`classesWritten`). A record's
+key is made of it (docs/WORKFLOWS.md), and nothing else: two different
+structures can share one where no refinement parts them, as two bare cages
+might whose every atom is alike by its neighbours. So it never says that two
+structures are one, and *Remove duplicates* keeps both and says that they
+were not compared. What is left to such a record: an edit that turned the
+one cage into the other would keep the values; no such pair is known among
+compounds anyone has made. A drawing's structures are
 read for it by `chem/identityOf.ts`, which also names any atom whose wedges
 it could not read. The rule is checked against RDKit's canonical isomeric
 SMILES of the molfiles Meno writes (`chem/testdata/identity.rdkit.json`,
@@ -502,7 +550,7 @@ the card, its set's, 2026-11-05: WORKFLOWS.md, *Exit ports*.)
 **Second exits.** A node that can fail entries, or set entries aside, has a
 second exit for them (revisiting question 19, question B below):
 - a calculation gives *done* and *failed*;
-- *Filter*, *Rank* and *Duplicates* give *kept* and *rest*;
+- *Filter*, *Rank* and *Remove duplicates* give *kept* and *rest*;
 - *Compare bonding* gives *same* and *different*.
 
 A second exit shows as a small frame under the first, with its count
@@ -679,7 +727,7 @@ on question 16. Each has one role, and they are meant to be combined.
 | **Merge** | molecules, two or more | one set, in the inputs' order; or one entry for each value of a property (an ID from *Tag*), the others to *rest* naming the one kept |
 | **Tag** | molecules | the same, with a new property: an ID for each entry, under the name given |
 | **Join** | molecules, and molecules or a table | the first, with the second's properties put on by a property both carry (an ID from *Tag*), by identity, or by drawn atom; what did not match is said |
-| **Duplicates** | molecules | *kept* and *rest*: one of each identity, or by RMSD in each group, as Meno does today; with the molecule's symmetry where chosen (equivalent groups turned, equivalent atoms swapped) |
+| **Remove duplicates** | molecules | *kept* and *rest*: one of each identity, or by RMSD in each group, as Meno does today; with the molecule's symmetry where chosen (equivalent groups turned, equivalent atoms swapped) |
 
 **Numbers**
 
@@ -689,8 +737,8 @@ on question 16. Each has one role, and they are meant to be combined.
 | **Add** | molecules, and numbers | the same, with a new property: the sum of the properties and numbers chosen, at one geometry |
 | **Relative** | molecules, and a reference where wanted | the same, with a new property: one minus the lowest in its group, or minus the reference; values worked out differently (conditions, program, method, basis, thermal treatment) never taken from one another |
 | **Linear** | molecules | the same, with *a* × a property + *b* (for a per-atom list, *a* and *b* by element) |
-| **Populations** | molecules | the same, with shares from the free energy G (`thermo.free-energy`), in each group, at a temperature, degeneracies counted where every one in the group has one; an entry with no G - only an electronic energy - goes to *failed* with its group, never weighted by E; a group whose G were worked out differently (temperature, pressure, solvent, program, method, basis, thermal treatment) too |
-| **Ensemble energy** | molecules | one entry per group, with −RT ln Σ exp(−E/RT) of an energy at a temperature, degeneracies counted |
+| **Populations** | molecules | the same, with shares from the free energy G (`thermo.free-energy`), in each group, at a temperature, degeneracies counted where every one in the group has one, and each one's rotational symmetry (docs/WORKFLOWS.md, *How much a conformer counts*); an entry with no G - only an electronic energy - goes to *failed* with its group, never weighted by E; a group whose G were worked out differently (temperature, pressure, solvent, program, method, basis, thermal treatment) too |
+| **Ensemble energy** | molecules | one entry per group, with −RT ln Σ exp(−E/RT) of an energy at a temperature, degeneracies and each one's rotational symmetry counted |
 | **Average** | molecules | one entry per group, each property chosen averaged, weighted by a property (shares) or evenly: numbers, per-atom lists and curves alike |
 | **Equivalent atoms** | molecules | the same, a per-atom property averaged over each symmetry class (from Meno's canonical numbering) |
 
@@ -732,14 +780,14 @@ like* was to), and *Enumerate* (below) makes 31.
   *Filter* (at most *x* kcal/mol).
 - ***Choose one*** becomes *Rank* by energy, the first 1 in each group.
 - ***As conformers*** becomes *Group* by compound.
-- ***Duplicates*** and ***Populations*** stay, under those names, as above.
+- ***Remove duplicates*** and ***Populations*** stay, under those names, as above.
 
 **In saved workspaces**, steps of a kind Meno no longer knows are left out
 when a workspace is read. The reader does this already
 (`workflow/saved.ts`, `readStep`), so nothing special is written:
 - the wires into and out of them go with them;
 - the sets they made stay, as plain sets;
-- *Duplicates* and *Populations* open as themselves, their options read
+- *Remove duplicates* and *Populations* open as themselves, their options read
   where the names still mean the same.
 
 The PR says so (decision: no shims before 1.0).
@@ -753,7 +801,9 @@ Agreed 2026-10-21. Specified here before it is built (*In order: the PRs*,
 here, and runs no program. Its products are made off the thread the page
 draws on (`workflow/enumerateOff`, a worker of its own): each laid out and
 told from the others by its identity, a long list takes seconds, and the
-step shows its running state meanwhile; stopped then, nothing is put in. *Generate* stays a kind that plugins fill
+step shows its running state meanwhile; stopped then, nothing is put in. The
+same worker checks the structures of a large *Check structures* (WORKFLOWS.md,
+*What Check structures counts*). *Generate* stays a kind that plugins fill
 (*Kinds filled by plugins*). The two are told apart by what decides the
 structures:
 
@@ -762,7 +812,7 @@ structures:
 | What decides the structures | the drawing and the chemist's lists, by the rule below | a program or a model |
 | The same input again | the same structures, in the same order, numbered the same, on any computer | what the plugin says of itself: a seed recorded where it takes one |
 | How many | known before it runs: the product of the lists' lengths | the program's |
-| What is left out | every combination is numbered; any not made goes to *aside*, with its reason | what the plugin reports; core judges only what it can (identity, through *Duplicates*) |
+| What is left out | every combination is numbered; any not made goes to *aside*, with its reason | what the plugin reports; core judges only what it can (identity, through *Remove duplicates*) |
 | Coordinates | 2D, drawn from the drawing | structure only, or with coordinates, as the plugin gives them |
 
 **What it takes and gives.**
@@ -892,7 +942,7 @@ frame, can line the products up exactly:
 bonds are the template's without its R atoms, in the template's numbering,
 which is the same in every product.
 
-#### Duplicates, and what judges them
+#### Remove duplicates, and what judges them
 
 **Which atoms and bonds can carry a configuration are Meno's own**
 (`src/lib/chem/perception/stereo/candidates.ts`), by their shape alone -
@@ -923,7 +973,8 @@ which loses its configuration through the free amine - but one whose
 amine's N keeps its configuration by Meno's rule on lone pairs (a small
 cage's bridgehead, an N-chloroaziridine's N) is a candidate as its
 amine's is (Meno's rule, no text's - a P+ or As+ with an H is a
-candidate); planar and helical
+candidate), and so is one bonded to a metal, which is no protonated
+amine but an amine's N on the metal; planar and helical
 chirality; a metal's own geometry. Each candidate says why it is one, and
 a place asked of that is none says why not, in the words the page shows.
 No reader, step or mark takes them yet: each will, in its own change.
@@ -931,7 +982,8 @@ No reader, step or mark takes them yet: each will, in its own change.
 **The stereoisomers Meno counts** (`isomersOf`, `src/lib/chem/isomers.ts`):
 every way of giving a configuration to each candidate left open, those
 given kept, each written by Meno's identity; the distinct identities are
-the stereoisomers, each with one way that makes it. Places that depend on
+the stereoisomers, each with one way that makes it. The centres of an AND
+or OR group are turned as one place (`isomersOfGroups`). Places that depend on
 each other fall out by identity: tartaric acid has three, inositol nine,
 1,3,5-trimethylcyclohexane two, 2,6-dimethylspiro[3.3]heptane two (its
 enantiomers). A biaryl's axis is given only where the drawing states one,
@@ -946,17 +998,68 @@ of their three bridges about each opposite (the other way, in,out, no
 bridge of three atoms or fewer can take). So each set of tied
 bridgeheads is one place: norbornan-2-ol has four, camphor two, twistane
 two, adamantane one, cubane one, Troeger's base two (its two N), sparteine
-six. A fused bicycle counts its cis and trans forms; a small one,
+six. The donors of a small ring on one side of its metal are tied the
+same way (docs/CIP.md, *Open places*): the bis complex of
+1,4,7-triazacyclononane is one stereoisomer, and so is DOTA's on
+gadolinium. A centre held in a cage only by its metal, with no tie to
+follow, is counted where it is no open place (the N of a tren or an EDTA
+complex); where it is one, none is counted, as for a cage left open.
+A donor that is no place but for how a drawing says its metal's donors
+stand is left ungiven, and adds no stereoisomer. Two ligands of one
+metal are counted each by itself.
+A fused bicycle counts its cis and trans forms; a small one,
 bicyclo[m.n.0] with m + n of four or fewer ([1.1.0], [2.1.0], [2.2.0],
-[3.1.0]), whose rings can only be joined cis, its cis form alone. A
-structure given the impossible way round - a cage in,out, a small
-bicycle trans - gets no count, and that is said. Ties that share a
-bridgehead are one set (adamantane's, cubane's, twistane's); where one
-ring system holds two sets (homoadamantane, sesquinorbornene), whether
-they are tied to each other is not yet decided, so no count is given,
-and that is said. Past 1024 ways
-(ten open places), none is written and the count of ways is said. No
-step takes it yet: *Stereoisomers* will, in its own change.
+[3.1.0]), whose rings can only be joined cis, its cis form alone. Two
+centres side by side can be tied by the rings through their bond.
+Looking along the bond, each of one centre's three other groups stands
+across (anti) from one of the other's: six pairings, three for each way
+round the two centres can stand to each other. A ring of seven atoms or
+fewer through the bond, with no bond across itself, turns about it too
+little to set its two atoms beside the bond across from each other, so
+it rules out the pairings that would. Where every pairing left is of
+one kind, the two centres are tied: aconitine's C5 to its C11; ibogaine's
+C16, which bears the indole, to its bridgehead C21, the seven-ring
+through N closing only that way (ibogaine four: it and its C20 epimer,
+each with its mirror image). A bond in fewer such rings - a fused
+system's junction, norbornane's C2-C3 - leaves both kinds. The open
+places a drawing is asked for do not yet take these ties: ibogaine with
+its C16 alone given still asks for its bridgeheads. A structure
+given the impossible way round - a cage in,out, a small bicycle trans,
+a centre turned against the rings through its bond - gets no count,
+and that is said. Ties that share a centre are one set (adamantane's,
+cubane's, twistane's). Two sets in one ring system are a place each
+where each holds the bridgeheads of a cage - rings each sharing three
+atoms or more with another of them - and the cages are two: aconitine's
+upper and lower cages, joined only by ring B fused on a side, are a
+place each, and its six other centres free (256); so are gibberellic
+acid's two (64) and sesquinorbornene's two norbornene units (two: syn
+and anti). So is a pair whose bond parts the ring system: an epoxide on
+norbornane is on either face of it, exo or endo (norbornene oxide two,
+scopine four). Any other two sets of one ring system are tried in space,
+the ring system alone with hydrogens on it, by covalent radii and a
+tetrahedron's angles (`src/lib/chem/ringTried.ts` `together`, on Meno's own
+search): each way round they can stand to each other either comes out, or
+never does though the ring system does with nothing asked of it. That way is
+left out; homoadamantane's two sets stand one way alone, so it is one
+stereoisomer. Where the tries do not tell, or the ring system is larger
+than is tried, both ways are kept, and it is said that one is not known to
+hold.
+A small ring on a bond that a cage holds is joined to it cis: a ring of
+five atoms or fewer on the two-atom bridge of a norbornane, a ring of three
+on the three-atom bridge of a pinane (`heldCis`, with the lengths it goes
+by). So norbornane-2,3-dicarboxylic anhydride is two, exo and endo, and
+dicyclopentadiene four. A ring of three joined trans to a ring of six
+elsewhere is strained and not refused; with another atom than carbon in it,
+as cyclohexene oxide's, none is known here, and it is kept and said.
+What is left out is told with the count, by the rule that leaves it out
+(`leftOut`), and what is not known to hold on the stereoisomer itself
+(`unsure`). A structure no ring through a bond rules out is counted
+however strained: aconitine with its two cages turned against each other
+is one of its 256. Past 1024 ways
+(ten open places), none is written and the count of ways is said. The step
+*Stereoisomers*, the page's *3D structure* and *Conformers* go by this count
+(WORKFLOWS.md, *Stereoisomers is Meno's*). `isomersKnown.test.ts` holds 53
+structures to counts worked out by hand.
 
 **Which structures are the same is judged by Meno's identity**:
 - the identity text, `identityText` (*Identity* above, and
@@ -966,10 +1069,24 @@ step takes it yet: *Stereoisomers* will, in its own change.
 - with each stereocentre's and each double bond's configuration as drawn,
   and each axis of chirality;
 - and, for a square-planar or an octahedral metal, which of its donors are
-  across from each other (`src/lib/chem/arrangement.ts`).
+  across from each other (`src/lib/chem/arrangement.ts`);
+- and, where it is stated whole how the donors of a centre of five or six
+  stand - which of an octahedron's two mirror images it is, which donors
+  are on a trigonal bipyramid's axis, which is a square pyramid's apex -,
+  that (`src/lib/chem/perception/polyhedral.ts`): the donors in the order
+  of the shape's corners, two such orders one where a rotation of the shape
+  takes the one to the other. A SMILES states it by `@OH` or `@TB`,
+  a molecule in 3D by its places, a drawing by wedges at the centre in one
+  of the forms of IUPAC's recommendations (docs/EDITOR-2D.md, *How the
+  donors of a centre of five or six stand*). It is
+  written only where it sets something: Lambda- and Delta-[Co(en)3]3+ are
+  two structures and trans-[Co(en)2Cl2]+ is one, whichever of its marks it
+  is written with, as is Fe(CO)5 with a mark or with none. **Not stated is
+  not stated:** [Co(en)3]3+ given only by which donors are across is
+  neither of the two, and a duplicate of neither.
 
 The texts are compared, not their hashed keys. The set states the method:
-*Duplicates judged by Meno's identity: constitution and configurations as
+*Remove duplicates judged by Meno's identity: constitution and configurations as
 drawn, aromatic rings as one form.* What that means, plainly:
 - **a chiral product and its mirror image are two structures.** So are two
   diastereomers, and E and Z;
@@ -989,7 +1106,12 @@ drawn, aromatic rings as one form.* What that means, plainly:
   of 1,4-dimethylcyclohexane are alike only until the other centre is
   counted, so its cis and trans stay two structures, a pseudoasymmetric
   centre keeps its r or s, and the two enantiomers of a spirane such as
-  2,6-dimethylspiro[3.3]heptane are two structures. Places are filled one
+  2,6-dimethylspiro[3.3]heptane are two structures. Whether a centre given
+  sets something is asked by writing the structure with it turned over
+  (`unitsOf`) - but a centre no two of whose groups share a class of the
+  constitution sets something whatever else is given (`groupsParted`), and
+  is told so with no writing: all but a few centres of a long peptide, whose
+  every writing goes through the whole chain. Places are filled one
   at a time, the lowest in the canonical order first, then asked again.
   The order matters, so it is always that one - but a centre or double
   bond two of whose groups are alike (two methyls, PPh3's three phenyls:
@@ -1005,8 +1127,7 @@ drawn, aromatic rings as one form.* What that means, plainly:
   their own that settled first (tri-tert-butylmethanol). Two arms of a
   ring are no cage (cis- and trans-1,4-dimethylcyclohexane), nor are
   bridges to different atoms (tropine and pseudotropine). So its identity never turns on which
-  way it was filled in, as it could where a search runs out of steps
-  (Pd(PPh3)4). A double bond's cis or trans that sets nothing with the
+  way it was filled in, as it could where a search runs out of steps. A double bond's cis or trans that sets nothing with the
   rest as given - its end's two groups alike while another place is open:
   a cyclohexylidene's C=C with its ring's C4 plain - is none, in the
   drawing as read and in every canonical text (`settingCisTrans`,
@@ -1044,7 +1165,25 @@ drawn, aromatic rings as one form.* What that means, plainly:
   phosphinate ester, a phosphonate with two unlike esters, a sulfoxide
   and a sulfinate ester keep theirs. Se and Te are the text's; As and Sb
   are Meno's own extension of it (P-93.2.2: "treated in the same
-  manner");
+  manner"). An iodine's or a xenon's ends share so too where it has six
+  bonds: a perxenate's six oxygens are alike, whichever two are drawn =O;
+- **the two like donors of a delocalised ligand are alike, whichever is
+  drawn with the double bond** (`src/lib/chem/perception/donorEnds.ts`):
+  an acetylacetonate is drawn with one C-O and one C=O, and either oxygen
+  may be the one drawn double. Two donors of one element on a metal, or
+  on a main-group atom of six bonds, are compared as one kind where an
+  unbroken run of single and double bonds in turn leads from the one drawn
+  single to the one drawn double. So Co(acac)3, Al(acac)3,
+  Fe(S2CNMe2)3 and a tris(tropolonate) are one structure each, SnCl2(acac)2
+  and TiCl2(acac)2 two, cis and trans, and a chelate whose ends differ -
+  a trifluoroacetylacetonate, a salicylaldehydate - keeps them apart: fac-
+  and mer-Al(tfac)3 are two. A chelating or bridging carboxylate, an
+  amidinate and a porphyrin's four N read so too. Three kinds stay as
+  drawn, on the safe side: donors of two elements (an O and an N: a
+  ketoiminate drawn the other way is a second structure), a run through a
+  double bond outside a ring of seven or fewer, which can be cis or trans,
+  and an oxygen of the ligand on no metal (a carbonate's third). On no
+  metal - an enol and its ketone - the two are tautomers, two structures;
 - **a racemate, "one or the other" and the drawn absolute are three
   structures** (CTfile enhanced stereo: AND, OR and ABS groups, which
   Meno reads from a V3000 molfile and draws as *and1*, *or1*, *abs*;
@@ -1076,11 +1215,12 @@ drawn, aromatic rings as one form.* What that means, plainly:
   cisplatin and transplatin, fac and mer, the cis and trans forms of
   [Co(en)2Cl2]+ (Brecher 2006, ST-2.6 and ST-2.11). A drawing states
   them for a metal of six donors however drawn, and for a metal of four
-  drawn as the X or in ST-2.6's wedge form, or as the upright cross where
-  it is surely square planar (Pt(II), Pd(II), Au(III), Rh(I), Ir(I)) and
+  drawn as the X or in ST-2.6's wedge form, or as a cross, upright or turned
+  any way on the page, where it is surely square planar (Pt(II), Pd(II), Au(III), Rh(I), Ir(I)),
+  a chelate's as any other (PtCl(gly)(NH3)), and
   not marked "Which donors are next to each other is not given", as Meno
-  marks one it laid out with nothing given. Any other upright cross states
-  no geometry and is read as none, and so is any metal, of four donors or
+  marks one it laid out with nothing given. Any other metal's upright cross
+  states no geometry and is read as none, and so is any metal, of four donors or
   six, that still carries that mark. A drawing nearer the diagonals is the
   X, one nearer the page's axes the cross. A surely square-planar metal held
   to another by bridges - [Pt2Cl4(NH3)2]'s, its donors joined only through
@@ -1091,29 +1231,56 @@ drawn, aromatic rings as one form.* What that means, plainly:
   them at the metal is at least 150 degrees (four donors) or 135 (six:
   a terpyridine holds its outer donors short of a line), with no other
   donor within 15 degrees of that angle. A flattened tetrahedron and a
-  trigonal prism have none. An entry's stereo key in 3D holds those pairs
+  trigonal prism have none. Places in 3D say the hand too: of six donors by
+  those pairs and which way round the others go, of five by the ideal shape
+  their angles come nearest (`lib/chem/donorShape.ts`: a trigonal bipyramid
+  or a square pyramid, no further than 20 degrees from it). So Lambda and
+  Delta, axial and equatorial, apical and basal are two stereoisomers each
+  pair, and conformers of one are one. Half-way between two shapes, or in a
+  trigonal prism, the centre is not read: its key says so, and it is a
+  duplicate of none that is read. Donors bonded to each other, a ligand side
+  on, are not told apart so yet. An entry's stereo key in 3D holds those pairs
   in one key with its ligands' configurations as its places give them -
   centres, double bonds' cis or trans - so that which ligand is across
   which donor is kept with the hand of each: PtCl(L)3 with two L of one
   hand and one of the other, the odd one across Cl or beside it, is two
-  stereoisomers. A main-group atom of six bonds (SF4Cl2) carries no
-  arrangement yet (below, *what identity joins*); a drawing nobody made
-  marks it "Which of its bonded atoms are next to each other is not
-  given". A hydrogen counted in a metal's label, or written inside its
-  bracket (`[PtH]`), has no place among the donors: such a metal is given
-  no arrangement and no mark, so cis- and trans-PtHCl(PMe3)2 drawn so are
-  one structure; with the H drawn as an atom of its own, bonded to the
-  metal, they are two. As for a centre, an arrangement that sets
+  stereoisomers. A main-group atom of six bonds is read as a metal of six
+  donors is (`arrangedCentre`): cis- and trans-SF4Cl2, fac- and
+  mer-SF3Cl3 are two structures each pair, drawn on six spokes, written
+  with an `@OH` or in 3D. Its text says the arrangement only where one is
+  given and sets something; given none, it is the third structure below,
+  and SF6 and SF5Cl have none. (An atom of six bonds that is a corner of
+  a cage - a silicon in a carborane - is no such centre.) A hydrogen
+  bonded to the centre has its place like any other donor where it is
+  drawn as an atom, written as `[H]` or placed in 3D: cis- and
+  trans-PtHCl(PMe3)2, fac- and mer-IrH3(PMe3)3 are two structures each
+  pair. Counted in the metal's label, or written inside its bracket
+  (`[PtH]`), it has none: the arrangement is not given, wherever the other
+  donors lie, and the structure is neither isomer. So is one written as a
+  label, or in one: PtCl2(NH3)2, or SF4Cl on a phenyl, says what is there
+  and not which lies across from which, so it is read as not given, and
+  marked so where it is drawn out (`labelsMarked`); a group folded under a
+  label from a drawing keeps the arrangement it was drawn with. As for a centre, an arrangement that sets
   nothing is filled in: PtCl4 2-, PtCl3(NH3)-, [Co(NH3)6]3+, Pt(en)Cl2
   and [Co(en)3]3+ are one structure each, given or not. A metal all of
   whose donors, or all but one, are groups alike as wholes (each hanging
   from the metal alone: PtCl3Br 2-, RhCl(PPh3)3, Pd(PPh3)4) carries no
   arrangement, one given taken off, with no search of the whole
-  structure, as such a centre carries no sense. A chelate's two
+  structure, as such a centre carries no sense. A group goes on through a
+  metal's pi ligand and its star: a ferrocenyl group is all of the
+  ferrocene, so a CH between two of them whose other rings carry centres
+  of opposite hand is one of two structures. A chelate's two
   ends, joined by a ring of seven atoms or fewer with the metal, are
-  never taken as across; and two donors a third holds flat - the third in
-  a ring of five or six off the metal, it and its two ring neighbours
-  trigonal, each led to its donor by trigonal atoms in a chelate ring of
+  never taken as across. The ring is counted by bonds, each atom of a pi
+  ligand bonded to its metal: a 1,1'-bis(phosphino)ferrocene's is of six
+  (the metal, P, C, Fe, C, P), and cyclooctadiene's or norbornadiene's two
+  C=C are next to each other, so PtCl2(cod) is one structure, given or
+  not; two phosphines each on a ferrocene of its own may be across. A
+  drawing that sets a chelate's two ends across all the same is taken at
+  its word: Pd(dppf)2 with one dppf across itself keeps an identity of its
+  own, as Pd(dppe)2 does. And
+  two donors a third holds flat - the third in a ring of five or six off
+  the metal, it and its two ring neighbours trigonal, each led to its donor by trigonal atoms in a chelate ring of
   five or six - always are: a porphyrin's opposite N, terpyridine's outer
   two, dipicolinate's two O, so such a complex has one arrangement. A path
   of CH2 holds nothing flat: cyclam, dien and salen stay open. A complex whose arrangement can be more than
@@ -1121,21 +1288,109 @@ drawn, aromatic rings as one form.* What that means, plainly:
   matching neither isomer until it is given. Two metals held by bridges,
   whose cis and trans dimers differ only together ([Pt2Cl4(NH3)2]), are
   each taken as not given alike, not only the one the canonical order
-  fills last (`arrangementOpen`);
+  fills last (`arrangementOpen`). A cage two of whose bridges are alike has
+  no sense at its bridgeheads, held by a metal or not: norbornadiene on
+  PdCl2 or Mo(CO)4, triptycene with a Cr(CO)3 on two of its rings. It has
+  one where what the metal holds tells its two ways round apart: a
+  bicyclo[2.2.2]octadiene with a methyl on each C=C, both next to one
+  bridgehead, on a palladium with a Cl across from one C=C and a Br across
+  from the other; or a cage two N of which hold one zinc, with a Cl and a
+  Br on it and its own sense given. A metal elsewhere in the drawing says
+  nothing of a cage. A bridge of four atoms or more keeps bridgeheads in and
+  out apart, with a metal on it as without;
+- **a ligand bound to a metal face-on** (eta, `perception/faceOnForm`) is
+  compared in one form, however it is drawn: with a line or an arrow to each of
+  its atoms, with one bond to its middle, or in two pieces, a carbon's line
+  beside a bond to the middle of the rest. Its atoms are named by one star on
+  the metal, and its lines are gone. Its bonds are of one kind where its double
+  bonds may be drawn another way - round a cyclopentadienyl or an arene, in an
+  indenyl's benzo ring, along a pentadienyl; a diene keeps the double bonds of
+  its one Kekule structure, and their cis and trans, and a pentadienyl whose
+  double bond states one is compared as drawn. Each atom keeps its hydrogens,
+  so eta5-C5H5 and eta4-C5H6 are two. The charges of its atoms are the
+  metal's: two Cp- on an Fe2+ is ferrocene, and ferrocenium is another; a ring
+  between two metals keeps its own. An unpaired electron drawn on it stays
+  said, on whichever of its atoms it is. Only its own atoms' charges move: a
+  carbonyl drawn C- and O+ beside it is as drawn. Which atoms are bound so is
+  what the formula and the 3D read (`perception/faceOn`); an alkene is one
+  where the drawing says so, its two plain lines a metallacyclopropene's
+  (`chem/faceOnDrawn`). What is said round the metal - which donors lie across,
+  its own configuration - is read of the ligand as one donor. A label that
+  names such a ligand on a metal (Cp, Cp*, allyl, cod) is bound as in 3D; one
+  Meno has no ligand for (C5H5) stays a label. Which face of a ring the metal
+  is on is one by lines and by middles: its two hands, and none given, are
+  three. A chain with a configuration given at one of its atoms is compared as
+  drawn, by lines and by its middle apart;
+- **an allyl on a metal** (eta-3, `perception/allylEnds`) is compared in one
+  form, however it is drawn: on one bond to its middle, with a line to each of
+  its three carbons, or with a line to one end and a bond to the double bond of
+  the other two; its two C-C bonds of one kind, and a charge drawn on it the
+  metal's. So a 1-methylallyl is one ligand from whichever end it is
+  written. A group on an end carbon is **syn** (on the side of the middle
+  carbon's hydrogen) or **anti** (on the other end's side), read from where it is
+  drawn, flat or with depth, and the two are two compounds; the text says it at
+  the group's bond (`:1syn`, `:1anti`). A molecule in 3D is read the same way,
+  so its drawing has that side, and conformers whose groups stand on two sides
+  are two configurations (`lib/chem/arrangement` `arrangementKey`). A group on a wavy bond, wherever it
+  is, one drawn on the line of the end's bond, or two on one side of it, says
+  neither: a third structure, its side not given, as a double bond with a wavy
+  bond beside it or drawn straight on is; the ways of drawing it are one. Nothing is said where it sets
+  nothing: the end's two groups alike (3-methylbut-2-enyl), or its bond in a
+  ring of seven or fewer (cyclohexenyl, anti by its ring). An allyl with a
+  wedge read at one of its carbons is compared as drawn. The key a file
+  keeps of a structure with such an allyl is another than it was, so a step's
+  values for one are asked for again;
+- **an unpaired electron in a pi system** (`perception/openShell`) belongs to
+  the system, wherever it is drawn, and so do the system's charges. The radical
+  cation of N,N-dimethyl-p-phenylenediamine drawn with its mark at either
+  nitrogen or in the ring is one compound, as are a semiquinone's anion, a
+  benzyl and a phenoxyl radical, but-2-enyl from its two ends, a ketyl, a
+  nitroxide drawn N-O(.) and N(+.)-O(-), a peroxyl, an alpha-amino radical, a
+  verdazyl, a nitronyl nitroxide and a carbazolyl. The system is the atoms
+  reached from the one with the electron over bonds between atoms that have an
+  orbital for it: a C, N, P or B of three neighbours at most, an O or S of two,
+  hydrogens counted, whatever bonds and charges they are drawn with - so it is
+  the compound's and not the drawing's. Its bonds are written of one kind, its
+  atoms with no charge and no mark, each with how many unpaired electrons the
+  system is drawn with and its charge.
+  - Apart stay: the neutral compound, its cation and its anion; one unpaired
+    electron, two in one system, and two on one atom, singlet or triplet, which
+    stay at that atom; tautomers, since the hydrogens stay where they are
+    (phenoxyl and the hydroxyphenyls, a distonic ion and its conventional
+    isomer); and two systems with a saturated atom between them, each with its
+    own electrons and charge. A charge at an atom of four single bonds is none
+    of the system's.
+  - An electron on a metal and one on its ligand are two statements: a metal is
+    in no system, nor is an atom it is bound to face-on.
+  - An electron or a charge in the plane of its atom's own double bond stays at
+    the atom: a phenyl's, a vinyl's, an acyl's, an iminyl's. It is shared where
+    an atom beside it has two pi bonds, as a propargyl radical drawn as an
+    allenyl. A hole at an N+, O+ or S+ with a double bond (pyridine's, a
+    ketone's radical cation) is taken as the system's: a drawing does not say
+    which electron of the molecule is gone.
+  - A cis or trans stated on a bond of the system stands, and one not stated is
+    another than one stated, as everywhere. So but-2-enyl drawn from its CH2
+    with its double bond trans is another than one drawn from its CH, which can
+    state none. With an allene in it whose hand is stated, a system is compared
+    as drawn.
+  - A halogen, and an atom of the third period or below other than P and S, is
+    in no system: an electron drawn on it stays there. So is a P or S with more
+    neighbours than above. A charge alone, with no unpaired electron, is at the
+    atom it is drawn on: an amidinium's two drawings are two;
 - **what identity joins** - the one list of two compounds that identity,
   for now, writes as one structure (each a known limit, to be cured):
-  - the hand of an octahedral centre: the two enantiomers of
-    [Co(en)3]3+ are one structure. With two such centres, or one beside
-    another place that is set, structures that differ by a hand are
-    joined though they are not mirror images: two metals of six donors
-    sharing an edge, their axial donors on one side of the bridges' plane
-    or on opposite sides, are one structure where they are two compounds;
-  - the arrangement of a main-group atom of six bonds: cis- and
-    trans-SF4Cl2, fac- and mer-SF3Cl3 are one structure each pair;
-  - a metal's hydride counted in its label or bracket, not drawn as an
-    atom (above): its cis and trans forms are one structure.
+  - two octahedra that share an edge drawn in plain lines, their axial
+    donors on one side of the bridges' plane or on opposite sides: drawn
+    with wedges at each metal they are two structures, in plain lines one,
+    how each metal's donors stand not stated;
+  - a plane of chirality other than a metal's on a ring: a cyclophane's, and
+    which face of an allyl's, a diene's or an alkene's chain a metal is on.
+    Which face of a ring it is on is read where the drawing shows it, by its
+    front edge (docs/LAYOUT-2D.md, section 7, *Which face the metal is on*):
+    the two hands of a ferrocene with two unlike groups on one ring are two,
+    and one drawn with no such edge is a third, its hand not given.
 
-  For a step that judges structures drawn by identity - *Duplicates* on
+  For a step that judges structures drawn by identity - *Remove duplicates* on
   structures drawn, *Same as* - two such compounds are counted as one:
   the second is set aside as a copy of the first;
 - **a limit, on the safe side:** some writings that leave the same thing
@@ -1181,8 +1436,9 @@ drawn, aromatic rings as one form.* What that means, plainly:
   `identityKey`, checks each one against the change, and adds a test
   where the change matters to it;
 - **the canonical search has a budget** (`settleBudget` in
-  `src/lib/chem/perception/symmetry.ts`). A very large, very symmetric structure
-  that exhausts it can be written two ways, so a duplicate can be missed.
+  `src/lib/chem/perception/symmetry.ts`; *Identity* above). A structure that
+  exhausts it - none of Meno's corpora does - can be written two ways, so a
+  duplicate can be missed.
   It never judges two different structures the same, except by the rules
   above (Kekulé structures, bond-shift isomers, hydrogens folded in): the
   text writes the whole structure. Where the budget ran out for any product, the set
@@ -1217,8 +1473,9 @@ RDKit is in the script and the fixture only, never in core.
 #### Whether one structure holds another (2026-11-04)
 
 Meno's own substructure search (`src/lib/chem/substructure.ts`,
-`holdsSubstructure`), for a conversation's search of the page and, later,
-for queries written as SMARTS. It finds each atom of the structure asked
+`holdsSubstructure`), for a conversation's search of the page; a pattern
+written as SMARTS has a matcher and rules of its own (FILE-IO.md,
+*SMARTS*). It finds each atom of the structure asked
 for (the query) among the atoms of the other (the target), one to one,
 with every bond between query atoms a bond between their matches. A
 target's further atoms and bonds are no matter: it is not an induced match.
@@ -1495,7 +1752,7 @@ read for it.
 | **Atom map**: a reaction | Mapping is part of drawing reactions, so it belongs in core. A Diels-Alder already defeats the fewest bond changes, so the port of a working mapper is the starting point |
 | **Atom map**: the bond changes | Once the products are in the reactants' numbering, the bond changes are the bonds whose order differs between the two: a comparison under one numbering |
 | **Compare bonding** | Meno already reads bonds and their orders from distances (#230, from Pyykkö's covalent radii) and perceives R or S and E or Z. With the numbering fixed, comparing with a reference is comparing two lists of bonds, and of stereo labels, atom by atom |
-| **Duplicates** with symmetry | Meno's canonical numbering (#319, #350) gives each atom's symmetry class. The RMSD with symmetry is the lowest RMSD over the graph's automorphisms, each laid over by the quaternion fit Meno's *Duplicates* uses today (Horn 1987; Coutsias, Seok and Dill 2004), as described by Meli and Biggin (J. Cheminform. 12, 49 (2020)). A cap on the automorphisms tried (tert-butyl groups multiply them) is said when it is met |
+| **Remove duplicates** with symmetry | Meno's canonical numbering (#319, #350) gives each atom's symmetry class. The RMSD with symmetry is the lowest RMSD over the graph's automorphisms, each laid over by the quaternion fit Meno's *Remove duplicates* uses today (Horn 1987; Coutsias, Seok and Dill 2004), as described by Meli and Biggin (J. Cheminform. 12, 49 (2020)). A cap on the automorphisms tried (tert-butyl groups multiply them) is said when it is met |
 | **Atom map**: conformers onto their species | The same full map, its bonds to stay the same: ACCeL pairs like atoms as it extends a map - a methylene's hydrogens by their handedness, an =CH2's by E or Z, a methyl's by the torsion - so only equivalent atoms take each other's numbers |
 | **Mode on atoms** | A vibration is a displacement per atom, which the program plugins already read. Whether the listed atoms move most is their share of the displacement against the rest: arithmetic on Meno's own data |
 
@@ -1521,7 +1778,7 @@ abstract*:
 | *Barriers* (lowest or ensemble, differences, ratio, diagram) | **Changed**: *Rank* or *Ensemble energy*, *Relative*, *Energy diagram*; the ratio between competing paths is a step of its own that Meno does not have yet (not *Populations*, which takes minima) | four roles were bundled |
 | *Free energy* | **Changed**: *Add*, with a *Number* for the standard-state term | a sum is a sum |
 | *Check bonding*, *Match end points*, *Check the vibration* | **Changed**: *Compare bonding* and *Mode on atoms* (Meno), with *Take frames*, *Join* and *Filter* | the match was four roles in one |
-| An ACCeL plugin | **Changed**: none in this plan; *Atom map*, *Compare bonding*, *Duplicates* with symmetry and *Mode on atoms* are Meno's | the maintainer: mapping is basic to Meno, and the rest is easy in-house |
+| An ACCeL plugin | **Changed**: none in this plan; *Atom map*, *Compare bonding*, *Remove duplicates* with symmetry and *Mode on atoms* are Meno's | the maintainer: mapping is basic to Meno, and the rest is easy in-house |
 | *Boltzmann average*, *Scale*, *Spectrum*, *Compare* | **Changed**: *Average*, *Linear*, *Broaden*, *Errors*, *Curve similarity* | general names for single roles; *Linear* with *a* = −1 mirrors a curve |
 | Filter's "relative to its group" | **Changed**: *Relative* before *Filter* | one role a node |
 | Energy window, Choose one, As conformers | **Changed**: cases of *Relative* + *Filter*, *Rank*, *Group*; dropped from saved workspaces | the maintainer asked for a clean set (question 16) |
@@ -1621,7 +1878,7 @@ side together, on the *Atom map* card); set **P** holds the products drawn.
 5. **Relative** then **Filter** (Meno): within 10 kcal/mol of the lowest in
    each group [`energy_limit_to_empopt`].
 6. **Optimise** (xTB, GFN2), *done* [110].
-7. **Duplicates** (Meno): RMSD 0.1 Å, with symmetry [`rmsd_limit`].
+7. **Remove duplicates** (Meno): RMSD 0.1 Å, with symmetry [`rmsd_limit`].
 8. **Compare bonding** (Meno), each against its species in S, matched on
    *species*, coordination bonds passed over: *same* [the bonds check].
 9. **Relative**, **Filter** and **Rank** (Meno): within 5 kcal/mol, the first
@@ -1671,7 +1928,7 @@ side together, on the *Atom map* card); set **P** holds the products drawn.
     (Meno) writes *path* on each.
 19. **Take frames** (Meno): the highest energy, giving the guesses G [124].
 20. **Measure** (Meno): the forming bonds, atoms from BC [`calc_length`].
-21. **Duplicates** (Meno), with symmetry [`rmsd_limit`].
+21. **Remove duplicates** (Meno), with symmetry [`rmsd_limit`].
 22. **Frequencies** (xTB) [125].
 23. **Filter** (Meno): exactly one imaginary vibration [`check_freq`].
 24. **Follow the reaction path** (ORCA plugin, IRC with xTB) [125_F, 125_B].
@@ -1723,7 +1980,7 @@ side together, on the *Atom map* card); set **P** holds the products drawn.
     1 mol/L at 298.15 K. Then **Add** (Meno): 41's energy, plus 37's thermal
     correction to G, plus 42. Each part is worked out at the same geometry,
     so *Add* takes them; the result is G at the DFT level.
-43. **Duplicates** (Meno, with symmetry), then **Populations** (Meno) in each group
+43. **Remove duplicates** (Meno, with symmetry), then **Populations** (Meno) in each group
     of minima [`calc_distribution`]. For the saddle points of a path, ConfoTS's
     `distribution` is the share within the path: the step of 46, which Meno does not have yet.
 44. **Rank** (Meno), the lowest in each group, or **Ensemble energy** (Meno)
@@ -1748,7 +2005,7 @@ side together, on the *Atom map* card); set **P** holds the products drawn.
 **The nodes F uses:**
 - **Meno's** (21): Atom map, Merge, Tag, Restraints, Torsion restraints, Relative, Filter, Rank,
   Re-bond, Take frames, Measure, Join, Displace, Number, Add, Populations,
-  Ensemble energy, Energy diagram, Duplicates, Compare bonding, Mode on atoms.
+  Ensemble energy, Energy diagram, Remove duplicates, Compare bonding, Mode on atoms.
 - **Program plugins'** (8): Conformers, Optimise, Minimise with restraints,
   Path search, Frequencies, Follow the reaction path, Optimise to a saddle
   point, Energy.
@@ -1806,7 +2063,7 @@ diastereomers, drawn into one set. Which relative configuration do its ¹H
 and ¹³C shifts support, and which absolute configuration does its ECD?
 
 1. **Conformers** (CREST): each conformer's group is its candidate.
-2. **Relative**, **Filter** (Meno), within 6 kcal/mol, then **Duplicates**
+2. **Relative**, **Filter** (Meno), within 6 kcal/mol, then **Remove duplicates**
    (Meno), with symmetry.
 3. **Optimise** (ORCA or Gaussian, B3LYP-D3(BJ)/def2-SVP, on the cluster).
    Its *failed* exit is run again as in F, if wanted.
@@ -1840,7 +2097,7 @@ and ¹³C shifts support, and which absolute configuration does its ECD?
     matches.
 
 **The nodes G uses:**
-- **Meno's** (15): Relative, Filter, Duplicates, Displace, Merge, Add,
+- **Meno's** (15): Relative, Filter, Remove duplicates, Displace, Merge, Add,
   Populations, Equivalent atoms, Linear, Average, Join, Errors, Chart,
   Broaden, Curve similarity.
 - **Program plugins'** (6): Conformers, Optimise, Frequencies, Energy, NMR
@@ -1953,7 +2210,7 @@ open, one plugin to a PR.
    - PLUGINS.md documents the plugin entry, with a version number.
 2. **Identity and symmetry classes**, from the canonical numbering of #319
    and #350 once they are merged; the graph's automorphisms within those
-   classes, capped. Until then *Duplicates* compares atoms in their own
+   classes, capped. Until then *Remove duplicates* compares atoms in their own
    order, as today (question P).
 3. **Collections, members and keeping.**
    - Collections in the file; members explicit and in order; the frame's
@@ -1972,7 +2229,7 @@ open, one plugin to a PR.
 6. **Large sets**: the summary frame, the table in the column, putting
    entries on the page; layout worked out where shown.
 7. **Meno's nodes for sets and numbers**: *Filter*, *Rank*, *Group*,
-   *Merge*, *Join*, *Duplicates* (with symmetry, from 2), *Number*, *Add*,
+   *Merge*, *Join*, *Remove duplicates* (with symmetry, from 2), *Number*, *Add*,
    *Relative*, *Linear*, *Populations*, *Ensemble energy*, *Average*.
    Today's *Energy window*, *Choose one* and *As conformers* go.
 8. **The plugin contract.**
@@ -2135,7 +2392,7 @@ None open. Every question raised in the five rounds is answered below.
   is not the job's, outputs of a run Meno did not start) stop the step;
   *Adopt* is per job, recorded with when, and the adopted result is marked
   wherever it is shown.
-- **P:** until #319 and #350 are merged, *Duplicates* compares atoms in
+- **P:** until #319 and #350 are merged, *Remove duplicates* compares atoms in
   their own order; symmetry and the automorphisms come with
   PR 2.
 - **Q:** a save past 500 MB says the workspace is large; the threshold is a

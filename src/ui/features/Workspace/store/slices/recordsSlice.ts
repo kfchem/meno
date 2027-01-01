@@ -3,6 +3,7 @@ import type { DocumentStore } from "../../../../../lib/doc";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
 import type { EditorState, RecordSwap } from "../types";
+import { comingIntoView } from "../../utils/appear";
 import { recordsGathered, recordsGrid, recordsOf, shownModel, shownRecord, STACK_SWAP_MS } from "../../utils/stacks";
 
 type SetState = StoreApi<EditorState>["setState"];
@@ -56,7 +57,8 @@ export function createRecordsSlice(doc: DocumentStore<WorkspaceDocument>, set: S
       const { fullModel } = get();
       const records = recordsOf(fullModel, stack);
       if (records.length < 2 || fullModel.atoms.some((a) => a.stack?.id === stack && a.stack.spread)) return;
-      doc.edit("lay out as a grid", (d) => ops.spreadRecords(d, stack, recordsGrid(d.model, stack)));
+      // (the records out of sight come into view, each as it goes from the stack to its place: utils/appear)
+      comingIntoView(() => doc.edit("lay out as a grid", (d) => ops.spreadRecords(d, stack, recordsGrid(d.model, stack))));
     },
     gatherRecords: (stack: number, shown: number) => {
       const { fullModel } = get();

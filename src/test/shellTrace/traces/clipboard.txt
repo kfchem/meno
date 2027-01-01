@@ -1,0 +1,12 @@
+# a copy: a text and a picture
+clipboard_takes {}
+clipboard_write {"bytes":7,"sha256":"5c7408c3b9e2792fe7873c6f36133bff25ccd8e90c38d04b29d62bcd37b27f91"} {"headers":{"items":"text:t:3,png:b:4"}}
+# a paste
+clipboard_read {"flavors":["meno","text"]}
+clipboard_file_names {}
+clipboard_file {"index":0}
+clipboard_file {"index":1}
+open_workspaces_from {"board":"clipboard"}
+# a drop
+open_workspaces_from {"board":"drag"}
+drag_read {"flavors":["meno","png"]}

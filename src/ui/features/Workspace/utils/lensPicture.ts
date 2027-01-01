@@ -28,6 +28,19 @@ export function lensSize(box: Box): { width: number; height: number } {
   return { width: Math.max(1, Math.round(Math.max(box[2] - box[0], 1) * k)), height: Math.max(1, Math.round(Math.max(box[3] - box[1], 1) * k)) };
 }
 
+/** How large a number's picture is shown at most in the table of a PDF's compounds, in px. */
+const CAPTION_MOST = { width: 88, height: 40 };
+/** How tall a caption's letters are shown, in px: their boxes, as tall as their typeface, so that a digit stands as tall as one of the table's own (`text-xs`). */
+const CAPTION_LETTER_PX = 13;
+
+/** The size a caption's region is shown at in that table: its letters - `tall` points in the PDF - as tall as the table's own; where that is not known, its own size, a point a pixel, or up to one and a half times; made smaller to fit `CAPTION_MOST`. */
+export function captionSize(box: Box, tall: number | null): { width: number; height: number } {
+  const w = Math.max(box[2] - box[0], 1);
+  const h = Math.max(box[3] - box[1], 1);
+  const k = Math.min(tall ? CAPTION_LETTER_PX / tall : 1.5, CAPTION_MOST.width / w, CAPTION_MOST.height / h);
+  return { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) };
+}
+
 /** The most a card's picture of a structure with its caption is shown at, in pixels: past it, all of it is reduced to fit. */
 export const LENS_WHOLE = { width: 320, height: 240 } as const;
 /** The paper kept round a caption, in points, on each side where it reaches past the structure. */

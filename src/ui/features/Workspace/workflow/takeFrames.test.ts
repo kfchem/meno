@@ -3,10 +3,11 @@ import type { Property } from "../../../../lib/entry";
 import type { Molecule3D } from "../store/types";
 import { factor } from "../../../../lib/units";
 import { addMolecule3d, emptyWorkspaceDocument } from "../document";
-import { kindInfo } from "./kinds";
+import { kindSaid } from "./kindSaid";
 import { addSet, addStep, connect } from "./model";
 import { runStep, type RunWith } from "./run";
 import { keptNames, takeFrames } from "./takeFrames";
+import "../../../../testing/runsThere";
 
 const KCAL = factor("kcal/mol", "Eh");
 /** A path of five images - water's hydrogen moved along x - their energies (kcal/mol above the first) rising to a top at the third and down past where it began: a step's path, its last frame its entry. */
@@ -89,9 +90,13 @@ describe("Take frames", () => {
     expect(ok(takeFrames([irc], "last")).kept[0]).not.toHaveProperty("properties");
     // (a name no molecule holds: said, as one some do not are)
     expect(ok(takeFrames([irc], "last", 1, ["path", "pc"])).said).toBe("1 frame of 1 molecule: the last, keeping its molecule's path and pc · pc not on any molecule");
-    // (a molecule that does not hold a name another does: said, never passed over - as typed, never made small)
+    // (a molecule that does not hold a name another does: said, never passed over; one typed with other capitals is the one there is)
     const other: Molecule3D = { ...irc, id: 8, title: "irc b", properties: [{}, {}, { species: value("species-3") }, {}, {}] as Record<string, Property>[] };
-    expect(ok(takeFrames([irc, other], "last", 1, ["Path", "path"])).said).toBe("2 frames of 2 molecules: the last, keeping its molecule's Path and path · Path not on any molecule · path not on 1 molecule");
+    expect(ok(takeFrames([irc, other], "last", 1, ["Path", "path"])).said).toBe("2 frames of 2 molecules: the last, keeping its molecule's path · Path read as path · path not on 1 molecule");
+    // (its own capitals kept in the line, where that is how it is held; and one that fits two is asked for)
+    const capitals = { ...irc, properties: [{}, {}, { MW: value(46.07), mw: value(46), Mark: value("a") }, {}, {}] as Record<string, Property>[] };
+    expect(ok(takeFrames([capitals], "first", 1, ["mark", "MW"])).kept[0].properties).toEqual({ Mark: value("a"), MW: value(46.07) });
+    expect(takeFrames([capitals], "last", 1, ["Mw"])).toEqual({ ok: false, said: '"Mw" may be MW or mw: write it as one of them is' });
     // (its entry frame taken, holding its molecule's own: no "kept its own" said)
     expect(ok(takeFrames([irc], "entry", 1, ["path", "species"])).said).toBe("1 frame of 1 molecule: each one's entry frame, keeping its molecule's path and species");
     // (a molecule of several entry frames - each an entry of its own - has none of its own to keep)
@@ -101,9 +106,9 @@ describe("Take frames", () => {
 
   it("names on its card what it keeps from each frame's molecule, one name to a line, each once", () => {
     expect(keptNames(" path \n\nspecies\npath\n")).toEqual(["path", "species"]);
-    expect(kindInfo("take-frames").how!({ which: "last", either: 1, keep: "path\nspecies" })).toBe("the last, keeping its molecule's path and species");
-    expect(kindInfo("take-frames").how!({ which: "last", either: 1, keep: "path\nspecies\npc" })).toBe("the last, keeping its molecule's path, species and pc");
-    expect(kindInfo("take-frames").how!({ which: "last", either: 1, keep: "" })).toBe("the last");
+    expect(kindSaid("take-frames").how!({ which: "last", either: 1, keep: "path\nspecies" })).toBe("the last, keeping its molecule's path and species");
+    expect(kindSaid("take-frames").how!({ which: "last", either: 1, keep: "path\nspecies\npc" })).toBe("the last, keeping its molecule's path, species and pc");
+    expect(kindSaid("take-frames").how!({ which: "last", either: 1, keep: "" })).toBe("the last");
   });
 
   it("refuses the highest where a frame has no energy, naming the molecule - never the highest of those that have one", () => {
@@ -139,7 +144,7 @@ describe("Take frames", () => {
     const W: RunWith = { extentOf: () => ({ x0: -1, x1: 1, y0: -1, y1: 1 }), byOf: () => "meno", now: 1000 };
     const ran = runStep(doc, step, W).steps!.find((s) => s.id === step)!.ran;
     expect([ran?.ok, ran?.said]).toEqual([true, "3 frames of 1 molecule: the highest in energy and 1 frame either side"]);
-    expect(kindInfo("take-frames").how?.({ which: "last" })).toBe("the last");
+    expect(kindSaid("take-frames").how?.({ which: "last" })).toBe("the last");
   });
 
   it("keeps on the page what its card names from each frame's molecule, and nothing else of it", () => {

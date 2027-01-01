@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { forgetKey, keepKey, keyHeld } from "./modelKey";
+import { pluginsBy } from "../../test/appsPlugins";
 
 /** The backend as the test has it: the keys kept, and what it was asked. */
 function backend(o: { nowhere?: boolean } = {}) {
   const kept = new Map<string, string>();
   const asked: { cmd: string; args: Record<string, unknown> }[] = [];
-  const ask = (async (cmd: string, args: Record<string, unknown>) => {
+  const ask = pluginsBy(async (cmd, args = {}) => {
     asked.push({ cmd, args });
     if (o.nowhere) throw new Error("No safe place to keep a key on this system");
     if (cmd === "model_key_set") kept.set(args.plugin as string, args.key as string);
     if (cmd === "model_key_forget") kept.delete(args.plugin as string);
     if (cmd === "model_key_held") return kept.has(args.plugin as string);
-  }) as never;
+  });
   return { ask, kept, asked };
 }
 

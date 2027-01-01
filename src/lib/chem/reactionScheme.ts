@@ -1,3 +1,4 @@
+import * as own from "../ownMath";
 import { arrowMeasures, arrowPath, arrowPieces, type ArrowForm, type ArrowKind, type ArrowLook } from "./reactionArrow";
 import { bondFraction, resolveStyle, type DrawingStyle } from "./style";
 import { greatest, least } from "./lists";
@@ -58,23 +59,38 @@ export function plusOutline(at: P, m: PlusMeasures): P[] {
  * target at the tail and its precursors at the point, the sides the other
  * way round; a line with no head does not say which way the reaction goes
  * (a connector, not a reaction); a two-headed one, not an equilibrium, joins
- * resonance forms of one species. One rule for everything that reads a drawn
- * reaction: an atom map, an RXN file, a set's roles. `use` is what it is read
+ * resonance forms of one species; a dipole arrow shows a direction by one
+ * molecule; and one with several heads by branches is as many reactions, one
+ * to each head from what stands at its tail (lib/chem/arrowBranches
+ * `reactionsOf`), where a map is of one. One rule for everything that reads
+ * a drawn reaction: an atom map, an RXN file, a set's roles. `use` is what it is read
  * for, said in the words of the reason ("map it", "export it").
  */
-export function reactionMeant(arrow: { kind?: ArrowKind | null; heads?: 0 | 1 | 2 }, use: "map" | "export" = "map"): true | { why: string } {
+export function reactionMeant(arrow: { kind?: ArrowKind | null; heads?: 0 | 1 | 2; branches?: readonly unknown[] }, use: "map" | "export" = "map"): true | { why: string } {
   if (arrow.kind === "noReaction") return { why: "a crossed-out arrow: no reaction" };
   if (arrow.kind === "retrosynthetic") return { why: `a retrosynthetic arrow: draw the reaction forward to ${use} it` };
+  if (arrow.kind === "dipole") return { why: "a dipole arrow: no reaction" };
   if (arrow.kind === "equilibrium") return true;
   if (arrow.heads === 0) return { why: "a line with no head: draw its head to say which way the reaction goes" };
   if (arrow.heads === 2) return { why: "a two-headed arrow joins resonance forms, not a reaction" };
+  if (arrow.branches?.length) return { why: `each head of a branched arrow is a reaction of its own: draw an arrow to each product to ${use} it` };
   return true;
+}
+
+/**
+ * Whether an arrow stands between structures, as a scheme's arrows do -
+ * whatever it says of them. A dipole arrow does not: it is drawn by one
+ * molecule, and what reads a drawn reaction or scheme passes it over as if
+ * it were not there.
+ */
+export function betweenStructures(arrow: { kind?: ArrowKind | null }): boolean {
+  return arrow.kind !== "dipole";
 }
 
 /** An arrow's tail and point. */
 export function arrowEnds(a: SchemeArrow): { from: P; to: P } {
-  const dx = (Math.cos(a.angle) * a.length) / 2;
-  const dy = (Math.sin(a.angle) * a.length) / 2;
+  const dx = (own.cos(a.angle) * a.length) / 2;
+  const dy = (own.sin(a.angle) * a.length) / 2;
   return { from: { x: a.x - dx, y: a.y - dy }, to: { x: a.x + dx, y: a.y + dy } };
 }
 
@@ -105,6 +121,24 @@ export function wordsLine<A extends SchemeArrow & Pick<ArrowForm, "corners">>(a:
 
 type RoleAtom = { id: number; x: number; y: number; sgroups?: readonly { id: number }[] };
 type RoleBond = { a: number; b: number; endpoints?: readonly number[] };
+
+/**
+ * Whether a "+" stands between the middles `p` and `q`: on the line from
+ * the one to the other, between them, and within a bond (`bondLength`) of it.
+ */
+function plusOnLine(p: P, q: P, pluses: readonly SchemePlus[], bondLength: number): boolean {
+  return pluses.some((s) => onLineBetween(s, p, q, bondLength));
+}
+
+/** Whether the "+" `s` stands on the line from `p` to `q`, between them, and within a bond (`bondLength`) of it. */
+function onLineBetween(s: SchemePlus, p: P, q: P, bondLength: number): boolean {
+  const d = { x: q.x - p.x, y: q.y - p.y };
+  const len2 = d.x * d.x + d.y * d.y;
+  if (!(len2 > 0)) return false;
+  const t = ((s.x - p.x) * d.x + (s.y - p.y) * d.y) / len2;
+  const off = Math.abs((s.x - p.x) * d.y - (s.y - p.y) * d.x) / Math.sqrt(len2);
+  return t > 0 && t < 1 && off < bondLength;
+}
 
 /** A drawn reaction's molecules by role, each the ids of its atoms. */
 export type ReactionRoles = { reactants: number[][]; products: number[][]; reagents: number[][] };
@@ -174,18 +208,7 @@ export function reactionRoles(
     return { ids: atoms.map((a) => a.id), min, max, c, along, across, role };
   });
 
-  // a "+" between two pieces: along the line from the one's middle to the
-  // other's, and within a bond of it
-  const plusBetween = (p: Piece, q: Piece) => {
-    const d = { x: q.c.x - p.c.x, y: q.c.y - p.c.y };
-    const len2 = d.x * d.x + d.y * d.y;
-    if (!(len2 > 0)) return false;
-    return pluses.some((s) => {
-      const t = ((s.x - p.c.x) * d.x + (s.y - p.c.y) * d.y) / len2;
-      const off = Math.abs((s.x - p.c.x) * d.y - (s.y - p.c.y) * d.x) / Math.sqrt(len2);
-      return t > 0 && t < 1 && off < bondLength;
-    });
-  };
+  const plusBetween = (p: Piece, q: Piece) => plusOnLine(p.c, q.c, pluses, bondLength);
   const gap = (p: Piece, q: Piece) =>
     Math.hypot(
       Math.max(0, p.min.x - q.max.x, q.min.x - p.max.x),
@@ -217,6 +240,72 @@ export function reactionRoles(
     products: byRole.products.sort(alongIt).map((m) => m.ids),
     reagents: byRole.reagents.sort((a, b) => side(a) - side(b) || alongIt(a, b)).map((m) => m.ids),
   };
+}
+
+/**
+ * `items` in reading order, by where each is (`at`; up is up): in rows top
+ * to bottom - a row is those whose heights lie within `rowGap` of its
+ * highest - and each row left to right.
+ */
+export function inReadingOrder<T>(items: readonly T[], at: (t: T) => P, rowGap: number): T[] {
+  const rows: T[][] = [];
+  let top = Infinity;
+  for (const t of [...items].sort((p, q) => at(q).y - at(p).y)) {
+    if (!rows.length || top - at(t).y > rowGap) {
+      rows.push([]);
+      top = at(t).y;
+    }
+    rows[rows.length - 1].push(t);
+  }
+  return rows.flatMap((row) => row.sort((p, q) => at(p).x - at(q).x));
+}
+
+/** A step of a scheme as numbering takes it: where its arrow's middle is, and its compounds on either side, each by its key, in reading order. */
+export type NumberedStep<K> = { at: P; reactants: readonly K[]; products: readonly K[] };
+
+/**
+ * A scheme's compounds in the order *Number compounds* numbers them: its
+ * steps in reading order by their arrows' middles (`inReadingOrder`, a row
+ * `rowGap` high) - rows top to bottom, each left to right - each step's
+ * reactants before its products; a compound, by its key, once, where it
+ * is first met. The same key for a compound drawn twice gives it one
+ * number.
+ */
+export function compoundsInReadingOrder<K>(steps: readonly NumberedStep<K>[], rowGap: number): K[] {
+  const seen = new Set<K>();
+  const out: K[] = [];
+  for (const step of inReadingOrder(steps, (s) => s.at, rowGap))
+    for (const key of [...step.reactants, ...step.products])
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(key);
+      }
+  return out;
+}
+
+/**
+ * A compound's number as typed, or as it stands under a compound - a scheme
+ * numbered from 5, or what it was numbered from read back off its numbers:
+ * a whole number, 1 or more, in digits alone (spaces round them aside);
+ * null for anything else - 0, 2.5, 5a, -3.
+ */
+export function compoundNumberTyped(text: string): number | null {
+  const t = text.trim();
+  if (!/^\d+$/.test(t)) return null;
+  const n = Number(t);
+  return n >= 1 && Number.isSafeInteger(n) ? n : null;
+}
+
+/**
+ * Whether the compounds on an arrow's sides are numbered as compounds of
+ * a scheme: not where it joins resonance forms of one species (two heads,
+ * not an equilibrium), nor where it is a line with no head, which says no
+ * way to read, nor where it is a dipole's, by one molecule.
+ */
+export function stepNumbered(arrow: { kind?: ArrowKind | null; heads?: 0 | 1 | 2 }): boolean {
+  if (!betweenStructures(arrow)) return false;
+  if (arrow.kind === "equilibrium" || arrow.kind === "retrosynthetic" || arrow.kind === "noReaction") return true;
+  return arrow.heads !== 0 && arrow.heads !== 2;
 }
 
 /** A scheme's arrow as a picture is given it: where it lies, its form, what it sets for itself, its colour. */

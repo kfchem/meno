@@ -15,6 +15,10 @@ import {
   type Style3D,
   type Style3DChoice,
 } from "../../../lib/chem/style3d";
+import Takes from "../../controls/Takes";
+import { useHost } from "../../../lib/page/host";
+import { cardLook } from "../../controls/cardLook";
+import { usePage } from "../../page";
 import { DURATION, EASE } from "../../theme/motion";
 import CardMenu from "./CardMenu";
 import { givenRole, styleMenuItems3d } from "./styleMenus";
@@ -60,12 +64,14 @@ export default function StylePicker3D({
   const root = useRef<HTMLDivElement>(null);
   const slots = useRef<Record<Role3D, HTMLElement | null>>({ primary: null, secondary: null });
   const flip = useFlip(root);
+  const page = usePage();
   const [drag, setDrag] = useState<Drag | null>(null);
   const [over, setOver] = useState<Role3D | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const host = useHost();
   const pressed = useRef<{ id: string; from: Role3D | "list"; x: number; y: number; box: DOMRect } | null>(null);
   const listed = styles3d(choice).filter((s) => s.id !== choice.primary && s.id !== choice.secondary);
 
@@ -128,7 +134,7 @@ export default function StylePicker3D({
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
-    const ends = carryEnds(window, () => pressed.current != null, putBack);
+    const ends = carryEnds(host, () => pressed.current != null, putBack);
     return () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
@@ -205,8 +211,8 @@ export default function StylePicker3D({
                 aria-label={`${role === "primary" ? "Primary" : "Secondary"}: ${styleName3d(choice, id)}`}
                 {...card(id, role)}
                 className={clsx(
-                  "rounded-lg border bg-white overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-accel-base",
-                  editing === id ? "border-accel-base ring-1 ring-accel-base" : "border-gh-line",
+                  cardLook(editing === id, { on: "bg-white", off: "bg-white" }),
+                  "overflow-hidden focus-visible:ring-2 focus-visible:ring-accel-base",
                   lifted && "opacity-30",
                 )}
               >
@@ -242,8 +248,8 @@ export default function StylePicker3D({
             aria-pressed={editing === s.id}
             {...card(s.id, "list")}
             className={clsx(
-              "rounded-lg border bg-white overflow-hidden cursor-grab active:cursor-grabbing select-none outline-none focus-visible:ring-2 focus-visible:ring-accel-base",
-              editing === s.id ? "border-accel-base ring-1 ring-accel-base" : "border-gh-line hover:bg-gh-base",
+              cardLook(editing === s.id, { on: "bg-white", off: "bg-white hover:bg-gh-base" }),
+              "overflow-hidden cursor-grab active:cursor-grabbing select-none focus-visible:ring-2 focus-visible:ring-accel-base",
               drag?.id === s.id && "opacity-30",
             )}
           >
@@ -290,7 +296,7 @@ export default function StylePicker3D({
             <Picture choice={choice} id={drag.id} style={style} />
             <div className="px-2 pb-1.5 text-xs font-medium text-gh-black truncate">{styleName3d(choice, drag.id)}</div>
           </div>,
-          document.body,
+          page.layer,
         )}
       {menu && (
         <StyleMenu
@@ -336,44 +342,50 @@ type Menu = { id: string; x: number; y: number; byKey: boolean };
 /** A style's still picture, as its card in the list shows it. */
 function Picture({ choice, id, style }: { choice: Style3DChoice; id: string; style: Style3D }) {
   const url = useStylePicture3d(lookOfStyle(choice, id), style);
+  // (drawn already, it comes with its card; drawn after, it fades in, evenly, as the page it is on does: controls/PageOver)
+  const [had] = useState(url);
   return (
     // (all of it inside the card, with room round it)
     <div className="h-24 p-2 flex items-center justify-center">
-      {url ? <img src={url} alt="" draggable={false} className="max-h-full max-w-full object-contain meno-fade-in" /> : null}
+      {url ? <img src={url} alt="" draggable={false} className={`max-h-full max-w-full object-contain ${url === had ? "" : "meno-fade-in"}`} style={{ animationTimingFunction: "var(--ease-meno-leave)" }} /> : null}
     </div>
   );
 }
 
-/** A style's name - or, being renamed, a field for it: Enter keeps it, Escape keeps the old one; a name another style has, or none, is said and not kept. */
-function Name({ id, choice, renaming, onDone }: { id: string; choice: Style3DChoice; renaming: boolean; onDone: (name: string | null) => void }) {
+/** A style's name - or, being renamed, a field for it: Enter keeps it, Escape keeps the old one; a name another style has, or none, is said under it and not kept. */
+export function Name({ id, choice, renaming, onDone }: { id: string; choice: Style3DChoice; renaming: boolean; onDone: (name: string | null) => void }) {
   const was = styleName3d(choice, id);
   const [text, setText] = useState(was);
+  const field = useRef<HTMLInputElement>(null);
   useEffect(() => setText(was), [was, renaming]);
   if (!renaming) return <>{was}</>;
   const n = text.trim();
   const wrong = !n ? "A style needs a name." : styleNameTaken3d(choice, n, id) ? "Another style has this name." : null;
   return (
-    <input
-      autoFocus
-      value={text}
-      maxLength={STYLE_NAME_MOST}
-      aria-label="Style name"
-      aria-invalid={!!wrong}
-      title={wrong ?? undefined}
-      onFocus={(e) => e.currentTarget.select()}
-      onChange={(e) => setText(e.target.value)}
-      onPointerDown={(e) => e.stopPropagation()}
-      onKeyDown={(e) => {
-        e.stopPropagation();
-        if (e.key === "Enter" && !wrong) onDone(n);
-        else if (e.key === "Escape") onDone(null);
-      }}
-      onBlur={() => onDone(wrong ? null : n)}
-      className={clsx(
-        "w-full rounded border bg-white px-1 text-sm font-medium text-gh-black outline-none",
-        wrong ? "border-red-500" : "border-accel-base",
-      )}
-    />
+    <>
+      <input
+        ref={field}
+        autoFocus
+        value={text}
+        maxLength={STYLE_NAME_MOST}
+        aria-label="Style name"
+        aria-invalid={!!wrong}
+        onFocus={(e) => e.currentTarget.select()}
+        onChange={(e) => setText(e.target.value)}
+        onPointerDown={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Enter" && !wrong) onDone(n);
+          else if (e.key === "Escape") onDone(null);
+        }}
+        onBlur={() => onDone(wrong ? null : n)}
+        className={clsx(
+          "w-full rounded border bg-white px-1 text-sm font-medium text-gh-black outline-none",
+          wrong ? "border-red-500" : "border-accel-base",
+        )}
+      />
+      <Takes field={field} refused={!!wrong} said={wrong ?? ""} />
+    </>
   );
 }
 

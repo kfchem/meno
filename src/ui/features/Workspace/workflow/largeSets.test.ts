@@ -6,13 +6,16 @@ import { readWorkspace, workspaceText } from "../utils/workspace";
 import { rememberOutput } from "../../../../lib/calc/asks";
 import { readMenoFile } from "../../../../lib/doc/menoFile";
 import { workspaceOfFile } from "../../../views/openFile";
-import { collectionHash, countOf, countSaid, LARGE_SET, setMembers } from "./entries";
+import { collectionHash, countOf, LARGE_SET, setMembers } from "./entries";
+import { countSaid } from "./entriesMade";
 import { inputOf, resultOf } from "./flow";
 import { addStep, keepSet } from "./model";
-import { keepRun, placeResults, resultsNow, showRun, type RunWith } from "./run";
+import { keepRun, placeResults, showRun, type RunWith } from "./run";
+import { resultsNow } from "./setsLaid";
 import { HELD_LEAST_W, heldFrame } from "./heldView";
 import { setRan } from "./model";
 import { heldFile } from "../../../../test/keptFilesHeld";
+import "../../../../testing/runsThere";
 
 vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
 
@@ -66,11 +69,21 @@ describe("a large result set (docs/WORKFLOWS-FOUNDATION.md, *What a set shows*)"
     expect(setMembers(few, few.sets![0]).molecules).toHaveLength(3);
     expect(countOf(few, few.sets![0])).toEqual({ holds: "conformers", entries: 600, compounds: 3 });
     expect(countSaid(few.sets![0], countOf(few, few.sets![0]))).toBe("600 conformers of 3 compounds");
+    // (a step's exit that gives molecules, all of them a search's conformers - a Repeat's Out - says the same; with one that is none, what it gives)
+    const out = ran([conformers(0, 3), conformers(1, 3), conformers(2, 3)], "molecules");
+    expect(countSaid(out.sets![0], countOf(out, out.sets![0]))).toBe("9 conformers of 3 compounds");
+    const one = ran([conformers(0, 9)], "molecules");
+    expect(countSaid(one.sets![0], countOf(one, one.sets![0]))).toBe("9 conformers of 1 compound");
+    const mixed = ran([conformers(0, 3), water(4)], "molecules");
+    expect(countOf(mixed, mixed.sets![0]).holds).toBe("molecules");
     // (said as its exit's chip and its step's line say it: thousands grouped, one alone in the singular)
     const say = (holds: "conformers" | "molecules", entries: number, compounds: number) => countSaid({}, { holds, entries, compounds });
     expect(say("conformers", 1800, 3)).toBe("1,800 conformers of 3 compounds");
     expect(say("conformers", 1, 1)).toBe("1 conformer of 1 compound");
     expect(say("molecules", 118, 118)).toBe("118 compounds");
+    // (a step's exit before its run says so; one holding what a run gave - copied with its input and results - says what it holds, never that it has not run)
+    expect(countSaid({ made: { step: 0, exit: "out" } }, { holds: "conformers", entries: 0, compounds: 0 })).toBe("Not run yet");
+    expect(countSaid({ made: { step: 0, exit: "out" } }, { holds: "conformers", entries: 5, compounds: 1 })).toBe("5 conformers of 1 compound");
     // (one molecule of 1000 frames: still one on the page)
     const long = ran([conformers(0, 1000)], "conformers");
     expect(long.molecules3d).toHaveLength(1);

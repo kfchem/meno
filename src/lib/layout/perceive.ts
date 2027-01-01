@@ -5,13 +5,21 @@
  */
 import type { Cumulated, Tetrahedral } from "./stereo";
 import type { LabelSide } from "./names";
+import type { FaceHand } from "../chem/perception/faceHands";
 import { bridgesToMetal, drawnRoundMetal } from "../chem/perception/elements";
+import type { AbbreviationStructure } from "../chem/molecule";
 import type { ChemAtom, ChemBond, ChemGraph } from "../chem/perception/graph";
 import { factsOf } from "../chem/perception/facts";
-import { ringsDrawnAsSugars, type RingDrawnAsSugar, type Sugars } from "../chem/perception/sugars";
+import { dinucleotidesOf, nucleosidesOf, ringsDrawnAsSugars, type Dinucleotide, type Nucleoside, type RingDrawnAsSugar, type Sugars } from "../chem/perception/sugars";
 import type { Acyls } from "../chem/perception/acyls";
+import type { Residues } from "../chem/perception/residues";
+import { residuesDrawn } from "./labelledResidues";
+import type { Steroid } from "../chem/perception/steroids";
+import { ringPairsOf, type RingPair } from "../chem/perception/ringPairs";
+import { macrolactonesOf, type Macrolactone } from "../chem/perception/macrolactones";
 import { smallestRings } from "../chem/perception/rings";
 import { linearMiddle } from "../chem/perception/stereo/runs";
+import { ringAxesOf, type RingAxis } from "../chem/perception/ringAxis";
 
 export type { CisTrans } from "../chem/perception/stereo/types";
 
@@ -35,11 +43,26 @@ export type LayoutAtom = ChemAtom & {
    * though bonded to nothing else (a CF3 on it is a group on a skeleton, its trident fanned).
    */
   onward?: true;
+  /** How many atoms that structure holds past it (an `onward` atom's): a branch weighs what the whole structure's does (assemble `sidesOf`). */
+  beyond?: number;
+  /**
+   * Whether a long chain runs through this atom with two ends on it (mainChain.ts `endsOnChain`), as the whole structure has it: said
+   * of the atoms of a part laid out alone, whose chain goes on past it, and taken over what the part shows of itself.
+   */
+  longChain?: boolean;
   /**
    * The side its label runs to, where the chemist set it (lib/layout/names `LabelSide`): its H, or its name, put there, and room
    * left for them there.
    */
   labelSide?: LabelSide;
+  /** What its label stands for, where that says how the label is written: the R atoms whose numbers it names (lib/chem/rNumbers). */
+  behind?: AbbreviationStructure;
+  /**
+   * A stereocentre whose own H - one of its `hs` - is drawn as an atom whatever shows its configuration: an H something on the page
+   * refers to, which the drawing keeps (docs/LAYOUT-2D.md, *An H the page refers to*). Drawn where an H drawn there goes, wedged only
+   * where its wedge is the one that shows the centre.
+   */
+  hydrogenDrawn?: true;
 };
 export type LayoutBond = ChemBond;
 export type LayoutInput = Omit<ChemGraph, "atoms"> & {
@@ -48,8 +71,31 @@ export type LayoutInput = Omit<ChemGraph, "atoms"> & {
   cumulated?: readonly Cumulated[];
   /** Which of a metal's donors are across from each other, where that is given (`Arranged`): identity's, not the layout's. */
   arrangements?: readonly Arranged[];
+  /** Which face its metal is on of each ring bound face-on whose groups make the two faces unlike, where that is known (chem/perception/faceHands). */
+  faces?: readonly FaceHand[];
   /** Its sugars drawn flat, never as chairs (the workspace's style says so, or *Draw flat* asks it): an instruction to the layout. */
   sugarsFlat?: true;
+  /** Every ring system drawn flat, its centres marked, never as a solid seen in space (*Perspective* *Flat* asks it, engine `ringsLaidFlat`): an instruction to the layout. */
+  ringsFlat?: true;
+  /**
+   * A large ring gives to the smaller rings on it: closed again with those regular, wherever that takes its atoms off the lattice. Set by
+   * the layout itself, for a drawing that has a fault without (engine `layoutInOrder`): an instruction to the layout.
+   */
+  largeRingGives?: true;
+  /**
+   * A cage a large ring runs through is drawn, with the small rings joined to it, as it is alone, and the large ring closed round from it
+   * (engine `cageAsAlone`). Set by the layout itself, for a drawing with a fault without (engine `givenWay`): an instruction to the layout.
+   */
+  cageAsAlone?: true;
+  /** Whether no cage is laid flat, each drawn as its solid (engine `cageLaidFlat`): set by the layout itself, where a drawing with its cage flat has a fault. */
+  cagesAsSolids?: true;
+  /**
+   * How few of its stereocentres' own H's are drawn as atoms (*Clean up with options*, *Hydrogens*; docs/LAYOUT-2D.md, *Fewer H's, or
+   * none*): "fewer", an H only at a ring atom whose every bond is in a ring, every other centre stated by a wedge on a bond out of its
+   * rings or on its chain where one reads; "none", no H, a centre whose every bond is in a ring stated by a wedge on a ring bond - an
+   * H drawn only where nothing else states its centre. Absent, the H's the layout draws by its own rules. An instruction to the layout.
+   */
+  stereoHydrogens?: "fewer" | "none";
 };
 
 /**
@@ -99,6 +145,10 @@ export type Molecule = {
   fourForm: Map<number, "x" | "cross">;
   /** The atoms that stand for the structure a group goes on into (`LayoutAtom.onward`). */
   onward: Set<number>;
+  /** How many atoms lie past each of those that hold any (`LayoutAtom.beyond`). */
+  beyond: Map<number, number>;
+  /** Whether a long chain runs through each atom it is said of (`LayoutAtom.longChain`). */
+  longChain: Map<number, boolean>;
   /**
    * The rings bound face-on to a metal through all their atoms (η⁵-Cp,
    * η⁶-arene): each one's star - at its centre, a member of its ring
@@ -133,8 +183,22 @@ export type Molecule = {
   sugars: Sugars;
   /** The rings drawn as a sugar's ring, as the core has them (`ringsDrawnAsSugars`): asked once, here, and carried. */
   sugarRings: readonly RingDrawnAsSugar[];
+  /** The nucleosides' furanoses, each with C1', C4', C5' and its base's N, as the core has them (`nucleosidesOf`): asked once, here, and carried. */
+  nucleosides: readonly Nucleoside[];
+  /** The pairs of those joined 5' to 5' through a diphosphate, as the core has them (`dinucleotidesOf`). */
+  dinucleotides: readonly Dinucleotide[];
   /** The acyl carbons and their kinds, as the core has them (`Facts.acyls`): asked once, here, and carried. */
   acyls: Acyls;
+  /** The residues of a peptide, as the core has them (`Facts.residues`), a label of an N (NHAc) read as its N (./labelledResidues): asked once, here, and carried. */
+  residues: Residues;
+  /** The lone six-rings standing on an axis - its ends, the one on top, the ring atom whose group is to its right - as the core has them (`ringAxesOf`). */
+  ringAxes: readonly RingAxis[];
+  /** The steroid skeletons, each atom at its locant, as the core has them (`Facts.steroids`): asked once, here, and carried. */
+  steroids: readonly Steroid[];
+  /** The pairs of ring systems on one bond, each the only two of its piece, the principal one first, as the core has them (`ringPairsOf`). */
+  ringPairs: readonly RingPair[];
+  /** The rings of twelve or more with an ester in them, each numbered from its ester's carbonyl carbon, as the core has them (`macrolactonesOf`). */
+  macrolactones: readonly Macrolactone[];
 };
 
 /** A ring bound face-on to a metal through all its atoms, as `Molecule.eta` has it. */
@@ -171,7 +235,12 @@ export type DieneRing = {
  * their four-membered ring and each one's rings: `metal` the first, `pair`
  * the second and the bridging atoms. Or six metals in contact as an
  * octahedron (Stryker's reagent's Cu6), `cluster` its corners - `metal`
- * the first - and the atoms bridging its edges.
+ * the first - and the atoms bridging its edges. Or two metals held by four
+ * carboxylates, each O of one on another of the two (Rh2(OAc)4), `lantern`:
+ * the second metal, and each carboxylate by its O on `metal`, its C and its
+ * O on the second. Or two metals held by two carboxylates so, `twice`: the
+ * same of each, and the ring system each metal is in besides (a
+ * palladacycle), by its metal.
  */
 export type MetalUnit = {
   metal: number;
@@ -181,6 +250,8 @@ export type MetalUnit = {
   pair?: { metal: number; bridges: [number, number] };
   /** (`up`: which way is up as the cluster is seen, from the metals below its middle to those above - set when it is laid out) */
   cluster?: { metals: number[]; bridges: number[]; up?: { from: number[]; to: number[] } };
+  lantern?: { metal: number; held: [number, number, number][] };
+  twice?: { metal: number; held: [number, number, number][]; own: Map<number, RingSystem> };
   /**
    * The ring system a metal with a tub is in itself - a chelate's (acac,
    * dppe, bpy) or a diene's bound by two pi systems of its own (nbd) -
@@ -291,6 +362,60 @@ export function perceive(input: LayoutInput): Molecule {
     for (const a of merged.atoms) systemOf[a] = index;
     units.push({ metal: m1, eta: own, dienes: tubs, system: index, pair: { metal: m2, bridges: [r[k + 1], r[(k + 3) % 4]] } });
   });
+  // two metals and four carboxylates, each on both of them, nothing else in their system
+  systems.forEach((sys, i) => {
+    if (sys.atoms.length !== 14) return;
+    const metals = sys.atoms.filter((a) => drawnRoundMetal.has(input.atoms[a].el));
+    if (metals.length !== 2) return;
+    const [m1, m2] = metals;
+    const held = sys.atoms.flatMap((c): [number, number, number][] => {
+      if (input.atoms[c].el !== "C") return [];
+      const os = neighbours[c].filter((o) => input.atoms[o].el === "O" && neighbours[o].length === 2);
+      const on = (m: number) => os.filter((o) => neighbours[o].includes(m));
+      return os.length === 2 && on(m1).length === 1 && on(m2).length === 1 ? [[on(m1)[0], c, on(m2)[0]]] : [];
+    });
+    if (held.length === 4) units.push({ metal: m1, eta: [], dienes: [], system: i, lantern: { metal: m2, held } });
+  });
+  // two metals and two carboxylates, each on both of them: a ring of the eight, and outside it one ring system on a metal at most, on
+  // that metal alone; or its rings bound face-on, or by two C=C
+  systems.forEach((sys, i) => {
+    const eight = sys.rings.map((x) => rings[x]).filter((r) => r.length === 8 && r.filter((a) => drawnRoundMetal.has(input.atoms[a].el)).length === 2);
+    if (eight.length !== 1) return;
+    const r = eight[0];
+    const k = r.findIndex((a) => drawnRoundMetal.has(input.atoms[a].el));
+    const round = (j: number) => r[(k + j) % 8];
+    const is = (j: number, el: string) => input.atoms[round(j)].el === el;
+    if (!drawnRoundMetal.has(input.atoms[round(4)].el) || ![1, 3, 5, 7].every((j) => is(j, "O") && neighbours[round(j)].length === 2) || !is(2, "C") || !is(6, "C")) return;
+    const rest = new Set(sys.atoms.filter((a) => !r.includes(a)));
+    const metals = [round(0), round(4)].sort((p, q) => p - q);
+    const own = new Map<number, RingSystem>();
+    for (const m of metals) {
+      const atoms = [m];
+      for (let h = 0; h < atoms.length; h++) for (const b of neighbours[atoms[h]]) if (rest.delete(b)) atoms.push(b);
+      if (atoms.length > 1) own.set(m, { atoms, rings: sys.rings.filter((x) => rings[x] !== r && rings[x].every((a) => atoms.includes(a))) });
+    }
+    // (every other ring on one metal, and none on what a carboxylate carries)
+    if (rest.size || [...own.values()].reduce((n, s) => n + s.rings.length, 0) !== sys.rings.length - 1) return;
+    // (one ring system on a metal, not two that meet there)
+    const inside = new Set(r);
+    for (const [m, s] of own) {
+      const near = neighbours[m].filter((b) => !inside.has(b) && s.atoms.includes(b));
+      if (s.rings.some((x) => rings[x].includes(m) && !near.every((b) => rings[x].includes(b))) || eta.some((e) => e.metal === m) || dienes.some((d) => d.metal === m)) return;
+    }
+    const held = [[1, 2, 3], [7, 6, 5]].map((at): [number, number, number] => {
+      const [p, c, q] = at.map(round);
+      return round(0) === metals[0] ? [p, c, q] : [q, c, p];
+    });
+    const parts = [...eta, ...dienes].filter((e) => metals.includes(e.metal));
+    for (const e of parts) {
+      sys.atoms.push(...e.atoms);
+      sys.rings.push(...systems[e.system].rings);
+      systems[e.system] = { atoms: [], rings: [] };
+      e.system = i;
+      for (const a of e.atoms) systemOf[a] = i;
+    }
+    units.push({ metal: metals[0], eta: eta.filter((e) => metals.includes(e.metal)), dienes: dienes.filter((d) => metals.includes(d.metal)), system: i, twice: { metal: metals[1], held: held.sort((p, q) => p[1] - q[1]), own } });
+  });
   // six metals each in contact with four of the others - an octahedron -
   // and atoms each bridging two of them, nothing else in their system
   systems.forEach((sys, i) => {
@@ -364,6 +489,8 @@ export function perceive(input: LayoutInput): Molecule {
     pieces.push(piece);
   }
 
+  const sugarRings = ringsDrawnAsSugars(graph, facts);
+  const nucleosides = nucleosidesOf(graph, facts, sugarRings);
   return {
     input,
     n,
@@ -380,14 +507,23 @@ export function perceive(input: LayoutInput): Molecule {
     ringBonds,
     pieces,
     sugars: facts.sugars,
-    sugarRings: ringsDrawnAsSugars(graph, facts),
+    sugarRings,
+    nucleosides,
+    dinucleotides: dinucleotidesOf(facts, nucleosides),
     acyls: facts.acyls,
+    residues: residuesDrawn(graph, facts),
+    ringAxes: ringAxesOf(graph, facts),
+    steroids: facts.steroids,
+    ringPairs: ringPairsOf(graph, facts),
+    macrolactones: macrolactonesOf(graph, facts),
     tetra: new Map(
       input.atoms.flatMap((a, i): [number, Tetrahedral][] => (a.tetra ? [[i, a.tetra]] : [])),
     ),
     straight: new Set(input.atoms.flatMap((a, i) => (a.linear && neighbours[i].length === 2 ? [i] : []))),
     fourForm: new Map(input.atoms.flatMap((a, i): [number, "x" | "cross"][] => (a.fourForm && neighbours[i].length === 4 ? [[i, a.fourForm]] : []))),
     onward: new Set(input.atoms.flatMap((a, i) => (a.onward ? [i] : []))),
+    beyond: new Map(input.atoms.flatMap((a, i): [number, number][] => (a.onward && a.beyond ? [[i, a.beyond]] : []))),
+    longChain: new Map(input.atoms.flatMap((a, i): [number, boolean][] => (a.longChain == null ? [] : [[i, a.longChain]]))),
     ...(input.cumulated?.length ? { cumulated: input.cumulated } : {}),
     eta,
     units,
@@ -523,6 +659,46 @@ export function etaBondedAtomByAtom(input: LayoutInput): { metal: number; ring: 
 }
 
 /**
+ * The C=C a drawing binds to a metal by a bond to each of their two atoms, where one ligand is so bound by two of them or more -
+ * norbornadiene's, cod's: each with its metal, its atoms and the two bonds to them (by index), as `etaBondedAtomByAtom` gives a ring's.
+ * Only a double bond whose atoms have their four bonds without the metal: so written each is an alkene bound by its face, and no
+ * metallacycle, whose carbons have a bond of their own to the metal. One C=C alone so bound is left as drawn, and so are those whose bonds
+ * are `taken` already: butadiene's four atoms are one system.
+ */
+export function dienesBondedAtomByAtom(input: LayoutInput, taken: ReadonlySet<number> = new Set()): { metal: number; ring: number[]; bonds: number[] }[] {
+  const { atoms, bonds } = input;
+  const at = atoms.map(() => [] as { to: number; bond: number }[]);
+  bonds.forEach(({ a, b }, bond) => {
+    at[a].push({ to: b, bond });
+    at[b].push({ to: a, bond });
+  });
+  const toMetal = (a: number) => at[a].filter(({ to }) => isMetal(atoms[to].el));
+  const full = (a: number) => atoms[a].el === "C" && (atoms[a].hs ?? 0) + at[a].reduce((s, { to, bond }) => s + (isMetal(atoms[to].el) ? 0 : bonds[bond].order), 0) === 4;
+  const held = bonds.flatMap(({ a, b, order }) => {
+    if (order !== 2 || !full(a) || !full(b)) return [];
+    const [p, q] = [toMetal(a), toMetal(b)];
+    return p.length === 1 && q.length === 1 && p[0].to === q[0].to && !taken.has(p[0].bond) ? [{ metal: p[0].to, ring: [a, b], bonds: [p[0].bond, q[0].bond] }] : [];
+  });
+  if (held.length < 2) return [];
+  // (what each is one ligand with, not through a metal)
+  const ligand = (from: number) => {
+    const seen = new Set([from]);
+    for (const todo = [from]; todo.length; ) {
+      for (const { to } of at[todo.pop()!]) {
+        if (seen.has(to) || isMetal(atoms[to].el)) continue;
+        seen.add(to);
+        todo.push(to);
+      }
+    }
+    return seen;
+  };
+  return held.filter((h) => {
+    const own = ligand(h.ring[0]);
+    return held.some((o) => o !== h && o.metal === h.metal && own.has(o.ring[0]));
+  });
+}
+
+/**
  * Whether an atom is a metal's: one ligands are drawn round (docs/LAYOUT-2D.md, section 7) - the core's `drawnRoundMetal`, under the name its
  * importers use. This file asks the core's set itself; the name is handed on for those importers until each asks the core.
  */
@@ -589,13 +765,32 @@ function cycleOf(atoms: readonly number[], neighbours: number[][]): number[] | n
  * that they leave with no lone pair (an allene's middle, a ketene's, CO2's,
  * an azide's N+, O=Si=O's Si), the core's rule (`linearMiddle`), so that
  * SO2's S, SeO2's Se or a sulfur diimide's S, which keep a lone pair, are
- * bent as a chain is; or as asked (`LayoutAtom.linear`).
+ * bent as a chain is; beryllium's two single bonds, which leave it no lone
+ * pair either (BeCl2), in no ring; or as asked (`LayoutAtom.linear`).
  */
 export function straightThrough(mol: Molecule, a: number): boolean {
   if (mol.neighbours[a].length !== 2) return false;
-  if (mol.straight.has(a)) return true;
+  if (mol.straight.has(a) || (mol.el[a] === "Be" && !mol.ringsOf[a].length)) return true;
   const orders = mol.neighbours[a].map((v) => orderOf(mol, a, v));
   return orders.includes(3) || linearMiddle({ el: mol.el[a], charge: mol.charge[a] }, orders);
+}
+
+/**
+ * Whether an atom is the tip of a three-membered ring fused on another ring: in that ring alone, the bond between its two other
+ * atoms in another ring too - phorbol's and ingenol's gem-dimethyl carbon. A pair of groups there is drawn 90 degrees apart about
+ * the ring's outward bisector, not as the triangle's sides carried on (`TIP_PAIR_HALF`; docs/LAYOUT-2D.md).
+ */
+export function threeRingTip(mol: Molecule, a: number): boolean {
+  if (mol.ringsOf[a].length !== 1) return false;
+  const ring = mol.rings[mol.ringsOf[a][0]];
+  if (ring.length !== 3) return false;
+  const [u, v] = ring.filter((w) => w !== a);
+  return mol.ringsOf[u].some((r) => {
+    const other = mol.rings[r];
+    if (other === ring || !other.includes(v)) return false;
+    const i = other.indexOf(u);
+    return other[(i + 1) % other.length] === v || other[(i + other.length - 1) % other.length] === v;
+  });
 }
 
 /** The order of the bond between two atoms, or 0. */
@@ -665,7 +860,7 @@ const SQUARE_PLANAR: Record<string, number> = { Pt: 2, Pd: 2, Au: 3, Rh: 1, Ir: 
 /**
  * A metal with four bonds - bound to no pi system's centre and to no other metal, and no chelate's (two of its donors joined other
  * than through it) - as the drawing makes it: whether it is surely square planar (Pt(II), Pd(II), Au(III), Rh(I), Ir(I), the state
- * counted plainly: a donor whose valence is full without its bond to the metal counts nought, one the bond completes one, the
+ * counted plainly: a donor whose valence is full without its bond to the metal, and a carbene's carbon, counts nought, one the bond completes one, the
  * metal's own charge added; a state not counted plainly is not sure); whether its four donors are ends; and whether they can be
  * arranged round it in more than one way (two and two, two and one and one, four different - told apart as ligands, `donorKinds`).
  * Null for any other atom.
@@ -708,7 +903,8 @@ export function squarePlanarMetal(v: FourView, a: number, valence: (el: string, 
       if (others < full) state += (full - others) / (metals.length + 1);
       continue;
     }
-    if (others >= full) continue;
+    // (a carbene's C, drawn on a plain line with two bonds of its own and no H - an N-heterocyclic one's between its N's: its pair lent, nought)
+    if (others >= full || (v.el(d) === "C" && v.order(a, d) === 1 && !v.charge(d) && !v.hs(d) && v.neighbours(d).length === 3 && others === 2)) continue;
     if (others + 1 === full) state++;
     else return { sure: false, ends, open };
   }

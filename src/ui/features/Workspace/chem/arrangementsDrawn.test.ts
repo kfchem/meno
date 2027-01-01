@@ -3,7 +3,7 @@ import type { Model } from "../store/types";
 import { arrangementsDrawn, identityInputOf, identityOfDrawn } from "./identityOf";
 import { identity } from "../../../../lib/chem/identity";
 import { drawingOf } from "./drawing";
-import { drawnStereo } from "./drawnSmiles";
+import { drawnSmiles, drawnStereo } from "./drawnSmiles";
 import { ARRANGEMENT_SAID, arrangementAs } from "../utils/arrangement";
 import { laidOut } from "./cleanUp";
 import { MENO } from "../../../../lib/chem/style";
@@ -210,6 +210,11 @@ describe("a metal's donors across, read from a drawing", () => {
     const read = arrangementsDrawn(drawingOf(drawn("Pt", spokes)));
     expect(read).toHaveLength(1);
     expect(identityOfDrawn(drawn("Pt", spokes)).text).toBe(identityOfDrawn(drawn("Pt", square(["Cl", "N", "Cl", "N"], 45))).text);
+    // (read, so its wedges are none left unread)
+    expect(identityInputOf(drawn("Pt", spokes)).unread).toEqual([]);
+    // (three wedges and one hash are no square's form: still listed where the drawing is no X either)
+    const odd = spokes.map((s, k) => (k === 2 ? { ...s, at: 90, wedge: "up" as const } : s));
+    expect(identityInputOf(drawn("Pt", odd)).unread).toEqual([1]);
   });
 
   it("six donors as six spokes: fac and mer two structures", () => {
@@ -221,8 +226,9 @@ describe("a metal's donors across, read from a drawing", () => {
     expect(identityOfDrawn(six(["N", "N", "Cl", "N", "Cl", "Cl"])).text).toBe(mer);
   });
 
-  it("a table's SMILES says it leaves the drawing's stereo out for cisplatin drawn as the X, not for PtCl4 2-", () => {
-    expect(drawnStereo(drawn("Pt", square(["Cl", "Cl", "N", "N"], 45)))).toBe(true);
-    expect(drawnStereo(drawn("Pt", square(["Cl", "Cl", "Cl", "Cl"], 45)))).toBe(false);
+  it("a table's SMILES says which groups are across in cisplatin drawn as the X, and nothing of them in PtCl4 2-, with nothing left out", () => {
+    expect(drawnSmiles(drawn("Pt", square(["Cl", "Cl", "N", "N"], 45)))).toMatch(/\[Pt@SP[1-3]/);
+    expect(drawnSmiles(drawn("Pt", square(["Cl", "Cl", "Cl", "Cl"], 45)))).not.toContain("@");
+    for (const groups of [["Cl", "Cl", "N", "N"], ["Cl", "Cl", "Cl", "Cl"]]) expect(drawnStereo(drawn("Pt", square(groups, 45)))).toBe(false);
   });
 });

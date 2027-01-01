@@ -13,16 +13,24 @@ export const COLUMN_WIDEST = 0.85;
 /** How much of the canvas it takes as a PDF is read in it, until it is dragged: most of it, a page being for reading. */
 export const PDF_COLUMN_SHARE = 0.75;
 
-/** How wide it first opens on a set's table (workflow/SetTableBody), in CSS pixels: its columns all seen, a name's and what worked its energy out a little cut. */
+/** The least it first opens on a set's table (workflow/SetTableBody), in CSS pixels; one whose columns need more, as wide as they are (`columnWidthFor`). */
 export const TABLE_COLUMN_WIDTH = 680;
 
-/** How wide the column is, on a canvas `room` CSS pixels wide, showing a PDF, a set's table or a text: as it was dragged, or as it first opens - kept within its least and most. */
-export function columnWidthFor(room: number, pdf: boolean | "table", dragged: number | null): number {
-  const want = dragged ?? (pdf === "table" ? TABLE_COLUMN_WIDTH : pdf ? Math.round(room * PDF_COLUMN_SHARE) : COLUMN_WIDTH);
-  return Math.min(Math.max(COLUMN_NARROWEST, room * COLUMN_WIDEST), Math.max(COLUMN_NARROWEST, want));
+/** How wide it first opens on the steps of the talk's slides (presenting/StepList), in CSS pixels: a row of them on one line. */
+export const STEPS_COLUMN_WIDTH = 352;
+
+/**
+ * How wide the column is, on a canvas `room` CSS pixels wide, showing a PDF, a set's table, the slides' steps or a text: as it was
+ * dragged, or as it first opens - kept within its least and most. A set's table opens as wide as its columns `need`, so that the last
+ * is seen as the first is, but no wider than a PDF would: past that its columns go on to the right.
+ */
+export function columnWidthFor(room: number, pdf: boolean | "table" | "steps", dragged: number | null, need = 0): number {
+  const want = dragged ?? (pdf === "table" ? Math.max(TABLE_COLUMN_WIDTH, Math.min(need, Math.round(room * PDF_COLUMN_SHARE))) : pdf === "steps" ? STEPS_COLUMN_WIDTH : pdf ? Math.round(room * PDF_COLUMN_SHARE) : COLUMN_WIDTH);
+  // (no wider than the canvas is, in an element of a site's page that is narrower than its least)
+  return Math.min(room, Math.max(COLUMN_NARROWEST, room * COLUMN_WIDEST), Math.max(COLUMN_NARROWEST, want));
 }
 import { firstFreeBeside } from "../../../../lib/io/beside";
-import { isMarkdown } from "../../../../lib/text/markdown";
+import { isMarkdown } from "../../../../lib/text/isMarkdown";
 
 /** What a text that could not be read is said to be, by its name: in the column, and as its workspace opens. */
 export const lostSaid = (name: string) => `${name} could not be read from the workspace.`;

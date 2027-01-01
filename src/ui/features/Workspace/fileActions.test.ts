@@ -1,19 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  drawingLayout,
-  drawingSvg,
-  exportKindOf,
-  exportKinds,
-  xyzFileText,
-  exportPxPerWorld,
-  fileNameOf,
-  holdsOfDrawn,
-  structureFileText,
-  suggestedExportPath,
-  suggestedSavePath,
-  writtenWhere,
-  keepsOld,
-} from "./fileActions";
+import { drawingLayout, drawingSvg, exportKindOf, exportKinds, xyzFileText, exportPxPerWorld, fileNameOf, holdsOfDrawn, suggestedExportPath, suggestedSavePath, writtenWhere, type PictureState, keepsOld } from "./fileActions";
+import { seenDrawingSvg, structureFileText } from "./exportMade";
 import { optionsFor, WRITERS } from "../../../lib/io/writers";
 import { heldElsewhere, setSavedPathOf, writingTo } from "../../../lib/doc/savers";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
@@ -21,10 +8,13 @@ import { HALO_EMS, labelBox, labelSetOf, measureLabelBox, runsWidth, SolidsNotDr
 import { MARK_HALF_HEIGHT, MARK_SCALE, MARKS_APART, STEREO_GAP, stereoPlaces, stereoTextEms } from "./chem/marks";
 import { ACS_1996, DEFAULT_STYLE_CHOICE, RSC, styleOf } from "../../../lib/chem/style";
 import { labelFont } from "../../../lib/chem/labelFonts";
-import type { Model } from "./store/types";
+import type { Drawn, Model } from "./store/types";
+import { editorLayoutOptions } from "./layoutOptions";
+import { arrowsAsLaid, wordsAsLaid } from "./utils/arrowWords";
 import { readStructures } from "../../../lib/io/structures";
 import type { OptionValues } from "../../../lib/options";
 import { readPdb } from "../../../lib/chem/pdb";
+import { inventedPdb } from "../../../testing/inventedChain";
 import { readMolfile } from "../../../lib/chem/ctfile";
 
 // (the molecules in 3D drawn as the canvas draws them - a test has no WebGL: an image of them where they are, or, `drawn` false, none)
@@ -34,11 +24,13 @@ vi.mock("./render3d", async (real) => {
   const { solidsBounds } = await import("../../../lib/chem/layout2d");
   return {
     ...own,
-    withSolidsImage: (_ms: unknown, layout: Parameters<typeof own.withSolidsImage>[1]) => {
+    solidsDrawnInSteps: async (_ms: unknown, layout: Parameters<typeof own.solidsDrawnInSteps>[1]) => {
       const bounds = drawing.drawn ? solidsBounds(layout.solids ?? []) : null;
-      if (!bounds) return null;
-      layout.solidsImage = { href: "data:image/png;base64,AAAA", bounds };
-      return { png: new Uint8Array(4), rgba: new Uint8Array(4), width: 1, height: 1, bounds };
+      return bounds ? { canvas: null as unknown as HTMLCanvasElement, bounds, pxPerWorld: 1 } : null;
+    },
+    solidsImageOn: async (drawn: { bounds: NonNullable<ReturnType<typeof solidsBounds>> }, layout: Parameters<typeof own.solidsImageOn>[1]) => {
+      layout.solidsImage = { href: "data:image/png;base64,AAAA", bounds: drawn.bounds };
+      return new Uint8Array(4);
     },
   };
 });
@@ -57,6 +49,7 @@ const halfSandwich = (id = 1) => ({
 });
 import { writtenOf } from "./utils/written";
 import { WORLD_PER_ANGSTROM } from "./utils/molecule3d";
+import { PAGE_PX } from "./utils/pageScale";
 import { workspace3dOf } from "../../../lib/chem/workspaceStyle3d";
 import { DEFAULT_STYLE_3D_CHOICE } from "../../../lib/chem/style3d";
 
@@ -144,20 +137,20 @@ describe("Export", () => {
   const both = { solid: true, reaction: false, drawn: true };
 
   it("offers what the canvas can be written as, the fittest first, and always a picture", () => {
-    expect(exportKinds(structure)).toEqual(["mol", "sdf", "svg"]);
-    expect(exportKinds(reaction)).toEqual(["rxn", "mol", "sdf", "svg"]);
+    expect(exportKinds(structure)).toEqual(["mol", "sdf", "svg", "png", "pdf"]);
+    expect(exportKinds(reaction)).toEqual(["rxn", "mol", "sdf", "svg", "png", "pdf"]);
     // (molecules in 3D alone: an SD file keeps them; a drawing beside them is a MOL file's too; a PDB file holds them and no drawing)
-    expect(exportKinds(solid)).toEqual(["sdf", "pdb", "xyz", "svg"]);
-    expect(exportKinds(both)).toEqual(["mol", "sdf", "pdb", "xyz", "svg"]);
+    expect(exportKinds(solid)).toEqual(["sdf", "pdb", "xyz", "svg", "png", "pdf"]);
+    expect(exportKinds(both)).toEqual(["mol", "sdf", "pdb", "xyz", "svg", "png", "pdf"]);
   });
 
   it("offers nothing that would come out empty: words, pictures or arrows alone only as a picture", () => {
     // (words or pictures alone: no structure, no molecule in 3D)
-    expect(exportKinds({ solid: false, reaction: false, drawn: false })).toEqual(["svg"]);
+    expect(exportKinds({ solid: false, reaction: false, drawn: false })).toEqual(["svg", "png", "pdf"]);
     // (an arrow and words, with nothing drawn: no reaction to write)
-    expect(exportKinds({ solid: false, reaction: true, drawn: false })).toEqual(["svg"]);
+    expect(exportKinds({ solid: false, reaction: true, drawn: false })).toEqual(["svg", "png", "pdf"]);
     // (an arrow beside molecules in 3D alone: those, as their own files)
-    expect(exportKinds({ solid: true, reaction: true, drawn: false })).toEqual(["sdf", "pdb", "xyz", "svg"]);
+    expect(exportKinds({ solid: true, reaction: true, drawn: false })).toEqual(["sdf", "pdb", "xyz", "svg", "png", "pdf"]);
     expect(suggestedExportPath({ savedPath: "/work/a.meno", openedName: null }, { solid: false, reaction: false, drawn: false })).toBe("/work/a.svg");
   });
 
@@ -190,7 +183,7 @@ describe("Export", () => {
     const atom = { id: 1, x: 0, y: 0, r: 0.9, el: "C" };
     // (a structure selected beside a reaction's arrow left out: a MOL file first, no RXN)
     expect(holdsOfDrawn({ atoms: [atom], bonds: [] })).toEqual(structure);
-    expect(exportKinds(holdsOfDrawn({ atoms: [atom], bonds: [], arrows: [] }))).toEqual(["mol", "sdf", "svg"]);
+    expect(exportKinds(holdsOfDrawn({ atoms: [atom], bonds: [], arrows: [] }))).toEqual(["mol", "sdf", "svg", "png", "pdf"]);
     expect(holdsOfDrawn({ atoms: [atom], bonds: [], arrows: [{ id: 1, x: 2, y: 0, angle: 0, length: 2 }] })).toEqual(reaction);
     // (a molecule in 3D selected alone)
     const carried = { atoms: [], bonds: [], molecules3d: [{ name: "m", atoms: [], bonds: [], at: { x: 0, y: 0 } }] } as unknown as Parameters<typeof holdsOfDrawn>[0];
@@ -210,7 +203,10 @@ describe("Export", () => {
     expect(ids({ drawing: true, molecules3d: true })).toEqual(["version", "frames"]);
     expect(ids({ drawing: false, molecules3d: true })).toEqual(["version", "frames"]);
     expect(ids({ drawing: true, molecules3d: false })).toEqual(["version"]);
-    expect(optionsFor(WRITERS.svg, { drawing: true, molecules3d: true })).toEqual([]);
+    // (a picture's size, whatever it is of)
+    expect(optionsFor(WRITERS.svg, { drawing: false, molecules3d: false }).map((o) => o.id)).toEqual(["width", "typedWidth"]);
+    expect(optionsFor(WRITERS.png, { drawing: false, molecules3d: false }).map((o) => o.id)).toEqual(["width", "typedWidth", "dpi"]);
+    expect(optionsFor(WRITERS.pdf, { drawing: false, molecules3d: false }).map((o) => o.id)).toEqual(["width", "typedWidth"]);
   });
 });
 
@@ -241,6 +237,46 @@ describe("drawingSvg", () => {
     expect(rsc).toContain('stroke="#336699"');
     const w = Number(/stroke-width="([\d.e]+)"/.exec(rsc)![1]);
     expect(w).toBeCloseTo((0.45 / 12.2) * L, 9);
+  });
+
+  it("has words over an arrow in the lines the page has them in, over the arrow and under it, and in a picture of the arrow and its words alone", () => {
+    const long = "Pd(PPh3)4, K2CO3, dioxane, 100 °C";
+    const arrows = [{ id: 20, x: 0, y: 0, angle: 0, length: 4 * L }];
+    const em = editorLayoutOptions(ACS_1996).fontPx;
+    const captions = [{ id: 21, text: long, x: 0, y: em, arrow: 20 }];
+    const pluses = [{ id: 22, x: -3 * L, y: 0 }, { id: 23, x: 3 * L, y: 0 }];
+    const whole = { atoms: [], bonds: [], arrows, captions, pluses };
+    const page = { ...aromatic, model: { atoms: [], bonds: [] }, arrows, captions, pluses } as unknown as PictureState;
+    const words = (drawn: object, on: PictureState) => drawingLayout(drawn as Drawn, on, ACS_1996).layout.texts.filter((t) => t.text !== "+").map((t) => [t.text, Math.round((t.y / em) * 100) / 100]);
+    const lines = words(whole, page);
+    const laid = wordsAsLaid(page as never, editorLayoutOptions(ACS_1996))[0];
+    expect(laid.apart?.over).toBe(Math.ceil((laid.breaks!.length + 1) / 2));
+    expect(lines.map(([t]) => t).join(" ")).toBe(long);
+    expect(lines.map(([, y]) => (y as number) > 0)).toEqual(lines.map((_, i) => i < laid.apart!.over));
+    // (clear of the arrow's line, on either side of it)
+    expect(Math.min(...lines.map(([, y]) => Math.abs(y as number)))).toBeGreaterThanOrEqual(1);
+    // (what stands beside them is on the page, not in the picture)
+    expect(words({ atoms: [], bonds: [], arrows, captions }, page)).toEqual(lines);
+    // (a drawing with no page round it: by what it holds itself - with nothing beside it, the arrow drawn out)
+    expect(words(whole, aromatic)).toEqual(lines);
+    expect(words({ atoms: [], bonds: [], arrows, captions }, aromatic).map(([t]) => t)).toEqual(["Pd(PPh3)4, K2CO3,", "dioxane, 100 °C"]);
+  });
+
+  it("has an arrow as long as the page draws it for its words, in a picture of it and its words alone too, and in one by itself; as it was made beside a neighbour", () => {
+    const arrows = [{ id: 20, x: 0, y: 0, angle: 0, length: 4 * L }];
+    const captions = [{ id: 21, text: "HNO3, H2SO4, 0 °C", x: 0, y: editorLayoutOptions(ACS_1996).fontPx, arrow: 20 }];
+    const pageOf = (pluses: object[]) => ({ ...aromatic, model: { atoms: [], bonds: [] }, arrows, captions, pluses }) as unknown as PictureState;
+    const seen = arrowsAsLaid(pageOf([]) as never, editorLayoutOptions(ACS_1996))[0].length;
+    expect(seen).toBeGreaterThan(5 * L);
+    /** How far the arrow reaches in a picture of `drawn`, its ink but for the words and signs. */
+    const wide = (drawn: object, on: PictureState) => {
+      const xs = drawingLayout(drawn as Drawn, on, ACS_1996).layout.polys!.flatMap((q) => q.points.map((p) => p.x));
+      return Math.max(...xs) - Math.min(...xs);
+    };
+    expect(wide({ atoms: [], bonds: [], arrows, captions }, pageOf([]))).toBeCloseTo(seen, 6);
+    expect(wide({ atoms: [], bonds: [], arrows }, pageOf([]))).toBeCloseTo(seen, 6);
+    const near = [{ id: 22, x: -3 * L, y: 0 }, { id: 23, x: 3 * L, y: 0 }];
+    expect(wide({ atoms: [], bonds: [], arrows, captions }, pageOf(near))).toBeCloseTo(4 * L, 6);
   });
 
   it("draws what XML cannot hold in words on the page as the replacement character, as words pasted from elsewhere bring it", () => {
@@ -275,7 +311,7 @@ describe("drawingSvg", () => {
     expect(box[0] + box[2]).toBeGreaterThan(4 * L);
   });
 
-  it("says under a molecule in 3D drawn without the hydrogens on its carbons that it is - and under no other", () => {
+  it("says under a molecule in 3D drawn without the hydrogens on its carbons that it is - and under no other", async () => {
     const methane = {
       atoms: [
         { el: "C", x: 0, y: 0, z: 0 },
@@ -287,16 +323,16 @@ describe("drawingSvg", () => {
       bonds: [1, 2, 3, 4].map((h) => ({ a1: 0, a2: h, order: 1 })),
       at: { x: 6 * L, y: 0 },
     };
-    expect(drawingSvg({ ...model, molecules3d: [methane] }, aromatic, ACS_1996, true)).not.toContain("hidden");
+    expect(await seenDrawingSvg({ ...model, molecules3d: [methane] }, aromatic, ACS_1996)).not.toContain("hidden");
     // (in a workspace whose primary style hides them)
     const hiding = { ...aromatic, docStyle3d: workspace3dOf({ ...DEFAULT_STYLE_3D_CHOICE, looks: { balls: { hydrogens: "carbonHidden" } } }) };
-    const hidden = drawingSvg({ ...model, molecules3d: [methane] }, hiding, ACS_1996, true);
+    const hidden = await seenDrawingSvg({ ...model, molecules3d: [methane] }, hiding, ACS_1996);
     expect(hidden).toContain(">C\u2013H hidden</text>");
     // (its other look, the secondary, keeps them)
-    expect(drawingSvg({ ...model, molecules3d: [{ ...methane, look: "secondary" as const }] }, hiding, ACS_1996, true)).not.toContain("hidden");
+    expect(await seenDrawingSvg({ ...model, molecules3d: [{ ...methane, look: "secondary" as const }] }, hiding, ACS_1996)).not.toContain("hidden");
   });
 
-  it("writes a molecule in 3D's R, S, E and Z, those it shows, over it as the canvas writes them: off its atom, in its blue on a white halo", () => {
+  it("writes a molecule in 3D's R, S, E and Z, those it shows, over it as the canvas writes them: off its atom, in its blue on a white halo", async () => {
     // (a stereocentre whose bonds all go down the page: R stands above it)
     const centre = {
       atoms: [
@@ -310,11 +346,11 @@ describe("drawingSvg", () => {
       at: { x: 6 * L, y: 0 },
       stereo: { atoms: { 0: "R" }, bonds: {}, chosen: { atoms: [0], bonds: [] } },
     };
-    const { layout } = drawingLayout({ ...model, molecules3d: [centre] } as unknown as Parameters<typeof drawingLayout>[0], aromatic, ACS_1996);
+    const { layout, opts: at } = drawingLayout({ ...model, molecules3d: [centre] } as unknown as Parameters<typeof drawingLayout>[0], aromatic, ACS_1996);
     // (in parentheses, as the style writes R and S)
     expect(layout.solidsTexts?.map((t) => t.text)).toEqual(["(R)"]);
     const r = layout.solidsTexts![0];
-    expect(r).toMatchObject({ color: "#1d4ed8", halo: "#ffffff", ownSize: true });
+    expect(r).toMatchObject({ color: "#1d4ed8", halo: "#ffffff", fontPx: at.fontPx * MARK_SCALE });
     // (above its atom's ball, and the picture reaching to take it in)
     const c = layout.solids!.filter((m) => m.kind === "ball").reduce((best, m) => (m.kind === "ball" && best.kind === "ball" && m.c.y > best.c.y ? m : best));
     expect(c.kind === "ball" && r.y > c.c.y + c.r).toBe(true);
@@ -322,7 +358,7 @@ describe("drawingSvg", () => {
     const rBox = labelBox(r, r.fontPx, labelSetOf(drawingLayout(model, aromatic, ACS_1996).opts));
     expect(layout.bounds.max.y).toBeGreaterThanOrEqual(r.y + rBox.top + HALO_EMS * r.fontPx - 1e-9);
     // (written over the molecules, after them: every run's halo first, then every run's letters, in the canvas's blue)
-    const svg = drawingSvg({ ...model, molecules3d: [centre] } as unknown as Parameters<typeof drawingSvg>[0], aromatic, ACS_1996, true);
+    const svg = await seenDrawingSvg({ ...model, molecules3d: [centre] } as unknown as Parameters<typeof seenDrawingSvg>[0], aromatic, ACS_1996);
     const texts = [...svg.matchAll(/<text [^>]*>([^<]*)<\/text>/g)].map((m) => ({ tag: m[0], text: m[1], at: m.index! }));
     const label = texts.filter((t) => ["(", "R", ")"].includes(t.text) && t.at > svg.indexOf("<image"));
     expect(label.map((t) => t.text)).toEqual(["(", "R", ")", "(", "R", ")"]);
@@ -355,7 +391,7 @@ describe("drawingSvg", () => {
     expect(none.layout.solidsTexts).toBeUndefined();
   });
 
-  it("says over a molecule in 3D what its file left out - its hydrogens, its bond orders - one over the other", () => {
+  it("says over a molecule in 3D what its file left out - its hydrogens, its bond orders - one over the other", async () => {
     // (formaldehyde's heavy atoms, as an X-ray entry would give them)
     const bare = {
       atoms: [
@@ -366,22 +402,48 @@ describe("drawingSvg", () => {
       at: { x: 6 * L, y: 0 },
       bondOrders: "unknown" as const,
     };
-    const drawn = drawingSvg({ ...model, molecules3d: [bare] }, aromatic, ACS_1996, true);
+    const drawn = await seenDrawingSvg({ ...model, molecules3d: [bare] }, aromatic, ACS_1996);
     expect(drawn).toContain(">No H in file</text>");
     expect(drawn).toContain(">Bond orders unknown</text>");
     const y = (text: string) => Number(new RegExp(`y="([-\\d.]+)"[^>]*>${text}</text>`).exec(drawn)![1]);
     expect(y("No H in file")).toBeLessThan(y("Bond orders unknown"));
     // (its orders given: it says only that its hydrogens are not there)
-    const given = drawingSvg({ ...model, molecules3d: [{ ...bare, bonds: [{ a1: 0, a2: 1, order: 2 }], bondOrders: undefined }] }, aromatic, ACS_1996, true);
+    const given = await seenDrawingSvg({ ...model, molecules3d: [{ ...bare, bonds: [{ a1: 0, a2: 1, order: 2 }], bondOrders: undefined }] }, aromatic, ACS_1996);
     expect(given).toContain(">No H in file</text>");
     expect(given).not.toContain("Bond orders");
     // (asked to leave the notes out: none of them, the molecule itself drawn as before)
-    const quiet = drawingSvg({ ...model, molecules3d: [bare] }, { ...aromatic, notes: false }, ACS_1996, true);
+    const quiet = await seenDrawingSvg({ ...model, molecules3d: [bare] }, { ...aromatic, notes: false }, ACS_1996);
     expect(quiet).not.toContain("No H in file");
     expect(quiet).not.toContain("Bond orders");
   });
 
-  it("has a molecule in 3D only as the image it was drawn as - and is refused, nothing to write, where it could not be drawn", () => {
+  it("has a molecule in 3D's measurements' values in the image drawn of it, as the canvas draws them - not written over it", async () => {
+    // (water, its hydrogens' distance measured: 1.52 Å)
+    const water = {
+      atoms: [
+        { el: "O", x: 0, y: 0, z: 0 },
+        { el: "H", x: 0.76, y: 0.59, z: 0 },
+        { el: "H", x: -0.76, y: 0.59, z: 0 },
+      ],
+      bonds: [
+        { a1: 0, a2: 1, order: 1 },
+        { a1: 0, a2: 2, order: 1 },
+      ],
+      at: { x: 6 * L, y: 0 },
+      measures: [{ id: 1, atoms: [1, 2] }],
+    };
+    const { layout } = drawingLayout({ ...model, molecules3d: [water] }, aromatic, ACS_1996);
+    const [value] = layout.measures!;
+    expect(value.text).toBe("1.520 Å");
+    // (a chip, the canvas's: 20 page pixels high - and the picture reaching to take it in, and its shadow)
+    expect(value.chip!.h).toBeCloseTo(20 * PAGE_PX, 9);
+    expect(layout.bounds.max.y).toBeGreaterThan(value.label.y + value.chip!.h / 2);
+    const svg = await seenDrawingSvg({ ...model, molecules3d: [water] }, aromatic, ACS_1996);
+    expect(svg).toContain("<image");
+    expect(svg).not.toContain("1.520");
+  });
+
+  it("has a molecule in 3D only as the image it was drawn as - and is refused, nothing to write, where it could not be drawn", async () => {
     const water = {
       atoms: [
         { el: "O", x: 0, y: 0, z: 0 },
@@ -395,19 +457,19 @@ describe("drawingSvg", () => {
       at: { x: 6 * L, y: 0 },
     };
     const both = { ...model, molecules3d: [water] };
-    const drawn = drawingSvg(both, aromatic, ACS_1996, true);
+    const drawn = await seenDrawingSvg(both, aromatic, ACS_1996);
     expect(drawn).toContain('<image href="data:image/png;base64,AAAA"');
     expect(drawn).not.toContain("<circle");
     // (the 2D drawing beside it as it is alone)
     expect(drawn).toContain(">O</text>");
     drawing.drawn = false;
-    expect(() => drawingSvg(both, aromatic, ACS_1996, true)).toThrow(SolidsNotDrawn);
+    await expect(seenDrawingSvg(both, aromatic, ACS_1996)).rejects.toThrow(SolidsNotDrawn);
     // (nor drawn where not asked to be)
     drawing.drawn = true;
     expect(() => drawingSvg(both, aromatic, ACS_1996)).toThrow(SolidsNotDrawn);
     // a drawing with no molecule in 3D: the same either way
     drawing.drawn = false;
-    expect(drawingSvg(model, aromatic, ACS_1996, true)).toBe(svg);
+    expect(await seenDrawingSvg(model, aromatic, ACS_1996)).toBe(svg);
   });
 
   it("writes the label in Arial", () => {
@@ -676,6 +738,28 @@ describe("an SD file of a canvas with molecules in 3D", () => {
     expect(back.molecules3d![0].atoms.map((a) => [a.el, a.isotope])).toEqual([["O", undefined], ["H", 2], ["H", 2]]);
     expect(back.molecules3d![0].bonds.map((b) => [b.a1, b.a2])).toEqual([[0, 1], [0, 2]]);
   });
+
+  it("writes a PDB entry as an entry, beside a molecule of one's own or not, its crystal said where it stands as its file has it", async () => {
+    const { processFileContent } = await import("./utils/io");
+    // (a bond to the next cell's water, too: said only with the crystal)
+    const head = ["TITLE     AN INVENTED ENTRY", "LINK         OG  SER A   1                 O   HOH A 990     1555   2655  2.70", "CRYST1   52.000   58.600   61.900  90.00  90.00  90.00 P 21 21 21    4"];
+    const file = inventedPdb([{ name: "SER" }, { name: "GLY" }], { water: true, head });
+    const placed = async (name: string, of: string) => ({ ...(await processFileContent(name, of)).molecules3d![0], at: { x: 0, y: 0, z: 0 } });
+    const entry = await placed("entry.pdb", file);
+    const ligand = await placed("ligand.pdb", file.replace(/^ATOM.*\n/gm, "").replace(/HOH A 990/g, "LIG L 301"));
+    const text = (...molecules3d: (typeof entry)[]) => structureFileText({ atoms: [], bonds: [], molecules3d }, "/tmp/entry.pdb");
+    // (their serial numbers aside: its chain's end, which the file does not give, is numbered with them)
+    const atoms = (of: string) => of.split("\n").filter((l) => /^(ATOM|HETATM)/.test(l)).map((l) => l.slice(0, 6) + l.slice(11).padEnd(69));
+    const alone = text(entry);
+    expect(atoms(alone)).toEqual(atoms(file));
+    expect(alone.split("\n").filter((l) => /^(TITLE|LINK|CRYST1)/.test(l)).map((l) => l.trimEnd())).toEqual(head);
+    // (a file with no chain keeps its residue too; a molecule of one's own is UNL, in a chain of its own)
+    expect(atoms(text(ligand)).map((l) => l.slice(7, 21))).toEqual([" O   LIG L 301"]);
+    const own = { ...entry, at: { x: 40, y: 0, z: 0 }, atoms: [{ el: "O", x: 0, y: 0, z: 0 }], bonds: [], biopolymer: undefined };
+    const both = text(entry, own);
+    expect(atoms(both).slice(-2).map((l) => l.slice(7, 21))).toEqual([" O   HOH A 990", " O1  UNL B   1"]);
+    expect(both).not.toMatch(/^(LINK|CRYST1)/m);
+  });
 });
 
 describe("a workspace saved", () => {
@@ -784,6 +868,9 @@ describe("a workspace that left something out as it opened, saved", () => {
     expect(keepsOld("/w/a.meno", "/w/a.meno", false, null)).toBe(false);
     // (as before: a file it last saved still holding one it cannot keep)
     expect(keepsOld("/w/a.meno", "/w/a.meno", true, null)).toBe(true);
+    expect(keepsOld("/w/b.meno", "/w/a.meno", true, null)).toBe(false);
+    // (whichever file it is that has one the new one has not, and no job's folder)
+    expect([keepsOld("/w/b.meno", "/w/a.meno", false, null, true), keepsOld("/w/b.meno", null, false, null, true)]).toEqual([true, true]);
   });
 });
 

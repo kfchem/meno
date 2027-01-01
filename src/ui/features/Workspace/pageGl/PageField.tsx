@@ -1,6 +1,8 @@
 import { useThree } from "@react-three/fiber";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type * as THREE from "three";
+import { hasKeys } from "../../../../lib/page/host";
+import { KEPT_ON_LEAVING } from "../../../controls/keptOnLeaving";
 import PageHtml from "../components/PageHtml";
 import { useEasedValues } from "./faded";
 import { caretPx, fieldParts, indexAt, pressAt } from "./field";
@@ -90,7 +92,7 @@ export default function PageField({
   };
   useEffect(() => {
     const onSelection = () => {
-      if (input.current && document.activeElement === input.current) sync();
+      if (input.current && hasKeys(input.current)) sync();
     };
     document.addEventListener("selectionchange", onSelection);
     return () => document.removeEventListener("selectionchange", onSelection);
@@ -134,7 +136,7 @@ export default function PageField({
     },
   };
 
-  const parts = fieldParts({ key: fieldKey, x, y, value, start: sel[0], end: sel[1], ...(composing ? { composing } : {}), sizePx, weight, caret: document.activeElement === input.current || !input.current ? caret : 0 });
+  const parts = fieldParts({ key: fieldKey, x, y, value, start: sel[0], end: sel[1], ...(composing ? { composing } : {}), sizePx, weight, caret: !input.current || hasKeys(input.current) ? caret : 0 });
   // (the real field, unseen, at the caret: an input method's candidates open beside the words)
   const screenPx = pagePx(sizePx) * zoom;
   const style: CSSProperties = {
@@ -166,6 +168,7 @@ export default function PageField({
             defaultValue={initial}
             spellCheck={false}
             autoComplete="off"
+            {...KEPT_ON_LEAVING}
             style={style}
             onInput={(e) => {
               // (what an input method composed, put in: composing no more)

@@ -12,6 +12,8 @@
  * ATTACH=ALL) as ever.
  */
 
+import * as ownMath from "../ownMath";
+
 type Pt = { x: number; y: number };
 
 /** How far the curve keeps from the chain's bonds, as a share of their length, where no style says: about a double bond's spacing (GR-6.1). */
@@ -31,8 +33,8 @@ const PIECES = 16;
  * ends are that far inside their bonds, `reach` of the way along them.
  */
 export function allylCurve(a: Pt, mid: Pt, b: Pt, gap?: number, reach = CURVE_REACH): { points: Pt[]; middle: Pt } {
-  const la = Math.hypot(a.x - mid.x, a.y - mid.y);
-  const lb = Math.hypot(b.x - mid.x, b.y - mid.y);
+  const la = ownMath.hypot(a.x - mid.x, a.y - mid.y);
+  const lb = ownMath.hypot(b.x - mid.x, b.y - mid.y);
   if (la < 1e-9 || lb < 1e-9) return { points: [mid, mid], middle: mid };
   const g = gap ?? CURVE_GAP * ((la + lb) / 2);
   const ua = { x: (a.x - mid.x) / la, y: (a.y - mid.y) / la };
@@ -74,7 +76,7 @@ export function allylCurve(a: Pt, mid: Pt, b: Pt, gap?: number, reach = CURVE_RE
 function curveThrough(mid: Pt, ua: Pt, ub: Pt, la: number, lb: number, gap: number, out: number, reach: number): { points: Pt[]; middle: Pt } {
   // (inside the angle: along its bisector, as far from both bonds as the gap - a straight chain, to one side)
   let bis = { x: ua.x + ub.x, y: ua.y + ub.y };
-  let bl = Math.hypot(bis.x, bis.y);
+  let bl = ownMath.hypot(bis.x, bis.y);
   if (bl < 1e-6) {
     bis = { x: -ua.y, y: ua.x };
     bl = 1;
@@ -98,8 +100,8 @@ function curveThrough(mid: Pt, ua: Pt, ub: Pt, la: number, lb: number, gap: numb
     x: (s(p) * (middle.y - q.y) + s(middle) * (q.y - p.y) + s(q) * (p.y - middle.y)) / d,
     y: (s(p) * (q.x - middle.x) + s(middle) * (p.x - q.x) + s(q) * (middle.x - p.x)) / d,
   };
-  const r = Math.hypot(p.x - centre.x, p.y - centre.y);
-  const angle = (v: Pt) => Math.atan2(v.y - centre.y, v.x - centre.x);
+  const r = ownMath.hypot(p.x - centre.x, p.y - centre.y);
+  const angle = (v: Pt) => ownMath.atan2(v.y - centre.y, v.x - centre.x);
   const norm = (t: number) => {
     while (t > Math.PI) t -= 2 * Math.PI;
     while (t <= -Math.PI) t += 2 * Math.PI;
@@ -114,7 +116,7 @@ function curveThrough(mid: Pt, ua: Pt, ub: Pt, la: number, lb: number, gap: numb
     if (k === 0) return p;
     if (k === PIECES) return q;
     const t = t0 + (sweep * k) / PIECES;
-    return { x: centre.x + r * Math.cos(t), y: centre.y + r * Math.sin(t) };
+    return { x: centre.x + r * ownMath.cos(t), y: centre.y + r * ownMath.sin(t) };
   });
   return { points, middle };
 }

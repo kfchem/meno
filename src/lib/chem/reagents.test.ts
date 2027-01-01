@@ -1,6 +1,7 @@
+import { cipOf } from "./cip/testdata/cipFrom";
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "./acs";
-import { abbreviationOf, abbreviationStructure, byRule, italicUnits, labelRuns, labelUnits, precatalystDrawn } from "./abbreviations";
+import { abbreviationOf, abbreviationStructure, adductOf, byRule, italicUnits, labelRuns, labelUnits, precatalystDrawn } from "./abbreviations";
 import { wedgeNarrowAtom } from "./layout2d";
 import { placedAbbreviation } from "./abbreviationPlace";
 import { structureFormula, type GroupStructure } from "./ligands";
@@ -27,17 +28,19 @@ describe("the reagents", () => {
     PyAOP: "C17H27F6N7OP2", TCFH: "C5H12ClF6N2P", DEPBT: "C11H14N3O5P", EEDQ: "C14H17NO3", "BOP-Cl": "C6H8ClN2O5P",
     DMP: "C13H13IO8", IBX: "C7H5IO4", PIDA: "C10H11IO4", PIFA: "C10H5F6IO4", TEMPO: "C9H18NO", AZADO: "C9H14NO",
     PCC: "C5H6ClCrNO3", PDC: "C10H12Cr2N2O7", TPAP: "C12H28NO4Ru", NMO: "C5H11NO2", mCPBA: "C7H5ClO3", DDQ: "C8Cl2N2O2",
-    Oxone: "H3K5O18S4", OsO4: "O4Os", RuO4: "O4Ru", "NaBO3·4H2O": "B2H16Na2O14", KMnO4: "KMnO4", MnO2: "MnO2",
+    Oxone: "H3K5O18S4", OsO4: "O4Os", RuO4: "O4Ru", NaBO3: "BNaO3", KMnO4: "KMnO4", MnO2: "MnO2",
     SeO2: "O2Se", CrO3: "CrO3", CAN: "CeH8N8O18", LTA: "C8H12O8Pb", "SO3·py": "C5H5NO3S", DMDO: "C3H6O2",
     TBHP: "C4H10O2", H2O2: "H2O2", O3: "O3", "Davis oxaziridine": "C13H11NO3S",
     LAH: "AlH4Li", STAB: "C6H10BNaO6", DIBAL: "C8H19Al", "Red-Al": "C6H16AlNaO4", "L-Selectride": "C12H28BLi",
     "K-Selectride": "C12H28BK", "Super-Hydride": "C6H16BLi", "Zn(BH4)2": "B2H8Zn", "9-BBN": "C8H15B", HBcat: "C6H5BO2",
+    "N2H4·H2O": "H6N2O",
     B2pin2: "C12H24B2O4", TTMSS: "C9H28Si4", HEH: "C13H19NO4",
     DBU: "C9H16N2", DBN: "C7H12N2", TBD: "C7H13N3", DMAP: "C7H10N2", DIPEA: "C8H19N", TEA: "C6H15N", DABCO: "C6H12N2",
-    NMM: "C5H11NO", "2,6-lutidine": "C7H9N", collidine: "C8H11N", "Proton-Sponge": "C14H18N2", TMG: "C5H13N3",
+    NMM: "C5H11NO", pyridine: "C5H5N", "2,6-lutidine": "C7H9N", collidine: "C8H11N", "Proton-Sponge": "C14H18N2", TMG: "C5H13N3",
     imidazole: "C3H4N2", LDA: "C6H14LiN", LiHMDS: "C6H18LiNSi2", NaHMDS: "C6H18NNaSi2", KHMDS: "C6H18KNSi2",
     LiTMP: "C9H18LiN",
     TFA: "C2HF3O2", PTSA: "C7H8O3S", CSA: "C10H16O4S", PPTS: "C12H13NO3S", H2SO4: "H2O4S",
+    HNO3: "HNO3", HNO2: "HNO2", H3PO4: "H3O4P", HClO4: "ClHO4", HBF4: "BF4H", HPF6: "F6HP", NH4Cl: "ClH4N", NH4OAc: "C2H7NO2", NH4OH: "H5NO", NH4HCO3: "CH5NO3", "(NH4)2SO4": "H8N2O4S", NH4F: "FH4N", NH4Br: "BrH4N", HCO2NH4: "CH5NO2", SO2Cl2: "Cl2O2S", Na2S2O3: "Na2O3S2",
     DCC: "C13H22N2", DIC: "C7H14N2", EDC: "C8H17N3", HATU: "C10H15F6N6OP",
     HBTU: "C11H16F6N5OP", TBTU: "C11H16BF4N5O", COMU: "C12H19F6N4O4P", PyBOP: "C18H28F6N6OP2", BOP: "C12H22F6N6OP2",
     T3P: "C9H21O6P3", CDI: "C7H6N4O", DMTMM: "C10H17ClN4O3", Oxyma: "C5H6N2O3", NHS: "C4H5NO3",
@@ -54,6 +57,8 @@ describe("the reagents", () => {
     "Stryker's reagent": "C108H96Cu6P6", Me2CuLi: "C2H6CuLi",
     "Grubbs I": "C43H72Cl2P2Ru", "Grubbs II": "C46H65Cl2N2PRu", "Grubbs III": "C38H42Cl2N4Ru", "HG-I": "C28H45Cl2OPRu",
     "HG-II": "C31H38Cl2N2ORu", "Zhan catalyst-1B": "C33H43Cl2N3O3RuS", "Schrock's catalyst": "C30H35F12MoNO2", "Wilkinson's catalyst": "C54H45ClP3Rh",
+    "Vaska's complex": "C37H30ClIrOP2", ferrocene: "C10H10Fe", cisplatin: "Cl2H6N2Pt", transplatin: "Cl2H6N2Pt", carboplatin: "C6H12N2O4Pt",
+    oxaliplatin: "C8H14N2O4Pt", TIS: "C9H22Si",
     "Crabtree's catalyst": "C31H50F6IrNP2", "PEPPSI-IPr": "C32H40Cl3N3Pd", "Jacobsen's catalyst": "C36H52ClMnN2O2",
     "Karstedt's catalyst": "C24H54O3Pt2Si6", "Krische's catalyst": "C48H36IrNO8P2",
     proline: "C5H9NO2", "MacMillan's catalyst I": "C13H18N2O", "MacMillan's catalyst II": "C15H22N2O",
@@ -63,14 +68,22 @@ describe("the reagents", () => {
     DMF: "C3H7NO", DMSO: "C2H6OS", DMA: "C4H9NO", NMP: "C5H9NO", HMPA: "C6H18N3OP", DMPU: "C6H12N2O", DME: "C4H10O2",
     diglyme: "C6H14O3", DCM: "CH2Cl2", DCE: "C2H4Cl2", MTBE: "C5H12O", CPME: "C6H12O", "2-MeTHF": "C5H10O",
     dioxane: "C4H8O2", acetone: "C3H6O", toluene: "C7H8", benzene: "C6H6", hexane: "C6H14",
+    HEM: "C34H32FeN4O4", NAD: "C21H27N7O14P2", FAD: "C27H33N9O15P2", FMN: "C17H21N4O9P", CoA: "C21H36N7O16P3S", SAM: "C15H22N6O5S", PLP: "C8H10NO6P",
     pentane: "C5H12", IPA: "C3H8O", HFIP: "C3H2F6O", TFE: "C2H3F3O",
+    ethane: "C2H6", propane: "C3H8", butane: "C4H10", octane: "C8H18", nonane: "C9H20", decane: "C10H22", undecane: "C11H24", dodecane: "C12H26", tridecane: "C13H28",
+    tetradecane: "C14H30", pentadecane: "C15H32", hexadecane: "C16H34", heptadecane: "C17H36", octadecane: "C18H38", nonadecane: "C19H40", icosane: "C20H42",
+    heptane: "C7H16", cyclohexane: "C6H12", "o-xylene": "C8H10", "m-xylene": "C8H10", "p-xylene": "C8H10", mesitylene: "C9H12", "ethylene glycol": "C2H6O2",
+    piperidine: "C5H11N", pyrrolidine: "C4H9N", morpholine: "C4H9NO", naphthalene: "C10H8", furan: "C4H4O", pyrrole: "C4H5N", thiophene: "C4H4S",
+    indole: "C8H7N", quinoline: "C9H7N", styrene: "C8H8", urea: "CH4N2O",
     "Burgess reagent": "C8H18N2O4S", "Martin sulfurane": "C30H20F12O2S", "Lawesson's reagent": "C14H14O2P2S4",
     "Bestmann–Ohira reagent": "C5H9N2O4P", "Me3S(O)I": "C3H9IOS", TBAF: "C16H36FN", TBAI: "C16H36IN", TBAB: "C16H36BrN",
   };
 
   it("are each the molecule their names give, neutral as a whole", () => {
-    expect(Object.keys(formulas).sort()).toEqual(REAGENTS.map((r) => r.label).sort());
-    for (const r of REAGENTS) {
+    // (the common compounds: chem/commonCompounds.test, each read back from its drawing)
+    const listed = REAGENTS.filter((r) => r.use !== "compound");
+    expect(Object.keys(formulas).sort()).toEqual(listed.map((r) => r.label).sort());
+    for (const r of listed) {
       expect(abbreviationOf(r.label)?.kind, r.label).toBe("reagent");
       expect(formula(r.label), r.label).toBe(formulas[r.label]);
       expect(charge(of(r.label)), r.label).toBe(0);
@@ -78,11 +91,21 @@ describe("the reagents", () => {
     }
   });
 
+  it("the cofactors as they are in nature, R or S at every centre in the order each is written", () => {
+    const hands = (label: string) => cipOf(REAGENTS.find((r) => r.label === label)!.smiles!).map((c) => c.split(":")[1]).join("");
+    // (each ribose 1'R,2'R,3'S,4'R, but 4'S beside a sulfur; the ribityl 2'S,3'S,4'R; the pantoyl R; the sulfonium S)
+    expect([hands("NAD"), hands("FAD"), hands("FMN"), hands("CoA"), hands("SAM")]).toEqual(["RRRRRSSR", "SSRRRRS", "SSR", "RRRSR", "SSSRRS"]);
+    expect([hands("HEM"), hands("PLP")]).toEqual(["", ""]);
+  });
+
   it("hold nothing the rules read as the same molecule (Ac2O, KOt-Bu, HOBt: by rule)", () => {
-    for (const r of REAGENTS) {
+    // (salts of ions a rule reads too, listed for their names)
+    const named = new Set(["KMnO4", "NH4HCO3", "(NH4)2SO4", "Meerwein's salt", "NH4Cl", "NH4Br", "NH4F", "TBAF", "TBAI", "TBAB"]);
+    for (const r of REAGENTS.filter((x) => !named.has(x.label))) {
       for (const name of [r.label, ...(r.also ?? [])]) {
         const made = byRule(name);
-        if (made) expect(structureFormula(made), name).not.toBe(formula(r.label));
+        // (one the rules only count, not draw, is listed to be drawn: (NH4)2[Ce(NO3)6])
+        if (made && !made.untold) expect(structureFormula(made), name).not.toBe(formula(r.label));
       }
     }
   });
@@ -278,6 +301,29 @@ describe("simple formulas, read by rule", () => {
     for (const no of ["2.5", "CC.O", "O.O", "[Na+].[Cl-]", "c1ccccc1.O", "Na.Cl"]) expect(abbreviationOf(no), no).toBeUndefined();
   });
 
+  it("read a hyphen or a dash for the dot beside a boron's or an aluminium's three groups, where the rest is a molecule of its own", () => {
+    for (const dash of ["-", "\u2013", "\u2212"]) expect(formula(`BF3${dash}OEt2`)).toBe("C4H10BF3O");
+    expect(adductOf("BF3-OEt2")).toEqual([{ label: "BF3", count: 1 }, { label: "OEt2", count: 1 }]);
+    expect(formula("BH3-THF")).toBe("C4H11BO");
+    expect(formula("BH3-SMe2")).toBe("C2H9BS");
+    expect(formula("Me2S-BH3")).toBe("C2H9BS");
+    expect(formula("AlCl3-THF")).toBe("C4H8AlCl3O");
+    expect(formula("BF3-i-Pr2O")).toBe("C6H14BF3O");
+    // (a group has a bond of its own to make, and no pair to lend; a hyphen elsewhere joins two halves of one name)
+    for (const no of ["BF3-Me", "BF3-OEt", "BF3-Ph", "BH3-CN", "BF3-K", "BF3-", "BF3-Foo", "Ph-Me", "HO-OH", "DMSO-d6", "Et-OH"]) expect(adductOf(no), no).toBeNull();
+    for (const no of ["BF3-Me", "BF3-OEt", "BF3-Ph", "BF3-", "BF3-Foo"]) expect(abbreviationOf(no), no).toBeUndefined();
+  });
+
+  it("read sodium perborate as the one NaBO3 its label writes, with the waters it writes: a dot, a full stop or none", () => {
+    for (const label of ["NaBO3.4H2O", "NaBO3\u00b74H2O"]) expect(formula(label), label).toBe("BH8NaO7");
+    expect(formula("NaBO3\u00b7H2O")).toBe("BH2NaO4");
+    expect(adductOf("NaBO3\u00b7H2O")).toEqual([{ label: "NaBO3", count: 1 }, { label: "H2O", count: 1 }]);
+  });
+
+  it("does not read a phosphate's or a sulfate's salt alone as a metal with the groups O-P=O or O-S=O", () => {
+    for (const salt of ["OPO3Na2", "OPO3K2", "OPO3Li2", "OPO3Na", "OSO3Na", "OSO3K"]) expect(abbreviationOf(salt), salt).toBeUndefined();
+  });
+
   it("make a Buchwald precatalyst of its phosphine and its generation", () => {
     expect(formula("XPhos Pd G2")).toBe("C45H59ClNPPd");
     expect(formula("XPhos-Pd-G3")).toBe("C46H62NO3PPdS");
@@ -293,6 +339,16 @@ describe("simple formulas, read by rule", () => {
     }
     // (a chelating one has no such palladacycle)
     expect(abbreviationOf("dppf Pd G3")).toBeUndefined();
+  });
+});
+
+describe("the molecules a label writes with a dot between them", () => {
+  it("are said with how many of each, and none of a label with no dot or one listed whole", () => {
+    expect(adductOf("CuCl\u00b7ZnCl2")).toEqual([{ label: "CuCl", count: 1 }, { label: "ZnCl2", count: 1 }]);
+    expect(adductOf("CeCl3\u00b77H2O")).toEqual([{ label: "CeCl3", count: 1 }, { label: "H2O", count: 7 }]);
+    // (a full stop typed for the dot)
+    expect(adductOf("BF3.OEt2")).toEqual([{ label: "BF3", count: 1 }, { label: "OEt2", count: 1 }]);
+    for (const label of ["K2PtCl4", "SO3\u00b7py", "Foo\u00b7Bar", "Me"]) expect(adductOf(label), label).toBeNull();
   });
 });
 

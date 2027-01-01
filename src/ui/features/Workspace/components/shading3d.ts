@@ -1,9 +1,11 @@
 import { useFrame, useThree } from "@react-three/fiber";
+import { frameStep } from "../../../theme/motion";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import * as THREE from "three";
 import { bondRadiusOf, type Role3D, type Style3D } from "../../../../lib/chem/style3d";
 import type { Molecule3D } from "../store/types";
-import { bondLines, withCentres, WORLD_PER_ANGSTROM, type Solid } from "../utils/molecule3d";
+import { bondLines, drawnBonds, WORLD_PER_ANGSTROM, type Solid } from "../utils/molecule3d";
+import { carried } from "../utils/heldStill";
 import { OCCLUSION_TERMS, type Occlusion } from "../utils/occlusion3d";
 import { OCCLUSION_DIRECT as DIRECT, occludedMaterial } from "../utils/occlusionMaterial";
 import { askOcclusion, occlusionKnown, packLines } from "../utils/occlusions";
@@ -46,6 +48,11 @@ export function ballNumbersOf(material: THREE.MeshStandardMaterial) {
   return uniformsOf(material, "atoms").numbers;
 }
 
+/** All a molecule's atoms' or bonds' material is taught (utils/occlusionMaterial): what another drawn like it shares (./togetherLayer). */
+export function taughtOf(material: THREE.MeshStandardMaterial, kind: "atoms" | "bonds"): Uniforms {
+  return uniformsOf(material, kind);
+}
+
 /** How far a molecule's sticks are coloured by their atoms (utils/occlusionMaterial): the bonds' material's own. */
 export function byAtomOf(material: THREE.MeshStandardMaterial) {
   return uniformsOf(material, "bonds").byAtom;
@@ -62,11 +69,12 @@ function openTerms(n: number): Float32Array {
  * Each look's bond lines for a frame's `places`, packed as the occlusion
  * worker takes them (seven numbers a line): what the sticks' shade is
  * worked out for, a line for each stick drawn - with its sticks to ring
- * centres, once, where `m` is given as drawn already (withCentres).
+ * centres and its forming bonds' dashes, once, where `m` is given as drawn
+ * already (drawnBonds); `radii`, its balls' in each look.
  */
-export function shadedLines(m: Molecule3D, places: Float32Array, style: Style3D): { primary: Float32Array; secondary: Float32Array } {
-  const drawn = m.centres?.length ? { ...m, bonds: withCentres(m, m.bonds) } : m;
-  const of = (look: Role3D) => packLines(bondLines(drawn, places, Math.max(bondRadiusOf(style[look]), LEAST_BOND) * WORLD_PER_ANGSTROM));
+export function shadedLines(m: Molecule3D, places: Float32Array, style: Style3D, radii?: Solid["radii"]): { primary: Float32Array; secondary: Float32Array } {
+  const drawn = m.centres?.length || m.forming?.length ? { ...m, bonds: drawnBonds(m, m.bonds) } : m;
+  const of = (look: Role3D) => packLines(bondLines(drawn, places, Math.max(bondRadiusOf(style[look]), LEAST_BOND) * WORLD_PER_ANGSTROM, null, false, { balls: (i) => radii?.[look][i] ?? 0 }));
   return { primary: of("primary"), secondary: of("secondary") };
 }
 
@@ -78,6 +86,9 @@ export function shadedLines(m: Molecule3D, places: Float32Array, style: Style3D)
  * coarse balls and sticks that stand where its own do (utils/shadows3d).
  * Its atoms and bonds take shadows.
  */
+/** What its shade is carried over by, its atoms or bonds changed: which atom, and which line, drawn before each of those drawn now is (utils/heldStill); -1, it has come. `of`, the solid it is of. */
+export type ShadeFrom = { atoms: Int32Array; lines: Int32Array; of: Solid };
+
 export function useShading3d(o: {
   turned: RefObject<THREE.Group>;
   atoms: RefObject<THREE.InstancedMesh>;
@@ -94,6 +105,10 @@ export function useShading3d(o: {
   style: Style3D;
   /** How far over to the secondary look it is drawn. */
   fill: RefObject<number>;
+  /** Whether it is on its way to being another (Molecule3DView `onTheirWay`): its shade where that has it, at once. */
+  atOnce?: RefObject<boolean>;
+  /** Its atoms or its bonds changed: what stays keeps its shade, and goes from it to what it is to have once that is worked out. */
+  from?: RefObject<ShadeFrom | null>;
   /** The sticks of the lines that curve in to a lone atom, drawn apart (utils/stickBend), and which lines they are: shaded as theirs. */
   bent?: { geometry: THREE.BufferGeometry | null; lines: readonly number[] | null };
 }) {
@@ -102,24 +117,33 @@ export function useShading3d(o: {
   const n = m.atoms.length;
   const places = solid.frames[frame];
   // each look's bond lines, as the frame has them: what their shade is worked out for
-  const lines = useMemo(() => shadedLines(m, places, style), [m, places, style]);
+  const lines = useMemo(() => shadedLines(m, places, style, solid.radii), [m, places, style, solid]);
   // what is worked out for each look - none yet, where it is being worked out
-  const got = useRef<{ for: unknown; primary?: Occlusion; secondary?: Occlusion }>({ for: null });
+  const got = useRef<{ for: unknown; primary?: Occlusion; secondary?: Occlusion; none?: boolean }>({ for: null });
   useEffect(() => {
     const now = { for: lines } as typeof got.current;
     got.current = now;
+    const left = new AbortController();
     for (const look of ["primary", "secondary"] as const) {
       const radii = solid.radii[look];
       const known = occlusionKnown(places, radii, lines[look]);
       if (known) now[look] = known;
       else
-        void askOcclusion(places, radii, lines[look]).then((occ) => {
-          if (got.current !== now) return;
-          now[look] = occ;
-          invalidate();
-        });
+        void askOcclusion(places, radii, lines[look], left.signal).then(
+          (occ) => {
+            if (got.current !== now) return;
+            now[look] = occ;
+            invalidate();
+          },
+          // (gone, or not worked out: drawn without its shade)
+          () => {
+            now.none = true;
+            if (got.current === now) invalidate();
+          },
+        );
     }
     invalidate();
+    return () => left.abort();
   }, [places, solid, lines, invalidate]);
 
   // the shade as drawn, on its way to what it is to be
@@ -131,6 +155,8 @@ export function useShading3d(o: {
     screen: 0,
     arrived: null,
   });
+  // the lines its shade was carried over to, its atoms or bonds changed
+  const changedOver = useRef<unknown>(null);
   // its balls, sticks and ribbon drawn into the screen's shade, as deep as it is shaded there
   const screened = useRef(new WeakSet<THREE.Object3D>());
   const screenWeight = useRef(() => shown.current.screen);
@@ -167,7 +193,7 @@ export function useShading3d(o: {
     const bonds = o.bonds.current;
     const bondsMat = o.bondsMat.current;
     const f = fill.current ?? 0;
-    const k = 1 - Math.exp(-Math.min(dt, 1 / 30) / SHADE_TAU);
+    const k = o.atOnce?.current ? 1 : 1 - Math.exp(-frameStep(dt) / SHADE_TAU);
     let moving = false;
 
     // the casters: made where there are none, or none for these balls and sticks
@@ -235,6 +261,15 @@ export function useShading3d(o: {
     const p = g.primary ?? g.secondary;
     const q = g.secondary ?? g.primary;
     const lineCount = lines.primary.length / 7;
+    // (told by its atoms and lines as they are now: what stays of it as it is shaded - a line, by its two ends)
+    const from = o.from?.current;
+    if (from && from.of === solid) {
+      s.atoms = carried(s.atoms, from.atoms, OCCLUSION_TERMS, (i) => (i % OCCLUSION_TERMS === 0 ? 1 : 0));
+      s.bonds = carried(s.bonds, from.lines, 2, () => 1);
+      s.arrived = null;
+      o.from!.current = null;
+      changedOver.current = lines;
+    }
     if (s.atoms.length !== OCCLUSION_TERMS * n) s.atoms = openTerms(n);
     if (s.bonds.length !== 2 * lineCount) s.bonds = new Float32Array(2 * lineCount).fill(1);
     let changed = false;
@@ -250,12 +285,15 @@ export function useShading3d(o: {
     // (where they have arrived and are going nowhere else, not gone over again: a still molecule of
     // a hundred thousand atoms spent 8 ms of every frame of the view moving on nine terms each)
     const aim = [p, q, f, s.atoms, s.bonds];
-    if (!s.arrived || aim.some((x, i) => x !== s.arrived![i])) {
+    // (over such a change, held till its own is worked out: not lost meanwhile, and come back)
+    const held = changedOver.current === lines && !p && !g.none;
+    if (held) changed = true;
+    else if (!s.arrived || aim.some((x, i) => x !== s.arrived![i])) {
       towards(s.atoms, p?.atoms, q?.atoms, (i) => (i % OCCLUSION_TERMS === 0 ? 1 : 0));
       towards(s.bonds, p?.bonds, q?.bonds, () => 1);
       s.arrived = changed ? null : aim;
     }
-    if (changed) moving = true;
+    if (changed && !held) moving = true;
 
     // given to its balls and sticks, as attributes their material reads
     let at = attrs.current;

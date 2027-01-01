@@ -1,3 +1,5 @@
+import { tiedOn } from "./tiedTo";
+import { withMapsTaken } from "../utils/mapsCopied";
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { readSDfile } from "../../../../lib/chem/ctfile";
@@ -48,7 +50,7 @@ function sides(): { reactants: Side3D[]; products: Side3D[]; result: ReactionMap
 describe("reactionOf", () => {
   it("takes the structures standing on from the arrow's tail and point, a + apart", () => {
     const d = drawn();
-    const { reactants, products } = reactionOf(d.model, d.arrows[0], d.pluses);
+    const { reactants, products } = reactionOf(d.model, d.arrows[0], d.pluses, d.arrows);
     expect(reactants.map((ids) => [...ids].sort((p, q) => p - q))).toEqual([
       [1, 2, 3, 4],
       [5, 6],
@@ -59,7 +61,17 @@ describe("reactionOf", () => {
   it("leaves out a structure standing far off", () => {
     const d = drawn();
     const far = { ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (a.id === 1 || a.id === 2 || a.id === 3 || a.id === 4 ? { ...a, x: a.x - 20 * L } : a)) } };
-    expect(reactionOf(far.model, far.arrows[0], far.pluses).reactants).toEqual([[5, 6]]);
+    expect(reactionOf(far.model, far.arrows[0], far.pluses, far.arrows).reactants).toEqual([[5, 6]]);
+  });
+
+  it("passes a dipole arrow over as if it were not there: one drawn by a reactant takes nothing from the reaction", () => {
+    const d = drawn();
+    const beside: Arrow = { id: 2, x: -6 * L, y: 0, angle: Math.PI / 2, length: 2 * L };
+    const alone = reactionOf(d.model, d.arrows[0], d.pluses, d.arrows);
+    const taken = (arrows: Arrow[]) => reactionOf(d.model, arrows[0], d.pluses, arrows);
+    expect(taken([d.arrows[0], { ...beside, kind: "dipole" }])).toMatchObject({ reactants: alone.reactants, products: alone.products, left: [], either: [] });
+    // (a reaction arrow there does stand between the two)
+    expect(taken([d.arrows[0], beside]).reactants).not.toEqual(alone.reactants);
   });
 });
 
@@ -133,6 +145,18 @@ describe("a kept map and what it shows", () => {
       expect(mapStanding(store.getState().arrows[0], store.getState().model)).toBe("ready");
       expect(marked()).toBe(before);
     }
+    // (given a second head, each of the two a reaction of its own; and with one again)
+    store.edit("add a head", (x) => ops.addArrowHead(x, 1));
+    expect(mapStanding(store.getState().arrows[0], store.getState().model)).toBe("refused");
+    expect(store.getState().arrows[0].atomMap).toBeDefined();
+    expect(marked()).toBe(0);
+    // (kept, it holds nothing of the drawing: no atom is one of a map's, and a copy without its arrow has nothing of one to take off)
+    const { model, arrows } = store.getState();
+    expect(tiedOn({ model, arrows, relations: [] } as never).mapped.size).toBe(0);
+    expect(withMapsTaken({ atoms: model.atoms.slice(0, 1), bonds: [] }, { model, arrows }, []).mapsLeft).toBeUndefined();
+    store.edit("remove a head", (x) => ops.removeArrowHead(x, 1, 1));
+    expect(mapStanding(store.getState().arrows[0], store.getState().model)).toBe("ready");
+    expect(marked()).toBe(before);
     // (a line with no head - the form does not make one, a file or a cycle may: refused all the same, and its numbers off)
     const headless = { ...store.getState().arrows[0], heads: 0 as const };
     expect(mapStanding(headless, store.getState().model)).toBe("refused");
@@ -238,6 +262,7 @@ describe("the page's atom map, for the arrows that mean a reaction", () => {
   it("says why no map is made of an arrow that means none, in words, and nothing of one that does", () => {
     expect(noMapSaid({})).toBeNull();
     expect(noMapSaid({ kind: "equilibrium", heads: 2 })).toBeNull();
+    expect(noMapSaid({ kind: "dipole" })).toBe("No atom map for this arrow: a dipole arrow: no reaction.");
     expect(noMapSaid({ kind: "noReaction" })).toBe("No atom map for this arrow: a crossed-out arrow: no reaction.");
     expect(noMapSaid({ kind: "retrosynthetic" })).toBe("No atom map for this arrow: a retrosynthetic arrow: draw the reaction forward to map it.");
     expect(noMapSaid({ heads: 0 })).toBe("No atom map for this arrow: a line with no head: draw its head to say which way the reaction goes.");

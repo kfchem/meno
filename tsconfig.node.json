@@ -2,10 +2,15 @@
   "compilerOptions": {
     "composite": true,
     "outDir": ".cache/tsc/node",
+    /* `process` in vite.config.ts is Node's. */
+    "types": ["node"],
     "skipLibCheck": true,
     "module": "ESNext",
     "moduleResolution": "bundler",
+    /* The configs name the file they share with its extension, as Node reads it. */
+    "allowImportingTsExtensions": true,
+    "emitDeclarationOnly": true,
     "allowSyntheticDefaultImports": true
   },
-  "include": ["vite.config.ts"]
+  "include": ["vite.config.ts", "vite.web.config.ts", "vite.shared.ts", "vite.workers.ts"]
 }

@@ -6,6 +6,7 @@ import { addMolecule3d, emptyWorkspaceDocument } from "../document";
 import { setEntries } from "./entries";
 import { resultOf } from "./flow";
 import { kindInfo, optionsOf } from "./kinds";
+import { kindSaid } from "./kindSaid";
 import { addSet, addStep, connect } from "./model";
 import { runStep, type RunWith } from "./run";
 
@@ -70,8 +71,8 @@ describe("Atom map's bond changes into Mode on atoms, on the page", () => {
 
   it("will not run without a reach - none is given without a basis - and says the atoms typed, where they are", () => {
     const info = kindInfo("mode-on-atoms");
-    const needs = (v: Record<string, string>) => info.needs!(optionsOf(info.options ?? [], v));
-    const how = (v: Record<string, string>) => info.how!(optionsOf(info.options ?? [], v));
+    const needs = (v: Record<string, string>) => kindSaid(info.kind).needs!(optionsOf(info.options ?? [], v));
+    const how = (v: Record<string, string>) => kindSaid(info.kind).how!(optionsOf(info.options ?? [], v));
     expect(needs({})).toBe("Give the reach");
     expect(needs({ reach: "x" })).toBe('"x" is no reach: a whole number from 0');
     expect(needs({ reach: "1", from: "typed" })).toBe("No atoms yet");

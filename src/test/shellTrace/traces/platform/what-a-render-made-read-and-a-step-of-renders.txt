@@ -1,0 +1,10 @@
+job_state {"id":"job-1"}
+job_log {"id":"job-1","from":0}
+job_folder {"id":"job-1"}
+job_folder {"id":"job-1"}
+job_remove {"id":"job-1"}
+jobs_list {}
+job_state {"id":"job-2"}
+job_digest {"id":"job-2"}
+job_log {"id":"job-2","from":0}
+job_folder {"id":"job-2"}

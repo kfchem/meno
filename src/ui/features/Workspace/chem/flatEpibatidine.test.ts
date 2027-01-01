@@ -9,6 +9,7 @@ import heldOut from "../../../../../scripts/layout/heldout.json";
 import { identityOfDrawn } from "./identityOf";
 import { identityText } from "../../../../lib/chem/identity";
 import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
+import { measured } from "../../../../testing/timeouts";
 
 // A cage drawn in perspective is written for flat readers (a MOL file, RDKit) with a wedge at each centre; where its projection
 // leaves two of a centre's bonds in one line - epibatidine's C2, its pyridyl straight on from a bridgehead - a wedge there says
@@ -39,7 +40,7 @@ describe("a cage written for flat readers", () => {
     // (its C8's wedge, to its OH, was in line with a ring bond: the centre went unread)
     ["aconitine", aconitine],
   ]) {
-    it(`says every centre the drawing shows, as the drawing has it, and cleans up: ${name}, ${smiles}`, { timeout: 120000 }, async () => {
+    it(`says every centre the drawing shows, as the drawing has it, and cleans up: ${name}, ${smiles}`, { timeout: measured(11_000) }, async () => {
       const drawn = drawnFromSmiles(smiles);
       const before = configurations(drawn);
       expect(before.size).toBe(name === "aconitine" ? 15 : 3);

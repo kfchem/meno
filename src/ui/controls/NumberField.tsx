@@ -1,11 +1,9 @@
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
-import { DURATION, EASE } from "../theme/motion";
-import { askedFocus, escapeTakes, numberDraft, numberField, rangeOf, rangeSaid, setAsItGoes, type NumberEvent } from "./number";
-
-/** How long a refused number's field is marked, the number it went back to fading in. */
-const REFUSED_MS = 1600;
-
+import { KEPT_ON_LEAVING } from "./keptOnLeaving";
+import Takes from "./Takes";
+import { fadeBack, REFUSED_MS } from "./refused";
+import { askedFocus, escapeTakes, numberDraft, numberField, rangeOf, rangeSaid, setAsItGoes, takesSaid, type NumberEvent } from "./number";
 
 /**
  * A number to type (docs/LOOK.md, Controls). While it is typed in it holds
@@ -13,7 +11,8 @@ const REFUSED_MS = 1600;
  * first digit taken out and another typed; Enter or leaving it sets the
  * number, where it is one the field takes, and otherwise goes back to the
  * last good one, fading in, its border a moment in the colour of
- * attention (what it takes is said as the pointer rests on it). Escape goes back
+ * attention, what it takes said under it as long (./Takes; and as the
+ * pointer rests on it). Escape goes back
  * to it - and, with nothing typed to take back, is left to close what the
  * field is in. Up and down step it (no browser steppers: a text field).
  */
@@ -68,7 +67,7 @@ export default function NumberField({
     const next = numberField({ ...draft, value }, e, range);
     setDraft(next);
     if (!Object.is(next.value, value)) onChange(next.value);
-    if (next.refused) field.current?.animate?.([{ opacity: 0.2 }, { opacity: 1 }], { duration: DURATION.base * 1000, easing: `cubic-bezier(${EASE.join(",")})` });
+    if (next.refused) fadeBack(field.current);
   };
   // (gone while being typed in - its card or menu closed: what was typed set as leaving it sets it. WebView2 says the field
   // was left as it goes, WebKit not always: so that both set it alike)
@@ -83,6 +82,7 @@ export default function NumberField({
     [],
   );
   return (
+    <>
     <input
       ref={field}
       type="text"
@@ -90,7 +90,8 @@ export default function NumberField({
       aria-label={label}
       aria-invalid={draft.refused || undefined}
       data-asked={autoFocus || undefined}
-      title={rangeSaid(range) || undefined}
+      {...KEPT_ON_LEAVING}
+      title={(!draft.refused && rangeSaid(range)) || undefined}
       value={draft.text}
       placeholder={draft.text === "" ? placeholder : undefined}
       spellCheck={false}
@@ -119,5 +120,7 @@ export default function NumberField({
         className,
       )}
     />
+    <Takes field={field} refused={draft.refused} said={takesSaid(range)} />
+    </>
   );
 }

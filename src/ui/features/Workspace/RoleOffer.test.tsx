@@ -1,16 +1,17 @@
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type { Online } from "../../../lib/plugins/online";
+import type { Online } from "../../../lib/plugins/listed";
 import RoleOffer from "./RoleOffer";
 import { addOffered, listShown, offeredHere } from "./offerSteps";
+import { give, giveLater } from "./parts/registry";
 import type { Catalogue, CatalogueEntry } from "../../../lib/plugins/catalogue";
 
 // (the list online as the test has it: the server's renderer reads a store as it began, so it is stood in for)
 const shown = vi.hoisted(() => ({ online: { state: "unlisted" } as Online }));
-vi.mock("../../../lib/plugins/online", async (actual) => {
-  const real = await actual<typeof import("../../../lib/plugins/online")>();
+vi.mock("../../../lib/plugins/listed", async (actual) => {
+  const real = await actual<typeof import("../../../lib/plugins/listed")>();
   const hook = Object.assign(<T,>(pick?: (s: Online) => T) => (pick ? pick(shown.online) : shown.online), { setState: () => {}, getState: () => shown.online, subscribe: () => () => {} });
-  return { ...real, useOnline: hook, listOnline: async () => {} };
+  return { ...real, useOnline: hook };
 });
 vi.mock("../../../lib/plugins/here", async (actual) => ({ ...(await actual<typeof import("../../../lib/plugins/here")>()), systemHere: () => "macos" }));
 
@@ -36,7 +37,7 @@ const drawn = (online: Online) => {
 
 describe("the plugins offered for a role no plugin here fills", () => {
   it("are those online that fill it, each to add", () => {
-    const html = drawn(listed([entry({ id: "sketch", name: "Sketch interface", roles: ["smiles"] }), entry({ id: "other", name: "Other interface", roles: ["checks"] })]));
+    const html = drawn(listed([entry({ id: "sketch", name: "Sketch interface", roles: ["smiles"] }), entry({ id: "other", name: "Other interface", roles: ["pictures"] })]));
     expect(html).toMatch(/>Add Sketch interface</);
     expect(html).not.toContain("Other interface");
   });
@@ -44,7 +45,7 @@ describe("the plugins offered for a role no plugin here fills", () => {
   it("are listed first, on the person's click, where the list is not here - and say so where none online does it", () => {
     expect(drawn({ state: "unlisted" })).toMatch(/>List the plugins online</);
     expect(drawn({ state: "failed", problem: "Listing them needs the network: Meno is offline." })).toContain("Listing them needs the network");
-    expect(drawn(listed([entry({ id: "other", name: "Other interface", roles: ["checks"] })]))).toContain("No plugin online does it yet.");
+    expect(drawn(listed([entry({ id: "other", name: "Other interface", roles: ["pictures"] })]))).toContain("No plugin online does it yet.");
   });
 });
 
@@ -55,9 +56,21 @@ describe("the line's own steps", () => {
     expect(offeredHere("smiles", catalogue, "windows").map((e) => e.id)).toEqual(["any"]);
   });
 
+  it("offers, for a name to look up, a dictionary for this computer beside the services outside Meno - and for another role neither", () => {
+    const catalogue = listed([entry({ id: "far", name: "Far Names", roles: ["names"] }), entry({ id: "near", name: "Near Names", roles: ["names-here"] }), entry({ id: "sketch", name: "Sketch interface", roles: ["smiles"] })]).catalogue as Catalogue;
+    expect(offeredHere("names", catalogue, "macos").map((e) => e.id)).toEqual(["near", "far"]);
+    expect(offeredHere("smiles", catalogue, "macos").map((e) => e.id)).toEqual(["sketch"]);
+  });
+
   it("asks for the list, as it appears, never forcing a fetch: only the person's click does", async () => {
     const asked: (boolean | undefined)[] = [];
-    await listShown(async (again) => void asked.push(again));
+    // (what lists them not to be had, as a page that is not Meno's may find it: nothing is said, and the next line to appear asks anew)
+    giveLater("plugins", () => Promise.reject(new Error("offline")));
+    listShown();
+    await new Promise((r) => setTimeout(r));
+    expect(asked).toEqual([]);
+    give("plugins", { listOnline: async (again) => void asked.push(again) });
+    listShown();
     expect(asked).toEqual([false]);
   });
 

@@ -12,13 +12,17 @@ import { pageStructuresOf, pictureUnread, type CompoundLabel, type PageMarks, ty
 import type { GlyphShape } from "../../../../lib/figure/glyphs";
 import { LEAST_BOND, PICTURE_DPI, PICTURE_DPI_MOST, pictureDpi, type PictureAt } from "../../../../lib/figure/tracedRead";
 import { pictureRead } from "./tracedPicture";
-import { lettersAsShapes } from "./figures";
+import { figureFrom, lettersAsShapes, pictureResult } from "./figures";
+import type { FigureRead } from "../../../../lib/figure/read";
+import type { FigureResult, Unread } from "./figurePlaces";
+import { wordsInBox, blanksInBox, boldInBox } from "./boxWords";
 
 /**
  * One figure's structures, what else it has drawn, and the compounds' numbers by its structures - and, a figure that is a picture
- * whose lines gave none, how finely to draw it to be traced (`picture`, in dots an inch): asked for again with its pixels.
+ * whose lines gave none, how finely to draw it to be traced (`picture`, in dots an inch): asked for again with its pixels; and, read so,
+ * that it was traced (`traced`).
  */
-export type FigureStructures = { structures: PageStructure[]; marks: PageMarks; labels: CompoundLabel[]; picture?: { dpi: number } };
+export type FigureStructures = { structures: PageStructure[]; marks: PageMarks; labels: CompoundLabel[]; picture?: { dpi: number }; traced?: true };
 
 
 /** What a figure's reading is given: the page's things and letters, its figures, which one this is, and the figure as the reader drew it - its JSON as bytes, as it comes, for the worker to unpack. */
@@ -38,30 +42,6 @@ export type FigureJob = {
 /** A figure's reading as asked of a worker: a picture's box as the reader drew it, its PNG - decoded there (./pngPixels), never on the thread the drawing runs on. */
 export type FigurePngJob = Omit<FigureJob, "picture"> & { picture?: Omit<NonNullable<FigureJob["picture"]>, "width" | "height" | "data"> & { png: ArrayBuffer } };
 
-/** The words a box of a page holds, as its letters say. */
-export function wordsInBox(t: Pick<PageText, "codes" | "boxes"> | null, box: Box): string {
-  if (!t) return "";
-  let out = "";
-  for (let i = 0; i < t.codes.length; i++) {
-    const [a, b, c, d] = [t.boxes[i * 4], t.boxes[i * 4 + 1], t.boxes[i * 4 + 2], t.boxes[i * 4 + 3]];
-    if (c > a && (a + c) / 2 >= box[0] && (a + c) / 2 <= box[2] && (b + d) / 2 >= box[1] && (b + d) / 2 <= box[3]) out += String.fromCodePoint(t.codes[i]);
-  }
-  return out.replace(/\s+/g, " ").trim();
-}
-
-/** Whether the letters a box of a page holds are set bold - every one with a box, and one at least - as their font says. */
-export function boldInBox(t: Pick<PageText, "codes" | "boxes" | "bold"> | null, box: Box): boolean {
-  if (!t?.bold) return false;
-  let any = false;
-  for (let i = 0; i < t.codes.length; i++) {
-    const [a, b, c, d] = [t.boxes[i * 4], t.boxes[i * 4 + 1], t.boxes[i * 4 + 2], t.boxes[i * 4 + 3]];
-    if (!(c > a) || (a + c) / 2 < box[0] || (a + c) / 2 > box[2] || (b + d) / 2 < box[1] || (b + d) / 2 > box[3]) continue;
-    if (!t.bold[i]) return false;
-    any = true;
-  }
-  return any;
-}
-
 /** The figure a reader's answer holds: its JSON as bytes - unpacked here, where it is read - or already as it is. */
 export function drawnOf(given: ArrayBuffer | FigureDrawn): FigureDrawn {
   return given instanceof ArrayBuffer ? (JSON.parse(new TextDecoder().decode(given)) as FigureDrawn) : given;
@@ -77,11 +57,24 @@ export function figureRead(job: FigureJob): FigureStructures {
   // (its labels drawn as outlines: read against the system's letters the window drew, as Read as structure reads them - none where
   // its letters are written, as there)
   const known = job.known?.length && lettersAsShapes(drawn) ? job.known : undefined;
-  const read = pageStructuresOf({ objects: job.objects, wordsIn: (b) => wordsInBox(job.text, b), boldIn: (b) => boldInBox(job.text, b) }, job.figures, (j) => (j === job.k ? drawn : null), job.sha256, job.page, known, (j) => (j === job.k ? tracedRead : null));
+  const read = pageStructuresOf({ objects: job.objects, wordsIn: (b) => wordsInBox(job.text, b), boldIn: (b) => boldInBox(job.text, b), blanksIn: (b) => blanksInBox(job.text, b) }, job.figures, (j) => (j === job.k ? drawn : null), job.sha256, job.page, known, (j) => (j === job.k ? tracedRead : null));
   // (a figure that is a picture, its lines giving nothing: to be drawn and asked for again - once)
   const picture = !p && !read.structures.length && drawn.pictures.length ? { dpi: pictureDpi(drawn, job.figures[job.k], PICTURE_DPI, PICTURE_DPI_MOST) } : undefined;
   // (a picture drawn too small to read, nothing else read in its figure: lit along its lines where the pointer comes over them, a
   // press saying why - as a structure refused is, never nothing on the pointer's path)
   const small = traced && "none" in traced && traced.lines?.length && !read.structures.length ? [pictureUnread(traced.lines, job.k, traced.none, LEAST_BOND * (p?.at.scale ?? 0))] : [];
   return { structures: [...read.structures, ...small], marks: read.marks[0] ?? { segments: [], points: [], boxes: [] }, labels: read.labels, ...(picture ? { picture } : {}) };
+}
+
+/**
+ * What *Read as structure* asks of a worker (./askedOff): a figure as the reader drew it, with the system's letters where its labels are
+ * outlines, or a picture as it was traced (./pictureOff) - and the file and the page its atoms are tied to.
+ */
+export type AskedJob = { sha256: string; page?: number } & ({ drawn: FigureDrawn; known: GlyphShape[] } | { traced: FigureRead });
+
+/** A figure, or a traced picture, as a structure: each atom tied to where it was drawn; or why it gave none. */
+export function askedRead(job: AskedJob): FigureResult | Unread {
+  const { sha256, page } = job;
+  if ("drawn" in job) return figureFrom(job.drawn, sha256, page ?? 0, job.known);
+  return pictureResult(job.traced, (x, y) => ({ sha256, ...(page == null ? {} : { page }), x, y, bond: job.traced.bond }));
 }

@@ -15,12 +15,13 @@ decided. Read both before changing anything.
 | `perceive.ts` | the graph: rings (smallest set of smallest rings), ring systems, pieces, stereo as given |
 | `ringSystem.ts` | each ring system laid out on its own: fused and spiro rings, a ring's shape before its bond lengths, macrocycles fitted to a shape (`macrocycleFit`: heavy groups outside, a macrolide's lactone at the lower left), rings of rings, chains through a hub ring |
 | `macrocycle.ts` | the shapes a macrocycle can take on the lattice |
-| `cage.ts`, `bridge.ts` | a cage drawn as the solid it is (a chair or boat seen from above); a bridge drawn across a flat ring |
+| `closedRound.ts` | a macrocycle's outline closed exactly, bent at as few atoms as will do it: round from a side of it already drawn, where it meets two small rings at an atom (`closedRound`); and where it gives to the small rings on it, again from an outline (`closedAgain`), whole, from its corners held alone (`closedWhole`), or as a chain between two atoms of a block of rings (`closedBetween`) |
+| `cage.ts`, `bridge.ts` | a cage drawn as the solid it is (a chair or boat seen from above; the solid itself is the core's, lib/chem/perception/projection/embed.ts); a bridge drawn across a flat ring |
 | `hapto.ts` | a ring bound face-on to a metal (η⁵-Cp, η⁶-arene), in perspective; a metal with its rings as one system; a metal's slots (section 7) |
 | `assemble.ts` | the structure grown out from its root system in one frame: each bond's direction, zigzags, a cis double bond as a step, a phosphate as a cross, an amino acid's backbone |
 | `engine.ts` | `layout2D`: the steps below, and the local search (`improve`, `rejoin`, `untangle`, `faceSugars`, `roomForHydrogens`, `squareUp`) |
 | `stereo.ts` | wedges and hashes, and the H's drawn to carry them |
-| `drawn.ts` | a drawing's stereochemistry read back out of it - wedges read flat, depth or none; a centre a cage in perspective shows by itself from the cage, a bridgehead drawn all but flat from the cage's solid as fitted - which is what the app gives the engine; and the wedges a flat reader needs for such a cage |
+| `drawn.ts` | a drawing's stereochemistry read back out of it - wedges read flat, depth or none; a centre a cage in perspective shows by itself from the cage, a bridgehead drawn all but flat only where the other bridgehead of a small bicycle, or the cage's solid as fitted, leaves no doubt - which is what the app gives the engine; and the wedges a flat reader needs for such a cage |
 | `metrics.ts` | the measure: every rule as a number, `SCORE_WEIGHTS`, and where the drawing sets a label's H (`hydrogenSpot`) |
 
 Tests: `engine.test.ts`, `metrics.test.ts`, `stereo.test.ts`, `rings.test.ts`, `drawn.test.ts`; and `readBack.benchmark.test.ts`, `readBack.heldout.test.ts` and `readBack.diastereomers.test.ts`, which read back every drawing the engine makes with depth - of the molecules on both lists, and of every diastereomer that can exist one centre inverted makes of the bridged ones (`scripts/layout/diastereomers.py`) - as Meno reads a drawing, and by its depth where a centre has three bonds into its ring system: each stereocentre as given.
@@ -68,7 +69,8 @@ molecules with their references.
 6. `squareUp` (a piece with no square ring), by the bonds as they lay
    before step 5; the pieces set side by side,
    the largest first, a bond and a half of paper between their ink
-   (`inkReach`: how far each atom's label reaches left and right); the
+   (`inkReach`: how far each atom's label reaches left and right), a salt's
+   ions in order and nearer each other (`lib/chem/saltRow`); the
    depth of a bridge seen from its other side; and `placeStereo`.
 
 The engine proposes and the measure judges. Every convention is a term in
@@ -81,8 +83,8 @@ engine to reach it (a frame, a flip, a fit, a nudge).
 `layoutMetrics` returns each measure; `SCORE_WEIGHTS` turns them into one
 score, lower better. In order of weight:
 
-- **faults**: wrong cis/trans (50), overlaps (10), crossings and crowded
-  labels (5), atoms on bonds (3);
+- **faults**: wrong cis/trans (50), overlaps and rings of five or six out
+  of shape (10), crossings and crowded labels (5), atoms on bonds (3);
 - **reading**: reading order (3 per breach), which face is shown (3),
   ring order (2);
 - **shape and lattice**: bond lengths, rings, angles, tilt, askew, chains
@@ -98,7 +100,34 @@ out off its bisector (`bisectorMisses`), in degrees. A step that cures a
 crowding by turning a group about such an atom leaves them larger; they
 are read of each finished drawing (not of the search's candidates:
 `bends: false` there), and `layout-compare` fails a change that makes
-either larger on any molecule.
+either larger on any molecule. They are not weighed into the search
+because the maintainer ruled that avoiding overlaps comes first: the
+passes run as they always have, and only then does the last step
+(`straightened`, `bendMeter` in `engine.ts`) set each bent atom straight
+where that adds no fault, so a change to it never trades a fault for an
+angle. A label's H in the way (`hydrogensInTheWay`) is counted as a
+fault of the finished drawing too: `layout-compare` also fails a change
+that leaves any molecule with more faults than before - atoms on atoms,
+crossings, atoms on bonds, labels' H's in the way and rings out of shape,
+all counted together.
+
+A ring of five or six drawn flat is out of shape (`misshapenRings`,
+`ringMisshapen`) where an angle inside it lies more than 30 degrees from
+its regular polygon's (108, 120) or a bond of it is under 0.75 of the
+drawing's bond or over 4/3 of it. Thirty is half the lattice's step of
+60: a pentagon set on a lattice corner is 12 off and a ring eased among
+the rings fused round it about 20, while a ring bent in at an atom - an
+O drawn inside its own ring, its angle inside 240 - is 120 off, and one
+squeezed between other bonds 60 or more. A quarter of a bond either way
+leaves room for a bond stretched to close a ring and catches one crushed
+to a fifth. Rings drawn in another form by what they are in the
+structure are not read: one drawn in depth (a chair), and one of a
+bridged system of rings under twelve - two of them sharing three atoms
+or more among rings fused to each other - which arcs round its bridge;
+and a chelate's, whose angle at the metal is the metal's own (90
+degrees at a square-planar one).
+It is weighed at 10, as an overlap is: a ring out of shape hides how
+the atoms are joined as surely.
 
 Four options set a draft apart from the final score:
 
@@ -266,6 +295,17 @@ measured against the checkout it started from as "Measuring a change" in
   taken where the drawing is the nearer picture of it. C4 reads for sure,
   and nothing else on the benchmark, held-out and organometallic lists is
   drawn differently.
+  Even so held, the solid worked out from the structure could be another
+  form of the ring than the one drawn: 2-methylbicyclo[3.2.1]octane, a
+  chair as drawn, was fitted to a boat once a methyl was drawn on C4, and
+  C2 read the other way. Of 5243 methyls drawn on 485 cages, one on each
+  free atom, 106 turned a centre that was there. A centre's free corners
+  now come from the drawing's own places (`projection/drawnSolid`), and
+  none is turned; the fitted solid is asked only of a bridgehead drawn all
+  but flat, where the drawing's own places say it by a hair: of 6110 readings of
+  a centre with three bonds into its cage, one cage atom moved by up to 0.8 of a bond,
+  80 are turned so, and 103 where the drawing's own solid is asked. The
+  three lists are drawn as before.
 - **A double bond is stereo too.** The read-back guards read the
   stereocentres only, and huperzine A's bridge drew a ring's C=C trans
   unnoticed. They read every drawn double bond now (2026-10-13): one the
@@ -299,6 +339,88 @@ measured against the checkout it started from as "Measuring a change" in
   to eight*), and the molecule stands with C4 above C9, its tert-butyl up.
   For a centre with no such answer, the canvas marks it (EDITOR-2D.md, *Stereochemistry drawn by luck*);
   checking every centre of the bench's 700 takes about 5 ms.
+- **A macrocycle bends for a small ring only where the drawing has a
+  fault.** The way a corner turns, held, still leaves a tetrahydrofuran 12
+  degrees out: the lattice has 120 degrees there and the ring wants 108.
+  Given its angle wherever it was more than five out, halichondrin B's was
+  regular, with fourteen angles of its macrocycle off the lattice where
+  six were and a pyran askew; judged by eye, the drawing on the lattice is
+  the better one. So the limit is the one a ring is counted out of shape
+  at, `RING_ANGLE_LOST` (`metrics.ts`), 30 degrees. Nothing measured lies
+  near it: over the benchmark, 124 more natural products with a macrocycle
+  (110 with a small ring on it), 166 made-up macrocycles of 12 to 26 atoms
+  with one to three small rings and 44 relatives of halichondrin B, a five
+  or six on a macrocycle is 24 degrees out at the most (senecionine's), or
+  58 and more. And it is the finished drawing that is judged (`engine.ts`
+  `givenWay`), not each kind of drawing tried on the way to it: put right
+  among those, eprinomectin's and cytochalasin B's, which had no fault,
+  changed.
+  Within a drawing that gives:
+  - `RING_BENT` (`ringSystem.ts`), 5 degrees: how far out a small ring's
+    angle may be for a way to be kept as it is.
+  - `ON_LATTICE` (`closedRound.ts`), 0.1 degree: how near 120 an atom
+    counts as not bent. At the 1.5 a ring closed round is given, the
+    closure is spread as a degree or two over the whole ring.
+  - `BENT`, `BY_TENS`, `BEYOND` (`closedRound.ts`): what a bent atom costs
+    for being bent, by how far, and past 108 to 135 degrees. They are the
+    exchange between few atoms bent far and many bent a little.
+  - `BESIDE_GIVES` (`ringSystem.ts`), 4: how much more readily the atoms
+    beside a tetrahydrofuran's own take the difference than any others.
+  - `GAP_WHOLE` (`closedRound.ts`), 5: how far from its start, in bonds, a
+    walk of a ring closed whole may end where fewer than `WHOLE_TRIED`
+    close from `GAP`. The spirolide in the tests wants 4; from 4 to 8 it
+    comes out without a fault. More is more to try.
+  - `CHAINS_KEPT`, `CHAINS_IN_ALL`, `CHAINS_CLOSED` (`closedRound.ts`),
+    `WHOLE_TRIED` (`ringSystem.ts`): how wide the search is. Time goes
+    with them.
+  - `TRIED`, `STEPS_TRIED`, `SETTLED` (`closedRound.ts`): a ring being tried
+    with an atom fewer bent starts from the one before it and stops at a
+    thousandth of a degree, as it is closed by then; only the best is
+    taken on to `SETTLED`. A ring closed round from where small rings meet
+    (`closedRound`) is settled at every try, from its best angles: on which
+    side a cytochalasin's phenyl lies hangs on the last digits, and closed
+    the quicker way cytochalasin B's went to the worse one.
+- **A cage in a macrocycle.** Over the same lists 61 systems have a cage
+  that a macrocycle runs through. The 52 with a fault that this way takes
+  away are drawn by it, the other nine as before: five came out as good
+  either way, four worse this way - judged by the counts
+  (`clearlyBetter`), never by the cage. `CAGE_RING_MOST` (`cageInRing.ts`),
+  8: the largest ring that is one of a cage's own. One bond of a cage
+  behind another is what a bridge is, so other sides are looked at from
+  two on (`engine.ts` `clearerSides`): from one, halichondrin B's is
+  weighed against others for nothing.
+- **A run must be judged whole.** Closed for its own angles alone, the run
+  of halichondrin B's kind went round its cage and shut it in, every angle
+  good: the atoms gone round are weighed with it. And what the run carries
+  turns with it, so the row of rings on it is held level - worth so much
+  and no more (`ASKEW`, `ringSystem.ts`, 15): held level at any price, in
+  relatives with an atom fewer in the run, or one or two more, the drawing
+  taken for it had two atoms of the cage on each other. At 10, with the
+  cage laid flat, halichondrin B's row ran up the page at 30 degrees,
+  level costing 12.5 more; at 15 it is level, and no drawing of the lists
+  has a fault for it.
+- **A cage laid flat** (`cageFlat.ts`). Its numbers are what a reader
+  needs, set by eye on the ketal of four rings and then left alone: the
+  relatives, a longer outline, bridges of S and the mirror image came out
+  by them unchanged. Two bonds 42 degrees apart (`NARROW`) leave room for a
+  wedge and an O between them; a letter 0.85 of a bond from the crossing
+  (`LETTER_OFF_CROSSING`) leaves the wedge under it seen on both sides of
+  the bond in front. The crossing itself costs little (1.8) between two
+  bridges and much (18) with the outline: with none allowed, a bridge of
+  this cage has to pass outside, and the outline is no longer one ring.
+  The depth of the bridges is taken as height over the base's plane in the
+  solid; laid on the drawing as a tilted plane instead, it put the wrong
+  bond in front. Its longest bond, 2.1, is the one that passes over.
+- **A cage opened round its epoxide** (`cageFlat.ts` `cageRoundRing`). The
+  ring of six is regular and the five opened, its bonds 1.66 to 1.84 long.
+  The other way about, the five regular and the six opened, the bonds are
+  shorter (1.4), but the ring fused on the six is off the lattice and its
+  own ring no longer a hexagon, which is what these skeletons are known by;
+  in baccharin's large ring that way found no drawing without a fault. The
+  epoxide's sides are 0.8 (`STANDING`): at 1 the five would be 2 long. Its
+  atoms are kept nearer the bonds round them than others are (0.47,
+  `STANDING_OFF_BOND`): held off as a letter is, the longest of them is 1.98,
+  for nothing a reader sees.
 - **Speed.** One measure takes 0.1 to 0.3 ms; the calls multiply by frames,
   shapes and passes. The sheet takes about 8 s; ciclosporin, at about 1 s,
   is the slowest.
@@ -334,14 +456,22 @@ now kept by a rule in `LAYOUT-2D.md`:
   - both of a ring atom's two groups marked.
   - (2026-10-17) no wedge at a centre of a solid that the perspective,
     read with its depth, shows for sure (tetrodotoxin's C4), as R/S is
-    read from the perspective; a file is given a wedge for it.
+    read from the perspective; a file is given a wedge for it. Only one on
+    a ring drawn as a flat hexagon, whose sides the picture does not show,
+    has its wedge or hashes (tetrodotoxin's C9; docs/LAYOUT-2D.md, *A
+    cage's centre on a ring that looks flat*); a slanted ring fused on the
+    cage is no such ring, and C4 has none.
 - **A tert-butyl** fanned, its methyls 60 degrees apart, not a cross; and
   so a trimethylsilyl, a trimethylammonium, a CF3 and a CCl3. A molecule
   grown from one (tert-butanol) has its other bond level, the fan to one
   side (the maintainer, 2026-10-12).
 - **Chains**: gem-dimethyls drawn close together; symmetry kept. Lipids
   are straight, a cis double bond a step; prostaglandins drawn as their
-  fatty acid folded, the acid's chain on top.
+  fatty acid folded, the acid's chain on top. A fatty acid with three or
+  more cis double bonds in a row keeps its folded form (arachidonic acid);
+  one with one or two lies level, stepping at each. A triglyceride's
+  chains as triolein is drawn: two side by side to the left, the third to
+  the right, its carbonyl at its left.
 - **Cages and bridged systems**:
   - cages built from the chair and boat, always seen from above (the
     back edge at the top), axial bonds exactly upright;
@@ -456,9 +586,11 @@ and the held-out list takes new ones. What it showed, by kind:
   the cage on either side of the bond it shares it shows one of the two
   ring-junction carbons the other way round, from every view tried; and
   the OH in the middle of the cage reads O|H: a label's H goes on the
-  side away from its own bond, and a cage bond passes there; nudging the
-  OH round its bond finds no better place, and placing the H by the bonds
-  around it is the drawing's rule, not the engine's. Its orientation is
+  side away from its own bond, and a cage bond passes there; turned
+  21 degrees off that bond (2026-12-24, docs/LAYOUT-2D.md, *Room for a
+  cage's groups and labels*) it stands clear on both sides, the cage as it
+  was. Drawing the whole cage wider for its labels was tried and is not
+  done: its shape stays as it is. Its orientation is
   done (2026-10-13): of the template views alike, the level one, its
   guanidine ring beside the cage as in the usual drawing.
 - **The solids' rules still open** (the maintainer, 2026-10-12): quinine's
@@ -496,7 +628,9 @@ and the held-out list takes new ones. What it showed, by kind:
   flat drawing can lay out without a crossing. The whole is drawn as a
   solid seen down an axis, and loses to the flat drawing (61 against 32):
   its four O's, tert-butyl, methyl and seven centre H's crowd any view of
-  so compact a solid. Lean-away does not apply: it opens narrow gaps
+  so compact a solid. The two bonds its lactone crosses are drawn broken
+  behind it, as the configuration has them (docs/LAYOUT-2D.md, *Two bonds
+  that cross outside a cage*). Lean-away does not apply: it opens narrow gaps
   between groups, and here the rings themselves cannot lie flat. The
   usual drawing lays its lactone and first cyclopentane flat, draws the
   ether O27 as a one-atom bridge from C7 to C26, and the rest in

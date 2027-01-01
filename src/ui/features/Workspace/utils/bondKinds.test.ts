@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import { bondKeyOf, bondKeyPatch, bondKindMenu, bondKindOf, bondKindPatch, bondLie, COMMON_BOND_KINDS, doubleClickPatch, doubleSideAuto, OTHER_BOND_KINDS, singleRoundPatch, type BondKindName } from "./bondKinds";
+import { bondKeyOf, bondKeyPatch, bondKindMenu, bondKindOf, bondKindPatch, bondLie, COMMON_BOND_KINDS, doubleClickPatch, doubleSideAuto, OTHER_BOND_KINDS, quadrupleNot, singleRoundPatch, type BondKindName } from "./bondKinds";
 
 const ALL: BondKindName[] = [...COMMON_BOND_KINDS, ...OTHER_BOND_KINDS];
 
@@ -99,6 +99,57 @@ describe("a double-click on a bond", () => {
     }
     expect(sides).toEqual(["center", "right", "auto", "center"]);
   });
+
+  // (the side each double-click puts the line on, as it looks: its own side by itself, "left", "center" or "right")
+  const round = (atoms: { id: number; x: number; y: number }[], bonds: { id: number; a: number; b: number }[], start: "auto" | "left" | "center" | "right") => {
+    const looks: string[] = [];
+    let mode = start;
+    for (let i = 0; i < 3; i++) {
+      mode = doubleClickPatch({ ...bonds[0], order: 2, doubleMode: mode }, atoms, bonds.map((x, k) => (k ? x : { ...x, order: 2 }))).doubleMode!;
+      looks.push(mode === "auto" ? `own ${doubleSideAuto(bonds[0], atoms, bonds)}` : mode);
+    }
+    return looks;
+  };
+
+  it("goes round its own side, the middle and the other side, and back in three - a zigzag's trans bond from each side it starts on", () => {
+    // (E)-but-2-ene laid by hand, y up: C2=C3 drawn by itself on its lower side - "right", from C2 down to C3
+    const S = Math.sqrt(3) / 2;
+    const atoms = [
+      { id: 1, x: 0, y: 0 },
+      { id: 2, x: S, y: 0.5 },
+      { id: 3, x: 2 * S, y: 0 },
+      { id: 4, x: 3 * S, y: 0.5 },
+    ];
+    const bonds = [
+      { id: 10, a: 2, b: 3 },
+      { id: 11, a: 1, b: 2 },
+      { id: 12, a: 3, b: 4 },
+    ];
+    expect(doubleSideAuto(bonds[0], atoms, bonds)).toBe("right");
+    expect(round(atoms, bonds, "auto")).toEqual(["center", "left", "own right"]);
+    expect(round(atoms, bonds, "center")).toEqual(["left", "own right", "center"]);
+    expect(round(atoms, bonds, "left")).toEqual(["own right", "center", "left"]);
+    // (its own side picked outright: on round from there, as from itself)
+    expect(round(atoms, bonds, "right")).toEqual(["center", "left", "own right"]);
+  });
+
+  it("goes round the middle, the left and the right, and back in three - a C=O, centred by itself", () => {
+    const atoms = [
+      { id: 1, x: 0, y: 0 },
+      { id: 2, x: 0.87, y: 0.5 },
+      { id: 3, x: 1.73, y: 0 },
+      { id: 4, x: 0.87, y: 1.5 },
+    ];
+    const bonds = [
+      { id: 10, a: 2, b: 4 },
+      { id: 11, a: 1, b: 2 },
+      { id: 12, a: 2, b: 3 },
+    ];
+    expect(doubleSideAuto(bonds[0], atoms, bonds)).toBe("center");
+    expect(round(atoms, bonds, "auto")).toEqual(["left", "right", "own center"]);
+    expect(round(atoms, bonds, "left")).toEqual(["right", "own center", "left"]);
+    expect(round(atoms, bonds, "right")).toEqual(["own center", "left", "right"]);
+  });
 });
 
 describe("the side a double bond is drawn on by itself", () => {
@@ -111,11 +162,15 @@ describe("the side a double bond is drawn on by itself", () => {
     atoms: [...ends, ...more],
     bonds: [bond, ...more.map((m, k) => ({ id: 20 + k, a: m.to, b: m.id }))],
   });
-  it("is the side more neighbours stand on - the middle where as many stand on each, or none stands off the line", () => {
+  it("is the side more neighbours stand on - the middle where none stands off the line - a trans bond's, by the drawing's rule", () => {
     const left = on({ id: 3, x: -0.5, y: 0.87, to: 1 });
     expect(doubleSideAuto(bond, left.atoms, left.bonds)).toBe("left");
+    // (one each side, one at each end - trans: by lib/chem/doubleSides, the groups alike, the lower side, the right of 1 to 2)
     const both = on({ id: 3, x: -0.5, y: 0.87, to: 1 }, { id: 4, x: 1.5, y: -0.87, to: 2 });
-    expect(doubleSideAuto(bond, both.atoms, both.bonds)).toBe("center");
+    expect(doubleSideAuto(bond, both.atoms, both.bonds)).toBe("right");
+    // (one each side, both at one end - a C=CH2's: centred)
+    const oneEnd = on({ id: 3, x: -0.5, y: 0.87, to: 1 }, { id: 4, x: -0.5, y: -0.87, to: 1 });
+    expect(doubleSideAuto(bond, oneEnd.atoms, oneEnd.bonds)).toBe("center");
     // (a neighbour all but on the bond's line - off it by a hair - stands on neither side; one off it by a tenth, on its side)
     const hair = on({ id: 3, x: -1, y: 0.01, to: 1 });
     expect(doubleSideAuto(bond, hair.atoms, hair.bonds)).toBe("center");
@@ -147,6 +202,51 @@ describe("the bond keys", () => {
     expect(st().bondKey(ab, 3)).toBe(false);
     st().bondKey(ab, 1);
     expect(bondKindOf(bond())).toBe("single");
+  });
+
+  it("2 on a zigzag's middle bond: double on its lower side, then the middle, the upper side and the lower again - each one undo step", () => {
+    // (E)-but-2-ene laid by hand, y up, its middle bond made double by the key 2 and pressed three times more
+    const doc = createWorkspaceDocument();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const st = () => store.getState();
+    const S = Math.sqrt(3) / 2;
+    const [c1, c2, c3, c4] = [st().addAtom(0, 0, "C"), st().addAtom(S, 0.5, "C"), st().addAtom(2 * S, 0, "C"), st().addAtom(3 * S, 0.5, "C")];
+    st().addBond(c1, c2);
+    const mid = st().addBond(c2, c3);
+    st().addBond(c3, c4);
+    const lie = () => bondLie(st().model.bonds.find((x) => x.id === mid)!, st().model.atoms, st().model.bonds).side;
+    const depth = () => doc.history().undoDepth;
+    const steps: string[] = [];
+    const at = depth();
+    for (let i = 0; i < 4; i++) {
+      expect(st().bondKey(mid, 2)).toBe(true);
+      steps.push(lie());
+      expect(depth()).toBe(at + i + 1);
+    }
+    expect(steps).toEqual(["lower", "center", "upper", "lower"]);
+    // (and back, one step at a time)
+    const back: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      doc.undo();
+      back.push(lie());
+    }
+    expect(back).toEqual(["upper", "center", "lower"]);
+  });
+
+  it("a bond made double again - by 2, a double-click or its menu - is drawn on the side Meno chooses, not one picked while it was double before", () => {
+    const { st, ab } = chain();
+    const bond = () => st().model.bonds.find((x) => x.id === ab)!;
+    st().bondKey(ab, 2);
+    for (const again of [() => st().bondKey(ab, 2), () => st().bondClicked(ab, 2), () => st().setBondsKind([ab], "double")]) {
+      // (its other side picked, then made single - the side picked kept on the single bond, unseen)
+      st().setBondDoubleMode(ab, bondLie(bond(), st().model.atoms, st().model.bonds).side === "upper" ? "right" : "left");
+      expect(bond().doubleMode).not.toBe("auto");
+      st().bondKey(ab, 1);
+      expect(bond().order).toBe(1);
+      again();
+      expect(bond()).toMatchObject({ order: 2, doubleMode: "auto" });
+    }
   });
 
   it("1 on a single goes round - wedge, hashed wedge, plain with the other end narrow", () => {
@@ -434,5 +534,64 @@ describe("a kind's own round, by kind", () => {
     expect(bondLie({ ...bonds[0], narrow: 1 }, atoms, bonds).narrowLeft).toBe(true);
     expect(bondLie({ ...bonds[0], narrow: 2 }, atoms, bonds).narrowLeft).toBe(false);
     expect(bondLie({ id: 10, a: 2, b: 1, narrow: 1 }, atoms, bonds).narrowLeft).toBe(true);
+  });
+});
+
+describe("a quadruple bond, from the menu", () => {
+  /** Two atoms with one bond, `b`, and a chloride on the first. */
+  function pair(first: string, second: string) {
+    const doc = createWorkspaceDocument();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const st = () => store.getState();
+    const one = st().addAtom(0, 0, first);
+    const two = st().addAtom(1.8, 0, second);
+    const cl = st().addAtom(-1.8, 0, "Cl");
+    const b = st().addBond(one, two);
+    const toCl = st().addBond(one, cl);
+    return { doc, st, b, toCl, bond: () => st().model.bonds.find((x) => x.id === b)! };
+  }
+
+  it("is taken between two metals of the d block, group 3 to group 12, and refused in words between any others", () => {
+    const not = (a: string, b: string) => quadrupleNot({ a: 1, b: 2 }, [{ id: 1, el: a }, { id: 2, el: b }]);
+    for (const [a, b] of [["Re", "Re"], ["Mo", "Mo"], ["Cr", "Cr"], ["W", "Mo"], ["Sc", "Y"], ["Lu", "Hg"], ["Lr", "Cn"]]) expect(not(a, b), `${a}-${b}`).toBeNull();
+    for (const [a, b] of [["C", "C"], ["Re", "C"], ["Cl", "Mo"], ["U", "U"], ["La", "Re"], ["Yb", "Yb"], ["Al", "Ga"], ["Na", "Re"]]) expect(not(a, b), `${a}-${b}`).toBe("only between two d-block metals");
+    expect(quadrupleNot({ a: 1, b: 2 }, [{ id: 1, el: "Re" }, { id: 2, el: "Re", abbrev: {} }])).toBe("only between two d-block metals");
+  });
+
+  it("is refused where any bond the menu acts on takes none; one that is quadruple already stands", () => {
+    const { st, b, toCl } = pair("Re", "Re");
+    expect(bondKindMenu(st(), b)!.refused).toEqual({});
+    expect(bondKindMenu(st(), toCl)!.refused).toEqual({ quadruple: "only between two d-block metals" });
+    st().setSel({ atoms: new Set(), bonds: new Set([b, toCl]) });
+    expect(bondKindMenu(st(), b)!.refused).toEqual({ quadruple: "only between two d-block metals" });
+    const carbons = pair("C", "C");
+    carbons.st().updateBond(carbons.b, { order: 3, quadruple: true });
+    expect(bondKindMenu(carbons.st(), carbons.b)).toMatchObject({ current: "quadruple", refused: {} });
+  });
+
+  it("is made in one step, undone and made again; the keys 1, 2 and 3 and three clicks make it what they make any bond", () => {
+    const { doc, st, b, bond } = pair("Re", "Re");
+    const before = doc.history().undoDepth;
+    bondKindMenu(st(), b)!.choose("quadruple");
+    expect(bond()).toMatchObject({ order: 3, quadruple: true });
+    expect(doc.history().undoDepth).toBe(before + 1);
+    doc.undo();
+    expect(bondKindOf(bond())).toBe("single");
+    doc.redo();
+    expect(bondKindOf(bond())).toBe("quadruple");
+    for (const [key, kind] of [[1, "single"], [2, "double"], [3, "triple"]] as const) {
+      st().setBondsKind([b], "quadruple");
+      st().bondKey(b, key);
+      expect(bondKindOf(bond()), `key ${key}`).toBe(kind);
+      expect(bond()).not.toHaveProperty("quadruple", true);
+      doc.undo();
+      expect(bondKindOf(bond()), `key ${key}, undone`).toBe("quadruple");
+    }
+    st().bondClicked(b, 3);
+    expect(bondKindOf(bond())).toBe("triple");
+    st().setBondsKind([b], "quadruple");
+    st().setBondOrder(b, 3);
+    expect(bondKindOf(bond())).toBe("triple");
   });
 });

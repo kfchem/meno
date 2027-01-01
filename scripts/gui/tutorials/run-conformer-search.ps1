@@ -1,5 +1,5 @@
 # How do I run a conformer search on several molecules at once? Two structures put down by SMILES - butane and pentane - chosen
-# together and made a set (Use as input); a conformer search wired from the set, Duplicates from the search, an energy window from what Duplicates kept;
+# together and made a set (Use as input); a conformer search wired from the set, Remove duplicates from the search, an energy window from what Remove duplicates kept;
 # each card's window typed in its options; Run all; the results in their frames. Recorded in a copy of the prepared home, with
 # the plugins' environments set up again (New-TutorialHome -Ready -PluginEnvironments; scripts/gui/README.md, The prepared home).
 
@@ -97,7 +97,7 @@ Step wire-out Drag -At (Point 635 $portY) -Path @(@(800, $portY), @(965, $portY)
 Start-Sleep -Seconds 1
 Step rdkit-group Click -At (Part Button "RDKit 2")
 Start-Sleep -Seconds 1
-Step conformers Click -At (Part Button "Conformers · RDKit")
+Step conformers Click -At (Part Button "Conformers $($Sign.Dot) RDKit")
 Start-Sleep -Seconds 2
 Rest-Pointer
 # the new card opens with its options; the search asks for a window of its own (Meno sets none)
@@ -109,7 +109,7 @@ Start-Sleep -Seconds 1
 Rest-Pointer
 function Open-Meno-Step([string] $name) {
     # the list opens with the last group left open: open Meno's if its steps are not there
-    if (-not (Get-MenoPartsLike -Role Button -Like "$name · Meno").Count) {
+    if (-not (Get-MenoPartsLike -Role Button -Like "$name $($Sign.Dot) Meno").Count) {
         $mg = @(Get-MenoPartsLike -Role Button -Like "Meno *")[0]
         Step meno-group Click -At (Point ([int]$mg.X + 20) ([int]$mg.Y + 20))
         Start-Sleep -Seconds 1
@@ -120,19 +120,19 @@ $ex = 1380; $ey = 417
 Move-MenoPointer -X $ex -Y $ey; Start-Sleep -Milliseconds 300
 Step wire-duplicates Drag -At (Point $ex $ey) -Path @(@(1500, 650), @(1500, 800))
 Start-Sleep -Seconds 1
-Open-Meno-Step "Duplicates"
-Step duplicates Click -At (Part Button "Duplicates · Meno")
+Open-Meno-Step "Remove duplicates"
+Step duplicates Click -At (Part Button "Remove duplicates $($Sign.Dot) Meno")
 Start-Sleep -Seconds 2
 Rest-Pointer
-# Duplicates is to ask for nothing: a card that asks for a value is the reader's to read, not made up here
-if ((Get-MenoPartsLike -Role TextField -Like "*").Count) { throw "the Duplicates card asks for a value: stopped" }
+# Remove duplicates is to ask for nothing: a card that asks for a value is the reader's to read, not made up here
+if ((Get-MenoPartsLike -Role TextField -Like "*").Count) { throw "the Remove duplicates card asks for a value: stopped" }
 # the card asks for nothing and has no options to close; its first exit, what it kept (read off a shot of this layout)
-$kx = 1760; $ky = 232
+$kx = 1760; $ky = 416
 Move-MenoPointer -X $kx -Y $ky; Start-Sleep -Milliseconds 300
-Step wire-on Drag -At (Point $kx $ky) -Path @(@(1730, 400), @(1700, 640))
+Step wire-on Drag -At (Point $kx $ky) -Path @(@(1730, 520), @(1700, 640))
 Start-Sleep -Seconds 1
 Open-Meno-Step "Energy window"
-Step energy-window Click -At (Part Button "Energy window · Meno")
+Step energy-window Click -At (Part Button "Energy window $($Sign.Dot) Meno")
 Start-Sleep -Seconds 2
 Rest-Pointer
 # this card opens with its options too and asks for its own window
@@ -146,14 +146,17 @@ Start-Sleep -Seconds 1
 Rest-Pointer
 Step run-menu RightClick -At (Point 500 740)
 Step run-all Click -At (Part MenuItem "Run all")
-$until = (Get-Date).AddSeconds(900)
-while ((Get-Date) -lt $until) {
-    Start-Sleep -Seconds 5
+# (the cards are drawn on the page, out of Accessibility's sight; while one runs its sign turns, so the run has ended once RDKit has
+# started and the window stays still, three looks in a row)
+$until = (Get-Date).AddSeconds(900); $still = 0
+while ((Get-Date) -lt $until -and $still -lt 3) {
+    Start-Sleep -Seconds 3
     Stop-IfAsked "while the steps run"
-    $busy = 0
-    foreach ($like in "*Running*", "*Waiting*", "Setting up*", "*Ready*") { $busy += (Get-MenoPartsLike -Role StaticText -Like $like).Count }
-    if (-not $busy) { break }
+    $starting = 0
+    foreach ($r in "StaticText", "Group", "Button") { $starting += (Get-MenoPartsLike -Role $r -Like "Starting RDKit*").Count + (Get-MenoPartsLike -Role $r -Like "Setting up*").Count }
+    if ($starting) { $still = 0 } elseif (Wait-MenoSettled -TimeoutMs 5000 -QuietMs 2000) { $still++ } else { $still = 0 }
 }
+if ($still -lt 3) { Save-MenoShot -Path (Join-Path $Out "not-ended.png") | Out-Null; throw "the steps had not ended fifteen minutes after Run all" }
 Start-Sleep -Seconds 3
 Rest-Pointer
 Rest-Pointer

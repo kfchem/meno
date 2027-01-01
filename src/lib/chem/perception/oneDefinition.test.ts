@@ -12,6 +12,7 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
+import { measured } from "../../../testing/timeouts";
 
 const SRC = resolve(__dirname, "../../..");
 const CORE = __dirname;
@@ -37,6 +38,8 @@ export const CONCEPTS: Record<string, RegExp> = {
   symmetry: /^(?:export )?(?:function|const) (symmetryClasses|symmetryOrbits|canonicalRanks|canonicalText|canonicalWritten|canonicalSearched|settleBudget|withStereo|isomorphisms|coreMatches|matchedAtoms)\b/,
   // which atoms of three keep a configuration by their lone pair, and which have one (perception/stereo/lonePairs.ts)
   "lone pair": /^(?:export )?(?:function|const) (lonePairCentres|lonePairOfThree|lonePairs|pyramidal|protonatedAmineHeld)\b/,
+  // how many lone pairs an atom has, from its valence electrons, charge, bonds and unpaired electrons (perception/lonePairs.ts `lonePairsAt`)
+  "lone pair count": /^(?:export )?(?:function|const) (lonePairsAt|electronsBonded|hasLonePair|MAIN_GROUP_ELECTRONS|twoLonePairsOnFour)\b/,
   // an atom's hydrogens that are no atoms of their own, counted over its bonds (perception/hydrogens.ts `hydrogenCounts`)
   "hydrogen count": /^(?:export )?(?:function|const) (implicitOf|hydrogensOf|undrawnHydrogens|hydrogenCounts)\b/,
   // a plain hydrogen, the one test, and the one fold of them into the atoms they are on (perception/fold.ts)
@@ -58,8 +61,18 @@ export const CONCEPTS: Record<string, RegExp> = {
   "lent bond": /^(?:export )?(?:function|const) (lentForm|lentBond|lender)\b/,
   // an acyl carbon and its kind - an acid's carbonyl, an ester's, an amide's, a ketone's (perception/acyls.ts): no test of its own beside it
   acyls: /^(?:export )?(?:function|const) (acylsOf|acylKind|isAcyl|isCarbonyl|isAcidCarbonyl|carbonylOf|OF_AN_ACID)\b/,
-  // a peptide's main chain at an alpha carbon (perception/residues.ts)
-  residues: /^(?:export )?(?:function|const) (backbone|backboneOnward|alphaCarbon|residuesOf)\b/,
+  // a peptide's residues - an alpha carbon, its N, its carbonyl carbon, its side chain - their peptide bonds and runs, and the main chain at an
+  // alpha carbon reached from any side (perception/residues.ts): the layout asks it and keeps no test of its own
+  residues: /^(?:export )?(?:function|const) (backbone|backboneOnward|alphaCarbon|alphaCarbons|isAlphaCarbon|residuesOf|residueOf|residueRuns|peptideBonds|sideChainOf)\b/,
+  // which places are open - can carry a configuration, carry none, and one would say something (perception/stereo/open.ts `openIn`):
+  // no rule of its own beside it, by first atoms or by groups of atoms alike
+  "open places": /^(?:export )?(?:function|const) (openIn|placesOpen|atomKinds|lineCentres|stereocentreLike)\b/,
+  // two rings bridged, rings bridged as a set, a cage, a cage core, a cage's atoms and the sizes they are read at (perception/cages.ts):
+  // the layout, the stereo count, the CIP and the UI ask it, and none keeps a test of its own
+  cages: /^(?:export )?(?:function|const) (sharesThreeAtoms|shares3|bridged|bridgedRings|allBridged|isCage|cageCore|cageAtoms|solidSized|CAGE_MOST_ATOMS|CAGE_MOST_RING|WHOLE_SOLID_MOST_ATOMS|BRIDGE_MOST)\b/,
+  // the atoms a file states a valence for, where a reader would count hydrogens otherwise than the core, and the valence it states
+  // (lib/chem/molWriter `statedValences`, the one rule both writers ask): no second list of them beside it
+  "stated valence": /^(?:export )?(?:function|const) (statedValences|valencesStated|metalBoundValences|valenceWritten|VALENCE_STATED)\b/,
 };
 
 /**
@@ -74,21 +87,30 @@ export const STILL_APART: Copy[] = [
   { concept: "rings", file: "ui/features/Workspace/utils/molecule3d.ts", name: "ringsOf", part: 2, why: "the smallest ring through each bond, each once (up to eight atoms), its atoms in order: the lists differ from a smallest set where rings tie, as protonation's (not moved in part 2)" },
   { concept: "rings", file: "ui/features/Workspace/utils/rings.ts", name: "ringsOf", part: 2, why: "the rings at a point of the page, for the UI: it takes its rings from the core and tests where the pointer is (display)" },
   { concept: "rings", file: "lib/layout/bridge.ts", name: "withSmallRings", part: 2, why: "the layout's own choice of ring set for a bridged system" },
-  { concept: "rings", file: "lib/layout/cage.ts", name: "smallestSets", part: 2, why: "the layout's own choice of ring set for a cage" },
   { concept: "rings", file: "lib/layout/cage.ts", name: "sixCycles", part: 2, why: "the six-cycles of a cage, the layout's own search" },
   { concept: "rings", file: "lib/layout/ringSets.ts", name: "ringSetsToTry", part: 2, why: "the layout's own choice of ring sets to try" },
+  { concept: "rings", file: "lib/fileForms/cageCentresMarked.ts", name: "ringBonds", part: "by design", why: "a converter of saved files, which uses nothing of the rest of Meno (docs/FILE-IO.md, *Files saved by earlier builds*): the rule as it was for the form it converts, on the JSON alone, whatever the core comes to say later" },
+  { concept: "rings", file: "lib/fileForms/cageCentresMarked.ts", name: "smallRings", part: "by design", why: "a converter of saved files, which uses nothing of the rest of Meno (docs/FILE-IO.md, *Files saved by earlier builds*): the rule as it was for the form it converts, on the JSON alone, whatever the core comes to say later" },
   // metals: every list in one file under its name (perception/elements.ts); what stands apart is a name for a set of it, or a test of its own
   { concept: "metals", file: "lib/layout/perceive.ts", name: "isMetal", part: 3, why: "the core's drawnRoundMetal under the name its importers use: a re-export, going as they move" },
+  { concept: "metals", file: "lib/fileForms/arrangementsUntold.ts", name: "METALS", part: "by design", why: "a converter of saved files, which uses nothing of the rest of Meno (docs/FILE-IO.md, *Files saved by earlier builds*): the core's drawnRoundMetal as it was for the form it converts, and a test holds the two alike" },
+  { concept: "metals", file: "lib/fileForms/electronsOfMetals.ts", name: "METALS", part: "by design", why: "a converter of saved files, which uses nothing of the rest of Meno (docs/FILE-IO.md, *Files saved by earlier builds*): the core's metal, without those no file of that form could have a ligand bound face-on to, and a test holds it to that list" },
+  { concept: "metals", file: "lib/fileForms/pairsLentToMetals.ts", name: "METALS", part: "by design", why: "a converter of saved files, which uses nothing of the rest of Meno (docs/FILE-IO.md, *Files saved by earlier builds*): the core's metal up to lawrencium, and a test holds it to that list" },
   // valence tables: one count, one table (hydrogens and valence)
   { concept: "valence", file: "lib/figure/read.ts", name: "BONDS_LEFT", part: 12 },
   // the lone pair: the CIP's own count stands apart by design
-  { concept: "lone pair", file: "lib/chem/cip/prepare.ts", name: "lonePairs", part: "14 B", why: "the conventions' count, for describing a configuration given (a carbanion's lone pair counted with its charge, its fourth place a phantom): not which atoms keep one - the core's rule would refuse a carbanion's label (cip.test.ts)" },
+  { concept: "lone pair", file: "lib/chem/cip/prepare.ts", name: "lonePairs", part: "14 B", why: "the conventions' count, for describing a configuration given (a carbanion's lone pair counted with its charge, its fourth place a phantom): not which atoms keep one - the core's rule would refuse a carbanion's label (cip.test.ts); asked of the core's count (lonePairsAt) of the atom as the conventions leave it" },
+  { concept: "metals", file: "lib/chem/drawingFrom3d.ts", name: "IONIC", part: "stays", why: "a question of its own: the metals an anion's atoms hold as an ion where they stand in 3D, so that a line to the anion's middle atom is none - the lanthanides among them, zinc and aluminium not" },
+  // the count of lone pairs: the layout's table and test, onto the core's count with the layout's own callers
+  { concept: "lone pair count", file: "lib/layout/perceive.ts", name: "MAIN_GROUP_ELECTRONS", part: "to move", why: "the layout's own table of valence electrons, for twoLonePairsOnFour: goes once that asks the core's count (At and Rn, which only this table holds, added to the core's first)" },
+  { concept: "lone pair count", file: "lib/layout/perceive.ts", name: "twoLonePairsOnFour", part: "to move", why: "whether an atom of four bonds keeps two lone pairs, for the layout's angles: to be asked of the core's count (lonePairsAt) with its callers" },
   // the hydrogen count: each onto the core's one count, in its file's queue (the order's section 4)
   { concept: "hydrogen count", file: "lib/chem/protonation.ts", name: "hydrogensOf", part: "stays", why: "a question of its own: the hydrogens a site can hold with and without its bonds to metals (each form offered), a P and an S at their higher valences where the bonds pass the lower (an H-phosphonate's P-H, which the core's count does not give: for the chemistry check, part 12's fixes)" },
   { concept: "hydrogen count", file: "lib/layout/drawingOf.ts", name: "undrawnHydrogens", part: "stays", why: "a drawing's count, the page's and a figure's structure's: a valence a file sets on the atom first, else the core's hydrogenCounts (part 12c)" },
   // a plain hydrogen: each a variant for its own question, named, or onto the core's test in its file's queue
   { concept: "plain hydrogen", file: "lib/chem/substructure.ts", name: "plainH", part: "stays", why: "a match ignores a map number (a named variant); else the core's test: one single bond to an atom neither an H nor a metal of the d or f block" },
   { concept: "plain hydrogen", file: "ui/features/Workspace/workflow/substituents.ts", name: "isPlainH", part: 12, why: "an option typed as H, not a drawn atom: an H, not D or T, with no charge - a question of its own: part 12c" },
+  { concept: "plain hydrogen", file: "ui/features/Workspace/chem/hydrogensFolded.ts", name: "hydrogensFolded", part: "by design", why: "which H a layout counts with the stereocentre it is on: a use of the core's plain hydrogens (./stereoOf `plainHydrogensOf`), by the drawing's bonds, not a rule" },
   // the types for a centre, a double bond, an axis, a whole configuration
   { concept: "stereo types", file: "lib/chem/stereoOpen.ts", name: "StereoElement", part: 14 },
   { concept: "stereo types", file: "lib/chem/smiles.ts", name: "Configuration", part: 14 },
@@ -112,12 +134,18 @@ export const STILL_APART: Copy[] = [
   { concept: "aromatic tests", file: "lib/chem/aromaticSides.ts", name: "aromaticRing", part: "stays", why: "display, by design: a ring drawn with its double bonds in turn, for the side its second lines are drawn on" },
   { concept: "aromatic tests", file: "lib/chem/contract.ts", name: "aromaticBonds", part: "stays", why: "by design, of a drawing: a six-ring drawn alternating, matched as a group's ring when Clean-up writes groups by their labels" },
   { concept: "aromatic tests", file: "lib/chem/reactionMap.ts", name: "aromaticBonds", part: "stays", why: "a use of the core's aromaticForm, not a rule: its bonds of order 4 as a set of atom pairs" },
+  { concept: "aromatic tests", file: "ui/features/Workspace/utils/becoming.ts", name: "aromaticBonds", part: "stays", why: "a use of the core's aromaticForm, not a rule: the bonds it writes otherwise than they are drawn, so that a second line that only lies on another bond of the ring is no bond made or broken" },
   { concept: "aromatic tests", file: "lib/chem/ordersFromGeometry.ts", name: "isFlat", part: "stays", why: "from geometry, by design: a ring flat in space, where orders are read from 3D coordinates" },
   { concept: "aromatic tests", file: "lib/chem/protonation.ts", name: "isFlat", part: "stays", why: "by its bonds, by design: a five- or six-ring each of whose atoms has a multiple bond or is N, O or S - flat, for where an H goes; no count of electrons" },
   // where two groups are alike: identity's form of the one test and the page's by atom id are askers of it; a name of another question
   { concept: "alike groups", file: "lib/chem/identity.ts", name: "groupsAlike", part: "by design", why: "the one test asked of the structure as identity compares it, by the input's atoms: a use of the core's alikeIn, not a rule" },
   { concept: "alike groups", file: "ui/features/Workspace/chem/alikeGroups.ts", name: "alikeIn", part: "by design", why: "the one test asked of a drawing by atom id, through identity's groupsAlike: a use, not a rule" },
   { concept: "alike groups", file: "lib/nodes/base.ts", name: "alikeIn", part: "stays", why: "another question under the name: whether two values of a step's setting (a method, a basis) are written alike" },
+  // which places are open: identity's form of the one answer is an asker of it
+  { concept: "open places", file: "lib/chem/identity.ts", name: "placesOpen", part: "by design", why: "the one answer asked of the structure as identity compares it, by the input's atoms: a use of the core's openIn, not a rule" },
+  { concept: "open places", file: "ui/features/Workspace/chem/blocks3d.ts", name: "openIn", part: "stays", why: "another question under the name: what a block made in 3D leaves open of what its count said, by the drawing's ids" },
+  // a file's rule over the core's count, by design: what a file states, not a count
+  { concept: "stated valence", file: "lib/chem/molWriter.ts", name: "statedValences", part: "by design", why: "a file's rule: which atoms a MOL file states a valence for and what it states - its bonds' orders as written and the core's hydrogenCounts - so that a reader leaves the core's hydrogens; no count of its own, and the one rule the 2D and the 3D writer ask" },
 ];
 
 /** The top-level declarations in a file's text that a concept's pattern names: name and line. */
@@ -174,7 +202,7 @@ describe("one definition per concept: the ratchet", () => {
     });
     const unlisted = found.filter((d) => !listed.has(`${d.file}|${d.name}`)).map((d) => `${d.file}:${d.line} ${d.name}`);
     expect(unlisted).toEqual([]);
-  });
+  }, measured(1_200));
 
   it("gives a reason for each copy that is to stay by design, and a part for each that is to move", () => {
     for (const c of STILL_APART) expect([c.file, c.name, typeof c.part === "number" || !!c.why]).toEqual([c.file, c.name, true]);
@@ -182,7 +210,7 @@ describe("one definition per concept: the ratchet", () => {
 });
 
 describe("the ratchet's own reading, so that it bites", () => {
-  it("finds a new copy of a concept: a ring search, a metal list, a parity, a type for a centre, the aromatic rule, a hydrogen count, a plain hydrogen, a lone pair's rule, a symmetry search", () => {
+  it("finds a new copy of a concept: a ring search, a metal list, a parity, a type for a centre, the aromatic rule, a hydrogen count, a plain hydrogen, a lone pair's rule and its count, a symmetry search, a test of rings bridged or a cage", () => {
     expect(declarationsIn("export function ringThrough(g, a) {}\nconst x = 1;\n", CONCEPTS.rings)).toEqual([{ name: "ringThrough", line: 1 }]);
     expect(declarationsIn("const METALS = new Set([]);\n", CONCEPTS.metals)).toEqual([{ name: "METALS", line: 1 }]);
     expect(declarationsIn("function parity(p: number[]) {}\n", CONCEPTS.parity)).toEqual([{ name: "parity", line: 1 }]);
@@ -190,6 +218,7 @@ describe("the ratchet's own reading, so that it bites", () => {
     expect(declarationsIn("export function aromaticAtoms(rings, electrons) {}\nconst MOST_PIXELS = 1;\n", CONCEPTS["aromatic rule"])).toEqual([{ name: "aromaticAtoms", line: 1 }]);
     expect(declarationsIn("export function symmetryOrbits(g) {}\nconst settleBudgets = 1;\n", CONCEPTS.symmetry)).toEqual([{ name: "symmetryOrbits", line: 1 }]);
     expect(declarationsIn("function lonePairs(p, a) {}\nexport function lonePairsIn3d() {}\n", CONCEPTS["lone pair"])).toEqual([{ name: "lonePairs", line: 1 }]);
+    expect(declarationsIn("const PAIRED = new Set([]);\nexport function hasLonePair(a) {}\nexport function lonePairsOn(a) {}\n", CONCEPTS["lone pair count"])).toEqual([{ name: "hasLonePair", line: 2 }]);
     expect(declarationsIn("function implicitOf(atoms, bonds) {}\nconst hydrogensOfThem = 1;\n", CONCEPTS["hydrogen count"])).toEqual([{ name: "implicitOf", line: 1 }]);
     expect(declarationsIn("const isPlainH = (a) => a.el === 'H';\nconst plainHydrogens = 1;\n", CONCEPTS["plain hydrogen"])).toEqual([{ name: "isPlainH", line: 1 }]);
     expect(declarationsIn("function aromaticRing(ring) {}\nconst isFlatter = 1;\n", CONCEPTS["aromatic tests"])).toEqual([{ name: "aromaticRing", line: 1 }]);
@@ -197,6 +226,13 @@ describe("the ratchet's own reading, so that it bites", () => {
     expect(declarationsIn("const CENTRES = new Set(['C']);\nconst CENTRES_SEEN = 1;\n", CONCEPTS["centre elements"])).toEqual([{ name: "CENTRES", line: 1 }]);
     expect(declarationsIn("function isCarbonyl(mol, c) {}\nconst isCarbonylish = 1;\n", CONCEPTS.acyls)).toEqual([{ name: "isCarbonyl", line: 1 }]);
     expect(declarationsIn("function backbone(mol, a, parent, children) {}\nconst backbones = 1;\n", CONCEPTS.residues)).toEqual([{ name: "backbone", line: 1 }]);
+    expect(declarationsIn("const isAlphaCarbon = (mol, c) => true;\nfunction residueRunsDrawn() {}\n", CONCEPTS.residues)).toEqual([{ name: "isAlphaCarbon", line: 1 }]);
+    expect(declarationsIn("function lineCentres(atoms, bonds) {}\nconst openInside = 1;\n", CONCEPTS["open places"])).toEqual([{ name: "lineCentres", line: 1 }]);
+    expect(declarationsIn("function metalBoundValences(model) {}\nconst statedValencesSeen = 1;\n", CONCEPTS["stated valence"])).toEqual([{ name: "metalBoundValences", line: 1 }]);
+    expect(declarationsIn("function bridgedRings(rings) {}\nconst isCaged = 1;\nexport const CAGE_MOST_ATOMS = 16;\n", CONCEPTS.cages)).toEqual([
+      { name: "bridgedRings", line: 1 },
+      { name: "CAGE_MOST_ATOMS", line: 3 },
+    ]);
   });
 
   it("leaves a use, a local and an import alone: only a declaration counts", () => {

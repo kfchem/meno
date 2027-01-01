@@ -367,7 +367,7 @@ const UNITS: Record<Quantity, string> = {
   number: "",
   symmetry: "",
 };
-const DIGITS: Record<Quantity, number> = {
+export const DIGITS: Record<Quantity, number> = {
   energy: 6,
   charge: 3,
   spin: 3,

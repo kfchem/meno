@@ -1,7 +1,7 @@
 // Held beside cageAtoms.test.ts: which atoms `cageAtoms` flags in structures where a looser reading of "three paths sharing no atom" flags others - an aziridine's N, the junctions of a fused four- or three-membered ring, the C of a bridge that carries methyls, a tropane's N, a 2-methylquinuclidine's C2, a triptycene's rings.
 import { describe, expect, it } from "vitest";
 import { fromSmiles } from "../../../layout/testdata/fromSmiles";
-import { cageAtoms } from "./units";
+import { cageAtoms } from "../cages";
 
 const flagged = (smiles: string) => [...cageAtoms(fromSmiles(smiles))].sort((p, q) => p - q);
 

@@ -11,23 +11,27 @@
  * Meno's one rule for whether some atoms are a skeleton. Pure: over atoms
  * and bonds.
  */
+import { COORDINATION_BOND } from "./molecule";
 import { hydrogenCounts, implicitHydrogens, type Radical } from "./perception/hydrogens";
 import { metal } from "./perception/elements";
 import { orderFromLength, ordersFromGeometry } from "./ordersFromGeometry";
+import { valenceSums } from "./protonation";
 
-export type SkeletonAtom = { el: string; x: number; y: number; z: number; charge?: number; radical?: Radical };
+/** An atom as this reads it; `valence`, the bonds and hydrogens it has in all, where it was said (a metal's with a hydride on it, by a SMILES). */
+export type SkeletonAtom = { el: string; x: number; y: number; z: number; charge?: number; radical?: Radical; valence?: number };
 export type SkeletonBond = { a1: number; a2: number; order: number };
 
 /**
  * Why `count` molecules without their hydrogens are not taken further, as
  * every step and writer that needs whole molecules says it - and what to
- * do: their hydrogens added, the chemist choosing how each is protonated,
- * or one that has none marked whole without any.
+ * do: their hydrogens added, the chemist choosing how each is protonated -
+ * or, of a PDB entry's waters, that they are taken off - or one that has
+ * none marked whole without any.
  */
 export function skeletonWhy(count = 1): string {
   return count === 1
-    ? "This molecule has no hydrogens, so its charge and spin are not known. Add its hydrogens, choosing how it is protonated - or, if it has none, mark it complete without hydrogens."
-    : `${count.toLocaleString("en")} of these molecules have no hydrogens, so their charge and spin are not known. Add their hydrogens, choosing how each is protonated - or, where one has none, mark it complete without hydrogens.`;
+    ? "This molecule has no hydrogens, or lacks some, so its charge and spin are not known. Add its hydrogens, choosing how it is protonated - a PDB entry's waters can be taken off instead - or, if it has none, mark it complete without hydrogens."
+    : `${count.toLocaleString("en")} of these molecules have no hydrogens, or lack some, so their charge and spin are not known. Add their hydrogens, choosing how each is protonated - a PDB entry's waters can be taken off instead - or, where one has none, mark it complete without hydrogens.`;
 }
 
 /** Two of a carbon's neighbours further round it than this, in degrees, stand in a line with it. */
@@ -51,7 +55,7 @@ const IN_A_LINE = 165;
  */
 const IN_A_PLANE = 350;
 /** A bond as long as a single bond, as `orderFromLength` reads it: below this - between the 1.28 and 1.44 above. */
-const SINGLE_MOST = 1.36;
+export const SINGLE_MOST = 1.36;
 
 /**
  * Whether a carbon, its bond orders unknown, would carry hydrogens, by
@@ -65,7 +69,7 @@ const SINGLE_MOST = 1.36;
  * single (C60, a ring carbon with no hydrogen of its own) it has room for
  * none.
  */
-function wantsHydrogens(atoms: readonly SkeletonAtom[], i: number, near: readonly number[]): boolean {
+export function wantsHydrogens(atoms: readonly SkeletonAtom[], i: number, near: readonly number[]): boolean {
   const c = atoms[i];
   const way = (j: number) => [atoms[j].x - c.x, atoms[j].y - c.y, atoms[j].z - c.z];
   const angle = (j: number, k: number) => {
@@ -84,14 +88,15 @@ function wantsHydrogens(atoms: readonly SkeletonAtom[], i: number, near: readonl
 
 /**
  * Each atom's hydrogens by the core's one count (perception/hydrogens `hydrogenCounts`): an aromatic bond by its Kekule order - a pyrrole's
- * N-H counted, a thiophene's S and a phosphinine's P none - a file's other bond types nothing, a P's or an S's valence chosen by its bonds
+ * N-H counted, a thiophene's S and a phosphinine's P none - a pair one atom lends another, neither a metal, as the core counts it (an
+ * N-oxide's O has no hydrogen), a file's other bond types nothing, a P's or an S's valence chosen by its bonds
  * to non-metals (part 12's fix of the skeleton's sum, the chemistry check's ruling: before, an aromatic bond counted one and a half, which
  * left a pyrrole's N no room).
  */
 export function skeletonHydrogens(atoms: readonly SkeletonAtom[], bonds: readonly SkeletonBond[]): number[] {
   return hydrogenCounts(
     atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}) })),
-    bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })),
+    bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order, ...(b.order === COORDINATION_BOND && !metal.has(atoms[b.a1].el) && !metal.has(atoms[b.a2].el) ? { dative: true } : {}) })),
   );
 }
 
@@ -137,7 +142,12 @@ export function lacksHydrogens(
   if (!among.length || among.some((i) => atoms[i].el === "H")) return false;
   if (!ordersUnknown) {
     const hs = skeletonHydrogens(atoms, bonds);
-    return among.some((i) => hs[i] > 0);
+    if (among.some((i) => hs[i] > 0)) return true;
+    // (a metal's element says nothing of its hydrides: what it was said to have in all does, ./ordersFromSmiles)
+    const said = among.filter((i) => atoms[i].valence != null && metal.has(atoms[i].el));
+    if (!said.length) return false;
+    const sums = valenceSums(atoms, bonds);
+    return said.some((i) => atoms[i].valence! > Math.round(sums[i]));
   }
   const near: number[][] = atoms.map(() => []);
   for (const b of bonds) {

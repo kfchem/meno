@@ -18,6 +18,7 @@ import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ATOM_PICK_RADIUS_RATIO } from "../constants";
 import PushArrows2D from "./PushArrows2D";
+import { atLevel, hitsOnTop } from "../pageGl/levels";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 extend(THREE as never);
@@ -127,6 +128,26 @@ describe("an arrow's handles on the page", () => {
     expect(grab("middle")).toBeDefined();
     expect(grab("from")).toBeDefined();
     expect(grab("to")).toBeDefined();
+  });
+});
+
+describe("the light of a selected arrow", () => {
+  it("lies over everything, and takes the pointer only where nothing covers the arrow", async () => {
+    const { st, id, grab } = await drawn(2);
+    await act(async () => st().selectPushes([id]));
+    for (let t = 1; t <= 30; t++) await act(async () => advance(t * 16));
+    const lit: THREE.Object3D[] = [];
+    let top: THREE.Object3D = grab("middle")!;
+    while (top.parent) top = top.parent;
+    top.traverse((o) => void (o.userData.pageLevelOf && lit.push(o)));
+    expect(lit).toHaveLength(1);
+    expect(lit[0].userData.pageLevel).toBeNull();
+    const box = new THREE.Mesh();
+    box.userData = atLevel(1);
+    const at = new THREE.Vector3();
+    expect(hitsOnTop([{ object: lit[0], point: at }, { object: box, point: at }]).map((h) => h.object)).toEqual([box]);
+    // (its handles over the box, as ever)
+    expect(hitsOnTop([{ object: box, point: at }, { object: grab("middle")!, point: at }])[0].object).toBe(grab("middle"));
   });
 });
 

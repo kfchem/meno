@@ -117,3 +117,41 @@ describe("the reading's atoms", () => {
     expect([a.carbon, a.double, a.form, [...a.hetero], a.kind, a.inRing]).toEqual([2, 3, "O", [1, 4], "carbamate", false]);
   });
 });
+
+describe("an acyl's own straight chain", () => {
+  // (the acyl carbon and the carbons on from it to the chain's end, in order; null where the chain branches, carries anything but H, or
+  //  meets a ring - or where the acyl carbon has no carbon on it, or two)
+  it.each([
+    // methyl palmitate: C0..C14 the chain from its end, C15 the acyl carbon, =O16, O17, C18 the methyl
+    ["methyl palmitate", "CCCCCCCCCCCCCCCC(=O)OC", 15, [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]],
+    // methyl oleate's: its cis C=C 8=9 within it
+    ["methyl oleate", "CCCCCCCC/C=C\\CCCCCCCC(=O)OC", 17, [17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]],
+    // stearic acid, from its C-1
+    ["stearic acid", "CCCCCCCCCCCCCCCCCC(=O)O", 17, Array.from({ length: 18 }, (_, k) => 17 - k)],
+    // an amide's: N-methyl hexanamide, C5 the acyl carbon
+    ["N-methylhexanamide", "CCCCCC(=O)NC", 5, [5, 4, 3, 2, 1, 0]],
+    // a triple bond within it: methyl hex-5-ynoate, C5 the acyl carbon
+    ["methyl hex-5-ynoate", "C#CCCCC(=O)OC", 5, [5, 4, 3, 2, 1, 0]],
+    // an acetyl's: the acyl carbon and its methyl
+    ["ethyl acetate", "CC(=O)OCC", 1, [1, 0]],
+  ])("%s", (_name, smiles, carbon, chain) => {
+    expect(factsOf(fromSmiles(smiles)).acyls.get(carbon)!.chain).toEqual(chain);
+  });
+
+  it.each([
+    // a branch: methyl 2-methylhexanoate
+    ["methyl 2-methylhexanoate", "CCCCC(C)C(=O)OC", 6],
+    // an OH on it: methyl 3-hydroxybutanoate
+    ["methyl 3-hydroxybutanoate", "CC(O)CC(=O)OC", 4],
+    // a ring at its end: methyl benzoate's carbon on a ring; methyl phenylacetate's chain into one
+    ["methyl benzoate", "c1ccccc1C(=O)OC", 6],
+    ["methyl phenylacetate", "c1ccccc1CC(=O)OC", 7],
+    // two carbons on the acyl carbon: a ketone; none: a formate
+    ["butanone", "CCC(=O)C", 2],
+    ["methyl formate", "O=COC", 1],
+    // an amino acid's: alanine's carbonyl, its alpha carbon carrying the N
+    ["alanine", "C[C@@H](C(=O)O)N", 2],
+  ])("none for %s", (_name, smiles, carbon) => {
+    expect(factsOf(fromSmiles(smiles)).acyls.get(carbon)!.chain).toBeNull();
+  });
+});

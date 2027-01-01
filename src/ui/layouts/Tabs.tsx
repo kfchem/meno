@@ -1,10 +1,11 @@
 import { AnimatePresence, Reorder, motion, useMotionValue } from "motion/react";
 import { XMarkIcon } from "@heroicons/react/24/outline";
 import clsx from "clsx";
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { useSavingSaid } from "../../lib/doc/saving";
 import { DURATION, EASE, EASE_SLIDE, FADE, LEAVE } from "../theme/motion";
 import { dragTo, dragWithin, reorders, scrollToShow, tabGestures, watchDragEnds, type DragMark } from "./tabDrag";
-import { risesAfter, tabInitial, tabRoom, useMovedAlong, useRises } from "./tabMotion";
+import { TAB_SHUT, risesAfter, tabInitial, useMovedAlong, useRises } from "./tabMotion";
 
 export type TabMeta = { id: string; label: string; dirty?: boolean };
 
@@ -141,6 +142,8 @@ function Tab({
   // it is laid now (after the others have made way for it, too) from its place in the strip as scrolled
   // (motion's own dragConstraints, given the room, left a tab closed meanwhile in the strip, unseen, taking up its room)
   const x = useMotionValue(0);
+  const saving = useSavingSaid(tab.id);
+  const [room] = useState(() => tabInitial(selected));
   const self = useRef<HTMLLIElement>(null);
   useRises(self, rises);
   useMovedAlong(self, count, "add");
@@ -164,30 +167,33 @@ function Tab({
       style={{ x }}
       data-tab={tab.id}
       // (its room is taken at once: it rises by transform and opacity, `useRises`, where the browser's compositor can run it
-      // as the page it opens mounts; and in a full bar the chosen tab widening for its name and the one left narrowing, together)
-      initial={tabInitial(selected)}
-      animate={{ ...tabRoom(selected), transition: { duration: DURATION.base, ease: EASE } }}
-      exit={{ opacity: 0, y: 20, width: 0, minWidth: 0, marginRight: 0, transition: { ...LEAVE, width: SHUT, minWidth: SHUT, marginRight: SHUT } }}
+      // as the page it opens mounts)
+      initial={room}
+      animate={{ ...room, transition: { duration: DURATION.base, ease: EASE } }}
+      exit={{ opacity: 0, y: 20, ...TAB_SHUT, transition: { ...LEAVE, width: SHUT, minWidth: SHUT, marginRight: SHUT } }}
       // Chosen or not, a tab goes over in the same time and the same
       // way as its curved corners, which are drawn beside it: the
-      // two change together, never one ahead of the other. The line
+      // two change together, never one ahead of the other: evenly, no
+      // half of the way in the first frame, and what is in the tab has
+      // no way of its own for a colour it has from it. The line
       // under the tabs is the bar's, drawn once: the chosen tab covers it
       // with its white and its corners turn out into it, and a tab not
       // chosen is clear, so the line runs on under it unbroken.
       className={clsx(
-        "@container relative rounded-t-lg h-8.5 text-xs flex justify-between items-top0 transition-[background-color,border-color,color] duration-150 ease-meno",
+        "@container relative rounded-t-lg h-8.5 text-xs flex justify-between items-top0 transition-[background-color,border-color,color] duration-150 ease-meno-leave",
         selected
           ? "bg-white text-gh-black border border-gh-line border-b-transparent"
           : "bg-transparent text-gh-gray border border-transparent"
       )}
       {...tabGestures(draggingRef, onSelect)}
-      title={tab.label}
+      title={saving ? `${tab.label}: saving…` : tab.label}
     >
       <Shoulders shown={selected} />
       <div
         className={clsx(
-          "flex items-center w-full py-1 justify-between rounded-lg h-7 mx-0.5 px-2 transition-colors duration-150 ease-meno",
-          !selected && "hover:bg-gh-gray/10"
+          "flex items-center w-full py-1 justify-between rounded-lg h-7 mx-0.5 px-2 transition-[background-color] duration-150 ease-meno-leave",
+          // (under the pointer it answers quick)
+          !selected && "hover:bg-gh-gray/10 hover:ease-meno"
         )}
       >
         <span className="truncate">
@@ -206,6 +212,20 @@ function Tab({
           </AnimatePresence>
           {tab.label}
         </span>
+        {/* (its room opens and closes with it, so that a long name makes way for it as it comes; a tab too narrow for both keeps its name) */}
+        <AnimatePresence initial={false}>
+          {saving && (
+            <motion.span
+              key="saving"
+              initial={{ opacity: 0, width: 0 }}
+              animate={{ opacity: 1, width: "auto", transition: { duration: DURATION.base, ease: EASE } }}
+              exit={{ opacity: 0, width: 0, transition: LEAVE }}
+              className="ml-auto shrink-0 overflow-hidden whitespace-nowrap text-gh-gray @max-[7rem]:hidden"
+            >
+              <span className="px-1.5">Saving…</span>
+            </motion.span>
+          )}
+        </AnimatePresence>
         <button
           // Closing on the press made a tab easy to lose while
           // reaching to drag it: a full click closes, and the press
@@ -216,7 +236,7 @@ function Tab({
             onClose();
           }}
           className={clsx(
-            "h-4 w-4 rounded-full p-0.5 transition-colors duration-150 ease-meno hover:bg-gh-line shrink-0",
+            "h-4 w-4 rounded-full p-0.5 transition-[background-color] duration-150 ease-meno hover:bg-gh-line shrink-0",
             // (a tab not chosen, too narrow for its name and its ×, its name; chosen, it has both)
             !selected && "@max-[5rem]:hidden",
           )}
@@ -237,7 +257,7 @@ function Tab({
  */
 function Shoulders({ shown }: { shown: boolean }) {
   return (
-    <div className={clsx("transition-opacity duration-150 ease-meno", shown ? "opacity-100" : "opacity-0")}>
+    <div className={clsx("transition-opacity duration-150 ease-meno-leave", shown ? "opacity-100" : "opacity-0")}>
       <div className="absolute -bottom-[1px] -left-2 h-2 w-2 bg-white" />
       <div className="absolute -bottom-[1px] -left-2 h-2 w-2 bg-gh-base rounded-br-xl border-b border-r border-gh-line" />
       <div className="absolute -bottom-[1px] -right-2 h-2 w-2 bg-white" />

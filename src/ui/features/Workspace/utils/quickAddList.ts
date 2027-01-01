@@ -1,3 +1,4 @@
+import { typesInto } from "../../../../lib/page/typesInto";
 /**
  * How Quick Add's list of calculations goes (QuickAddCalculations): which
  * row is open, what a press on one does and what is remembered of it, and
@@ -32,7 +33,7 @@ export function rowAfter(count: number, at: number, key: "ArrowUp" | "ArrowDown"
 
 /** Whether a key pressed where `target` is goes to what is being typed there - a field, a text area, words edited in place - not to the list. */
 export function typedIn(target: { tagName?: string; isContentEditable?: boolean } | null): boolean {
-  return !!target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || !!target.isContentEditable);
+  return typesInto(target);
 }
 
 /** The rows Up and Down go through, in order: those that are not in a row shut (`shut`) nor turned off. */

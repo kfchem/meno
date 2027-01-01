@@ -40,6 +40,7 @@ export const BOND_ICONS = {
   single: own(<path d="M4 16 L16 4" />),
   double: own(<path d="M2.8 13.5 L13.5 2.8 M6.5 17.2 L17.2 6.5" />),
   triple: own(<path d="M1.5 11.5 L11.5 1.5 M5.2 15.2 L15.2 5.2 M8.9 18.9 L18.9 8.9" />),
+  quadruple: own(<path d="M1 11 L11 1 M3.7 13.7 L13.7 3.7 M6.3 16.3 L16.3 6.3 M9 19 L19 9" />),
   wedge: own(<path d="M4 16 L15 3.5 L16.5 5 Z" fill="currentColor" />),
   "hashed-wedge": own(<path d="M4.6 14.2 L5.8 15.4 M6.4 11.7 L8.3 13.6 M8.1 9.1 L10.9 11.9 M9.9 6.5 L13.5 10.1 M11.6 4.0 L16.0 8.4 M13.4 1.4 L18.6 6.6" />),
   wavy: own(<path d="M3.5 16.5 q1.2 -3.2 2.6 -1.8 t2.6 -1.8 t2.6 -1.8 t2.6 -1.8 t1.8 -2" />),
@@ -151,8 +152,23 @@ export const MENU_ICONS = {
   ),
   fishhook: own(
     <>
-      <path d="M3.5 15 C3.5 6.5, 13 3.5, 15.6 11.4" />
-      <path d="M17.6 8.6 L16.1 13.4" />
+      <path d="M3.5 15 C3.5 6.5, 12.8 3.5, 15.8 13.4" />
+      <path d="M15.8 13.4 L18 8.6 L14.8 10.4 Z" fill="currentColor" />
+    </>,
+  ),
+  // (a thin arc between two atoms, an open head at each end)
+  swapPhases: own(
+    <>
+      <path d="M7 9.6 C4.4 7.6 4.2 3 7 3 C9.8 3 9.6 7.6 7 9.6 C4.4 11.6 4.2 17 7 17 C9.8 17 9.6 11.6 7 9.6 Z" />
+      <path d="M7 9.6 C4.4 7.6 4.2 3 7 3 C9.8 3 9.6 7.6 7 9.6 Z" fill="currentColor" />
+      <path d="M13.8 6 V14.6 M11.8 7.8 L13.8 5.6 L15.8 7.8 M11.8 12.6 L13.8 14.8 L15.8 12.6" />
+    </>,
+  ),
+  linkArrow: own(
+    <>
+      <path d="M4.5 14 C6 6.5, 14 6.5, 15.5 14" strokeWidth={1.5} />
+      <path d="M16.2 10.8 L15.5 14 L13.6 11.3" strokeWidth={1.5} />
+      <path d="M3.8 10.8 L4.5 14 L6.4 11.3" strokeWidth={1.5} />
     </>,
   ),
   // (everything inside a dashed frame)

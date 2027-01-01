@@ -8,8 +8,8 @@
  * set's name is (pageGl/PageField, pageGl/field): this is how it is laid
  * out - each line with the places of the words it holds - and how it looks.
  */
-import { COLORS } from "../../../theme/colors";
-import { CARD } from "./conversationCard";
+import { CARET, COLORS } from "../../../theme/colors";
+import { CARD } from "./conversationFrame";
 import type { Region } from "./hits";
 import type { Shape } from "./shapes";
 import { lineOf, textWidth, type PageText } from "./texts";
@@ -19,7 +19,7 @@ import { pagePx } from "./units";
 export const ASK = { margin: 8, padX: 10, padY: 4, size: 13, line: 19, most: 4, gap: 8, radius: 8, stopSize: 11 } as const;
 
 /** What it says, empty, and while the model works. */
-export const ASK_SAID = { empty: "Ask about what lies inside the frame", working: "Working…", noModel: "Nothing is sent without a model plugin" } as const;
+export const ASK_SAID = { empty: "Ask about what lies inside the frame", working: "Working…", noModel: "Nothing is sent without a model plugin", begin: "Join a session, or add a model plugin" } as const;
 
 /** One line of what is typed: the place in the value it starts and ends at (UTF-16 units; its break's spaces included), and how wide its words are, in page px. */
 export type AskLine = { from: number; to: number; width: number };
@@ -169,6 +169,8 @@ export type AskOf = {
   running: boolean;
   /** No model plugin: the field says what it needs. */
   noModel?: boolean;
+  /** No model plugin, but a session outside Meno can be joined: the field says the two ways to begin. */
+  mayJoin?: boolean;
   /** How present it is as a whole. */
   opacity?: number;
   z?: number;
@@ -255,7 +257,7 @@ export function askParts(f: AskOf): AskDrawn {
   const textAt = (line: number, x: number) => at(left + ASK.padX + x, lineTop(line));
   if (f.running || (!f.value && (!f.focused || f.noModel))) {
     // (what it says, quiet: that it works, what it is for, or what it needs - that stays while it is typed in, there being nothing to send to)
-    const said = f.running ? ASK_SAID.working : f.noModel ? ASK_SAID.noModel : ASK_SAID.empty;
+    const said = f.running ? ASK_SAID.working : f.noModel ? (f.mayJoin ? ASK_SAID.begin : ASK_SAID.noModel) : ASK_SAID.empty;
     const p = textAt(0, 0);
     texts.push(...lineOf(`${f.key}:ask:said`, p.x, p.y - P(ASK.line / 2), "start", [{ text: said, color: COLORS.quiet }], ASK.size, { baseline: "middle", opacity: o, z: z + 3 }));
   }
@@ -283,7 +285,7 @@ export function askParts(f: AskOf): AskDrawn {
       const c = caretOf(f.value, lines, f.end);
       if (c.line >= first && c.line < first + ASK.most) {
         const p = textAt(c.line, c.x);
-        shapes.push({ kind: "box", key: `${f.key}:ask:caret`, x0: p.x - P(0.5), x1: p.x + P(0.5), y1: p.y - P(2), y0: p.y - P(ASK.line - 2), radiusPx: 0, fill: COLORS.ink, opacity: o * f.caret, z: z + 3 });
+        shapes.push({ kind: "box", key: `${f.key}:ask:caret`, x0: p.x - P(CARET.widthPx / 2), x1: p.x + P(CARET.widthPx / 2), y1: p.y - P(2), y0: p.y - P(ASK.line - 2), radiusPx: 0, fill: CARET.color, opacity: o * f.caret, z: z + 3 });
       }
     }
   }

@@ -348,6 +348,14 @@ impl Models {
         }
     }
 
+    /// What a worker is on taken back by the person, before it is stopped for
+    /// it (`ended`): its network task ends as stopped by them, not as failed.
+    pub fn taken_back(&self, sidecar: &str) {
+        if let Some(task) = self.workers().get(sidecar).and_then(|w| w.task.as_ref()) {
+            task.take_back();
+        }
+    }
+
     /// A worker gone, or stopped: its network task ended with it, and nothing
     /// more sent it. What it still says is read, its keys taken out
     /// (`read_to_end`).
@@ -761,6 +769,33 @@ mod tests {
     }
 
     #[test]
+    fn a_models_reply_stopped_by_the_person_ends_its_network_task_as_theirs_and_one_never_come_as_failed() {
+        let net = crate::net::Net::default();
+        let told = net.told();
+        let hosts = vec!["models.example.org".to_string()];
+        net.allow(&Hosted::Model.purpose("talker", &hosts));
+        let m = models();
+        // (how the last task told ended: its outcome, and who stopped it - its notice goes at once where the person did, and a failure's a few seconds after)
+        let ended = |sidecar: &str, taken_back: bool| {
+            let task = net.begin_resting(&Hosted::Model.purpose("talker", &hosts), &Hosted::Model.label("talker"), Some(hosts.clone())).unwrap();
+            m.started(sidecar, "talker", Hosted::Model, Some(task));
+            m.asking(sidecar, "{\"id\":1,\"op\":\"converse\"}\n");
+            m.heard(sidecar, r#"{"id":1,"partial":"Glycine "}"#);
+            assert_eq!(net.running(), 1);
+            if taken_back {
+                m.taken_back(sidecar);
+            }
+            m.ended(sidecar);
+            assert_eq!((net.running(), net.tasks_resting().len()), (0, 0));
+            let told = told.lock().unwrap();
+            let last = &told.iter().rfind(|(event, _)| event == "net:task").unwrap().1;
+            (last["outcome"].clone(), last["stopped"].clone(), last["ended"].is_null())
+        };
+        assert_eq!(ended("w1", true), (json!("done"), json!("person"), false));
+        assert_eq!(ended("w2", false), (json!("failed"), json!(null), false));
+    }
+
+    #[test]
     fn a_worker_ended_ends_its_network_task_and_is_given_no_other() {
         let net = crate::net::Net::default();
         net.allow(&Hosted::Model.purpose("talker", &["api.example.com".to_string()]));
@@ -873,6 +908,10 @@ mod tests {
             json!({"steps": "optimize"}),
         ] {
             assert_eq!(with(more.clone()), None, "{more}");
+        }
+        // (a dictionary of names on this computer: no way out - nor where it names hosts, or fills the role that has one beside it)
+        for roles in [json!([{"role": "names-here"}]), json!([{"role": "names-here", "hosts": ["names.example.org"]}]), json!([{"role": "names-here"}, names.clone()])] {
+            assert_eq!(hosted_of(&json!({"roles": roles.clone()})), None, "{roles}");
         }
         assert!(goes_out_for_a_role(&Hosted::Names.purpose("finder", &["names.example.org".into()])));
         assert!(goes_out_for_a_role(&Hosted::Model.purpose("talker", &["api.example.com".into()])));

@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { cleanUp } from "../chem/cleanUp";
-import { sameStereo } from "../chem/engineLayout";
+import { sameStereo } from "../chem/sameStereo";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
+import { chairsIn } from "./chair";
 import { flipOf } from "./flip";
 import { haworthDrawing } from "./haworth";
 import { chairFromFlat, withChair } from "./fromFlat";
@@ -13,6 +14,7 @@ import { sugarDepthLost } from "./projection";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { CLEAN_UP_DEFAULTS } from "../../../../lib/chem/cleanUpOptions";
 import { drawnWritten } from "../chem/drawnSmiles";
 
 // Clean-up of a whole structure and a sugar's ring in depth with an atom moved off its place (docs/EDITOR-2D.md, *Drawn in perspective*):
@@ -43,11 +45,8 @@ async function laidOut(smiles: string) {
   return p;
 }
 
-/** A page holding the SMILES as the layout draws it, in the drawing style whose *Sugars* item is *Flat*. */
-async function laidOutFlatStyle(p: ReturnType<typeof pageOf>) {
-  const style = p.store.getState().docStyle;
-  p.store.getState().setDocumentStyle({ ...style, changes: { ...style.changes, sugars: "flat" } });
-}
+/** What *Clean up with options* asks with *Chairs* set to *Flat*. */
+const CHAIRS_FLAT = { ...CLEAN_UP_DEFAULTS, chairs: "flat" } as const;
 
 /**
  * Ring atom `id` put across the line through its two ring neighbours, its depth as it was - a pull so far that the drawing states the
@@ -223,9 +222,10 @@ describe("Clean-up of lactose with a ring atom of one unit off its place", () =>
 describe("a pull that changes the configuration the drawing states", () => {
   // (pulled across its neighbours, a ring atom makes the drawing state another compound; Clean-up draws the compound now stated as the
   // layout draws it - every unit alike, nothing of the old chairs kept - the same picture as that compound's SMILES laid out afresh)
-  it("lactose, the galactose unit's C1 pulled across: the compound now stated, as the layout draws it, both units flat and nothing on anything", async () => {
-    // (C1 of the galactose unit turned over: the alpha-galactoside, whose chairs the layout draws flat, so both units are flat - before
-    // this, the glucose unit's chair stayed in depth and the other unit was laid flat on top of it)
+  it("lactose, the galactose unit's C1 pulled across: the compound now stated, as the layout draws it, both units chairs and nothing on anything", async () => {
+    // (C1 of the galactose unit turned over: the alpha-galactoside, whose two units the layout draws as chairs, the alpha link's O clear
+    // of the C2 hydroxyl - neither of the old chairs kept: before this, the glucose unit's chair stayed in depth and the other unit was
+    // laid flat on top of it)
     const p = await laidOut(LACTOSE);
     pulledAcross(p, 6);
     const stated = drawnWritten(p.doc.getState().model).smiles;
@@ -233,8 +233,8 @@ describe("a pull that changes the configuration the drawing states", () => {
     await cleanUp(p.store);
     const now = p.doc.getState().model;
     const fresh = (await laidOut(stated)).doc.getState().model;
-    expect(inDepth(now)).toBe(0);
-    expect(inDepth(fresh)).toBe(0);
+    expect(chairsIn(now, new Set(now.atoms.map((a) => a.id)))).toHaveLength(2);
+    expect(inDepth(now)).toBe(inDepth(fresh));
     expect(wedged(now)).toBe(wedged(fresh));
     expect(shape(now)).toEqual(shape(fresh));
   });
@@ -253,13 +253,12 @@ describe("a pull that changes the configuration the drawing states", () => {
   });
 });
 
-describe("the style's Sugars: Flat", () => {
-  it("Meno's own chair of glucose, cleaned up in a style that draws sugars flat: flat with wedges", async () => {
-    // (Meno's own chair is no projection the chemist chose: the layout in that style draws glucose flat, so Clean-up does)
+describe("Clean up with options, Chairs: Flat", () => {
+  it("Meno's own chair of glucose, cleaned up with Chairs Flat: flat with wedges", async () => {
+    // (Meno's own chair is no projection the chemist chose: asked flat, the layout draws glucose flat, so Clean-up does)
     const p = await laidOut(GLUCOSE);
     const was = p.doc.getState().model;
-    await laidOutFlatStyle(p);
-    await cleanUp(p.store);
+    await cleanUp(p.store, null, CHAIRS_FLAT);
     const now = p.doc.getState().model;
     expect(inDepth(now)).toBe(0);
     expect(wedged(now)).toBeGreaterThan(0);
@@ -268,9 +267,9 @@ describe("the style's Sugars: Flat", () => {
 });
 
 describe("Draw as chair, and a ring that is no sugar's", () => {
-  it("beta-D-mannose, which the layout draws flat, put as a chair by Draw as chair: kept exactly; with a ring atom moved, or in the style Flat: the layout's flat drawing", async () => {
+  it("beta-D-mannose, which the layout draws flat, put as a chair by Draw as chair: kept exactly; with a ring atom moved, or cleaned up with Chairs Flat: the layout's flat drawing", async () => {
     // (the layout never draws mannose as a chair - a label it cannot clear - so a mannose chair on the page is the chemist's choice, kept;
-    // pulled off its places it states no projection any more, and in a style that draws sugars flat the standard drawing is flat)
+    // pulled off its places it states no projection any more, and asked flat the standard drawing is flat)
     const flat = drawnFromSmiles(MANNOSE);
     const made = chairFromFlat(flat, 5);
     if (!made || "refused" in made) throw new Error("no chair");
@@ -286,8 +285,7 @@ describe("Draw as chair, and a ring that is no sugar's", () => {
     await cleanUp(damaged.store);
     expectSameDrawing(damaged.doc.getState().model, ref);
     const styled = pageOf(withChair(flat, made));
-    await laidOutFlatStyle(styled);
-    await cleanUp(styled.store);
+    await cleanUp(styled.store, null, CHAIRS_FLAT);
     expect(inDepth(styled.doc.getState().model)).toBe(0);
     expectSameDrawing(styled.doc.getState().model, ref);
   });

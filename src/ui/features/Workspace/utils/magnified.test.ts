@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
+import * as THREE from "three";
 import { STYLE_3D } from "../../../../lib/chem/style3d";
+import { frontPart } from "../components/frontPart";
 import { createWorkspaceDocument, emptyWorkspaceDocument, addMolecule3d, setMagnified3d } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Molecule3D } from "../store/types";
 import { readCarried3D } from "./copyPaste";
 import { draggedMagnification, magnificationText, magnificationWithin, MAGNIFICATIONS, MAGNIFIED_LEAST, MAGNIFIED_MOST } from "./magnified";
 import { measureValue } from "./measure3d";
-import { atomAt, heightOf, magnifiedOf, pictureMarks, poseOf, reachOf, reachOverFrames, seenBounds, seenOnPage, solidOf, standingHeight, WORLD_PER_ANGSTROM } from "./molecule3d";
+import { heightOf, magnifiedOf, pictureMarks, poseOf, reachOf, reachOverFrames, seenBounds, seenOnPage, solidOf, standingHeight, WORLD_PER_ANGSTROM } from "./molecule3d";
 import { carriedOf } from "./workspace";
 
 const ethane = (magnified?: number): Molecule3D => ({
@@ -65,11 +67,11 @@ describe("a molecule in 3D shown magnified", () => {
 
   it("is hit where it is shown, not where it would be at its true size", () => {
     const big = ethane(2);
-    const s = solidOf(big, STYLE_3D);
     // (its second carbon, shown twice as far from its middle: 1.5 Å each side, not 0.75)
     const far = 20 + 1.5 * WORLD_PER_ANGSTROM;
-    expect(atomAt(poseOf(big, s, "primary"), undefined, far, 30)).toBe(1);
-    expect(atomAt(poseOf(ethane(), s, "primary"), undefined, far, 30)).toBeNull();
+    const down = new THREE.Raycaster(new THREE.Vector3(far, 30, 1000), new THREE.Vector3(0, 0, -1));
+    expect(frontPart(big, STYLE_3D, {}, down)?.atom).toBe(1);
+    expect(frontPart(ethane(), STYLE_3D, {}, down)).toBeNull();
   });
 
   it("keeps its ångströms: what it measures, and its atoms as a file writes them", () => {

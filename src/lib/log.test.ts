@@ -11,6 +11,7 @@ describe("a line of the page's for Meno's log (lib/log)", () => {
     expect(logText(["Meno: the canvas stopped working.", e, 3, null])).toBe(
       "Meno: the canvas stopped working. TypeError: undefined is not an object (evaluating '…')\ndraw@app.js:10:4\nrender@app.js:20:8 3 null",
     );
+    for (const part of ["selection", "marks"]) expect(logText([`Meno: the ${part} stopped working.`])).toBe(`Meno: the ${part} stopped working.`);
     // (a stack that begins with the error's name and message: not said again)
     const v = new RangeError("Invalid array length");
     v.stack = "RangeError: Invalid array length\n    at f (app.js:1:1)";

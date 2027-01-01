@@ -24,6 +24,7 @@ import { LINK_ANGLE, linkAngleHeld } from "./chairTurns";
 import type { Layout2D } from "./engine";
 import type { Point } from "./geometry";
 import type { LayoutAtom, LayoutInput, Molecule } from "./perceive";
+import * as ownMath from "../ownMath";
 
 /** A unit laid out as a chair: its ring's atoms' places and depth, where each of their groups goes, and the groups on a wavy bond. */
 export type ChairLaid = { pos: Map<number, Point>; depth: Map<number, number>; hints: Map<number, Map<number, Point>>; wavy: [number, number][] };
@@ -251,6 +252,8 @@ type Way = Pick<Layout2D, "wedges" | "hydrogens" | "bold" | "toward" | "dashed">
   pos: Map<number, Point>;
   depth: Map<number, number>;
   solid: Set<number>;
+  /** Those of its atoms a wedge or hashes show in a cage it carries (`Layout2D.marked`). */
+  marked: Set<number>;
   wavy: [number, number][];
   /** The aglycone's atom bound to C1 where it is turned: its new place. */
   moved: Map<number, Point>;
@@ -318,6 +321,7 @@ function chainWays(mol: Molecule, chain: SugarChain, side: readonly number[], c1
         pos: new Map(side.map((a) => [a, place(at(a))])),
         depth: new Map(side.flatMap((a) => (laid.depth[to.get(a)!] != null ? [[a, laid.depth[to.get(a)!]!] as [number, number]] : []))),
         solid: new Set(side.filter((a) => laid.solid[to.get(a)!])),
+        marked: new Set(side.filter((a) => laid.marked?.[to.get(a)!])),
         wedges: laid.wedges.filter((w) => inSide(w.from)).map((w) => ({ ...w, from: back(w.from), to: w.to < 0 ? w.to : back(w.to) })),
         hydrogens: laid.hydrogens.filter((h) => inSide(h.on)).map((h) => ({ on: back(h.on), at: place(h.at) })),
         bold: pairs(laid.bold),
@@ -382,6 +386,7 @@ function setOnto(drawing: Layout2D, way: Way, side: ReadonlySet<number>): Layout
     out.depth[a] = way.depth.get(a) ?? null;
     out.solid[a] = way.solid.has(a);
   }
+  if (way.marked.size) out.marked = out.solid.map((_, a) => way.marked.has(a) || (!side.has(a) && !!out.marked?.[a]));
   for (const [a, p] of way.moved) {
     const by = { x: p.x - out.x[a], y: p.y - out.y[a] };
     out.x[a] = p.x;
@@ -398,15 +403,15 @@ function setOnto(drawing: Layout2D, way: Way, side: ReadonlySet<number>): Layout
 }
 
 const unit = (v: Point): Point => {
-  const l = Math.hypot(v.x, v.y);
+  const l = ownMath.hypot(v.x, v.y);
   return l > 1e-12 ? { x: v.x / l, y: v.y / l } : { x: 0, y: 0 };
 };
 const turned = (v: Point, deg: number): Point => {
   const r = (deg * Math.PI) / 180;
-  return { x: Math.cos(r) * v.x - Math.sin(r) * v.y, y: Math.sin(r) * v.x + Math.cos(r) * v.y };
+  return { x: ownMath.cos(r) * v.x - ownMath.sin(r) * v.y, y: ownMath.sin(r) * v.x + ownMath.cos(r) * v.y };
 };
 /** The angle between two directions, in degrees. */
-const angleOf = (u: Point, v: Point) => (Math.acos(Math.max(-1, Math.min(1, u.x * v.x + u.y * v.y))) * 180) / Math.PI;
+const angleOf = (u: Point, v: Point) => (ownMath.acos(Math.max(-1, Math.min(1, u.x * v.x + u.y * v.y))) * 180) / Math.PI;
 /** A tuple compared in order. */
 const before = (p: readonly number[], q: readonly number[]) => {
   for (let i = 0; i < Math.min(p.length, q.length); i++) if (Math.abs(p[i] - q[i]) > 1e-9) return p[i] - q[i];

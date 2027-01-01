@@ -10,8 +10,11 @@ import { setMolecules } from "../workflow/entries";
 import type { Turn3D } from "./types";
 import { style3dOf } from "../style3dOf";
 import { reachOverFrames } from "../utils/molecule3d";
-import { viewKept } from "../workflow/run";
+import { asItStood, firstSeen, seenAs, viewKept, viewKeptOrFirst } from "../workflow/run";
 import type { SetEntry } from "../workflow/entries";
+import { readWorkflow } from "../workflow/saved";
+import { readWorkspace, workspaceText } from "../utils/workspace";
+import "../../../../testing/runsThere";
 
 /** Two waters in a set, wired into a Filter that keeps both; the first turned to be seen face-on. */
 function page() {
@@ -38,7 +41,7 @@ function page() {
   const f = st().addStep("filter", "meno", 400, 0);
   st().updateStep(f, { options: { conditions: "number ≥ 1", match: "all" } });
   st().connect({ set: input }, f);
-  return { st, f };
+  return { st, f, doc };
 }
 
 describe("a step's results, seen as what they came from", () => {
@@ -51,6 +54,73 @@ describe("a step's results, seen as what they came from", () => {
     const out = setMolecules(st(), st().sets.find((b) => b.made?.step === f && b.made.exit === "out")!);
     expect(out).toHaveLength(2);
     expect(out.map((m) => st().turns3d[m.id])).toEqual([faceOn, undefined]);
+  });
+
+  it("keeps one turned by hand through every run again, and an opened file, until its source is turned: then it follows that", async () => {
+    const { st, f, doc } = page();
+    const [first, second] = st().molecules3d.map((m) => m.id);
+    const [faceOn, mine, other]: Turn3D[] = [[Math.SQRT1_2, 0, 0, Math.SQRT1_2], [0, 0, Math.SQRT1_2, Math.SQRT1_2], [0, Math.SQRT1_2, 0, Math.SQRT1_2]];
+    const setOf = () => st().sets.find((b) => b.made?.step === f && b.made.exit === "out")!;
+    const turned = () => setMolecules(st(), setOf()).map((m) => st().turns3d[m.id]);
+    st().setTurn3d(first, faceOn);
+    await st().runStep(f);
+    setMolecules(st(), setOf()).forEach((m) => st().setTurn3d(m.id, mine));
+    const again = async (conditions: string) => {
+      st().updateStep(f, { options: { conditions, match: "all" } });
+      await st().runStep(f);
+    };
+    await again("number ≥ 0");
+    expect(turned()).toEqual([mine, mine]);
+    // (and again: what is remembered is what the source said, not the turn by hand)
+    await again("number ≥ 1");
+    expect(turned()).toEqual([mine, mine]);
+    expect(Object.values(setOf().turnSaid!)).toEqual([faceOn, [0, 0, 0, 1]]);
+    // (in the file by its molecules' places, and by their ids once opened)
+    const opened = readWorkspace(workspaceText(st()))!.workflow!.sets.find((b) => b.id === setOf().id)!;
+    expect(opened.turnSaid).toEqual(Object.fromEntries(opened.members!.map((m, i) => ["molecule" in m && m.molecule, [faceOn, [0, 0, 0, 1]][i]])));
+    // (one that does not read is none)
+    expect(readWorkflow({ sets: [{ ...setOf(), turnSaid: { 0: faceOn, 1: "no turn" } }], steps: st().steps, wires: [] })!.sets[0].turnSaid).toEqual({ 0: faceOn });
+    // (one source turned: its own result follows it, the other stays)
+    st().setTurn3d(second, other);
+    await again("number ≥ 0");
+    expect(turned()).toEqual([mine, other]);
+    expect(Object.values(setOf().turnSaid!)).toEqual([faceOn]);
+    st().setTurn3d(first, other);
+    await again("number ≥ 1");
+    expect(turned()).toEqual([other, other]);
+    expect(setOf().turnSaid).toBeUndefined();
+    // (undone, the run alone goes: what stood there stands as it was turned, and what the person turned is as they left it)
+    doc.undo();
+    expect(turned()).toEqual([mine, other]);
+    expect([st().turns3d[first], st().turns3d[second]]).toEqual([other, other]);
+  });
+});
+
+describe("a molecule its step gives again, turned as it stands (asItStood)", () => {
+  const [A, B]: Turn3D[] = [
+    [Math.SQRT1_2, 0, 0, Math.SQRT1_2],
+    [0, 0, Math.SQRT1_2, Math.SQRT1_2],
+  ];
+  // (an O-H lying up the page, so that it is first seen turned)
+  const m = (id: number, y: number) => ({ id, at: { x: 0, y: 0 }, atoms: [{ el: "O", x: 0, y: 0, z: 0 }, { el: "H", x: 0, y, z: 0 }], bonds: [{ a1: 0, a2: 1, order: 1 }] });
+  const page = { molecules3d: [m(1, 0.96), m(2, 0.96), m(3, 0.97), m(4, 0.99)], sets: [{ id: 9, made: { step: 5, exit: "out" }, members: [{ molecule: 1 }, { molecule: 2 }, { molecule: 3 }] }, { id: 8, members: [{ molecule: 4 }] }] } as never;
+  const turns: Record<number, Turn3D> = { 1: A, 2: B, 4: B };
+  const stood = (ys: number[], step = 5) => asItStood(page, step, ys.map((y) => m(0, y)), (id) => turns[id]);
+
+  it("is of the sets of that step, its atoms where they were: copies each its own, one turned to no turn so too; a new geometry is not one", () => {
+    expect(stood([0.97, 0.96, 0.96])).toEqual([{ turn: undefined, said: undefined }, { turn: A, said: undefined }, { turn: B, said: undefined }]);
+    expect(stood([0.98, 0.99])).toEqual([undefined, undefined]);
+    expect(stood([0.96], 6)).toEqual([]);
+  });
+
+  it("is only where nothing that came in says how it is turned; new, it is as it is first seen", () => {
+    const ms = [m(0, 0.96), m(0, 0.97), m(0, 0.98)];
+    const first = firstSeen(ms[2]);
+    expect(first).toBeDefined();
+    expect(seenAs(ms, undefined, stood([0.96, 0.97, 0.98]))).toEqual([A, undefined, first]);
+    expect(seenAs(ms, [B, B, B], stood([0.96, 0.97, 0.98]))).toEqual([B, B, B]);
+    const came = [{ atoms: ms[0].atoms, xyz: [0, 0, 0, 0, 0.96, 0] } as unknown as SetEntry];
+    expect(viewKeptOrFirst(ms, came, () => B, stood([0.96, 0.97, 0.98]))).toEqual([B, undefined, first]);
   });
 });
 
@@ -173,6 +243,13 @@ describe("which entry a result is seen as (viewKept)", () => {
     expect(viewKept([molecule(["O"], [0, 0, 0])], [e], turnOf)).toEqual([undefined]);
     // (a step that added an atom - an H on the end - its first atoms where they were: none)
     expect(viewKept([molecule(["O", "H", "H"], [0, 0, 0, 0, 0.96, 0, 0.9, -0.3, 0])], [e], turnOf)).toEqual([undefined]);
+  });
+
+  it("takes one whose atoms a step only listed in another order, each where it was", () => {
+    const e = entry(["O", "H", "H"], [0, 0, 0, 0, 0.96, 0, 0.9, -0.3, 0]);
+    expect(viewKept([molecule(["H", "O", "H"], [0.9, -0.3, 0, 0, 0, 0, 0, 0.96, 0])], [e], turnOf)).toEqual([turn]);
+    // (the middle of them where it was, two atoms' places exchanged: moved)
+    expect(viewKept([molecule(["H", "H", "O"], [0.9, -0.3, 0, 0, 0, 0, 0, 0.96, 0])], [e], turnOf)).toEqual([undefined]);
   });
 
   it("asks a molecule of several frames by its last", () => {

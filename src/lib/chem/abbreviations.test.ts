@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { stepsOf } from "../../testing/steps";
+import { measured } from "../../testing/timeouts";
 import {
   ABBREVIATIONS,
   abbreviationOf,
@@ -37,9 +39,9 @@ describe("SMILES, read", () => {
   });
 
   it("says what it cannot read", () => {
-    expect(() => readSmiles("C(C")).not.toThrow();
-    expect(() => readSmiles("C1CC")).toThrow(/Unclosed ring/);
-    expect(() => readSmiles("C?")).toThrow(/Cannot read/);
+    expect(() => readSmiles("C(C")).toThrow("a ( is not closed");
+    expect(() => readSmiles("C1CC")).toThrow("a ring is left open: 1 is opened and not closed");
+    expect(() => readSmiles("C?")).toThrow("the ? at character 2 is not part of a SMILES");
   });
 });
 
@@ -319,6 +321,8 @@ describe("abbreviations of the user's own", () => {
     expect(structureProblem("C(*)(*)")).toMatch(/one "\*"/);
     expect(structureProblem("*")).toMatch(/at least one atom/);
     expect(structureProblem("*C?")).toMatch(/cannot be read/);
+    // (a place counted in the text as typed, spaces before it too)
+    expect(structureProblem("  *CC O")).toBe("The SMILES cannot be read: there is a space after character 5; a SMILES has none");
   });
 });
 
@@ -357,6 +361,11 @@ describe("substituted aryl groups", () => {
 describe("a label, written", () => {
   it("reads into units, each with its count", () => {
     expect(labelUnits("CO2Me")).toEqual(["C", "O2", "Me"]);
+    // (any other letter on its own and whole: of two code units, with its accent or its selector, joined of several, a flag)
+    expect(labelUnits("🔥H2O")).toEqual(["🔥", "H2", "O"]);
+    expect(labelUnits("𠮷か\u3099E\u0301x")).toEqual(["𠮷", "か\u3099", "E\u0301", "x"]);
+    expect(labelUnits("⚗\uFE0F👨\u200D👩\u200D👧👍🏽🇯🇵🇰🇷")).toEqual(["⚗\uFE0F", "👨\u200D👩\u200D👧", "👍🏽", "🇯🇵", "🇰🇷"]);
+    expect(reversedLabel("🔥か\u3099")).toBe("か\u3099🔥");
     expect(labelUnits("NHBoc")).toEqual(["N", "H", "Boc"]);
     expect(labelUnits("CH(CH3)2")).toEqual(["C", "H", "(CH3)2"]);
     expect(labelUnits("OTBDPS")).toEqual(["O", "TBDPS"]);
@@ -421,6 +430,10 @@ describe("a label, written", () => {
   it("sets counts as subscripts and an ending charge as a superscript", () => {
     expect(labelRuns("CO2Me")).toEqual([{ text: "CO" }, { text: "2", sub: true }, { text: "Me" }]);
     expect(labelRuns("NMe3+")).toEqual([{ text: "NMe" }, { text: "3", sub: true }, { text: "+", sup: true }]);
+    // (behind an ion's square brackets the figure goes with the sign, however the charge was typed)
+    for (const text of ["[Re2Cl8]2-", "[Re2Cl8]^2-", "[Re2Cl8]-2"])
+      expect(labelRuns(text), text).toEqual([{ text: "[Re" }, { text: "2", sub: true }, { text: "Cl" }, { text: "8", sub: true }, { text: "]" }, { text: "2\u2212", sup: true }]);
+    expect(labelRuns("[Ir(cod)Cl]2").slice(-1)).toEqual([{ text: "2", sub: true }]);
     expect(labelRuns("MeO2C")).toEqual([{ text: "MeO" }, { text: "2", sub: true }, { text: "C" }]);
     expect(labelRuns("CH(CH3)2")).toEqual([
       { text: "CH(CH" },
@@ -464,6 +477,16 @@ describe("an atom with a group on it, its other bonds the drawing's", () => {
     expect(reversedLabel("MOMN")).toBe("NMOM");
   });
 
+  it("reads an N, a P or a B with one branched group as that, no metal with the straight one: NiPr, PtBu, BiPr; NiMe and PtPh are the metals'", () => {
+    expect(abbreviationOf("NiPr")?.smiles).toBe("*N(C(C)C)");
+    expect(abbreviationOf("PtBu")?.smiles).toBe("*P(C(C)(C)C)");
+    expect(abbreviationOf("Pt-Bu")?.smiles).toBe("*P(C(C)(C)C)");
+    expect(abbreviationOf("BiPr")?.smiles).toBe("*B(C(C)C)");
+    expect(abbreviationOf("NiPr2")?.smiles).toBe("*[N](C(C)C)C(C)C");
+    expect(abbreviationOf("CHiPr")?.smiles).toBe("*[CH](C(C)C)");
+    for (const l of ["NiMe", "PtPh", "PtMe2"]) expect(abbreviationOf(l)?.kind, l).toBe("complex");
+  });
+
   it("reads an O or an S with an alkali metal on it as an ion pair, as NaOMe's is: ONa, OK", () => {
     expect(abbreviationOf("ONa")?.smiles).toBe("*[O-].[Na+]");
     expect(abbreviationOf("OK")?.smiles).toBe("*[O-].[K+]");
@@ -479,16 +502,21 @@ describe("an atom with a group on it, its other bonds the drawing's", () => {
 describe("a long label", () => {
   it("is told to be no abbreviation at once: not tried as a complex's formula at every length of every part", () => {
     // (OTBS forty times took 32 s to draw, a chain of sixty CH2 15 s; with a metal's symbol in it, half a second)
-    for (const label of ["OTBS".repeat(40), "CH2".repeat(60), "OTBS".repeat(40) + "Pd", "Pd" + "CH2".repeat(60)]) {
-      const t = performance.now();
-      expect(abbreviationOf(label), label.slice(0, 12)).toBeUndefined();
-      expect(abbreviationStructure(label)).toBeNull();
-      expect(performance.now() - t, label.slice(0, 12)).toBeLessThan(2000);
+    for (const label of [(n: number) => "OTBS".repeat(n), (n: number) => "CH2".repeat(n), (n: number) => `${"OTBS".repeat(n)}Pd`, (n: number) => `Pd${"CH2".repeat(n)}`]) {
+      expect(abbreviationOf(label(60)), label(1)).toBeUndefined();
+      expect(abbreviationStructure(label(60)), label(1)).toBeNull();
+      // (its work counted, not timed, with nothing kept of the labels read before: a label twice as long takes some twice the look-ups
+      //  and array calls - tried at every length of every part, eight times)
+      const steps = (n: number) => {
+        setCustomAbbreviations([]);
+        return stepsOf(() => void [abbreviationOf(label(n)), abbreviationStructure(label(n))]);
+      };
+      expect(steps(30) / steps(15), label(1)).toBeLessThan(3);
     }
     // (a complex's formula still reads)
     expect(abbreviationOf("Pd(PPh3)4")?.kind).toBe("complex");
     expect(abbreviationStructure("RuCl2[(S)-BINAP][(S,S)-DPEN]")?.atoms.length).toBeGreaterThan(40);
-  });
+  }, measured(700));
 });
 
 describe("a group's double bond, cis or trans", () => {
@@ -511,7 +539,7 @@ describe("a group's double bond, cis or trans", () => {
   });
 
   it("is kept by every group, reagent and ligand Meno has: each structure says what its SMILES says", () => {
-    const said = (smiles: string) => readSmiles(smiles).bonds.filter((b) => b.cisTrans).length;
+    const said = (smiles: string, options: { attachmentClasses?: boolean } = {}) => readSmiles(smiles, options).bonds.filter((b) => b.cisTrans).length;
     for (const a of ABBREVIATIONS) {
       const s = abbreviationStructure(a.label);
       if (s) expect(s.bonds.filter((b) => b.cisTrans).length, a.label).toBe(said(a.smiles));
@@ -519,7 +547,8 @@ describe("a group's double bond, cis or trans", () => {
     for (const r of [...REAGENTS, ...LIGANDS]) {
       if (!r.smiles) continue;
       const s = abbreviationStructure(r.label);
-      if (s) expect(s.bonds.filter((b) => b.cisTrans).length, r.label).toBe(said(r.smiles.replace(/\[(\w+):\d+\]/g, "[$1]")));
+      // (read as the dictionary reads it, its atom classes marking the atoms that bind a metal: a cyclometalating [c:1] is a bond short for it)
+      if (s) expect(s.bonds.filter((b) => b.cisTrans).length, r.label).toBe(said(r.smiles, { attachmentClasses: true }));
     }
   });
 });

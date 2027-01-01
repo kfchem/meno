@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { FRAMES, grow, sidesOf } from "./assemble";
-import { layout2D, measureLaidOut, roomForHydrogens, scorer } from "./engine";
+import { bendMeter, drawnFlaws, layout2D, measureLaidOut, roomForHydrogens, scorer, straightened } from "./engine";
 import { misreadCentres, turnedDoubleBonds } from "./readBack";
-import { macrocycleShape } from "./macrocycle";
+import { macrocycleKeeping, macrocycleShape, macrocycleShapes } from "./macrocycle";
 import { hydrogenSpot, LABEL_VERTEX, labelsCrowding, layoutMetrics } from "./metrics";
 import { segmentMeetsBox } from "./names";
 import { dist, insidePolygon } from "./geometry";
@@ -240,9 +240,10 @@ describe("layout2D", () => {
     };
     // (tetrodotoxin's flat drawing crosses bonds; its solid, once its C4a is
     // turned the way it is given, has none. Every centre of the cage shows
-    // itself by the drawing, read with its depth and for sure - C4 too, in
-    // the ring with the C=N, where a wedge read flat said its H went back,
-    // and it comes forward: none is wedged)
+    // itself by the drawing, read with its depth and for sure - C4, atom 4,
+    // too, in the ring with the C=N, where a wedge read flat said its H went
+    // back, and it comes forward - but one, its OH on a wedge: C9, atom 13, on
+    // a ring that looks flat and none that lies as a chair: cageMarks.test.ts)
     const smiles = "C([C@@]1([C@H]2[C@@H]3[C@H](N=C(N[C@@]34[C@@H]([C@@H]1O[C@]([C@H]4O)(O2)O)O)N)O)O)O";
     const given = input(smiles);
     const ttx = layout2D(given);
@@ -258,8 +259,8 @@ describe("layout2D", () => {
       expect(ttx.depth[i]).toBeCloseTo(from.reduce((t, c) => t + ttx.depth[c]!, 0) / from.length, 9);
     }
     const centres = sys.atoms.filter((a) => given.atoms[a].tetra);
-    for (const c of centres) expect(ttx.solid[c], `C${c} shown by the drawing`).toBe(true);
-    expect(ttx.wedges).toEqual([]);
+    for (const c of centres) expect(ttx.solid[c], `C${c} shown by the drawing`).toBe(c !== 13);
+    expect(ttx.wedges).toEqual([{ from: 13, to: 14, stereo: "up" }]);
     expect(ttx.hydrogens).toEqual([]);
     // (and the drawing, read so, says each of them as given)
     const read = readStereo(
@@ -271,7 +272,7 @@ describe("layout2D", () => {
         ...(ttx.depth[i] != null ? { z: ttx.depth[i]! } : {}),
         ...(ttx.solid[i] && a.tetra ? { centre: true } : {}),
       })),
-      given.bonds.map(({ a, b, order }) => ({ a, b, order })),
+      given.bonds.map(({ a, b, order }) => ({ a, b, order, ...ttx.wedges.flatMap((w) => (w.from === a && w.to === b ? [{ wedge: { stereo: w.stereo, narrow: a } }] : []))[0] })),
     ).tetra;
     for (const c of centres) expect(sameConfiguration(given.atoms[c].tetra!, read.get(c)!), `C${c} read`).toBe(true);
     // (morphine's solid reads as given now too, but its flat drawing has no
@@ -402,6 +403,18 @@ describe("layout2D", () => {
     expect(m.macroAngleError).toBeCloseTo(0, 6);
     // lying wide
     expect(m.macroAspect).toBeLessThan(1);
+  });
+
+  it("draws an odd macrocycle together at the first of the places that ease alike, not at one a last bit easier", () => {
+    // (a ring one larger drawn together at any of a few places of a run along it eases to the same ring, turned: the first place is
+    // taken, as in exact arithmetic - measured, the ring of 9's first bond at 137.24 degrees and the ring of 11's at 23.56, where the
+    // place one eased a last bit less would turn them to 141.43 and 30.33; the same where the shapes are looked through for a ring's
+    // double bonds, `macrocycleKeeping`)
+    for (const [n, at] of [[9, 137.2416], [11, 23.558]] as const) {
+      for (const [p, q] of [macrocycleShapes(n)[0], macrocycleKeeping(n, [], 1)[0]]) {
+        expect((Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI, `ring of ${n}`).toBeCloseTo(at, 3);
+      }
+    }
   });
 
   it("sets a macrocycle that runs through rings round a circle, the rings regular", () => {
@@ -541,9 +554,12 @@ describe("layout2D", () => {
       ]);
       const camphor: LayoutInput = {
         ...skeleton,
-        atoms: skeleton.atoms.map((a, i) =>
-          i === 7 ? { el: "O" } : i === 3 ? { el: "C", tetra: { neighbours: [2, 4, 6, -1], volume } } : a,
-        ),
+        // (its hydrogens said, by which its other bridgehead, held by the one given, is known to be given too)
+        atoms: skeleton.atoms.map((a, i) => ({
+          ...a,
+          ...(i === 7 ? { el: "O" } : i === 3 ? { tetra: { neighbours: [2, 4, 6, -1], volume } } : {}),
+          hs: [0, 0, 2, 1, 2, 2, 0, 0, 3, 3, 3][i],
+        })),
       };
       const { y, depth } = layout2D(camphor);
       // round the six-membered ring the cage is drawn on, the higher on the
@@ -699,9 +715,13 @@ describe("layout2D", () => {
   }, 30_000);
 
   it("draws a ring system from the face its angular groups are on, whichever hand it is", () => {
-    // artemisinin: its angular methyl (18) on the ketal carbon (14) in
-    // front of the page, on a wedge, as a steroid's are
-    const els = "CCCCCCCOOCCCCCCOOOCC";
+    // artemisinin with a C for its O-1 (17): its angular methyl (18) on the
+    // ketal carbon (14) in front of the page, on a wedge, as a steroid's
+    // are. (Artemisinin itself lies as its parent skeleton's line has it,
+    // face and all - chem/perception/skeletonParents - its peroxide behind
+    // the page; read flat, its O-2 lies between C-3's other ring bonds, so
+    // only a hash on the C-3 methyl reads 3R there, and a lone wedge 3S.)
+    const els = "CCCCCCCOOCCCCCCOOCCC";
     const bonds: [number, number, number?][] = [
       [0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7, 2], [6, 8], [8, 9], [9, 10], [10, 11], [11, 12],
       [12, 13], [13, 14], [14, 15], [14, 16], [16, 17], [14, 18], [5, 19], [11, 1], [10, 4], [15, 9], [17, 10],
@@ -793,7 +813,7 @@ describe("layout2D", () => {
     for (const [p, o] of [[2, 3], [6, 7], [10, 11]]) expect(y[o]).toBeGreaterThan(y[p] + 0.9);
   });
 
-  it("sets a macrolide's lactone at its lower left, numbered counterclockwise from it", () => {
+  it("sets a macrolide's lactone on its left; of its drawing and the same turned over top to bottom, alike to the score, the one numbered counterclockwise from it", () => {
     // a fourteen-membered lactone: its ring O (0), C1 (1) with its C=O
     // (14), and methyls on C2, C4, C6, C8 and C10
     const bonds: [number, number, number?][] = [...ring(0, 14), [1, 14, 2]];
@@ -804,11 +824,23 @@ describe("layout2D", () => {
       atoms: skeleton.atoms.map((a, i) => (i === 0 || i === 14 ? { el: "O" } : a)),
     };
     const { x, y } = layout2D(input);
+    const L = dist({ x: x[0], y: y[0] }, { x: x[1], y: y[1] });
     const cx = [...Array(14).keys()].reduce((sum, a) => sum + x[a], 0) / 14;
     const cy = [...Array(14).keys()].reduce((sum, a) => sum + y[a], 0) / 14;
-    expect(x[1]).toBeLessThan(cx - 0.5);
-    expect(y[1]).toBeLessThan(cy - 0.5);
-    expect((x[1] - cx) * (y[2] - cy) - (y[1] - cy) * (x[2] - cx)).toBeGreaterThan(0);
+    // (C1 and the ring O left of the ring's middle)
+    for (const a of [0, 1]) expect(x[a]).toBeLessThan(cx - 0.25 * L);
+    // (the drawing turned over top to bottom scores as it does: what sets it this way up is the ring running counterclockwise from C1
+    // to C2 and on round to the ring O)
+    const mol = perceive(input);
+    const score = scorer(mol, [...Array(20).keys()], [], [], 1);
+    const at = (flip: number) => new Map(x.map((v, i) => [i, { x: v / L, y: (flip * y[i]) / L }]));
+    expect(Math.abs(score(at(-1)) - score(at(1)))).toBeLessThan(1e-9);
+    let twice = 0;
+    for (let i = 0; i < 14; i++) {
+      const [p, q] = [(i + 1) % 14, (i + 2) % 14];
+      twice += (x[p] - cx) * (y[q] - cy) - (x[q] - cx) * (y[p] - cy);
+    }
+    expect(twice).toBeGreaterThan(0);
   });
 
   it("makes room for an OH's H by moving a bond, never setting the H under it", () => {
@@ -1165,12 +1197,11 @@ describe("a biaryl with something beside its bond on each ring", () => {
     // BINAP from SMILES, as a structure pasted in is drawn (../chem)
     const { drawnSmiles } = await import("../chem/abbreviationPlace");
     const d = drawnSmiles("P(c3ccccc3)(c3ccccc3)c1ccc2ccccc2c1-c1c(P(c3ccccc3)c3ccccc3)ccc2ccccc12", 1)!;
-    const index = new Map(d.atoms.map((a, i) => [a.id, i]));
     const x = d.atoms.map((a) => a.x);
     const y = d.atoms.map((a) => a.y);
     const input: LayoutInput = {
       atoms: d.atoms.map((a) => ({ el: a.el })),
-      bonds: d.bonds.map((b) => ({ a: index.get(b.a)!, b: index.get(b.b)!, order: b.order })),
+      bonds: d.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })),
     };
     // two rings sharing no atom further apart than fused ones (sqrt 3)
     const centres = perceive(input).rings.map((r) => ({ r, x: r.reduce((t, a) => t + x[a], 0) / r.length, y: r.reduce((t, a) => t + y[a], 0) / r.length }));
@@ -1240,8 +1271,10 @@ describe("an atom its bonds run straight through", () => {
     expect(middleAngle("O=[Se]=O", "Se")).toBeCloseTo(120, 6);
     expect(middleAngle("CN=S=NC", "S")).toBeCloseTo(120, 6);
     expect(middleAngle("CC(C)=S=O", "S")).toBeCloseTo(120, 6);
-    // (an azide drawn with its charges left off, -N=N=N: its middle N has an electron over, 5 - 0 - 4 = 1, and is read as no run - bent)
-    expect(middleAngle("CN=N=N", "N")).toBeCloseTo(120, 6);
+    // (an azide drawn with its charges left off, -N=N=N: its middle N has an electron over, 5 - 0 - 4 = 1, and is read as no run - bent;
+    //  a drawing the page holds with its mark, read as the writer reads its own text back, its four bonds kept, not refused)
+    const azide = readSmiles("CN=N=N", { overBonded: "read" });
+    expect(angleAt({ atoms: azide.atoms.map((a, i) => ({ el: a.el, hs: azide.hydrogens[i] })), bonds: azide.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })) }, 2)).toBeCloseTo(120, 6);
   });
 });
 
@@ -1439,4 +1472,139 @@ describe("an allene's axis drawn by a wedge only where it sets something", () =>
   it("2-methylpenta-2,3-diene and cyclohexylideneallene given an axis - an end of two alike groups: no wedge, none read", () => {
     for (const smiles of ["CC(C)=[C@]=CC", "CC=[C@]=C1CCCCC1"]) expect(drawn(smiles), smiles).toEqual({ wedges: 0, axes: 0 });
   });
+});
+
+describe("the last step straightens a trigonal atom and a ring atom's bonds out, where nothing comes into the way for it", () => {
+  /** The angles round atom `a`, in degrees, smallest first. */
+  const anglesAt = (p: ReadonlyMap<number, { x: number; y: number }>, a: number, around: number[]) => {
+    const ways = around.map((b) => Math.atan2(p.get(b)!.y - p.get(a)!.y, p.get(b)!.x - p.get(a)!.x)).sort((u, v) => u - v);
+    return ways.map((w, i) => (((i + 1 < ways.length ? ways[i + 1] : ways[0] + 2 * Math.PI) - w) * 180) / Math.PI).sort((u, v) => u - v);
+  };
+  // butanoic acid's carboxyl carbon 1 drawn bent - its C=O at 90 degrees, its OH at -60, its chain at 180: 90 / 120 / 150 - and,
+  // where asked, a lone atom standing where its C=O's O would go at 60 degrees
+  const acid = (blocked: boolean) => {
+    const input: LayoutInput = {
+      atoms: [{ el: "C" }, { el: "C" }, { el: "O" }, { el: "O", hs: 1 }, { el: "C" }, ...(blocked ? [{ el: "C" }] : [])],
+      bonds: [
+        { a: 0, b: 1, order: 1 },
+        { a: 1, b: 2, order: 2 },
+        { a: 1, b: 3, order: 1 },
+        { a: 0, b: 4, order: 1 },
+      ],
+    };
+    const pos = new Map([
+      [0, { x: -1, y: 0 }],
+      [1, { x: 0, y: 0 }],
+      [2, { x: 0, y: 1 }],
+      [3, { x: 0.5, y: -0.866 }],
+      [4, { x: -1.5, y: 0.866 }],
+      ...(blocked ? [[5, { x: 0.5, y: 0.866 }] as [number, { x: number; y: number }]] : []),
+    ]);
+    const mol = perceive(input);
+    const piece = [...pos.keys()];
+    const flaws = drawnFlaws(mol, piece, [], [], () => true);
+    const bend = bendMeter(mol, piece, [], [], () => true);
+    return { mol, piece, pos, flaws, bend, done: straightened(mol, piece, pos, flaws, bend, () => true) };
+  };
+
+  it("sets a carboxyl carbon bent by 30 degrees back to 120 / 120 / 120, its chain where it was", () => {
+    const { pos, flaws, bend, done } = acid(false);
+    expect(bend(pos)).toBeCloseTo(30, 6);
+    expect(bend(done)).toBeCloseTo(0, 6);
+    for (const t of anglesAt(done, 1, [0, 2, 3])) expect(t).toBeCloseTo(120, 6);
+    expect(flaws(done)[0]).toBe(0);
+    for (const a of [0, 1, 4]) expect(done.get(a)).toEqual(pos.get(a));
+  });
+
+  it("leaves the bend where every move that would set it right puts an atom on an atom", () => {
+    const { pos, flaws, bend, done } = acid(true);
+    expect(flaws(pos)[0]).toBe(0);
+    expect(bend(done)).toBeCloseTo(30, 6);
+    for (const [a, p] of pos) expect(done.get(a)).toEqual(p);
+  });
+
+  it("never moves the largest side of an atom, nor a side that may not move: the bend stays where only those would set it right", () => {
+    const { mol, piece, pos, flaws, bend } = acid(false);
+    // (the C=O's O held where it is, 90 degrees from the chain: the OH alone set on the bisector leaves 135 / 135 / 90, no straighter)
+    const held = straightened(mol, piece, pos, flaws, bend, (side) => !side.includes(2));
+    for (const [a, p] of pos) expect(held.get(a)).toEqual(p);
+    expect(bend(held)).toBeCloseTo(30, 6);
+  });
+
+  // 2-ethyl-2-methyloxane's C2 (atom 0) at the top of its ring, its ring bonds at 210 and 330 degrees: its methyl at 176, its ethyl
+  // at 60, their mean 28 degrees off the bisector. The methyl and the ring held, the one move left sets the ethyl across the bisector
+  // from the methyl, at 4 degrees: the two bonds out in line, all four of the centre's bonds in half the page
+  const oxane = (centre: boolean) => {
+    const input: LayoutInput = {
+      atoms: [{ el: "C", ...(centre ? { tetra: { neighbours: [1, 5, 6, 7], volume: 1 as const } } : {}) }, { el: "O" }, ...Array.from({ length: 7 }, () => ({ el: "C" }))],
+      bonds: [
+        [0, 1],
+        [1, 2],
+        [2, 3],
+        [3, 4],
+        [4, 5],
+        [5, 0],
+        [0, 6],
+        [0, 7],
+        [7, 8],
+      ].map(([a, b]) => ({ a, b, order: 1 })),
+    };
+    const way = (deg: number) => ({ x: Math.cos((deg * Math.PI) / 180), y: Math.sin((deg * Math.PI) / 180) });
+    const pos = new Map([
+      [0, { x: 0, y: 0 }],
+      [1, way(210)],
+      [2, { x: -Math.sqrt(3) / 2, y: -1.5 }],
+      [3, { x: 0, y: -2 }],
+      [4, { x: Math.sqrt(3) / 2, y: -1.5 }],
+      [5, way(330)],
+      [6, way(176)],
+      [7, way(60)],
+      [8, { x: 1.5, y: Math.sqrt(3) / 2 }],
+    ]);
+    const mol = perceive(input);
+    const piece = [...pos.keys()];
+    const flaws = drawnFlaws(mol, piece, [], [], () => true);
+    const bend = bendMeter(mol, piece, [], [], () => true);
+    return { pos, flaws, bend, done: straightened(mol, piece, pos, flaws, bend, (side) => side.includes(7)) };
+  };
+  /** The angle between atom `a`'s bonds to `b` and `c`, in degrees. */
+  const between = (p: ReadonlyMap<number, { x: number; y: number }>, a: number, b: number, c: number) => {
+    const t = Math.atan2(p.get(b)!.y - p.get(a)!.y, p.get(b)!.x - p.get(a)!.x) - Math.atan2(p.get(c)!.y - p.get(a)!.y, p.get(c)!.x - p.get(a)!.x);
+    return (Math.abs(Math.atan2(Math.sin(t), Math.cos(t))) * 180) / Math.PI;
+  };
+
+  it("takes no move that would set two bonds of a stereocentre in line, so that its wedges state no configuration", () => {
+    // (no centre: the move is taken, the ethyl across from the methyl, the two in line)
+    const free = oxane(false);
+    expect(free.bend(free.pos)).toBeCloseTo(28, 6);
+    expect(free.bend(free.done)).toBeCloseTo(0, 6);
+    expect(between(free.done, 0, 6, 7)).toBeGreaterThan(170);
+    // (a centre: its wedges state its configuration as drawn, and would state none after the move, read as Clean-up reads it - the
+    //  bend stays, nothing moved)
+    const held = oxane(true);
+    expect(held.flaws(held.pos)[3]).toBe(0);
+    expect(held.flaws(free.done)[3]).toBe(1);
+    for (const [a, p] of held.pos) expect(held.done.get(a)).toEqual(p);
+    expect(held.bend(held.done)).toBeCloseTo(28, 6);
+  });
+});
+
+describe("the passes keep a drawing clear, and the last step leaves it no more bent than it measures", () => {
+  // (avoiding overlaps comes first, as the maintainer ruled: each of these is drawn with nothing in the way - no atom on an atom
+  //  or on a bond, no crossing, no label's H in the way - and bent by no more than it is today, in degrees at a trigonal atom and
+  //  off a ring atom's bisector: oxytocin's ring stays bent where every move that would set it right adds a fault, erythromycin's
+  //  sugar on its ring where it would turn the sugar over; aspartame, grown from its main chain, is bent nowhere)
+  const faults = (m: ReturnType<typeof measureLaidOut>) => m.overlaps + m.crossings + m.clashes + m.hydrogensInTheWay;
+  const bent = { Aspartame: [0, 0], POPC: [0, 0], Reserpine: [0, 0], Erythromycin: [0, 60], Oxytocin: [30, 30] } as const;
+  const time = { Aspartame: 100, POPC: 420, Reserpine: 230, Erythromycin: 1_500, Oxytocin: 830 } as const;
+
+  for (const [name, [trigonal, bisector]] of Object.entries(bent) as [keyof typeof bent, readonly [number, number]][]) {
+    it(`draws ${name} with nothing in the way, ${trigonal} degrees off at a trigonal atom and ${bisector} off a ring atom's bisector at most`, () => {
+      const input = fromSmiles(benchmark.molecules.find((m) => m.name === name)!.smiles);
+      const m = measureLaidOut(input, layout2D(input));
+      expect(faults(m)).toBe(0);
+      expect(m.trigonalBend).toBeLessThan(trigonal + 1e-6);
+      expect(m.bisectorMiss).toBeLessThan(bisector + 1e-6);
+    }, time[name] > 250 ? measured(time[name]) : undefined);
+  }
 });

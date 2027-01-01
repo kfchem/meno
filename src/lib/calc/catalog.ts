@@ -11,12 +11,14 @@
  * molecule was read by - keeps the id; its name is looked up only to show
  * it.
  */
-import { lockOf, WORKER, type DownloadDecl, type InstalledDecl, type LookDecl, type Manifest, type MotionDecl, type PresetsDecl, type StepDecl, type System, type UsesDecl, type WriteDecl } from "../plugins/manifest";
+import { lockOf, WORKER } from "../plugins/declared";
+import type { DownloadDecl, InstalledDecl, LookDecl, Manifest, MotionDecl, PackageBytes, PresetsDecl, StepDecl, System, UsesDecl, WriteDecl } from "../plugins/manifest";
 import type { Option } from "../options";
 import { listedName, MANIFESTS, onPluginsChanged, PLUGINS_ROOT } from "../plugins/known";
 import { dependencyOrder, dependentsOf, dependsRefused, filesRefused, filesTaken, missingWhy, stoppedWhy, type DependDecl, type InterfaceDecl } from "../plugins/depends";
 import type { RoleId } from "../plugins/roles";
-import { MENO_READS } from "./menoReads";
+import type { AcceptsDecl } from "../plugins/accepts";
+import { MENO_READ_KINDS } from "./menoKinds";
 import { cataloguedKinds, kindById, MENO_KINDS, registered, type Kind } from "../io/kinds";
 
 type Described = {
@@ -62,6 +64,8 @@ export type PythonPlugin = ReaderBase &
     roleTries: readonly RoleId[];
     /** Of those, the roles whose search gives another set of tries for each draw Meno asks for, so that it can ask in rounds (`draw`: lib/plugins/manifest `RoleDecl.draws`). */
     roleDraws: readonly RoleId[];
+    /** Of those that take a number of tries, the roles whose search takes a share of them free of its own rules for torsions, where any does: Meno always asks it so (lib/plugins/searchFree; lib/plugins/manifest `RoleDecl.free`). */
+    roleFree?: readonly RoleId[];
     /** The looks it can make for a role, by role, where it declares any (Render: docs/RENDER.md). */
     roleLooks: Partial<Record<RoleId, readonly LookDecl[]>>;
     /** The motions it makes of a film for a role, by role, where it declares any (Render: docs/RENDER.md). */
@@ -72,6 +76,10 @@ export type PythonPlugin = ReaderBase &
     roleUnsure: Partial<Record<RoleId, number>>;
     /** The hosts it talks to for a role, by role, where the role has them (Talking with a model): its only way out, read again by the backend from its manifest in place. */
     roleHosts?: Partial<Record<RoleId, readonly string[]>>;
+    /** What text it takes for a role, by role, where it declares it (A structure found by its name: lib/plugins/accepts); none declared, every name. */
+    roleAccepts?: Partial<Record<RoleId, AcceptsDecl>>;
+    /** The roles whose model is given a picture as a picture (`pictures`: lib/plugins/manifest `RoleDecl.pictures`) - Talking with a model's alone. */
+    rolePictures?: readonly RoleId[];
     /** The kinds of a workflow's step it fills (docs/WORKFLOWS.md). */
     steps: readonly StepDecl[];
     /** The programs installed separately that its steps run: found or located, never fetched (lib/plugins/installed). */
@@ -80,12 +88,16 @@ export type PythonPlugin = ReaderBase &
     downloads: readonly DownloadDecl[];
     /** About how much room its environment takes once set up, in bytes, as measured (its manifest's `setUpBytes`). */
     setUpBytes?: number;
+    /** About how much the packages of its environment are to download, by system (its manifest's `packageBytes`). */
+    packageBytes?: readonly PackageBytes[];
     /** Its Python environment's profile, and its lock and worker, in its folder among Meno's resources. */
     profile: `plugin-${string}`;
     lock: string;
     worker: string;
     /** What makes its environment: uv from PyPI (unsaid), or pixi - its lock a pixi.lock - where it needs conda-forge. */
     env?: "pixi";
+    /** The requests of its worker that can take long, by name, where its manifest says (lib/plugins/long). */
+    long?: readonly string[];
   };
 /** A plugin that runs nothing: what it brings is data, used by Meno. Nothing to download, nothing to start; added or taken away at once. */
 export type DataPlugin = Described & Brings & { builtin?: undefined; data: true };
@@ -124,19 +136,24 @@ export const pluginOf = (m: Manifest): Plugin => {
     installed: m.installed,
     downloads: m.downloads,
     ...(m.setUpBytes ? { setUpBytes: m.setUpBytes } : {}),
+    ...(m.packageBytes ? { packageBytes: m.packageBytes } : {}),
     roleOptions: Object.fromEntries(m.roles.filter((r) => r.options.length).map((r) => [r.role, r.options])),
     roleTries: m.roles.filter((r) => r.tries).map((r) => r.role),
     roleDraws: m.roles.filter((r) => r.tries && r.draws).map((r) => r.role),
+    ...(m.roles.some((r) => r.tries && r.free) ? { roleFree: m.roles.filter((r) => r.tries && r.free).map((r) => r.role) } : {}),
     roleLooks: Object.fromEntries(m.roles.filter((r) => r.looks?.length).map((r) => [r.role, r.looks!])),
     roleMotions: Object.fromEntries(m.roles.filter((r) => r.motions?.length).map((r) => [r.role, r.motions!])),
     rolePrograms: Object.fromEntries(m.roles.filter((r) => r.programs.length).map((r) => [r.role, r.programs])),
     roleUnsure: Object.fromEntries(m.roles.filter((r) => r.unsure).map((r) => [r.role, r.unsure!.below])),
     ...(m.roles.some((r) => r.hosts) ? { roleHosts: Object.fromEntries(m.roles.filter((r) => r.hosts).map((r) => [r.role, r.hosts!])) } : {}),
+    ...(m.roles.some((r) => r.accepts) ? { roleAccepts: Object.fromEntries(m.roles.filter((r) => r.accepts).map((r) => [r.role, r.accepts!])) } : {}),
+    ...(m.roles.some((r) => r.pictures) ? { rolePictures: m.roles.filter((r) => r.pictures).map((r) => r.role) } : {}),
     profile: `plugin-${m.id}`,
     // (in the folder of its version in use, in Meno's local data folder: lib/plugins/known)
     lock: `${PLUGINS_ROOT}/${m.id}/${m.version}/${lockOf(m.environment)}`,
     worker: `${PLUGINS_ROOT}/${m.id}/${m.version}/${WORKER}`,
     ...(m.environment === "pixi" ? { env: "pixi" as const } : {}),
+    ...(m.long ? { long: m.long } : {}),
   };
 };
 
@@ -283,7 +300,7 @@ export const MENO: MenoReader = {
   description: "",
   licence: "",
   homepage: "",
-  reads: [MENO_KINDS.workspace.id, ...Object.keys(MENO_READS)],
+  reads: [MENO_KINDS.workspace.id, ...MENO_READ_KINDS],
   builtin: true,
 };
 

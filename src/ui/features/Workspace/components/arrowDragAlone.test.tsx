@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { act } from "react";
 import { _roots, createRoot, extend } from "@react-three/fiber";
@@ -8,6 +8,8 @@ import { DrawnLayoutContext, DrawnZoomContext, drawnZoomOf, type DrawnLayout } f
 import { editorLayoutOptions } from "../layoutOptions";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import Arrows2D from "./Arrows2D";
+import { IS_MAC } from "../../../../lib/doc/shortcuts";
+import { PUT_BACK_MS } from "../utils/dragSelection";
 
 // A reaction arrow dragged by itself through the real component (Arrows2D's own press, the pointer's moves on the window): it goes alone,
 // its words staying where they stand - over it again where it is put within their reach, else words of their own; with both selected,
@@ -40,6 +42,10 @@ type Listener = (e: { clientX: number; clientY: number; pointerId: number; butto
 const listeners = new Map<string, Set<Listener>>();
 const fire = (type: string, x: number, y: number) => {
   for (const f of [...(listeners.get(type) ?? [])]) f({ clientX: x, clientY: y, pointerId: 1, button: 0 });
+};
+const fireKey = (type: string, keys: { key: string; shiftKey?: boolean; ctrlKey?: boolean; altKey?: boolean; metaKey?: boolean }) => {
+  const e = { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, ...keys, preventDefault: () => undefined, stopPropagation: () => undefined };
+  for (const f of [...(listeners.get(type) ?? [])]) (f as unknown as (k: typeof e) => void)(e);
 };
 const mounted: (() => Promise<void>)[] = [];
 const was = (globalThis as { window?: unknown }).window;
@@ -95,7 +101,12 @@ async function page() {
     await act(async () => fire("pointermove", 400 + dx / 2, 300 + dy / 2));
     await act(async () => fire("pointerup", 400 + dx, 300 + dy));
   };
-  return { doc, st, arrow, word, drag, found: down != null };
+  /** Pressed in the screen's middle and moved by `dx`, `dy` pixels, held. */
+  const hold = async (dx: number, dy: number) => {
+    await act(async () => down!({ stopPropagation: () => undefined, nativeEvent: { clientX: 400, clientY: 300, button: 0, pointerId: 1 } }));
+    await act(async () => fire("pointermove", 400 + dx, 300 + dy));
+  };
+  return { doc, st, arrow, word, drag, hold, found: down != null };
 }
 
 describe("a reaction arrow dragged by itself", () => {
@@ -133,5 +144,86 @@ describe("a reaction arrow dragged by itself", () => {
     expect(st().arrows[0].x).toBeCloseTo(2, 5);
     expect(st().captions[0].x).toBeCloseTo(x0 + 2, 5);
     expect(st().captions[0].arrow).toBe(arrow);
+  });
+});
+
+describe("the keys during a drag of an arrow by itself (docs/EDITOR-2D.md, *Selecting*)", () => {
+  // (the frames and the clock the glides are timed by, moved on by hand)
+  let t = 0;
+  let frames: ((t: number) => void)[] = [];
+  const later = async (ms: number) => {
+    t += ms;
+    await act(async () => {
+      const now = frames.splice(0);
+      for (const f of now) f(t);
+    });
+  };
+  async function held() {
+    const p = await page();
+    t = 1000;
+    frames = [];
+    vi.spyOn(performance, "now").mockImplementation(() => t);
+    const w = (globalThis as unknown as { window: Record<string, unknown> }).window;
+    w.requestAnimationFrame = (f: (t: number) => void) => frames.push(f);
+    return p;
+  }
+  afterEach(() => vi.restoreAllMocks());
+  const copyKey = IS_MAC ? { key: "Alt", altKey: true } : { key: "Control", ctrlKey: true };
+  const copyLetGo = IS_MAC ? { key: "Alt" } : { key: "Control" };
+
+  it("the copy key pressed: a copy of it under the pointer, it gliding back where it began, its words where they stand; one undo step", async () => {
+    const { doc, st, arrow, hold } = await held();
+    const wordAt = { x: st().captions[0].x, y: st().captions[0].y };
+    const depth = doc.history().undoDepth;
+    await hold(80, 0);
+    expect(st().arrows[0].x).toBeCloseTo(2, 5);
+    await act(async () => fireKey("keydown", copyKey));
+    expect(st().arrows.length).toBe(2);
+    const copy = st().arrows.find((a) => a.id !== arrow)!;
+    expect(copy.x).toBeCloseTo(2, 5);
+    expect([...st().selArrows]).toEqual([copy.id]);
+    // (no jump: where it was, then on its way, then where it began)
+    const own = () => st().arrows.find((a) => a.id === arrow)!.x;
+    expect(own()).toBeCloseTo(2, 5);
+    await later(PUT_BACK_MS / 2);
+    expect(own()).toBeGreaterThan(0);
+    expect(own()).toBeLessThan(2);
+    await later(PUT_BACK_MS);
+    expect(own()).toBeCloseTo(0, 5);
+    expect({ x: st().captions[0].x, y: st().captions[0].y }).toEqual(wordAt);
+    await act(async () => fire("pointerup", 480, 300));
+    expect(st().arrows.length).toBe(2);
+    expect(doc.history().undoDepth).toBe(depth + 1);
+    await act(async () => doc.undo());
+    expect(st().arrows.length).toBe(1);
+    expect(st().arrows[0].x).toBeCloseTo(0, 5);
+  });
+
+  it("the copy key let go again: no copy, it under the pointer - a move, one undo step", async () => {
+    const { doc, st, arrow, hold } = await held();
+    const depth = doc.history().undoDepth;
+    await hold(80, 0);
+    await act(async () => fireKey("keydown", copyKey));
+    await later(PUT_BACK_MS * 2);
+    await act(async () => fireKey("keyup", copyLetGo));
+    await later(PUT_BACK_MS * 2);
+    expect(st().arrows.length).toBe(1);
+    expect(st().arrows[0].id).toBe(arrow);
+    expect(st().arrows[0].x).toBeCloseTo(2, 5);
+    await act(async () => fire("pointerup", 480, 300));
+    expect(doc.history().undoDepth).toBe(depth + 1);
+  });
+
+  it("Shift pressed and let go, the pointer still: kept across at once, and back at once", async () => {
+    const { st, hold } = await held();
+    await hold(80, -40);
+    expect(st().arrows[0].x).toBeCloseTo(2, 5);
+    expect(st().arrows[0].y).toBeCloseTo(1, 5);
+    await act(async () => fireKey("keydown", { key: "Shift", shiftKey: true }));
+    expect(st().arrows[0].x).toBeCloseTo(2, 5);
+    expect(st().arrows[0].y).toBeCloseTo(0, 5);
+    await act(async () => fireKey("keyup", { key: "Shift" }));
+    expect(st().arrows[0].y).toBeCloseTo(1, 5);
+    await act(async () => fire("pointerup", 480, 260));
   });
 });

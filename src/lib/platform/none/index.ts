@@ -1,0 +1,39 @@
+/**
+ * Meno with no shell: a script, a test, a worker. Nothing is kept, nothing
+ * is there but a clipboard of its own, while it runs.
+ */
+import { clipboard } from "./clipboard";
+import { NOT_YET, type Platform } from "../types";
+
+export const none: Platform = {
+  // (Settings: the defaults, and nothing written)
+  storage: null,
+  // (ui/fonts/typefaces)
+  typefaces: null,
+  // (a clipboard of its own)
+  clipboard: clipboard(),
+  // (nothing dragged in from other programs)
+  drops: null,
+  // (lib/ole)
+  office: null,
+  // (lib/pdf)
+  pdf: null,
+  // (ui/presenting, pageGl/windowSeen)
+  window: { fullScreen: async () => ({ made: false, top: 0, presenter: false }) },
+  // (ui/features/Workspace/fileActions, lib/io)
+  files: null,
+  // (TextColumn, TextEditor/markdownLinks)
+  open: null,
+  // (lib/log)
+  log: NOT_YET,
+  // (lib/plugins, lib/pyEnv)
+  plugins: null,
+  // (lib/jobs, lib/runners)
+  jobs: null,
+  // (conversation/outside)
+  entrance: null,
+  // (lib/net)
+  network: null,
+  // (lib/update)
+  update: NOT_YET,
+};

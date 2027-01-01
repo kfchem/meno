@@ -8,6 +8,7 @@ import {
   useSystemTypefaces,
   useTypefaces,
 } from "../../fonts/typefaces";
+import { heardAt } from "../../page";
 
 /** How tall the open list is at most, its search field with it, in pixels. */
 const LIST_ROOM = 340;
@@ -56,7 +57,7 @@ export default function TypefacePicker({
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false);
+      if (!box.current?.contains(heardAt(e) as Node)) setOpen(false);
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);

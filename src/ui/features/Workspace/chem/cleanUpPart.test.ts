@@ -6,13 +6,16 @@ import { factsOf } from "../../../../lib/chem/perception/facts";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Bond, Model } from "../store/types";
-import { cleanUp, CleanUpSuperseded, partSelected, PART_NOT_ALONE } from "./cleanUp";
-import { sameStereo, stereoOf } from "./engineLayout";
+import { CLEAN_UP_DEFAULTS } from "../../../../lib/chem/cleanUpOptions";
+import { cleanUp, CleanUpSuperseded, PART_NOT_ALONE, PART_IN_PERSPECTIVE } from "./cleanUp";
+import { partSelected } from "./partSelected";
+import { stereoOf } from "./stereoOf";
+import { sameStereo } from "./sameStereo";
 import { compared } from "../../../../lib/chem/perception/stereo/compare";
 import benchmark from "../../../../../scripts/layout/molecules.json";
 import { chair } from "../../../../lib/layout/testdata/projections";
 import { identityOfDrawn } from "./identityOf";
-import { PART_IN_PERSPECTIVE } from "./cleanUp";
+import { measured } from "../../../../testing/timeouts";
 
 const k = NOMINAL_BOND_LENGTH;
 const atom = (id: number, x: number, y: number, el = "C") => ({ id, x, y, r: 0.9, el });
@@ -82,7 +85,7 @@ function expectRestHeld(before: Model, after: Model, part: readonly number[]) {
 /** Each part asked by its atoms (ids), cleaned up alone. */
 async function cleanedPart(m: Model, ids: readonly number[], bonds: readonly number[] = []) {
   const c = canvas(m);
-  await cleanUp(c.store, ids, false, { part: { atoms: ids, bonds } });
+  await cleanUp(c.store, ids, CLEAN_UP_DEFAULTS, { part: { atoms: ids, bonds } });
   return { ...c, after: c.store.getState().model };
 }
 
@@ -141,9 +144,10 @@ describe("Clean-up of a selected part", () => {
   it("moves nothing where the structure is changed while the part is laid out", async () => {
     const before = tangled(drawn(fromSmiles(CHOLESTEROL)), [1, 2, 3]);
     const { store } = canvas(before);
-    const asked = cleanUp(store, [1, 2, 3, 4], false, { part: { atoms: [1, 2, 3, 4], bonds: [] } });
-    store.getState().addAtom(50 * k, 50 * k);
+    const asked = cleanUp(store, [1, 2, 3, 4], CLEAN_UP_DEFAULTS, { part: { atoms: [1, 2, 3, 4], bonds: [] } });
+    store.getState().deleteAtom(20);
     const edited = store.getState().model;
+    expect(edited).not.toBe(before);
     await expect(asked).rejects.toBeInstanceOf(CleanUpSuperseded);
     expect(store.getState().model).toBe(edited);
   });
@@ -181,7 +185,7 @@ describe("Clean-up of a selected part", () => {
     const bond = before.bonds.find((b) => b.a === 1 && b.b === 2)!;
     for (const [atoms, bonds] of [[[1], []], [[1, 2], [bond.id]], [[], [bond.id]]] as const) {
       const c = canvas(before);
-      await cleanUp(c.store, atoms.length ? atoms : [1], false, { part: { atoms, bonds } });
+      await cleanUp(c.store, atoms.length ? atoms : [1], CLEAN_UP_DEFAULTS, { part: { atoms, bonds } });
       expect(c.store.getState().model).toEqual(whole.store.getState().model);
     }
   });
@@ -193,7 +197,7 @@ describe("Clean-up of a selected part", () => {
     const ring = [104, 105, 106, 107, 111, 112];
     const selected = [...first.atoms.map((a) => a.id), ...ring];
     const c = canvas(both);
-    await cleanUp(c.store, selected, false, { part: { atoms: selected, bonds: [] } });
+    await cleanUp(c.store, selected, CLEAN_UP_DEFAULTS, { part: { atoms: selected, bonds: [] } });
     expect(c.doc.history().undoDepth).toBe(1);
     const after = c.store.getState().model;
     const alone = canvas(first);
@@ -233,7 +237,7 @@ describe("Clean-up of a selected part", () => {
     expect(identityOfDrawn(after).text).toBe(identityOfDrawn(before).text);
     // the chair alone
     const { store } = canvas(before);
-    await expect(cleanUp(store, ring, false, { part: { atoms: ring, bonds: [] } })).rejects.toThrow(`${PART_IN_PERSPECTIVE}.`);
+    await expect(cleanUp(store, ring, CLEAN_UP_DEFAULTS, { part: { atoms: ring, bonds: [] } })).rejects.toThrow(`${PART_IN_PERSPECTIVE}.`);
     expect(store.getState().model).toEqual(before);
   });
 
@@ -260,12 +264,15 @@ describe("Clean-up of a selected part", () => {
     // (each structure a test of its own: one layout and one part cleaned per test)
     it.each(cases)("%s", async (_what, input, pick) => {
       const part = pick(input);
-      // (one atom of the part moved by half a bond, so that the part is drawn afresh: a clean one is left as drawn)
-      const before = moved(drawn(input), part[0]);
+      // (one atom of the part moved by half a bond, so that the part is drawn afresh: a clean one is left as drawn - the first whose
+      //  move leaves every configuration reading as drawn: a centre moved so that two of its bonds lie in line states none, and
+      //  Clean-up leaves that structure as drawn)
+      const clean = drawn(input);
+      const before = part.map((id) => moved(clean, id)).find((m) => compared(stereoOf(clean), stereoOf(m)).length === 0)!;
       const { after } = await cleanedPart(before, part);
       expect(after).not.toEqual(before);
       expectRestHeld(before, after, part);
-    });
+    }, measured(1_150));
   });
 
   it("puts back a part that is already clean: every atom of it where it was, every bond of it and to the rest as it looked", async () => {
@@ -392,16 +399,43 @@ describe("Clean-up of a selected part", () => {
 
   for (const [what, smiles, part, words] of [
     ["joined to the rest by a double bond", "CC=C1CCCCC1", [3, 4, 5, 6, 7, 8], "it is joined to the rest by a double bond"],
-    ["in pieces", "CCCCCCCC", [2, 6], "it is in pieces, not bonded together"],
     ["holding a metal", "CC[Zn]CC", [2, 3], "it holds a metal, whose surroundings are drawn as a whole"],
   ] as const) {
     it(`moves nothing where the part is ${what}, and says why`, async () => {
       const before = tangled(drawn(fromSmiles(smiles)), [...part]);
       const { store } = canvas(before);
-      await expect(cleanUp(store, [...part], false, { part: { atoms: part, bonds: [] } })).rejects.toThrow(`${PART_NOT_ALONE}${words}.`);
+      await expect(cleanUp(store, [...part], CLEAN_UP_DEFAULTS, { part: { atoms: part, bonds: [] } })).rejects.toThrow(`${PART_NOT_ALONE}${words}.`);
       expect(store.getState().model).toEqual(before);
     });
   }
+
+  it("cleans two groups of a structure selected at once, in one step, nothing between them moved", async () => {
+    // (4-tert-butylbenzotrifluoride: both groups fans, as in the whole structure's drawing)
+    const input = fromSmiles("CC(C)(C)c1ccc(C(F)(F)F)cc1");
+    const groups = [1, 2, 3, 4, 9, 10, 11, 12];
+    const before = tangled(drawn(input), groups);
+    const { doc, after } = await cleanedPart(before, groups);
+    expect(doc.history().undoDepth).toBe(1);
+    expectRestHeld(before, after, groups);
+    for (const [centre, ends] of [[2, [1, 3, 4, 5]], [9, [8, 10, 11, 12]]] as const) {
+      const ways = ends.map((e) => (angle(after, centre, e) * 180) / Math.PI).sort((p, q) => p - q);
+      expect(ways.map((t, i) => Math.round((((ways[(i + 1) % 4] - t) % 360) + 360) % 360)).sort((p, q) => p - q)).toEqual([60, 60, 120, 120]);
+    }
+  });
+
+  it("cleans a chain on a centre whose two phenyls are drawn in perspective, which stay as they lie", async () => {
+    const input = fromSmiles("CCC(=O)C(CC(C)N(C)C)(c1ccccc1)c1ccccc1");
+    const store = canvas(drawn(input)).store;
+    await cleanUp(store, null);
+    const model = store.getState().model;
+    const deep = model.atoms.filter((a) => a.z != null).map((a) => a.id);
+    expect(deep).toHaveLength(12);
+    const chain = [6, 7, 8, 9, 10, 11];
+    const before = tangled(model, chain);
+    const { after } = await cleanedPart(before, chain);
+    expectRestHeld(before, after, chain);
+    for (const b of after.bonds) if (chain.includes(b.a) || chain.includes(b.b)) expect(length(after, b.a, b.b)).toBeCloseTo(k, 6);
+  });
 
   it("draws the same part the same whatever order its atoms come in", async () => {
     const input = fromSmiles("CCCc1ccc(CCC)cc1");

@@ -9,9 +9,10 @@
  * changed.
  */
 import type { EditorState } from "../store/types";
+import { takeOffered } from "../chem/ordersOffered";
 
 /** The store the handlers act on: read when each is called, never kept. */
-type Store = { getState: () => Pick<EditorState, "setFrame3d" | "followLowest3d" | "sel3d" | "setMagnified3d" | "risen3d" | "setHoveredAtom3d" | "editMeasure3d" | "setMeasure3d"> };
+type Store = { getState: () => Pick<EditorState, "setFrame3d" | "followLowest3d" | "sel3d" | "setMagnified3d" | "risen3d" | "setHoveredAtom3d" | "editMeasure3d" | "setMeasure3d" | "askPdfMenu" | "molecules3d" | "changeMolecule3d"> };
 
 export type MoleculeHandlers = {
   onFrame: (frame: number) => void;
@@ -22,15 +23,14 @@ export type MoleculeHandlers = {
   onHoverAtom: (atom: number | null) => void;
   onSetMeasure: (measure: number, value: number) => void;
   onEditDone: () => void;
-  onRemake: () => void;
+  /** Its menu, asked of the canvas (Workspace) where its mark is right-clicked: the menu a right-click on it gives, it selected. */
+  onMenu: (e: MouseEvent) => void;
+  /** Its bond orders read with a charge its file does not give, taken: its mark, which says them, pressed. */
+  onOrders: () => void;
 };
 
-/**
- * The handlers of molecule `id`, made the first time they are asked for
- * and kept in `kept`. `remake` is read when one is asked for again, so a
- * remake given since is the one called (`Remake3D`).
- */
-export function moleculeHandlers(kept: Map<number, MoleculeHandlers>, id: number, store: Store, remake: { current: ((id: number) => void) | null | undefined }): MoleculeHandlers {
+/** The handlers of molecule `id`, made the first time they are asked for and kept in `kept`. */
+export function moleculeHandlers(kept: Map<number, MoleculeHandlers>, id: number, store: Store): MoleculeHandlers {
   const known = kept.get(id);
   if (known) return known;
   const made: MoleculeHandlers = {
@@ -49,7 +49,8 @@ export function moleculeHandlers(kept: Map<number, MoleculeHandlers>, id: number
       st.setMeasure3d(id, measure, value);
     },
     onEditDone: () => store.getState().editMeasure3d(null),
-    onRemake: () => remake.current?.(id),
+    onMenu: (e) => store.getState().askPdfMenu({ id, clientX: e.clientX, clientY: e.clientY, kind: "molecule3d" }),
+    onOrders: () => takeOffered(store, id),
   };
   kept.set(id, made);
   return made;

@@ -4,6 +4,7 @@
  * another), so that what each map should be is known by construction.
  */
 import type { Molecule, ParsedAtom, ParsedBond } from "./molecule";
+import { built, type Line } from "./atomOrder.fixtures";
 
 type V = [number, number, number];
 
@@ -530,4 +531,21 @@ export function withWaters(m: Molecule, n: number, seed: number): Molecule {
     bonds.push({ a1: at, a2: at + 1, order: 1 }, { a1: at, a2: at + 2, order: 1 });
   }
   return { atoms, bonds };
+}
+
+/**
+ * Methyl acetate and water -> acetic acid and methanol, each side its two
+ * molecules 6 apart. Three reactions make it, each by as many bonds: water's
+ * O on the acyl carbon, the ester's O leaving with the methyl; water's O on
+ * the methyl, the acid keeping both the ester's oxygens, its H on the one
+ * that held the methyl; or that H on the other, C=O and C-O changing places.
+ */
+export function esterHydrolysis(): { reactants: Molecule[]; products: Molecule[] } {
+  const methyl = (on: number, a: number, b: number, from: number): Line[] => [0, 120, 240].map((t): Line => ["H", on, 1, a, 109.5, b, from + t]);
+  const beside = (m: Molecule): Molecule => ({ ...m, atoms: m.atoms.map((a) => ({ ...a, x: a.x + 6 })) });
+  const acyl: Line[] = [["C"], ["C", 0], ["O", 1, 2, 0, 120], ["O", 1, 1, 0, 120, 2, 180]];
+  return {
+    reactants: [built([...acyl, ["C", 3, 1, 1, 109.5, 0, 180], ...methyl(0, 1, 2, 0), ...methyl(4, 3, 1, 60)]), beside(built([["O"], ["H", 0], ["H", 0, 1, 1, 104.5]]))],
+    products: [built([...acyl, ["H", 3, 1, 1, 109.5, 0, 180], ...methyl(0, 1, 2, 0)]), beside(built([["C"], ["O", 0], ["H", 1, 1, 0, 109.5], ...methyl(0, 1, 2, 60)]))],
+  };
 }

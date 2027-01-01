@@ -92,7 +92,14 @@ export function sixRingsAt(model: { atoms: Atom[]; bonds: Bond[] }, id: number):
   return facts.everyRing(system).filter((r) => r.length === 6 && r.includes(i!)).map((r) => r.map((k) => model.atoms[k].id));
 }
 
-function graphOf(model: { atoms: Atom[]; bonds: Bond[] }) {
+/** The structure of a drawing atom `id` is in: every atom its bonds lead to, and the bonds between them, in the drawing's order. */
+export function structureWith(model: { atoms: readonly Atom[]; bonds: readonly Bond[] }, id: number): { atoms: Atom[]; bonds: Bond[] } {
+  const { facts, index } = graphOf(model);
+  const inIt = new Set(facts.pieces.find((p) => p.includes(index.get(id)!))?.map((i) => model.atoms[i].id));
+  return { atoms: model.atoms.filter((a) => inIt.has(a.id)), bonds: model.bonds.filter((b) => inIt.has(b.a) && inIt.has(b.b)) };
+}
+
+function graphOf(model: { atoms: readonly Atom[]; bonds: readonly Bond[] }) {
   let made = graphs.get(model.atoms);
   if (!made || made.bonds !== model.bonds) {
     const index = new Map(model.atoms.map((a, i) => [a.id, i]));

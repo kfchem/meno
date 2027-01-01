@@ -2,9 +2,11 @@ import { CheckIcon, ChevronUpDownIcon } from "@heroicons/react/24/outline";
 import clsx from "clsx";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { heardAt, usePage } from "../page";
 import { DURATION } from "../theme/motion";
 import { listKey, opensList } from "./keys";
 import { listStyle, placeList, pressedAway, type ListPlace } from "./place";
+import { useHost } from "../../lib/page/host";
 
 /** A choice of a Select: its value, and what it is called. */
 export type SelectOption<T extends string = string> = { value: T; label: string };
@@ -30,6 +32,7 @@ export default function Select<T extends string>({
   disabled = false,
   size = "xs",
   variant = "field",
+  onLit,
 }: {
   /** The choice made - none, where none is yet (`placeholder` shown). */
   value: T | null;
@@ -46,16 +49,30 @@ export default function Select<T extends string>({
   size?: "xs" | "sm";
   /** A form's field, framed (`field`); or, in a header among tabs and icon buttons, as quiet as they are - no frame, their height and hover (`quiet`). Its list the same either way. */
   variant?: "field" | "quiet";
+  /** Told which of its open list's rows the pointer or the keys are on, and null as the list shuts: for what a row names to be shown meanwhile. */
+  onLit?: (value: T | null) => void;
 }) {
+  const host = useHost();
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const id = useId();
+  const page = usePage();
   const [open, setOpen] = useState(false);
   // (kept a moment after it closes, as it fades out)
   const [shown, setShown] = useState(false);
   const [lit, setLit] = useState(0);
   const [place, setPlace] = useState<ListPlace | null>(null);
   const chosen = options.findIndex((o) => o.value === value);
+  const told = useRef(onLit);
+  useEffect(() => {
+    told.current = onLit;
+  });
+  const litValue = open ? (options[lit]?.value ?? null) : null;
+  useEffect(() => {
+    if (litValue == null) return;
+    told.current?.(litValue);
+    return () => told.current?.(null);
+  }, [litValue]);
   const current = chosen >= 0 ? options[chosen] : null;
 
   const openList = () => {
@@ -113,24 +130,26 @@ export default function Select<T extends string>({
   useEffect(() => {
     if (!open) return;
     const onPress = (e: PointerEvent) => {
-      if (pressedAway(e.target, [list.current, button.current])) close(false);
+      if (pressedAway(heardAt(e), [list.current, button.current])) close(false);
     };
     // (the list stays where it was put: anything scrolled under it but the list itself leaves it where its button no longer is)
     const onScroll = (e: Event) => {
-      if (pressedAway(e.target, [list.current])) close(false);
+      if (pressedAway(heardAt(e), [list.current])) close(false);
     };
     const onAway = () => close(false);
     window.addEventListener("pointerdown", onPress, true);
-    window.addEventListener("scroll", onScroll, true);
+    // (a scroll in a root of the page's own is heard there alone; in the app it is the window's, once)
+    const scrolls = new Set<EventTarget>([window, page.within]);
+    for (const on of scrolls) on.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", onAway);
-    window.addEventListener("blur", onAway);
+    host.addEventListener("blur", onAway);
     return () => {
       window.removeEventListener("pointerdown", onPress, true);
-      window.removeEventListener("scroll", onScroll, true);
+      for (const on of scrolls) on.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", onAway);
-      window.removeEventListener("blur", onAway);
+      host.removeEventListener("blur", onAway);
     };
-  }, [open]);
+  }, [open, page, host]);
 
   return (
     <>
@@ -207,7 +226,7 @@ export default function Select<T extends string>({
               </div>
             ))}
           </div>,
-          document.body,
+          page.layer,
         )}
     </>
   );

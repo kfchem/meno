@@ -8,7 +8,7 @@
  * or saved in one - is never asked about for that alone.
  */
 import { STYLE_PRESETS, type StyleChoice } from "../../../lib/chem/style";
-import type { Style3DChoice } from "../../../lib/chem/style3d";
+import { LOOK_3D_FIELDS, type Style3DChoice } from "../../../lib/chem/style3d";
 import { workspace3dOf, type Workspace3D } from "../../../lib/chem/workspaceStyle3d";
 
 /** A value as a key: its fields in order, however they were made or read. */
@@ -40,8 +40,15 @@ export function drawingName(c: StyleChoice): string {
   return Object.keys(c.changes ?? {}).length ? `${name}, changed` : name;
 }
 
-/** Two looks' names, primary then secondary. */
-export const rolesName = (r: Roles3D) => `${r.primary.name} and ${r.secondary.name}`;
+/** Two looks' names, a workspace's and Settings', and where they are one name what differs: a setting or two chosen from a list as Settings has it, each with what it is; anything else, Settings' said to be changed. */
+function lookNames(now: Roles3D["primary"], settings: Roles3D["primary"]): [now: string, settings: string] {
+  if (now.name !== settings.name || keyOf(now) === keyOf(settings)) return [now.name, settings.name];
+  const [a, b] = [now.look, settings.look];
+  const chosen = LOOK_3D_FIELDS.flatMap((f) => (f.kind === "choice" && a[f.key] !== b[f.key] ? [f] : []));
+  if (!chosen.length || chosen.length > 2 || keyOf({ ...b, ...Object.fromEntries(chosen.map((f) => [f.key, a[f.key]])) }) !== keyOf(a)) return [now.name, `${settings.name}, changed`];
+  const said = (look: typeof a) => `${now.name} (${chosen.map((f) => `${f.label}: ${f.options.find((o) => o.value === look[f.key])?.label}`).join(", ")})`;
+  return [said(a), said(b)];
+}
 
 /** What a workspace is asked: for each kind of style that differs from Settings', its name now and Settings'. */
 export type StyleAsk = { drawing?: { now: string; settings: string }; d3?: { now: string; settings: string } };
@@ -64,9 +71,13 @@ export function styleAsk(ws: { style: StyleChoice; style3d: Workspace3D }, setti
   const differ = settingsDiffer(ws, settings);
   if (!differ) return null;
   const { drawing, d3 } = differ;
+  const roles = (now: Roles3D, to: Roles3D) => {
+    const [first, second] = [lookNames(now.primary, to.primary), lookNames(now.secondary, to.secondary)];
+    return { now: `${first[0]} and ${second[0]}`, settings: `${first[1]} and ${second[1]}` };
+  };
   return {
     ...(drawing ? { drawing: { now: drawingName(ws.style), settings: drawingName(settings.drawing) } } : {}),
-    ...(d3 ? { d3: { now: rolesName(ws.style3d), settings: rolesName(settings.roles) } } : {}),
+    ...(d3 ? { d3: roles(ws.style3d, settings.roles) } : {}),
   };
 }
 

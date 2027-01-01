@@ -16,10 +16,15 @@
  * false exactly, numbers in the first property's unit, the other's
  * converted within its dimension. An entry without either property does
  * not meet it, and says which it has not.
+ *
+ * What is typed is read by what the entries carry (`settled`): a name
+ * whatever its capitals, a number without a unit in the property's own -
+ * and a name none of them has is refused before anything is filtered.
  */
 import type { Entry, Property } from "../entry";
 import { unitNamed, type Unit } from "../units";
 import { entries as count, numberIn, setAside, unitLabel, unreadable, type NodeOutcome } from "./base";
+import { nameOf, namesIn, type Named } from "./names";
 
 /** A comparison: less than, at most, more than, at least, equal to, other than. Text and true/false compare by = and ≠ alone. */
 export type Comparison = "<" | "≤" | ">" | "≥" | "=" | "≠";
@@ -27,19 +32,22 @@ export type Comparison = "<" | "≤" | ">" | "≥" | "=" | "≠";
 /**
  * A condition: a property, a comparison, and a value - a number with its
  * unit, a text, or true or false - or another property of the same entry
- * (`its`) to compare it with.
+ * (`its`) to compare it with. `as`, `itsAs`: each name as it was typed,
+ * where that is not the property's own ("logP" for logp) - what the
+ * condition is said by.
  */
 export type Condition =
-  | { property: string; compare: Comparison; value: number | string | boolean; unit?: Unit | "none" }
-  | { property: string; compare: Comparison; its: string };
+  | { property: string; compare: Comparison; value: number | string | boolean; unit?: Unit | "none"; as?: string }
+  | { property: string; compare: Comparison; its: string; as?: string; itsAs?: string };
 
 /**
  * What Filter asks, and whether all or any; and, where given, why an
  * entry's properties cannot be read at all (a structure drawn edited since
  * they were given): such an entry goes to *rest* saying so, its conditions
- * not asked.
+ * not asked. `sometimes`: names that may be asked though no entry has one
+ * (`settled`).
  */
-export type FilterOptions = { conditions: Condition[]; match: "all" | "any"; unread?: (e: Entry) => string | null };
+export type FilterOptions = { conditions: readonly Condition[]; match: "all" | "any"; unread?: (e: Entry) => string | null; sometimes?: readonly string[] };
 
 /** Two numbers equal within a part in 10¹² of the larger. */
 const near = (a: number, b: number) => Math.abs(a - b) <= 1e-12 * Math.max(Math.abs(a), Math.abs(b), Number.MIN_VALUE);
@@ -66,11 +74,82 @@ function compares(a: number | string | boolean, c: Comparison, b: number | strin
   return c === "=" ? a === b : c === "≠" ? a !== b : false;
 }
 
-/** A condition written as a chemist reads it: "relative energy ≤ 3 kcal/mol". */
+/** Whether `text`, read as typed conditions are (`conditionsIn`), is the one condition of a text `c` and no other. */
+function readsAsText(text: string, c: { property: string; compare: Comparison; value: string }): boolean {
+  const read = conditionsIn(text);
+  if ("why" in read || read.conditions.length !== 1) return false;
+  const [r] = read.conditions;
+  return !("its" in r) && r.property === c.property && r.compare === c.compare && r.value === c.value;
+}
+
+/**
+ * A condition written as a chemist reads it: "relative energy ≤ 3 kcal/mol".
+ * What it writes, typed, is that condition again (`conditionsIn`): a text
+ * stands in double quotes where it would be read as something else without
+ * them - one holding a semicolon or a line's end, one that begins with
+ * "its ", one that is a number's or true's word, an empty one - and bare
+ * otherwise ("state = finished"). The reader itself says which, so that the
+ * two cannot come apart. A text no typing gives - with an odd number of
+ * double quotes in it, or a semicolon inside double quotes of its own - is
+ * written bare.
+ */
 export function conditionText(c: Condition): string {
-  if ("its" in c) return `${c.property} ${c.compare} its ${c.its}`;
+  const property = c.as ?? c.property;
+  if ("its" in c) return `${property} ${c.compare} its ${c.itsAs ?? c.its}`;
+  if (typeof c.value === "string") {
+    const { compare, value } = c;
+    const bare = `${property} ${compare} ${value}`;
+    if (readsAsText(bare, { property, compare, value })) return bare;
+    const quoted = `${property} ${compare} "${value}"`;
+    return readsAsText(quoted, { property, compare, value }) ? quoted : bare;
+  }
   const unit = typeof c.value === "number" && c.unit && c.unit !== "none" ? ` ${unitLabel(c.unit)}` : "";
-  return `${c.property} ${c.compare} ${c.value}${unit}`;
+  return `${property} ${c.compare} ${c.value}${unit}`;
+}
+
+/**
+ * Conditions as they are asked of entries that carry the properties
+ * `there`: each name the one it is of theirs, and a number typed without a
+ * unit in the one that property's numbers are in. Why not, where a name is
+ * none they have - `sometimes`: names whose being there on none says
+ * something of itself, a second imaginary frequency - or a number has no
+ * unit and the property is in more than one.
+ */
+export function settled(conditions: readonly Condition[], there: Named, sometimes: readonly string[] = []): { conditions: Condition[] } | { why: string } {
+  const out: Condition[] = [];
+  for (const c of conditions) {
+    const of = nameOf(c.property, there, sometimes);
+    if ("why" in of) return of;
+    const as = c.as ?? (of.name === c.property ? undefined : c.property);
+    if ("its" in c) {
+      const its = nameOf(c.its, there, sometimes);
+      if ("why" in its) return its;
+      const itsAs = c.itsAs ?? (its.name === c.its ? undefined : c.its);
+      out.push({ ...c, property: of.name, its: its.name, ...(as != null ? { as } : {}), ...(itsAs != null ? { itsAs } : {}) });
+      continue;
+    }
+    let unit = c.unit;
+    if (typeof c.value === "number" && (unit ?? "none") === "none") {
+      const units = [...(there.get(of.name) ?? [])].filter((u) => u !== "none");
+      if (units.length > 1) return { why: `${conditionText(c)}: ${as ?? of.name} comes in ${units.map(unitLabel).join(" and in ")}. Say which unit ${c.value} is in` };
+      if (units.length) unit = units[0];
+    }
+    out.push({ ...c, property: of.name, ...(unit != null ? { unit } : {}), ...(as != null ? { as } : {}) });
+  }
+  return { conditions: out };
+}
+
+/**
+ * Conditions written as one sentence, joined by "and" where all are to be
+ * met and by "or" where any is - or by semicolons, where the reader would
+ * not take the sentence for them again (a property named "donors and
+ * acceptors" after a text).
+ */
+export function conditionsText(conditions: readonly Condition[], match: "all" | "any"): string {
+  const each = conditions.map(conditionText);
+  const sentence = each.join(match === "any" ? " or " : " and ");
+  const read = conditionsIn(sentence, match);
+  return !("why" in read) && read.conditions.length === each.length && read.conditions.every((c, i) => conditionText(c) === each[i]) ? sentence : each.join("; ");
 }
 
 /** Why a condition cannot be asked at all - a text compared as a number - else nothing. */
@@ -155,8 +234,8 @@ const NO_CONDITIONS = "No conditions yet";
  * none at all - or nothing, where they read. What its card says where it
  * would say *Ready*, and why its run is refused.
  */
-export function filterNeeds(text: string): string | undefined {
-  const read = conditionsIn(text);
+export function filterNeeds(text: string, match?: "all" | "any"): string | undefined {
+  const read = conditionsIn(text, match);
   if ("why" in read) return read.why;
   return read.conditions.length ? undefined : NO_CONDITIONS;
 }
@@ -168,6 +247,8 @@ export function filter(entries: readonly Entry[], options: FilterOptions): NodeO
     const bad = badCondition(c);
     if (bad) return { ok: false, said: bad };
   }
+  const asked = entries.length ? settled(options.conditions, namesIn(entries), options.sometimes) : { conditions: [...options.conditions] };
+  if ("why" in asked) return { ok: false, said: asked.why };
   const kept: Entry[] = [];
   const rest: Entry[] = [];
   // (what each set aside did not meet, without its own value: what the line counts them by - each value stays on its entry)
@@ -182,7 +263,7 @@ export function filter(entries: readonly Entry[], options: FilterOptions): NodeO
       restUnmet.push(no);
       continue;
     }
-    const results = options.conditions.map((c) => meets(e, c));
+    const results = asked.conditions.map((c) => meets(e, c));
     const unmet = results.filter((r): r is Exclude<Met, true> => r !== true);
     const ok = options.match === "all" ? unmet.length === 0 : unmet.length < results.length;
     if (ok) {
@@ -224,9 +305,41 @@ function linesOf(text: string): string[] | null {
   return out;
 }
 
+/** What stands between two conditions on one line: a comma, "and" or "or" - "or" only where any is to be met, "and" only where all are. */
+const JOINING = /\s*,\s*(?:(and|or)\s+)?|\s+(and|or)\s+/gi;
+/** A value that is a number, or true or false, or in quotes: nothing after it is a part of it but a unit. */
+const CLOSED_VALUE = /^\s*(?:[-+\u2212]?\.?\d|(?:true|false)\b|")/;
+
+/**
+ * A line of conditions as each of them, with the words that joined them.
+ * It is cut only between two comparisons, so that a text with a comma or
+ * "and" in it stays one ("name = salt and pepper"): after a number at the
+ * first place it can be, after a text at the last. A comma between two
+ * digits joins nothing ("0,5"), nor does anything inside double quotes.
+ */
+function joinedIn(line: string): { parts: string[]; words: Set<string> } {
+  const seen = line.replace(/"[^"]*"/g, (q) => `"${"\u0001".repeat(Math.max(0, q.length - 2))}"`);
+  const comparisons = [...seen.matchAll(new RegExp(COMPARING, "g"))].map((m) => ({ at: m.index, end: m.index + m[0].length }));
+  const joins = [...seen.matchAll(JOINING)].map((m) => ({ at: m.index, end: m.index + m[0].length, word: (m[1] ?? m[2] ?? "").toLowerCase() }));
+  const parts: string[] = [];
+  const words = new Set<string>();
+  let from = 0;
+  comparisons.slice(1).forEach((next, k) => {
+    const value = comparisons[k].end;
+    const between = joins.filter((j) => j.at > value && j.end < next.at && seen.slice(value, j.at).trim() && !(/\d/.test(seen[j.at - 1]) && /\d/.test(seen[j.end]) && seen.slice(j.at, j.end) === ","));
+    const cut = CLOSED_VALUE.test(seen.slice(value)) ? between[0] : between[between.length - 1];
+    if (!cut) return;
+    parts.push(line.slice(from, cut.at));
+    if (cut.word) words.add(cut.word);
+    from = cut.end;
+  });
+  return { parts: [...parts, line.slice(from)], words };
+}
+
 /**
  * Conditions as a chemist types them, one to a line or each after a
- * semicolon (one inside double quotes is a text's): a property, a
+ * semicolon, a comma, or "and" - "or" where any is to be met (`joinedIn`;
+ * one inside double quotes is a text's): a property, a
  * comparison (< ≤ > ≥ = ≠, or <= >= !=), and a value - a number, with its
  * unit where it has one ("energy ≤ -76.4 Eh", "nll < 30"); true or false;
  * "its" and a property, that property of the same entry ("last end = its
@@ -234,13 +347,17 @@ function linesOf(text: string): string[] | null {
  * in quotes). Why not, of the
  * first that does not read: no comparison, or one Meno does not know (=<),
  * no property, a unit Meno does not know, nothing to compare with, a quote
- * not closed.
+ * not closed; or, where `match` says which are to be met, "or" where all
+ * are, or "and" where any is.
  */
-export function conditionsIn(text: string): { conditions: Condition[] } | { why: string } {
+export function conditionsIn(text: string, match?: "all" | "any"): { conditions: Condition[] } | { why: string } {
   const lines = linesOf(text);
   if (!lines) return { why: "A quote is opened and not closed" };
+  const joined = lines.map(joinedIn);
+  const word = match && (match === "any" ? "and" : "or");
+  if (word && joined.some((j) => j.words.has(word))) return { why: match === "any" ? '"and" joins conditions that are all to be met: choose All are met under Kept where' : '"or" joins conditions of which any is to be met: choose Any is met under Kept where' };
   const conditions: Condition[] = [];
-  for (const raw of lines) {
+  for (const raw of joined.flatMap((j) => j.parts)) {
     const line = raw.trim();
     if (!line) continue;
     // (the first comparison in it, read whole: what is before it the property, after it the value)

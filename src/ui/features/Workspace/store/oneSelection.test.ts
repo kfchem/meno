@@ -150,6 +150,37 @@ describe("one selection on the page", () => {
   });
 });
 
+describe("a page of a PDF spread, selected alone", () => {
+  /** The page's PDF spread, at full size, two A4 pages. */
+  const spread = (p: Page) => p.store.setState({ pdfs: [{ id: 1, x: 0, y: 0, spread: true, pages: [[595, 842], [595, 842]] }] } as never);
+
+  it("lets go of everything else selected - in 3D too - and every other way of selecting lets go of it", () => {
+    for (const [way, select] of [...ways, ...in3d]) {
+      // (the PDF spread again after it: a paste mirrors the page's PDFs from its document, which has none)
+      const p = page();
+      spread(p);
+      select(p);
+      spread(p);
+      p.st().selectPdfPage(1, 1);
+      expect(p.st().selPdfPage, way).toEqual({ id: 1, page: 1 });
+      expect(elseSelected({ ...p.st(), selPdfPage: null }), way).toBe(false);
+      expect(p.st().chosen3d, way).toBeNull();
+      // (and the other way round: the page, then that)
+      const q = page();
+      spread(q);
+      q.st().selectPdfPage(1, 0);
+      select(q);
+      expect(q.st().selPdfPage, way).toBeNull();
+    }
+  });
+
+  it("is kept by a change that selects nothing anew", () => {
+    const held = { sel: { atoms: new Set<number>(), bonds: new Set<number>() }, selPdfPage: { id: 1, page: 0 }, chosen3d: null } as unknown as EditorState;
+    expect(oneSelectionOf(held, { hoveredPdf: 1 } as Partial<EditorState>)).toBeNull();
+    expect(oneSelectionOf(held, { selPdfs: new Set<number>() })).toBeNull();
+  });
+});
+
 describe("the keys, with atoms or bonds of a molecule in 3D selected alone", () => {
   it("go as with nothing selected: Delete takes no atom out of it and deletes nothing selected", () => {
     const { st, A } = page();

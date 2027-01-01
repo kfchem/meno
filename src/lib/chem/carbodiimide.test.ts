@@ -16,7 +16,7 @@ describe("a carbodiimide's run, as Meno reads it today", () => {
   });
 
   it("has no axis from a SMILES: an @ on its middle is refused, as for an allene's end of fewer than two groups; none without one", () => {
-    expect(() => readSmiles("CN=[C@]=NC")).toThrow(/each end of an allene needs two neighbours besides it/);
+    expect(() => readSmiles("CN=[C@]=NC")).toThrow(/each end of the allene at its 3rd atom, \[C@\], needs two neighbours besides it/);
     expect(readSmiles("CN=C=NC").axes ?? []).toEqual([]);
   });
 

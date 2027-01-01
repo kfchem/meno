@@ -9,11 +9,11 @@
  */
 import * as THREE from "three";
 import { letterStarts } from "../../../lib/text/editing";
+import { FONT_PX, LINE_PX } from "./lineSize";
 import type { Span } from "../../../lib/text/colouring";
 
 /** The type: as the column's text has always been set (App.css, `--font-mono`). */
-export const FONT_PX = 14;
-export const LINE_PX = 20;
+export { FONT_PX, LINE_PX };
 export const FONT_FAMILY = '"IBM Plex Mono", "IBM Plex Sans JP", ui-monospace, monospace';
 export const FONT = `${FONT_PX}px ${FONT_FAMILY}`;
 /** How many letters apart a tab's stops are. */
@@ -230,13 +230,23 @@ export function linePicture(line: string, band: number, dpr: number, ink = INK, 
   return p;
 }
 
-/** The type ready to draw with, once its files have come. */
+/** Which of the type's files had come as the pictures there are were begun; null, not asked for yet. */
+let had: string | null = null;
+
+/** Whether the type has come once, so that a text may be drawn in its first frame. */
+export const typeHad = () => had !== null;
+
+/** The type ready to draw with, once its files have come: what was measured and drawn with fewer of them, done again. */
 export async function typeReady(): Promise<void> {
+  let has = "";
   try {
     await document.fonts.load(FONT, "Ag");
+    has = ["Ag", "\u3042"].map((letters) => document.fonts.check(FONT, letters)).join();
   } catch {
     // (drawn in the system's own until then)
   }
+  if (has === had) return;
+  had = has;
   widths.clear();
   placedCache.clear();
   baseline = null;

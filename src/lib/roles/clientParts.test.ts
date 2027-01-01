@@ -1,6 +1,7 @@
-// Held beside client.test.ts: a line that carries `ok` is the answer even when it carries a `partial` too, and a request handed to a replacement client still hears the parts of its answer.
+// Held beside client.test.ts: a line that carries `ok` is the answer even when it carries a `partial` too, and a request that waited in its worker's queue still hears the parts of its answer.
 import { describe, expect, it, vi } from "vitest";
 import { ChemClient, type ChemTransport } from "./client";
+import type { Asked, Queue } from "../calc/client";
 
 function fakeWorker() {
   const sent: Record<string, unknown>[] = [];
@@ -27,19 +28,26 @@ describe("the parts of an answer", () => {
     expect(parts).toEqual([]);
   });
 
-  it("are heard by a request handed over to the client that takes its place, as by the one it was asked of", async () => {
-    const old = fakeWorker();
-    const fresh = fakeWorker();
-    const c = new ChemClient(old.transport, 1000);
-    c.handOver(async () => new ChemClient(fresh.transport, 1000));
-    c.close("its worker was stopped unused");
-    const parts: string[] = [];
-    const r = c.request("converse", ask, 1000, (t) => parts.push(t));
-    await vi.waitFor(() => expect(fresh.sent).toHaveLength(1));
-    fresh.say({ id: 1, partial: "Methanol " });
-    fresh.say({ id: 1, ok: true, result: { text: "Methanol" } });
-    await expect(r).resolves.toEqual({ text: "Methanol" });
-    expect(parts).toEqual(["Methanol "]);
+  it("are heard by a request that waited its turn in its worker's queue, its time from its hand-over", async () => {
+    vi.useFakeTimers();
+    try {
+      const w = fakeWorker();
+      let handed: Asked | null = null;
+      const queue: Queue = { ask: (q) => void (handed = q), settled: () => {}, overdue: () => {}, cancel: () => {} };
+      const c = new ChemClient(w.transport, 1000, "Sketchkit", undefined, queue);
+      const parts: string[] = [];
+      const r = c.request("converse", ask, 1000, (t) => parts.push(t));
+      // (waiting longer than its time, never handed over: not given up on)
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(w.sent).toEqual([]);
+      handed!.begun(w.transport.send(handed!.line as string));
+      w.say({ id: 1, partial: "Methanol " });
+      w.say({ id: 1, ok: true, result: { text: "Methanol" } });
+      await expect(r).resolves.toEqual({ text: "Methanol" });
+      expect(parts).toEqual(["Methanol "]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("of a worker that sends none: the answer whole, nothing heard before it", async () => {
@@ -61,5 +69,19 @@ describe("the parts of an answer", () => {
     w.say({ id: 1, ok: false, error: "the line to Plumtree went quiet" });
     await expect(r).rejects.toThrow("the line to Plumtree went quiet");
     expect(parts).toEqual(["Gly", "cine ", "is "]);
+  });
+});
+
+describe("a request given as how it is made", () => {
+  it("is made once, as it is handed over, and carries what its plugin's every request of that name carries, as one given whole does", async () => {
+    const w = fakeWorker();
+    const c = new ChemClient(w.transport, 1000, "Talker", undefined, undefined, { conformers: { free: 0.5 } });
+    let made = 0;
+    const asked = { molblock: "M", count: 3 };
+    const answers = [c.request("conformers", asked), c.request("conformers", () => (made++, asked))];
+    expect(made).toBe(1);
+    expect(w.sent).toEqual([1, 2].map((id) => ({ id, op: "conformers", free: 0.5, ...asked })));
+    for (const id of [1, 2]) w.say({ id, ok: true, result: { isomers: [] } });
+    await expect(Promise.all(answers)).resolves.toEqual([{ isomers: [] }, { isomers: [] }]);
   });
 });

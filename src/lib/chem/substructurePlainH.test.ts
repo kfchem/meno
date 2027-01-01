@@ -2,16 +2,21 @@
 import { describe, expect, it } from "vitest";
 import { smilesInput } from "../layout/smilesInput";
 import type { IdentityInput } from "./identity";
+import { cipInput } from "./cip/testdata/cipFrom";
 import { holdsSubstructure } from "./substructure";
 
 const of = (smiles: string) => smilesInput(smiles) as unknown as IdentityInput;
 const holds = (target: string, query: string) => holdsSubstructure(of(query), of(target)).found;
+// (an H of two bonds - a bridging H, C=[H] - or a charged H of one has more bonds than the page lets it take, and a typed SMILES of one
+//  is refused: such structures are read here as written, as a file's are)
+const asWritten = (smiles: string) => cipInput(smiles, { overBonded: "read" });
+const holdsAsWritten = (target: string, query: string) => holdsSubstructure(asWritten(query), asWritten(target)).found;
 
 describe("a hydrogen that is an atom of its own is asked for as an atom", () => {
   it("a bridging H, B-H-B, is found only where it bridges two borons: not in two bonded borons with H on each, nor in two BH3 apart", () => {
-    expect(holds("B1[H]B[H]1", "B[H]B")).toBe(true);
-    expect(holds("[H]B([H])B([H])[H]", "B[H]B")).toBe(false);
-    expect(holds("[H]B([H])[H].[H]B([H])[H]", "B[H]B")).toBe(false);
+    expect(holdsAsWritten("B1[H]B[H]1", "B[H]B")).toBe(true);
+    expect(holdsAsWritten("[H]B([H])B([H])[H]", "B[H]B")).toBe(false);
+    expect(holdsAsWritten("[H]B([H])[H].[H]B([H])[H]", "B[H]B")).toBe(false);
   });
 
   it("a lone H is found in a lone H, and in no carbon", () => {
@@ -20,12 +25,12 @@ describe("a hydrogen that is an atom of its own is asked for as an atom", () => 
   });
 
   it("an H by a double bond is an atom: C=[H] is no carbon's own H", () => {
-    expect(holds("C", "C=[H]")).toBe(false);
+    expect(holdsAsWritten("C", "C=[H]")).toBe(false);
   });
 
   it("a charged H is an atom: O[H+] is found in no water", () => {
-    expect(holds("O", "O[H+]")).toBe(false);
-    expect(holds("[H+]O", "O[H+]")).toBe(true);
+    expect(holdsAsWritten("O", "O[H+]")).toBe(false);
+    expect(holdsAsWritten("[H+]O", "O[H+]")).toBe(true);
   });
 
   it("an H with an unpaired electron is an atom: it is found where there is one, and in no methane drawn with its H", () => {

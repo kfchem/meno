@@ -6,13 +6,14 @@
  */
 import { sameConfiguration } from "../../../../lib/layout/drawn";
 import type { Tetrahedral } from "../../../../lib/chem/perception/stereo/types";
-import { fragmentsHolding } from "../chem/cleanUp";
+import { fragmentsHolding } from "../chem/pieces";
 import { wedgesStating, wedgesTurned, withWedgeChange, type WedgeChange } from "../chem/drawing";
-import { stereoOf } from "../chem/engineLayout";
+import { stereoOf } from "../chem/stereoOf";
 import type { Bond, Model } from "../store/types";
-import { keepsAny } from "./kept";
+import type { TurnedBond } from "../utils/selection";
+import { atomsKeeping } from "./kept";
 
-type Over = { atoms: readonly { id: number; x: number; y: number; z?: number }[]; bonds: readonly (WedgeChange & Partial<Pick<Bond, "behind">>)[] };
+type Over = { atoms: readonly { id: number; x: number; y: number; z?: number }[]; bonds: readonly TurnedBond[] };
 
 /** `over` - a turn over of the atoms `turned` of `model` (utils/selection `turnedOver`) - with the wedges of each centre it touches but does not turn whole set so that the centre keeps its configuration. */
 export function keepingCentres(model: Model, turned: ReadonlySet<number>, over: Over): Over {
@@ -35,11 +36,11 @@ export function keepingCentres(model: Model, turned: ReadonlySet<number>, over: 
   // (only the structures holding them read)
   const ids = new Set(fragmentsHolding(model, touched.keys()).flatMap((f) => [...f]));
   const centresOf = (m: Model) => stereoOf({ atoms: m.atoms.filter((a) => ids.has(a.id)), bonds: m.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) }).centres;
-  // (the configuration kept before the move - or, where none is kept, as the drawing states it)
-  const keeps = keepsAny(model);
-  const said = keeps ? null : centresOf(model);
+  // (the configuration kept before the move - or, of a structure that keeps none, as its drawing states it)
+  const keeping = atomsKeeping(model);
+  const said = [...touched.keys()].every((c) => keeping.has(c)) ? null : centresOf(model);
   const kept = (c: number): Tetrahedral | undefined => {
-    if (said) return said.get(c);
+    if (!keeping.has(c)) return said?.get(c);
     const k = model.atoms.find((a) => a.id === c)?.config;
     return k && typeof k === "object" && "set" in k ? { neighbours: k.set.neighbours, volume: k.set.sense } : undefined;
   };
@@ -70,7 +71,8 @@ export function keepingCentres(model: Model, turned: ReadonlySet<number>, over: 
     if (!right) continue;
     for (const b of bonds) {
       const x = right.changes.get(b.id);
-      if (x) out.set(b.id, { ...x, ...(plain.get(b.id)?.behind ? { behind: plain.get(b.id)!.behind } : {}) });
+      const { behind, behindLaid } = plain.get(b.id) ?? {};
+      if (x) out.set(b.id, { ...x, ...(behind ? { behind, behindLaid } : {}) });
       else out.delete(b.id);
     }
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SetEntry } from "./entries";
-import { kindInfo } from "./kinds";
+import { kindSaid } from "./kindSaid";
 import { runMeno, STATE_FINISHED } from "./meno";
 
 /** Water as a step's entry, with an energy and a calculation on it. */
@@ -152,7 +152,7 @@ describe("Measure, as a step", () => {
 
 describe("what each says on its card", () => {
   it("says what it will do, or what it still needs", () => {
-    const how = (kind: "tag" | "species" | "measure", v: Record<string, string>) => kindInfo(kind).how!(v);
+    const how = (kind: "tag" | "species" | "measure", v: Record<string, string>) => kindSaid(kind).how!(v);
     expect(how("tag", { name: "start" })).toBe("Each its own start");
     expect(how("tag", { name: "" })).toBe("Name the tag");
     expect(how("species", { charge: "-1", multiplicity: "" })).toBe("Charge -1, its own multiplicity");
@@ -160,6 +160,6 @@ describe("what each says on its card", () => {
     expect(how("species", { charge: "", multiplicity: "" })).toBe("Give a charge, a multiplicity, or both");
     expect(how("measure", { measurements: "3-7, 1-2-3-4" })).toBe("distance 3-7, dihedral 1-2-3-4");
     expect(how("measure", { measurements: "" })).toBe("No measurements yet");
-    expect(kindInfo("combine").how!({})).toBe("In the set's order, as one complex");
+    expect(kindSaid("combine").how!({})).toBe("In the set's order, as one complex");
   });
 });

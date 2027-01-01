@@ -7,14 +7,20 @@
  * one step; let go anywhere else, it goes back. One not read whole says why,
  * and nothing is taken.
  */
-import { behindRemapped } from "../chem/crossings";
-import { styleOf } from "../../../../lib/chem/style";
+import { styleOf, type StyleChoice } from "../../../../lib/chem/style";
 import { DURATION } from "../../../theme/motion";
+import type { ImportedScheme } from "../document";
 import type { EditorStore } from "../store";
-import type { Model, PdfItem, PdfStructurePick } from "../store/types";
+import type { Caption, Model, PdfItem, PdfStructurePick } from "../store/types";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { drawingSvg, exportPxPerWorld } from "../fileActions";
+import { ownNumberIn } from "../utils/compoundIndex";
+import { paperNumbered } from "../utils/compoundNumbers";
+import type { Box } from "../utils/extent";
+import { drawnFoot } from "../utils/freePlace";
 import type { PageStructure } from "../utils/pageStructures";
+import { carriedTo } from "../utils/putRows";
+import { movedBy, numberedApart } from "../utils/renumbered";
 import { overCanvasAt, putDownAt, type OnScreen } from "./wordsDrag";
 
 /** How a store says why something could not be done: Workspace's notice, told as it comes. */
@@ -48,7 +54,7 @@ export function picksAfter(was: readonly PdfStructurePick[], pick: PdfStructureP
 
 /** `model` moved so that its middle - where a structure read has naught - is at `at`. */
 export function movedTo(model: Model, at: { x: number; y: number }): Model {
-  return { ...model, atoms: model.atoms.map((a) => ({ ...a, x: a.x + at.x, y: a.y + at.y })) };
+  return movedBy(model, at.x, at.y);
 }
 
 /** How long a structure put down is drawn over itself on the page, and how long one let go elsewhere takes to go back, in ms. */
@@ -59,7 +65,8 @@ export const BACK_MS = DURATION.move * 1000;
  * A structure of a PDF's page carried out from where the pointer pressed it
  * (`at`, in the window's pixels): Meno's drawing of it following the
  * pointer, put down on the canvas where it is let go - its middle under the
- * pointer - or gone back. One that was not read whole is not carried: why
+ * pointer, but never across a conversation's frame's side (utils/putRows
+ * `carriedTo`) - or gone back. One that was not read whole is not carried: why
  * is said.
  */
 export function dragStructure(store: EditorStore, pdf: Pick<PdfItem, "id" | "sha256">, page: number, s: PageStructure, at: { x: number; y: number }, screen: OnScreen): void {
@@ -98,9 +105,12 @@ export function dragStructure(store: EditorStore, pdf: Pick<PdfItem, "id" | "sha
   const onUp = (e: PointerEvent) => {
     stop();
     const world = putDownAt(store, pdf.id, e);
-    set({ x: e.clientX, y: e.clientY, end: { to: world ? "page" : "back", start: performance.now() } });
-    // (put down: its middle where the pointer let go, one step, selected - and its flight drawn over it a moment, then gone)
-    if (world) store.getState().putRead(movedTo(model, world));
+    // (put down: its middle where the pointer let go, one step, selected - and its flight drawn over it a moment, then gone; in a
+    //  conversation's frame where it has room there, its number with it, else outside: as a picture carried out)
+    const scheme = numbersOf([{ sha256: pdf.sha256, page, key: s.key, model }]);
+    const to = world && carriedTo(store, readRoom(model, scheme, store.getState().docStyle), world, world).to;
+    set({ x: e.clientX, y: e.clientY, end: { to: to ? "page" : "back", start: performance.now(), ...(to ? { by: { x: to.x - world.x, y: to.y - world.y } } : {}) } });
+    if (to) store.getState().putRead(movedTo(model, to), scheme);
     window.setTimeout(() => store.getState().setPdfStructureFlight(null), world ? HANDOVER_MS : BACK_MS);
   };
   window.addEventListener("pointermove", onMove);
@@ -108,24 +118,38 @@ export function dragStructure(store: EditorStore, pdf: Pick<PdfItem, "id" | "sha
   window.addEventListener("pointercancel", onUp, true);
 }
 
+/** The room a structure read takes about its middle, its PDF's number under it with it. */
+function readRoom(model: Model, scheme: Pick<ImportedScheme, "numbers">, choice: StyleChoice): Box {
+  const numbers = (scheme.numbers ?? []).map(({ at, ...paper }) => ({ ...paper, atom: model.atoms[at].id }));
+  const { captions } = paperNumbered({ model, arrows: [], pluses: [], captions: [] as Caption[], style: choice }, numbers);
+  return drawnFoot({ ...model, captions }, { x: 0, y: 0 }, styleOf(choice));
+}
+
+/** What structures read bring of their PDF's numbers, put down together in this order (utils/compoundIndex `ownNumberIn`). */
+export function numbersOf(read: readonly { sha256: string; page: number; key: string; model: Model }[]): Pick<ImportedScheme, "numbers"> {
+  let at = 0;
+  const numbers = read.flatMap(({ sha256, page, key, model }) => {
+    const label = ownNumberIn(sha256, page, key);
+    const first = at;
+    at += model.atoms.length;
+    return label && model.atoms.length ? [{ sha256, label, at: first }] : [];
+  });
+  return numbers.length ? { numbers } : {};
+}
+
 /** Structures read, in a row - left to right, a bond apart - as one, each its atoms and bonds numbered on from the last's: the middle of all of them at naught. */
 export function inRow(models: readonly Model[], gap: number): Model {
-  const atoms: Model["atoms"] = [];
-  const bonds: Model["bonds"] = [];
   let x = 0;
-  let next = 1;
-  for (const m of models) {
-    if (!m.atoms.length) continue;
-    const x0 = Math.min(...m.atoms.map((a) => a.x));
-    const x1 = Math.max(...m.atoms.map((a) => a.x));
-    const ids = new Map<number, number>();
-    for (const a of m.atoms) ids.set(a.id, next++);
-    for (const b of m.bonds) ids.set(-b.id - 1, next++);
-    atoms.push(...m.atoms.map((a) => ({ ...a, id: ids.get(a.id)!, x: a.x - x0 + x })));
-    bonds.push(...m.bonds.map(({ behind, ...b }) => ({ ...b, id: ids.get(-b.id - 1)!, a: ids.get(b.a)!, b: ids.get(b.b)!, ...(b.narrow != null ? { narrow: ids.get(b.narrow)! } : {}), ...behindRemapped(behind, (id) => ids.get(-id - 1)) })));
-    x += x1 - x0 + gap;
-  }
-  const xs = atoms.map((a) => a.x);
-  const mid = xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0;
-  return { atoms: atoms.map((a) => ({ ...a, x: a.x - mid })), bonds };
+  const row = numberedApart(
+    models
+      .filter((m) => m.atoms.length)
+      .map((m) => {
+        const [x0, x1] = [Math.min(...m.atoms.map((a) => a.x)), Math.max(...m.atoms.map((a) => a.x))];
+        const at = movedBy(m, x - x0, 0);
+        x += x1 - x0 + gap;
+        return at;
+      }),
+  );
+  const xs = row.atoms.map((a) => a.x);
+  return xs.length ? movedBy(row, -(Math.min(...xs) + Math.max(...xs)) / 2, 0) : row;
 }

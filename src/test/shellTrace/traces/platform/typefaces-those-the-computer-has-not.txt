@@ -1,0 +1,5 @@
+font_families {}
+font_file {"family":"Some Sans"}
+font_file {"family":"Arial"}
+font_file {"family":"Liberation Sans"}
+font_file {"family":"Liberation Sans","weight":700,"italic":true}

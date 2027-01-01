@@ -16,6 +16,9 @@ vi.mock("@tauri-apps/api/core", () => ({
     }),
 }));
 
+import { platform, setPlatform } from "../platform";
+import { network } from "../platform/app/network";
+import { desktop } from "../platform/app/transport";
 import { askToConnect, useNetwork } from "./network";
 import { DEFAULT_APP_SETTINGS, useAppSettings } from "../settings/appSettings";
 import { CATALOGUE_PURPOSE, type Catalogue } from "../plugins/catalogue";
@@ -58,6 +61,7 @@ const CATALOGUE: Catalogue = {
 
 describe("a yes to a network question, the app slow to hear of it", () => {
   beforeEach(() => {
+    setPlatform({ ...platform(), network: network(desktop) });
     slow.fails = false;
     slow.told.length = 0;
     slow.answered.length = 0;

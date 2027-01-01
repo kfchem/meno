@@ -35,10 +35,11 @@
  * Places are in the picture's pixels from its top left, a pixel's middle
  * half a pixel in (`onPage` takes them to a page's points).
  */
+import { chargeMarks } from "./charges";
 import { distances, type Pixels } from "./inkFit";
 import { boxOf, type Blob, type Box, type Curve, type Point, type Shapes, type Stroke, type Wedge } from "./drawn";
 import { shapeLetters, sureEnough, type GlyphShape } from "./glyphs";
-import { figureBond, type FigureRead } from "./read";
+import { brokenAcross, figureBond, type FigureRead } from "./read";
 
 /** A picture traced: its shapes, how wide its lines are drawn and how long its bonds, in its pixels. */
 export type Traced = { shapes: Shapes; line: number; bond: number; shaded: number };
@@ -54,6 +55,8 @@ const SPUR = 2;
 const STRAIGHT_DEG = 8;
 /** Two lines from one join running within this, in degrees, of each other are a double bond's two lines (a fork): each kept on its own line. */
 const FORK_DEG = 15;
+/** Two pieces cut at a bend are one line's where the lines they are fitted to go on within this many degrees of one way: a carbon in a cage's drawing bends more. */
+const SAME_WAY_DEG = 4;
 /** A line widening from one end is a wedge where its wide end is this many times its figure's line, and its narrow end at most this share of its wide end. */
 const WEDGE_WIDE = 2;
 const WEDGE_NARROW = 0.5;
@@ -62,6 +65,14 @@ const WEDGE_NARROW = 0.5;
  * straight line's fit: at 300 dpi a wedge's widths are measured in bins a line wide, the pixels' grid making them uneven by a fifth or more.
  */
 const WEDGE_EVEN = 0.3;
+/** The same for a piece between two joints, both its ends hidden by the lines meeting there: its few widths left tell its way only where they agree better - else it is drawn bold, its way not known. */
+const WEDGE_EVEN_JOINED = 0.4;
+/**
+ * A wedge from a corner to a label is short, and one from a corner to another has both its ends hidden by the lines meeting there: where that
+ * leaves fewer widths than this, in bins a line wide, they are too few and too uneven, by the pixels' grid, to tell its way or how narrow it
+ * comes to its tip. It is measured again in a pixel's bins (`widthsFine`).
+ */
+const WIDTHS_FEW = 8;
 /**
  * A short line, free at both ends, whose ink swells to at least `WEDGE_WIDE` of the figure's line inside it and thins again to
  * `ARROW_THIN` of that at both of its ends - steadily on one side, a head's point; at once on the other, its line - is a line with a
@@ -110,6 +121,17 @@ const APART = 0.3;
 const LABEL_STOPS = 0.5;
 /** A piece between two joints shorter than this, in the bond, is a joint thinning left open: `closedJoints`. */
 const JOINT_SHORT = 0.35;
+/** Two pieces in line at a crossing are one bond's where they are together no longer than this many bonds (`crossedThrough`): a carbon's two are two bonds long. */
+const CROSSED_LONG = 1.12;
+/** ... and each of a crossing's four pieces is longer than this many widths of the line: thinning leaves a joint of four as two joints nearer each other than that, and the piece between them is no bond's. */
+const CROSSED_LEAST = 3;
+/**
+ * A wedge's wide end is as broad as a bond is far from its atom, and the line of the bond it meets may be drawn out of the wedge's
+ * corner, not of its middle: a piece between the two, on along the wedge within `WIDE_TURN` degrees and shorter than this share of the
+ * bond, is that corner's, no bond (`widePieces`). A bond meeting a wedge's wide end leaves its atom at a far larger angle.
+ */
+const WIDE_SHORT = 0.6;
+const WIDE_TURN = 30;
 
 const dist = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
 
@@ -658,11 +680,28 @@ function piecesOf(nodes: readonly Node[], chains: readonly Chain[], line: number
     }
   }
   // (each piece fitted away from where it meets others)
-  for (const p of pieces) {
+  const fitted = (p: Piece) => {
     const trim = (v: Vertex) => (v.free ? 0 : Math.max(1.5, 1.5 * v.deep, line));
     const inner = p.pts.filter((q) => dist(q, p.a.at) >= trim(p.a) && dist(q, p.b.at) >= trim(p.b));
     p.inner = inner.length >= 3 ? inner : p.pts;
     p.fit = fitLine(p.inner);
+  };
+  pieces.forEach(fitted);
+  // (two pieces of one line, cut where thinning leads it aside by a joint of its - a wedge's tip - though the lines they are fitted to run on
+  // the same way: one)
+  // (both as thin as a line: a wedge, and a bond that runs on from its wide end, are two)
+  const thin = (p: Piece) => p.inner!.every((q) => deepAt(q) <= Math.max(2, line));
+  for (const v of vertices) {
+    const [p, q] = v.pieces;
+    if (v.free || v.pieces.length !== 2 || p === q || p.a === p.b || q.a === q.b) continue;
+    const [far, end] = [p, q].map((o) => (o.a === v ? o.b : o.a));
+    if (![p, q].every(thin) || far === end || between(wayFrom(p, v), wayFrom(q, v)) < 180 - SAME_WAY_DEG) continue;
+    p.pts = [...(p.b === v ? p.pts : [...p.pts].reverse()), ...(q.a === v ? q.pts : [...q.pts].reverse()).slice(1)];
+    [p.a, p.b] = [far, end];
+    end.pieces[end.pieces.indexOf(q)] = p;
+    v.pieces = [];
+    pieces.splice(pieces.indexOf(q), 1);
+    fitted(p);
   }
   // (where pieces meet: where their lines cross - a fork's two lines taken as their middle line, each end set on its own)
   for (const v of vertices) {
@@ -706,8 +745,34 @@ function piecesOf(nodes: readonly Node[], chains: readonly Chain[], line: number
   return { vertices, pieces };
 }
 
+/** Whether the ink at a place is a piece's own, not a line's that leaves the same joint beside it (`ownInk`). */
+type Mine = (x: number, y: number) => boolean;
+
+/**
+ * Which ink near a piece, from `a` to `b`, is its own: not what lies nearer the way of another line out of the joint at one of its ends -
+ * a ring's bond 30 degrees off a wedge, at the wedge's tip, whose ink made the narrow end measure as wide as the other. `others`: the
+ * pieces of its patch; one that leaves the joint within `FORK_DEG` of it is a line beside it, a double bond's, and one square to it or
+ * back from it takes nothing. `near`: how far apart two pieces' ends lie at one joint, thinning having left it as two nodes.
+ */
+function ownInk(a: Point, b: Point, others: readonly { a: Point; b: Point }[], near: number): Mine {
+  const cuts: { at: Point; u: Point; v: Point }[] = [];
+  for (const [at, to] of [[a, b], [b, a]] as const) {
+    const l = dist(at, to) || 1;
+    const u = { x: (to.x - at.x) / l, y: (to.y - at.y) / l };
+    for (const o of others)
+      for (const [p, q] of [[o.a, o.b], [o.b, o.a]] as const) {
+        const d = dist(p, q);
+        if (d <= near || dist(p, at) > near) continue;
+        const v = { x: (q.x - p.x) / d, y: (q.y - p.y) / d };
+        const deg = between(u, v);
+        if (deg >= FORK_DEG && deg < 90) cuts.push({ at, u, v });
+      }
+  }
+  return (x, y) => cuts.every(({ at, u, v }) => (x - at.x) * (v.x - u.x) + (y - at.y) * (v.y - u.y) <= 0);
+}
+
 /** Ink across a straight piece, along it: how wide it is drawn at points along it, from how much ink lies across it there - only its own patch's, clear of where it meets others. */
-function widthsAlong(ink: Ink, patch: Int32Array, own: number, a: Point, b: Point, reach: number, clearA: number, clearB: number, step: number): { t: number; w: number }[] {
+function widthsAlong(ink: Ink, patch: Int32Array, own: number, a: Point, b: Point, reach: number, clearA: number, clearB: number, step: number, mine: Mine): { t: number; w: number }[] {
   const { width, height, cover } = ink;
   const l = dist(a, b);
   if (!l) return [];
@@ -726,7 +791,7 @@ function widthsAlong(ink: Ink, patch: Int32Array, own: number, a: Point, b: Poin
       if ((patch[i] !== own && patch[i] >= 0) || !cover[i]) continue;
       const [dx, dy] = [x + 0.5 - a.x, y + 0.5 - a.y];
       const t = dx * u.x + dy * u.y;
-      if (t < 0 || t >= l || Math.abs(dx * u.y - dy * u.x) > reach) continue;
+      if (t < 0 || t >= l || Math.abs(dx * u.y - dy * u.x) > reach || !mine(x + 0.5, y + 0.5)) continue;
       sum[Math.min(bins - 1, Math.floor(t / size))] += cover[i];
     }
   const out: { t: number; w: number }[] = [];
@@ -742,7 +807,7 @@ function widthsAlong(ink: Ink, patch: Int32Array, own: number, a: Point, b: Poin
  * How wide a line is drawn along it, a pixel at a time: in each step along it the ink within `reach` of it, by the paper it covers there -
  * no step's width counting a row of pixels twice, as steps a pixel and a bit long do.
  */
-function widthsFine(ink: Ink, patch: Int32Array, own: number, a: Point, b: Point, reach: number): { t: number; w: number }[] {
+function widthsFine(ink: Ink, patch: Int32Array, own: number, a: Point, b: Point, reach: number, mine: Mine): { t: number; w: number }[] {
   const { width, height, cover } = ink;
   const l = dist(a, b);
   const bins = Math.floor(l);
@@ -762,7 +827,7 @@ function widthsFine(ink: Ink, patch: Int32Array, own: number, a: Point, b: Point
       const k = Math.min(bins - 1, Math.floor(t / size));
       area[k]++;
       const i = y * width + x;
-      if ((patch[i] === own || patch[i] < 0) && cover[i]) sum[k] += cover[i];
+      if ((patch[i] === own || patch[i] < 0) && cover[i] && mine(x + 0.5, y + 0.5)) sum[k] += cover[i];
     }
   const out: { t: number; w: number }[] = [];
   for (let k = 0; k < bins; k++) if (area[k]) out.push({ t: (k + 0.5) * size, w: (sum[k] / area[k]) * 2 * reach });
@@ -893,7 +958,7 @@ export function tracePicture(pixels: Pixels, drop: readonly Box[] = [], known: r
   const { pieces } = piecesOf(nodes, chains, line0, (q) => deep[Math.min(height - 1, Math.floor(q.y)) * width + Math.min(width - 1, Math.floor(q.x))] ?? 0);
   // (each piece's two ends: where pieces meet, the point found; a fork's, on its own line; a free end, on along its line to where its ink ends)
   type Laid = { piece: Piece; a: Point; b: Point; length: number };
-  const laid: Laid[] = pieces.map((p) => {
+  const cut: Laid[] = pieces.map((p) => {
     let a = p.endA ?? (p.a.free ? onLine(p.a.at, p.fit!) : p.a.at);
     let b = p.endB ?? (p.b.free ? onLine(p.b.at, p.fit!) : p.b.at);
     const l = dist(a, b) || 1;
@@ -902,19 +967,30 @@ export function tracePicture(pixels: Pixels, drop: readonly Box[] = [], known: r
     if (p.b.free) b = inkEnd(ink, patch, p.patch, b, u, 4 * line0 + 4);
     return { piece: p, a, b, length: dist(a, b) };
   });
-  // (how wide each is drawn along it)
-  const profiles = laid.map(({ piece, a, b }) => {
-    const deepest = Math.max(...piece.inner!.map((q) => deep[Math.min(height - 1, Math.floor(q.y)) * width + Math.min(width - 1, Math.floor(q.x))] ?? 0));
-    const reach = 2 * deepest + 2;
-    const clear = (v: Vertex) => (v.free ? line0 : reach + line0);
-    return widthsAlong(ink, patch, piece.patch, a, b, reach, clear(piece.a), clear(piece.b), line0);
+  // (a bond passing behind others with no gap there, cut at each of them: whole again, before anything is measured of it)
+  const laid = crossedThrough(cut, line0);
+  // (how wide each is drawn along it, `line0` and the reach of its own ink clear of the lines meeting it)
+  const reachOf = ({ inner }: Piece) => 2 * Math.max(...inner!.map((q) => deep[Math.min(height - 1, Math.floor(q.y)) * width + Math.min(width - 1, Math.floor(q.x))] ?? 0)) + 2;
+  const clear = (v: Vertex, reach: number) => (v.free ? line0 : reach + line0);
+  const ofPatch = new Map<number, Laid[]>();
+  for (const l of laid) (ofPatch.get(l.piece.patch) ?? ofPatch.set(l.piece.patch, []).get(l.piece.patch)!).push(l);
+  const ownOf = laid.map((l) => ownInk(l.a, l.b, ofPatch.get(l.piece.patch)!.filter((o) => o !== l), 2 * line0));
+  const profiles = laid.map(({ piece, a, b }, i) => {
+    const reach = reachOf(piece);
+    return widthsAlong(ink, patch, piece.patch, a, b, reach, clear(piece.a, reach), clear(piece.b, reach), line0, ownOf[i]);
   });
+  // (the same in a pixel's bins, each with the two beside it: along a line aslant the pixels' rows come in turn to one side and to the other)
+  const clearFine = (i: number) => {
+    const { piece, a, b, length } = laid[i];
+    const reach = reachOf(piece);
+    const fine = widthsFine(ink, patch, piece.patch, a, b, reach, ownOf[i]).filter(({ t }) => t >= clear(piece.a, reach) && t <= length - clear(piece.b, reach));
+    return fine.slice(1, -1).map(({ t }, k) => ({ t, w: (fine[k].w + fine[k + 1].w + fine[k + 2].w) / 3 }));
+  };
   // (a short line free at both ends, measured finely - a pixel's bins - for a head on it: its line and its head, where it has one)
   const headed = (i: number): { stroke: Stroke; head: Wedge } | null => {
     const { piece, a, b, length } = laid[i];
     if (!piece.a.free || !piece.b.free || piece.a === piece.b || length > ARROW_LONG * bond) return null;
-    const deepest = Math.max(...piece.inner!.map((q) => deep[Math.min(height - 1, Math.floor(q.y)) * width + Math.min(width - 1, Math.floor(q.x))] ?? 0));
-    return arrowOf(widthsFine(ink, patch, piece.patch, a, b, 2 * deepest + 2), a, b, line);
+    return arrowOf(widthsFine(ink, patch, piece.patch, a, b, reachOf(piece), ownOf[i]), a, b, line);
   };
   const line = median(laid.flatMap((_, k) => (profiles[k].length ? [median(profiles[k].map((s) => s.w))] : []))) || line0;
   // (a line closed on itself, meeting nothing, cut at many points and round: a circle - told first, its many short pieces no bonds)
@@ -943,7 +1019,17 @@ export function tracePicture(pixels: Pixels, drop: readonly Box[] = [], known: r
   const sized = Math.max(0, ...lines.filter((l) => !isLine(l.piece.patch)).map((l) => extent(l.piece.patch))) || largest;
   const structural = (k: number) => extent(k) >= BOND_PATCH * sized;
   const bond = figureBond({ strokes: asStrokes(lines.filter((l) => structural(l.piece.patch))), ...empty }, []) || figureBond({ strokes: asStrokes(lines), ...empty }, []) || largest;
-  const gone = closedJoints(laid, bond);
+  const wedgeOf = (i: number): { tip: Point; base: Point; w: number; at: "a" | "b" } | null => {
+    const { piece, a, b } = laid[i];
+    const by = (widths: readonly { t: number; w: number }[]) => {
+      const wedge = widths.length >= 3 ? widening(widths, dist(a, b), piece.a.free || piece.b.free ? WEDGE_EVEN : WEDGE_EVEN_JOINED) : null;
+      return wedge && Math.max(wedge.wa, wedge.wb) >= WEDGE_WIDE * line && Math.min(wedge.wa, wedge.wb) <= WEDGE_NARROW * Math.max(wedge.wa, wedge.wb) ? wedge : null;
+    };
+    const wedge = by(profiles[i]) ?? (!(piece.a.free && piece.b.free) && profiles[i].length < WIDTHS_FEW ? by(clearFine(i)) : null);
+    if (!wedge) return null;
+    return wedge.wa < wedge.wb ? { tip: a, base: b, w: wedge.wb, at: "b" } : { tip: b, base: a, w: wedge.wa, at: "a" };
+  };
+  const gone = closedJoints(laid, bond, widePieces(laid, (i) => wedgeOf(i)?.at ?? null, bond));
   // (a circle's ring: lines of other patches whose middles lie within half a bond of its line)
   const ringed = (k: number) => {
     const c = circles.get(k);
@@ -986,6 +1072,15 @@ export function tracePicture(pixels: Pixels, drop: readonly Box[] = [], known: r
     });
     return stops.length >= 2;
   };
+  // (whether patch `k` is what is left of a corner whose bonds are cut round bonds in front of them: two of its lines or more run on,
+  //  past a bond that crosses the gap, in a line of a structure. A bond in front is longer than a letter's strokes, or part of a patch longer than
+  //  a letter: a letter's strokes may lie on one line with the next letter's, an S's with a 3's, and only a stroke of that letter crosses
+  //  between them)
+  const cornerBehind = (own: readonly number[]) => {
+    const all = asStrokes(lines);
+    const bonds = all.filter((_, j) => lines[j].length >= LETTER_PIECE * bond || extent(lines[j].piece.patch) >= LETTER * bond);
+    return own.filter((i) => laid[i].length && lines.some((l, j) => l.piece.patch !== laid[i].piece.patch && extent(l.piece.patch) >= SMALL * bond && brokenAcross({ a: laid[i].a, b: laid[i].b, w: line }, all[j], bonds, bond))).length >= 2;
+  };
   for (let k = 0; k < count; k++) {
     if (dropped[k]) continue;
     const own = byPatch.get(k) ?? [];
@@ -1009,11 +1104,11 @@ export function tracePicture(pixels: Pixels, drop: readonly Box[] = [], known: r
     const closed = own.some((i) => laid[i].piece.a === laid[i].piece.b) || chains.some((c) => !c.gone && c.patch === k && !c.from);
     // (a letter: small, its strokes short and joined, bent or closed - its outlines, for the letters' matcher; or of three lines or more,
     //  as large as a letter, where a structure's bonds stop short of it - `LABEL_STOPS`)
-    const letter = across < LETTER * bond && (joined || closed || own.length >= 3) && (longest < LETTER_PIECE * bond || (own.length >= 3 && stoppedAt(k, box)));
+    const letter = across < LETTER * bond && (joined || closed || own.length >= 3) && (longest < LETTER_PIECE * bond || (own.length >= 3 && stoppedAt(k, box))) && !(own.length >= 3 && cornerBehind(own));
     if (across < SMALL * bond || letter) {
       const parts = outlinesOf(patch, k, width, box);
       const all = parts.flat();
-      if (all.length) shapes.blobs.push({ pts: all, parts, box: boxOf(all), curved: true } satisfies Blob);
+      if (all.length) shapes.blobs.push({ pts: all, parts, box: boxOf(all), curved: true, step: 1 } satisfies Blob);
       continue;
     }
     // (one line alone with a filled head on it: a dative bond's arrow - its line and its head, as a drawing's own are)
@@ -1041,18 +1136,16 @@ export function tracePicture(pixels: Pixels, drop: readonly Box[] = [], known: r
     for (const i of own) {
       if (gone.has(i)) continue;
       const { a, b } = laid[i];
-      const s = profiles[i];
-      const w = s.length ? median(s.map((q) => q.w)) : line;
+      const w = profiles[i].length ? median(profiles[i].map((q) => q.w)) : line;
       const headed1 = headed(i);
       if (headed1) {
         shapes.strokes.push(headed1.stroke);
         shapes.wedges.push(headed1.head);
         continue;
       }
-      const wedge = s.length >= 3 ? widening(s, dist(a, b)) : null;
-      if (wedge && Math.max(wedge.wa, wedge.wb) >= WEDGE_WIDE * line && Math.min(wedge.wa, wedge.wb) <= WEDGE_NARROW * Math.max(wedge.wa, wedge.wb)) {
-        const [tip, base, wide] = wedge.wa < wedge.wb ? [a, b, wedge.wb] : [b, a, wedge.wa];
-        shapes.wedges.push({ tip, base, w: wide } satisfies Wedge);
+      const wedge = wedgeOf(i);
+      if (wedge) {
+        shapes.wedges.push({ tip: wedge.tip, base: wedge.base, w: wedge.w } satisfies Wedge);
         continue;
       }
       shapes.strokes.push({ a, b, w });
@@ -1088,6 +1181,92 @@ export function tracePicture(pixels: Pixels, drop: readonly Box[] = [], known: r
 }
 
 /**
+ * The pieces that are a wedge's wide end's own, no bonds: each between two joints, shorter than `WIDE_SHORT` of the bond, met at one of
+ * them by a wedge's wide end and by nothing else, and running on along that wedge within `WIDE_TURN` degrees. `wide`: the end of a piece
+ * that is a wedge's wide end; none, where the piece is no wedge.
+ */
+export function widePieces(laid: readonly { piece: Piece; a: Point; b: Point; length: number }[], wide: (k: number) => "a" | "b" | null, bond: number): Set<number> {
+  const out = new Set<number>();
+  // (joints a piece shorter than a joint's own apart are one: `closedJoints`)
+  const joint = ({ piece, length }: (typeof laid)[number]) => !piece.a.free && !piece.b.free && piece.a !== piece.b && length < JOINT_SHORT * bond;
+  const one = (v: Vertex): Set<Vertex> => {
+    const vs = new Set([v]);
+    for (const u of vs) for (const l of laid) if (joint(l) && (l.piece.a === u || l.piece.b === u)) vs.add(l.piece.a).add(l.piece.b);
+    return vs;
+  };
+  laid.forEach(({ piece, a, b, length }, k) => {
+    if (piece.a.free || piece.b.free || piece.a === piece.b || length < JOINT_SHORT * bond || length >= WIDE_SHORT * bond) return;
+    for (const [v, from, to] of [[piece.a, a, b], [piece.b, b, a]] as const) {
+      const vs = one(v);
+      const met = laid.flatMap((l, i) => (i !== k && !joint(l) && (vs.has(l.piece.a) || vs.has(l.piece.b)) ? [i] : []));
+      if (met.length !== 1 || vs.has(v === piece.a ? piece.b : piece.a)) continue;
+      const end = wide(met[0]);
+      const w = laid[met[0]];
+      if (!end || !vs.has(w.piece[end])) continue;
+      const [tip, base] = end === "a" ? [w.b, w.a] : [w.a, w.b];
+      const way = (p: Point, q: Point): Point => ({ x: (q.x - p.x) / (dist(p, q) || 1), y: (q.y - p.y) / (dist(p, q) || 1) });
+      if (between(way(tip, base), way(from, to)) <= WIDE_TURN) out.add(k);
+    }
+  });
+  return out;
+}
+
+/**
+ * Two bonds crossing with no gap in the one behind, traced as a joint of four, each bond whole again: a bond behind others is drawn whole
+ * where its pieces between them would be too short to see, as in heavy lines. Such a joint has just four pieces, in two pairs, each pair in
+ * line within `STRAIGHT_DEG`; and one pair, between two joints, is together no longer than one bond (`CROSSED_LONG`), where a carbon's own
+ * two bonds in line are two bonds long. Each piece is longer than `CROSSED_LEAST` of `line`, the line's width. Each pair is made one piece, and a bond crossed twice is so made whole crossing by crossing, its
+ * pieces each shorter than a bond. A spiro carbon's four bonds lie in two lines too, and stay. Gives the pieces as they are then; `laid` is left as it is.
+ */
+export function crossedThrough<L extends { piece: Piece; a: Point; b: Point; length: number }>(laid: readonly L[], line: number): L[] {
+  const out = [...laid];
+  // (how long a bond of each patch is drawn: half of all that its lines between two joints draw is in lines as long or longer - so that
+  //  the short pieces, a crossing's own among them, count by how little they are)
+  const bonds = new Map<number, number>();
+  const bondOf = (patch: number): number => {
+    const known = bonds.get(patch);
+    if (known !== undefined) return known;
+    const jointed = laid.filter((l) => l.piece.patch === patch && !l.piece.a.free && !l.piece.b.free).map((l) => l.length).sort((p, q) => q - p);
+    const all = jointed.reduce((t, l) => t + l, 0);
+    let run = 0;
+    const bond = jointed.find((l) => (run += l) >= all / 2) ?? 0;
+    bonds.set(patch, bond);
+    return bond;
+  };
+  const into = new Map<Vertex, L[]>();
+  for (const l of laid) for (const v of [l.piece.a, l.piece.b]) if (!v.free) (into.get(v) ?? into.set(v, []).get(v)!).push(l);
+  for (const [v, met] of into) {
+    if (met.length !== 4 || new Set(met).size !== 4 || met.some((l) => l.length <= CROSSED_LEAST * line)) continue;
+    const from = (l: L) => (l.piece.a === v ? { p: l.a, q: l.b, far: l.piece.b } : { p: l.b, q: l.a, far: l.piece.a });
+    const inLine = (k: L, l: L) => {
+      const [f, g] = [from(k), from(l)];
+      const way = (p: Point, q: Point): Point => ({ x: (q.x - p.x) / (dist(p, q) || 1), y: (q.y - p.y) / (dist(p, q) || 1) });
+      return f.far !== g.far && between(way(f.q, f.p), way(g.p, g.q)) <= STRAIGHT_DEG;
+    };
+    const [k, ...rest] = met;
+    const other = rest.find((l) => inLine(k, l));
+    const [m, n] = rest.filter((l) => l !== other);
+    if (!other || !inLine(m, n)) continue;
+    const pairs = [[k, other], [m, n]] as const;
+    if (!pairs.some(([c, d]) => !from(c).far.free && !from(d).far.free && c.length + d.length <= CROSSED_LONG * bondOf(c.piece.patch))) continue;
+    for (const [c, d] of pairs) {
+      const [f, g] = [from(c), from(d)];
+      const ptsOf = (l: L, outward: boolean, pts: readonly Point[]) => ((l.piece.a === v) === outward ? [...pts] : [...pts].reverse());
+      const piece: Piece = { a: f.far, b: g.far, pts: [...ptsOf(c, false, c.piece.pts), ...ptsOf(d, true, d.piece.pts)], patch: c.piece.patch };
+      if (c.piece.inner && d.piece.inner) piece.inner = [...ptsOf(c, false, c.piece.inner), ...ptsOf(d, true, d.piece.inner)];
+      const joined: L = { ...c, piece, a: f.q, b: g.q, length: dist(f.q, g.q) };
+      out.splice(out.indexOf(c), 1, joined);
+      out.splice(out.indexOf(d), 1);
+      for (const [end, old] of [[f.far, c], [g.far, d]] as const) {
+        const there = into.get(end);
+        if (there) there.splice(there.indexOf(old), 1, joined);
+      }
+    }
+  }
+  return out;
+}
+
+/**
  * Joints thinning left open, closed again: where lines meet, thinning may
  * leave the joint as two or three nodes joined by short pieces - a wedge's
  * wide end turned into one corner of it, a centred double bond's two lines
@@ -1095,10 +1274,12 @@ export function tracePicture(pixels: Pixels, drop: readonly Box[] = [], known: r
  * than `JOINT_SHORT` of the bond, is no bond: its ends are one joint, set
  * where the other lines into it cross (or their middle, where those lie
  * along one line), each of those lines' ends moved there. The pieces so
- * gone, by their places in `laid`.
+ * gone, by their places in `laid`. `also`: pieces told to be no bonds
+ * otherwise (`widePieces`), closed alike.
  */
-export function closedJoints(laid: { piece: Piece; a: Point; b: Point; length: number }[], bond: number): Set<number> {
+export function closedJoints(laid: { piece: Piece; a: Point; b: Point; length: number }[], bond: number, also: ReadonlySet<number> = new Set()): Set<number> {
   const short = (k: number) => {
+    if (also.has(k)) return true;
     const { piece, length } = laid[k];
     return !piece.a.free && !piece.b.free && piece.a !== piece.b && length < JOINT_SHORT * bond;
   };
@@ -1214,9 +1395,9 @@ function barOf(ink: Ink, patch: Int32Array, own: number, box: readonly number[])
 
 /**
  * How a piece widens along it: as wide at its first end and at its second, by the line through its widths that the most of them agree on
- * (the median of the slopes between each two, and of what that leaves) - where they widen one way surely enough (`WEDGE_EVEN`).
+ * (the median of the slopes between each two, and of what that leaves) - where they widen one way surely enough (`even`).
  */
-export function widening(s: readonly { t: number; w: number }[], l: number): { wa: number; wb: number } | null {
+export function widening(s: readonly { t: number; w: number }[], l: number, even = WEDGE_EVEN): { wa: number; wb: number } | null {
   const n = s.length;
   let [agree, disagree] = [0, 0];
   const slopes: number[] = [];
@@ -1229,7 +1410,7 @@ export function widening(s: readonly { t: number; w: number }[], l: number): { w
       slopes.push(dw / dt);
     }
   const pairs = (n * (n - 1)) / 2;
-  if (!pairs || Math.abs(agree - disagree) / pairs < WEDGE_EVEN) return null;
+  if (!pairs || Math.abs(agree - disagree) / pairs < even) return null;
   const slope = median(slopes);
   const at0 = median(s.map((q) => q.w - slope * q.t));
   return { wa: Math.max(0, at0), wb: Math.max(0, at0 + slope * l) };
@@ -1274,7 +1455,7 @@ export function onPage(s: Shapes, k: number, dx: number, dy: number): Shapes {
     strokes: s.strokes.map((t) => ({ ...t, a: p(t.a), b: p(t.b), w: t.w * k })),
     wedges: s.wedges.map((w) => ({ ...w, tip: p(w.tip), base: p(w.base), w: w.w * k })),
     curves: s.curves.map((c) => ({ ...c, pts: c.pts.map(p), w: c.w * k })),
-    blobs: s.blobs.map((b) => ({ ...b, pts: b.pts.map(p), parts: b.parts.map((q) => q.map(p)), box: box(b.box) })),
+    blobs: s.blobs.map((b) => ({ ...b, pts: b.pts.map(p), parts: b.parts.map((q) => q.map(p)), box: box(b.box), ...(b.step ? { step: b.step * k } : {}) })),
   };
 }
 
@@ -1282,6 +1463,43 @@ export function onPage(s: Shapes, k: number, dx: number, dy: number): Shapes {
 const UNREAD_NEAR = 0.6;
 /** ... and a letter read but in no label, this near: a label whose bond was not read stands a bond off the atom it was drawn on. */
 export const LEFT_NEAR = 1.2;
+/**
+ * A dot or a short line - no longer than a label's letter is tall - set beside that letter within this share of its height, or as far over or
+ * under it, read as no letter, no bond and no part of one, leaves the label's atom unsure: an i's dot, its stem, a sign, a radical's electron.
+ */
+const MARK_BY = 0.4;
+/** How long a kink of a traced line is at most, for its width; and how much wider than the lines a dot drawn by itself is at least. */
+const KINK = 1.5;
+/** How far off a hashed bond's line the middle of one of its own lines lies at most, for the bond: a letter's stem, an i's dot by it, is none. */
+const HASH_ASIDE = 0.1;
+const DOT_WIDE = 1.4;
+
+/** Whether ink, by its box, lies beside a letter's box in a label `h` tall, as a letter of its word or a sign by it does (`MARK_BY`). */
+const beside = (ink: Box, b: Box, h: number) => ink[0] - b[2] < MARK_BY * h && b[0] - ink[2] < MARK_BY * h && b[1] - ink[3] < MARK_BY * h && ink[1] - b[3] < MARK_BY * h;
+/** The box of a dot or a line, as wide as it is drawn. */
+const boxOfLine = (s: Stroke): Box => [Math.min(s.a.x, s.b.x) - s.w / 2, Math.min(s.a.y, s.b.y) - s.w / 2, Math.max(s.a.x, s.b.x) + s.w / 2, Math.max(s.a.y, s.b.y) + s.w / 2];
+
+/** How near a carbon drawn as a joint such a line's end lies, for the bond, to be ink run into the bonds there. */
+const TOUCH = 0.15;
+
+/** How far a point is from a box; naught in it. */
+const fromBox = (p: Point, b: Box) => Math.hypot(Math.max(b[0] - p.x, 0, p.x - b[2]), Math.max(b[1] - p.y, 0, p.y - b[3]));
+
+/** Whether a line from one point to another ends by a box and, carried on as far as it is from it, comes to it. */
+function pointsAt(from: Point, to: Point, b: Box, bond: number): boolean {
+  const [far, long] = [fromBox(to, b), dist(from, to)];
+  if (far >= 0.35 * bond || !long) return false;
+  return far < 0.1 * bond || fromBox({ x: to.x + ((to.x - from.x) / long) * far, y: to.y + ((to.y - from.y) / long) * far }, b) < 0.5 * far;
+}
+
+/** What is said of an atom with such ink beside it. */
+const INK_SAID = "Ink beside it in the picture was read as no letter.";
+
+/** Whether a letter's box has its middle in a label's. */
+const within = (b: Box, of: Box) => {
+  const [x, y] = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+  return x >= of[0] && x <= of[2] && y >= of[1] && y <= of[3];
+};
 
 /**
  * Ink a picture holds that was read as nothing, beside the structure read from it: a letter-sized patch of its traced shapes that no
@@ -1290,10 +1508,24 @@ export const LEFT_NEAR = 1.2;
  * the atom nearest each such patch is said instead. By the atoms' places in `read.atoms`, each with what to say. (`letters`: those the
  * matcher read from `shapes`, where they are known already.)
  */
-export function unreadInk(read: FigureRead, shapes: Shapes, known: readonly GlyphShape[], letters?: readonly { from: object[] }[]): Map<number, string> {
+export function unreadInk(read: FigureRead, shapes: Shapes, known: readonly GlyphShape[], letters?: readonly { from: object[]; box?: Box; c?: string }[]): Map<number, string> {
   const out = new Map<number, string>();
   if (!read.bond || !read.atoms.length) return out;
-  const used = new Set<object>((letters ?? shapeLetters(shapes, read.bond, known)).flatMap((l) => l.from));
+  const matched = letters ?? shapeLetters(shapes, read.bond, known);
+  const used = new Set<object>(matched.flatMap((l) => l.from));
+  // (the sign of a charge drawn in a ring, and its ring, are read)
+  const charged = new Set<object>(chargeMarks(shapes, read.bond).flatMap((m) => m.of));
+  // (each label's letters, by their boxes, and how tall the tallest is: ink lies by a label where it lies by a letter of it, however far off the label's atom is)
+  const written = read.atoms.map((a) => (a.label && a.box ? matched.flatMap((l) => (l.box && within(l.box, a.box!) ? [l.box] : [])) : []));
+  const tall = written.map((ls) => Math.max(0, ...ls.map((b) => b[3] - b[1])));
+  // (as high and as low as the letters of its line: a sign after a small count stands over it)
+  const lines = written.map((ls) => ls.map((b): Box => {
+    const row = ls.filter((o) => o[1] < b[3] && o[3] > b[1]);
+    return [b[0], Math.min(...row.map((o) => o[1])), b[2], Math.max(...row.map((o) => o[3]))];
+  }));
+  const byLabel = (ink: Box, i: number) => lines[i].some((b) => beside(ink, b, tall[i]));
+  const widths = shapes.strokes.filter((s) => dist(s.a, s.b) > 0).map((s) => s.w).sort((a, b) => a - b);
+  const line = widths[Math.floor(widths.length / 2)] ?? 0;
   for (const b of shapes.blobs) {
     if (used.has(b)) continue;
     const m = { x: (b.box[0] + b.box[2]) / 2, y: (b.box[1] + b.box[3]) / 2 };
@@ -1302,7 +1534,55 @@ export function unreadInk(read: FigureRead, shapes: Shapes, known: readonly Glyp
       const d = dist(a, m);
       if (d < best) [best, at] = [d, i];
     });
-    if (at >= 0 && best <= UNREAD_NEAR * read.bond) out.set(at, "Ink beside it in the picture was read as no letter.");
+    if (at >= 0 && best <= UNREAD_NEAR * read.bond) out.set(at, INK_SAID);
+    else if (!charged.has(b) && Math.max(b.box[2] - b.box[0], b.box[3] - b.box[1]) >= line) read.atoms.forEach((_, i) => byLabel(b.box, i) && out.set(i, INK_SAID));
+  }
+  // (a dot or a short line by a label's letter: every line a bond was read from runs along it, a hash's across it)
+  const inBond = (s: Stroke) =>
+    read.bonds.some((b) => {
+      const [p, q] = [read.atoms[b.a], read.atoms[b.b]];
+      // (from one atom to a label's edge, wherever in a wide label its atom is)
+      for (const [o, l] of [[p, q], [q, p]] as const) for (const [e, f] of [[s.a, s.b], [s.b, s.a]] as const) if (l.label && l.box && dist(e, o) < 0.12 * read.bond && pointsAt(e, f, l.box, read.bond)) return true;
+      const l = dist(p, q) || 1;
+      const u = { x: (q.x - p.x) / l, y: (q.y - p.y) / l };
+      const aside = (e: Point) => (e.x - p.x) * u.y - (e.y - p.y) * u.x;
+      // (a double bond's second line by its own length: among labels the figure's bond comes out short)
+      const wide = 0.25 * (b.order > 1 ? Math.max(l, read.bond) : read.bond);
+      const by = [s.a, s.b].every((e) => {
+        const t = (e.x - p.x) * u.x + (e.y - p.y) * u.y;
+        return t > -0.1 * l && t < 1.1 * l && Math.abs(aside(e)) < wide;
+      });
+      if (b.stereo === "down" && Math.abs(aside(s.a) + aside(s.b)) / 2 > HASH_ASIDE * read.bond) return false;
+      const long = dist(s.a, s.b);
+      return by && (b.stereo === "down" || b.stereo === "wavy" || (long > 0 && Math.abs((s.b.x - s.a.x) * u.y - (s.b.y - s.a.y) * u.x) < 0.35 * long));
+    });
+  // (nor a kink of a line: a stroke hardly longer than it is wide, from another's end)
+  const kink = (s: Stroke) => dist(s.a, s.b) > 0 && dist(s.a, s.b) <= KINK * s.w && shapes.strokes.some((t) => t !== s && dist(t.a, t.b) > dist(s.a, s.b) && [t.a, t.b].some((q) => [s.a, s.b].some((p) => dist(p, q) < s.w)));
+  const marks = shapes.strokes.filter((s) => !used.has(s) && !charged.has(s) && dist(s.a, s.b) < read.bond && !inBond(s) && !kink(s));
+  const ends = read.atoms.map(() => 0);
+  for (const b of read.bonds) for (const i of [b.a, b.b]) ends[i]++;
+  // (a letter of more than one piece - an i with its dot - in no atom's label and not left over: its strokes were taken for a bond's)
+  const lost = matched.flatMap((l) => (l.from.length > 1 && !l.from.some((f) => charged.has(f)) && l.box && /[A-Za-z]/.test(l.c ?? "") && !read.atoms.some((a) => a.box && within(l.box!, a.box)) && !read.left.letters.some((k) => within(l.box!, k.box)) ? [l.box] : []));
+  read.atoms.forEach((_, i) => lost.some((b) => byLabel(b, i)) && out.set(i, INK_SAID));
+  if (marks.length)
+    read.atoms.forEach((a, i) => {
+      if (a.el || a.dots || out.has(i)) return;
+      // (at a bare carbon, a line that touches it and is no part of its bonds: a letter drawn as one stroke, an I or an l, or one run into the bond)
+      if (!a.label) {
+        if (marks.some((s) => dist(s.a, s.b) > 0 && [s.a, s.b].some((e) => dist(e, a) < (ends[i] === 1 ? 0.1 : TOUCH) * read.bond))) out.set(i, INK_SAID);
+        return;
+      }
+      if (marks.some((s) => dist(s.a, s.b) <= 1.1 * tall[i] && byLabel(boxOfLine(s), i))) out.set(i, INK_SAID);
+    });
+  // (a round dot by an atom, wider than the lines are and at no line's end: a radical's electron, which no picture's dot is read as)
+  for (const s of marks) {
+    if (dist(s.a, s.b) > 0 || s.w < DOT_WIDE * line || shapes.strokes.some((t) => t !== s && [t.a, t.b].some((q) => dist(q, s.a) < s.w))) continue;
+    let [best, at] = [UNREAD_NEAR * read.bond, -1];
+    read.atoms.forEach((a, i) => {
+      const d = dist(a, s.a);
+      if (d < best) [best, at] = [d, i];
+    });
+    if (at >= 0 && !read.atoms[at].dots) out.set(at, INK_SAID);
   }
   // (letters read, but in no atom's label: a label whose bond was not read)
   for (const l of read.left.letters) {
@@ -1312,7 +1592,9 @@ export function unreadInk(read: FigureRead, shapes: Shapes, known: readonly Glyp
       const d = dist(a, m);
       if (d < best) [best, at] = [d, i];
     });
-    if (at >= 0 && best <= LEFT_NEAR * read.bond && !out.has(at)) out.set(at, `A letter or sign beside it in the picture, read as "${l.c}", belongs to no atom: a letter of an atom's symbol, or a charge's sign, was not read.`);
+    // (or by a letter of a label, however far the label's atom is)
+    if (best > LEFT_NEAR * read.bond) at = read.atoms.findIndex((_, i) => byLabel(l.box, i));
+    if (at >= 0 && !out.has(at)) out.set(at, `A letter or sign beside it in the picture, read as "${l.c}", belongs to no atom: a letter of an atom's symbol, or a charge's sign, was not read.`);
   }
   return out;
 }

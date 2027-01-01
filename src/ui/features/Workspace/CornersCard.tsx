@@ -1,7 +1,11 @@
 import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { takesSaid } from "../../controls/number";
+import Takes from "../../controls/Takes";
+import { heardAt } from "../../page";
 import { RISE } from "../../theme/motion";
 import { useLeaving } from "../../theme/leaving";
+import { useHost } from "../../../lib/page/host";
 
 /**
  * A card of corners where a right-click's menu was, for a rectangle
@@ -34,6 +38,7 @@ export default function CornersCard({
   within: { width: number; height: number };
   onClose: () => void;
 }) {
+  const host = useHost();
   const ref = useRef<HTMLDivElement>(null);
   // (going, it does nothing more as it fades - theme/leaving)
   const { leaving, held } = useLeaving();
@@ -47,21 +52,22 @@ export default function CornersCard({
       onClose();
     };
     const onPress = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) onClose();
+      if (!ref.current?.contains(heardAt(e) as Node)) onClose();
     };
-    window.addEventListener("keydown", onKey);
+    host.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onPress, true);
-    window.addEventListener("wheel", onClose, true);
+    host.addEventListener("wheel", onClose, true);
     return () => {
-      window.removeEventListener("keydown", onKey);
+      host.removeEventListener("keydown", onKey);
       window.removeEventListener("pointerdown", onPress, true);
-      window.removeEventListener("wheel", onClose, true);
+      host.removeEventListener("wheel", onClose, true);
     };
-  }, [onClose, leaving]);
+  }, [onClose, leaving, host]);
   const give = (pt: number) => {
     onCorners(pt);
     onClose();
   };
+  const field = useRef<HTMLInputElement>(null);
   const typedPt = Number(typed.replace(",", "."));
   const typedOk = Number.isFinite(typedPt) && typedPt >= 0 && typedPt <= most + 1e-9;
   const near = (a: number, b: number) => Math.abs(a - b) < 0.05;
@@ -97,6 +103,7 @@ export default function CornersCard({
             <button
               key={c.name}
               onClick={() => give(c.pt)}
+              aria-pressed={on}
               className={`h-7 px-2 rounded-md border text-xs transition-colors duration-150 ease-meno ${on ? "border-accel-base text-accel-base bg-accel-lightbase/40" : "border-gh-line hover:bg-gh-base"}`}
             >
               {c.name} {c.pt > 0 && <span className="text-gh-gray tabular-nums">{Math.round(c.pt * 10) / 10}</span>}
@@ -106,7 +113,9 @@ export default function CornersCard({
       </div>
       <label className="mt-2 flex items-center gap-2 text-xs text-gh-gray">
         Other
+        <Takes field={field} refused={!typedOk} said={takesSaid({ min: 0, max: Math.floor(most * 10) / 10 })} />
         <input
+          ref={field}
           aria-label="Corner radius in points"
           inputMode="decimal"
           value={typed}

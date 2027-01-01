@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSVG, buildAllPrimitives, CROSSING_CLEAR, CROSSING_CLEAR_FLOOR_PX, CROSSING_LEAST_ANGLE_DEG, CROSSING_LEAST_BREAK, CROSSING_LEAST_GAP, layoutMolecule, type Atom, type Bond, type LayoutOptions, type Poly, type Vec2 } from "./layout2d";
+import { createSVG, buildAllPrimitives, CROSSING_CLEAR, CROSSING_CLEAR_FLOOR_PX, CROSSING_LEAST_ANGLE_DEG, CROSSING_LEAST_BREAK, CROSSING_LEAST_GAP, CROSSING_ROOM, layoutMolecule, type Atom, type Bond, type LayoutOptions, type Poly, type Vec2 } from "./layout2d";
 import { layoutEmf, emfRecords } from "./emf";
 import { acsWorldOptions, NOMINAL_BOND_LENGTH as L } from "./acs";
 
@@ -306,6 +306,28 @@ describe("the gap where a bond passes behind another", () => {
         closeTo(long[1][1], 0.6125);
       });
 
+      it("draws the piece between two breaks of a short bond, the breaks narrowed, where one break of the two would leave less than half of it", () => {
+        // (the bond 1.8 long, from (0, -1) to (0, 0.8), as a ring's; fronts 0.62 apart, at y = -0.41 and 0.21. At their whole width 0.245
+        // between the breaks, less than a break, and one break of the two leaves 0.805 of the bond, less than 0.9. At s of their width,
+        // 0.62 - 0.375 s between them, as long as a break then, 0.375 s, from s = 0.827 down - in tenths, 0.8: 0.15 cleared each side)
+        const spans = crossing(0.8, [-0.41, 0.21]);
+        expect(spans).toHaveLength(3);
+        for (const [k, [lo, hi]] of [[-1, -0.56], [-0.26, 0.06], [0.36, 0.8]].entries()) {
+          // (the bond's own ends finished round, past its atoms)
+          if (k > 0) closeTo(spans[k][0], lo);
+          if (k < 2) closeTo(spans[k][1], hi);
+        }
+      });
+
+      it("leaves the two breaks one where no gap that is seen leaves a piece between them, however little of the bond is left", () => {
+        // (the bond 1.3 long, from (0, -1) to (0, 0.3), fronts 0.3 apart, at y = -0.5 and -0.2: 0.625 left of it, less than half, and at
+        // the least gap seen, s = 0.6, 0.075 between the breaks where a break is 0.225)
+        const spans = crossing(0.3, [-0.5, -0.2]);
+        expect(spans).toHaveLength(2);
+        closeTo(spans[0][1], -0.6875);
+        closeTo(spans[1][0], -0.0125);
+      });
+
       it("keeps the piece at an end of the bond, its own end there, down to the clear space, free or joined: the bond's end is shown", () => {
         // (one front at 0, the end at 0.5: 0.3125 left past the break, more than the clear space - drawn, a methyl's end as a ring's)
         expect(crossing(0.5, [0])).toHaveLength(2);
@@ -334,6 +356,62 @@ describe("the gap where a bond passes behind another", () => {
         expect(spans).toHaveLength(1);
         closeTo(spans[0][0], -1);
         closeTo(spans[0][1], -0.1);
+      });
+
+      describe("in heavy lines, a usual bond under 17 of their widths long", () => {
+        // (lines 0.1375 wide, 1.1 pt to a bond of 14.4 pt: the bond 13.09 widths long. The narrowest breaks are 3 widths, 0.4125, each)
+        const HEAVY = 0.1375;
+        const spansOf = (top: number, fronts: number[], line = HEAVY) => {
+          const atoms: Atom[] = [
+            { id: 0, x: 0, y: -1, el: "C", z: -1 },
+            { id: 1, x: 0, y: top, el: "C", z: -1 },
+            { id: 2, x: -1, y: -1.5, el: "C", z: -1 },
+            { id: 3, x: 1, y: top + 0.5, el: "C", z: -1 },
+            ...fronts.flatMap((y, k) => [{ id: 10 + 2 * k, x: -L, y, el: "C", z: 1 }, { id: 11 + 2 * k, x: L, y, el: "C", z: 1 }]),
+          ];
+          const bonds: Bond[] = [{ a1: 0, a2: 1, order: 1 }, { a1: 0, a2: 2, order: 1 }, { a1: 1, a2: 3, order: 1 }, ...fronts.map((_, k) => ({ a1: 4 + 2 * k, a2: 5 + 2 * k, order: 1 as const }))];
+          const { lines, polys } = buildAllPrimitives(atoms, bonds, style({ lineWidthPx: line }), ZOOM);
+          const along = (pts: Vec2[]) => pts.every((q) => Math.abs(q.x) < line / 2 + 1e-6);
+          const ys = [...polys.map((p) => p.points), ...lines.map((l) => [{ x: l.x1, y: l.y1 }, { x: l.x2, y: l.y2 }])].filter(along).map((pts) => pts.map((q) => q.y));
+          return ys.map((y) => [Math.min(...y), Math.max(...y)]).sort((p, q) => p[0] - q[0]);
+        };
+
+        it("breaks a usual bond behind two others at both, each break 3 widths, and draws the short piece between", () => {
+          expect(CROSSING_ROOM).toBe(17);
+          expect(L / HEAVY).toBeLessThan(CROSSING_ROOM);
+          // (1.8 long, from -1 to 0.8, fronts 0.58 from either end, at -0.42 and 0.22: the breaks from -0.62625 to -0.21375 and from
+          // 0.01375 to 0.42625. Left: 0.37375 at each end, 2.7 widths, and 0.2275 between, 1.65 widths; 0.975 in all, over half)
+          const spans = spansOf(0.8, [-0.42, 0.22]);
+          expect(spans).toHaveLength(3);
+          [[-1, -0.62625], [-0.21375, 0.01375], [0.42625, 0.8]].forEach(([lo, hi], k) => {
+            closeTo(spans[k][0], lo);
+            closeTo(spans[k][1], hi);
+          });
+        });
+
+        it("breaks a short bond behind one other at its middle", () => {
+          // (1.3 long, the front at its middle, -0.35: 0.44375 left at each end, more than half in all. Of neither is the clear space, 0.275,
+          // seen beyond the clear space from its atom, which is what thinner lines keep)
+          const spans = spansOf(0.3, [-0.35]);
+          expect(spans).toHaveLength(2);
+          closeTo(spans[0][1], -0.55625);
+          closeTo(spans[1][0], -0.14375);
+        });
+
+        it("draws it whole where the piece between would be a dot, under one and a half widths", () => {
+          // (fronts at -0.4 and 0.2, 0.6 apart: 0.1875 between the breaks, 1.36 widths)
+          expect(spansOf(0.8, [-0.4, 0.2])).toEqual([[-1, 0.8]]);
+        });
+
+        it("and changes nothing in lines a usual bond is 17 widths of or more", () => {
+          // (the same bond, in widths, in lines of 1.8 / 17.01: 13.09 widths long)
+          const line = L / 17.01;
+          const k = line / HEAVY;
+          const spans = spansOf(-1 + 1.8 * k, [-1 + 0.58 * k, -1 + 1.22 * k], line);
+          expect(spans).toHaveLength(1);
+          closeTo(spans[0][0], -1);
+          closeTo(spans[0][1], -1 + 1.8 * k);
+        });
       });
 
       it("leaves out of a hashed wedge drawn with no break the stroke the front's line lies on, where two others are left", () => {

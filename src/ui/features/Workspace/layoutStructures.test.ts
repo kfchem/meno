@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { layoutMolecule, type Atom as LAtom, type Bond as LBond, type Layout } from "../../../lib/chem/layout2d";
+import { layoutMolecule, type Atom as LAtom, type Bond as LBond, type Layout, type Turning } from "../../../lib/chem/layout2d";
 import { clustersOf, layoutByStructure, structureLayouts } from "../../../lib/chem/layoutStructures";
 import { ACS_1996 } from "../../../lib/chem/style";
 import { moleculesToEditorModel, readMoleculesFromText } from "../../../utils/importers";
@@ -8,6 +8,7 @@ import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "./layoutOptions"
 import { degrees, narrowEnd } from "./chem/drawing";
 import { bondKindStepPatch, singleRoundPatch } from "./utils/bondKinds";
 import type { Atom, Bond } from "./store/types";
+import { peptide, turned } from "../../../testing/peptide";
 import { stepsOf } from "../../../testing/steps";
 
 type M = { atoms: Atom[]; bonds: Bond[] };
@@ -174,31 +175,93 @@ describe("a drawing laid out a structure at a time", () => {
     expect(third.lines.some((l) => before.has(l))).toBe(false);
   });
 
-  it("carries a structure turned while a gesture lasts - its layout turned with it, its labels upright - and lays it out again once the gesture ends", () => {
+  /** The drawing as far as it is seen, each number to a ten-thousandth of a bond. */
+  const seen = (l: Layout) => {
+    const near = (v: unknown): unknown =>
+      typeof v === "number" ? Math.round(v * 1e4) / 1e4 + 0 : Array.isArray(v) ? v.map(near) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, near(x)])) : v;
+    return near({ lines: l.lines, polys: l.polys, texts: l.texts, under: l.under, reach: l.reach, bounds: l.bounds });
+  };
+
+  it("draws a structure turned while a gesture lasts as it is drawn where it is then - its labels upright, their H on the side they go - at every place of the turn", () => {
+    const drawings: [string, M, string][] = [
+      ["a peptide", peptide(8), "NH"],
+      ["a steroid with names, a charge and colours", dressed(cholesterol), "OTBS"],
+      ["a steroid in perspective", deep(cholesterol), "HO"],
+      ["a double bond with its ends alike, its second line on the lower side", { atoms: [at(1, 0, 0), at(2, 0.87, 0.5), at(3, 1.73, 0), at(4, 2.6, 0.5)], bonds: [bond(5, 1, 2), bond(6, 2, 3, { order: 2 }), bond(7, 3, 4)] }, ""],
+    ];
+    for (const [name, m, label] of drawings) {
+      const kept = structureLayouts();
+      // (its bonds the very ones all through, as the canvas hands them on: it is by that that it is seen to be only turned)
+      const { atoms: rest, bonds } = laidOut(m);
+      const first = layoutByStructure(rest, bonds, opts, ZOOM, kept);
+      const written = (l: Layout) => l.texts.map((t) => `${t.atom ?? t.markOf}${t.text}${t.stack ?? ""}`).join();
+      let otherwise = 0;
+      for (const degrees of [7, 20, 51, 98, 131, 170, 201, 263, 322]) {
+        const { atoms } = laidOut(turned(m, (degrees * Math.PI) / 180, { x: 3, y: -2 }));
+        const during = layoutByStructure(atoms, bonds, opts, ZOOM, kept, [], true);
+        expect(seen(during), `${name}, ${degrees}`).toEqual(seen(layoutMolecule(atoms, bonds, opts, ZOOM, true)));
+        expect([...kept.laid.values()].every((l) => l.base?.turn), `${name}, ${degrees}`).toBe(true);
+        if (written(during) !== written(first)) otherwise++;
+      }
+      // (and that is not the drawing turned with its labels as they were: some of them are set otherwise on the way)
+      if (label) expect(otherwise, name).toBeGreaterThan(0);
+      // (let go: laid out again, to the last digit as if it had been drawn there)
+      const { atoms } = laidOut(turned(m, 2.2, { x: 3, y: -2 }));
+      layoutByStructure(atoms, bonds, opts, ZOOM, kept, [], true);
+      expect(marks(layoutByStructure(atoms, bonds, opts, ZOOM, kept)), name).toEqual(marks(layoutMolecule(atoms, bonds, opts, ZOOM)));
+    }
+  });
+
+  it("draws anew, at each place of a turn, only the bonds at a label, and works out nothing again that a turn leaves as it is", () => {
+    const m = peptide(30);
+    const { atoms, bonds } = laidOut(m);
+    const labelled = bonds.filter((b) => [b.a1, b.a2].some((i) => atoms[i].el !== "C")).length;
+    expect([bonds.length, labelled]).toEqual([150, 90]);
+    // (as the canvas lays it out: its rings' circles found apart from this)
+    const opts = editorLayoutOptions(ACS_1996);
+    const turning: Turning = {};
+    layoutMolecule(atoms, bonds, opts, ZOOM, true, turning);
+    expect(turning.anew).toBe(150);
+    for (const degrees of [15, 100, 260]) {
+      const angle = (degrees * Math.PI) / 180;
+      turning.motion = { cos: Math.cos(angle), sin: Math.sin(angle), dx: 0, dy: 0 };
+      const there = laidOut(turned(m, angle));
+      const one = stepsOf(() => layoutMolecule(there.atoms, [], opts, ZOOM, true, turning));
+      expect(turning.anew).toBe(90);
+      // (counted, not timed: 0.85 of the whole, the bond orders, the groups and the letters' outlines taken as noted; the first or the last of them worked out again, 0.89)
+      expect(one / stepsOf(() => layoutMolecule(there.atoms, there.bonds, opts, ZOOM, true))).toBeLessThan(0.87);
+    }
+    // (and so a structure at a time: the first frame of a turn all of it, each after it only those)
+    const kept = structureLayouts();
+    layoutByStructure(atoms, bonds, opts, ZOOM, kept);
+    const anew = [5, 10, 15, 200].map((degrees) => {
+      const there = laidOut(turned(m, (degrees * Math.PI) / 180));
+      layoutByStructure(there.atoms, bonds, opts, ZOOM, kept, [], true);
+      return [...kept.laid.values()].map((l) => l.base?.turn?.turning.anew);
+    });
+    expect(anew).toEqual([[150], [90], [90], [90]]);
+  });
+
+  it("carries a structure moved while a gesture lasts, its labels as they are, and lays it out again once the gesture ends", () => {
     const m = row([dressed(cholesterol), taxol], 3);
     const { atoms, bonds } = laidOut(m);
     const kept = structureLayouts();
     const first = layoutByStructure(atoms, bonds, opts, ZOOM, kept);
-    // (all of it turned by 30 degrees about a point and moved, as the selection's handle turns it)
-    const a = Math.PI / 6;
-    const turned = atoms.map((p) => ({ ...p, x: p.x * Math.cos(a) - p.y * Math.sin(a) + 2, y: p.x * Math.sin(a) + p.y * Math.cos(a) - 1 }));
-    const during = layoutByStructure(turned, bonds, opts, ZOOM, kept, [], true);
-    // (each line turned and moved as the atoms were)
-    const at = (x: number, y: number) => ({ x: x * Math.cos(a) - y * Math.sin(a) + 2, y: x * Math.sin(a) + y * Math.cos(a) - 1 });
-    const sorted = (l: { lines: { x1: number; y1: number; x2: number; y2: number }[] }) => l.lines.map((q) => [q.x1, q.y1, q.x2, q.y2].map((v) => Math.round(v * 1e6) / 1e6).join()).sort();
-    expect(sorted(during)).toEqual(sorted({ lines: first.lines.map((q) => ({ x1: at(q.x1, q.y1).x, y1: at(q.x1, q.y1).y, x2: at(q.x2, q.y2).x, y2: at(q.x2, q.y2).y })) }));
-    // (each label moved with its atom, upright: its letters as they were)
-    const label = first.texts.find((t) => t.atom != null && t.text.length > 1)!;
-    const now = during.texts.find((t) => t.atom === label.atom && t.text === label.text)!;
-    expect(now.x - turned[label.atom!].x).toBeCloseTo(label.x - atoms[label.atom!].x, 9);
-    expect(now.y - turned[label.atom!].y).toBeCloseTo(label.y - atoms[label.atom!].y, 9);
-    expect(now.runs).toEqual(label.runs);
+    const moved = atoms.map((p) => ({ ...p, x: p.x + 2, y: p.y - 1 }));
+    const during = layoutByStructure(moved, bonds, opts, ZOOM, kept, [], true);
+    const sorted = (l: { lines: { x1: number; y1: number; x2: number; y2: number }[] }) => l.lines.map((q) => [q.x1, q.y1, q.x2, q.y2].map((v) => Math.round(v * 1e6) / 1e6 + 0).join()).sort();
+    expect(sorted(during)).toEqual(sorted({ lines: first.lines.map((q) => ({ x1: q.x1 + 2, y1: q.y1 - 1, x2: q.x2 + 2, y2: q.y2 - 1 })) }));
+    // (each label moved with its atom, its letters the very ones: not set again)
+    during.texts.forEach((t, i) => {
+      expect(t.runs).toBe(first.texts[i].runs);
+      expect([t.x - first.texts[i].x, t.y - first.texts[i].y].map((v) => Math.round(v * 1e9) / 1e9)).toEqual([2, -1]);
+    });
     // (an atom changed besides its place - a charge - is laid out again, gesture or not)
-    const charged = turned.map((p, i) => (i === 0 ? { ...p, charge: 1 } : p));
+    const charged = moved.map((p, i) => (i === 0 ? { ...p, charge: 1 } : p));
     expect(marks(layoutByStructure(charged, bonds, opts, ZOOM, kept, [], true))).toEqual(marks(layoutMolecule(charged, bonds, opts, ZOOM)));
     // (let go: laid out again, as if it had been drawn there)
-    layoutByStructure(turned, bonds, opts, ZOOM, kept, [], true);
-    expect(marks(layoutByStructure(turned, bonds, opts, ZOOM, kept))).toEqual(marks(layoutMolecule(turned, bonds, opts, ZOOM)));
+    layoutByStructure(moved, bonds, opts, ZOOM, kept, [], true);
+    expect(marks(layoutByStructure(moved, bonds, opts, ZOOM, kept))).toEqual(marks(layoutMolecule(moved, bonds, opts, ZOOM)));
   });
 
   it("says which atom each label is of by its place in the drawing, as atoms come and go before it", () => {
@@ -214,14 +277,60 @@ describe("a drawing laid out a structure at a time", () => {
     expect(marks(again)).toEqual(marks(layoutMolecule(rest, restBonds, opts, ZOOM)));
   });
 
-  it("lays out whole a drawing with a bracket, which may take in several structures", () => {
+  it("tells, for each structure, where its lines, shapes and filled circles end in the drawing's lists, and an atom of it", () => {
+    const ethyl = "\n  radical\n\n  2  1  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.2990    0.7500    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  1  0\nM  RAD  1   1   2\nM  END\n";
+    const radical = moleculesToEditorModel(readMoleculesFromText(ethyl, "mol")).model;
+    const parts = [cholesterol, radical, taxol, cholesterol];
+    const m = row(parts, 6);
+    const { atoms, bonds } = laidOut(m);
+    const l = layoutByStructure(atoms, bonds, opts, ZOOM, structureLayouts());
+    expect(l.parts?.length).toBe(4);
+    const starts = parts.map((_, i) => parts.slice(0, i).reduce((n, p) => n + p.atoms.length, 0));
+    const ofAtom = (i: number) => starts.filter((s) => s <= i).length - 1;
+    let from = { lines: 0, polys: 0, fills: 0 };
+    l.parts!.forEach((part, j) => {
+      const of = ofAtom(part.atom);
+      const xs = atoms.slice(starts[of], starts[of] + parts[of].atoms.length).map((a) => a.x);
+      const lo = Math.min(...xs) - 1.5;
+      const hi = Math.max(...xs) + 1.5;
+      const inside = (x: number) => x >= lo && x <= hi;
+      for (const x of l.lines.slice(from.lines, part.lines)) expect(inside(x.x1) && inside(x.x2), `line of part ${j}`).toBe(true);
+      for (const x of l.polys.slice(from.polys, part.polys)) expect(x.points.every((q) => inside(q.x)), `shape of part ${j}`).toBe(true);
+      for (const x of (l.fills ?? []).slice(from.fills, part.fills)) expect(inside(x.c.x), `filled circle of part ${j}`).toBe(true);
+      expect(part.lines - from.lines).toBeGreaterThan(0);
+      from = { lines: part.lines, polys: part.polys, fills: part.fills };
+    });
+    expect(new Set(l.parts!.map((p) => ofAtom(p.atom)))).toEqual(new Set([0, 1, 2, 3]));
+    // (the shapes and filled circles of one structure told apart from another's: taxol's wedges, the radical's dot)
+    expect(from).toEqual({ lines: l.lines.length, polys: l.polys.length, fills: (l.fills ?? []).length });
+    expect(l.polys.length).toBeGreaterThan(0);
+    expect((l.fills ?? []).length).toBeGreaterThan(0);
+  });
+
+  it("lays out together the structures with a bracket, which may take in several, and any other apart from them", () => {
     const m = row([cholesterol, cholesterol], 3);
     const { atoms, bonds } = laidOut(m);
     const n = cholesterol.atoms.length;
     // (one group over an atom of each)
     const sgroup = { id: 1, type: "COM", componentNumber: 1 } as const;
     const marked = atoms.map((a, i) => (i === 2 || i === n + 2 ? { ...a, sgroups: [sgroup] } : a));
-    expect(layoutByStructure(marked, bonds, opts, ZOOM, structureLayouts())).toEqual(layoutMolecule(marked, bonds, opts, ZOOM));
+    const { parts, ...whole } = layoutByStructure(marked, bonds, opts, ZOOM, structureLayouts());
+    expect(whole).toEqual(layoutMolecule(marked, bonds, opts, ZOOM));
+    expect(parts!.map((p) => [p.atom, p.lines])).toEqual([[0, whole.lines.length]]);
+    // (a third beside them, with none: a part of its own, so that it comes and goes at its own strength)
+    const three = laidOut(row([cholesterol, cholesterol, cholesterol], 12));
+    const some = three.atoms.map((x, i) => (i === 2 || i === n + 2 ? { ...x, sgroups: [sgroup] } : x));
+    expect(layoutByStructure(some, three.bonds, opts, ZOOM, structureLayouts()).parts!.map((p) => p.atom)).toEqual([0, 2 * n]);
+  });
+
+  it("lays out a structure set apart by itself, whatever is near it: a part of its own to come and go by its strength, those set apart alike together", () => {
+    const { atoms, bonds } = laidOut(nameBesideAnother);
+    const firsts = (as: LAtom[]) => layoutByStructure(as, bonds, opts, ZOOM, structureLayouts()).parts!.map((p) => p.atom);
+    const set = (...ns: (number | undefined)[]) => atoms.map((x, i) => ({ ...x, apart: ns[i < 2 ? 0 : 1] }));
+    expect(firsts(atoms)).toEqual([0]);
+    expect(firsts(set(undefined, 5))).toEqual([0, 2]);
+    expect(firsts(set(5, 9))).toEqual([0, 2]);
+    expect(firsts(set(5, 5))).toEqual([0]);
   });
 
   it("lays out one structure of a thousand moved in a small share of the work the thousand take", () => {
@@ -299,5 +408,43 @@ describe("a wedge laid out with its structure, narrow where the drawing has it",
     m = { ...m, bonds: m.bonds.map((x, k) => (k === WEDGE ? { ...b, ...bondKindStepPatch("wedge", b, m.atoms, m.bonds) } : x)) };
     expect(m.bonds[WEDGE]).toMatchObject({ stereo: "up", narrow: C2 });
     expect(drawnNarrow(m)).toBe(C2);
+  });
+});
+
+describe("structures on different levels of the page", () => {
+  const laid = (m: M, levels: ReadonlyMap<number, number>) => {
+    const atoms = m.atoms.map((a) => layoutAtomOf(a));
+    const index = new Map(atoms.map((a, i) => [a.id, i]));
+    return layoutByStructure(atoms, layoutBonds(m.bonds, index), editorLayoutOptions(ACS_1996), 1, structureLayouts(), [], false, levels);
+  };
+  // (two of them, side by side, too near to be laid out apart; and the second's atoms)
+  const two = row([cholesterol, cholesterol], 0.2);
+  const half = two.atoms.length / 2;
+  const second = new Map(two.atoms.slice(half).map((a) => [a.id, 2]));
+  const ALL = ["lines", "polys", "texts", "circles", "fills"] as const;
+
+  it("are laid out apart, neither making room for the other, and the layout says what is on each", () => {
+    const l = laid(two, second);
+    expect([...l.byLevel!.keys()].sort()).toEqual([0, 2]);
+    for (const k of ALL) expect(l.byLevel!.get(0)![k].length + l.byLevel!.get(2)![k].length).toBe(l[k].length);
+    // (each as it is alone)
+    const alone = laid({ atoms: two.atoms.slice(0, half), bonds: two.bonds.slice(0, two.bonds.length / 2) }, new Map());
+    expect(l.byLevel!.get(0)!.lines).toEqual(alone.lines);
+    // (its letters by their atoms' places in the whole)
+    expect(l.byLevel!.get(2)!.texts.map((t) => t.atom).filter((i) => i != null).every((i) => i! >= half)).toBe(true);
+    expect(l.byLevel!.get(2)!.texts.length).toBeGreaterThan(0);
+  });
+
+  it("say nothing of levels where there are none, and have level 0 where nothing is left on it", () => {
+    expect(laid(two, new Map()).byLevel).toBeUndefined();
+    const up = laid(two, new Map(two.atoms.map((a) => [a.id, 1])));
+    expect(up.byLevel!.get(0)!.lines).toEqual([]);
+    expect(up.byLevel!.get(1)!.lines).toEqual(up.lines);
+  });
+
+  it("are whole: a bond being drawn out, its new atom not said, is on its structure's", () => {
+    const last = two.atoms[two.atoms.length - 1].id;
+    const l = laid(two, new Map([...second].filter(([id]) => id !== last)));
+    expect(l.byLevel!.get(2)!.lines).toEqual(laid(two, second).byLevel!.get(2)!.lines);
   });
 });

@@ -6,17 +6,19 @@ import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
 import { measured } from "../../../../testing/timeouts";
 import type { Atom, Bond, Model } from "../store/types";
-import { seenPlaces, snapTo } from "./chair";
+import { seenPlaces, snapTo, chairDrawing } from "./chair";
 import { chairExtension } from "./extend";
 import { haworthDrawing, haworthOf, haworthsIn } from "./haworth";
-import { chairDrawing } from "./chair";
 import { projectionsIn } from "./rings";
 import { isProjection } from "./projection";
 import { identityOfDrawn } from "../chem/identityOf";
 import { identityText } from "../../../../lib/chem/identity";
+import { writeMolfile } from "../../../../lib/chem/molWriter";
 import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
 import { cleanUp } from "../chem/cleanUp";
-import { blocksOf } from "../chem/make3d";
+import { DRAWN_FLAT } from "../chem/cleanUpSaid";
+import { forFlatReaders } from "../chem/drawing";
+import { blocksOf } from "../chem/blocks3d";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { moleculesToEditorModel, readMoleculesFromText } from "../../../../utils/importers";
@@ -145,7 +147,7 @@ describe("what the Haworth tool draws, read as Meno reads a drawing (known answe
     connectStoreToDocument(store, doc);
     store.getState().pasteModel(drawn);
     const was = identityOfDrawn(doc.getState().model).text;
-    await cleanUp(store, null, true);
+    await cleanUp(store, null, DRAWN_FLAT);
     const flat = doc.getState().model;
     expect(flat.atoms.every((a) => a.z == null)).toBe(true);
     // (the near edge's look - its bold bond and the two wedge-shaped bonds beside it - goes with the depth it drew: laid flat, a ring bond
@@ -193,7 +195,7 @@ describe("what the Haworth tool draws, read as Meno reads a drawing (known answe
       bonds: [...sugar.bonds, { id: 950, a: 900, b: 901, order: 1, display: "bold" }],
     };
     const flat = page(flatPart);
-    await cleanUp(flat.store, null, true);
+    await cleanUp(flat.store, null, DRAWN_FLAT);
     const laid = flat.doc.getState().model;
     expect(looks(laid)).toBe(1);
     // (and it is the lone bond's, the two atoms bonded to nothing else - pasted on new ids)
@@ -211,6 +213,19 @@ describe("what the Haworth tool draws, read as Meno reads a drawing (known answe
     expect(projectionsIn({ atoms: [...m.atoms], bonds: m.bonds })).not.toBe(first);
   });
 
+  it("is in a MOL file without its bold edge, which such a file has no mark for, its configuration on wedges to its groups: the same compound, opened again", () => {
+    const drawn = betaGlucose();
+    const file = writeMolfile(forFlatReaders(drawn));
+    const marks = file.split("\n").slice(4 + drawn.atoms.length, 4 + drawn.atoms.length + drawn.bonds.length).map((l) => [Number(l.slice(0, 3)), Number(l.slice(3, 6)), Number(l.slice(9, 12))]);
+    // (atoms 1 to 6 the ring: its O, C-1 to C-5 - its six bonds plain; up at C-1, C-3 and C-5, 1, and down at C-2 and C-4, 6)
+    const ringBonds = marks.filter(([a, b]) => a <= 6 && b <= 6);
+    expect(ringBonds.map(([, , mark]) => mark)).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(Object.fromEntries(marks.filter(([a, b, mark]) => mark && a <= 6 && b > 6).map(([a, , mark]) => [a, mark]))).toEqual({ 2: 1, 3: 6, 4: 1, 5: 6, 6: 1 });
+    const back = editorModelOf(moleculesToEditorModel(readMoleculesFromText(file, "mol")).model);
+    expect(back.bonds.filter((b) => b.display === "bold")).toEqual([]);
+    expect(identityOfDrawn(back).text).toBe(identityText(fromSmiles("C([C@@H]1[C@H]([C@@H]([C@H]([C@@H](O1)O)O)O)O)O")));
+  });
+
   it("is asked about for 3D as a flat MOL whose wedges read as the configuration the ring drew", () => {
     const drawn = betaGlucose();
     const block = blocksOf(drawn, [drawn.atoms[0].id])[0].molblock;
@@ -222,7 +237,7 @@ describe("what the Haworth tool draws, read as Meno reads a drawing (known answe
 
 
 describe("a Haworth ring put down from Quick Add", () => {
-  it("is where Quick Add was opened, its depth and the drawing's own configuration kept, R and S asked for", async () => {
+  it("is where Quick Add was opened, its depth and the drawing's own configuration kept, no R or S shown until asked", async () => {
     const { createWorkspaceDocument } = await import("../document");
     const { connectStoreToDocument, createEditorStore } = await import("../store");
     const { centredAt } = await import("../utils/copyPaste");
@@ -235,7 +250,7 @@ describe("a Haworth ring put down from Quick Add", () => {
       const m = doc.getState().model;
       expect(m.atoms).toHaveLength(size);
       expect(m.atoms.map((a) => a.el)).toEqual(["O", ...Array(size - 1).fill("C")]);
-      expect(m.atoms.every((a) => typeof a.z === "number" && a.stereoCentre === true && a.stereoShown === true)).toBe(true);
+      expect(m.atoms.every((a) => typeof a.z === "number" && a.stereoCentre === true && a.stereoShown === undefined)).toBe(true);
       // (centred as anything put down is: the middle of its box where Quick Add was opened)
       const xs = m.atoms.map((a) => a.x);
       const ys = m.atoms.map((a) => a.y);

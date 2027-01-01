@@ -1,30 +1,18 @@
 /**
  * A structure's stereoisomers decided by Meno (chem/menoIsomers): what its own MOL blocks leave open by Meno's candidates, each of
- * Meno's stereoisomers as the plugin is given it - by the blocks' places - and each made whole.
+ * Meno's stereoisomers as a plugin that makes it in 3D is given it - by the blocks' places - and how many are given, with no plugin asked.
  */
 import { describe, expect, it } from "vitest";
 import { writeMolfile } from "../../../../lib/chem/molWriter";
-import { NOT_COUNTED_JOINED } from "../../../../lib/chem/isomers";
+import { NOT_COUNTED_TIED } from "../../../../lib/chem/isomers";
 import { v2000 } from "../../../../lib/chem/testdata/v2000";
-import type { ChemClient } from "../../../../lib/roles/client";
-import { asGiven, blocksRead, isomersByMeno, leftByMeno } from "./menoIsomers";
+import { asGiven, axesSent, blocksRead, isomersByMeno, leftByMeno } from "./menoIsomers";
+import { azahomocubaneCbz, biarylWedged } from "./testdata/axesDrawn";
 import { drawnFromSmiles } from "./testdata/identityCases";
 import { isomersOf } from "../../../../lib/chem/isomers";
 
 const block = (smiles: string) => writeMolfile(drawnFromSmiles(smiles));
 const left = (molblock: string) => leftByMeno([molblock], blocksRead([molblock])!);
-
-/** The plugin that makes stereoisomers: each configuration given it, made - each request kept. */
-function plugin(makes: (configured: { centres: unknown[]; doubles: unknown[] }) => boolean = () => true) {
-  const asked: { configured: { centres: unknown[]; doubles: unknown[] } }[] = [];
-  const chem = {
-    request: async (_op: string, args: { configured: { centres: unknown[]; doubles: unknown[] } }) => {
-      asked.push(args);
-      return makes(args.configured) ? { isomers: [{ configured: args.configured, smiles: JSON.stringify(args.configured) }], free: false } : { isomers: [], free: true };
-    },
-  } as unknown as ChemClient;
-  return { chem, asked };
-}
 
 describe("what a structure's blocks leave open, by Meno's candidates", () => {
   it("a centre drawn with no wedge is open; drawn with one, given - every centre among its centres either way", () => {
@@ -84,44 +72,45 @@ describe("each of Meno's stereoisomers as the plugin is given it", () => {
   });
 });
 
-describe("Meno's stereoisomers, each made whole", () => {
-  it("tartaric acid: its three each given whole, one request each, all made", async () => {
+describe("Meno's stereoisomers, each whole", () => {
+  it("tartaric acid: its three, each with both its centres", async () => {
     const b = v2000(["O", "C", "O", "C", "O", "C", "O", "C", "O", "O"], [[0, 1, 1], [1, 2, 2], [1, 3, 1], [3, 4, 1], [3, 5, 1], [5, 6, 1], [5, 7, 1], [7, 8, 2], [7, 9, 1]]);
-    const { chem, asked } = plugin();
-    const made = await isomersByMeno(chem, [b], blocksRead([b])!, { atoms: [3, 5], bonds: [] }, [], { most: 32 });
+    const made = await isomersByMeno([b], blocksRead([b])!, { most: 32 });
     if ("notCounted" in made || !("isomers" in made.made)) throw new Error("not made");
-    expect([made.made.isomers.length, asked.length, made.said]).toEqual([3, 3, []]);
-    expect(asked.every((a) => a.configured.centres.length === 2)).toBe(true);
+    expect([made.made.isomers.length, made.said]).toEqual([3, []]);
+    expect(made.made.isomers.every((i) => i.configured.centres.length === 2)).toBe(true);
   });
 
-  it("leaves out one the plugin cannot make; none made, free", async () => {
-    const b = v2000(["C", "C", "C", "C", "O"], [[0, 1, 1], [1, 2, 1], [2, 3, 1], [1, 4, 1]]);
-    let first = true;
-    const once = await isomersByMeno(plugin(() => (first ? !(first = false) : false)).chem, [b], blocksRead([b])!, { atoms: [1], bonds: [] }, [], { most: 32 });
-    expect("made" in once && "isomers" in once.made && once.made.isomers.length).toBe(1);
-    const none = await isomersByMeno(plugin(() => false).chem, [b], blocksRead([b])!, { atoms: [1], bonds: [] }, [], { most: 32 });
-    expect("made" in none && none.made).toEqual({ isomers: [], free: true });
-  });
-
-  it("refuses too many whole, asking nothing; says a cage it does not count", async () => {
+  it("refuses too many whole; says a cage given in a way its rings cannot take", async () => {
     const b = v2000(["O", "C", "O", "C", "O", "C", "O", "C", "O", "O"], [[0, 1, 1], [1, 2, 2], [1, 3, 1], [3, 4, 1], [3, 5, 1], [5, 6, 1], [5, 7, 1], [7, 8, 2], [7, 9, 1]]);
-    const { chem, asked } = plugin();
-    expect(await isomersByMeno(chem, [b], blocksRead([b])!, { atoms: [], bonds: [] }, [], { most: 2, whole: true })).toEqual({ made: { tooMany: { counted: 3, bound: 3 } }, said: [] });
-    expect(asked).toEqual([]);
-    // (homoadamantane: two sets of tied bridgeheads in one ring system - not yet counted, said)
-    const homoadamantane = block("C1CC2CC3CC1CC(C2)C3");
-    expect(await isomersByMeno(chem, [homoadamantane], blocksRead([homoadamantane])!, { atoms: [], bonds: [] }, [], { most: 32 })).toEqual({ notCounted: NOT_COUNTED_JOINED });
+    expect(await isomersByMeno([b], blocksRead([b])!, { most: 2, whole: true })).toEqual({ made: { tooMany: { counted: 3, bound: 3 } }, said: [] });
+    // (bicyclo[3.1.0]hexane drawn with its two hydrogens on opposite faces: no such ring system)
+    const trans = block("C1C[C@H]2C[C@@H]2C1");
+    expect(await isomersByMeno([trans], blocksRead([trans])!, { most: 32 })).toEqual({ notCounted: NOT_COUNTED_TIED });
   });
 
-  it("gives each of those that differ only at an allene's axis whole, its axis with it - Meno's own, the plugin given none", async () => {
+  it("gives each of those that differ only at an allene's axis whole, its axis with it", async () => {
     // (CH3-CH(OH)-CH=C=CH-CH3: its centre and its axis open, four by Meno's count)
     const b = v2000(["C", "C", "C", "C", "C", "C", "O"], [[0, 1, 1], [1, 2, 1], [2, 3, 2], [3, 4, 2], [4, 5, 1], [1, 6, 1]]);
-    const { chem, asked } = plugin();
-    const made = await isomersByMeno(chem, [b], blocksRead([b])!, { atoms: [1], bonds: [] }, [], { most: 32 });
+    const made = await isomersByMeno([b], blocksRead([b])!, { most: 32 });
     if ("notCounted" in made || !("isomers" in made.made)) throw new Error("not made");
     expect(made.made.isomers).toHaveLength(4);
     expect(made.made.isomers.map((i) => i.configured.axes?.map((x) => [x.atoms, x.sense]))).toEqual(expect.arrayContaining([[[[2, 4], 1]], [[[2, 4], -1]]]));
-    // (the plugin given the centre alone, each time)
-    expect(asked.every((a) => !("axes" in a.configured))).toBe(true);
+  });
+});
+
+describe("the axes a drawing states, sent beside it to the plugin that makes it in 3D", () => {
+  it("is a biaryl's, wedged, by the block's places - its sense as drawn, hashed the other", () => {
+    // (hand-derived, testdata/axesDrawn `biarylWedged`: the torsion C2-C1-C1'-C2' negative wedged, positive hashed)
+    expect(axesSent(blocksRead([biarylWedged(1)]))).toEqual({ axes: [{ atoms: [0, 6], refs: [1, 7], sense: -1 }] });
+    expect(axesSent(blocksRead([biarylWedged(6)]))).toEqual({ axes: [{ atoms: [0, 6], refs: [1, 7], sense: 1 }] });
+  });
+
+  it("is none where the drawing states none - and nothing is sent", () => {
+    expect(axesSent(blocksRead([block("CC(O)CC")]))).toEqual({});
+    // (N-Cbz-9-azahomocubane wedged from its N into the cage: the wedge is the cage's, and the carbamate's N-C(=O) no axis)
+    expect(axesSent(blocksRead([azahomocubaneCbz(true)]))).toEqual({});
+    expect(axesSent(blocksRead([azahomocubaneCbz(false)]))).toEqual({});
+    expect(axesSent(null)).toEqual({});
   });
 });

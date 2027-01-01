@@ -21,7 +21,7 @@ const keys = new WeakMap<Row, string>();
 function keyOf(row: Row): string {
   let k = keys.get(row);
   if (k == null) {
-    k = JSON.stringify([row.h, row.pieces.map((p) => [p.x, p.y, p.text, fontCss(p.font), p.colour, p.strike ? 1 : 0]), row.decos]);
+    k = JSON.stringify([row.h, row.pieces.map((p) => [p.x, p.y, p.text, fontCss(p.font), p.colour, p.strike ? 1 : 0, p.lift ?? 0]), row.decos]);
     keys.set(row, k);
   }
   return k;
@@ -105,7 +105,7 @@ export function rowPicture(row: Row, width: number, band: number, dpr: number): 
   for (const p of row.pieces) {
     c.font = fontCss(p.font);
     c.fillStyle = p.colour;
-    c.fillText(p.text, p.x, p.y);
+    c.fillText(p.text, p.x, p.y - (p.lift ?? 0));
     if (p.strike) c.fillRect(p.x, p.y - Math.round(p.font.px * 0.3), measureText(p.text, p.font), 1);
   }
   for (const d of row.decos) if (d.kind !== "fill") drawDeco(c, d);

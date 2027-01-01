@@ -8,13 +8,13 @@
  * so that a text growing at its end grows down. A Markdown text's sheet
  * shows it formatted, as the column does, laid out as wide as a sheet's 80
  * letters, its first rows - its type as much smaller than the column's as
- * the sheet's monospaced type is.
+ * the sheet's monospaced type is (./markdownSheet, of the part ../parts/column:
+ * there wherever a page holds a text; without it, its lines as they are written).
  */
 import { ICON_HEIGHT, ICON_NAME_PT, ICON_NAME_WIDTH, POINT, pointOf, scaleOf } from "../../../../lib/pdf/layout";
-import { readMarkdown } from "../../../../lib/text/markdown";
-import { layOut, PAD_FOOT, PAD_X, type Laid } from "../../TextEditor/markdownLayout";
-import { measureText, typeVersion } from "../../TextEditor/markdownType";
-import { FONT_PX } from "../../TextEditor/linePictures";
+import { part } from "../parts/registry";
+import { FONT_PX } from "../../TextEditor/lineSize";
+import type { Laid } from "../../TextEditor/markdownLayout";
 import { pageLength } from "./pageScale";
 
 /** The type on a sheet: its size, and a line's, in points; how wide a letter is, as a share of the size (IBM Plex Mono's 600 units in 1000). */
@@ -46,16 +46,13 @@ export type TextSheet = { w: number; h: number; lines: string[]; cols: number; m
 export const restWords = (lines: number): string => `${lines} more line${lines === 1 ? "" : "s"}`;
 
 /** How many lines a text has, a last line's end ending none. */
-const linesOf = (text: string): number => text.split("\n").length - (text.endsWith("\n") && text.length > 0 ? 1 : 0);
+export const linesOf = (text: string): number => text.split("\n").length - (text.endsWith("\n") && text.length > 0 ? 1 : 0);
 
 /** A Markdown text's sheet: the text laid out, how many of its rows it shows, and how large a pixel of the layout is on the page. */
 export type MarkdownSheet = { laid: Laid; rows: number; scale: number };
 
 /** A pixel of the column's type in points on a sheet: its monospaced 14 pixels the sheet's 9 points. */
 export const SHEET_PT_PER_PX = SHEET_TYPE_PT / FONT_PX;
-/** How wide a Markdown text is laid out for its sheet, in the column's pixels: a sheet's 80 letters, and its margins. */
-export const SHEET_MD_PX = Math.round((SHEET_MOST_COLS * SHEET_LETTER * SHEET_TYPE_PT) / SHEET_PT_PER_PX) + 2 * PAD_X;
-
 /**
  * A wide letter - Chinese, Japanese and Korean letters, and the full-width
  * forms - which the type a sheet's lines are set in takes from a fallback,
@@ -117,46 +114,14 @@ export const sheetOfText = (t: { text: string; markdown?: true; point?: number }
 /** The sheet at ACS 1996's point, kept for the texts asked about last. */
 function sheetAtAcs(text: string, md: boolean): TextSheet {
   // (laid out again once the type has come)
-  const key = `${md ? typeVersion() + 1 : 0}\u0000${text}`;
+  const column = md ? part("column") : null;
+  const key = `${column ? column.typeVersion() + 1 : 0}\u0000${text}`;
   const had = sheets.get(key);
   if (had) return had;
-  const s = md ? markdownSheet(text) : plainSheet(text);
+  const s = column ? column.markdownSheet(text) : plainSheet(text);
   if (sheets.size >= MOST_SHEETS) sheets.delete(sheets.keys().next().value!);
   sheets.set(key, s);
   return s;
-}
-
-/** A Markdown text's sheet: its first rows formatted, as many as a sheet's 40 lines' height holds - never fewer than a few lines' room. */
-function markdownSheet(text: string): TextSheet {
-  const most = (SHEET_MOST_LINES * SHEET_LINE_PT + 2 * SHEET_PAD_PT) / SHEET_PT_PER_PX;
-  // (its first blocks alone, as many as fill it: a long text's sheet laid out as quickly as a short one's)
-  const blocks = readMarkdown(text).blocks;
-  let laid = layOut(blocks.slice(0, 8), SHEET_MD_PX, measureText);
-  for (let n = 16; laid.height < most && n / 2 < blocks.length; n *= 2) laid = layOut(blocks.slice(0, n), SHEET_MD_PX, measureText);
-  const least = (SHEET_LEAST_LINES * SHEET_LINE_PT + 2 * SHEET_PAD_PT) / SHEET_PT_PER_PX;
-  // (the rows that fit - and where some do not, those that fit over a line left for saying so)
-  const line = SHEET_LINE_PT / SHEET_PT_PER_PX;
-  const fit = (room: number) => {
-    let n = 0;
-    let at = 0;
-    for (const r of laid.rows) {
-      if (r.y + r.h > room) break;
-      n++;
-      at = r.y + r.h;
-    }
-    return { n, at };
-  };
-  let { n: rows, at: foot } = fit(most - PAD_FOOT);
-  const goesOn = rows < laid.rows.length;
-  if (goesOn) ({ n: rows, at: foot } = fit(most - PAD_FOOT - line));
-  const scale = SHEET_PT_PER_PX * POINT;
-  // (where the first row it does not show begins in the text written: its first words', a table's row's too)
-  const next = laid.rows[rows];
-  const words = next?.pieces.map((p) => p.src).filter((at) => at >= 0) ?? [];
-  const more = next ? (words.length ? Math.min(...words) : next.src) : undefined;
-  const h = goesOn ? foot + line + PAD_FOOT : Math.max(least, Math.min(laid.height, foot + PAD_FOOT));
-  const rest = more != null ? { lines: linesOf(text) - text.slice(0, more).split("\n").length + 1, x: PAD_X * scale, y: (foot + line / 2) * scale } : undefined;
-  return { w: SHEET_MD_PX * scale, h: h * scale, lines: [], cols: SHEET_MOST_COLS, md: { laid, rows, scale }, ...(more != null ? { more, rest } : {}) };
 }
 
 /** A text's sheet, its lines as they are written. */

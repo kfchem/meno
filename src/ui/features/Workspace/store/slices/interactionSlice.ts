@@ -10,6 +10,7 @@ import {
   type Stroke,
 } from "../../utils/stroke";
 import { bondLengthFrom } from "../../utils/magnified";
+import { carriedWith } from "../../projections/extend";
 
 type SetState = StoreApi<EditorState>["setState"];
 type GetState = StoreApi<EditorState>["getState"];
@@ -173,24 +174,60 @@ export function createInteractionSlice(set: SetState, get: GetState) {
             pointer: pointer ?? null,
             mode: "snap",
             preview: pointer ?? null,
+            // (a longer group of a chair or a Haworth ring goes whole)
+            carried: carriedWith(prev.model, atomId),
           },
           hovered,
         };
       }),
 
+    beginBondDrag: (bondId: number, from: { x: number; y: number }) =>
+      set((prev: EditorState) => {
+        const bond = prev.model.bonds.find((b) => b.id === bondId);
+        const a = bond && prev.model.atoms.find((x) => x.id === bond.a);
+        if (!bond || !a) return prev;
+        // (no hover left on what moves: the bond, its atoms and their bonds)
+        const ends = new Set([bond.a, bond.b]);
+        let hovered = prev.hovered;
+        if (hovered.atomId != null && ends.has(hovered.atomId)) hovered = { atomId: null, bondId: hovered.bondId };
+        if (hovered.bondId != null && prev.model.bonds.some((b) => b.id === hovered.bondId && (ends.has(b.a) || ends.has(b.b))))
+          hovered = { atomId: hovered.atomId, bondId: null };
+        return {
+          ...prev,
+          moveDrag: {
+            active: true,
+            atomId: bond.a,
+            pointer: { x: from.x, y: from.y },
+            mode: "snap",
+            preview: { x: a.x, y: a.y },
+            bond: { id: bond.id, with: bond.b, from: { x: from.x, y: from.y }, shift: false, free: false },
+          },
+          hovered,
+        };
+      }),
+
+    setMoveKeys: (shift: boolean, free: boolean) =>
+      set((prev: EditorState) => {
+        if (!prev.moveDrag.active) return prev;
+        const bond = prev.moveDrag.bond;
+        if (!bond) return !!prev.moveDrag.keyFree === free ? prev : { ...prev, moveDrag: { ...prev.moveDrag, keyFree: free } };
+        if (bond.shift === shift && bond.free === free) return prev;
+        return { ...prev, moveDrag: { ...prev.moveDrag, bond: { ...bond, shift, free } } };
+      }),
+
     /**
      * Preview position of the dragged atom, written by MovePreview2D once per
      * frame. Ignore sub-pixel jitter so the layers reading it do not re-render
-     * for movement nobody can see.
+     * for movement nobody can see. `to`, where it is on its way to.
      */
-    setMoveDragPreview: (x: number, y: number) =>
+    setMoveDragPreview: (x: number, y: number, to?: { x: number; y: number }) =>
       set((prev: EditorState) => {
         if (!prev.moveDrag.active) return prev;
         const cur = prev.moveDrag.preview;
         if (cur && Math.abs(cur.x - x) < 1e-4 && Math.abs(cur.y - y) < 1e-4) {
           return prev;
         }
-        return { ...prev, moveDrag: { ...prev.moveDrag, preview: { x, y } } };
+        return { ...prev, moveDrag: { ...prev.moveDrag, preview: { x, y }, to: to ?? null } };
       }),
 
     updateMovePointer: (x: number, y: number) =>
@@ -239,6 +276,8 @@ export function createInteractionSlice(set: SetState, get: GetState) {
         ...prev,
         extend: prev.extend.active ? ended : prev.extend,
         shapeDraft: null,
+        orbitalDraft: null,
+        tableDraft: null,
         arrowDraft: null,
         inkDraft: null,
         // (the electron-pushing mode itself stays: only the arrow begun goes)
@@ -259,14 +298,19 @@ export function createInteractionSlice(set: SetState, get: GetState) {
         figureLit: null,
         hoveredMeasure3d: null,
         hoveredArrow: null,
+        hoveredHead: null,
         hoveredPlus: null,
         hoveredCaption: null,
+        hoveredNumber: null,
         hoveredMark: null,
         hoveredPdf: null,
         hoveredPicture: null,
         hoveredSlide: null,
         hoveredShape: null,
         shapeDraft: null,
+        orbitalDraft: null,
+        tableDraft: null,
+        morphFrom: null,
         hoveredInk: null,
         inkDraft: null,
         arrowDraft: null,
@@ -287,13 +331,14 @@ export function createInteractionSlice(set: SetState, get: GetState) {
         labelEdit: { active: false, atomId: null, value: "" },
         captionEdit: null,
         captionLeft: null,
-        pushDraw: null,
         wordsWriting: null,
+        pushDraw: null,
         quickAdd: null,
         workflowMenu: null,
         pdfWords: null,
         pdfPicture: null,
         menuAsk: null,
+        exportAsk: null,
         textToWrite: null,
         // (and no talk being given: one that failed ends)
         presenting: null,

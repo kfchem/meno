@@ -121,7 +121,9 @@ describe("Selection2D", () => {
 
   it("lets Escape cancel the turn and the button's coming up lay only what the gesture drops", () => {
     expect(source).toMatch(/g = turnCancelled\(g\);/);
-    expect(source).toMatch(/const stops = turnStops\(st\.model, st\.sel\.atoms\);/);
+    // (the stops of the atoms the turn takes: a bond selected alone, its two atoms - utils/selection `atomsTaken`)
+    expect(source).toMatch(/const turning = atomsTaken\(st\.model, st\.sel\);/);
+    expect(source).toMatch(/const stops = turnStops\(st\.model, turning\);/);
     expect(source).toMatch(/const drop = turnDropped\(g, pointed\(\), stops\);\s*if \(drop != null\) lay\(drop\);/);
   });
 });

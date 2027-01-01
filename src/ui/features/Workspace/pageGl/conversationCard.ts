@@ -12,35 +12,13 @@
  * only `cardRect` gives world units, y up, as the frame has them.
  */
 import { COLORS } from "../../../theme/colors";
-import { answerLine, callSaid, exchangeRows } from "../conversation/said";
+import { callLine, exchangeRows } from "../conversation/said";
+import { replyStretches, tabsOut } from "../conversation/replyStretches";
 import type { Said } from "../conversation/types";
+import { CARD, cardRect, FRAME_LEAST, framedForCard } from "./conversationFrame";
 import { baselineIn, textWidth, wrapRuns, type Run } from "./texts";
-import { pagePx } from "./units";
 
-/**
- * Its lengths, in page px: its width - 9 bonds of 48, a little over a third of a frame put down 24 bonds wide - and the room it keeps from
- * the frame's edge; its room inside; its reply words' size and line, and its quiet words'; the gap between blocks and after a list item; the
- * ground a question stands on, and the chips (Keep, Discard); the least the ask field at its foot takes (pageGl/field).
- */
-export const CARD = {
-  w: 432,
-  pad: 12,
-  side: 14,
-  top: 12,
-  bottom: 12,
-  size: 13,
-  line: 19,
-  quietSize: 11,
-  quietLine: 16,
-  gap: 10,
-  itemGap: 4,
-  indent: 16,
-  question: { share: 0.85, padX: 10, padY: 8, radius: 10 },
-  chip: { h: 22, padX: 10, gap: 6, size: 11, radius: 11 },
-  ask: 44,
-  chipShadow: { blurPx: 2, offsetYPx: 1, alpha: 0.05 },
-  radius: 12,
-} as const;
+export { CARD, cardRect, FRAME_LEAST, framedForCard };
 
 /** What a card is made of: a run of words, as inline code (Plex Mono) or not. */
 export type Span = { text: string; code?: true };
@@ -56,10 +34,17 @@ export type CardBlock =
   | { kind: "tool"; text: string; failed: boolean }
   | { kind: "note"; text: string }
   /** The changes waiting; `notes`, what is to be said of them in the attention colour - the steps they make run again, why Discard left them. */
-  | { kind: "changes"; notes?: string[] };
+  | { kind: "changes"; said?: string; notes?: string[] };
 
-/** What else the card says besides what was said: that the model is working, and that it changed the page, its changes waiting to be kept or discarded. */
-export type CardState = { running?: boolean; heard?: string; changed?: boolean; notes?: string[] };
+/**
+ * What else the card says besides what was said: that the model is working - or what a command it called is doing, waiting on a
+ * program (`working`, the table's words: "Making the 3D structure…") - and that it changed the page, its changes waiting to be kept or
+ * discarded.
+ */
+export type CardState = { running?: boolean; heard?: string; working?: string; changed?: boolean; changes?: string; notes?: string[] };
+
+/** What a card says while its turn runs: what a command is doing, where one waits on a program; else that it is talking. */
+export const runningSaid = (working?: string) => working || "Talking…";
 
 /** How much of a reply coming in a card shows, at most, in characters: its latest - the whole of it once it has come. */
 export const HEARD_SHOWN = 4000;
@@ -78,13 +63,13 @@ export function heardShown(text: string): string {
 const BULLET = /^\s*(?:[-*•])\s+(.*)$/;
 const NUMBERED = /^\s*(\d+[.)])\s+(.*)$/;
 
-/** `text` as inline code and the words between it: a pair of backticks makes code of what is between them; one alone is a letter like any. */
+/** `text` as inline code and the words between it: a pair of backticks, or of as many together, makes code of what is between them; one alone is a letter like any. */
 export function spansOf(text: string): Span[] {
   const spans: Span[] = [];
   let at = 0;
-  for (const m of text.matchAll(/`([^`\n]+)`/g)) {
+  for (const m of text.matchAll(/(`+)([^`\n]+)\1/g)) {
     if (m.index > at) spans.push({ text: text.slice(at, m.index) });
-    spans.push({ text: m[1], code: true });
+    spans.push({ text: m[2], code: true });
     at = m.index + m[0].length;
   }
   if (at < text.length) spans.push({ text: text.slice(at) });
@@ -93,42 +78,40 @@ export function spansOf(text: string): Span[] {
 
 /**
  * A model's words as blocks: each line a line of its own (as the column shows them), a blank line the gap between paragraphs, a line that
- * starts "- ", "* " or "1. " a list item (its marker kept as written, "-" and "*" a bullet), and a line between two lines of three
- * backticks in code, as it was written. Nothing else is read as a mark.
+ * starts "- ", "* " or "1. " a list item (its marker kept as written, "-" and "*" a bullet), and a line whose columns matter
+ * (conversation/replyStretches) in code, as it was written. Nothing else is read as a mark. `coming`, more of them is to come;
+ * `unseen`, what came before them and is not shown (`heardShown`).
  */
-export function replyBlocks(text: string): CardBlock[] {
+export function replyBlocks(text: string, coming = false, unseen = ""): CardBlock[] {
   const blocks: CardBlock[] = [];
   let paragraph = false;
-  let fenced = false;
   let before: CardBlock["kind"] | null = null;
-  for (const line of text.replace(/\r\n?/g, "\n").split("\n")) {
-    if (/^\s*```/.test(line)) {
-      fenced = !fenced;
+  for (const stretch of replyStretches(text, coming, unseen)) {
+    const lines = stretch.text.replace(/\n$/, "").split("\n");
+    if (stretch.fenced) {
+      lines.forEach((line, k) => blocks.push({ kind: "reply", spans: [{ text: tabsOut(line), code: true }], ...(k > 0 ? { gap: 0 } : {}) }));
       before = null;
       paragraph = false;
       continue;
     }
-    if (!fenced && !line.trim()) {
-      paragraph = false;
-      before = null;
-      continue;
-    }
-    if (fenced) {
-      blocks.push({ kind: "reply", spans: [{ text: line, code: true }], ...(before === "reply" ? { gap: 0 } : {}) });
+    for (const line of lines) {
+      if (!line.trim()) {
+        paragraph = false;
+        before = null;
+        continue;
+      }
+      const bullet = stretch.columns ? null : BULLET.exec(line);
+      const numbered = stretch.columns || bullet ? null : NUMBERED.exec(line);
+      if (bullet || numbered) {
+        blocks.push({ kind: "item", marker: bullet ? "•" : numbered![1], spans: spansOf(bullet ? bullet[1] : numbered![2]), ...(before === "item" ? { gap: CARD.itemGap } : {}) });
+        before = "item";
+        paragraph = true;
+        continue;
+      }
+      blocks.push({ kind: "reply", spans: stretch.columns ? [{ text: tabsOut(line), code: true }] : spansOf(line.trim()), ...(paragraph && before === "reply" ? { gap: 0 } : {}) });
       before = "reply";
-      continue;
-    }
-    const bullet = BULLET.exec(line);
-    const numbered = bullet ? null : NUMBERED.exec(line);
-    if (bullet || numbered) {
-      blocks.push({ kind: "item", marker: bullet ? "•" : numbered![1], spans: spansOf(bullet ? bullet[1] : numbered![2]), ...(before === "item" ? { gap: CARD.itemGap } : {}) });
-      before = "item";
       paragraph = true;
-      continue;
     }
-    blocks.push({ kind: "reply", spans: spansOf(line.trim()), ...(paragraph && before === "reply" ? { gap: 0 } : {}) });
-    before = "reply";
-    paragraph = true;
   }
   return blocks;
 }
@@ -142,7 +125,7 @@ export function cardBlocks(said: readonly Said[], state: CardState = {}): CardBl
   const blocks: CardBlock[] = [];
   for (const r of exchangeRows(said)) {
     if (r.kind === "call") {
-      blocks.push({ kind: "tool", text: r.answer ? `${callSaid(r.call)} · ${answerLine(r.answer)}` : callSaid(r.call), failed: !!r.answer && !r.answer.ok });
+      blocks.push({ kind: "tool", text: callLine(r.call, r.answer), failed: !!r.answer && !r.answer.ok });
       continue;
     }
     const s = r.said;
@@ -151,9 +134,14 @@ export function cardBlocks(said: readonly Said[], state: CardState = {}): CardBl
     else if (s.by === "meno") blocks.push({ kind: "note", text: s.text });
   }
   // (a reply coming in: its words so far, as it will be laid once whole - then that it is working)
-  if (state.running && state.heard) blocks.push(...replyBlocks(heardShown(state.heard)));
-  if (state.running) blocks.push({ kind: "note", text: "Talking…" });
-  if (state.changed) blocks.push({ kind: "changes", ...(state.notes?.length ? { notes: state.notes } : {}) });
+  if (state.running && state.heard) {
+    const shown = heardShown(state.heard);
+    // (what is not shown of them: all before the line that says so, and what follows it)
+    const unseen = shown === state.heard ? "" : state.heard.slice(0, state.heard.length - (shown.length - "\u2026\n".length));
+    blocks.push(...replyBlocks(shown, true, unseen));
+  }
+  if (state.running) blocks.push({ kind: "note", text: runningSaid(state.working) });
+  if (state.changed) blocks.push({ kind: "changes", ...(state.changes ? { said: state.changes } : {}), ...(state.notes?.length ? { notes: state.notes } : {}) });
   return blocks;
 }
 
@@ -174,7 +162,7 @@ const TEXT_TONE = { reply: COLORS.ink, tool: COLORS.quiet, failed: COLORS.attent
 /** Spans as runs of one colour, code in Plex Mono. */
 const runsOf = (spans: readonly Span[], color: string): Run[] => spans.map((s) => ({ text: s.text, color, ...(s.code ? { mono: true as const } : {}) }));
 
-/** The changes bar's words, and its chips: Keep, then Discard. */
+/** The changes bar's words where nothing counts what they did (conversation/changesSaid `changesCounted`), and its chips: Keep, then Discard. */
 export const CHANGED_SAID = "It changed the page, as one undo step.";
 export const CHIPS = [
   { key: "keep", text: "Keep" },
@@ -227,7 +215,7 @@ export function cardLayout(blocks: readonly CardBlock[], widthPx: number = CARD.
       wrapped.forEach((l, k) => put(l.runs, CARD.side, y + k * CARD.quietLine, CARD.quietSize, CARD.quietLine, l.width));
       y += wrapped.length * CARD.quietLine;
     } else {
-      const wrapped = wrapRuns([{ text: CHANGED_SAID, color: COLORS.ink }], CARD.quietSize, inner);
+      const wrapped = wrapRuns([{ text: b.said ?? CHANGED_SAID, color: COLORS.ink }], CARD.quietSize, inner);
       wrapped.forEach((l, k) => put(l.runs, CARD.side, y + k * CARD.quietLine, CARD.quietSize, CARD.quietLine, l.width));
       y += wrapped.length * CARD.quietLine + CARD.chip.gap;
       let x = CARD.side;
@@ -287,35 +275,4 @@ export function cardWindow(layout: CardLayout, offset: number, view: number): Ca
     boxes: layout.boxes.filter((b) => seen(b.y, b.h)).map((b) => ({ ...b, y: b.y - at })),
     chips: layout.chips.filter((c) => seen(c.y, c.h)).map((c) => ({ ...c, y: c.y - at })),
   };
-}
-
-/**
- * Where its card lies in a frame (world units, y up, as a frame has them): against its right edge, `CARD.pad` in from it, from the top
- * padding to the bottom - the frame's height less its padding - `CARD.w` wide, or the frame's width less its padding where that is less.
- * None where no room is left.
- */
-export function cardRect(frame: { x0: number; y0: number; x1: number; y1: number }): { x0: number; y0: number; x1: number; y1: number } | null {
-  const pad = pagePx(CARD.pad);
-  const w = Math.min(pagePx(CARD.w), frame.x1 - frame.x0 - 2 * pad);
-  const h = frame.y1 - frame.y0 - 2 * pad;
-  if (!(w > 0) || !(h > 0)) return null;
-  return { x0: frame.x1 - pad - w, y0: frame.y0 + pad, x1: frame.x1 - pad, y1: frame.y1 - pad };
-}
-
-/** The least a frame is, in page px, to hold its card at its full width, its history a line high, and its ask field. */
-export const FRAME_LEAST = { w: CARD.w + 2 * CARD.pad, h: CARD.ask + CARD.line + CARD.top + CARD.bottom + 2 * CARD.pad } as const;
-
-/**
- * A frame grown to hold its card (docs/CONVERSATIONS.md, *The frame is its
- * scope*): at least `FRAME_LEAST` each way, in world units - where it is less,
- * its top and right edges kept (the tab is along its top, the card lies against
- * its right edge) and the frame grown to the left and downward. The same frame
- * where it holds its card already.
- */
-export function framedForCard<F extends { x0: number; y0: number; x1: number; y1: number }>(frame: F): F {
-  const w = pagePx(FRAME_LEAST.w);
-  const h = pagePx(FRAME_LEAST.h);
-  const x0 = frame.x1 - frame.x0 < w ? frame.x1 - w : frame.x0;
-  const y0 = frame.y1 - frame.y0 < h ? frame.y1 - h : frame.y0;
-  return x0 === frame.x0 && y0 === frame.y0 ? frame : { ...frame, x0, y0 };
 }

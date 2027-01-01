@@ -1,9 +1,10 @@
 import type { State, TabKind } from "./types";
 
 /**
- * Every live WebGL canvas is one browser graphics context. Browsers keep only
- * about 16 and silently drop the oldest, which blanks whichever view owned it,
- * so views are budgeted by the number of canvases they mount.
+ * How many workspaces are open at once: views are budgeted by the canvases
+ * they mount. All workspaces are drawn with one renderer (Workspace's
+ * utils/pageRenderer), so what each open one costs is its page kept ready,
+ * not a WebGL context.
  */
 export const CANVASES_PER_KIND: Partial<Record<TabKind, number>> = {
   workspace: 1,

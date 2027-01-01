@@ -11,7 +11,7 @@ import {
   type StyleChoice,
 } from "./style";
 import { automaticBaseline } from "./layout2d";
-import { labelFont } from "./labelFonts";
+import { labelFont, REGULAR } from "./labelFonts";
 
 /**
  * Every drawing setting in words: what it is called in the settings, what it
@@ -29,9 +29,9 @@ export type StyleGroup =
   | "Wavy and dative bonds"
   | "Labels"
   | "Aromatic rings"
-  | "Rings"
   | "Reaction arrows"
-  | "Electron-pushing arrows";
+  | "Electron-pushing arrows"
+  | "Arrows between atoms";
 
 export const STYLE_GROUPS: StyleGroup[] = [
   "Size",
@@ -42,9 +42,9 @@ export const STYLE_GROUPS: StyleGroup[] = [
   "Wavy and dative bonds",
   "Labels",
   "Aromatic rings",
-  "Rings",
   "Reaction arrows",
   "Electron-pushing arrows",
+  "Arrows between atoms",
 ];
 
 /** What a share is a share of, for a setting given as one. */
@@ -64,7 +64,9 @@ export type FieldKind =
   | { type: "colour" }
   /** Any typeface; `suggested` are those that come with Meno or stand for a journal's. */
   | { type: "typeface"; suggested: readonly string[] }
-  | { type: "choice"; options: readonly { value: string; label: string }[] };
+  | { type: "choice"; options: readonly { value: string; label: string }[] }
+  /** A weight of the style's typeface, by its number: those to choose from are the typeface's (./labelFonts `weightsOf`). */
+  | { type: "weight"; min: number; max: number };
 
 export type StyleField = {
   key: keyof DrawingStyle;
@@ -141,7 +143,7 @@ export const STYLE_FIELDS: StyleField[] = [
     group: "Lines",
     label: "Line ends and corners",
     description:
-      "Square ends with sharp corners, or round ends with round corners. Every line in the drawing, double and triple bonds included, follows the same choice - and a bold bond's free end, square or with its corners rounded.",
+      "Square ends with sharp corners, or round ends with round corners. Every line in the drawing, double and triple bonds included, follows the same choice - and so do the corners of a wedge's wide end and of a bold bond's ends.",
     kind: {
       type: "choice",
       options: [
@@ -357,6 +359,13 @@ export const STYLE_FIELDS: StyleField[] = [
     kind: length(3, 30, 0.5),
   },
   {
+    key: "labelWeight",
+    group: "Labels",
+    label: "Label weight",
+    description: "How heavy labels are set, and words in no typeface of their own: the weights the typeface has.",
+    kind: { type: "weight", min: 100, max: 1000 },
+  },
+  {
     key: "labelColor",
     group: "Labels",
     label: "Label colour",
@@ -490,21 +499,6 @@ export const STYLE_FIELDS: StyleField[] = [
     kind: share("ring radius", 0.2, 0.9, 0.01),
   },
 
-  // --- Rings -------------------------------------------------------------------
-  {
-    key: "sugars",
-    group: "Rings",
-    label: "Sugars",
-    description: "A sugar's ring as Meno lays a structure out: as a chair, where it is known which, or flat. Drawings already on the page stay as they are.",
-    kind: {
-      type: "choice",
-      options: [
-        { value: "chairs", label: "As chairs" },
-        { value: "flat", label: "Flat" },
-      ],
-    },
-  },
-
   // --- Reaction arrows -------------------------------------------------------
   {
     key: "reactionArrowThickness",
@@ -559,6 +553,16 @@ export const STYLE_FIELDS: StyleField[] = [
     description: "How far the back of the head is drawn in towards its point, as a share of the head's length: none draws a triangle, more a barbed head.",
     kind: share("arrowhead length", 0, 0.8, 0.01),
   },
+
+  // --- Arrows between atoms --------------------------------------------------
+  {
+    key: "linkArrowColor",
+    group: "Arrows between atoms",
+    label: "Arrow between atoms: colour",
+    description: "The colour of an arrow that ties one atom to another, where the arrow is given no colour of its own.",
+    kind: { type: "colour" },
+    automatic: "the bond colour",
+  },
 ];
 
 const FIELD_BY_KEY = new Map(STYLE_FIELDS.map((f) => [f.key, f]));
@@ -586,8 +590,12 @@ export function automaticValue(
       return "spaced";
     case "hashedWedgeEnd":
       return "short";
+    case "labelWeight":
+      return REGULAR;
     case "reactionArrowThickness":
       return style.lineThickness;
+    case "linkArrowColor":
+      return style.bondColor;
     case "labelBaseline":
       return automaticBaseline(labelFont(style.fontFamily).capHeight);
     default:
@@ -675,6 +683,8 @@ export function acceptValue(
       const name = value.trim();
       return isTypefaceName(name) ? name : undefined;
     }
+    case "weight":
+      return isFiniteNumber(value) ? clamp(Math.round(value), k.min, k.max) : undefined;
     case "choice":
       return typeof value === "string" &&
         k.options.some((o) => o.value === value)

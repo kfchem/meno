@@ -12,6 +12,22 @@
   "licence": "Apache-2.0",
   "homepage": "https://example.org/sketchkit",
   "environment": "uv",
+  "packageBytes": [
+    {
+      "system": "macos",
+      "arch": "aarch64",
+      "bytes": 40000000
+    },
+    {
+      "system": "macos",
+      "arch": "x86_64",
+      "bytes": 44000000
+    },
+    {
+      "system": "windows",
+      "bytes": 62000000
+    }
+  ],
   "roles": [
     {
       "role": "smiles"

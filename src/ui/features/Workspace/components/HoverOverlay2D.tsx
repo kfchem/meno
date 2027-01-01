@@ -2,12 +2,14 @@ import * as THREE from "three";
 import { useEffect, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEditor } from "../store";
-import { COLORS, ALPHA } from "../../../theme/colors";
+import { hoveredLit } from "../store/gesture";
+import { BLUE_MARK, markDepth, markStrength } from "./blueMark";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { lineHalfOf, type BondReach } from "../../../../lib/chem/layout2d";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { bandAround, bandStep, type BandClock } from "./hoverBand";
 import { allylCurveOf } from "../chem/eta";
+import { easeOutCubic, lightStep, unlit, type Light } from "./ringTiming";
 
 /** A band `half` wide either side of a line through `pts`, as an outline: along one side, then back along the other. */
 function bandAlong(pts: readonly { x: number; y: number }[], half: number): { x: number; y: number }[] {
@@ -23,11 +25,9 @@ function bandAlong(pts: readonly { x: number; y: number }[], half: number): { x:
 /** The highlight's width once it has come in, over THICKNESS_RATIO's. */
 const SETTLED = 1.35;
 const THICKNESS_RATIO = 0.16;
-/** How long a band takes to come in, and to go, and a pulse to run, in seconds. */
+/** How long a band takes to come in, and a pulse to run, in seconds: it goes as every light does (`lightStep`). */
 const DUR_IN = 0.16;
-const DUR_OUT = 0.12;
 const PULSE = 0.16;
-const easeOutCubic = (u: number) => 1 - Math.pow(1 - u, 3);
 /** How wide a band is at `u` of its way in: from three quarters, past its size, to settle. */
 function widthAt(u: number): number {
   if (u < 0.5) return 0.75 + 0.25 * easeOutCubic(u / 0.5);
@@ -36,7 +36,7 @@ function widthAt(u: number): number {
 }
 
 type Band = {
-  u: number;
+  light: Light;
   pulse: number;
   mesh: THREE.Mesh | null;
   drawnAt: string;
@@ -57,7 +57,7 @@ type Band = {
 export default function HoverOverlay2D() {
   // (what it reads, and only that: the whole state renders it again at every change of anything)
   const model = useEditor((s) => s.model);
-  const hovered = useEditor((s) => s.hovered);
+  const hovered = useEditor(hoveredLit);
   const hoverPulse = useEditor((s) => s.hoverPulse);
   const drawn = useDrawnLayout();
   // (where a band's bond is in the layout: looked for once each time the
@@ -83,7 +83,7 @@ export default function HoverOverlay2D() {
   const [, setFrame] = useState(0);
 
   const hb = hovered.bondId;
-  if (hb != null && !bands.current.has(hb)) bands.current.set(hb, { u: 0, pulse: 0, mesh: null, drawnAt: "", found: null, clock: { last: null } });
+  if (hb != null && !bands.current.has(hb)) bands.current.set(hb, { light: unlit(), pulse: 0, mesh: null, drawnAt: "", found: null, clock: { last: null } });
   // a pulse on the hovered bond runs from its start, the band where it is
   if (hoverPulse.nonce !== pulsed.current) {
     pulsed.current = hoverPulse.nonce;
@@ -103,14 +103,14 @@ export default function HoverOverlay2D() {
     const margin = Math.max(0, settledHalf - lineHalf);
     const ext = 0.04 * L;
     for (const [id, band] of bands.current) {
-      const inward = id === hovered.bondId;
+      // the bond where it is drawn: one deleted under the pointer is not, and its band goes with it, where it was
+      const { i1, i2, k } = find(band, id);
+      const there = i1 >= 0 && i2 >= 0;
+      const inward = there && id === hovered.bondId;
       // (its own time, not the frame's: a first frame after a zoom or a pause starts it, and never takes it in at once)
-      const dt = bandStep(band.clock, now, (inward ? band.u < 1 : band.u > 0) || band.pulse > 0);
-      const u = Math.min(1, Math.max(0, band.u + (inward ? dt / DUR_IN : -dt / DUR_OUT)));
-      if (u !== band.u || band.clock.last != null) {
-        band.u = u;
-        moving = true;
-      }
+      const dt = bandStep(band.clock, now, (inward ? band.light.u < 1 : band.light.u > 0) || band.pulse > 0);
+      const { u, s } = lightStep(band.light, inward, dt, DUR_IN);
+      if (band.clock.last != null) moving = true;
       if (band.pulse > 0) {
         band.pulse = Math.max(0, band.pulse - dt / PULSE);
         moving = true;
@@ -123,22 +123,24 @@ export default function HoverOverlay2D() {
       }
       const mesh = band.mesh;
       if (!mesh) continue;
-      // the bond where it is drawn, and how far its drawing reaches off its
-      // line at each end: the band follows that, so neither a wedge's broad
-      // end nor a double bond's second line stands out past it
-      const { i1, i2, k } = find(band, id);
-      if (i1 < 0 || i2 < 0) {
-        mesh.visible = false;
+      if (!there) {
+        const strength = markStrength(s);
+        (mesh.material as THREE.MeshBasicMaterial).opacity = strength;
+        mesh.position.z = markDepth(strength);
+        mesh.visible = band.drawnAt !== "" && strength > 0.005;
         continue;
       }
+      // (how far its drawing reaches off its line at each end: the band
+      // follows that, so neither a wedge's broad end nor a double bond's
+      // second line stands out past it)
       const a1 = drawn.atoms[i1];
       const a2 = drawn.atoms[i2];
       let reach: BondReach = { left1: lineHalf, right1: lineHalf, left2: lineHalf, right2: lineHalf };
       if (k >= 0 && drawn.layout.reach[k]) reach = drawn.layout.reach[k];
       // (a pulse: narrower and brighter, and back, over its run)
       const swing = Math.sin(Math.PI * band.pulse);
-      const w = targetWorld * widthAt(band.u) * (1 - 0.25 * swing);
-      const opacity = Math.min(1, ALPHA.highlight * easeOutCubic(band.u) * (1 + 0.35 * swing));
+      const w = targetWorld * widthAt(u) * (1 - 0.25 * swing);
+      const opacity = Math.min(1, markStrength(s) * (1 + 0.35 * swing));
       // (an η3-allyl's bond: its curve banded with it - chem/eta)
       const bond = model.bonds.find((b) => b.id === id);
       const arc = bond?.endpoints?.length === 3 ? allylCurveOf(bond, new Map(drawn.atoms.map((a) => [a.id, a])), model.bonds) : null;
@@ -161,6 +163,7 @@ export default function HoverOverlay2D() {
         old?.dispose();
       }
       (mesh.material as THREE.MeshBasicMaterial).opacity = opacity;
+      mesh.position.z = markDepth(opacity);
       mesh.visible = opacity > 0.005;
     }
     if (moving) {
@@ -180,17 +183,9 @@ export default function HoverOverlay2D() {
             const band = bands.current.get(id);
             if (band) band.mesh = m;
           }}
-          position={[0, 0, -0.02]}
           visible={false}
         >
-          <meshBasicMaterial
-            color={COLORS.highlight}
-            transparent
-            opacity={0}
-            depthTest={true}
-            depthWrite={false}
-            toneMapped={false}
-          />
+          <meshBasicMaterial {...BLUE_MARK} />
         </mesh>
       ))}
     </group>

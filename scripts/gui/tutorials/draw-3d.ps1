@@ -1,7 +1,7 @@
 # How do I draw a structure and see it in 3D? The card Meno shows as it
 # first starts, "Set up chemistry?" - the reader's to answer, so it is shot
 # in an empty home and answered "Not now" there - then a ring led round with
-# the pointer, and its 3D structure from its right-click menu, recorded in a
+# the pointer, and its 3D structure from its right-click menu, chosen whole, recorded in a
 # copy of the prepared home, where a person added the plugin by hand: the 3D
 # structure rising out of the drawing.
 #
@@ -62,6 +62,12 @@ Step chain Click -At (Part Button "Chain" -Within "Add")
 Wait-NoNotice
 Step lead-ring Drag -At (Point $start[0] $start[1]) -Path $ring -Traced
 Wait-NoNotice
+# (an atom's own menu holds what is the atom's: the ring is chosen whole by holding it, unrecorded - the step's words say it - and
+# its menu, the structure's, has 3D structure)
+Suspend-Steps
+Step choose LongPress -At (Point $start[0] $start[1])
+Resume-Steps
+Start-Sleep -Milliseconds 600
 Step right-click RightClick -At (Point $start[0] $start[1])
 Wait-NoNotice
 Step make-3d Click -At (Part MenuItem "3D structure")

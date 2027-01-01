@@ -12,19 +12,20 @@
  * - so a workspace closing stops its renders (`stopRenders`, as its tab
  * closes: App's `closeTab`).
  */
-import { join } from "@tauri-apps/api/path";
-import { readFile } from "@tauri-apps/plugin-fs";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { pluginsFilling, presetsFor, type PythonPlugin } from "../../../../lib/calc/catalog";
-import { addedNow, pluginClient, useReaders } from "../../../../lib/calc/workers";
+import { presetsFor } from "../../../../lib/calc/catalog";
+import { addedNow, pluginClient } from "../../../../lib/calc/workers";
 import { givenValue, askKey, useAsks } from "../../../../lib/calc/asks";
-import { isAsk, readGrid, resultKey, resultsOn } from "../../../../lib/calc/results";
+import { isAsk, readGrid, resultKey } from "../../../../lib/calc/results";
+import { listsAt } from "../utils/motions";
 import { isoOf } from "../../../../lib/calc/grids";
 import { finished, jobFolder, jobOf, readJobLog, removeJob, runningOf, startJob, stopJob, trimJob } from "../../../../lib/jobs";
 import type { OptionValues } from "../../../../lib/options";
 import { CANVAS_LOOK, finishEntry, motionEntry, tooShort } from "./renderOptions";
 import { withPresets } from "./presets";
+import type { MoleculeName } from "./filmSteps";
+import { formulaOf } from "../../../../lib/io/coordinates";
 import { lookFor, tooOld } from "../../../../lib/plugins/installed";
 import { holdFilm } from "../../../../lib/picture/held";
 import { FILM_FOR_SLIDES } from "../../../../lib/picture/image";
@@ -34,14 +35,17 @@ import { style3dOf } from "../style3dOf";
 import type { EditorStore } from "../store";
 import type { Molecule3D, PictureItem } from "../store/types";
 import { withEnding } from "../../../../lib/io/beside";
+import { readIn } from "../../../../lib/io/chosen";
 import { pictureToAdd } from "../utils/pictures";
-import { freePlace, pageBoxes } from "../utils/freePlace";
+import { conversationRooms, freeOutside, pageBoxes } from "../utils/freePlace";
 import { PX } from "../workflow/look";
+import { NOTES_MARK_GAP_PX, NOTES_MARK_PX } from "../utils/molecule3d";
 import { frameWords, wordsReach } from "./frameWords";
 import { styleOf } from "../../../../lib/chem/style";
 import { surfaceOf } from "../utils/surfaces";
 import { carriedOf } from "../utils/workspace";
-import { readPrepared } from "../workflow/programs";
+import { readPrepared } from "../workflow/programPrepared";
+import { progressOf, renderer, SCENE } from "./renderer";
 import { renderScene, type RenderAsk, type Shown3D } from "./renderScene";
 
 /** A render under way, or one that failed: what it makes, where it will lie on the page, how far it is, and what its job said last. */
@@ -73,11 +77,21 @@ type Renders = { list: Rendering[] };
 /** A render's place as a box, in the page's units. */
 export const boxOf = (at: Rendering["at"]) => ({ x0: at.x - at.w / 2, x1: at.x + at.w / 2, y0: at.y - at.h / 2, y1: at.y + at.h / 2 });
 
-/** A render's frame with its words where they stand below it (frameWords), in the page's units: what is kept clear for it, and what the view eases to. */
+/**
+ * A render's frame with its words where they stand below it (frameWords), in the page's units - and, `noted`, the mark of its
+ * note beside its top right corner (components/NotesMark3D: `NOTES_MARK_GAP_PX` out, `NOTES_MARK_PX` wide): what is kept clear
+ * for it, and what the view eases to.
+ */
 export function withWords(at: Rendering["at"], noted = false) {
   const b = boxOf(at);
-  const reach = wordsReach(at.w / PX, frameWords(at.w / PX, at.h / PX, undefined, false, noted));
-  return { x0: b.x0 - reach.side * PX, x1: b.x1 + reach.side * PX, y0: b.y0 - reach.below * PX, y1: b.y1 };
+  const reach = wordsReach(at.w / PX, frameWords(at.w / PX, at.h / PX));
+  const mark = noted ? (NOTES_MARK_GAP_PX + NOTES_MARK_PX) * PX : 0;
+  return { x0: b.x0 - reach.side * PX, x1: Math.max(b.x1 + reach.side * PX, b.x1 + mark), y0: b.y0 - reach.below * PX, y1: b.y1 };
+}
+
+/** What a render says only of how what it makes is, in the grey mark beside its frame (Renders2D): its note - none once it has failed, its frame saying why. */
+export function renderInfo(r: Pick<Rendering, "note" | "state">): readonly string[] {
+  return r.note && r.state !== "failed" ? [r.note] : [];
 }
 
 const stores = new WeakMap<EditorStore, UseBoundStore<StoreApi<Renders>>>();
@@ -90,7 +104,7 @@ export function rendersOf(store: EditorStore): UseBoundStore<StoreApi<Renders>> 
     // (their frames kept clear by what is put on the page meanwhile - a file opened, a set placed: utils/freePlace `pageBoxes`)
     r.subscribe((s, was) => {
       if (s.list.length === was.list.length && s.list.every((x, i) => x.at === was.list[i].at)) return;
-      store.setState({ renderFrames: s.list.map((x) => withWords(x.at)) });
+      store.setState({ renderFrames: s.list.map((x) => withWords(x.at, !!x.note)) });
     });
   }
   return r;
@@ -119,49 +133,11 @@ function waitFor(ms: number, closing: AbortSignal): Promise<void> {
   });
 }
 
-/** The plugin that renders: the one chosen in Settings among those added, else the first added. */
-export function renderer(): PythonPlugin | undefined {
-  const added = useReaders.getState().state;
-  const can = pluginsFilling("render").filter((p) => added[p.id] === "added");
-  const chosen = useAppSettings.getState().plugins.roles.render;
-  return can.find((p) => p.id === chosen) ?? can[0];
-}
-
 /** How often a render's job is looked at. */
 const LOOK_MS = 1000;
-/** What the scene is called in its job's folder. */
-/** What the scene Meno writes is called in a render's job's folder. */
-export const SCENE = "scene.gltf";
 let next = 1;
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-/** "progress 12/240": how far a job is, as its log says it last. */
-export function progressOf(text: string): { done: number; total: number } | null {
-  let found: { done: number; total: number } | null = null;
-  // (a line ends with \n, \r\n or a lone \r - as some systems' pipes and a program's own redraws leave it)
-  for (const m of text.matchAll(/(?:^|[\r\n])progress (\d+)\/(\d+)[ \t]*(?=[\r\n]|$)/g)) {
-    const done = Number(m[1]);
-    const total = Number(m[2]);
-    if (total > 0 && done <= total) found = { done, total };
-  }
-  return found;
-}
-
-/**
- * What a render running says of how far it is, in Meno's own words and never
- * a line of its program's: a picture, that it is rendering and, where its
- * program says how far, the percent; a film of `frames` frames, the frame it
- * is on of how many, and the percent. `progress` is hundredths of the whole
- * (a job's own `done` of `total`), not frames.
- */
-export function renderWords(film: boolean, frames: number | undefined, progress: { done: number; total: number } | null | undefined): string {
-  if (!progress || !(progress.total > 0)) return "Rendering\u2026";
-  const share = Math.min(1, Math.max(0, progress.done / progress.total));
-  const percent = Math.round(100 * share);
-  if (!film || !frames || frames < 2) return `Rendering ${percent}%\u2026`;
-  return `Frame ${Math.min(frames, Math.floor(share * frames) + 1)} of ${frames} \u00b7 ${percent}%\u2026`;
-}
 
 /**
  * The molecules in 3D `ids` as they are shown: carried as a copy carries
@@ -171,19 +147,16 @@ export function renderWords(film: boolean, frames: number | undefined, progress:
  */
 export async function shownOf(store: EditorStore, ids: readonly number[]): Promise<Shown3D[]> {
   const st = store.getState();
-  const carried = carriedOf(st);
+  const carried = carriedOf(st, ids);
   const asks = useAsks.getState().state;
   const out: Shown3D[] = [];
-  for (let i = 0; i < st.molecules3d.length; i++) {
-    const id = st.molecules3d[i].id;
-    if (!ids.includes(id)) continue;
+  for (const [i, { id, calc }] of st.molecules3d.filter((x) => ids.includes(x.id)).entries()) {
     const m = carried[i];
     const open = st.lists3d[id];
-    const list = open ? resultsOn(st.molecules3d[i].calc?.results, "list").find((r) => resultKey(r) === open.list) : undefined;
+    const list = open ? listsAt(m, st.frames3d[id] ?? 0).find((r) => resultKey(r) === open.list) : undefined;
     const row = list && open?.row != null ? list.rows[open.row] : undefined;
     const given = <T>(v: unknown, read: (x: unknown) => T | undefined): T | undefined => {
       if (!isAsk(v)) return read(v);
-      const calc = st.molecules3d[i].calc;
       if (!calc || asks[askKey(calc.source, list?.from, v.ask)] !== "given") return undefined;
       return read(givenValue(calc.source, list?.from, v.ask));
     };
@@ -243,7 +216,7 @@ export async function startRender(store: EditorStore, ids: readonly number[], as
   const there = pageBoxes(st, styleOf(st.docStyle));
   // (with its words, where they stand below it: clear of all as the frame is)
   const reach = withWords({ x: 0, y: 0, w, h }, !!rendered.note);
-  const place = freePlace(there, reach, { x: page.maxX + NOMINAL_BOND_LENGTH + reach.x1, y: (page.minY + page.maxY) / 2 }, NOMINAL_BOND_LENGTH);
+  const place = freeOutside(there, conversationRooms(st), reach, { x: page.maxX + NOMINAL_BOND_LENGTH + reach.x1, y: (page.minY + page.maxY) / 2 }, NOMINAL_BOND_LENGTH);
   const at = { x: place.x, y: place.y, w, h };
   const around = { x0: page.minX, x1: page.maxX, y0: page.minY, y1: page.maxY };
   renders.setState((s) => ({ list: [...s.list, { key, kind: ask.kind, at, around, state: "preparing", started: Date.now(), ...(ask.kind === "film" ? { frames: rendered.frames } : {}), ...(rendered.note ? { note: rendered.note } : {}) }] }));
@@ -259,7 +232,7 @@ export async function startRender(store: EditorStore, ids: readonly number[], as
       paths.set(decl.name, where);
     }
     const client = await pluginClient(plugin);
-    const entry = withPresets({ scene: SCENE, film: ask.kind === "film", width: rendered.width, height: rendered.height, frames: rendered.frames, fps: rendered.fps, ...finishEntry(ask.finish), ...motionEntry(ask) }, ask.presets, CANVAS_LOOK.id);
+    const entry = withPresets({ scene: SCENE, film: ask.kind === "film", width: rendered.width, height: rendered.height, frames: rendered.frames, fps: rendered.fps, ...finishEntry(ask.finish), ...motionEntry(ask, rendered.frames) }, ask.presets, CANVAS_LOOK.id);
     const prepared = readPrepared(await client.prepare("render", [entry], options, cores), 1);
     if (typeof prepared === "string") return fail(prepared);
     const p = prepared[0];
@@ -316,13 +289,13 @@ export async function startRender(store: EditorStore, ids: readonly number[], as
   };
   try {
     const client = await pluginClient(plugin);
-    const entry = withPresets({ scene: SCENE, film: ask.kind === "film", width: rendered.width, height: rendered.height, frames: rendered.frames, fps: rendered.fps, ...finishEntry(ask.finish), ...motionEntry(ask) }, ask.presets, CANVAS_LOOK.id);
+    const entry = withPresets({ scene: SCENE, film: ask.kind === "film", width: rendered.width, height: rendered.height, frames: rendered.frames, fps: rendered.fps, ...finishEntry(ask.finish), ...motionEntry(ask, rendered.frames) }, ask.presets, CANVAS_LOOK.id);
     const said = (await client.collect("render", [entry], options, {}, log, state)) as { why?: unknown; made?: unknown };
     if (typeof said?.why === "string") return failed(said.why.trim().slice(0, 300) || "It did not say why");
     const { page: made, forSlides } = madeOf(said?.made);
     const file = made?.file ?? null;
     if (!made || !file) return fail("It said it made nothing Meno can show");
-    const bytes = await readFile(await join(await jobFolder(job), file));
+    const bytes = await readIn(await jobFolder(job), file);
     const name = renderName(store, ids, made.media === "video/mp4" ? "mp4" : "png");
     // (where its frame stands now - moved since, as anything on the page is: what it made lands there)
     const there = renders.getState().list.find((r) => r.key === key)?.at ?? at;
@@ -333,7 +306,7 @@ export async function startRender(store: EditorStore, ids: readonly number[], as
     } else {
       const held = await holdFilm(bytes);
       // (a film on a transparent background: where its alpha lies, and its film with transparency, held beside it)
-      const slides = made.matte && forSlides ? await holdFilm(await readFile(await join(await jobFolder(job), forSlides))) : null;
+      const slides = made.matte && forSlides ? await holdFilm(await readIn(await jobFolder(job), forSlides)) : null;
       if (made.matte && !slides) return fail("It made a film on a transparent background, but not its film with transparency");
       if (held) picture = { name, sha256: held.sha256, media: "video/mp4", px: [rendered.width, rendered.height], ...there, ...(made.matte && slides ? { matte: made.matte, forSlides: slides.sha256 } : {}) };
     }
@@ -406,6 +379,22 @@ export function stopRenders(store: EditorStore): Promise<void> {
 /** What a render is called: after the molecule rendered, where it is one with a name. */
 function renderName(store: EditorStore, ids: readonly number[], extension: string): string {
   return renderFileName(store.getState().molecules3d.filter((m) => ids.includes(m.id)), extension);
+}
+
+/**
+ * What the Render card calls each of the molecules rendered: its title, as the page says it below the molecule - or, with none,
+ * the name of its file, that file's ending gone - or its formula; the second of a name numbered, and the third, so that no two
+ * are called the same.
+ */
+export function moleculeNames(ms: readonly Pick<Molecule3D, "name" | "title" | "atoms">[]): MoleculeName[] {
+  const seen = new Map<string, number>();
+  return ms.map((m) => {
+    const name = m.title || (m.name ? withEnding(m.name, "").replace(/\.$/, "") : "");
+    const text = name || formulaOf(m.atoms);
+    const n = (seen.get(text) ?? 0) + 1;
+    seen.set(text, n);
+    return n > 1 ? { text: `${text} (${n})` } : { text, ...(name ? {} : { formula: true as const }) };
+  });
 }
 
 /**

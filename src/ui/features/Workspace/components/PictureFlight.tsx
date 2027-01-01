@@ -13,7 +13,7 @@
 import * as THREE from "three";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
 import { COLORS } from "../../../theme/colors";
 import { useEditorStore } from "../store";
 import type { PictureFlight as Flight } from "../store/types";
@@ -147,6 +147,8 @@ export default function PictureFlight({ f }: { f: Flight }) {
       const s = inOut((now - end.start) / SETTLE_MS);
       m.k = m.end.k + (zoom - m.end.k) * s;
       lift *= 1 - s;
+      // (going on to where it goes, where a conversation's frame has it go elsewhere)
+      if (end.by) pointer = { x: pointer.x + end.by.x * m.k * s, y: pointer.y - end.by.y * m.k * s };
       if (s >= 1) {
         m.settled ??= now;
         if (m.handed == null && f.landing != null) {
@@ -162,7 +164,7 @@ export default function PictureFlight({ f }: { f: Flight }) {
       }
     } else {
       const to = f.now.over ? zoom : f.from.k;
-      m.k = Math.abs(m.k - to) < to * 1e-4 ? to : follow(m.k, to, Math.min(dt, 1 / 20), TAU.move);
+      m.k = Math.abs(m.k - to) < to * 1e-4 ? to : follow(m.k, to, frameStep(dt), TAU.move);
     }
     const k = m.k;
     const P = { x: pointer.x - rect.left, y: -(pointer.y - rect.top) };

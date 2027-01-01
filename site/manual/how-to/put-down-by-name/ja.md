@@ -8,7 +8,7 @@ Quick AddにSMILESか化合物名を入力すると、ダブルクリックし�
 4. {#back} 「Workspace」タブをクリックして、キャンバスに戻ります。
 5. {#open-quick-add} キャンバスの空白部分をダブルクリックします。アイコンの列が開きます。
 6. {#type-smiles} SMILESを入力します。ここでは`CC(=O)Oc1ccccc1C(=O)O`と入力します。入力を始めるとアイコンの下に入力欄が開き、その下の「SMILES」の行に、読み取った分子式が表示されます。
-7. {#put-down-smiles} Enterを押します。ダブルクリックした位置に構造式が挿入されます。初回は、先に化学処理のプラグインが起動するため、少し時間がかかります。
+7. {#put-down-smiles} Enterを押します。ダブルクリックした位置に構造式が挿入されます。
 8. {#open-quick-add-again} キャンバスの別の空白部分をダブルクリックします。
 9. {#type-name} 化合物名を入力します。ここでは`morphine`と入力します。
 10. {#look-up} 入力欄の下にある「Look up “morphine” at PubChem」を選びます。

@@ -38,7 +38,9 @@ export default function CapJoinLine({
   const mat = React.useMemo(() => new LineMaterial({ color: new THREE.Color(firstColor.current).getHex() }), [])
   const line = React.useMemo(() => new Line2(geom, mat), [geom, mat])
 
-  React.useEffect(() => {
+  // (all of it written in the commit that brings it, as the rest of the drawing is: written after it, a frame drawn between showed the
+  // circle where the ring was, and as strong as it was)
+  React.useLayoutEffect(() => {
     const flat: number[] = []
     for (const p of points) flat.push(p[0], p[1], p[2])
     geom.setPositions(flat)
@@ -47,16 +49,16 @@ export default function CapJoinLine({
     ;(geom as any).computeBoundingSphere?.()
   }, [geom, points])
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     mat.color = new THREE.Color(color)
   }, [mat, color])
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     // LineMaterial expects resolution in screen pixels
     mat.resolution.set(size.width, size.height)
   }, [mat, size.width, size.height])
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     // linewidth is in screen pixels for LineMaterial
     mat.linewidth = lineWidth
     ;(mat as any).linecap = cap
@@ -69,11 +71,11 @@ export default function CapJoinLine({
     mat.needsUpdate = true
   }, [mat, lineWidth, cap, join, miterLimit, depthTest, depthWrite])
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     line.renderOrder = renderOrder
   }, [line, renderOrder])
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     mat.transparent = opacity < 1
     mat.opacity = opacity
     mat.needsUpdate = true

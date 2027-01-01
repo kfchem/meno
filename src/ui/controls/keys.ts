@@ -104,3 +104,14 @@ export function answersEnter(target: EventTarget | null): boolean {
   const el = target as { tagName?: string; getAttribute?: (name: string) => string | null } | null;
   return el?.tagName === "BUTTON" && el.getAttribute?.("role") !== "checkbox";
 }
+
+/**
+ * Whether a key pressed in a card is an Enter that goes on with it, as the button drawn for it would: plain, not held down and coming
+ * again, not on a button, which answers for itself, and not one an input method takes for what it composes. That one is told in two ways:
+ * as composing, or - in the Mac's web view, which says the composing ended before its key comes - by its code, 229. Windows' gives every
+ * key as "Process" while it is on, an Enter with nothing composed too: that one goes on.
+ */
+export function enterGoesOn(e: Pick<KeyboardEvent, "key" | "code" | "keyCode" | "isComposing" | "repeat" | "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "target">): boolean {
+  if (e.isComposing || e.repeat || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || answersEnter(e.target)) return false;
+  return e.key === "Enter" ? e.keyCode !== 229 : e.key === "Process" && (e.code === "Enter" || e.code === "NumpadEnter");
+}

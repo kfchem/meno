@@ -7,15 +7,17 @@
  * (workflow/StepCard), so that the one opened over it - HTML still - takes
  * its place unseen.
  */
-import { COLORS } from "../../../theme/colors";
-import { CARD_H, CARD_W, PORT_STEP, portDown, PX } from "../workflow/look";
+import { colourHex, colourMix, COLORS, rgbOf } from "../../../theme/colors";
+import { EXIT_NAME_RISE } from "../workflow/exitNames";
+import { CARD_H, CARD_W, INPUT_NAME_OUT, PORT_STEP, portDown, PX } from "../workflow/look";
+import type { CardOnWay, CardSaid, PartWay } from "./cardWay";
 import type { Region } from "./hits";
 import type { PageIcon } from "./icons";
 import type { PageTipAt } from "./PagePlaced";
 import type { Shape } from "./shapes";
 import { baselineIn, fitted, textWidth, wrapText, type PageText } from "./texts";
 import { pagePx } from "./units";
-import { countsOnly } from "../../../../lib/whyCounted";
+import { countsOnly, LEFT_WITH, reasonCut } from "../../../../lib/whyCounted";
 
 /** Its lengths, in page px, as its HTML has them: its width and least height; its room inside (px-3 pt-2 pb-2.5), its icon column and the gap after it; its lines; the bar; the big icons, shut small. */
 export const CARD = {
@@ -47,6 +49,13 @@ export const WORDS_COL = CARD.w - 2 * CARD.hair - 2 * CARD.side - CARD.icon - CA
 export type CardTone = "quiet" | "base" | "attention";
 export const TONE: Record<CardTone, string> = { quiet: COLORS.quiet, base: COLORS.base, attention: COLORS.attention };
 
+/** A colour's channels as shares (0..1), as a card's eased values take them: a share a whole unit of time, so that a change of colour takes one. */
+export const shares = (hex: string): [number, number, number] => rgbOf(hex).map((v) => v / 255) as [number, number, number];
+/** The colour of channels given as shares. */
+export const ofShares = (r: number, g: number, b: number) => colourHex(r * 255, g * 255, b * 255);
+/** A card's edge, `chosen` of the way (0..1) from its hairline to the accent. */
+export const edgeColour = (chosen: number) => colourMix(COLORS.hairline, COLORS.base, chosen);
+
 /** What a card says, shut, and how it stands (Workflow2D, from what StepCard is told). */
 export type CardFaceOf = {
   key: string;
@@ -59,7 +68,7 @@ export type CardFaceOf = {
   /** What it does and how. */
   summary: string;
   /** Its state: its icon (pageGl/icons: running, done, waiting, failed, stopped) - turning while it runs - its words and their tone. */
-  state: { icon?: string; turning?: boolean; text: string; tone: CardTone };
+  state: { icon?: string; turning?: boolean; text: string; tone: CardTone; clock?: { since: number; words: string } };
   /** What its log says last, while it runs. */
   said?: string;
   /** What it says is Meno's own words, not a line of a program's log: set in the card's own face, not a monospaced one. */
@@ -68,13 +77,21 @@ export type CardFaceOf = {
   progress?: number;
   /** Its state's colour as it eases from one tone to the next (Workflow2D): its tone's, where none is given. */
   toneColour?: string;
-  /** Its full words, said in the tip as its state is pointed at: the state's, and the run's name. */
-  stateTip?: string;
+  /** Its edge's colour as it eases as the card is chosen or let go (Workflow2D): the accent where chosen, the hairline else, where none is given. */
+  lineColour?: string;
+  /** What its run said by name, in the tip as its state is pointed at. */
+  named?: string;
   selected: boolean;
-  /** Its inputs' names, beside their ports on its left, where it takes more than one. */
+  /** Its inputs' names, beside their ports, where it takes more than one. */
   inputs: readonly string[];
+  /** Where each of those ports stands (workflow/kinds `inputPlace`): down its left, one under another, where not given. */
+  inputPlaces?: readonly { k: number; right: boolean }[];
+  /** How much further out each of those names ends, in page px, past the count of the wires into it (workflow/look `countRoom`), as it eases: none where not given. */
+  inputRooms?: readonly number[];
   /** How tall it is at least, in page px: as its kind's ports make it (workflow/kinds `cardHighOf`) - `CARD.h` where none is given. */
   high?: number;
+  /** Its words going over to others, and its height with them (./cardWay): none, where it is as it is to be. */
+  way?: CardOnWay;
   opacity?: number;
   z?: number;
 };
@@ -88,13 +105,19 @@ export function clamped(text: string, sizePx: number, maxPx: number, most: numbe
   return kept;
 }
 
+/** How many lines a step's state has at the least room for: beside its log's last line and its bar, while it runs. */
+export const STATE_LINES = 2;
+
 /**
- * A step's state on its card, in at most two lines: the whole line where it fits; else the same line with its whys in
- * parentheses left out, its counts only (lib/whyCounted `countsOnly`) - never a count or a why cut off. Its tip says it whole.
+ * A step's state on its card: the whole line where two lines hold it; else, where all that failed failed for one reason, that reason
+ * cut with an ellipsis to what two lines hold (lib/whyCounted `reasonCut`); else the same line with its whys in parentheses left out,
+ * its counts only (`countsOnly`), on as many lines as it needs, `most` at most - so that a count, or a molecule named, is read on the
+ * card. Its tip says it whole.
  */
-export function stateLines(text: string, maxPx: number): string[] {
-  const whole = partLines(text, 11, maxPx);
-  return clamped(whole.length <= 2 ? text : countsOnly(text), 11, maxPx, 2, partLines);
+export function stateLines(text: string, maxPx: number, most: number = STATE_LINES): string[] {
+  const fits = (said: string) => partLines(said, 11, maxPx).length <= STATE_LINES;
+  const cut = reasonCut(text, fits);
+  return clamped(fits(cut) ? cut : countsOnly(cut), 11, maxPx, most, partLines);
 }
 
 /** Words in lines no wider than `maxPx`, broken after any space (texts `wrapText`). */
@@ -148,7 +171,7 @@ export function listLines(text: string, sizePx: number, maxPx: number): string[]
   return lines;
 }
 
-/** The most lines a step's setting takes on its card: past them - long numbers, a long text typed into an option - the last is cut with an ellipsis; opened, its options say each value whole. */
+/** The most lines a step's setting takes on its shut card: past them - long numbers, a long text typed into an option - the last is cut with an ellipsis; opened, the card says it whole (`settingWhole`). */
 export const SETTING_MOST = 4;
 
 /**
@@ -158,18 +181,26 @@ export const SETTING_MOST = 4;
  */
 export const settingLines = (text: string, maxPx: number): string[] => clamped(text, 11, maxPx, SETTING_MOST, (t, size, max) => partLines(t, size, max, listLines));
 
+/** A step's setting on all the lines it needs, broken as `settingLines` breaks it: the opened card's. */
+export const settingWhole = (text: string, maxPx: number): string[] => partLines(text, 11, maxPx, listLines);
+
 /** How a card's words lie: each block's lines and the card's height, in page px (`cardFace`). */
 export function cardLines(c: Pick<CardFaceOf, "summary" | "state" | "said" | "progress" | "high">): { summary: string[]; state: string[]; height: number; words: number } {
   const col = WORDS_COL;
   const summary = settingLines(c.summary, col);
-  const state = stateLines(c.state.text, col);
+  // (a card that has ended has no line of a log and no bar: their room is for the names of what was found - no taller than look `CARD_TALL` for it)
+  const most = c.state.text.includes(LEFT_WITH) ? STATE_LINES + (c.said ? 0 : 1) + (c.progress != null ? 0 : 1) : STATE_LINES;
+  const state = stateLines(c.state.text, col, most);
   const words = CARD.top + CARD.whoLine + summary.length * CARD.line + CARD.stateTop + state.length * CARD.line + (c.said ? CARD.line : 0) + (c.progress != null ? CARD.barTop + CARD.bar : 0) + CARD.bottom;
   // (its words in a grid at least as tall as a card, inside its hair of padding: as its HTML, StepCard)
   return { summary, state, height: Math.max(c.high ?? CARD.h, words) + 2 * CARD.hair, words };
 }
 
-/** A card as drawn: its box, words, icons and the places that take the pointer, and how tall it is; the tip, where its state is pointed at. */
-export type CardDrawn = { shapes: Shape[]; texts: PageText[]; icons: PageIcon[]; regions: Region[]; heightPx: number; tip: PageTipAt | null };
+/** A running step's line that says how long it has run (`CardState` `clock`): its words as they stand, since when, and what follows the time on that line. */
+export type RunningClock = { text: PageText; since: number; rest: string };
+
+/** A card as drawn: its box, words, icons and the places that take the pointer, and how tall it is; the tip, where its state is pointed at; and, while it runs, its line that goes on by the second, not among its words (./RunningClocks). */
+export type CardDrawn = { shapes: Shape[]; texts: PageText[]; icons: PageIcon[]; regions: Region[]; heightPx: number; tip: PageTipAt | null; clock: RunningClock | null };
 
 /**
  * The card `c`, shut: its box from its top left; its words in two columns -
@@ -182,10 +213,10 @@ export function cardFace(c: CardFaceOf, statePointed = false): CardDrawn {
   const o = c.opacity ?? 1;
   const z = c.z ?? 0;
   const laid = cardLines(c);
-  const h = laid.height;
+  const h = c.way?.height ?? laid.height;
   const box = { x0: c.x, y0: c.y - P(h), x1: c.x + P(CARD.w), y1: c.y };
   const shapes: Shape[] = [
-    { kind: "box", key: c.key, ...box, radiusPx: CARD.radius, fill: COLORS.background, line: { widthPx: CARD.hair, color: c.selected ? COLORS.base : COLORS.hairline }, shadow: CARD.shadow, opacity: o, z },
+    { kind: "box", key: c.key, ...box, radiusPx: CARD.radius, fill: COLORS.background, line: { widthPx: CARD.hair, color: c.lineColour ?? (c.selected ? COLORS.base : COLORS.hairline) }, shadow: CARD.shadow, opacity: o, z },
   ];
   const texts: PageText[] = [];
   const icons: PageIcon[] = [];
@@ -198,42 +229,72 @@ export function cardFace(c: CardFaceOf, statePointed = false): CardDrawn {
   };
   const icon = (key: string, name: string, x: number, midTop: number, size: number, color: string, opacity: number, spin?: boolean) =>
     icons.push({ key: `${c.key}:${key}`, icon: name, x: c.x + P(x), y: c.y - P(midTop), sizePx: size, color, opacity: o * opacity, z: z + 1, ...(spin ? { spin: 0.5 } : {}) });
+  /** `s` as strong as the card, where less. */
+  const faint = (s: number): Partial<PageText> => (s < 1 ? { opacity: o * s } : {});
   let y = CARD.hair + CARD.top;
   // who does it, with the icon of what it does
   icon("kind", c.icon, left + CARD.icon / 2, y + CARD.whoLine / 2, CARD.icon, COLORS.quiet, 1);
   text("who", textLeft, y, CARD.whoLine, c.who, 13, COLORS.ink, { weight: 500, maxWidthPx: col });
   y += CARD.whoLine;
   // what it does and how
-  laid.summary.forEach((l, i) => text(`summary:${i}`, textLeft, y + i * CARD.line, CARD.line, l, 11, COLORS.quiet));
-  y += laid.summary.length * CARD.line + CARD.stateTop;
-  // its state
+  overLines(laid.summary, c.way?.summary, (w) => cardLines(w).summary, (key, l, i, s) => text(`summary:${key}${i}`, textLeft, y + i * CARD.line, CARD.line, l, 11, COLORS.quiet, faint(s)));
+  const stateTop = c.way?.stateTop ?? y + laid.summary.length * CARD.line + CARD.stateTop;
+  // its state: its icon, its words, what its log says last, and how far its jobs are
   const tone = c.toneColour ?? TONE[c.state.tone];
-  if (c.state.icon) icon("state", c.state.icon, left + CARD.icon / 2 - 1, y + CARD.line / 2, CARD.stateIcon, tone, 1, c.state.turning);
-  const stateTop = y;
-  laid.state.forEach((l, i) => text(`state:${i}`, textLeft, y + i * CARD.line, CARD.line, l, 11, tone));
-  y += laid.state.length * CARD.line;
-  // what its log says last, and how far its jobs are
-  if (c.said) {
-    text("said", textLeft, y, CARD.line, c.said, 10, COLORS.quiet, { ...(c.saidInWords ? {} : { mono: true }), maxWidthPx: col });
-    y += CARD.line;
-  }
-  if (c.progress != null) {
-    const top = c.y - P(y + CARD.barTop);
-    const bar = { x0: c.x + P(textLeft), y0: top - P(CARD.bar), y1: top };
-    shapes.push({ kind: "box", key: `${c.key}:bar`, ...bar, x1: bar.x0 + P(col), radiusPx: CARD.bar / 2, fill: COLORS.hairline, opacity: o, z: z + 1 });
-    if (c.progress > 0) shapes.push({ kind: "box", key: `${c.key}:done`, ...bar, x1: bar.x0 + P(col * Math.min(1, c.progress)), radiusPx: CARD.bar / 2, fill: COLORS.base, opacity: o, z: z + 2 });
-  }
-  // its inputs' names, outside it: right of them 8 px off its left edge, half a port's step above each port
+  const on = c.way?.state;
+  overLines([c.state.icon ?? ""], on, (w) => [w.state.icon ?? ""], (key, name, _i, s, said) => name && icon(`state${key && `:${key.slice(0, -1)}`}`, name, left + CARD.icon / 2 - 1, stateTop + CARD.line / 2, CARD.stateIcon, tone, s, said && c.state.turning));
+  overLines(laid.state, on, (w) => cardLines(w).state, (key, l, i, s) => text(`state:${key}${i}`, textLeft, stateTop + i * CARD.line, CARD.line, l, 11, tone, faint(s)));
+  // (how long it has run, drawn apart from the page's other words, so that a second gone draws nothing else)
+  const ticking = c.state.clock;
+  const running = ticking && laid.state[0].startsWith(ticking.words) ? texts.findIndex((t) => t.key === `${c.key}:state:${keyed(on?.id)}0`) : -1;
+  const clock = ticking && running >= 0 ? { text: texts.splice(running, 1)[0], since: ticking.since, rest: laid.state[0].slice(ticking.words.length) } : null;
+  /** A log's line and the bar under a state `lines` lines long, `s` as strong as the card. */
+  const under = (key: string, w: CardSaid, lines: number, s: number) => {
+    let y = stateTop + lines * CARD.line;
+    if (w.said) {
+      text(`said${key && `:${key.slice(0, -1)}`}`, textLeft, y, CARD.line, w.said, 10, COLORS.quiet, { ...(w.saidInWords ? {} : { mono: true }), maxWidthPx: col, ...faint(s) });
+      y += CARD.line;
+    }
+    if (w.progress != null) {
+      const top = c.y - P(y + CARD.barTop);
+      const bar = { x0: c.x + P(textLeft), y0: top - P(CARD.bar), y1: top };
+      shapes.push({ kind: "box", key: `${c.key}:bar${key && `:${key.slice(0, -1)}`}`, ...bar, x1: bar.x0 + P(col), radiusPx: CARD.bar / 2, fill: COLORS.hairline, opacity: o * s, z: z + 1 });
+      if (w.progress > 0) shapes.push({ kind: "box", key: `${c.key}:done${key && `:${key.slice(0, -1)}`}`, ...bar, x1: bar.x0 + P(col * Math.min(1, w.progress)), radiusPx: CARD.bar / 2, fill: COLORS.base, opacity: o * s, z: z + 2 });
+    }
+  };
+  under(keyed(on?.id), c, laid.state.length, on?.now ?? 1);
+  on?.was.forEach((w) => under(keyed(w.id), w.of, cardLines(w.of).state.length, w.strength));
+  // its inputs' names, outside it: right of them 8 px off its left edge and the room of a count, half a port's step above each port - of
+  //  one on its right side, left of it as far off that edge, as an exit's name stands (workflow/inputNames `inputNameAt`)
   if (c.inputs.length > 1)
-    c.inputs.forEach((name, k) =>
-      texts.push({ key: `${c.key}:input:${k}`, x: c.x - P(8), y: c.y - (portDown(k) - PORT_STEP / 2), anchor: "end", baseline: "middle", text: name, sizePx: 10, color: COLORS.quiet, opacity: o, z: z + 1 }),
-    );
+    c.inputs.forEach((name, i) => {
+      const { k, right } = c.inputPlaces?.[i] ?? { k: i, right: false };
+      const out = P(INPUT_NAME_OUT + (c.inputRooms?.[i] ?? 0));
+      texts.push({ key: `${c.key}:input:${i}`, ...(right ? { x: c.x + CARD_W + out, y: c.y - portDown(k) + P(EXIT_NAME_RISE) } : { x: c.x - out, y: c.y - (portDown(k) - PORT_STEP / 2) }), anchor: right ? "start" : "end", baseline: "middle", text: name, sizePx: 10, color: COLORS.quiet, opacity: o, z: z + 1 });
+    });
   const stateRect = { x0: c.x + P(textLeft), x1: c.x + P(textLeft + col), y0: c.y - P(stateTop + laid.state.length * CARD.line), y1: c.y - P(stateTop) };
   const regions: Region[] = [{ key: c.key, part: "card", rect: box, z }];
-  if (c.stateTip) regions.push({ key: c.key, part: "state", rect: stateRect, z: z + 1 });
-  const tip = statePointed && c.stateTip ? { key: `${c.key}:state`, text: c.stateTip, x: (stateRect.x0 + stateRect.x1) / 2, y: (stateRect.y0 + stateRect.y1) / 2, w: stateRect.x1 - stateRect.x0, h: stateRect.y1 - stateRect.y0 } : null;
-  return { shapes, texts, icons, regions, heightPx: h, tip };
+  // (in the tip as they are pointed at: the state's words where the card has no room for all of them - or, going on by the second, none that stand still - and what its run named)
+  const tipSaid = [ticking || spaced(laid.state.join(" ")) === spaced(c.state.text) ? "" : c.state.text, c.named].filter(Boolean).join("\n");
+  if (tipSaid) regions.push({ key: c.key, part: "state", rect: stateRect, z: z + 1 });
+  const tip = statePointed && tipSaid ? { key: `${c.key}:state`, text: tipSaid, x: (stateRect.x0 + stateRect.x1) / 2, y: (stateRect.y0 + stateRect.y1) / 2, w: stateRect.x1 - stateRect.x0, h: stateRect.y1 - stateRect.y0 } : null;
+  return { shapes, texts, icons, regions, heightPx: h, tip, clock };
 }
 
-/** How wide `text` is in a card's state line (`cardFace`): whether it is cut, and so wants its tip. */
-export const stateCut = (text: string) => textWidth(text, 11) > 2 * (CARD.w - 2 * CARD.hair - 2 * CARD.side - CARD.icon - CARD.gap);
+/** What stands in the key of a part's words for which of the card's they are (./cardWay `PartWay`): nothing, for those it said first. */
+const keyed = (id: number | undefined) => (id ? `${id}:` : "");
+
+/**
+ * A part's lines, those of what it was going with them (`on`): `draw` is given each with what stands for it in its key (`keyed`), its
+ * place among the lines, how strong it is and whether it is said now. A line the same in both, in the same place, is drawn once, whole.
+ */
+function overLines(lines: readonly string[], on: PartWay | undefined, linesOf: (w: CardSaid) => readonly string[], draw: (key: string, line: string, i: number, strength: number, said: boolean) => unknown): void {
+  const was = (on?.was ?? []).map((w) => ({ key: keyed(w.id), lines: linesOf(w.of), strength: w.strength }));
+  // (one that stays, by the key it was drawn by: the strongest of those that say it)
+  const stays = lines.map((l, i) => was.filter((w) => w.lines[i] === l).sort((a, b) => b.strength - a.strength)[0]);
+  lines.forEach((l, i) => draw(stays[i] && stays[i].strength > (on?.now ?? 1) ? stays[i].key : keyed(on?.id), l, i, Math.min(1, (on?.now ?? 1) + was.reduce((s, w) => s + (w.lines[i] === l ? w.strength : 0), 0)), true));
+  for (const w of was) w.lines.forEach((l, i) => l !== lines[i] && draw(w.key, l, i, w.strength, false));
+}
+
+/** Words with each run of spaces as one, as lines broken at them are put together again. */
+const spaced = (text: string) => text.replace(/\s+/g, " ").trim();

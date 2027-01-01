@@ -8,7 +8,7 @@
  * WebKit underlines it. What is typed is typed into a real field, unseen
  * (pageGl/PageField): this is only how it looks.
  */
-import { COLORS } from "../../../theme/colors";
+import { CARET, COLORS } from "../../../theme/colors";
 import type { Region } from "./hits";
 import type { Shape } from "./shapes";
 import { textWidth, type PageText, type Weight } from "./texts";
@@ -85,7 +85,7 @@ export function fieldParts(f: FieldOf): { shapes: Shape[]; texts: PageText[]; re
   const [lo, hi] = f.start <= f.end ? [f.start, f.end] : [f.end, f.start];
   const c = P(FIELD.caret / 2);
   if (lo !== hi) shapes.push({ kind: "box", key: `${f.key}:selected`, x0: at(lo), x1: at(hi), y0: f.y - c, y1: f.y + c, radiusPx: 0, fill: COLORS.base, fillAlpha: 0.2, z: z + 1 });
-  else if (f.caret > 0) shapes.push({ kind: "box", key: `${f.key}:caret`, x0: at(lo) - P(0.5), x1: at(lo) + P(0.5), y0: f.y - c, y1: f.y + c, radiusPx: 0, fill: COLORS.ink, opacity: f.caret, z: z + 2 });
+  else if (f.caret > 0) shapes.push({ kind: "box", key: `${f.key}:caret`, x0: at(lo) - P(CARET.widthPx / 2), x1: at(lo) + P(CARET.widthPx / 2), y0: f.y - c, y1: f.y + c, radiusPx: 0, fill: CARET.color, opacity: f.caret, z: z + 2 });
   if (f.composing && f.composing[1] > f.composing[0])
     shapes.push({ kind: "box", key: `${f.key}:composing`, x0: at(f.composing[0]), x1: at(f.composing[1]), y0: f.y - c - P(1), y1: f.y - c, radiusPx: 0, fill: COLORS.ink, z: z + 2 });
   const texts: PageText[] = f.value ? [{ key: `${f.key}:words`, x: f.x, y: f.y, anchor: "start", baseline: "middle", text: f.value, sizePx: f.sizePx, color: COLORS.ink, weight, z: z + 1 }] : [];

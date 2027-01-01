@@ -1,6 +1,6 @@
 # Plugins
 
-What Meno does beyond itself comes from plugins: reading SMILES and making structures in 3D, reading structures from pictures, rendering pictures and films, reading calculations' outputs and running them. How to add one, choose between them, and take one away.
+What Meno does beyond itself comes from plugins: making structures in 3D, reading structures from pictures, rendering pictures and films, reading calculations' outputs and running them. How to add one, choose between them, and take one away.
 
 ## The list {#list}
 
@@ -12,8 +12,8 @@ Press *Add*. Meno asks before it downloads anything, as it does before anything 
 
 - While it is set up, its card says how far it has got, and a card in the corner of the window says what is being downloaded and from where.
 - Plugins are set up one at a time; one waiting its turn can be left out with *Skip*.
-- As Meno first starts, its card *Set up chemistry?* adds the plugin for SMILES and 3D ([Installing](installing#first-start)).
-- Meno offers a plugin where one is needed, too: where something says *Needs a plugin* - a SMILES typed before chemistry is set up, say - or when a file is dropped that no added plugin reads.
+- As Meno first starts, its card *Set up chemistry?* adds the plugin for 3D ([Installing](installing#first-start)).
+- Meno offers a plugin where one is needed, too: where something says *Needs a plugin* - a structure made in 3D before chemistry is set up, say - or when a file is dropped that no added plugin reads.
 - If setting one up fails, its card says why. Press *Add* again to try again; a download that stopped goes on from where it stopped.
 
 ## Programs you install yourself {#installed}
@@ -22,7 +22,9 @@ A few plugins work with a program installed on the computer separately: ORCA, Ga
 
 ## Choosing who does what {#roles}
 
-Settings, *Chemistry*, lists what plugins do for Meno's own work - *Structures from SMILES, and SMILES from structures*, *Structures in 3D, and their conformers* and the rest - and which plugin does each. Where two plugins can do the same, choose there which one does it: *Structures read from pictures* can be done by MolScribe or by MolNexTR. What a plugin can be asked to do differently stands under it, such as RDKit's *Conformers sought*.
+Settings, *Chemistry*, lists what plugins do for Meno's own work - *Structures from SMILES*, *Structures in 3D, and their conformers* and the rest - and which one does each. Where the list has *Meno*, Meno does it unless you choose a plugin. Where two plugins can do the same, choose there which one does it: *Structures read from pictures* can be done by MolScribe or by MolNexTR. What a plugin can be asked to do differently stands under it, such as RDKit's *Conformers sought*.
+
+Looking a name up is the one thing no plugin is chosen for: each plugin that looks names up says which names it takes, and a name is looked up at every plugin that takes it, together - in a dictionary on your computer first, and online only where that has no compound by the name. Under *A structure found by its name, in a database outside Meno* and *A structure found by its name, in a dictionary on this computer*, each is listed with the names it takes, such as *Names in Latin letters, Greek letters and digits* (see [A structure by its name](drawing#by-name)).
 
 ## Taking one away {#removing}
 

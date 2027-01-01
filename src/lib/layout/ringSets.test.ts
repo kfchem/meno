@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { flatCost, smallestSets } from "./cage";
+import { flatCost } from "./cage";
+import { smallestSets } from "../chem/perception/cages";
 import { layout2D, layoutFlat } from "./engine";
 import { perceive, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
 import { drawnRingSets, MOST_SETS_TRIED, ringSetsToTry, withRingSet } from "./ringSets";

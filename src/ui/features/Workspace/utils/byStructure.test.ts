@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { unsureOf, type Unsure } from "../chem/drawing";
 import type { Atom, Bond, Model } from "../store/types";
-import { byStructure, structureValues } from "./byStructure";
+import { byStructure, onlyMoved, structureValues } from "./byStructure";
+import { peptide, turned } from "../../../../testing/peptide";
 import { stepsOf } from "../../../../testing/steps";
 
 const at = (id: number, deg: number, from = { x: 0, y: 0 }): Atom => ({ id, el: "C", x: from.x + 1.5 * Math.cos((deg * Math.PI) / 180), y: from.y + 1.5 * Math.sin((deg * Math.PI) / 180) }) as Atom;
@@ -76,5 +77,52 @@ describe("what is made of each structure of a drawing", () => {
     // (counted, not timed: the 999 structures not moved are taken as they were - each looked up, its atoms and bonds
     //  seen to be the same objects - and the one moved is worked out again; worked out again, all thousand would be)
     expect(one).toBeLessThan(all / 20);
+  });
+
+  it("keeps, while a gesture is under way, what was made of a structure it only carries - turned or moved whole, its marks with it - and makes it again once, let go", () => {
+    const m = join(fan(100, 0), fan(200, 10));
+    const kept = structureValues<number>();
+    const made: number[] = [];
+    const of = (part: Model) => (made.push(part.atoms[0].id), part.atoms[0].x);
+    byStructure(m, kept, of);
+    made.length = 0;
+    // (the first turned, a charge put by hand on it and its bond's letters carried round; the second moved)
+    const there = turned(join(fan(100, 0)), 1).atoms.map((a) => (a.id === 102 ? { ...a, chargeAt: { x: 0.3, y: 0.9 } } : a));
+    const during: Model = {
+      atoms: [...there, ...fan(200, 10).atoms.map((a) => ({ ...a, x: a.x + 3 }))],
+      bonds: m.bonds.map((b) => (b.id === 112 ? { ...b, stereoAt: { x: 1, y: 0 } } : b)),
+    };
+    byStructure(during, kept, of, true);
+    byStructure({ ...during, atoms: during.atoms.map((a) => ({ ...a, y: a.y + 1 })) }, kept, of, true);
+    expect(made).toEqual([]);
+    // (let go: each made again, once)
+    byStructure(during, kept, of);
+    byStructure(during, kept, of);
+    expect(made).toEqual([100, 200]);
+    made.length = 0;
+    // (one atom of the second pulled out of its place, an atom of the first another element: no longer only carried)
+    byStructure({ ...during, atoms: during.atoms.map((a) => (a.id === 203 ? { ...a, x: a.x + 0.5 } : a)) }, kept, of, true);
+    expect(made).toEqual([200]);
+    made.length = 0;
+    byStructure({ ...during, atoms: during.atoms.map((a) => (a.id === 103 ? { ...a, el: "S" } : a)) }, kept, of, true);
+    expect(made).toEqual([100, 200]);
+  });
+
+  it("reads a long peptide's configurations once for a turn of it, not at each of its frames", () => {
+    const m = peptide(30);
+    const kept = structureValues<Unsure>();
+    const reading = stepsOf(() => unsureOf(m, kept));
+    // (counted, not timed: each frame sees that the atoms are only carried; read again, each would take as many as the first)
+    for (let k = 1; k <= 5; k++) expect(stepsOf(() => unsureOf(turned(m, k / 10), kept, true))).toBeLessThan(reading / 20);
+    expect(unsureOf(turned(m, 0.5), kept)).toEqual(unsureOf(turned(m, 0.5)));
+  });
+
+  it("tells a drawing only moved from one changed", () => {
+    const m = fan(100, 0);
+    expect(onlyMoved(m, turned(m, 1))).toBe(true);
+    expect(onlyMoved(m, { ...m, atoms: m.atoms.map((a) => ({ ...a, x: a.x * 2, chargeAt: { x: 1, y: 0 } })), bonds: [...m.bonds] })).toBe(true);
+    expect(onlyMoved(m, { ...m, bonds: m.bonds.map((b) => (b.id === 112 ? { ...b, order: 2 as const } : b)) })).toBe(false);
+    expect(onlyMoved(m, { ...m, atoms: m.atoms.map((a) => (a.id === 102 ? { ...a, charge: 1 } : a)) })).toBe(false);
+    expect(onlyMoved(m, { ...m, atoms: m.atoms.slice(1) })).toBe(false);
   });
 });

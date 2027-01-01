@@ -127,6 +127,67 @@ export function ringsDrawnAsSugars(g: ChemGraph, f: Facts): RingDrawnAsSugar[] {
 }
 
 /**
+ * A nucleoside's furanose: its ring's atoms from C1' round away from the ring O, the ring O last; C1', bound to the base's N (`base`);
+ * C4', the ring O's other ring neighbour; C5', the one carbon bound to C4' outside the ring (-1 where it has none, or two); and where
+ * C5' carries an atom on no ring bound to a P - a nucleotide's O5' and its phosphate - that atom (`o5`) and that P (`p`), else -1 for
+ * both.
+ */
+export type Nucleoside = { atoms: readonly number[]; o: number; c1: number; c4: number; c5: number; base: number; o5: number; p: number };
+
+/**
+ * The nucleosides of a graph (docs/LAYOUT-2D.md, *Sugars and nucleosides*): each ring drawn as a sugar's (`ringsDrawnAsSugars`) of five
+ * atoms with an acetal carbon, C1', bound outside the ring to an N in another ring, one that shares no atom with it - the base's N, the
+ * N-glycoside a nucleoside is: adenosine's, a nucleotide's, NAD+'s two, cyclic AMP's (its ring fused to its cyclic phosphate's), an
+ * anhydronucleoside's (its base's N in a ring fused to the furanose as well). A free sugar's ring, an O-glycoside's, a C-glycoside's
+ * (pseudouridine's), a pyranose's, a sugar's ring with an N only in a ring fused to it are none. In the order of `drawn`, the rings
+ * drawn as a sugar's where already asked.
+ */
+export function nucleosidesOf(g: ChemGraph, f: Facts, drawn: readonly RingDrawnAsSugar[] = ringsDrawnAsSugars(g, f)): Nucleoside[] {
+  const el = (a: number) => g.atoms[a]?.el;
+  const out: Nucleoside[] = [];
+  for (const ring of drawn) {
+    if (ring.atoms.length !== 5) continue;
+    const inRing = new Set(ring.atoms);
+    // (the base's N: in a ring that shares no atom with the furanose)
+    const baseOf = (c: number) => f.around[c].find((b) => !inRing.has(b) && el(b) === "N" && f.ringsAt[b].some((r) => f.rings[r].every((a) => !inRing.has(a))));
+    const c1 = ring.acetal.find((c) => baseOf(c) != null);
+    if (c1 == null) continue;
+    const base = baseOf(c1)!;
+    const k = ring.atoms.indexOf(c1);
+    const step = ring.atoms[(k + 1) % 5] === ring.o ? -1 : 1;
+    const atoms = ring.atoms.map((_, j) => ring.atoms[(k + step * j + 10) % 5]);
+    const c4 = atoms[3];
+    const outside = f.around[c4].filter((b) => !inRing.has(b) && el(b) === "C");
+    const c5 = outside.length === 1 ? outside[0] : -1;
+    // (the phosphate on C5': the atom on it in no ring - its O5' - that carries a P)
+    const o5 = c5 < 0 ? -1 : (f.around[c5].find((b) => !f.ringsAt[b].length && f.around[b].some((q) => el(q) === "P")) ?? -1);
+    const p = o5 < 0 ? -1 : f.around[o5].find((q) => el(q) === "P")!;
+    out.push({ atoms, o: ring.o, c1, c4, c5, base, o5, p });
+  }
+  return out;
+}
+
+/**
+ * Two nucleosides joined 5' to 5' through their phosphates, one atom between their two P - a dinucleotide's diphosphate: NAD+'s,
+ * NADP+'s; two on one P are not. Each pair by the nucleosides' places in `nucleosides`, and the atom between their P.
+ */
+export type Dinucleotide = { one: number; other: number; bridge: number };
+
+/** The dinucleotides among a graph's nucleosides (`Dinucleotide`). */
+export function dinucleotidesOf(f: Facts, nucleosides: readonly Nucleoside[]): Dinucleotide[] {
+  const out: Dinucleotide[] = [];
+  for (let i = 0; i < nucleosides.length; i++) {
+    for (let j = i + 1; j < nucleosides.length; j++) {
+      const [s, t] = [nucleosides[i], nucleosides[j]];
+      if (s.p < 0 || t.p < 0 || s.p === t.p) continue;
+      const bridge = f.around[s.p].find((o) => f.around[o].includes(t.p));
+      if (bridge != null) out.push({ one: i, other: j, bridge });
+    }
+  }
+  return out;
+}
+
+/**
  * Whether a ring stands alone: no ring shares an atom with it and nothing leads from one of its atoms back to another outside it - every
  * atom of it in no other ring of the smallest set (a ring fused, spiro or bridged on it puts one in two). `ring`: its atoms.
  */

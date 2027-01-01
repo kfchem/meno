@@ -1,4 +1,5 @@
 import { openFont, type OpenFont } from "./fontSubset";
+import { BOLD, lacksLetter, REGULAR, type Cut } from "./labelFonts";
 
 /**
  * The letters a picture carries. A picture's text is set by the advance
@@ -8,14 +9,19 @@ import { openFont, type OpenFont } from "./fontSubset";
  * `@font-face` rule, the letters its text uses: a subset of each face
  * (./fontSubset), as a `data:` URL. The text stays text. A typeface Meno does
  * not ship - one the chemist picked from the computer's own - is only
- * named, as its licence is not Meno's to judge.
+ * named, as its licence is not Meno's to judge; the letters it has not -
+ * Japanese ones, in Times New Roman - are carried, being drawn in one Meno
+ * ships.
  *
  * The faces are handed in: the app from its own files, the scripts from the
  * files of the same folders (`registerEmbeddableFace`). With none handed in,
  * a picture carries no letters.
  */
 
-type Face = { family: string; bold: boolean; italic: boolean; font: OpenFont };
+type Face = { family: string; weight: number; italic: boolean; font: OpenFont };
+
+/** The weight letters set so are drawn in. */
+const weightOf = (as: Cut): number => as.weight ?? (as.bold ? BOLD : REGULAR);
 
 const faces: Face[] = [];
 
@@ -28,9 +34,9 @@ export const EMBED_FALLBACK_FAMILY = "IBM Plex Sans JP";
  * Hands in one face of a typeface Meno ships (a TrueType file), to be
  * carried by the pictures written from now on. The same face again replaces it.
  */
-export function registerEmbeddableFace(family: string, style: { bold?: boolean; italic?: boolean }, bytes: Uint8Array): void {
-  const face: Face = { family, bold: !!style.bold, italic: !!style.italic, font: openFont(bytes) };
-  const at = faces.findIndex((f) => key(f.family) === key(family) && f.bold === face.bold && f.italic === face.italic);
+export function registerEmbeddableFace(family: string, style: Cut, bytes: Uint8Array): void {
+  const face: Face = { family, weight: weightOf(style), italic: !!style.italic, font: openFont(bytes) };
+  const at = faces.findIndex((f) => key(f.family) === key(family) && f.weight === face.weight && f.italic === face.italic);
   if (at >= 0) faces[at] = face;
   else faces.push(face);
 }
@@ -40,25 +46,28 @@ export function hasEmbeddableFace(family: string): boolean {
   return faces.some((f) => key(f.family) === key(family));
 }
 
-/** The characters of a picture's text, by the typeface it is set in and how: bold, italic. */
-export type TextUse = Map<string, { family: string; bold: boolean; italic: boolean; codes: Set<number> }>;
+/** The characters of a picture's text, by the typeface it is set in and how: its weight, italic. */
+export type TextUse = Map<string, { family: string; weight: number; italic: boolean; codes: Set<number> }>;
 
-/** Notes that `text` is set in `family`, bold or italic. */
-export function noteText(use: TextUse, family: string, bold: boolean, italic: boolean, text: string): void {
-  if (!hasEmbeddableFace(family)) return;
-  const k = `${key(family)}|${bold ? 1 : 0}${italic ? 1 : 0}`;
+/** Notes that `text` is set in `family`, as `as` says: its letters - of a typeface that is only named, those it has not. */
+export function noteText(use: TextUse, family: string, as: Cut, text: string): void {
+  const [weight, italic] = [weightOf(as), !!as.italic];
+  const carried = hasEmbeddableFace(family) ? family : EMBED_FALLBACK_FAMILY;
+  const letters = carried === family ? [...text] : [...text].filter((ch) => lacksLetter(family, ch));
+  if (!letters.length || !hasEmbeddableFace(carried)) return;
+  const k = `${key(carried)}|${weight}${italic ? "i" : ""}`;
   let entry = use.get(k);
-  if (!entry) use.set(k, (entry = { family, bold, italic, codes: new Set() }));
-  for (const ch of text) entry.codes.add(ch.codePointAt(0)!);
+  if (!entry) use.set(k, (entry = { family: carried, weight, italic, codes: new Set() }));
+  for (const ch of letters) entry.codes.add(ch.codePointAt(0)!);
 }
 
 /** The face of `family` for a weight and a slant: that one, else its upright one. */
-function faceOf(family: string, bold: boolean, italic: boolean): Face | undefined {
+function faceOf(family: string, weight: number, italic: boolean): Face | undefined {
   const own = faces.filter((f) => key(f.family) === key(family));
   return (
-    own.find((f) => f.bold === bold && f.italic === italic) ??
-    own.find((f) => f.bold === bold && !f.italic) ??
-    own.find((f) => !f.bold && !f.italic) ??
+    own.find((f) => f.weight === weight && f.italic === italic) ??
+    own.find((f) => f.weight === weight && !f.italic) ??
+    own.find((f) => f.weight === REGULAR && !f.italic) ??
     own[0]
   );
 }
@@ -106,9 +115,9 @@ export function embeddedFonts(use: TextUse): string {
     if (!set) wanted.set(face, (set = new Set()));
     set.add(code);
   };
-  const next = faces.find((f) => key(f.family) === key(EMBED_FALLBACK_FAMILY) && !f.bold && !f.italic);
-  for (const { family, bold, italic, codes } of use.values()) {
-    const face = faceOf(family, bold, italic);
+  const next = faces.find((f) => key(f.family) === key(EMBED_FALLBACK_FAMILY) && f.weight === REGULAR && !f.italic);
+  for (const { family, weight, italic, codes } of use.values()) {
+    const face = faceOf(family, weight, italic);
     if (!face) continue;
     for (const code of codes) {
       if (face.font.glyphOf(code) > 0) add(face, code);
@@ -121,7 +130,7 @@ export function embeddedFonts(use: TextUse): string {
     const cut = face.font.subset(codes, "Meno subset");
     const held = cut.codePoints;
     rules.push(
-      `@font-face{font-family:'${face.family}';font-weight:${face.bold ? 700 : 400};font-style:${face.italic ? "italic" : "normal"};` +
+      `@font-face{font-family:'${face.family}';font-weight:${face.weight};font-style:${face.italic ? "italic" : "normal"};` +
         `src:url(data:font/ttf;base64,${toBase64(cut.bytes)}) format('truetype');unicode-range:${rangesOf(held)}}`,
     );
   }

@@ -18,7 +18,8 @@ import BondsPick2D from "./BondsPick2D";
 // A long press - a press held still for as long as Settings says - selects the whole structure, on a bond as on an atom, through the real
 // components (Atoms2D's and BondsPick2D's own press, the pointer's moves and release on the window): the selection spreading from what is
 // held as it is held (pressHold), the structure alone selected once it has been held long enough, the click its release makes held off,
-// and nothing put in the undo history. A press let go before then is the bond's own click, and a drag before then the bond's own drag.
+// and nothing put in the undo history. A press let go before then is the bond's own click - selecting it, a click again turning it - and a
+// drag before then the bond's own drag.
 // (docs/EDITOR-2D.md, *A long press*)
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -231,7 +232,7 @@ describe("held long enough, then", () => {
 });
 
 describe("a press on a bond not held long enough", () => {
-  it("is the bond's click: the bond turned as ever, the structure not selected", async () => {
+  it("is the bond's click: the bond selected alone, and turned by a click again - the structure not selected", async () => {
     const { st, c1, c2, press, release, wait } = await page(<BondsPick2D />);
     const chain = st().model.bonds.findIndex((b) => b.a === c1 && b.b === c2);
     const before = st().model.bonds[chain];
@@ -239,8 +240,15 @@ describe("a press on a bond not held long enough", () => {
     await wait(longPressMs() / 2);
     await release(chain);
     await wait(DOUBLE_CLICK_MS + 400);
+    expect(st().model.bonds[chain]).toEqual(before);
+    expect(ids(st().sel.bonds)).toEqual(new Set([before.id]));
+    expect(st().sel.atoms.size).toBe(0);
+    await press(chain, { x: 3.65, y: 0.375 });
+    await wait(longPressMs() / 2);
+    await release(chain);
+    await wait(DOUBLE_CLICK_MS + 400);
     expect(st().model.bonds[chain]).not.toEqual(before);
-    expect(st().sel.atoms.size).toBeLessThan(8);
+    expect(st().sel.atoms.size).toBe(0);
   });
 
   it("is the bond's drag where it moves first: no long press after", async () => {
@@ -278,5 +286,37 @@ describe("a press along a bond takes what the hover lights there", () => {
     }
     // (the ends' rings light a quarter of a bond and a little more at each end)
     expect(lit).toEqual([0, 0.1, 0.2, 0.25, 0.75, 0.8, 0.9, 1]);
+  });
+});
+
+describe("a long press on a structure already selected with more (utils/smartSelect)", () => {
+  it("on an atom of it: the selection kept - the structure and the rest - and a drag from there moves all of it, as one undo step", async () => {
+    const w = await page(<Atoms2D />);
+    const plus = w.st().addPlus(10, -10);
+    w.st().selectStructure(w.ring[0]);
+    w.st().selectPluses([plus], true);
+    const depth = w.doc.history().undoDepth;
+    await w.press(3, { x: -1.5, y: 0 });
+    await w.wait(longPressMs() + 10);
+    expect(ids(w.st().sel.atoms)).toEqual(w.structure);
+    expect([...w.st().selPluses]).toEqual([plus]);
+    await w.move(20);
+    await w.move(40);
+    await w.release(3, 40);
+    expect(w.st().pluses[0].x).toBeCloseTo(11, 5);
+    expect(w.st().model.atoms.find((a) => a.id === w.ring[3])!.x).toBeCloseTo(-0.5, 5);
+    expect(w.doc.history().undoDepth).toBe(depth + 1);
+  });
+
+  it("on an atom of it, part of it selected only: the selection becomes the whole structure, the rest let go", async () => {
+    const w = await page(<Atoms2D />);
+    const plus = w.st().addPlus(10, -10);
+    w.st().toggleAtomSel(w.ring[0]);
+    w.st().selectPluses([plus], true);
+    await w.press(3, { x: -1.5, y: 0 });
+    await w.wait(longPressMs() + 10);
+    expect(ids(w.st().sel.atoms)).toEqual(w.structure);
+    expect(w.st().selPluses.size).toBe(0);
+    await w.release(3);
   });
 });

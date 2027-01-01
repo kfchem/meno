@@ -84,7 +84,11 @@ describe("a step's molecule, first seen and reset by one rule", () => {
     expect(firstFrame({ frames, path: true })).toBe(2);
     // (a single entry among its frames: at it)
     expect(firstFrame({ frames, entryFrames: [1] })).toBe(1);
-    // (a conformer set, a film of several geometries naming no frame, a single geometry: at the first)
+    // (a conformer set: at its lowest, wherever it is; the one its record names, where it names one)
+    expect(firstFrame({ frames, conformerSet: true, energies: [-1, -3, -2] })).toBe(1);
+    expect(firstTurn({ atoms: atomsOf(onLine), frames, conformerSet: true, energies: [-1, -2, -3] } as never)).toEqual(principalTurn(bent));
+    expect(firstFrame({ frames, conformerSet: true, energies: [-1, -3, -2], frame: 0 })).toBe(0);
+    // (a film of several geometries naming no frame, a single geometry: at the first)
     expect(firstFrame({ frames })).toBe(0);
     expect(firstFrame({ frames, entryFrames: [0, 1, 2] })).toBe(0);
     expect(firstFrame({})).toBe(0);

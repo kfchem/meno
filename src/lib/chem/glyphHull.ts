@@ -5,6 +5,8 @@
  * it reads a font the user picked.
  */
 
+import * as ownMath from "../ownMath";
+
 export type GlyphPoint = { x: number; y: number };
 
 /** A drawing command of a letter's path, as font readers give them. */
@@ -50,7 +52,7 @@ export function pathPoints(
       const r = u(c.x, c.y);
       for (let s = 0; s < 8; s++) {
         const t = s / 8;
-        const a = (1 - t) ** 2;
+        const a = ownMath.sq(1 - t);
         const b = 2 * (1 - t) * t;
         const d = t * t;
         pts.push({
@@ -65,10 +67,10 @@ export function pathPoints(
       const r = u(c.x, c.y);
       for (let s = 0; s < 8; s++) {
         const t = s / 8;
-        const a = (1 - t) ** 3;
-        const b = 3 * (1 - t) ** 2 * t;
+        const a = ownMath.powInt(1 - t, 3);
+        const b = 3 * ownMath.sq(1 - t) * t;
         const d = 3 * (1 - t) * t * t;
-        const e = t ** 3;
+        const e = ownMath.powInt(t, 3);
         pts.push({
           x: a * cur.x + b * q1.x + d * q2.x + e * r.x,
           y: a * cur.y + b * q1.y + d * q2.y + e * r.y,
@@ -135,7 +137,7 @@ export function easeHull(
       const a = out[(i + out.length - 1) % out.length];
       const b = out[i];
       const c = out[(i + 1) % out.length];
-      const L = Math.hypot(c.x - a.x, c.y - a.y);
+      const L = ownMath.hypot(c.x - a.x, c.y - a.y);
       const d = L
         ? Math.abs((c.x - a.x) * (a.y - b.y) - (a.x - b.x) * (c.y - a.y)) / L
         : 0;

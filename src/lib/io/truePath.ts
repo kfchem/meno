@@ -5,7 +5,7 @@
  * however the path it came by was written. A workspace is known by it:
  * opened, saved, and found again in the tab that holds it.
  */
-import { invoke } from "@tauri-apps/api/core";
+import { trueOneOf } from "./chosen";
 
 /** `path`'s one true path; `path` as given where none is to be had (outside Meno's app, say). */
-export const truePath = (path: string): Promise<string> => invoke<string>("true_path_of", { path }).catch(() => path);
+export const truePath = (path: string): Promise<string> => trueOneOf(path).catch(() => path);

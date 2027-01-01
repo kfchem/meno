@@ -5,16 +5,19 @@ import { identityInputOf, identityOfDrawn } from "../chem/identityOf";
 import { identityText } from "../../../../lib/chem/identity";
 import { drawnFromSmiles } from "../chem/testdata/identityCases";
 import { template } from "./testdata/enumerationCases";
-import { enumerated, listsReadAs, MOST_COMBINATIONS, readLists, readOption, templateRs, type Enumerated } from "./enumerate";
+import { enumerated, MOST_COMBINATIONS, readLists, templateRs, type Enumerated } from "./enumerate";
+import { listsReadAs, readOption } from "./enumerateRead";
 import { measured } from "../../../../testing/timeouts";
 import { emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
-import { countOf, numberedOn, numberedRecord, recordHow, recordNumber, recordWhy, setMembers } from "./entries";
+import { countOf, recordNumber, setMembers } from "./entries";
+import { numberedOn, numberedRecord, recordHow, recordWhy } from "./entriesMade";
 import { canWire, resultOf } from "./flow";
 import { addSet, addStep, connect } from "./model";
 import { runStep, showRun, type RunWith } from "./run";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { PX } from "./look";
 import { readWorkflow } from "./saved";
+import "../../../../testing/runsThere";
 
 
 /** A structure's molecular formula, Hill order, its hydrogens drawn and not. */
@@ -47,6 +50,8 @@ describe("a list's lines, read", () => {
       ["R2", false],
     ]);
     expect(listsReadAs("Me")[0]).toEqual({ said: "Start with an R number, as R1: Me, Et", problem: true });
+    // (a group with a charge, its formula with it)
+    expect(listsReadAs("R1: *[N+](C)(C)C, *C(=O)[O-], *CC").map((r) => r.said)).toEqual(["C3H9N+, CO2-, C2H5"]);
   });
 
   it("as a label is read on the canvas - its case by smart labels - an element as that atom, a SMILES only with a *", () => {

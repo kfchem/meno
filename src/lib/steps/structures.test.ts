@@ -62,7 +62,7 @@ describe("Species", () => {
     // benzene's carbons alone
     const skeleton = entry("s", ["C", "C", "C", "C", "C", "C"], null, { species: null });
     const s = withSpecies(skeleton, { charge: 0, multiplicity: 1 });
-    expect(s.status).toEqual({ failed: expect.stringMatching(/^This molecule has no hydrogens, so its charge and spin are not known/) });
+    expect(s.status).toEqual({ failed: expect.stringMatching(/^This molecule has no hydrogens, or lacks some, so its charge and spin are not known/) });
     expect(s.species).toBeNull();
   });
 

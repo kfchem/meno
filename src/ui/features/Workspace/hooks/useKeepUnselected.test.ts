@@ -43,11 +43,11 @@ describe("the page's text selection kept off the canvas and what lies over it", 
     expect(card.match(/\{\.\.\.(?:\(line\.tone === "text-accel-accent" \? )?COPYABLE/g)?.length).toBe(3);
   });
 
-  it("is watched on the canvas, which with what lies over it - the page's HTML, the cards above the guide - is not the page's to select", () => {
+  it("is watched on the canvas, which with what lies over it - the page's HTML, the cards over the canvas - is not the page's to select", () => {
     const workspace = readFileSync(join(process.cwd(), "src/ui/features/Workspace/Workspace.tsx"), "utf8");
     expect(workspace).toContain("useKeepUnselected(dropRef)");
-    expect(workspace).toMatch(/ref=\{dropRef\}\s+data-guide="page"\s+className=\{`[^`]*\bselect-none\b/);
-    expect(readFileSync(join(process.cwd(), "src/ui/layouts/AboveGuide.tsx"), "utf8")).toMatch(/className="fixed select-none/);
+    expect(workspace).toMatch(/ref=\{dropRef\}\s+data-place="page"\s+className=\{`[^`]*\bselect-none\b/);
+    expect(readFileSync(join(process.cwd(), "src/ui/layouts/OverCanvas.tsx"), "utf8")).toMatch(/className="fixed select-none/);
     // (a field's words selectable all the same)
     expect(readFileSync(join(process.cwd(), "src/App.css"), "utf8")).toMatch(/input,\s+textarea,\s+\[contenteditable="true"\] \{\s+-webkit-user-select: text;\s+user-select: text;/);
   });

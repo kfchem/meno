@@ -11,6 +11,9 @@ import { affineFit, solidOf, turnedConfigurations } from "./cage";
 import { add, dir, dist, segmentsCross, sub, type Point } from "./geometry";
 import { orderOf, type Molecule, type RingSystem } from "./perceive";
 import { placeRingSystem } from "./ringSystem";
+import { bridgedRings } from "../chem/perception/cages";
+import { sharesThreeAtoms } from "../chem/perception/rings";
+import * as ownMath from "../ownMath";
 
 export type Bridged = {
   pos: Map<number, Point>;
@@ -32,7 +35,7 @@ type Path = { from: number; to: number; atoms: number[] };
 function splits(mol: Molecule, sys: RingSystem): { core: number[]; paths: Path[] }[] {
   const rings = sys.rings;
   const shared = (p: number, q: number) => mol.rings[p].filter((a) => mol.rings[q].includes(a)).length;
-  const bridged = rings.flatMap((p, i) => rings.slice(i + 1).filter((q) => shared(p, q) >= 3).map((q) => [p, q]));
+  const bridged = rings.flatMap((p, i) => rings.slice(i + 1).filter((q) => sharesThreeAtoms(mol.rings[p], mol.rings[q])).map((q) => [p, q]));
   if (!bridged.length) return [];
   const removable = [...new Set(bridged.flat())];
   const sets: number[][] = removable.map((r) => [r]);
@@ -43,7 +46,7 @@ function splits(mol: Molecule, sys: RingSystem): { core: number[]; paths: Path[]
   for (const gone of sets) {
     const core = rings.filter((r) => !gone.includes(r));
     if (!core.length) continue;
-    if (core.some((p, i) => core.slice(i + 1).some((q) => shared(p, q) >= 3))) continue;
+    if (bridgedRings(core.map((r) => mol.rings[r]))) continue;
     // the flat rings one piece
     const reached = new Set([core[0]]);
     for (let grew = true; grew; ) {
@@ -119,7 +122,7 @@ function apexes(p: Point, q: Point): Point[] {
   const d = dist(p, q);
   if (d > 2 || d < 1e-9) return [];
   const m = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
-  const h = Math.sqrt(Math.max(0, 1 - (d / 2) ** 2));
+  const h = Math.sqrt(Math.max(0, 1 - ownMath.sq(d / 2)));
   const u = { x: (q.y - p.y) / d, y: -(q.x - p.x) / d };
   return [add(m, { x: u.x * h, y: u.y * h }), add(m, { x: -u.x * h, y: -u.y * h })];
 }
@@ -208,19 +211,19 @@ function layPath(
     for (let i = 1; i + 1 < chain.length; i++) {
       const u = sub(chain[i - 1], chain[i]);
       const v = sub(chain[i + 1], chain[i]);
-      const t = Math.acos(Math.max(-1, Math.min(1, (u.x * v.x + u.y * v.y) / (Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y)))));
-      cost += ((t * 180) / Math.PI - 120) ** 2 / 3600;
+      const t = ownMath.acos(Math.max(-1, Math.min(1, (u.x * v.x + u.y * v.y) / (ownMath.hypot(u.x, u.y) * ownMath.hypot(v.x, v.y)))));
+      cost += ownMath.sq((t * 180) / Math.PI - 120) / 3600;
     }
     for (const [end, next] of [
       [path.from, at[0]],
       [path.to, at[at.length - 1]],
     ] as const) {
       const e = pos.get(end)!;
-      const out = Math.atan2(next.y - e.y, next.x - e.x);
+      const out = ownMath.atan2(next.y - e.y, next.x - e.x);
       for (const n of mol.neighbours[end]) {
         const p = pos.get(n);
         if (!p) continue;
-        let d = Math.abs(Math.atan2(p.y - e.y, p.x - e.x) - out);
+        let d = Math.abs(ownMath.atan2(p.y - e.y, p.x - e.x) - out);
         if (d > Math.PI) d = 2 * Math.PI - d;
         const deg = (d * 180) / Math.PI;
         if (deg < 50) cost += (50 - deg) / 10;
@@ -352,6 +355,8 @@ export function bridgeAcross(given: Molecule, givenSys: RingSystem): Bridged | n
       for (let i = 0; i + 1 < chain.length; i++) bonds.push([chain[i], chain[i + 1]]);
     }
     if (!ok) continue;
+    // (where every ring system is asked flat: the path that carries least is the bridge - quinine's bare CH2-CH2, its vinyl on a ring)
+    if (given.input.ringsFlat) for (const path of paths) for (const a of path.atoms) cost += mol.neighbours[a].filter((b) => !givenSys.atoms.includes(b)).length;
     if (!best || cost < best.cost) best = { pos, paths, cost };
   }
   if (!best) return null;

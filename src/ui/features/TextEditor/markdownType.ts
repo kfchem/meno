@@ -1,9 +1,9 @@
 /**
  * Markdown's type, as the column draws it (docs/PDF.md, *Markdown*): the
  * fonts a part is set in, for the canvas, and how wide words are in them,
- * measured as they are drawn - kept, a word measured once.
+ * measured as they are drawn - kept, a word measured once. The hook that
+ * follows it as its files come is ./useMarkdownType.
  */
-import { useEffect, useSyncExternalStore } from "react";
 import type { Font, Measure } from "./markdownLayout";
 
 const SANS = '"IBM Plex Sans", "IBM Plex Sans JP", ui-sans-serif, system-ui, sans-serif';
@@ -35,6 +35,7 @@ export const measureText: Measure = (text, font) => {
 
 let ready: Promise<void> | null = null;
 let version = 0;
+let come = false;
 const told = new Set<() => void>();
 
 /** The type ready to measure with, once its files have come - Japanese too: what was measured before, measured again, and those laid out by it told. */
@@ -57,23 +58,21 @@ export function markdownTypeReady(): Promise<void> {
     }
     widths.clear();
     version++;
+    come = true;
     for (const f of told) f();
   })());
 }
 
+/** Whether the type has come, so that a text may be drawn in its first frame. */
+export const markdownTypeHad = () => come;
+
 /** How many times the type has come and been measured again: what is laid out by it, laid out again as it changes. */
 export const typeVersion = () => version;
 
-/** The type's version, as it changes - asking for the type to come. */
-export function useMarkdownType(): number {
-  useEffect(() => void markdownTypeReady(), []);
-  return useSyncExternalStore(
-    (f) => {
-      told.add(f);
-      return () => told.delete(f);
-    },
-    () => version,
-  );
+/** Has `f` told each time the type has come (`typeVersion`), until what it gives back is called. */
+export function onType(f: () => void): () => void {
+  told.add(f);
+  return () => void told.delete(f);
 }
 
 /** How much wider a part is in its own face than in the regular one the page's type draws it in, slanted or thickened: what it is stretched by there. */

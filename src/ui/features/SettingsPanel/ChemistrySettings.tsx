@@ -9,8 +9,8 @@ import {
 } from "../../../lib/settings/appSettings";
 import { Fragment } from "react";
 import { notedParts, shownOptions, type Option, type OptionValues } from "../../../lib/options";
-import { clearOf } from "./CalculationSettings";
 import { pageSoughtOptions, soughtChosen, soughtValues } from "./soughtSettings";
+import { MAKES_3D, setUpSaid } from "./setUpSaid";
 import OptionRows from "../../options/OptionRows";
 import Switch from "../../controls/Switch";
 
@@ -19,8 +19,8 @@ const SWITCHES: { key: "valenceWarnings"; name: string; detail: string }[] = [
     key: "valenceWarnings",
     name: "Point out atoms with too many bonds",
     detail:
-      "A mark round any atom with more bonds than it can have - a carbon with five, say - " +
-      "saying what is wrong while the pointer is on it.",
+      "A mark round any atom with more bonds than it can have - a carbon with five, say -, and round a group with " +
+      "fewer than it takes - CHPh at the end of a chain -, saying what is wrong while the pointer is on it.",
   },
 ];
 
@@ -32,41 +32,6 @@ const SWITCHES: { key: "valenceWarnings"; name: string; detail: string }[] = [
 export default function ChemistrySettings() {
   const chemistry = useAppSettings((s) => s.chemistry);
   const setChemistry = useAppSettings((s) => s.setChemistry);
-  const chem = useChem();
-  const removed = useAppSettings((s) => s.plugins.removed);
-  // (the plugin that checks a structure as it is drawn, and whether the chemist took it away)
-  const who = rolePlugin("checks");
-  const name = who?.name ?? "A plugin";
-  const takenAway = who != null && removed.includes(who.id);
-  const [atHand, setAtHand] = useState<boolean | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    void chemAtHand().then((v) => {
-      if (live) setAtHand(v);
-    });
-    return () => {
-      live = false;
-    };
-  }, [chem.state]);
-
-  const status =
-    chem.state === "ready"
-      ? `${chem.plugin} ${chem.version} is running.`
-      : chem.state === "setting-up"
-        ? `Setting up ${chem.plugin}…`
-        : chem.state === "starting"
-          ? `Starting ${chem.plugin}…`
-          : atHand
-            ? `${name} is set up, and starts when a structure is drawn.`
-            : takenAway
-              ? `${name} was taken away. Add it again in Settings, Plugins, and these are pointed out again.`
-              : atHand === false
-                ? `${name} is not set up yet. Meno sets it up - asking before it downloads - the ` +
-                  "first time something needs it: SMILES, a structure in 3D, or R and S. Until then " +
-                  "nothing is pointed out."
-                : "";
-
   return (
     <div className="space-y-3">
       {SWITCHES.map((s) => (
@@ -81,34 +46,56 @@ export default function ChemistrySettings() {
           <Switch on={chemistry[s.key]} label={s.name} onChange={(v) => setChemistry({ ...chemistry, [s.key]: v })} />
         </div>
       ))}
-      <div className="flex items-start gap-3 px-1 pt-1 text-xs text-gh-gray">
-        <p key={`${chem.state}-${!!error}`} className="flex-1 meno-fade-in">
-          {status}
-          {chem.state === "failed" && <span className="text-accel-accent">{chem.message}</span>}
-          {error && <span className="block text-accel-accent">{error}</span>}
-        </p>
-        {atHand === false && !takenAway && chem.state === "idle" && (
-          <button
-            onClick={() => {
-              setError(null);
-              chemWorker().catch((e: unknown) =>
-                setError(e instanceof Error ? e.message : String(e)),
-              );
-            }}
-            className="h-7 shrink-0 rounded-md border border-gh-line bg-white px-3 text-xs text-gh-black hover:bg-gh-base meno-fade-in"
-          >
-            {/* (named where it is known; else said mid-sentence, never "A plugin") */}
-            Set up {who?.name ?? "the plugin"}
-          </button>
-        )}
-      </div>
       <RoleChoices where="chemistry" />
       {/* (who makes molecules in 3D: done on a structure drawn, at once, as the rest here) */}
       <div className="mt-6">
         <RoleChoices where="molecules3d" heading="3D" />
+        <SetUp />
         <Sought3D chemistry={chemistry} setChemistry={setChemistry} />
         <Window3D chemistry={chemistry} setChemistry={setChemistry} />
       </div>
+    </div>
+  );
+}
+
+/** Whether the plugin that makes structures in 3D is here to do it, and what sets it up. */
+function SetUp() {
+  const chem = useChem();
+  const removed = useAppSettings((s) => s.plugins.removed);
+  const who = rolePlugin(MAKES_3D);
+  const takenAway = who != null && removed.includes(who.id);
+  const [atHand, setAtHand] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void chemAtHand(MAKES_3D).then((v) => {
+      if (live) setAtHand(v);
+    });
+    return () => {
+      live = false;
+    };
+  }, [chem.state]);
+  return (
+    <div className="flex items-start gap-3 mt-2 px-1 text-xs text-gh-gray">
+      <p key={`${chem.state}-${!!error}`} className="flex-1 meno-fade-in">
+        {setUpSaid(chem, { name: who?.name ?? "A plugin", atHand, takenAway })}
+        {chem.state === "failed" && <span className="text-accel-accent">{chem.message}</span>}
+        {error && <span className="block text-accel-accent">{error}</span>}
+      </p>
+      {atHand === false && !takenAway && chem.state === "idle" && (
+        <button
+          onClick={() => {
+            setError(null);
+            chemWorker(MAKES_3D).catch((e: unknown) =>
+              setError(e instanceof Error ? e.message : String(e)),
+            );
+          }}
+          className="h-7 shrink-0 rounded-md border border-gh-line bg-white px-3 text-xs text-gh-black hover:bg-gh-base meno-fade-in"
+        >
+          {/* (named where it is known; else said mid-sentence, never "A plugin") */}
+          Set up {who?.name ?? "the plugin"}
+        </button>
+      )}
     </div>
   );
 }
@@ -121,18 +108,17 @@ export default function ChemistrySettings() {
 function Sought3D({ chemistry, setChemistry }: { chemistry: Settings; setChemistry: (c: Settings) => void }) {
   const plugin = rolePlugin("conformers");
   if (!plugin?.roleTries.includes("conformers")) return null;
-  // (as many as the molecule needs, in rounds, where its search takes draws: their window - the chemist's own, none until given - first round and most)
+  // (as many as the molecule needs, in rounds, where its search takes draws: their window - Meno's until the chemist gives one - first round and most)
   const rounds = plugin.roleDraws.includes("conformers");
   const values = soughtValues(chemistry, rounds);
   const change = (v: OptionValues) => setChemistry(soughtChosen(chemistry, v));
   const shown = shownOptions(pageSoughtOptions(rounds), values);
   return (
     <div className="mt-2 rounded-lg border border-gh-line bg-white">
-      {/* (each option's note right under its row, as one row with it - the window's guide, with Clear just before its field, as
-           Settings, Calculations has it; the first round's, what 0 is) */}
+      {/* (each option's note right under its row, as one row with it - the window's guide; the first round's, what 0 is) */}
       {notedParts(shown).map((part, k) => {
         const note = part[part.length - 1].note;
-        const rows = <OptionRows options={part} values={values} onChange={change} before={(o) => clearOf(o, { within: values.within }, () => change({ ...values, within: Number.NaN }))} />;
+        const rows = <OptionRows options={part} values={values} onChange={change} />;
         return note ? (
           <div key={k}>
             {rows}

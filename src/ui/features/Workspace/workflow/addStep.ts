@@ -7,12 +7,15 @@
  */
 import type { NumberValue } from "../../../../lib/table";
 import { add, type GivenPart } from "../../../../lib/nodes/add";
+import { propertyWords } from "../../../../lib/nodes/base";
 import { standardStateBy, standardStateTerm } from "../../../../lib/nodes/standardState";
 import { isUnit, type Unit } from "../../../../lib/units";
-import { entryOfSet, entryState, FINISHED, MENO_OWN, numberShown, type SetEntry } from "./entries";
+import { entryOfSet, entryState, FINISHED, MENO_OWN, type SetEntry } from "./entries";
+import { numberShown } from "./entriesMade";
 import type { Holds3D } from "./kinds";
 import type { Outcome3D } from "./meno";
-import { SET_ASIDE } from "./structureSteps";
+import { nameAmong, readAs } from "./namesRead";
+import { SET_ASIDE } from "./setAside";
 
 type Values = Record<string, string | number | boolean>;
 
@@ -60,9 +63,9 @@ export function addNeeds(v: Values): string | undefined {
   return undefined;
 }
 
-/** How an Add step does its work, in a line: "G-DFT = energy + thermo.g-correction" - and "+ number", where a number is wired into its Number. */
+/** How an Add step does its work, in a line: "G-DFT = energy + thermal correction to G" - and "+ number", where a number is wired into its Number. */
 export function addHow(v: Values, number = false): string {
-  return addNeeds(v) ?? `${String(v.as).trim()} = ${[...partsIn(String(v.parts)), ...(number ? ["number"] : [])].join(" + ")}`;
+  return addNeeds(v) ?? `${String(v.as).trim()} = ${[...partsIn(String(v.parts)).map(propertyWords), ...(number ? ["number"] : [])].join(" + ")}`;
 }
 
 /** A number a set holds as a part of a sum (`GivenPart`): named by what worked it out - the standard state - else "the number"; of the temperature it carries, where it is of one. */
@@ -76,6 +79,13 @@ export function addedSet(entries: readonly SetEntry[], holds: Holds3D, v: Values
   const needs = addNeeds(v);
   if (needs) return { ok: false, said: needs };
   const as = String(v.as).trim();
+  // (each part as the entries hold it, whatever way it was typed)
+  const parts: { typed: string; name: string }[] = [];
+  for (const typed of partsIn(String(v.parts))) {
+    const of = nameAmong(typed, entries);
+    if ("why" in of) return { ok: false, said: of.why };
+    parts.push({ typed, name: of.name });
+  }
   // (one that is no result - failed, not converged, its marks unread - is never summed: its values are not to be trusted)
   const unfinished = new Map<number, string>();
   entries.forEach((e, i) => {
@@ -84,7 +94,7 @@ export function addedSet(entries: readonly SetEntry[], holds: Holds3D, v: Values
   });
   const out = add(
     entries.flatMap((e, i) => (unfinished.has(i) ? [] : [entryOfSet(e, String(i))])),
-    { parts: partsIn(String(v.parts)), as, ...(number ? { given: [givenOf(number)] } : {}) },
+    { parts: parts.map((p) => p.name), as, ...(number ? { given: [givenOf(number)] } : {}) },
   );
   if (!out.ok) return out;
   const back = (id: string) => entries[Number(id)];
@@ -109,5 +119,5 @@ export function addedSet(entries: readonly SetEntry[], holds: Holds3D, v: Values
     whys.set(w, (whys.get(w) ?? 0) + 1);
   }
   const rest = aside.length ? ` · rest ${aside.length} (${[...whys].map(([w, n]) => `${n}: ${w}`).join("; ")})` : "";
-  return { ok: true, holds, kept, aside, said: `${kept.length} of ${entries.length} ${entries.length === 1 ? "entry" : "entries"} given ${as}${rest}` };
+  return { ok: true, holds, kept, aside, said: `${kept.length} of ${entries.length} ${entries.length === 1 ? "entry" : "entries"} given ${as}${rest}${readAs(parts)}` };
 }

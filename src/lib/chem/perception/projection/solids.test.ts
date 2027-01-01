@@ -145,10 +145,14 @@ describe("the ideal boat, C2v", () => {
     }
     for (const k of [1, 2, 4, 5]) expect(freeAt(b, k).map((f) => f.kind).sort()).toEqual(["down", "up"]);
     // (the faces are the sides of the plane of the four atoms: the out-of-plane atoms lie on the axis's side)
-    for (const f of b.free) expect(Math.sign(f.direction[2])).toBe(f.face);
+    for (const f of b.free) if (f.kind !== "bowsprit") expect(Math.sign(f.direction[2])).toBe(f.face);
     expect(b.atoms[0][2]).toBeGreaterThan(0);
-    // (a bowsprit's face is the side of the plane its bond leans to: both bowsprits point up, over the ring, as the out-of-plane atoms do)
-    for (const k of [0, 3]) expect([one(b, k, "bowsprit").face, Math.sign(one(b, k, "bowsprit").direction[2])]).toEqual([1, 1]);
+    // (a bowsprit lies level with the plane - its z is 0 in exact arithmetic, a last bit either way as worked out - and its face is by
+    // rule the side the out-of-plane atoms lie on, over the ring)
+    for (const k of [0, 3]) {
+      expect(one(b, k, "bowsprit").face).toBe(1);
+      expect(Math.abs(one(b, k, "bowsprit").direction[2])).toBeLessThan(1e-12);
+    }
   });
 });
 

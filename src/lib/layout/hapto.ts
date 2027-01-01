@@ -12,9 +12,12 @@
  * macrocycle's shapes are.
  */
 import { add, angleOf, centroid, dir, rotate, sub, type Point } from "./geometry";
-import { METAL_BOND, type DieneRing, type EtaRing, type MetalUnit, type Molecule } from "./perceive";
+import { METAL_BOND, type DieneRing, type EtaRing, type MetalUnit, type Molecule, type RingSystem } from "./perceive";
+import { byStructure } from "./ranks";
 import { placeCluster } from "./cluster";
 import { placeRingSystem } from "./ringSystem";
+import * as ownMath from "../ownMath";
+import { ELEMENTS } from "../chem/elements";
 
 /**
  * Seen from a little above its plane, a ring is drawn this much as deep as
@@ -94,7 +97,7 @@ function spinsOf(mol: Molecule, eta: EtaRing): number[] {
   const toward = angleOf(sub(flat.get(first[0])!, c));
   const offsets = out.map(([a]) => angleOf(sub(flat.get(a)!, c)) - toward);
   // (the metal is along +y, at a quarter turn)
-  const gap = (t: number) => Math.abs(Math.atan2(Math.sin(t - Math.PI / 2), Math.cos(t - Math.PI / 2)));
+  const gap = (t: number) => Math.abs(ownMath.atan2(ownMath.sin(t - Math.PI / 2), ownMath.cos(t - Math.PI / 2)));
   const clear = SPINS.map((spin) => Math.min(...offsets.map((o) => gap(spin + o))));
   // (60 degrees clear is clear enough: dppf's P to either side, as well as away)
   const enough = Math.min(Math.max(...clear), Math.PI / 3);
@@ -162,7 +165,7 @@ export function placeEta(mol: Molecule, eta: EtaRing, spin = 0): EtaLayout {
     const radial = angleOf(sub(flat.get(a)!, from));
     const spread = bs.length === 1 ? [0] : bs.map((_, k) => ((k - (bs.length - 1) / 2) * Math.PI) / 3);
     bs.forEach((b, k) => {
-      const end = add(flat.get(a)!, { x: Math.cos(radial + spread[k]), y: Math.sin(radial + spread[k]) });
+      const end = add(flat.get(a)!, { x: ownMath.cos(radial + spread[k]), y: ownMath.sin(radial + spread[k]) });
       hint(a, b, seen(inPlane(end)));
     });
   }
@@ -201,12 +204,14 @@ export function placeUnit(
   mol: Molecule,
   unit: MetalUnit,
   variant = 0,
-  /** Its `chelate` laid out on its own, flat - as the engine lays out a ring system. */
-  chelate?: ReadonlyMap<number, Point>,
+  /** A ring system laid out on its own, flat, as the engine lays one out: its `chelate`, or what each of two metals is in besides. */
+  flat: (sys: RingSystem) => ReadonlyMap<number, Point>,
 ): EtaLayout {
   if (unit.pair) return placePair(mol, unit, variant);
   if (unit.cluster) return placeCluster(mol, unit);
-  if (unit.dienes.length && !unit.eta.length) return placeTubs(mol, unit, chelate);
+  if (unit.lantern) return placeLantern(mol, unit);
+  if (unit.twice) return placeTwice(mol, unit, variant, flat);
+  if (unit.dienes.length && !unit.eta.length) return placeTubs(mol, unit, unit.chelate && flat(unit.chelate));
   const m = unit.metal;
   const stars = new Set(unit.eta.map((e) => e.star));
   const others = mol.neighbours[m].filter((l) => !stars.has(l));
@@ -241,7 +246,7 @@ export function placeUnit(
     const at = order.map((k, i) => ({ angle: otherSlots[k], w: weight(others[i]) }));
     const all = [...ringsAt, ...at];
     let cost = 0;
-    for (let i = 0; i < all.length; i++) for (let k = i + 1; k < all.length; k++) cost += all[i].w * all[k].w * Math.cos(all[i].angle - all[k].angle);
+    for (let i = 0; i < all.length; i++) for (let k = i + 1; k < all.length; k++) cost += all[i].w * all[k].w * ownMath.cos(all[i].angle - all[k].angle);
     if (!best || cost < best.cost - 1e-9) best = { cost, order };
   }
   const toMetal = new Map<number, Point>();
@@ -296,7 +301,7 @@ export function placeTub(d: DieneRing): { pos: Map<number, Point>; lift: Map<num
     const k = atoms.length;
     if (!k) return;
     const at3 = (t: number, s: number): V3 => {
-      const b = Math.sin(Math.PI * t) * s;
+      const b = ownMath.sin(Math.PI * t) * s;
       return [from[0] + (to[0] - from[0]) * t + side * 0.5 * b, from[1] + (to[1] - from[1]) * t, b];
     };
     const mean = (s: number) => {
@@ -304,7 +309,7 @@ export function placeTub(d: DieneRing): { pos: Map<number, Point>; lift: Map<num
       for (let i = 0; i <= k; i++) {
         const p = at3(i / (k + 1), s);
         const q = at3((i + 1) / (k + 1), s);
-        sum += Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+        sum += ownMath.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
       }
       return sum / (k + 1);
     };
@@ -374,7 +379,7 @@ function placeTubs(mol: Molecule, unit: MetalUnit, chelateAt?: ReadonlyMap<numbe
   if (bonded.length && chelateAt && at) {
     // its atoms bonded to the metal toward where their slots go, together
     const toward = bonded.reduce((v, _, i) => add(v, dir(angles[i])), { x: 0, y: 0 });
-    const want = Math.hypot(toward.x, toward.y) > 1e-6 ? angleOf(toward) : angles[0];
+    const want = ownMath.hypot(toward.x, toward.y) > 1e-6 ? angleOf(toward) : angles[0];
     const has = angleOf(sub(centroid(bonded.map((l) => chelateAt.get(l)!)), at));
     for (const a of unit.chelate!.atoms) if (a !== m) pos.set(a, rotate(sub(chelateAt.get(a)!, at), want - has));
   }
@@ -418,6 +423,24 @@ function placePair(mol: Molecule, unit: MetalUnit, variant: number): EtaLayout {
   ]);
   const lift = new Map<number, number>([...pos.keys()].map((a) => [a, 0]));
   const hints = new Map<number, Map<number, Point>>();
+  ownLigands(mol, unit, metals, pos, lift, hints, variant);
+  return { pos, hints, lift };
+}
+
+/**
+ * What each of two metals drawn left and right holds of its own, outside them, the second's the first's turned half round: a tub, mirrored;
+ * a ring bound face-on, above and to the outside; and hints for its other ligands, below a ring or round the outside, `step` apart.
+ */
+function ownLigands(
+  mol: Molecule,
+  unit: MetalUnit,
+  metals: readonly number[],
+  pos: Map<number, Point>,
+  lift: Map<number, number>,
+  hints: Map<number, Map<number, Point>>,
+  variant: number,
+  step = (_others: number) => Math.PI / 4,
+): void {
   const inUnit = new Set([...pos.keys(), ...unit.eta.flatMap((e) => e.atoms), ...unit.dienes.flatMap((d) => d.atoms)]);
   let v = variant;
   metals.forEach((m, k) => {
@@ -451,9 +474,199 @@ function placePair(mol: Molecule, unit: MetalUnit, variant: number): EtaLayout {
     if (!others.length) return;
     const n = others.length;
     const from = rings.length ? (5 * Math.PI) / 4 : Math.PI;
-    const step = Math.PI / 4;
-    const angles = others.map((_, i) => turned(from + (i - (rings.length ? 0 : (n - 1) / 2)) * step));
+    const angles = others.map((_, i) => turned(from + (i - (rings.length ? 0 : (n - 1) / 2)) * step(n)));
     hints.set(m, new Map(others.map((l, i) => [l, add(at, dir(angles[i]))])));
   });
+}
+
+// --- two metals held by four carboxylates ---------------------------------------
+
+/** How far each of the two metals is from their middle, in bond lengths: the line between them clear of both labels. */
+const LANTERN_HALF = 0.95;
+/** A carboxylate in the page's plane, to the right: its O's, one beside each metal (the lower's mirrored), and its C. */
+const LANTERN_BESIDE = { o: { x: 1.44, y: 1.21 }, c: { x: 1.9, y: 0 } };
+/**
+ * The carboxylate before that plane: how far each O is from its metal, down the page and to the right, where the one beside the metals
+ * leaves room; its C from the metals' middle; and which way what the C carries goes, between the lower metal's own ligand and what the
+ * carboxylate beside it carries. The one behind is the same turned half round. (Found as the places that keep every atom furthest from
+ * every other and from every bond, a tert-butyl on each C among them, and a bond that passes behind another seen on both sides of it.)
+ */
+const LANTERN_BEFORE = { o: { x: 1.2, y: -1.08 }, c: { x: 2.22, y: -1.14 }, out: -1 };
+/** And how much nearer it is than the metals; the one behind, as much further: where two bonds cross, the further is drawn broken. */
+export const LANTERN_DEPTH = 1;
+
+/**
+ * Two metals held by four carboxylates - Rh2(OAc)4, Cu2(OAc)4(H2O)2 - as
+ * they are drawn: the metals one above the other, a carboxylate to the left
+ * and one to the right in the page's plane, one before it and one behind;
+ * what else a metal carries on the line through the two, at its end.
+ * Which carboxylate goes where, by the structure alone (`lanternOrder`).
+ */
+function placeLantern(mol: Molecule, unit: MetalUnit): EtaLayout {
+  const { metals, held } = lanternOrder(mol, unit);
+  const up = LANTERN_HALF;
+  const pos = new Map<number, Point>([
+    [metals[0], { x: 0, y: up }],
+    [metals[1], { x: 0, y: -up }],
+  ]);
+  const lift = new Map<number, number>(metals.map((m) => [m, 0]));
+  const hints = new Map<number, Map<number, Point>>();
+  // (each: right, left, before, behind)
+  held.forEach(([upper, c, lower], k) => {
+    const side = k % 2 ? -1 : 1;
+    const before = k > 1;
+    const { o, c: middle } = before ? LANTERN_BEFORE : LANTERN_BESIDE;
+    pos.set(upper, before ? { x: side * o.x, y: up + side * o.y } : { x: side * o.x, y: o.y });
+    pos.set(lower, before ? { x: side * o.x, y: -up + side * o.y } : { x: side * o.x, y: -o.y });
+    const at = { x: side * middle.x, y: side * middle.y };
+    pos.set(c, at);
+    for (const a of [upper, c, lower]) lift.set(a, before ? side * LANTERN_DEPTH : 0);
+    const out = dir((before ? LANTERN_BEFORE.out : 0) + (side < 0 ? Math.PI : 0));
+    const on = mol.neighbours[c].filter((b) => b !== upper && b !== lower);
+    if (on.length) hints.set(c, new Map(on.map((b) => [b, add(at, out)])));
+  });
+  // what a metal carries besides: at its end, in line with the two (more than one, spread about that line)
+  metals.forEach((m, k) => {
+    const ends = mol.neighbours[m].filter((l) => !pos.has(l));
+    if (!ends.length) return;
+    const line = k ? -Math.PI / 2 : Math.PI / 2;
+    hints.set(m, new Map(ends.map((l, i) => [l, add(pos.get(m)!, dir(line + ((i - (ends.length - 1) / 2) * Math.PI) / 4))])));
+  });
   return { pos, hints, lift };
+}
+
+/**
+ * Which of the two metals is above, and which carboxylates are to the right, to the left, before and behind: the ones carrying most
+ * beside the metals, where there is most room; opposite each other, two whose C=O are toward different metals, so that the drawing
+ * turned half round is itself, and so that the two that cross in front of or behind another cross it by their single bonds; the metal
+ * that carries more at its end above. What is left alike is alike in the structure.
+ */
+export function lanternOrder(mol: Molecule, unit: MetalUnit): { metals: [number, number]; held: [number, number, number][] } {
+  const { metal: second, held } = unit.lantern!;
+  const inside = new Set([unit.metal, second, ...held.flat()]);
+  const carried = (a: number) => mol.neighbours[a].filter((b) => !inside.has(b)).reduce((n, b) => n + 1 + beyond(mol, a, b), 0);
+  const isDouble = (a: number, b: number) => mol.input.bonds.some((x) => x.order === 2 && ((x.a === a && x.b === b) || (x.a === b && x.b === a)));
+  let best: { cost: number[]; metals: [number, number]; held: [number, number, number][] } | null = null;
+  for (const turned of [false, true]) {
+    const metals: [number, number] = turned ? [second, unit.metal] : [unit.metal, second];
+    const ways = held.map(([p, c, q]): [number, number, number] => (turned ? [q, c, p] : [p, c, q]));
+    const upperDouble = ways.map(([p, c]) => (isDouble(p, c) ? 1 : 0));
+    for (const order of permutations(4)) {
+      const cost = [
+        carried(ways[order[2]][1]) + carried(ways[order[3]][1]),
+        carried(metals[1]) - carried(metals[0]),
+        (upperDouble[order[0]] === upperDouble[order[1]] ? 1 : 0) + (upperDouble[order[2]] === upperDouble[order[3]] ? 1 : 0),
+        upperDouble[order[2]] - upperDouble[order[0]],
+        Math.abs(carried(ways[order[0]][1]) - carried(ways[order[1]][1])) + Math.abs(carried(ways[order[2]][1]) - carried(ways[order[3]][1])),
+      ];
+      const k = best ? cost.findIndex((v, i) => v !== best!.cost[i]) : 0;
+      if (k >= 0 && (!best || cost[k] < best.cost[k])) best = { cost, metals, held: order.map((i) => ways[i]) };
+    }
+  }
+  return best!;
+}
+
+// --- two metals held by two carboxylates ----------------------------------------
+
+/**
+ * Two metals held by two carboxylates, about the middle of their ring: a metal, to the left; an O above it, a metal's bond off; the C between
+ * the two O. The rest is these mirrored. (The metals' two O a little more than a right angle apart, so that what a metal carries has its
+ * room outside, and the ring open enough that nothing in it meets.)
+ */
+const TWICE = { metal: { x: -1.83, y: 0 }, o: { x: -0.93, y: 1.07 }, c: { x: 0, y: 1.44 } };
+/** What stands at an atom as one atom, its hydrogens beside it: an element, or a methyl by its name. */
+const ONE_ATOM: ReadonlySet<string> = new Set([...ELEMENTS.map((e) => e.symbol), "Me"]);
+
+/**
+ * How far a ring system on one of the metals is turned about it where one donor's groups need the room (`twiceTurn`): no further
+ * than leaves each donor plainly opposite an O, as a square-planar metal's are read (within 30 degrees of a line).
+ */
+const TWICE_TURN = (24 * Math.PI) / 180;
+
+/** What a ring's atom carries outside the system, each branch by how many atoms it has. */
+const carriedOutside = (mol: Molecule, a: number, inside: { has: (b: number) => boolean }): number =>
+  mol.neighbours[a].filter((b) => !inside.has(b)).reduce((n, b) => n + 1 + beyond(mol, a, b), 0);
+
+/** A metal's two donors in the ring system it is in besides, the first of them the one above on the left: a carbon before another, then by structure. */
+function donorsOf(mol: Molecule, m: number, own: RingSystem): number[] {
+  const by = byStructure(mol);
+  const carbon = (a: number) => (mol.el[a] === "C" ? 0 : 1);
+  return mol.neighbours[m].filter((b) => own.atoms.includes(b)).sort((p, q) => carbon(p) - carbon(q) || by(p, q));
+}
+
+/**
+ * Two metals held by two carboxylates, each O of one on another of the two - [Pd(OAc)(ppy)]2, [Rh(OAc)(cod)]2 - as they are drawn: a ring of
+ * eight, the metals left and right in it, a carboxylate above and one below with what it carries straight out; each metal's own ligands
+ * outside, the second's the first's turned half round. A ring system a metal is in besides (a palladacycle) is laid out as it is alone and
+ * set on it, its two donors either side of the line through the metals.
+ */
+function placeTwice(mol: Molecule, unit: MetalUnit, variant: number, flat: (sys: RingSystem) => ReadonlyMap<number, Point>): EtaLayout {
+  const { metals, held } = twiceOrder(mol, unit);
+  const pos = new Map<number, Point>();
+  metals.forEach((m, k) => pos.set(m, { x: k ? -TWICE.metal.x : TWICE.metal.x, y: 0 }));
+  const hints = new Map<number, Map<number, Point>>();
+  held.forEach(([left, c, right], k) => {
+    const up = k ? -1 : 1;
+    pos.set(left, { x: TWICE.o.x, y: up * TWICE.o.y });
+    pos.set(right, { x: -TWICE.o.x, y: up * TWICE.o.y });
+    pos.set(c, { x: TWICE.c.x, y: up * TWICE.c.y });
+    const on = mol.neighbours[c].filter((b) => b !== left && b !== right);
+    if (on.length) hints.set(c, new Map(on.map((b) => [b, { x: TWICE.c.x, y: up * (TWICE.c.y + 1) }])));
+  });
+  const { own } = unit.twice!;
+  metals.forEach((m, k) => {
+    const sys = own.get(m);
+    if (!sys) return;
+    const [above, below] = k ? donorsOf(mol, m, sys).reverse() : donorsOf(mol, m, sys);
+    const as = flat(sys);
+    const from = (a: number) => sub(as.get(a)!, as.get(m)!);
+    // (mirrored where its donors stand the other way up)
+    const [p, q] = [from(above), from(below)];
+    const turned = p.x * q.y - p.y * q.x > 0 === k > 0 ? -1 : 1;
+    const seen = (a: number): Point => ({ x: from(a).x, y: turned * from(a).y });
+    const middle = add(dir(angleOf(seen(above))), dir(angleOf(seen(below))));
+    const turn = (k ? 0 : Math.PI) + twiceTurn(mol, m, sys) - angleOf(middle);
+    for (const a of sys.atoms) if (a !== m) pos.set(a, add(pos.get(m)!, rotate(seen(a), turn)));
+  });
+  const lift = new Map<number, number>([...pos.keys()].map((a) => [a, 0]));
+  ownLigands(mol, unit, metals, pos, lift, hints, variant, (n) => (n > 2 ? Math.PI / 3 : Math.PI / 2));
+  return { pos, hints, lift };
+}
+
+/**
+ * How far a ring system on one of two metals held by two carboxylates is turned about its metal: where one of its two donors carries more
+ * than the other beyond its first atoms - a phosphorus' two aryls - by `TWICE_TURN`, so that that donor stands out nearly in line with the
+ * metals, its groups clear of the carboxylate. (A methyl beside a carboxylate's O has room as it is; a group written by name, iPr, is one
+ * of several atoms.)
+ */
+function twiceTurn(mol: Molecule, m: number, own: RingSystem): number {
+  const inside = new Set(own.atoms);
+  const past = (a: number, b: number) => beyond(mol, a, b) - 1 || (ONE_ATOM.has(mol.el[b]) ? 0 : 1);
+  const [first, second] = donorsOf(mol, m, own).map((a) => mol.neighbours[a].reduce((n, b) => n + (inside.has(b) ? 0 : past(a, b)), 0));
+  // (the first above on the left and below on the right: the second is brought out by a turn clockwise, on both)
+  return first === second ? 0 : second > first ? -TWICE_TURN : TWICE_TURN;
+}
+
+/**
+ * Which of the two metals is to the left, and which carboxylate is above: the metal that carries more to the left, and the C=O of
+ * the one above toward the right - so that a metal's first donor (`donorsOf`) stands beside the O its carboxylate binds it by singly.
+ */
+export function twiceOrder(mol: Molecule, unit: MetalUnit): { metals: [number, number]; held: [number, number, number][] } {
+  const { metal: second, held } = unit.twice!;
+  const inside = new Set([unit.metal, second, ...held.flat()]);
+  const isDouble = (a: number, b: number) => mol.input.bonds.some((x) => x.order === 2 && ((x.a === a && x.b === b) || (x.a === b && x.b === a)));
+  let best: { cost: number[]; metals: [number, number]; held: [number, number, number][] } | null = null;
+  for (const turned of [false, true])
+    for (const swapped of [false, true]) {
+      const metals: [number, number] = turned ? [second, unit.metal] : [unit.metal, second];
+      const ways = held.map(([p, c, q]): [number, number, number] => (turned ? [q, c, p] : [p, c, q]));
+      if (swapped) ways.reverse();
+      const cost = [
+        carriedOutside(mol, metals[1], inside) - carriedOutside(mol, metals[0], inside),
+        isDouble(ways[0][0], ways[0][1]) ? 1 : 0,
+      ];
+      const k = best ? cost.findIndex((v, i) => v !== best!.cost[i]) : 0;
+      if (k >= 0 && (!best || cost[k] < best.cost[k])) best = { cost, metals, held: ways };
+    }
+  return best!;
 }

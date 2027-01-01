@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { draggedMagnification, MAGNIFICATIONS, magnificationText } from "../utils/magnified";
+import { heardAt } from "../../../page";
+import { ChoiceOptions, ChoicesEasing } from "../MenuChoice";
+import { magnifyChoice } from "../menuChoices";
+import { draggedMagnification, magnificationText } from "../utils/magnified";
+import { useHost } from "../../../../lib/page/host";
 
 /** How far a press moves along the mark before it is a drag, in pixels. */
 const DRAG_PX = 3;
@@ -7,11 +11,14 @@ const DRAG_PX = 3;
 /**
  * The mark of an object shown magnified (docs/WORKSPACE.md, *Magnified
  * display*): how large it is shown - "150 %" - beside it while it is
- * hovered or selected. A press opens the magnifications offered and *Back
- * to 100 %*; a drag along it sets the magnification freely, doubling every
- * so far to the right, halving to the left - one step to undo when let go.
+ * hovered or selected. A press eases open the magnifications under it, as
+ * a choice of one of several does everywhere (../MenuChoice) - 100 % among
+ * them, the one shown now in the accent colour - and one picked eases them
+ * shut; a drag along it sets the magnification freely, doubling every so
+ * far to the right, halving to the left - one step to undo when let go.
  */
 export default function MagnifiedMark({ k, onSet, onActive }: { k: number; onSet: (k: number, gesture?: string) => void; onActive?: (active: boolean) => void }) {
+  const host = useHost();
   const [open, setOpen] = useState(false);
   const [dragging, setDragging] = useState<number | null>(null);
   const [over, setOver] = useState(false);
@@ -25,7 +32,7 @@ export default function MagnifiedMark({ k, onSet, onActive }: { k: number; onSet
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
+      if (!root.current?.contains(heardAt(e) as Node)) setOpen(false);
     };
     // (taken: nothing behind it - the column - answers it too)
     const key = (e: KeyboardEvent) => {
@@ -34,17 +41,12 @@ export default function MagnifiedMark({ k, onSet, onActive }: { k: number; onSet
       setOpen(false);
     };
     window.addEventListener("pointerdown", away, true);
-    window.addEventListener("keydown", key);
+    host.addEventListener("keydown", key);
     return () => {
       window.removeEventListener("pointerdown", away, true);
-      window.removeEventListener("keydown", key);
+      host.removeEventListener("keydown", key);
     };
-  }, [open]);
-
-  const choose = (to: number) => {
-    setOpen(false);
-    onSet(to);
-  };
+  }, [open, host]);
 
   return (
     <div
@@ -88,26 +90,25 @@ export default function MagnifiedMark({ k, onSet, onActive }: { k: number; onSet
       >
         {magnificationText(dragging ?? k)}
       </button>
-      {open && (
-        <div role="menu" aria-label="Magnification" className="absolute left-0 top-full mt-1 z-10 min-w-[8rem] rounded-md border border-gh-line bg-white py-1 shadow-lg text-sm text-gh-black meno-fade-in">
-          <div className="flex flex-wrap gap-0.5 px-1.5 pb-1">
-            {MAGNIFICATIONS.map((m) => (
-              <button
-                key={m}
-                role="menuitem"
-                aria-pressed={Math.abs(m - k) < 1e-6}
-                onClick={() => choose(m)}
-                className={`h-7 px-1.5 rounded-md text-xs tabular-nums ${Math.abs(m - k) < 1e-6 ? "bg-gh-base" : "hover:bg-gh-base"}`}
-              >
-                {magnificationText(m)}
-              </button>
-            ))}
-          </div>
-          <button role="menuitem" onClick={() => choose(1)} className="w-full h-8 px-3 text-left border-t border-gh-line hover:bg-gh-base">
-            Back to 100 %
-          </button>
-        </div>
-      )}
+      <MagnificationChoices k={k} open={open} shut={() => setOpen(false)} onSet={(to) => onSet(to)} />
     </div>
+  );
+}
+
+/**
+ * The magnifications offered, easing open under the mark and shut (../MenuChoice `ChoicesEasing`): 100 % among them, the one
+ * shown now (`k`) in the accent colour; one picked shuts them and is given.
+ */
+export function MagnificationChoices({ k, open, shut, onSet }: { k: number; open: boolean; shut: () => void; onSet: (k: number) => void }) {
+  return (
+    <ChoicesEasing
+      open={open}
+      name="Magnification"
+      className="absolute left-0 top-full mt-1 z-10 min-w-[6rem] rounded-md border border-gh-line bg-white shadow-lg text-sm text-gh-black tabular-nums"
+    >
+      <div className="py-1">
+        <ChoiceOptions options={magnifyChoice({ now: k, set: onSet }).options} shut={shut} inset={false} />
+      </div>
+    </ChoicesEasing>
   );
 }

@@ -8,14 +8,17 @@
 import { describe, expect, it } from "vitest";
 import { readStructures } from "../../../lib/io/structures";
 import { emptyWorkspaceDocument, type WorkspaceDocument } from "./document";
-import { exportedDrawn, heldNotWritten, propertiesSaid, structureFileText, withHeld } from "./fileActions";
+import { exportedDrawn, heldNotWritten, propertiesSaid, withHeld } from "./fileActions";
+import { structureFileText } from "./exportMade";
 import type { Drawn, DrawnModel, DrawnRecord } from "./store/types";
-import { BEFORE_THE_EDIT, numberedRecord, recordHow, recordNumber, recordOn, recordWhy, setMembers } from "./workflow/entries";
+import { BEFORE_THE_EDIT, recordNumber, recordOn, setMembers } from "./workflow/entries";
+import { numberedRecord, recordHow, recordWhy } from "./workflow/entriesMade";
 import { resultOf } from "./workflow/flow";
 import { addSet, addStep, connect } from "./workflow/model";
 import { partsOf } from "./workflow/parts";
 import { placeResults, runStep, type RunWith } from "./workflow/run";
 import { template } from "./workflow/testdata/enumerationCases";
+import "../../../testing/runsThere";
 
 const W: RunWith = { extentOf: () => ({ x0: -1, x1: 1, y0: -1, y1: 1 }), byOf: () => "meno", now: 1000 };
 
@@ -75,7 +78,8 @@ describe("a workflow's structures drawn, written to an SD file", () => {
     const members = [...setMembers(doc, out).records, ...setMembers(doc, rest).records];
     // (the template drawn - no record of its own - one record before them, as what is drawn was written before)
     expect(read.slice(1)).toEqual(members.map(said));
-    expect(read[0].items).toEqual([]);
+    // (its place's number a product's own: the file's name alone)
+    expect(read[0]).toEqual({ title: "w", items: [] });
     expect(read.slice(1).map((r) => r.title)).toEqual(["w 1", "w 2", "w 4", "w 3"]);
     // (and each opens as a record of its own, a structure each: 1 + 4)
     expect(readStructures("sdf", "w.sdf", text).records).toHaveLength(5);
@@ -108,7 +112,7 @@ describe("a workflow's structures drawn, written to an SD file", () => {
     page = withRecord(page, second, { ...given, of: "another" });
     const read = records(written(page, [out.id], [step]));
     expect(read[1]).toEqual({
-      title: "w 1",
+      title: "w 2",
       items: [
         ["State", "finished"],
         ["From", "seed 3"],
@@ -122,7 +126,7 @@ describe("a workflow's structures drawn, written to an SD file", () => {
       ],
     });
     // (none of its values, nor its state, written for the one edited since: said so)
-    expect(read[2]).toEqual({ title: "w 2", items: [["Stale", BEFORE_THE_EDIT], ["From", "seed 3"]] });
+    expect(read[2]).toEqual({ title: "w 3", items: [["Stale", BEFORE_THE_EDIT], ["From", "seed 3"]] });
   });
 
   /** `doc`'s out set with its first structure's record `r`, on the structure as it is. */
@@ -164,6 +168,17 @@ describe("a workflow's structures drawn, written to an SD file", () => {
       ["made_from.nll", "-12.5"],
       ["logp", "not worked out: the descriptor step failed"],
     ]);
+  });
+
+  it("says that its values were worked out of it as an earlier version read it, in place of finished", () => {
+    const by = { plugin: "a plugin", version: "1" };
+    const mw = { value: 12.5, unit: "g/mol", by, status: "computed", anew: { now: "as C10H10Fe", then: "C10H12Fe" } } as const;
+    for (const status of [undefined, "done"] as const) {
+      expect(firstWith({ ...(status ? { status } : {}), properties: { mw } }).items).toEqual([
+        ["State", "read otherwise since: as C10H10Fe now, C10H12Fe then"],
+        ["mw (g/mol)", "12.5"],
+      ]);
+    }
   });
 
   it("writes a text value so that no line of it ends the item or begins another: a data header, a record's end, a blank line", () => {

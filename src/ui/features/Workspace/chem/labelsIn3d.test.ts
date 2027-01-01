@@ -6,7 +6,9 @@ import { writeMolfile } from "../../../../lib/chem/molWriter";
 import { editorModelOf } from "../utils/io";
 import { moleculesToEditorModel, readMoleculesFromText } from "../../../../utils/importers";
 import { etaBound } from "./etaBound";
-import { blocksOf, linkOf, moleculeOf } from "./make3d";
+import { moleculeOf } from "./make3d";
+import { linkOf } from "../utils/drawnLink";
+import { blocksOf } from "./blocks3d";
 
 const atom = (id: number, el: string, x: number, y: number, more: Partial<Model["atoms"][number]> = {}) => ({ id, el, x, y, ...more }) as Model["atoms"][number];
 const bond = (id: number, a: number, b: number, order: 1 | 2 | 3 = 1) => ({ id, a, b, order }) as Model["bonds"][number];
@@ -85,7 +87,10 @@ describe("a complex drawn with ligand labels, made in 3D", () => {
     const relabelled = cp2fe({ valence: 2 });
     expect(etaBound(relabelled).atoms.find((a) => a.id === 1)!.valence).toBeUndefined();
     const { block } = asked(relabelled);
-    expect(block.molblock).not.toMatch(/ Fe .*VAL=/);
+    // (the file states the valence of the Fe's bonds as it writes them instead - two multi-centre coordination bonds, none - never the
+    //  drawing's two: lib/chem/molWriter `statedValences`)
+    expect(block.molblock).not.toMatch(/ Fe .*VAL=2/);
+    expect(block.molblock).toMatch(/ Fe .*VAL=-1/);
     // (the drawing keeps it)
     expect(relabelled.atoms[0].valence).toBe(2);
     // (as drawn by hand: none to drop, and the same structure asked)

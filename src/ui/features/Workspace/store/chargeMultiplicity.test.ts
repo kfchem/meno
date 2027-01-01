@@ -77,6 +77,7 @@ import { PAIRED } from "../workflow/meno";
 import { takesBy } from "../workflow/doers";
 import { pluginEntry, type PluginEntry } from "../workflow/programs";
 import { measured } from "../../../../testing/timeouts";
+import "../../../../testing/runsThere";
 
 // (the plugins Meno carries, added: the kinds their outputs are read as registered)
 registerKinds(MANIFESTS);
@@ -376,8 +377,10 @@ function worker(plugin: string) {
         })),
       };
     },
-    run: async (_step: string, entries: PluginEntry[]) => {
+    run: async (step: string, entries: PluginEntry[]) => {
       asked.ran.push(entries);
+      // (a kind that works values out of each entry gives one answer for each, in their order - the rest keep some of them)
+      if (kindInfo(step as StepKind).givesValues) return { entries: entries.map(() => ({ properties: { mw: { value: 18.015, unit: "g/mol", method: "a stand-in" } } })) };
       // (some kept, at random - at least one)
       const kept = entries.map((_, i) => i).filter(() => rngNow() < 0.6);
       return { kept: kept.length ? kept : [0] };
@@ -391,12 +394,11 @@ const drawnAsked: string[] = [];
  * Sketchkit's worker, as a stand-in for its `conformers` role: the structure's
  * atoms, in the order they came, each its element and charge - as Sketchkit's
  * answer has them - its bonds, and two conformers with their energies; for
- * its `configurations` role, each molecule one with no stereo; and for its
+ * its
  * `stereo_elements`, each structure one with none that could be stereogenic.
  */
 const chem = {
   request: async (op: string, payload: { molblock: string; molblocks?: string[] }) => {
-    if (op === "configurations") return { molecules: (payload.molblocks ?? []).map(() => ({ elements: [], key: "none" })) };
     if (op === "stereo_elements") return { read: true, elements: [] };
     if (op !== "conformers") throw new Error(`no ${op} here`);
     drawnAsked.push(payload.molblock);
@@ -524,7 +526,7 @@ describe("a step keeps each entry's charge and multiplicity", () => {
   it("for every kind of step the catalogue has, and every plugin that fills one - and Meno's own", () => {
     // (each kind Meno defines filled by something - left out here Render, Chart and Energy diagram, which give pictures and charts, Restraints, which gives a table of restraints, Generate, given nothing, and those that take structures drawn alone, whose atoms are as drawn; Species and Combine change them by design, each tested on its own; the kinds of two inputs - Merge, Pass the side with fewer (which passes its entries as they came), Re-bond, Compare bonding, Join, 3D results onto structures, Barrier - by their own tests; Number, given nothing; Add and Ensemble energy, which need values named, by their own tests, and change no atom; Reaction, which takes a reaction's two ends, tested on its own too; Displace, which needs vibrations, tested on its own too; Repeat, a frame round steps whose passes are its steps' runs)
     const kinds = new Set(DOERS.map(([k]) => k));
-    expect(KINDS.filter((k) => !kinds.has(k.kind)).map((k) => k.kind)).toEqual(["generate", "path-search", "reaction-path", "render", "check-structures", "stereoisomers", "descriptors", "enumerate", "chart", "energy-diagram", "species", "combine", "mode-on-atoms", "merge", "fewer-side", "rebond", "compare-bonding", "join", "onto-structures", "barrier", "restraints", "torsion-restraints", "compare-torsions", "number", "add", "atom-map", "displace", "ensemble", "repeat"]);
+    expect(KINDS.filter((k) => !kinds.has(k.kind)).map((k) => k.kind)).toEqual(["generate", "path-search", "reaction-path", "render", "check-structures", "stereoisomers", "enumerate", "chart", "energy-diagram", "species", "combine", "mode-on-atoms", "merge", "fewer-side", "rebond", "compare-bonding", "join", "onto-structures", "barrier", "restraints", "torsion-restraints", "compare-torsions", "number", "add", "atom-map", "displace", "ensemble", "repeat"]);
     expect(DOERS.length).toBeGreaterThanOrEqual(19);
   });
 
@@ -557,12 +559,15 @@ describe("a step keeps each entry's charge and multiplicity", () => {
       const input = randomInput(rng, rng() < 0.5 ? "molecules" : "conformers");
       const chain: [StepKind, string][] = [];
       let holds: SetKind = input.holds;
+      // (a search's conformers are not weighed until Remove duplicates has been over them: workflow/copies)
+      let copies = false;
       for (let n = between(rng, 2, 4); chain.length < n; ) {
-        const can = DOERS.filter(([k, by]) => takesBy(k, by, holds));
+        const can = DOERS.filter(([k, by]) => takesBy(k, by, holds) && !(copies && (k === "populations" || k === "ensemble")));
         if (!can.length) break;
         const next = pick(rng, can);
         chain.push(next);
         holds = givesFor(next[0], holds);
+        copies = next[0] === "conformers" || (copies && next[0] !== "duplicates");
       }
       problems.push(...(await trip(input, chain, seed)));
     }

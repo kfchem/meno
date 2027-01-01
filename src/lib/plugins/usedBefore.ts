@@ -22,14 +22,16 @@
  * again. Offline, the list not fetched, or one not got: said, and asked again
  * as Meno next starts.
  */
-import { invoke } from "@tauri-apps/api/core";
 import { askToConnect, formatBytes, useNetwork, type ConsentRequest } from "../net/network";
 import { useAppSettings } from "../settings/appSettings";
 import { anyPluginById } from "../calc/catalog";
 import { addPlugin } from "../calc/workers";
-import { CATALOGUE_HOSTS, CATALOGUE_PURPOSE, offersOf, type CatalogueEntry, type Offer, type Retired } from "./catalogue";
+import { CATALOGUE_HOSTS, CATALOGUE_PURPOSE, type CatalogueEntry, type Retired } from "./catalogue";
+import { offersOf, type Offer } from "./offers";
 import { systemHere } from "./here";
-import { placeOf, refreshPlugins } from "./known";
+import { refreshPlugins } from "./inPlace";
+import { placeOf } from "./known";
+import { ofPlugins } from "./ofPlugins";
 import { CATALOGUE_REQUEST, getPlugin, listOnline, useOnline } from "./online";
 
 /** What getting them again uses, each given in a test. */
@@ -169,7 +171,7 @@ function notGotAgain(ids: readonly string[], again: readonly CatalogueEntry[], o
 }
 
 const DEPS: UsedBeforeDeps = {
-  setUpBefore: () => invoke<string[]>("plugins_set_up_before"),
+  setUpBefore: () => ofPlugins((p) => p.setUpBefore()),
   ask: askToConnect,
   list: () => listOnline(true),
   getAndAdd: async (entry) => {

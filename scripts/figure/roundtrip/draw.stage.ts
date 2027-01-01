@@ -12,7 +12,8 @@ import { it } from "vitest";
 import { STYLE_PRESETS, styleOf } from "../../../src/lib/chem/style";
 import { laidOut } from "../../../src/ui/features/Workspace/chem/cleanUp";
 import { emptyWorkspaceDocument } from "../../../src/ui/features/Workspace/document";
-import { drawingSvg, structureFileText } from "../../../src/ui/features/Workspace/fileActions";
+import { drawingSvg } from "../../../src/ui/features/Workspace/fileActions";
+import { structureFileText } from "../../../src/ui/features/Workspace/exportMade";
 import { editorModelOf, processFileContent } from "../../../src/ui/features/Workspace/utils/io";
 import { registerShippedFaces } from "../../fonts/embeddableFaces";
 import { fileName } from "./names";
@@ -40,7 +41,7 @@ it("draws every structure in every style", async () => {
       });
       drawn.push({ name: m.name, mol: structureFileText(model, `${m.name}.mol`), ...(warning ? { warning } : {}) });
       for (const p of STYLE_PRESETS) {
-        const svg = drawingSvg(model, aromatic, styleOf({ preset: p.id, changes: {} }), false, true);
+        const svg = drawingSvg(model, aromatic, styleOf({ preset: p.id, changes: {} }), true);
         writeFileSync(resolve(OUT, "svg", `${fileName(m.name)}.${p.id}.svg`), svg);
       }
     } catch (e) {

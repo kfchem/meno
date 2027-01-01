@@ -285,6 +285,21 @@ describe("complexes' formulas", () => {
     expect(complexStructure("PdBF4", groupOf)).toBeNull();
   });
 
+  it("keep a metal and its halide apart, in either order, and an alkoxide's or a carboxylate's O on its group: ClZn, MeOHg, AcOHg", () => {
+    // (each metal's neighbours by hand)
+    const on = (label: string, metal: string) => {
+      const s = abbreviationStructure(label);
+      const m = s?.atoms.findIndex((a) => a.el === metal) ?? -1;
+      return s && m >= 0 ? s.bonds.filter((b) => b.a1 === m || b.a2 === m).map((b) => `${s.atoms[b.a1 === m ? b.a2 : b.a1].el}${b.order}`).sort().join() : null;
+    };
+    for (const [label, metal, near] of [
+      ["ClZn", "Zn", "Cl1"], ["BrZn", "Zn", "Br1"], ["ZnCl", "Zn", "Cl1"], ["IZn", "Zn", "I1"], ["PhHg", "Hg", "C1"],
+      ["MeOHg", "Hg", "O1"], ["AcOHg", "Hg", "O1"], ["HgOAc", "Hg", "O1"], ["CF3Hg", "Hg", "C1"], ["F3CHg", "Hg", "C1"],
+    ] as const) expect(on(label, metal), label).toBe(near);
+    // (no oxo on Hg, no carbon monoxide on Zn, and CO2 is no two of them)
+    for (const l of ["OHgCF3", "ZnCO", "CO2Hg", "CO2Cu"]) expect(on(l, l.includes("Hg") ? "Hg" : l.includes("Zn") ? "Zn" : "Cu"), l).toBeNull();
+  });
+
   it("are no complex where any part is not known, or there is nothing but metal", () => {
     for (const no of ["Pd", "Pd2", "PdX2", "Pd(Foo)2", "Cl2", "[PPh3]BF4", "Pd(PPh3", "BF4"]) expect(abbreviationOf(no)?.kind, no).not.toBe("complex");
   });

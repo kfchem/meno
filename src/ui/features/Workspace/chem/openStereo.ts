@@ -1,4 +1,4 @@
-import type { ChemClient, Conformers, Like } from "../../../../lib/roles/client";
+import type { Conformers, Like } from "../../../../lib/roles/client";
 import { cipIn3d } from "../../../../lib/chem/cip/in3d";
 import {
   configuredFrom,
@@ -15,12 +15,14 @@ import {
   type IsomersMade,
   type StereoLeft,
 } from "../../../../lib/chem/stereoOpen";
+import { askedAs, isAsAsked, namedBack } from "../../../../lib/chem/askedAs";
 import { sentOf } from "../../../../lib/chem/perception/stereo/configuration";
 import { identityKey, type IdentityInput } from "../../../../lib/chem/identity";
 import { isMetal } from "../../../../lib/layout/perceive";
 import { hydrogenCounts } from "../../../../lib/chem/perception/hydrogens";
 import { halvesOf, onBondSaid, type Half } from "./groupHalves";
-import { blocksRead, countOf, decidingAwaited, isomersByMeno, leftByMeno, type BlocksRead } from "./menoIsomers";
+import { axesSent, blocksRead, decidingAwaited, decidingWithin, isomersByMeno, leftByMeno, type BlocksRead, type CountedWith, type StereoAsked } from "./menoIsomers";
+import { nextFrame } from "./decidingOff";
 import { withConfiguration } from "./pageMirror";
 
 /**
@@ -57,15 +59,22 @@ export class StereoNotRead extends Error {
 /**
  * What a structure - its parts' MOL blocks, read as one - leaves open
  * (`OpenStereo`): read by Meno itself, its candidates (chem/menoIsomers),
- * the plugin asked nothing. One Meno cannot read is refused, saying so.
- * (`chem`, `program` and `ms` are its callers' still: nothing is asked here.)
+ * the plugin asked nothing. One Meno cannot read is refused, saying so;
+ * so is one not read within `within` ms, where that is given: which of
+ * its open places decide is then worked out off the page (./decidingOff),
+ * never holding it, and given up there once that time is past, rather
+ * than worked on for an answer nobody waits for any longer - or as soon
+ * as who asks leaves (`signal`).
+ * (`chem`, `program` and `ms` are its callers' still - none where no plugin is at hand: nothing is asked here.)
  */
-export async function openStereo(_chem: ChemClient, molblocks: readonly string[], like?: Like, _program = "Meno", _ms?: number): Promise<OpenStereo> {
+export async function openStereo(_chem: StereoAsked | null, molblocks: readonly string[], like?: Like, _program = "Meno", _ms?: number, within?: number, signal?: AbortSignal): Promise<OpenStereo> {
   const graph = stereoGraphOf(molblocks);
   const read = graph ? blocksRead(molblocks) : null;
   if (!graph || !read) throw new StereoNotRead("Meno could not read it");
-  // (which open places decide, the page given back meanwhile: a structure with many open places can write many identities)
-  await decidingAwaited(read, nextFrame);
+  // (which open places decide - a structure with many open places can write many identities: the page given back meanwhile, or,
+  //  within a time, worked out off it)
+  if (within == null) await decidingAwaited(read, nextFrame);
+  else await decidingWithin(read, within, signal).catch(() => Promise.reject(new StereoNotRead("Meno did not read it in time")));
   const byMeno = leftByMeno(molblocks, read);
   const drawn = byMeno.left;
   const groups = drawnGroupsOf(molblocks) ?? NO_GROUPS;
@@ -76,19 +85,12 @@ export async function openStereo(_chem: ChemClient, molblocks: readonly string[]
   return { drawn, configured, left: like ? leftOver(drawn, configured, graph.bonds) : drawn, groups, perceived, read };
 }
 
-/** A wait for the page's next frame - or a moment, where frames are not drawn (no page, or a hidden one, whose frames wait). */
-const nextFrame = () =>
-  new Promise<void>((go) => {
-    const timer = setTimeout(go, 50);
-    if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => (clearTimeout(timer), go()));
-  });
-
 /** Whether a structure leaves anything open. */
 export function anyOpen(left: Pick<StereoLeft, "atoms" | "bonds">): boolean {
   return left.atoms.length + left.bonds.length > 0;
 }
 
-/** How Meno asks for a structure's stereoisomers: at most `most`, refused whole past that where `whole`; only the first that can be made in 3D, at most `most` tried, with `first`; within `withinMs`, where given; as drawings too, with `drawings`. */
+/** How a structure's stereoisomers are asked for: at most `most`, refused whole past that where `whole`; the first alone, with `first`; and, of a plugin, within `withinMs`, where given, and as drawings too, with `drawings`. */
 export type IsomersAsked = { most: number; whole?: boolean; first?: true; withinMs?: number; drawings?: boolean };
 
 /** Whether a structure has AND or OR groups Meno reads (`OpenStereo.groups`): turned as a whole, or held as drawn. */
@@ -104,33 +106,40 @@ function readBack(open: OpenStereo): { atoms: number[]; bonds: number[] } {
   return { atoms: sorted([...open.drawn.atoms, ...open.perceived.centres]), bonds: sorted([...open.drawn.bonds, ...open.perceived.doubles]) };
 }
 
+/** What a structure's stereoisomers are counted with beside its drawing (chem/menoIsomers `CountedWith`): what places made before give of what it leaves open, and its groups. */
+export const countedWith = (open: Pick<OpenStereo, "configured" | "groups">): CountedWith => ({ given: { centres: open.configured.centres, doubles: open.configured.doubles }, ...(open.groups.groups.length ? { groups: open.groups } : {}) });
+
 /**
- * A structure's stereoisomers, asked of the plugin as Meno chose (`IsomersAsked`):
- * its open elements given each configuration that can be made in 3D - those
- * `open.configured` gives made so first, the C=N bonds whose E/Z is none of
- * their own passed by - each with its configuration of the elements the drawing
- * leaves open (and of every centre and double bond, where it has groups: the
- * plugin's toolkit turns each AND or OR group whole, as it reads them in the
- * block).
+ * A structure's stereoisomers, as they are asked for (`IsomersAsked`): counted by Meno (chem/menoIsomers `isomersByMeno`) - or, where a
+ * plugin is chosen to find them (`chem`; none, Meno), all of them that plugin's, Meno counting none beside it. Its open places given each
+ * way - what `open.configured` gives made so first, the C=N bonds whose E/Z is none of their own passed by, each AND or OR group turned as
+ * a whole. One Meno does not count, given in a way its rings cannot take, has none that holds, said.
  */
-export async function stereoisomersOf(chem: ChemClient, molblocks: readonly string[], open: OpenStereo, asked: IsomersAsked, ms?: number): Promise<IsomersMade & { said?: string[] }> {
-  // (no group: Meno's stereoisomers, each made whole by the plugin - chem/menoIsomers. A structure Meno does not count - a cage left
-  //  open - and one with groups, whose halves the plugin's toolkit turns: its enumeration, as before)
-  // (one Meno does not count is made as the toolkit enumerates it, and said so on what is made: never one hand unsaid)
-  let notCounted: string[] = [];
-  if (!anyGroup(open) && !open.configured.centres.length && !open.configured.doubles.length) {
-    const byMeno = await isomersByMeno(chem, molblocks, open.read, readBack(open), open.drawn.notEnumerated, asked, ms);
-    if (!("notCounted" in byMeno)) return { ...byMeno.made, ...(byMeno.said.length ? { said: byMeno.said } : {}) };
-    notCounted = [byMeno.notCounted];
-  }
+export async function stereoisomersOf(chem: StereoAsked | null, molblocks: readonly string[], open: OpenStereo, asked: IsomersAsked, ms?: number): Promise<IsomersMade & { said?: string[] }> {
+  if (chem) return isomersByPlugin(chem, molblocks, open, asked, ms);
+  const byMeno = await isomersByMeno(molblocks, open.read, asked, countedWith(open));
+  if ("notCounted" in byMeno) return { isomers: [], free: true, said: [byMeno.notCounted] };
+  return { ...byMeno.made, ...(byMeno.said.length ? { said: byMeno.said } : {}) };
+}
+
+/**
+ * A structure's stereoisomers as the plugin chosen to find them gives them: each it can make in 3D, with its configuration of the elements
+ * the drawing leaves open - and of every centre and double bond, where it has groups: its toolkit turns each AND or OR group whole, as it
+ * reads them in the block. Asked by blocks that say nothing else of what is given (lib/chem/askedAs), and held to it: none is given where
+ * one came back with another configuration of it (`another`).
+ */
+async function isomersByPlugin(chem: StereoAsked, molblocks: readonly string[], open: OpenStereo, asked: IsomersAsked, ms?: number): Promise<IsomersMade> {
+  const blocks = askedAs(molblocks, open.configured, open.perceived.doubles);
   const made = await chem.request(
     "stereoisomers",
     {
-      molblocks: [...molblocks],
+      molblocks: blocks,
       open: readBack(open),
       configured: sentOf(open.configured),
+      // (the axes the drawing states, the only ones held as each is tried in 3D - chem/menoIsomers `axesSent`)
+      ...axesSent(open.read),
       notEnumerated: open.drawn.notEnumerated,
-      most: asked.most,
+      most: asked.first ? 1 : asked.most,
       inThreeD: true,
       ...(asked.whole ? { whole: true } : {}),
       ...(asked.withinMs != null ? { withinMs: asked.withinMs } : {}),
@@ -138,9 +147,16 @@ export async function stereoisomersOf(chem: ChemClient, molblocks: readonly stri
     },
     ms,
   );
-  // (each configuration once: the plugin's toolkit may enumerate what Meno's rules leave out, an aziridine's N - but isomers differing where
-  //  a configuration does not tell stay, and so do the halves of a group: their centres are in the configuration read back)
-  return "isomers" in made ? { ...made, isomers: distinctIsomers(made.isomers, open.drawn), ...(notCounted.length ? { said: notCounted } : {}) } : made;
+  if (!("isomers" in made)) return made;
+  // (a group's centres are turned with it, given or not)
+  const turned = new Set(open.configured.groups.flatMap((g) => g.centres));
+  const given = { centres: open.configured.centres.filter((c) => !turned.has(c.atom)), doubles: open.configured.doubles };
+  const another = made.isomers.filter((i) => !isAsAsked(i.configured, given, { atoms: [], bonds: [] })).length;
+  if (another) return { another, of: made.isomers.length };
+  const isomers = made.isomers.map((i) => (i.molblock != null ? { ...i, molblock: namedBack(i.molblock, blocks, molblocks) } : i));
+  // (each configuration once - but isomers differing where a configuration does not tell stay, and so do the halves of a group: their
+  //  centres are in the configuration read back)
+  return { ...made, isomers: distinctIsomers(isomers, open.drawn) };
 }
 
 /**
@@ -173,37 +189,33 @@ export type ToMake = { open: OpenStereo; count: number; upTo?: true; free: boole
 
 /**
  * The stereoisomers of a structure to make in 3D, on the page or by a
- * *Conformers* step: what it leaves open (`open`), how many stereoisomers
- * it can be (`count`: one where nothing is open; up to MOST_ISOMERS by Meno's
- * count, each tried in 3D, the number made - a bridgehead held one way by its
- * ring is not counted twice; past that, not each tried, Meno's count, or past
- * the ways the count tries its bound, said as at most that many, `upTo`) and
- * whether none holds it (`free`: made as the embedding places it, its stereo
- * free); and the configurations to make - each that can be made in 3D, the
- * first alone for `one`; past MOST_ISOMERS by Meno's count only the first of
- * them that can be made, at most MOST_ISOMERS tried, none made an error
- * (never `free`: not all were tried) - or, nothing open, or none that holds,
- * only those places made before give. A structure with AND or OR
+ * *Conformers* step, from Meno's count, or from the plugin chosen to find
+ * them (`chem`): what it leaves open (`open`), how many stereoisomers
+ * it can be (`count`: one where nothing is open; past MOST_ISOMERS at most
+ * that many, `upTo`) and whether none holds it (`free`: made as the
+ * embedding places it, its stereo free); and the configurations to make -
+ * the first alone for `one`, and past MOST_ISOMERS - or, nothing open, or
+ * none that holds, only those places made before give. A structure with AND or OR
  * groups is made in its halves (chem/groupHalves), the half as drawn
  * first; past MOST_ISOMERS of them it is refused whole; with `one`, the half
  * as drawn alone, said so.
  */
-export async function isomersToMake(chem: ChemClient, molblock: string, like: Like | undefined, which: "one" | "all", ms?: number): Promise<ToMake> {
+export async function isomersToMake(chem: StereoAsked | null, molblock: string, like: Like | undefined, which: "one" | "all", ms?: number): Promise<ToMake> {
   const open = await openStereo(chem, [molblock], like, undefined, ms);
   const bonds = open.groups.onBonds.map(onBondSaid);
   if (!anyGroup(open)) {
     if (!anyOpen(open.left)) return { open, count: 1, free: false, isomers: [open.configured], said: bonds };
-    // (Meno's count, where it is Meno's to make them - stereoisomersOf: past MOST_ISOMERS, the first that can be made in 3D alone)
-    const counted = !open.configured.centres.length && !open.configured.doubles.length ? countOf(open.read) : null;
-    const past = counted && ("upTo" in counted || counted.count > MOST_ISOMERS) ? counted : null;
-    const made = await stereoisomersOf(chem, [molblock], open, past ? { most: MOST_ISOMERS, first: true } : { most: MOST_ISOMERS }, ms);
+    let made = await stereoisomersOf(chem, [molblock], open, { most: MOST_ISOMERS, whole: true }, ms);
+    // (past MOST_ISOMERS, the first alone)
+    const past = "tooMany" in made ? made.tooMany.bound : null;
+    if (past != null) made = await stereoisomersOf(chem, [molblock], open, { most: MOST_ISOMERS, first: true }, ms);
     if (!("isomers" in made)) throw new Error("its stereoisomers could not be made");
-    // (past MOST_ISOMERS none of those tried made: not all were tried, so never said to hold none)
-    if (past && !made.isomers.length) throw new Error("its stereoisomers could not be made");
+    // (none of so many made: not all were tried, so never said to hold none)
+    if (past != null && !made.isomers.length) throw new Error("its stereoisomers could not be made");
     const said = [...bonds, ...(made.said ?? [])];
     if (!made.isomers.length) return { open, count: 1, free: true, isomers: [open.configured], said };
     const all = made.isomers.map((i) => ({ ...i.configured, groups: [] }));
-    if (past) return { open, count: "upTo" in past ? past.upTo : past.count, upTo: true, free: false, isomers: all.slice(0, 1), said };
+    if (past != null) return { open, count: past, upTo: true, free: false, isomers: all.slice(0, 1), said };
     return { open, count: all.length, free: false, isomers: which === "one" ? all.slice(0, 1) : all, said };
   }
   // (with groups: every half asked for, at most MOST_ISOMERS of all of them, refused whole past that - never a few of them)
@@ -221,7 +233,7 @@ export async function isomersToMake(chem: ChemClient, molblock: string, like: Li
     free: false,
     isomers: kept.map((h) => h.configured),
     halves: kept.map((h) => only(h.half)),
-    said: halves.said,
+    said: [...halves.said, ...(made.said ?? [])],
   };
 }
 

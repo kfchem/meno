@@ -1,12 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import type { Model } from "../store/types";
+import { onlyMoved } from "../utils/byStructure";
 import { marksOf, NO_MARKS, shownMarks, stereoAskedOf, type ChemMarks, type StereoAsked } from "./marks";
 import { cipMarksAsked } from "./cipRun";
 import type { CipMarks } from "./cipMarks";
 
 /** How long the structure has to stay as it is before its R and S, E and Z are worked out again. */
 const SETTLE_MS = 150;
+
+/** The atoms of `model` with too many bonds, or a label's too few, as the page marks them - and what of it was read ahead of `model` being on the page. */
+export const valenceIn = (model: Model): ChemMarks["valence"] => marksOf(model, { short: true }).valence;
+export type ValenceAhead = { model: Model; valence: ChemMarks["valence"] | null };
 
 /**
  * The marks on a structure, as far as they are asked for: each atom with
@@ -22,7 +27,7 @@ const SETTLE_MS = 150;
  * with the marks worked out after, all of them together, rather than some
  * at once from the earlier marks and the rest a moment later.
  */
-export function useChemMarks(model: Model, active: boolean): ChemMarks | null {
+export function useChemMarks(model: Model, active: boolean, ahead?: { current: ValenceAhead | null }): ChemMarks | null {
   const { valenceWarnings } = useAppSettings((s) => s.chemistry);
   // (any R or S, E or Z asked for on the drawing)
   const stereoAsked = useMemo(() => model.atoms.some((a) => a.stereoShown) || model.bonds.some((b) => b.stereoShown), [model]);
@@ -31,40 +36,57 @@ export function useChemMarks(model: Model, active: boolean): ChemMarks | null {
   const some = active && model.atoms.length > 0;
   const wanted = some && valenceWarnings;
   const cipWanted = some && stereoAsked;
-  // (too many bonds: one pass over the drawing, on its own thread)
-  const valence = useMemo(() => (wanted ? marksOf(model).valence : NO_MARKS.valence), [model, wanted]);
+  // (too many bonds: one pass over the drawing, on its own thread - not one for each frame of a drag, which changes no bond)
+  const counted = useRef(model);
+  if (!onlyMoved(counted.current, model)) counted.current = model;
+  const bonded = counted.current;
+  // (read before the drawing was put on the page: taken as it is)
+  const valence = useMemo(() => (!wanted ? NO_MARKS.valence : (ahead?.current?.model === bonded && ahead.current.valence) || valenceIn(bonded)), [bonded, wanted, ahead]);
 
   useEffect(() => {
     if (!cipWanted) return;
-    let live = true;
+    const live = new AbortController();
     const t = setTimeout(() => {
       const asked = stereoAskedOf(model);
-      void cipMarksAsked(model)
+      void cipMarksAsked(model, undefined, live.signal)
         .then((marks) => {
-          if (live) setCip({ marks, asked, model });
+          if (!live.signal.aborted) setCip({ marks, asked, model });
         })
         .catch(() => {
           // (a structure the CIP could not read: none shown, rather than ones left over)
-          if (live) setCip({ marks: { centres: new Map(), doubleBonds: new Map(), said: new Map() }, asked, model });
+          if (!live.signal.aborted) setCip({ marks: { centres: new Map(), doubleBonds: new Map(), said: new Map() }, asked, model });
         });
     }, SETTLE_MS);
     return () => {
-      live = false;
+      live.abort();
       clearTimeout(t);
     };
   }, [model, cipWanted]);
 
+  // (R and S, E and Z as shown: the same object while they are the same, so that what keeps them is told only of a change)
+  const shown = useRef<Pick<ChemMarks, "centres" | "doubleBonds">>(NO_MARKS);
+  const own = cipWanted && cip ? cip : null;
+  const ours = useMemo(() => {
+    const now = own ? shownMarks({ ...NO_MARKS, ...own.marks }, model, own.asked, () => own.model === model) : NO_MARKS;
+    if (!sameEntries(now.centres, shown.current.centres) || !sameEntries(now.doubleBonds, shown.current.doubleBonds)) shown.current = now;
+    return shown.current;
+  }, [own, model]);
+
   return useMemo(() => {
-    const own = cipWanted && cip ? cip : null;
     if (!wanted && !own) return null;
-    const none = { centres: NO_MARKS.centres, doubleBonds: NO_MARKS.doubleBonds };
-    // (each as asked for now, and fresh where asked for since: shownMarks)
-    const ours = own ? shownMarks({ ...NO_MARKS, ...own.marks }, model, own.asked, () => own.model === model) : none;
     return {
       valence,
       centres: ours.centres,
       doubleBonds: ours.doubleBonds,
       ...(own ? { said: own.marks.said } : {}),
     };
-  }, [wanted, valence, cipWanted, cip, model]);
+  }, [wanted, valence, own, ours]);
+}
+
+/** Whether two maps hold the same under the same keys. */
+function sameEntries<K, V>(a: ReadonlyMap<K, V>, b: ReadonlyMap<K, V>): boolean {
+  if (a === b) return true;
+  if (a.size !== b.size) return false;
+  for (const [k, v] of a) if (b.get(k) !== v || !b.has(k)) return false;
+  return true;
 }

@@ -105,6 +105,24 @@ function textureOf(d: DrawnPart, mip: boolean): THREE.Texture {
   return tex;
 }
 
+/** How long after a picture is let go its bitmap is closed, in ms: what drew it has gone by then, or been drawn without it. */
+export const CLOSED_AFTER_MS = 1000;
+
+/**
+ * A picture let go: its texture at once, and its bitmap - 4 MB a tile,
+ * kept beside the texture for a graphics card started anew - a moment
+ * later. Not closed, the bitmap would lie there until the browser comes to
+ * collect it, which knows little of how large it is.
+ */
+function letPicGo(p: Pic): void {
+  p.tex.dispose();
+  setTimeout(() => {
+    // (and what a last frame may have put on the graphics card again)
+    p.tex.dispose();
+    (p.tex.image as ImageBitmap | undefined)?.close?.();
+  }, CLOSED_AFTER_MS);
+}
+
 /** How many pages either way of the one in view have their previews drawn ahead while the view is still. */
 export const PREVIEWS_AHEAD = 12;
 /** How many previews ahead are asked of the reader at once: the rest wait, so that a tile asked meanwhile comes first. */
@@ -208,6 +226,7 @@ export class Pictures {
       .then((d) => {
         done?.(!!d);
         if (!d) return void this.previews.delete(key);
+        if (this.previews.get(key) !== "asked") return d.bitmap.close?.();
         // (put on the graphics card as the tiles are, a frame at a time - not all in the frame they come in, nor inside the draw)
         this.arriving.push({ key, d, preview: true });
         this.came();
@@ -270,6 +289,8 @@ export class Pictures {
               this.came();
               return;
             }
+            // (its workspace closed meanwhile)
+            if (this.tiles.get(key) !== "asked") return d.bitmap.close?.();
             this.arriving.push({ key, d });
             this.came();
           })
@@ -340,7 +361,10 @@ export class Pictures {
       if (Number.isFinite(most) && performance.now() - uploadedAt < UPLOAD_GAP_MS) break;
       const { key, d, preview } = this.arriving.shift()!;
       // (asked for still: one dropped meanwhile is not shown)
-      if ((preview ? this.previews : this.tiles).get(key) !== "asked") continue;
+      if ((preview ? this.previews : this.tiles).get(key) !== "asked") {
+        d.bitmap.close?.();
+        continue;
+      }
       const tex = textureOf(d, !!preview);
       upload?.(tex);
       (preview ? this.previews : this.tiles).set(key, { tex, born: performance.now() });
@@ -388,18 +412,22 @@ export class Pictures {
     return this.allCome(sha256, page, size, fine, part, now) || this.allCome(sha256, page, size, quick, part, now) ? fine : quick;
   }
 
-  /** Tiles not wanted for a while let go. */
+  /** Tiles not wanted for a while let go - and those who draw them told, to draw without them. */
   letGo(now: number): void {
+    let gone = false;
     for (const [key, t] of this.tiles) {
       if (t === "asked" || this.held.has(key) || now - (this.wanted.get(key) ?? 0) < KEEP_MS) continue;
-      t.tex.dispose();
+      letPicGo(t);
       this.tiles.delete(key);
       this.wanted.delete(key);
+      gone = true;
     }
+    if (gone) this.came();
   }
 
   dispose(): void {
-    for (const p of [...this.previews.values(), ...this.tiles.values()]) if (p !== "asked") p.tex.dispose();
+    for (const p of [...this.previews.values(), ...this.tiles.values()]) if (p !== "asked") letPicGo(p);
+    for (const { d } of this.arriving.splice(0)) d.bitmap.close?.();
     this.previews.clear();
     this.tiles.clear();
     this.listeners.clear();
@@ -449,6 +477,8 @@ export function Page(props: {
 }) {
   const { s, lift, now, preview, tiles } = props;
   const opacity = props.opacity ?? 1;
+  // (a material lets the page through or not from as it is made: made anew as the page begins to come or go)
+  const made = props.opacity != null ? "way" : "there";
   const grow = 1 + 0.04 * lift;
   const left = -s.w / 2;
   const topY = s.h / 2;
@@ -476,13 +506,13 @@ export function Page(props: {
         <mesh scale={[s.w, s.h, 1]}>
           <planeGeometry args={[1, 1]} />
           {/* (see-through from the first where it is to fade: a material's being so is set as it is made) */}
-          <meshBasicMaterial color="#ffffff" transparent={props.opacity != null} opacity={opacity} toneMapped={false} />
+          <meshBasicMaterial key={made} color="#ffffff" transparent={props.opacity != null} opacity={opacity} toneMapped={false} />
         </mesh>
       )}
       {preview && (
         <mesh scale={[s.w, s.h, 1]} position={[0, 0, 0.001]}>
           <planeGeometry args={[1, 1]} />
-          <meshBasicMaterial map={preview.tex} transparent={!previewWhole} opacity={fade(preview.born)} toneMapped={false} />
+          <meshBasicMaterial key={made} map={preview.tex} transparent={!previewWhole} opacity={fade(preview.born)} toneMapped={false} />
         </mesh>
       )}
       {tiles.map((t) => {
@@ -495,7 +525,7 @@ export function Page(props: {
           // (those kept under, finer over coarser, all under the level's own: below the ink, 0.00245)
           <mesh key={t.key} position={[x, y, t.under ? 0.002 + 0.00004 * Math.min(4, Math.max(0, Math.log2(t.level) + 1)) : 0.0023]} scale={[tw, th, 1]} renderOrder={whole(t.pic.born) ? TILE_ORDER : 0}>
             <planeGeometry args={[1, 1]} />
-            <meshBasicMaterial map={t.pic.tex} transparent={!whole(t.pic.born)} opacity={fade(t.pic.born)} toneMapped={false} />
+            <meshBasicMaterial key={made} map={t.pic.tex} transparent={!whole(t.pic.born)} opacity={fade(t.pic.born)} toneMapped={false} />
           </mesh>
         );
       })}

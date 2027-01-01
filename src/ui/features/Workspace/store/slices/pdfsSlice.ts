@@ -1,3 +1,4 @@
+import type { NearlyAt } from "../../utils/nearlyRead";
 import { gestureStep } from "../../../../../lib/doc/document";
 import { pointOfStyle } from "../../restyle";
 import { pdfRoom } from "../../../../../lib/pdf/layout";
@@ -6,6 +7,7 @@ import type { DocumentStore } from "../../../../../lib/doc";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
 import type { EditorState } from "../types";
+import { pageSelectable } from "../../utils/pdfPage";
 
 /** Whether two lists of pages' sizes are the same. */
 const samePages = (a: readonly (readonly [number, number])[], b: readonly (readonly [number, number])[]) => a.length === b.length && a.every((p, i) => p[0] === b[i][0] && p[1] === b[i][1]);
@@ -32,6 +34,11 @@ export function createPdfsSlice(doc: DocumentStore<WorkspaceDocument>, set: SetS
         if (!selPdfs.delete(id)) selPdfs.add(id);
         return { ...prev, selPdfs, pdfSel: null, pdfBox: null };
       }),
+    // (a page of one spread, by a click on it: alone - the rest let go, store/oneSelection; again, the same, nothing)
+    selectPdfPage: (id: number, page: number) =>
+      set((prev: EditorState) =>
+        !pageSelectable(prev.pdfs.find((p) => p.id === id), page) || (prev.selPdfPage?.id === id && prev.selPdfPage.page === page) ? prev : { ...prev, selPdfPage: { id, page } },
+      ),
     setLitPdf: (id: number | null) => set({ litPdf: id }),
     setColumnWidth: (px: number) => set({ columnWidth: px }),
     setColumnFilled: (on: boolean) => set({ columnFilled: on }),
@@ -44,9 +51,9 @@ export function createPdfsSlice(doc: DocumentStore<WorkspaceDocument>, set: SetS
       const open = get().textsOpen && get().pdfShown === id;
       // (and no PDF hovered on the canvas: the column now lies over where it was double-clicked open, and the pointer never
       //  leaves it there as the canvas knows - so that Delete, the page keys or a drop out of it do not act on it unasked)
-      set({ pdfShown: id, textsOpen: true, setTableShown: null, conversationShown: null, hoveredPdf: null, ...(open ? {} : { pdfFlight: { id, page: pdf.page, to: "column", start: performance.now() } }) });
+      set({ pdfShown: id, textsOpen: true, setTableShown: null, conversationShown: null, stepListShown: false, hoveredPdf: null, ...(open ? {} : { pdfFlight: { id, page: pdf.page, to: "column", start: performance.now() } }) });
     },
-    showPdf: (id: number) => set({ pdfShown: id, textsOpen: true, setTableShown: null, conversationShown: null, hoveredPdf: null }),
+    showPdf: (id: number) => set({ pdfShown: id, textsOpen: true, setTableShown: null, conversationShown: null, stepListShown: false, hoveredPdf: null }),
     stopReadingPdf: (id: number) => {
       const st = get();
       const pdf = st.pdfs.find((p) => p.id === id);
@@ -61,9 +68,13 @@ export function createPdfsSlice(doc: DocumentStore<WorkspaceDocument>, set: SetS
       doc.amend((d) => (d.pdfs?.find((p) => p.id === id)?.page === from ? ops.updatePdf(d, id, { page: to }) : d)),
     endPdfFlight: () => set({ pdfFlight: null }),
     setPdfFind: (find: EditorState["pdfFind"]) => set({ pdfFind: find }),
+    setTextFind: (find: EditorState["textFind"]) => set({ textFind: find }),
     askPdfMenu: (ask: EditorState["menuAsk"]) => set({ menuAsk: ask }),
+    askExport: (ask: EditorState["exportAsk"]) => set({ exportAsk: ask }),
     setFigureChecked: (atoms: readonly number[], checked: boolean) =>
       doc.edit(checked ? "mark as checked" : "mark as not checked", (d) => ops.setFigureChecked(d, atoms, checked)),
+    setLabelsChecked: (atoms: readonly number[]) => doc.edit("mark as checked", (d) => ops.setLabelsChecked(d, atoms)),
+    setNearlyChecked: (at: NearlyAt) => doc.edit("mark as checked", (d) => ops.setNearlyChecked(d, at)),
     setPdfFlash: (flash: EditorState["pdfFlash"]) => set({ pdfFlash: flash }),
     setPdfWords: (words: EditorState["pdfWords"]) => set({ pdfWords: words }),
     // (words selected let the drawing's selection go: one selection, what is copied)
@@ -94,7 +105,7 @@ export function createPdfsSlice(doc: DocumentStore<WorkspaceDocument>, set: SetS
     setPdfBox: (box: EditorState["pdfBox"]) =>
       set((prev: EditorState) =>
         box
-          ? { ...prev, pdfBox: box, pdfSel: null, pdfStructures: null, sel: { atoms: new Set<number>(), bonds: new Set<number>() }, selAnchor: null, sel3d: new Set<number>(), chosen3d: null, selPictures: new Set<number>(), selTexts: new Set<number>(), selCaptions: new Set<number>(), selPdfs: new Set<number>(), selSlides: new Set<number>(), selShapes: new Set<number>(), selArrows: new Set<number>(), selPluses: new Set<number>(), selInks: new Set<number>(), selCycles: new Set<number>() }
+          ? { ...prev, pdfBox: box, pdfSel: null, pdfStructures: null, sel: { atoms: new Set<number>(), bonds: new Set<number>() }, selAnchor: null, sel3d: new Set<number>(), chosen3d: null, selPictures: new Set<number>(), selTexts: new Set<number>(), selCaptions: new Set<number>(), selPdfs: new Set<number>(), selSlides: new Set<number>(), selShapes: new Set<number>(), selArrows: new Set<number>(), selPluses: new Set<number>(), selInks: new Set<number>(), selCycles: new Set<number>(), selConversations: new Set<number>(), selPushes: new Set<number>(), selMarks: new Set<string>() }
           : prev.pdfBox
             ? { ...prev, pdfBox: null }
             : prev,
@@ -106,7 +117,7 @@ export function createPdfsSlice(doc: DocumentStore<WorkspaceDocument>, set: SetS
     },
     setPdfPages: (sha256: string, pages: [number, number][]) => {
       const unsaved = (doc.getState().pdfs ?? []).some((p) => p.sha256 === sha256 && !samePages(p.pages, pages));
-      if (unsaved) doc.amend((d) => ops.setPdfPages(d, sha256, pages), { unsaved: true });
+      if (unsaved) doc.amend((d) => ops.setPdfPages(d, sha256, pages), { unsaved: true, learnt: true });
     },
     movePdf: (id: number, x: number, y: number, gesture?: string) =>
       doc.edit("move PDF", (d) => ops.updatePdf(d, id, { x, y }), gesture ? gestureStep(`pdf:${id}:${gesture}`) : {}),

@@ -11,6 +11,10 @@ describe("a bond's change in the history", () => {
     expect(bondChangeLabel({ order: 1, stereo: "none" }, { order: 2 })).toBe("make bond double");
     expect(bondChangeLabel({ order: 2 }, { order: 3, stereo: "none" })).toBe("make bond triple");
     expect(bondChangeLabel({ order: 3 }, { order: 1 })).toBe("make bond single");
+    expect(bondChangeLabel({ order: 1, stereo: "none" }, { order: 3, quadruple: true })).toBe("make bond quadruple");
+    expect(bondChangeLabel({ order: 3, stereo: "none" }, { order: 3, quadruple: true })).toBe("make bond quadruple");
+    expect(bondChangeLabel({ order: 3, stereo: "none", quadruple: true }, { order: 3, quadruple: undefined })).toBe("make bond triple");
+    expect(bondChangeLabel({ order: 3, stereo: "none", quadruple: true }, { order: 1 })).toBe("make bond single");
     expect(bondChangeLabel({ order: 1 }, { stereo: "up" })).toBe("make bond wedged");
     expect(bondChangeLabel({ order: 1, stereo: "up" }, { stereo: "down" })).toBe("make bond hashed");
     expect(bondChangeLabel({ order: 1, stereo: "down" }, { stereo: "none" })).toBe("make bond plain");
@@ -25,7 +29,9 @@ describe("a bond's change in the history", () => {
 describe("the other steps the history named in a way a chemist would not", () => {
   it("a run stopped is listed as stopped, not as run", () => {
     const runs = source("stepRuns.ts");
-    const stopped = [...runs.matchAll(/doc\.edit\("([^"]+)"[^\n]*stopped: true/g)].map((m) => m[1]);
+    // (what each says of itself is one constant: a run not well, stopped, with nothing brought in)
+    expect(runs).toContain("const STOPPED = { ok: false, stopped: true, nothing: true }");
+    const stopped = [...runs.matchAll(/\bedit\("([^"]+)"[^\n]*(?:\.\.\.STOPPED|stopped: true)/g)].map((m) => m[1]);
     expect(stopped.length).toBeGreaterThan(0);
     expect(new Set(stopped)).toEqual(new Set(["stop step"]));
   });

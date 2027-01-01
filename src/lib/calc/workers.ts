@@ -1,6 +1,6 @@
-import { create } from "zustand";
+import { addedNow, useReaders, type ReaderState } from "../plugins/added";
 import { setUpFailed } from "../plugins/failureSaid";
-import { ensurePyEnv, pyEnvReady, removePyEnv, setUpQuestions } from "../pyEnv";
+import { ensurePyEnv, pyEnvReady, removePyEnv, setUpQuestions, SetUpStopped, stopSetUp } from "../pyEnv";
 import { ALL_PLUGINS, anyPluginById, DEPENDS_REFUSED, manifestOf, pluginName, pluginsUsedBy, pluginsUsing, READERS, runs, type Plugin, type PythonPlugin, type ReaderPlugin } from "./catalog";
 import { askToConnectAll, type ConsentRequest } from "../net/network";
 import { registerKinds } from "../io/kinds";
@@ -11,8 +11,8 @@ import { stopWorker, workerOf } from "../plugins/process";
 import { useAppSettings } from "../settings/appSettings";
 import { forThisSystem, systemHere } from "../plugins/here";
 import { inRange, rangeSaid } from "../plugins/depends";
-import { offersOf } from "../plugins/catalogue";
-import { getPlugin, onlineEntry, useOnline } from "../plugins/online";
+import { offersOf } from "../plugins/offers";
+import { getPlugin, onlineEntry, useOnline } from "../plugins/listed";
 import { onPluginsChanged } from "../plugins/known";
 import { stopJobsAndWait } from "../jobs";
 
@@ -27,14 +27,7 @@ import { stopJobsAndWait } from "../jobs";
  * there, and runs in the app (./builtin). The kinds a plugin brings are
  * registered while it is added, and only then (lib/io/kinds).
  */
-export type ReaderState = "absent" | "waiting" | "adding" | "added" | "removing";
-
-export const useReaders = create<{
-  /** Each reader's, by id; unknown until looked at. */
-  state: Record<string, ReaderState>;
-  /** What went wrong last, for a reader, in words. */
-  problem: Record<string, string>;
-}>(() => ({ state: {}, problem: {} }));
+export { addedNow, useReaders, type ReaderState };
 
 const setState = (id: string, state: ReaderState, problem?: string) => {
   useReaders.setState((s) => ({
@@ -106,12 +99,6 @@ let setUps: Promise<unknown> = Promise.resolve();
 /** Each plugin's set-up asked for last, by its number: one whose turn comes and is no longer it - skipped (`skipSetUp`), or asked for again since - is passed over. */
 const asked = new Map<string, number>();
 let lastAsked = 0;
-
-/** The plugins added now, by id. */
-export function addedNow(): Set<string> {
-  const now = useReaders.getState().state;
-  return new Set(Object.keys(now).filter((id) => now[id] === "added"));
-}
 
 /** A list in words: "a", "a and b", "a, b and c". */
 const listSaid = (names: readonly string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
@@ -240,7 +227,8 @@ async function addOne(p: Plugin, askedWithOthers?: readonly ConsentRequest[]): P
       const why = setUpFailed(p.name, e);
       setState(p.id, "absent", why);
       // (said where it is known to have failed: never left to what the state seems to have done)
-      for (const tell of failed) tell(p, why);
+      // (one the person stopped is no failure to tell them of)
+      if (!(e instanceof SetUpStopped)) for (const tell of failed) tell(p, why);
       throw e;
     }
   });
@@ -272,6 +260,12 @@ export function skipSetUp(p: Plugin): void {
   const before = settingUp();
   const name = before ? (anyPluginById(before)?.name ?? before) : null;
   setState(p.id, "absent", `${p.name} was not added: skipped${name ? ` while it waited for ${name}'s set-up` : ""}.`);
+}
+
+/** A plugin's set-up stopped, wherever it is: one that waits taken out of the line (`skipSetUp`), one under way ended (lib/pyEnv `stopSetUp`). Done once it has ended. */
+export async function stopAdding(p: Plugin): Promise<void> {
+  skipSetUp(p);
+  if (runs(p)) await stopSetUp(p.profile);
 }
 
 /** The plugin whose set-up runs now, where one does: what one waiting waits for. */

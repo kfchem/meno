@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH } from "./acs";
-import { arrowEnds, arrowPoints, drawnArrowPoint, plusMeasures, plusOutline, reactionMeant, reactionRoles, reshapedArrow, schemeOutlines, schemePieces, wordsLine } from "./reactionScheme";
+import { arrowEnds, arrowPoints, betweenStructures, compoundNumberTyped, compoundsInReadingOrder, drawnArrowPoint, inReadingOrder, plusMeasures, plusOutline, reactionMeant, reactionRoles, reshapedArrow, schemeOutlines, schemePieces, stepNumbered, wordsLine } from "./reactionScheme";
 import { ACS_1996, bondFraction } from "./style";
 
 const L = NOMINAL_BOND_LENGTH;
@@ -178,6 +178,14 @@ describe("a scheme's arrows in a picture", () => {
     expect(pieces.filter((p) => p.color === "#c44848")).toHaveLength(4);
     expect(pieces.filter((p) => !p.color)).toHaveLength(1);
   });
+  it("are drawn as on the page: an equilibrium's shorter line, a dipole arrow's bar", () => {
+    const across = (points: { x: number; y: number }[]) => [Math.min(...points.map((p) => p.x)), Math.max(...points.map((p) => p.x))];
+    const uneven = schemePieces({ arrows: [{ x: 5, y: 0, angle: 0, length: 10, kind: "equilibrium", longer: "forward" }] }, ACS_1996, L).map((p) => p.points);
+    // (its second line, back to the tail, and that line's head, the last: from 2 to 8)
+    expect(across([...uneven[1], ...uneven[3]])).toEqual([expect.closeTo(2, 9), expect.closeTo(8, 9)]);
+    // (a line, a bar and a head)
+    expect(schemePieces({ arrows: [{ x: 5, y: 0, angle: 0, length: 10, kind: "dipole" }] }, ACS_1996, L)).toHaveLength(3);
+  });
 });
 
 describe("whether an arrow means a reaction", () => {
@@ -207,6 +215,11 @@ describe("whether an arrow means a reaction", () => {
     expect(reactionMeant({ kind: "noReaction", heads: 2 })).toEqual({ why: "a crossed-out arrow: no reaction" });
     expect(reactionMeant({ kind: "retrosynthetic", heads: 2 })).toEqual({ why: "a retrosynthetic arrow: draw the reaction forward to map it" });
   });
+  it("does not for a dipole arrow, whatever heads are said of it - nor stands between structures, as every other kind does", () => {
+    for (const heads of [undefined, 0, 1, 2] as const) expect(reactionMeant({ kind: "dipole", heads })).toEqual({ why: "a dipole arrow: no reaction" });
+    expect(betweenStructures({ kind: "dipole" })).toBe(false);
+    for (const kind of [undefined, null, "equilibrium", "retrosynthetic", "noReaction"] as const) expect(betweenStructures({ kind })).toBe(true);
+  });
 });
 
 describe("an arrow drawn out from a point", () => {
@@ -223,5 +236,51 @@ describe("an arrow drawn out from a point", () => {
 
   it("goes where it is pointed when free", () => {
     expect(drawnArrowPoint(from, { x: 4, y: 0.2 }, true)).toEqual({ x: 4, y: 0.2 });
+  });
+});
+
+describe("things in reading order", () => {
+  it("are in rows top to bottom - a row those within its height of its highest - each row left to right", () => {
+    const at = (p: { x: number; y: number }) => p;
+    const items = [{ x: 2, y: -3 }, { x: 5, y: 0.2 }, { x: -1, y: -3.1 }, { x: 0, y: 0 }];
+    expect(inReadingOrder(items, at, 0.9)).toEqual([{ x: 0, y: 0 }, { x: 5, y: 0.2 }, { x: -1, y: -3.1 }, { x: 2, y: -3 }]);
+  });
+});
+
+describe("a scheme's compounds in the order they are numbered", () => {
+  const step = (x: number, y: number, reactants: string[], products: string[]) => ({ at: { x, y }, reactants, products });
+
+  it("go step by step in reading order, each step's reactants before its products, each compound once", () => {
+    // (given out of order: read by where the arrows are)
+    const steps = [step(6, 0, ["b"], ["c"]), step(1, 0, ["a", "r"], ["b"])];
+    expect(compoundsInReadingOrder(steps, 0.9)).toEqual(["a", "r", "b", "c"]);
+  });
+
+  it("read a second row after the first, wherever its arrows lie across", () => {
+    const steps = [step(6, -6, ["c"], ["d"]), step(1, 0, ["a"], ["b"]), step(6, 0, ["b"], ["c"])];
+    expect(compoundsInReadingOrder(steps, 0.9)).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("give a compound drawn twice one number, where it is first met", () => {
+    const steps = [step(1, 0, ["a"], ["b"]), step(1, -6, ["a"], ["e"])];
+    expect(compoundsInReadingOrder(steps, 0.9)).toEqual(["a", "b", "e"]);
+  });
+});
+
+describe("whether an arrow's compounds are numbered", () => {
+  it("are for a reaction arrow, an equilibrium, a retrosynthetic arrow and a crossed-out one", () => {
+    expect([{}, { heads: 1 as const }, { kind: "equilibrium" as const }, { kind: "retrosynthetic" as const }, { kind: "noReaction" as const }].map(stepNumbered)).toEqual([true, true, true, true, true]);
+  });
+
+  it("are not for resonance forms' two-headed arrow, a line with no head, nor a dipole arrow", () => {
+    expect([{ heads: 2 as const }, { heads: 0 as const }, { kind: "dipole" as const }].map(stepNumbered)).toEqual([false, false, false]);
+  });
+});
+
+describe("a compound's number as typed", () => {
+  it("is a whole number, 1 or more, in digits alone - spaces round it aside; nothing else is one", () => {
+    expect(["1", "5", " 12 ", "007"].map(compoundNumberTyped)).toEqual([1, 5, 12, 7]);
+    expect(["0", "2.5", "5a", "-3", "+4", "1e3", "", "  "].map(compoundNumberTyped)).toEqual(Array(8).fill(null));
+    expect(compoundNumberTyped("99999999999999999999")).toBeNull();
   });
 });

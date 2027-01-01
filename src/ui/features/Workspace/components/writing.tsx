@@ -12,27 +12,32 @@ import { flushSync, useFrame, useThree } from "@react-three/fiber";
 import type { CaptionPlaces } from "../../../../lib/chem/captions";
 import type { TextItem } from "../../../../lib/chem/layout2d";
 import { selFrom, selTo, type Sel } from "../../../../lib/text/editing";
-import { COLORS } from "../../../theme/colors";
+import { CARET, COLORS } from "../../../theme/colors";
 import type { Composing } from "../../TextEditor/editor";
 import type { TypingField } from "../../TextEditor/typingField";
-import { fieldTarget, useTextMenu } from "../../TextEditor/textMenu";
+import type { NumberRow } from "../utils/mentions";
+import { fieldTarget, useTextMenu, wordsTarget, type TextTypeface } from "../../TextEditor/textMenu";
 import type { WordsEditor } from "../utils/wordsEditor";
 import type { CaptionPress } from "../store/types";
 import { pageLength } from "../utils/pageScale";
+import { viewToWriteIn } from "../utils/writingRoom";
+import { roomAsked, roomFreed, type MenuRoom } from "../menuRoom";
+import { useEditorStore } from "../store";
+import { heardAt, usePage } from "../../../page";
+import { setViewGoal, viewGoalOf, viewStopOf } from "./viewGoal";
 
 type Pt = { x: number; y: number };
 
 /** What is selected, lit as in the column. */
 const SELECTED = 0.3;
-/** The caret: how wide on the page, in page pixels, and how long it shows and hides - steadily, a moment after a key. */
-const CARET_PX = 1.5;
+/** How long the caret shows and hides - steadily, a moment after a key. */
 export const BLINK_MS = 530;
 /** Two presses this near in time and place are two clicks: in ms, and in pixels. */
 const CLICKS_MS = 500;
 const CLICKS_PX = 4;
 
-/** What is drawn of words being written: their letters - about their middle - where each place lies, what is selected and composed, and how far they reach. */
-export type WritingDrawn = { items: readonly TextItem[]; places: CaptionPlaces; shown: CaptionPlaces; sel: Sel; c: Composing | null; halfW: number; halfH: number };
+/** What is drawn of words being written: their letters - about their middle, `mid` - where each place lies, what is selected and composed, and how far they reach; `off`, on their way there (./wordsOnWay), how far from it a place still is. */
+export type WritingDrawn = { items: readonly TextItem[]; places: CaptionPlaces; shown: CaptionPlaces; sel: Sel; c: Composing | null; halfW: number; halfH: number; mid?: Pt; off?: (i: number) => Pt };
 
 let measurer: CanvasRenderingContext2D | null = null;
 /** How wide a text is set in a CSS font, in the screen's pixels. */
@@ -65,6 +70,9 @@ export function writingMarks(d: WritingDrawn, o: { fs: number; lineH: number; in
       </mesh>,
     );
   const dc = d.c;
+  const off = (i: number) => d.off?.(i) ?? { x: 0, y: 0 };
+  // (the first place from `i` on that lies on a line)
+  const onLine = (p: CaptionPlaces, i: number, line: number) => p.at.findIndex((a, k) => k >= i && a.line === line);
   const from = selFrom(d.sel);
   const to = selTo(d.sel);
   if (!dc && to > from) {
@@ -72,7 +80,8 @@ export function writingMarks(d: WritingDrawn, o: { fs: number; lineH: number; in
     const b = d.places.at[to];
     for (let i = a.line; i <= b.line; i++) {
       const l = d.places.lines[i];
-      box(`s${i}`, i === a.line ? a.x : l.x0, i === b.line ? b.x : l.x1 + fs * 0.25, l.y, lineH, COLORS.highlight, SELECTED, text - 0.5);
+      const o = off(onLine(d.places, from, i));
+      box(`s${i}`, (i === a.line ? a.x : l.x0) + o.x, (i === b.line ? b.x : l.x1 + fs * 0.25) + o.x, l.y + o.y, lineH, COLORS.highlight, SELECTED, text - 0.5);
     }
   }
   if (dc) {
@@ -85,15 +94,18 @@ export function writingMarks(d: WritingDrawn, o: { fs: number; lineH: number; in
         const x0 = (i === a.line ? a.x : l.x0) + (n > 0 ? px : 0);
         const x1 = (i === b.line ? b.x : l.x1) - (n < clauses.length - 1 ? px : 0);
         const thick = (k.thick ? 2 : 1) * px;
-        box(`u${n}:${i}`, x0, x1, l.y - fs * 0.62 - thick / 2, thick, ink, 1, text + 1);
+        const o = off(onLine(d.shown, dc.from + k.from, i));
+        box(`u${n}:${i}`, x0 + o.x, x1 + o.x, l.y + o.y - fs * 0.62 - thick / 2, thick, ink, 1, text + 1);
       }
     });
   }
   // (the caret - in what the IME has so far, where it says)
   if (!dc || dc.sel[0] === dc.sel[1]) {
-    const p = dc ? d.shown.at[dc.from + dc.sel[1]] : d.places.at[d.sel.head];
+    const at = dc ? dc.from + dc.sel[1] : d.sel.head;
+    const p = (dc ? d.shown : d.places).at[at];
     const l = (dc ? d.shown : d.places).lines[p.line];
-    box("caret", p.x - (CARET_PX * px) / 2, p.x + (CARET_PX * px) / 2, l.y - fs * 0.05, fs * 1.15, ink, 1, text + 2, caretRef);
+    const o = off(at);
+    box("caret", p.x + o.x - (CARET.widthPx * px) / 2, p.x + o.x + (CARET.widthPx * px) / 2, l.y + o.y - fs * 0.05, fs * 1.15, CARET.color, 1, text + 2, caretRef);
   }
   return out;
 }
@@ -152,11 +164,66 @@ export function useWriting(ed: WordsEditor, field: RefObject<TypingField | null>
 }
 
 /**
+ * The view eased along so that the caret of words written in place is seen
+ * as they are typed, or it is moved by the keys (docs/EDITOR-2D.md, *Labels
+ * typed in place*): a label or words begun near the canvas's edge can be
+ * written to their end. Not for a press among them, its caret under the
+ * pointer; `begun`, for the caret as they open too - a letter typed began
+ * them. `back`, called as they are let go of: the view back where it stood,
+ * where it is still where they sent it, as a menu's is (menuRoom). `slid`:
+ * how far on the page the view now is from where it stood, while it is -
+ * for what a pointer that has not moved was at.
+ */
+export function useRoomToWrite(ed: WordsEditor, writing: boolean, begun = false): { back: () => void; slid: () => Pt | null } {
+  const store = useEditorStore();
+  const { camera, size, invalidate } = useThree();
+  const cam = camera as THREE.OrthographicCamera;
+  const room = useRef<MenuRoom>(null);
+  const now = () => ({ at: { x: cam.position.x, y: cam.position.y, zoom: cam.zoom || 1 }, goal: viewGoalOf(cam), stopped: viewStopOf(cam) });
+  const { sel, composing } = ed;
+  const opening = useRef(!begun);
+  useEffect(() => {
+    const opened = opening.current;
+    opening.current = false;
+    if (opened || !writing || !ed.layout || (ed.byPress && !composing)) return;
+    const box = composing ? ed.composedBoxAt(composing.sel[1]) : ed.boxAt(sel.head);
+    const { at, goal, stopped } = now();
+    const caret = { x: at.x + (box.x - size.width / 2) / at.zoom, y: at.y - (box.top + box.height / 2 - size.height / 2) / at.zoom, half: box.height / 2 / at.zoom };
+    const to = viewToWriteIn(caret, goal ?? at, size, store.getState().cover);
+    if (!to) return;
+    room.current = roomAsked(room.current, { at, goal, stopped }, to);
+    setViewGoal(cam, to);
+    invalidate();
+    // (as the caret is somewhere else: what is typed gives another `sel`)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ed, writing, sel, composing]);
+  const hands = useRef({
+    back: () => {
+      const to = roomFreed(room.current, now());
+      room.current = null;
+      if (!to) return;
+      setViewGoal(cam, to);
+      invalidate();
+    },
+    slid: () => {
+      const { at, goal, stopped } = now();
+      const from = roomFreed(room.current, { at, goal, stopped });
+      return from ? { x: at.x - from.x, y: at.y - from.y } : null;
+    },
+  });
+  return hands.current;
+}
+
+/**
  * A press among words written in place - `among` says where a point of
  * the page is theirs: the caret there, two clicks a word, three a line, a
  * drag selecting on, the field keeping the keys; two clicks or a
  * right-click among them no Quick Add, no menu. `seed`, the press that
- * opened them, counted as their first click. Off while `off`.
+ * opened them, counted as their first click. Off while `off`. `letters`:
+ * their right-click menu sets how their letters are set too (TextEditor/
+ * textMenu `letters`) - words on the page, not an atom's label. Words whose
+ * letters can be set in another typeface give it (`typeface`): their menu
+ * has Typeface besides.
  */
 export function usePressAmong(o: {
   ed: WordsEditor;
@@ -165,14 +232,21 @@ export function usePressAmong(o: {
   world: RefObject<(cx: number, cy: number) => Pt>;
   seed?: CaptionPress;
   off: boolean;
+  /** Whether the pointer is on something among them that takes a press itself - a table's column's edge -, the keys staying the words'. */
+  onOther?: RefObject<boolean>;
+  letters?: boolean;
+  typeface?: RefObject<TextTypeface | null>;
+  /** What their letters are offered as a compound's number, asked as their menu opens (utils/mentions `numberRow`). */
+  number?: () => NumberRow | null;
 }): void {
   const { gl } = useThree();
+  const textMenu = useTextMenu.on(usePage());
   useEffect(() => {
     if (o.off) return;
     const { ed, field } = o;
     const toWorld = o.world.current;
     const hit = (e: MouseEvent) => {
-      if (e.target !== gl.domElement) return null;
+      if (heardAt(e) !== gl.domElement) return null;
       const q = toWorld(e.clientX, e.clientY);
       return o.among.current(q) ? q : null;
     };
@@ -184,6 +258,10 @@ export function usePressAmong(o: {
       if (!q) return;
       // (theirs: no box begun, no view moved - nor the field's keys let go)
       e.preventDefault();
+      if (e.button === 0 && o.onOther?.current) {
+        field.current?.focus();
+        return;
+      }
       e.stopPropagation();
       if (e.button !== 0) return;
       const now = performance.now();
@@ -216,7 +294,9 @@ export function usePressAmong(o: {
         ed.pressAt(q, 1, false);
         field.current?.sync();
       }
-      useTextMenu.getState().open(e.clientX, e.clientY, fieldTarget(ed, () => field.current));
+      const target = (o.letters ? wordsTarget : fieldTarget)(ed, () => field.current);
+      const typeface = o.typeface?.current;
+      textMenu.getState().open(e.clientX, e.clientY, { ...target, ...(typeface ? { typeface } : {}), ...(o.number ? { number: o.number() } : {}) }, true);
     };
     window.addEventListener("pointerdown", onDown, true);
     window.addEventListener("dblclick", swallow, true);

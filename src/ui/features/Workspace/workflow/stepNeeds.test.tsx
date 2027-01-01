@@ -1,21 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
 import type { WorkflowStep } from "../store/types";
-import StepCard from "./StepCard";
-import { howOf, kindInfo, needsOf, optionsOf, type StepKind } from "./kinds";
+import StepCard, { type StepCardProps } from "./StepCard";
+import { kindInfo, optionsOf, type StepKind } from "./kinds";
+import { howOf, needsOf, kindSaid } from "./kindSaid";
 import { speciesSet } from "./structureSteps";
 import { filter, filterNeeds } from "../../../../lib/nodes/filter";
 import { tag, tagNeeds } from "../../../../lib/nodes/tag";
 import { readLists } from "./enumerate";
 import { NO_POSITIONS } from "./substituents";
-import { notReadyFor } from "./doers";
+import { notReadyFor } from "./stepNeeds";
+import { cardState } from "./cardState";
 
 // Vitest runs in Node, with no page to mount on: the server's renderer draws the card.
 
 const step = (kind: StepKind, options: Record<string, string> = {}): WorkflowStep => ({ id: 1, kind, x: 0, y: 0, options }) as WorkflowStep;
 
-/** A step's card, its inputs there and its state Ready, saying what Workflow2D has it say where it cannot run (doers `notReadyFor`). */
-function card(s: WorkflowStep): string {
+/** A step's card, its inputs there and its state Ready, saying what Workflow2D has it say where it cannot run (stepNeeds `notReadyFor`). */
+function card(s: WorkflowStep, more: Partial<StepCardProps> = {}): string {
   const info = kindInfo(s.kind);
   const noop = () => {};
   return renderToString(
@@ -23,7 +25,7 @@ function card(s: WorkflowStep): string {
       step={s}
       info={info}
       who="Meno"
-      how={howOf(info.options ?? [], s.options, info.how)}
+      how={howOf(info.options ?? [], s.options, kindSaid(info.kind).how)}
       state="ready"
       open={false}
       inputs={[]}
@@ -40,6 +42,7 @@ function card(s: WorkflowStep): string {
       onContextMenu={noop}
       onHover={noop}
       onClose={noop}
+      {...more}
     />,
   );
 }
@@ -70,7 +73,7 @@ describe("what a step still needs before it can run", () => {
   it("is said for Tag with no name, in one phrase: its card's, its how's and its run's", () => {
     expect(tagNeeds(" ")).toBe("Name the tag");
     expect(tag([], { name: " " })).toEqual({ ok: false, said: "Name the tag" });
-    expect(kindInfo("tag").how!({ name: "" })).toBe("Name the tag");
+    expect(kindSaid("tag").how!({ name: "" })).toBe("Name the tag");
   });
 
   it("is said for Enumerate with no lists, an empty one, or no positions or groups - as its run says them", () => {
@@ -96,16 +99,28 @@ describe("what a step still needs before it can run", () => {
       expect(speciesSet([], "molecules", charge, multiplicity)).toEqual({ ok: false, said: needsOf(step("species", { charge, multiplicity })) });
   });
 
-  it("is said on the card where Ready would be - never Ready while it cannot run - and once: its summary its kind alone", () => {
+  it("is said in the mark beside the card, the card saying Cannot run where Ready would be - never Ready while it cannot run - and its summary its kind alone", () => {
     const needing = card(step("species"));
-    expect(needing).toContain("Give a charge, a multiplicity, or both");
+    expect(needing).toContain(">Cannot run<");
     expect(needing).not.toContain(">Ready<");
-    // (as shown: in the card's words, not its tooltips)
+    // (as shown: in the card's words, not its tooltips - the need itself said in its mark, drawn beside the card: cardState `why`)
     const shown = (html: string, words: string) => html.replace(/<[^>]*>/g, "\n").split("\n").filter((t) => t.includes(words)).length;
-    expect(shown(needing, "Give a charge, a multiplicity, or both")).toBe(1);
-    expect(shown(card(step("filter")), "No conditions yet")).toBe(1);
+    expect(shown(needing, "Give a charge, a multiplicity, or both")).toBe(0);
+    expect(shown(card(step("filter")), "No conditions yet")).toBe(0);
+    expect(cardState("ready", undefined, undefined, 0, notReadyFor(step("species")))).toMatchObject({ text: "Cannot run", why: "Give a charge, a multiplicity, or both" });
     // (how it works, said where it can run)
     expect(card(step("species", { charge: "0" }))).toContain("Species \u00b7 Charge 0, its own multiplicity");
     expect(card(step("species", { charge: "0" }))).toContain(">Ready<");
+  });
+});
+
+describe("a step whose last run brought nothing in", () => {
+  it("says on its card whose results stand under it, open and shut alike: after Stopped, after Failed - never with a run that gave its own", () => {
+    const from = "results from 14:02";
+    expect(cardState("stopped", "Stopped after 0:31", undefined, 0, undefined, from)).toEqual({ icon: "stopped", text: "Stopped after 0:31 \u00b7 results from 14:02", tone: "quiet" });
+    expect(cardState("failed", "It did not converge", undefined, 0, undefined, from)).toEqual({ icon: "failed", text: "Failed \u00b7 results from 14:02", tone: "attention", why: "It did not converge" });
+    expect([cardState("stopped", "Stopped after 0:31", undefined, 0).text, cardState("failed", "Why", undefined, 0).text]).toEqual(["Stopped after 0:31", "Failed"]);
+    const stopped = { ...step("species"), ran: { at: 0, ok: false, stopped: true, nothing: true, said: "Stopped after 0:31", input: "k" } } as WorkflowStep;
+    expect(card(stopped, { state: "stopped", missing: undefined, from })).toContain(">Stopped after 0:31 \u00b7 results from 14:02<");
   });
 });

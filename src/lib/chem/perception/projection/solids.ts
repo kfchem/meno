@@ -13,6 +13,8 @@
  * Newman pair lies on z, the sight line, its front atom the nearer. (`views` turns a solid to the page.)
  */
 
+import * as ownMath from "../../../ownMath";
+
 export type V3 = readonly [number, number, number];
 
 /** A place a group can go on an atom: the atom, and the unit direction of its bond. */
@@ -47,7 +49,7 @@ export const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 export const scale = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
 export const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-export const length = (a: V3): number => Math.hypot(a[0], a[1], a[2]);
+export const length = (a: V3): number => ownMath.hypot(a[0], a[1], a[2]);
 export const unit = (a: V3): V3 => scale(a, 1 / length(a));
 export const distance = (a: V3, b: V3): number => length(sub(a, b));
 
@@ -70,7 +72,7 @@ const EQUATORIAL_Z = 1 / 3;
 function chairFree(k: number, up: boolean): { axial: V3; equatorial: V3 } {
   const a = (60 * k * Math.PI) / 180;
   // (the equatorial leans out of the ring, away from the axial's side: derived, 1/3 down at an atom above the plane; its xy length sqrt(1 - 1/9) = 2 sqrt(2)/3 = CHAIR_R)
-  return up ? { axial: [0, 0, 1], equatorial: [CHAIR_R * Math.cos(a), CHAIR_R * Math.sin(a), -EQUATORIAL_Z] } : { axial: [0, 0, -1], equatorial: [CHAIR_R * Math.cos(a), CHAIR_R * Math.sin(a), EQUATORIAL_Z] };
+  return up ? { axial: [0, 0, 1], equatorial: [CHAIR_R * ownMath.cos(a), CHAIR_R * ownMath.sin(a), -EQUATORIAL_Z] } : { axial: [0, 0, -1], equatorial: [CHAIR_R * ownMath.cos(a), CHAIR_R * ownMath.sin(a), EQUATORIAL_Z] };
 }
 
 /** An ideal chair with atom 0 above the mean plane (`sign` 1) or below it (-1): the ring flip is the other. */
@@ -79,7 +81,7 @@ function chairOf(sign: 1 | -1): Solid {
   const free: FreePosition[] = [];
   for (let k = 0; k < 6; k++) {
     const up = (k % 2 === 0) === (sign === 1);
-    atoms.push([CHAIR_R * Math.cos(60 * k * DEG), CHAIR_R * Math.sin(60 * k * DEG), up ? CHAIR_H : -CHAIR_H]);
+    atoms.push([CHAIR_R * ownMath.cos(60 * k * DEG), CHAIR_R * ownMath.sin(60 * k * DEG), up ? CHAIR_H : -CHAIR_H]);
     const f = chairFree(k, up);
     // (an axial group at an atom above the plane stands on the upper face, its equatorial on the lower; at an atom below it, the other way)
     free.push({ at: k, direction: f.axial, kind: "axial", face: up ? 1 : -1 }, { at: k, direction: f.equatorial, kind: "equatorial", face: up ? -1 : 1 });
@@ -115,13 +117,13 @@ export function flipped(c: Solid): Solid {
  * nearer: this is the tool's standard one, and a reader must not need the O at the back.
  */
 export function haworth(size: 5 | 6): Solid {
-  const radius = 1 / (2 * Math.sin(Math.PI / size));
+  const radius = 1 / (2 * ownMath.sin(Math.PI / size));
   const first = size === 6 ? 60 : 90;
   const atoms: V3[] = [];
   const free: FreePosition[] = [];
   for (let k = 0; k < size; k++) {
     const angle = (first - (360 / size) * k) * DEG;
-    atoms.push([radius * Math.cos(angle), radius * Math.sin(angle), 0]);
+    atoms.push([radius * ownMath.cos(angle), radius * ownMath.sin(angle), 0]);
     free.push({ at: k, direction: [0, 0, 1], kind: "up", face: 1 }, { at: k, direction: [0, 0, -1], kind: "down", face: -1 });
   }
   return { kind: "haworth", atoms, bonds: Array.from({ length: size }, (_, k): [number, number] => [k, (k + 1) % size]), free, axis: [0, 0, 1] };
@@ -143,7 +145,7 @@ export const ECLIPSED_OFFSET_DEG = 12;
  * `ECLIPSED_OFFSET_DEG`. No text gives these angles: by convention, a matter of look.
  */
 export function newman(form: "staggered" | "eclipsed"): Solid {
-  const spoke = (page: number, front: boolean): V3 => [CHAIR_R * Math.cos(page * DEG), CHAIR_R * Math.sin(page * DEG), front ? EQUATORIAL_Z : -EQUATORIAL_Z];
+  const spoke = (page: number, front: boolean): V3 => [CHAIR_R * ownMath.cos(page * DEG), CHAIR_R * ownMath.sin(page * DEG), front ? EQUATORIAL_Z : -EQUATORIAL_Z];
   const frontAt = [90, 210, 330];
   const backAt = form === "staggered" ? [30, 150, 270] : frontAt.map((a) => a + ECLIPSED_OFFSET_DEG);
   // (a spoke's xy length is sqrt(1 - 1/9) = 2 sqrt(2)/3, the same number as a chair's R: CHAIR_R)
@@ -166,7 +168,7 @@ export function torsion(a: V3, b: V3, c: V3, d: V3): number {
   const b3 = sub(d, c);
   const n1 = cross(b1, b2);
   const n2 = cross(b2, b3);
-  return Math.atan2(dot(cross(n1, n2), unit(b2)), dot(n1, n2));
+  return ownMath.atan2(dot(cross(n1, n2), unit(b2)), dot(n1, n2));
 }
 
 /** A rotation and a translation: p to R p + t, R by rows. */
@@ -237,10 +239,12 @@ export function boat(): Solid {
   const free = atoms.flatMap((_, k): FreePosition[] => {
     const [d1, d2] = completing(...ringArms(atoms, bonds, k));
     if (k === 0 || k === 3) {
-      // (the one nearer the plane of the other four - the less steep - is the bowsprit)
+      // (the one nearer the plane of the other four - the less steep - is the bowsprit; it lies level with that plane, its z 0 in exact
+      // arithmetic and a last bit either way here, so its face is by rule the side the out-of-plane atoms lie on, the axis's - never the
+      // sign of a rounding)
       const [low, high] = Math.abs(d1[2]) < Math.abs(d2[2]) ? [d1, d2] : [d2, d1];
       return [
-        { at: k, direction: low, kind: "bowsprit", face: low[2] >= 0 ? 1 : -1 },
+        { at: k, direction: low, kind: "bowsprit", face: 1 },
         { at: k, direction: high, kind: "flagpole", face: high[2] >= 0 ? 1 : -1 },
       ];
     }
@@ -311,8 +315,8 @@ export const ENVELOPE_FLAP = 0.3;
  * toward the flap's side).
  */
 export function envelope(): Solid {
-  const c = Math.cos(72 * DEG);
-  const s72 = Math.sin(72 * DEG);
+  const c = ownMath.cos(72 * DEG);
+  const s72 = ownMath.sin(72 * DEG);
   const x1 = 0.5 + c;
   const flap: V3 = [0, s72 + Math.sqrt(1 - x1 * x1 - ENVELOPE_FLAP * ENVELOPE_FLAP), ENVELOPE_FLAP];
   const atoms: V3[] = [flap, [-x1, s72, 0], [-0.5, 0, 0], [0.5, 0, 0], [x1, s72, 0]];
@@ -392,7 +396,7 @@ function fiveRing(a: Solid, i: number, j: number, x1: V3, x2: V3, kept: FreePosi
   let best = { y: x2, gap: Infinity };
   for (let k = 0; k < 36000; k++) {
     const t = (k / 36000) * 2 * Math.PI;
-    const dir = add(scale(to, -1 / 3), scale(add(scale(p, Math.cos(t)), scale(q, Math.sin(t))), (2 * Math.SQRT2) / 3));
+    const dir = add(scale(to, -1 / 3), scale(add(scale(p, ownMath.cos(t)), scale(q, ownMath.sin(t))), (2 * Math.SQRT2) / 3));
     const y = add(x2, dir);
     const gap = distance(y, x1);
     if (gap < best.gap) best = { y, gap };

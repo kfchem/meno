@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { unitsHeld } from "../../../../lib/calc/results";
 import { FAILURE_WORDS } from "../workflow/failures";
 import { barsAbove, NO_ENERGY, NO_LOWEST, NOT_FINISHED, NOT_KNOWN } from "./barsAbove";
-import { chipCopy, chipDetails, chipEnergies, LOWER_FOUND, MADE_GROUP, OUT_OF_WINDOW, setChipRuns, share, singleChipRuns, type ChipFacts, type SetChip } from "./chipSaid";
+import { chipCopy, chipDetails, chipEnergies, chipSeen, LOWER_FOUND, MADE_GROUP, OUT_OF_WINDOW, setChipRuns, share, singleChipRuns, type ChipFacts, type SetChip } from "./chipSaid";
 
 const kcal = (e: number) => e / 627.509474;
 const said = (c: SetChip) => setChipRuns(c).map((r) => r.text).join("");
@@ -147,5 +147,26 @@ describe("what a chip says opened, and copies", () => {
   it("holds each number to its unit in its line, never broken between them", () => {
     expect(unitsHeld("Loose 1.0 · charge 0, singlet · −1.234567 Eh")).toBe("Loose 1.0 · charge 0, singlet · −1.234567 Eh");
     expect(unitsHeld("1.85 D · 120.5° · 2 Å")).toBe("1.85 D · 120.5° · 2 Å");
+  });
+});
+
+describe("whether a chip is seen", () => {
+  const seen = (c: Partial<ChipFacts>, on: Partial<Parameters<typeof chipSeen>[1]> = {}) => chipSeen({ count: 1, frame: 0, ...c }, { inUse: false, namedElsewhere: false, more: false, ...on });
+
+  it("is a set's and a named geometry's always, and another's only as it is pointed at", () => {
+    expect(seen({ count: 3 })).toBe(true);
+    expect(seen({ title: "Sildenafil" })).toBe(true);
+    expect(seen({ about: "B3LYP" })).toBe(false);
+    expect(seen({ about: "B3LYP" }, { inUse: true, more: true })).toBe(true);
+  });
+
+  it("is not that of a superposed structure's name, which the chip of them all says - but its frames', and what its calculation says while it is pointed at", () => {
+    const superposed = { namedElsewhere: true };
+    expect(seen({ title: "Sildenafil" }, superposed)).toBe(false);
+    expect(seen({ title: "Sildenafil" }, { ...superposed, inUse: true })).toBe(false);
+    expect(seen({ title: "Sildenafil", count: 3 }, superposed)).toBe(true);
+    expect(seen({ title: "Sildenafil", about: "B3LYP" }, { ...superposed, more: true })).toBe(false);
+    expect(seen({ title: "Sildenafil", about: "B3LYP" }, { ...superposed, more: true, inUse: true })).toBe(true);
+    expect(seen({ title: "Sildenafil", failed: [{ kind: "program-error", why: "it stopped" }] }, { ...superposed, inUse: true })).toBe(true);
   });
 });

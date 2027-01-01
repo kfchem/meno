@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Model } from "../store/types";
-import { bareAtomsOf, bareWords, blocksOf, notStatedIn, standsForMolecule } from "./make3d";
+import { notStatedIn } from "./notStatedIn";
+import { bareAtomsOf, bareWords, blocksOf, standsForMolecule } from "./blocks3d";
 import { figureLabels } from "../utils/figures";
 import { readMolfile } from "../../../../lib/chem/ctfile";
 import { writeMolfile } from "../../../../lib/chem/molWriter";
@@ -60,7 +61,7 @@ describe("a drawn metal whose ligands are not stated", () => {
     expect(notStatedIn(typed).map((a) => a.el)).toEqual(["MgX"]);
     // (as Check structures asks: those two set aside, never sent; the plain one asked)
     const asked: Model[][] = [];
-    const out = await notStatedAside([xOnMg, typed, methane], async (m) => (asked.push(m), m.map(() => "checked")), "aside");
+    const out = await notStatedAside([xOnMg, typed, methane], async (m) => (asked.push(m), m.map(() => "checked")), () => "aside");
     expect(out).toEqual(["aside", "aside", "checked"]);
     expect(asked).toEqual([[methane]]);
     // (as Duplicates reads them: identity is never complete, and never the same as another's)

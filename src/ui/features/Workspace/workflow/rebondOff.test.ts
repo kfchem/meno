@@ -20,16 +20,17 @@ vi.mock("../../../../lib/chem/identity", async (actual) => {
 });
 
 import { constitutionKey } from "../../../../lib/chem/identity";
-import { forgetIdentities } from "../chem/identityOff";
+import { forgetIdentities, SHOWN_MS } from "../chem/identityOff";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { addMolecule3d, createWorkspaceDocument, emptyWorkspaceDocument } from "../document";
 import type { Molecule3D } from "../store/types";
 import { addSet, addStep, connect } from "./model";
 import { kindInfo } from "./kinds";
 import { runMenoPair } from "./meno";
-import { rebondKeysAsked, rebondKeysKnown, REBOND_WORKING_AFTER_MS } from "./structureSteps";
+import { rebondKeysAsked, rebondKeysKnown, ASK_WORKING_AFTER_MS } from "./structureSteps";
 import { runStep, type RunWith } from "./run";
 import type { SetEntry } from "./entries";
+import "../../../../testing/runsThere";
 
 /**
  * Triphenylphosphine in 3D, made up: P, three rings of six carbons, each with five hydrogens - 34 atoms, past what the drawing
@@ -112,8 +113,12 @@ describe("Re-bond run on the page, with workers", () => {
         this.onmessage?.({ data: { id: m.id, ok: true, found: { text, complete: true } } });
       });
     }
-    terminate() {}
+    terminate() {
+      letGo++;
+    }
   }
+  /** How many of them were let go of. */
+  let letGo = 0;
   beforeEach(() => vi.stubGlobal("Worker", StandIn));
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -152,6 +157,7 @@ describe("Re-bond run on the page, with workers", () => {
     expect(held.length).toBe(1);
     expect(worked.here).toBe(0);
     answer();
+    await tick();
     await rebondKeysAsked(metal);
     expect([rebondKeysKnown(metal), worked]).toEqual([true, { all: 1, here: 0 }]);
     // (triphenylphosphine, 34 atoms and no metal: in place, nothing asked)
@@ -188,7 +194,7 @@ describe("Re-bond run on the page, with workers", () => {
     // (asked of the worker, not yet answered: not yet shown working - a short wait flashes nothing - and nothing shown as made)
     expect(st().menoWorking[step]).toBeUndefined();
     expect(ranOf(st, step)).toBeUndefined();
-    await tick(REBOND_WORKING_AFTER_MS + 50);
+    await tick(ASK_WORKING_AFTER_MS + 50);
     // (longer: working, how many known of how many)
     expect(st().menoWorking[step]).toMatchObject({ done: 0, total: 1 });
     answer();
@@ -218,7 +224,7 @@ describe("Re-bond run on the page, with workers", () => {
     const { doc, st } = opened(d, step);
     const sets = doc.getState().sets!.length;
     const run = st().runStep(step);
-    await tick(REBOND_WORKING_AFTER_MS + 50);
+    await tick(ASK_WORKING_AFTER_MS + 50);
     expect(st().menoWorking[step]).toBeDefined();
     // (no answer yet: the Stop alone ends the wait)
     st().stopStep(step);
@@ -235,5 +241,42 @@ describe("Re-bond run on the page, with workers", () => {
     // (run again: its key known now, it runs at once, clean)
     await st().runStep(step);
     expect([ranOf(st, step)?.ok, ranOf(st, step)?.said]).toEqual([true, expect.any(String)]);
+  });
+
+  it("stopped, its key is not worked out to its end: the worker at it is let go of, once nobody has read it for a few seconds", async () => {
+    vi.useFakeTimers();
+    try {
+      const { d, step } = page();
+      const { st } = opened(d, step);
+      const run = st().runStep(step);
+      await vi.advanceTimersByTimeAsync(ASK_WORKING_AFTER_MS + 50);
+      const before = letGo;
+      st().stopStep(step);
+      await run;
+      // (read as the step looked whether it is known: kept at for those that show it, till it is seen that none does)
+      await vi.advanceTimersByTimeAsync(2 * SHOWN_MS);
+      expect(letGo).toBe(before + 1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("its page gone, its key is worked on no longer than after a Stop, and nothing is made", async () => {
+    vi.useFakeTimers();
+    try {
+      const { d, step } = page();
+      const { doc, st } = opened(d, step);
+      const run = st().runStep(step);
+      await vi.advanceTimersByTimeAsync(ASK_WORKING_AFTER_MS + 50);
+      const [before, molecules] = [letGo, doc.getState().molecules3d];
+      st().leaveSteps();
+      await run;
+      await vi.advanceTimersByTimeAsync(2 * SHOWN_MS);
+      expect(letGo).toBe(before + 1);
+      expect(doc.getState().molecules3d).toBe(molecules);
+      expect(doc.getState().steps!.find((s) => s.id === step)!.ran).toMatchObject({ stopped: true, nothing: true });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -4,7 +4,8 @@ import { styleOf, DEFAULT_STYLE_CHOICE } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { editorLayoutOptions, layoutBonds } from "../layoutOptions";
 import { labelReach } from "../workflow/selectionSet";
-import { atomOfLabelAt } from "./labelHits";
+import { atomLitAt, atomOfLabelAt } from "./labelHits";
+import { sayTop } from "./onTop";
 
 /**
  * A label's other letters were not its atom: a double-click on the H of HO
@@ -49,5 +50,31 @@ describe("a label's other letters", () => {
     expect(labelReach(layout, atoms, larger).get(1)!.x0).toBeLessThan(reach.get(1)!.x0);
     const moved = { ...layout, texts: layout.texts.map((t) => ({ ...t, x: t.x + B })) };
     expect(labelReach(moved, atoms, opts).get(1)!.x0).toBeCloseTo(reach.get(1)!.x0 + B);
+  });
+});
+
+describe("an atom under something", () => {
+  const B = NOMINAL_BOND_LENGTH;
+  const atom = (id: number, x: number, level?: number) => ({ id, el: "C", x, y: 0, r: 0.9, ...(level ? { level } : {}) });
+  // (4 and 5 at one place, 4 selected)
+  const atoms = [atom(1, 0), atom(2, 0.15 * B, 1), atom(3, 5 * B), atom(5, 2 * B, 1), atom(4, 2 * B)];
+  const store = {
+    getState: () => ({
+      model: { atoms, bonds: [] },
+      sel: { atoms: new Set([4]), bonds: new Set<number>() },
+      findAtomNear: (x: number, _y: number, tol = 1) => atoms.filter((a) => Math.abs(a.x - x) <= tol).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0]?.id ?? null,
+    }),
+  };
+
+  it("is not lit through it; of two in one place, the one on top is", () => {
+    expect(atomLitAt(store, { x: 0, y: 0 })).toBe(1);
+    const stop = sayTop(store, (p) => (p.x > 4 * B ? 2 : 1));
+    expect(atomLitAt(store, { x: 0, y: 0 })).toBe(2);
+    expect(atomLitAt(store, { x: 5 * B, y: 0 })).toBeNull();
+    // (on top, not selected)
+    expect(atomLitAt(store, { x: 2 * B, y: 0 })).toBe(5);
+    stop();
+    expect(atomLitAt(store, { x: 5 * B, y: 0 })).toBe(3);
+    expect(atomLitAt(store, { x: 2 * B, y: 0 })).toBe(4);
   });
 });

@@ -34,6 +34,19 @@ export function isProjection(model: Model, ids: ReadonlySet<number>): boolean {
   return is;
 }
 
+/**
+ * The atoms of a structure (`part`, its atoms and bonds alone) that hold a projection, by id: every atom drawn with depth (a chair, a Haworth
+ * ring, a Newman pair the tools put down, a cage Clean-up draws), and every atom of a ring system Meno reads as drawn in perspective by hand
+ * (lib/chem/perception/projection/depth `recognisedSaid`). What *Draw as chair* on another ring of it moves along whole, never turned.
+ */
+export function projectedAtoms(part: Model): Set<number> {
+  const out = new Set(part.atoms.filter((a) => a.z != null).map((a) => a.id));
+  if (!part.bonds.length) return out;
+  const { atoms, bonds } = drawingOf(part);
+  for (const i of recognisedSaid(atoms, bonds).keys()) if (part.atoms[i]) out.add(part.atoms[i].id);
+  return out;
+}
+
 function projectionIn(model: Model, ids: ReadonlySet<number>): boolean {
   // (a chair or a Haworth ring of the tool's, or a Newman pair: ./newman `newmansIn`. A chair face of a bridged system drawn in perspective as a
   //  whole is passed over: Clean-up draws such a system so either way, so there is nothing to lay out flat, and its shape is no conformation
@@ -51,7 +64,7 @@ function projectionIn(model: Model, ids: ReadonlySet<number>): boolean {
  * tool's as it lies (./rings `projectionsIn`) - an atom of it moved off its place; Clean-up of the whole structure keeps none of them and
  * draws the compound the drawing states as the layout draws it. `own`: where no other projection the chemist chose (a chair flipped, a
  * Haworth ring) is among the units, those of each unit drawn as Meno's own chair of it (`ownSugarChair`): the layout is asked for its own
- * drawing, and the chair on the page is laid aside only where the style draws sugars flat or a unit is `lost` - else, where the layout draws
+ * drawing, and the chair on the page is laid aside only where Clean-up is asked for sugars flat or a unit is `lost` - else, where the layout draws
  * the structure flat for a reason of its own, it is kept as it lies (chem/cleanUp). The depth still states the configuration, read from it
  * as before.
  */

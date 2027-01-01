@@ -11,12 +11,17 @@ import { factor } from "../../../../lib/units";
 import type { Model } from "../store/types";
 import { PARTS_ALONE_WHY, sharesOf, sharesWithheld, solidOf } from "../utils/molecule3d";
 import { joinedStructures } from "../utils/joinedParts";
-import { MOST_CONFORMERS, RING_CONFORMERS } from "../../../../lib/chem/conformersSought";
-import { WITHIN_3D, type ChemistrySettings } from "../../../../lib/settings/appSettings";
+import { MOST_CONFORMERS, RING_CONFORMERS, WITHIN_3D } from "../../../../lib/chem/conformersSought";
+import type { ChemistrySettings } from "../../../../lib/settings/appSettings";
 import { covalentLength } from "../../../../lib/chem/metalHolds";
 import { vdwRadius } from "../../../../lib/chem/elements";
 import { growingJudge } from "./growing";
-import { askWords, asksFirst, bareAtomsOf, bareWords, blocksOf, blocksStill, conformersGrowing, conformersOf, conformersOnPage, growOn, pageCount, pageRounds, drawnBlocksOf, formulaOf, standsForMolecule, likeOf, linkOf, moleculeOf, placeRow, rowFrom, signatureOf, takenOnPage, turnedOver, withinWindow, type Box, type Turned } from "./make3d";
+import { blocksRead } from "./menoIsomers";
+import { biarylWedged } from "./testdata/axesDrawn";
+import { axesBeside, conformersGrowing, conformersOf, conformersOnPage, firstLookOf, growOn, LOOK_FROM, LOOK_MOST, pageCount, pageRounds, drawnBlocksOf, formulaOf, moleculeOf, placeRow, rowFrom, turnedOver, withinWindow, type Turned } from "./make3d";
+import { linkOf, signatureOf } from "../utils/drawnLink";
+import { formulaSaid, onlyAdded } from "./formulaSaid";
+import { askWords, asksFirst, bareAtomsOf, bareWords, blockOf, blocksOf, blocksStill, standsForMolecule, likeOf, takenOnPage, type Box } from "./blocks3d";
 
 /** Ethanol drawn: C1-C2-O3, a bond's length apart. */
 const ethanol: Model = {
@@ -83,6 +88,9 @@ describe("a lone atom made in 3D", () => {
     // (one that stands for a molecule as before - HCl - and a label of nothing known, none)
     expect(drawnBlocksOf(lone("Cl"), [1])[0].molblock).not.toContain("VAL=");
     expect(drawnBlocksOf(lone("R"), [1])).toEqual([]);
+    // (a water and a methane beside an iron(II) and its chlorides, as a text gives them: H2O and CH4, the ions with none)
+    const beside: Model = { atoms: (["O", "C", "Fe", "Cl"] as const).map((el, i) => ({ id: i + 1, x: 4 * i, y: 0, r: 0.9, el, ...(el === "Fe" ? { charge: 2 } : el === "Cl" ? { charge: -1 } : {}) })), bonds: [] };
+    expect(blockOf(beside).molblock.split("\n").filter((l) => /^M {2}V30 [1-4] (O|C|Fe|Cl) /.test(l)).map((l) => /VAL=(-?\d+)/.exec(l)?.[1] ?? "")).toEqual(["", "", "-1", "-1"]);
     // (a salt drawn as its ions: each a part, the cation's and the anion's)
     const salt: Model = {
       atoms: [
@@ -167,6 +175,13 @@ describe("making a drawn structure in 3D", () => {
     expect(m.made).toEqual({ how: [], energies: "KF1" });
     // (none named - "none" - or no energies: nothing said of them, and nothing kept where the plugin says nothing else)
     expect(moleculeOf({ ...answer, field: "none" }, blocksOf(ethanol, [11])[0]).made).toBeUndefined();
+    // (each one's symmetry number, where it has one for each: not of parts searched alone, nor where the drawing says more of its atoms than the answer does)
+    const block = blocksOf(ethanol, [11])[0];
+    const numbers = answer.frames.map(() => 1);
+    expect(moleculeOf({ ...answer, symmetryNumbers: numbers }, block).symmetryNumbers).toEqual(numbers);
+    expect(moleculeOf({ ...answer, symmetryNumbers: [...numbers, 1] }, block).symmetryNumbers).toBeUndefined();
+    expect(moleculeOf({ ...answer, symmetryNumbers: numbers, partsAlone: true }, block).symmetryNumbers).toBeUndefined();
+    expect(moleculeOf({ ...answer, symmetryNumbers: numbers }, { ...block, coordination: [0] }).symmetryNumbers).toBeUndefined();
     expect(moleculeOf({ ...answer, energies: undefined }, blocksOf(ethanol, [11])[0]).made).toBeUndefined();
     const how = [{ label: "Optimised", text: "KF1, at most 300 steps" }];
     expect(moleculeOf({ ...answer, how }, blocksOf(ethanol, [11])[0]).made).toEqual({ how, energies: "KF1" });
@@ -240,21 +255,27 @@ describe("placeRow", () => {
     expect(placeRow([item(6, 12)], drawing, view).at[0].x).toBeGreaterThan(4);
   });
 
-  it("keeps clear of what stands on the page, going on out past it, or to another side", () => {
+  it("keeps clear of what stands on the page: to the first side that is free, never past what is in the way while one is", () => {
     const view = { x0: -30, x1: 30, y0: -20, y1: 20 };
-    // (a molecule in 3D just right of the drawing: the row goes on past it)
+    // (a molecule in 3D just right of the drawing: to the left, its right edge a bond and a half from the drawing's left edge)
     const past = placeRow([item(2)], drawing, view, undefined, [{ x0: 5, x1: 12, y0: -1, y1: 3 }]);
     expect(past.inView).toBe(true);
-    // (a gap of a bond and a half beyond it, as beside the drawing)
-    expect(past.box.x0).toBeCloseTo(12 + 1.5 * NOMINAL_BOND_LENGTH);
-    // (two in a row in its way: past both)
-    const both = placeRow([item(2)], drawing, view, undefined, [{ x0: 5, x1: 9, y0: -1, y1: 3 }, { x0: 9.5, x1: 20, y0: 0, y1: 2 }]);
-    expect(both.box.x0).toBeGreaterThanOrEqual(20);
-    // (so far right it would be out of view: to the left instead)
+    expect(past.box.x1).toBeCloseTo(-1.5 * NOMINAL_BOND_LENGTH);
+    expect(past.at[0]).toEqual({ x: expect.closeTo(-1.5 * NOMINAL_BOND_LENGTH - 1), y: 1 });
+    // (a drawing or an arrow to its right, out to the view's edge: to the left as well)
     const left = placeRow([item(2)], drawing, view, undefined, [{ x0: 5, x1: 29, y0: -1, y1: 3 }]);
     expect(left.at[0].x).toBeLessThan(0);
     // (what is not in its way - above the row - changes nothing)
     expect(placeRow([item(2)], drawing, view, undefined, [{ x0: 5, x1: 12, y0: 5, y1: 8 }]).at).toEqual(placeRow([item(2)], drawing, view).at);
+  });
+
+  it("goes on out past what is in its way where no side is free: on the side it goes out least on, a bond and a half beyond it", () => {
+    const view = { x0: -30, x1: 30, y0: -20, y1: 20 };
+    // (the right taken to 12, the left from -3, below from -1 and above from 3, each to the view's edge but the right)
+    const all = [{ x0: 5, x1: 12, y0: -1, y1: 3 }, { x0: -29, x1: -3, y0: -1, y1: 3 }, { x0: -29, x1: 29, y0: -19, y1: -1 }, { x0: -29, x1: 29, y0: 3, y1: 19 }];
+    const row = placeRow([item(2)], drawing, view, undefined, all);
+    expect(row.inView).toBe(true);
+    expect(row.box.x0).toBeCloseTo(12 + 1.5 * NOMINAL_BOND_LENGTH);
   });
 
   it("says so where it is in view nowhere, and goes to the right", () => {
@@ -346,42 +367,88 @@ describe("a molecule in 3D drawn as a formula", () => {
     wholeWithoutH: true as const,
   });
 
-  it("is not drawn of a skeleton - its hydrogens not there - and nothing is asked", async () => {
+  /** An atom with four oxygens round it, each `d` along the three axes, by single bonds and with no charge. */
+  const oxides = (el: string, d: number) => ({
+    ...chain(1),
+    atoms: [{ el, x: 0, y: 0, z: 0 }, ...[[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map(([x, y, z]) => ({ el: "O", x: d * x, y: d * y, z: d * z }))],
+    bonds: [1, 2, 3, 4].map((a2) => ({ a1: 0, a2, order: 1 })),
+  });
+  /** Osmium tetroxide's five atoms, 1.71 A from its metal, whose orders are not read from its shape. */
+  const unsettled = oxides("Os", 0.99);
+
+  it("is drawn of one without its hydrogens that can take them in one way only, which is said: of the frame shown, tied by the atoms it has", async () => {
+    const { wholeWithoutH: _said, ...bent } = chain(3);
+    const frame = [0, 0, 0, 1.25, 0.85, 0, 2.5, 0, 0];
+    const propane = { ...bent, frames: [frame] };
+    const drawn = await formulaOf(async () => null, propane, 1);
+    expect([drawn.model.atoms.map((a) => a.el), drawn.model.bonds.map((b) => b.order), drawn.link.length, drawn.ordersUnknown, drawn.doubtful]).toEqual([["C", "C", "C"], [1, 1], 3, false, []]);
+    expect([drawn.added, drawn.unsaid, onlyAdded(drawn)]).toEqual(["Hydrogens added: C3H8.", [], true]);
+    expect(formulaSaid(propane as never, drawn)).toBe("Hydrogens added: C3H8.");
+    // (in its other frame, in a line, it is not)
+    await expect(formulaOf(async () => null, propane, 0)).rejects.toThrow(/no hydrogens, or lacks some/);
+    expect(propane.atoms.length).toBe(3);
+  });
+
+  it("is not drawn of a skeleton - its hydrogens not there - and the plugin chosen for it is not asked", async () => {
     const asked = worker(true);
-    const { wholeWithoutH: _said, ...skeleton } = chain(2);
-    await expect(formulaOf(asked.chem, skeleton, 0)).rejects.toThrow(/no hydrogens, so its charge and spin are not known/);
+    // (three carbons in a line, their bonds single: no propane stands so)
+    const { wholeWithoutH: _said, ...skeleton } = chain(3);
+    await expect(formulaOf(async () => asked.chem, skeleton, 0)).rejects.toThrow(/no hydrogens, or lacks some, so its charge and spin are not known/);
     expect(asked.asked).toEqual([]);
   });
 
-  it("has its bond orders sought where its file gave none - and says where they are still unknown", async () => {
-    const found = worker(true);
-    expect((await formulaOf(found.chem, chain(4), 0)).ordersUnknown).toBe(false);
-    expect(found.asked[0].perceive).toBe(true);
-    // (sought, and not found)
-    expect((await formulaOf(worker(false).chem, chain(4), 0)).ordersUnknown).toBe(true);
-    // (its file gave them: nothing to seek, nothing unknown)
-    const given = { ...chain(2), bonds: [{ a1: 0, a2: 1, order: 2 }] };
-    const known = worker(false);
-    expect((await formulaOf(known.chem, given, 0)).ordersUnknown).toBe(false);
-    expect(known.asked[0].perceive).toBe(false);
+  it("is drawn with its bonds single where its shape does not settle their orders, said to be unknown, its charge not guessed", async () => {
+    const own = await formulaOf(async () => null, unsettled, 0);
+    expect([own.ordersUnknown, own.model.atoms.length]).toEqual([true, 5]);
+    expect(own.model.bonds.map((b) => b.order)).toEqual([1, 1, 1, 1]);
+    expect(own.model.atoms.some((a) => a.charge)).toBe(false);
+    // (its file gave them: nothing unknown)
+    const given = { ...unsettled, atoms: unsettled.atoms.map((a, i) => (i === 4 ? { ...a, charge: -1 } : a)), bonds: unsettled.bonds.map((b, k) => (k < 3 ? { ...b, order: 2 } : b)) };
+    expect((await formulaOf(async () => null, given, 0)).ordersUnknown).toBe(false);
+  });
+
+  it("reads a lone perchlorate as the ion it is", async () => {
+    const drawn = await formulaOf(async () => null, oxides("Cl", 0.83), 0);
+    expect([drawn.ordersUnknown, drawn.model.atoms.reduce((sum, a) => sum + (a.charge ?? 0), 0)]).toEqual([false, -1]);
+  });
+
+  it("is drawn by the plugin chosen for it, its bonds' orders sought with it and said where still unknown; one that fails is not covered for", async () => {
+    for (const perceived of [true, false]) {
+      const chosen = worker(perceived);
+      const drawn = await formulaOf(async () => chosen.chem, oxides("Cl", 0.83), 0);
+      expect([drawn.ordersUnknown, drawn.model.atoms.length]).toEqual([!perceived, 2]);
+      expect(chosen.asked.map((a) => a.perceive)).toEqual([true]);
+    }
+    await expect(formulaOf(() => Promise.reject(new Error("not set up")), oxides("Cl", 0.83), 0)).rejects.toThrow("not set up");
   });
 
   it("is drawn with the bonds the frame drawn has, where they go frame by frame", async () => {
-    // (two carbons bonded, then 3 Å apart: an XYZ file's frames, bonds by distance)
-    const parting = { ...chain(2), frames: [[0, 0, 0, 3, 0, 0]], bondsFrom: "distance" as const };
-    const asked = worker(true);
-    await formulaOf(asked.chem, parting, 0);
-    await formulaOf(asked.chem, parting, 1);
-    expect(asked.asked.map((a) => a.molblock!.split("\n")[3].slice(0, 6))).toEqual(["  2  1", "  2  0"]);
-    // (no bonds in it: none whose orders to seek)
-    expect(asked.asked[1].perceive).toBe(false);
+    // (two fluorines bonded, then 3 Å apart: an XYZ file's frames, bonds by distance)
+    const parting = { ...chain(2), atoms: chain(2).atoms.map((a) => ({ ...a, el: "F" })), frames: [[0, 0, 0, 3, 0, 0]], bondsFrom: "distance" as const };
+    const bonds = async (frame: number) => (await formulaOf(async () => null, parting, frame)).model.bonds.length;
+    expect([await bonds(0), await bonds(1)]).toEqual([1, 0]);
   });
 
   it("is drawn with its radicals", async () => {
-    const asked = worker(true);
-    const radical = { ...chain(2), atoms: chain(2).atoms.map((a, i) => (i === 0 ? { ...a, radical: "doublet" as const } : a)) };
-    await formulaOf(asked.chem, radical, 0);
-    expect(asked.asked[0].molblock).toContain("M  RAD  1   1   2\n");
+    const methyl = {
+      ...chain(1),
+      atoms: [{ el: "C", x: 0, y: 0, z: 0, radical: "doublet" as const }, ...[0, 1, 2].map((k) => ({ el: "H", x: 1.08 * Math.cos((2 * Math.PI * k) / 3), y: 1.08 * Math.sin((2 * Math.PI * k) / 3), z: 0 }))],
+      bonds: [1, 2, 3].map((a2) => ({ a1: 0, a2, order: 1 })),
+    };
+    const { model, ordersUnknown } = await formulaOf(async () => null, methyl, 0);
+    expect(model.atoms.map((a) => [a.el, a.radical])).toEqual([["C", "doublet"]]);
+    expect(ordersUnknown).toBe(false);
+  });
+});
+
+describe("the isotopes of a drawing", () => {
+  it("are its 3D structure's, a label's too: CD3-CH2-OH typed as CD3 on a carbon has three deuteriums, no other atom one", () => {
+    const block = blockOf({ ...ethanol, atoms: ethanol.atoms.map((a) => (a.id === 11 ? { ...a, el: "CD3" } : a)) });
+    const written = readMolfile(block.molblock)!.atoms;
+    // (the plugin's answer: the block's atoms in the block's order and the H's it made, each an element alone)
+    const atoms = [...written.map((a) => a.symbol), "H", "H", "H"].map((el) => ({ el, charge: 0 }));
+    const made = moleculeOf({ ...answer, atoms, bonds: [], frames: [atoms.flatMap((_, i) => [i, 0, 0])] }, block);
+    expect(made.atoms.map((a) => `${a.isotope ?? ""}${a.el}`).sort()).toEqual(["2H", "2H", "2H", "C", "C", "H", "H", "H", "O"]);
   });
 });
 
@@ -409,6 +476,9 @@ describe("withinWindow", () => {
       { label: "Embedded", text: "ETKDG v3" },
       { label: "Energy window", text: "within 30 kcal/mol of the lowest, 2 above it set aside" },
     ]);
+    // (each one's symmetry number with it; those of other frames than its own, none of its)
+    expect(withinWindow({ ...made(four), symmetryNumbers: [2, 1, 3, 4] }, 30).symmetryNumbers).toEqual([2, 1]);
+    expect(withinWindow({ ...made(four), symmetryNumbers: [2, 1, 3] }, 66).symmetryNumbers).toBeUndefined();
     // (wide enough: none set aside, the window still said)
     const all = withinWindow(made(four), 100);
     expect(all.frames).toHaveLength(4);
@@ -448,6 +518,30 @@ describe("conformers made for the page", () => {
     asked.length = 0;
     await conformersOf(chem, stereo, block, "one", {}, 40);
     expect(asked[0].args).toEqual({ molblock: block.molblock, isomers: [none], count: 40, options: {} });
+  });
+
+  it("sends beside each block the axes it states, as Meno reads them from its wedges - the only ones the plugin holds - and none where it states none", async () => {
+    const asked: Record<string, unknown>[] = [];
+    const chem = { request: async (_op: string, args: Record<string, unknown>) => (asked.push(args), { isomers: [] }) } as unknown as ChemClient;
+    const stereo = { request: async (op: string) => (op === "stereo_elements" ? { read: true, elements: [] } : Promise.reject(new Error(`no ${op} here`))) } as unknown as ChemClient;
+    // (a biaryl wedged: its axis by the block's places, its sense as drawn - testdata/axesDrawn, hand-derived)
+    const [ethanolBlock] = blocksOf(ethanol, [12]);
+    const block = { ...ethanolBlock, molblock: biarylWedged(1) };
+    await conformersOf(chem, stereo, block, "one", {}, 40);
+    expect(asked).toEqual([{ molblock: block.molblock, isomers: [{ centres: [], doubles: [] }], axes: [{ atoms: [0, 6], refs: [1, 7], sense: -1 }], count: 40, options: {} }]);
+    // (in rounds: every round told)
+    asked.length = 0;
+    await conformersOf(chem, stereo, block, "one", {}, 50, { window: 3, first: 10, most: MOST_CONFORMERS }).catch(() => undefined);
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.every((a) => JSON.stringify(a.axes) === JSON.stringify([{ atoms: [0, 6], refs: [1, 7], sense: -1 }]))).toBe(true);
+    // (a block asked of that is not the drawing - its mirror image, wedges turned over - its own axes, the other sense)
+    const axesOf = axesBeside(biarylWedged(1), blocksRead([biarylWedged(1)]));
+    expect(axesOf(biarylWedged(1))).toEqual({ axes: [{ atoms: [0, 6], refs: [1, 7], sense: -1 }] });
+    expect(axesOf(biarylWedged(6))).toEqual({ axes: [{ atoms: [0, 6], refs: [1, 7], sense: 1 }] });
+    // (none stated: no axes said at all, as a plugin that never heard of them is asked)
+    asked.length = 0;
+    await conformersOf(chem, stereo, ethanolBlock, "one", {}, 40);
+    expect("axes" in asked[0]).toBe(false);
   });
 
   it("tells the plugin how many threads it may use beside its options, in one asking and in rounds, the options themselves left as they are - and none where none is given", async () => {
@@ -662,6 +756,91 @@ describe("conformers made for the page", () => {
     // (run once)
     await growth.rest(() => grown.push(answer));
     expect(grown[grown.length - 1]).toBe(last);
+  });
+
+  it("growing: asks each round after the first as one that gives way to another 3D structure's first - the first round, and a look, never", async () => {
+    const roundOf = (draw: number): Conformers =>
+      draw < 3 ? { ...answer, frames: [answer.frames[0], answer.frames[0].map((v, i) => (i === 13 ? v + 0.6 * (draw + 1) : v))], energies: [-0.001, 0.0005 + draw * 0.0001] } : answer;
+    const stereo = { request: async (op: string) => (op === "stereo_elements" ? { read: true, elements: [] } : Promise.reject(new Error(`no ${op} here`))) } as unknown as ChemClient;
+    const asked: [unknown, unknown][] = [];
+    const chem = {
+      request: async (_op: string, args: Record<string, unknown>, ask: { yields?: boolean }) => (asked.push([args.draw, !!ask.yields]), { isomers: [roundOf(Number(args.draw))] }),
+    } as unknown as ChemClient;
+    const [block] = blocksOf(ethanol, [12]);
+    const growth = await conformersGrowing(chem, stereo, block, "one", {}, { calculations: {} }, { window: 3, first: 10, most: MOST_CONFORMERS }, () => false, growingJudge, 2);
+    await growth.rest(() => {});
+    expect(asked).toEqual([
+      [0, false],
+      [0, false],
+      [1, true],
+      [2, true],
+      [3, true],
+      [4, true],
+    ]);
+  });
+
+  it("growing, with a first look: a few of the first round's own draw shown at once, then each round as without it - the look neither judged nor counted", async () => {
+    // (as above: each draw two conformers, then each round one new one, then none new - a first look of k, the first k of the round's own draw)
+    const roundOf = (draw: number): Conformers =>
+      draw < 3 ? { ...answer, frames: [answer.frames[0], answer.frames[0].map((v, i) => (i === 13 ? v + 0.6 * (draw + 1) : v))], energies: [-0.001, 0.0005 + draw * 0.0001] } : answer;
+    const stereo = { request: async (op: string) => (op === "stereo_elements" ? { read: true, elements: [] } : Promise.reject(new Error(`no ${op} here`))) } as unknown as ChemClient;
+    const asked: [unknown, unknown][] = [];
+    const chem = {
+      request: async (_op: string, args: Record<string, unknown>) => {
+        asked.push([args.count, args.draw]);
+        const r = roundOf(Number(args.draw));
+        const n = Number(args.count);
+        return { isomers: [n < r.frames.length ? { ...r, frames: r.frames.slice(0, n), energies: r.energies!.slice(0, n) } : r] };
+      },
+    } as unknown as ChemClient;
+    // (what the judges are given: each round's frames)
+    const judged: number[] = [];
+    const counted: typeof growingJudge = (c, w, s, onto) => {
+      const j = growingJudge(c, w, s, onto);
+      return { ...j, add: (frames, energies, got) => (judged.push(frames.length), j.add(frames, energies, got)) };
+    };
+    const [block] = blocksOf(ethanol, [12]);
+    const rounds = { window: 3, first: 10, most: MOST_CONFORMERS };
+    const growth = await conformersGrowing(chem, stereo, block, "one", {}, { calculations: {} }, rounds, () => false, counted, 1);
+    // (at once: the look alone, of the first round's draw - no round yet, nothing judged)
+    expect(asked).toEqual([[1, 0]]);
+    expect(judged).toEqual([]);
+    expect(growth.first[0].frames).toHaveLength(1);
+    expect(growth.first[0].how?.find((r) => r.label === "Rounds")?.text).toBe("a first look: searching on");
+    const grown: Conformers[] = [];
+    await growth.rest((_k, c) => grown.push(c));
+    // (then the first round, its own count on the same draw, laid over the look: the look's conformer where it stood)
+    expect(asked[1]).toEqual([10, 0]);
+    expect(grown[0].how?.find((r) => r.label === "Rounds")?.text).toBe("1 round, 10 tried so far: searching on");
+    grown[0].frames[0].forEach((v, i) => expect(v).toBeCloseTo(growth.first[0].frames[0][i], 6));
+    // (and the rest as the search goes without a look: the same rounds, the same words, the same conformers)
+    const plainJudged = judged.splice(0);
+    const plain = await conformersGrowing(chem, stereo, block, "one", {}, { calculations: {} }, rounds, () => false, counted, 0);
+    const plainGrown: Conformers[] = [plain.first[0]];
+    await plain.rest((_k, c) => plainGrown.push(c));
+    expect(plainJudged).toEqual(judged);
+    const rows = (cs: Conformers[]) => cs.map((c) => c.how?.find((r) => r.label === "Rounds")?.text);
+    expect(rows(grown)).toEqual(rows(plainGrown));
+    expect(grown[grown.length - 1].energies).toEqual(plainGrown[plainGrown.length - 1].energies);
+  });
+
+  it("begins a search with a first look only where the structure is not small: one conformer for each thread, eight at most", () => {
+    // (a chain of n carbons, as a molfile)
+    const chain = (n: number) =>
+      [
+        "",
+        "  Meno",
+        "",
+        `${String(n).padStart(3)}${String(n - 1).padStart(3)}  0  0  0  0  0  0  0  0999 V2000`,
+        ...Array.from({ length: n }, (_, i) => `${(i * 1.5).toFixed(4).padStart(10)}    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0`),
+        ...Array.from({ length: n - 1 }, (_, i) => `${String(i + 1).padStart(3)}${String(i + 2).padStart(3)}  1  0`),
+        "M  END",
+      ].join("\n");
+    expect(firstLookOf(chain(LOOK_FROM), 9, 300)).toBe(LOOK_MOST);
+    expect(firstLookOf(chain(LOOK_FROM), 4, 300)).toBe(4);
+    expect(firstLookOf(chain(LOOK_FROM - 1), 9, 300)).toBe(0);
+    // (a first round no larger than the look: none)
+    expect(firstLookOf(chain(LOOK_FROM), 9, LOOK_MOST)).toBe(0);
   });
 
   it("growing, of several parts: a water drawn as its one O is searched as a water, its hydrogens kept (found in the chemistry check)", async () => {

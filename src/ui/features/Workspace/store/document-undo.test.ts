@@ -219,12 +219,12 @@ describe("editor store over a document", () => {
     expect(state().sel.atoms.size).toBe(6);
     expect(state().sel.bonds.size).toBe(4);
     state().clearSel();
-    // a bond comes with its atoms, and goes on its own
+    // a bond comes alone, its atoms not with it, and goes on its own
     const ef = state().model.bonds.find((x) => x.a === e || x.b === e)!.id;
     state().toggleBondSel(ef);
-    expect([...state().sel.atoms].sort()).toEqual([e, f].sort());
+    expect([[...state().sel.atoms], [...state().sel.bonds]]).toEqual([[], [ef]]);
     state().toggleBondSel(ef);
-    expect(state().sel.bonds.size).toBe(0);
+    expect([state().sel.atoms.size, state().sel.bonds.size]).toEqual([0, 0]);
     state().clearSel();
     state().selectStructure(f);
     expect([...state().sel.atoms].sort()).toEqual([e, f].sort());
@@ -687,11 +687,11 @@ describe("a workspace's history, held to about 100 MB (the maintainer, 2026-10-1
 });
 
 describe("a haptic bond's endpoints, held to the ring it binds (a document fuzzer, 2026-10-13)", () => {
-  /** FeCp2 written out on a carbon: its metal, its stars and their haptic bonds to the Cp rings. */
+  /** FeCp2 written out beside a carbon: its metal, its stars and their haptic bonds to the Cp rings. */
   const ferrocene = () => {
     const ed = editor();
-    const a = ed.state().addAtom(0, 0, "C");
-    const fe = ed.state().addAtomBonded(a, 1.5, 0, "C");
+    ed.state().addAtom(0, 0, "C");
+    const fe = ed.state().addAtom(4, 0, "C");
     ed.state().beginLabelEdit(fe, "FeCp2");
     ed.state().commitLabelEdit();
     ed.state().expandAbbreviation(fe);
@@ -751,7 +751,7 @@ describe("a haptic bond's endpoints, held to the ring it binds (a document fuzze
   });
 
   it("is left out of a part that does not hold the whole ring", async () => {
-    const { partOf } = await import("../chem/cleanUp");
+    const { partOf } = await import("../chem/structuresIn");
     const { doc, hap } = ferrocene();
     const part = partOf(doc.getState().model, new Set([hap.a, hap.b, hap.endpoints![0]]));
     expect(part.bonds.find((b) => b.id === hap.id)?.endpoints).toBeUndefined();
@@ -764,8 +764,9 @@ describe("a complex written out inside a workflow set (a document fuzzer, 2026-1
     const { structuresOf } = await import("../workflow/entries");
     for (const label of ["Cp*", "FeCp2"]) {
       const { doc, state } = editor();
-      const a = state().addAtom(0, 0, "C");
-      const x = state().addAtomBonded(a, 1.8, 0, "C");
+      // (Cp* on a metal: on a carbon it is bound by one carbon, with no star)
+      const a = state().addAtom(0, 0, label === "Cp*" ? "Fe" : "C");
+      const x = label === "FeCp2" ? state().addAtom(1.8, 0, "C") : state().addAtomBonded(a, 1.8, 0, "C");
       const set = state().addSet({ x0: -5, y0: -5, x1: 8, y1: 5 });
       state().beginLabelEdit(x, label);
       state().commitLabelEdit();
@@ -803,18 +804,18 @@ describe("electron-pushing arrows over a merge (a document fuzzer, 2026-10-13)",
     const ids = new Set(d.model.atoms.map((x) => x.id));
     const bonds = new Set(d.model.bonds.map((x) => x.id));
     expect(ids.has(a)).toBe(false);
-    for (const p of d.pushes ?? [])
-      for (const end of [p.from, p.to]) {
+    for (const p of d.relations ?? [])
+      for (const end of p.ends) {
         if ("atom" in end) expect(ids.has(end.atom)).toBe(true);
         if ("bond" in end) expect(bonds.has(end.bond)).toBe(true);
       }
     // the arrow from a now leaves e, where a was dropped
-    expect((d.pushes ?? []).some((p) => "atom" in p.from && p.from.atom === e && "atom" in p.to && p.to.atom === c)).toBe(true);
+    expect((d.relations ?? []).some(({ ends: [from, to] }) => "atom" in from && from.atom === e && "atom" in to && to.atom === c)).toBe(true);
     // the one on the bond a-b stays, on that bond rewired to e
-    expect((d.pushes ?? []).some((p) => "bond" in p.from && p.from.bond === ab)).toBe(true);
+    expect((d.relations ?? []).some(({ ends: [from] }) => "bond" in from && from.bond === ab)).toBe(true);
     // and the one from a to e, now from e to e, is gone
-    expect((d.pushes ?? []).some((p) => "atom" in p.from && "atom" in p.to && p.from.atom === p.to.atom)).toBe(false);
-    expect(d.pushes).toHaveLength(2);
+    expect((d.relations ?? []).some(({ ends: [from, to] }) => "atom" in from && "atom" in to && from.atom === to.atom)).toBe(false);
+    expect(d.relations).toHaveLength(2);
   });
 });
 

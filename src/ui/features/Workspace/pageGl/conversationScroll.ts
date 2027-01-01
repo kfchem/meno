@@ -7,7 +7,7 @@
  * (`conversationCardParts`) and the pointer (`conversation/ConversationFrames`)
  * ask here.
  */
-import { DURATION, EASE, eased } from "../../../theme/motion";
+import { DURATION, EASE, eased, evenly } from "../../../theme/motion";
 import { CARD, clampScroll, scrollMax } from "./conversationCard";
 
 /** The track's lengths, in page px: how wide its thumb is at rest and pointed at, the room it keeps from the card's edge and from the history's ends, the least its thumb is long, and how wide a hand takes it at. */
@@ -78,12 +78,15 @@ export function newBelow(scrolledAt: number | undefined, sawHeight: number | und
 /** How long a card takes to scroll a screen, in ms: Meno's base time. */
 export const SCROLL_MS = DURATION.base * 1000;
 
-/** A scroll under way: from where it was, to where it goes, when it began (ms). */
-export type Glide = { from: number; to: number; start: number };
+/** A scroll under way: from where it was, to where it goes, when it began (ms); `said`, by what was said or taken back, no hand's - a wheel's, a key's, a frame's being sized. */
+export type Glide = { from: number; to: number; start: number; said?: boolean };
 
-/** The offset a glide has come to at `now` (ms), on Meno's easing: its end once its time is up. */
+/** How far a card's scroll is, 0 to 1, `ms` after it set out: a hand's on Meno's easing, soon there; one by what was `said` the same share in every frame. */
+export const scrollGone = (ms: number, said = false): number => (said ? evenly(ms / SCROLL_MS) : eased(EASE, ms / SCROLL_MS));
+
+/** The offset a glide has come to at `now` (ms): its end once its time is up. */
 export function glideAt(g: Glide, now: number): number {
-  return g.from + (g.to - g.from) * eased(EASE, (now - g.start) / SCROLL_MS);
+  return g.from + (g.to - g.from) * scrollGone(now - g.start, g.said);
 }
 
 /** Whether a glide is still under way at `now`. */

@@ -7,6 +7,7 @@ import { aboveText, chipLine, isMarked, resultsOn, unitsHeld, valueText, type Re
 import { imaginaryWords } from "../../../../lib/calc/output";
 import { cardGroupsOf, readerNameOf } from "../../../../lib/calc/sources";
 import { barsAbove, noneSaid } from "./barsAbove";
+import { elsewhereSaid, type Lowest } from "./lowest";
 import { FAILURE_WORDS, failureSaid, WARNING_WORDS, WHY_SHUT, type Failure, type Warning } from "../workflow/failures";
 import type { CardGroups } from "../components/PointedCard3D";
 
@@ -16,7 +17,7 @@ export function share(p: number): string {
 }
 
 /** A run of what a chip says: its words, its tone - quiet (grey), ink (black) or attention - and, before it, room (`gapPx`), and the most it is drawn wide, cut past it (`mostPx`) and never broken across lines. */
-export type SaidRun = { text: string; tone: "quiet" | "ink" | "attention"; gapPx?: number; mostPx?: number };
+export type SaidRun = { text: string; tone: "quiet" | "ink" | "attention"; gapPx?: number; mostPx?: number; /** Its share, which may come after the rest (workflow/copies). */ share?: true };
 
 /** What the page's tip says over a set's chip's dot, where, since a conformer was picked, a later round of its search found a conformer lower than the lowest it had: pressed, the dot shows the lowest (docs/WORKSPACE.md, *As its search goes on*). */
 export const LOWER_FOUND = "Lower conformer found";
@@ -28,8 +29,8 @@ export type SetChip = {
   count: number;
   frame: number;
   energies?: readonly number[];
-  /** What its energies above are counted from, where the step that put it out said (Molecule3D `zero`); none, its own lowest. */
-  zero?: number;
+  /** The lowest its energies are told from, where it is none of its own frames (utils/lowest `lowestElsewhere`); none, its own lowest. */
+  zero?: Lowest;
   numbers?: readonly number[];
   title?: string;
   /** Each frame's own name (Molecule3D `frameNames`): said in place of its title, for the frame told that has one. */
@@ -63,7 +64,7 @@ export function chipMarks(c: Pick<SetChip, "failed" | "imaginary" | "warnings">,
  */
 export function setChipRuns(c: SetChip): SaidRun[] {
   const told = c.frame;
-  const bars = c.energies ? barsAbove(c.energies, c.failed, c.marksUnread, c.zero) : null;
+  const bars = c.energies ? barsAbove(c.energies, c.failed, c.marksUnread, c.zero?.energy) : null;
   const above = bars?.above;
   const marks = chipMarks(c, told);
   const runs: SaidRun[] = [];
@@ -77,7 +78,7 @@ export function setChipRuns(c: SetChip): SaidRun[] {
     const said = at != null ? (c.fromStart && above[0] != null ? `ΔE ${aboveText(at - above[0])} from its start` : aboveText(at)) : noneSaid(bars, told);
     runs.push({ text: ` · ${said}`, tone: "ink" });
   }
-  if (c.populations?.[told] != null) runs.push({ text: ` · ${share(c.populations[told])}`, tone: "ink" });
+  if (c.populations?.[told] != null) runs.push({ text: ` · ${share(c.populations[told])}`, tone: "ink", share: true });
   if (marks) runs.push({ text: ` · ${marks}`, tone: "attention" });
   return runs;
 }
@@ -103,10 +104,20 @@ export type ChipFacts = SetChip & {
   stereoSaid?: readonly { label: string; text: string }[];
   /** Its frames are a conformer set's: a set however many there are. */
   conformers?: boolean;
+  /** What else it says opened, group by group: a superposition's structures (utils/superposedSaid). */
+  groups?: CardGroups;
 };
 
 /** A single geometry's chip: one frame, and not a conformer set's - nothing to go through. */
 export const isSingle = (c: Pick<ChipFacts, "count" | "conformers">) => c.count < 2 && !c.conformers;
+
+/**
+ * Whether a chip is seen, not in its details: a set's always, and a single geometry's by a name of its own; any other single geometry's
+ * while it is `inUse` - its molecule pointed at or selected, or it. One whose name another chip says now (`namedElsewhere`, a structure
+ * superposed) is as one without a name, and with no more to say than that (`more`: what a calculation or its text says of it) is not seen.
+ */
+export const chipSeen = (c: ChipFacts, { inUse, namedElsewhere, more }: { inUse: boolean; namedElsewhere: boolean; more: boolean }): boolean =>
+  !isSingle(c) || (!!c.title && !namedElsewhere) || (inUse && (!namedElsewhere || more || !!chipMarks(c, 0)));
 
 /** An energy as a calculation gives it, as Meno writes one: "−382.055117 Eh". */
 const absolute = (e: number) => valueText(e, { quantity: "energy" });
@@ -152,6 +163,7 @@ export function chipDetails(c: ChipFacts, told: number): CardGroups {
   if (c.said?.length) details.push({ group: "In the text", rows: c.said.map((r) => ({ label: r.label, text: r.text })) });
   if (c.noShares) details.push({ group: "Shares", rows: [{ label: "None", text: c.noShares }] });
   if (c.stereoSaid?.length) details.push({ group: "Stereo", rows: c.stereoSaid.map((r) => ({ label: r.label, text: r.text })) });
+  if (c.groups) details.push(...c.groups);
   // (the frame's own name, whole - cut on its line shut)
   const name = c.names?.[told];
   if (name) details.unshift({ group: "Name", rows: [{ label: `Frame ${c.numbers?.[told] ?? told + 1}`, text: name }] });
@@ -189,10 +201,10 @@ export function chipCopy(c: ChipFacts, told: number): string {
  */
 export function chipEnergies(c: ChipFacts): string | null {
   if (!c.energies || c.energies.length !== c.count) return null;
-  const bars = barsAbove(c.energies, c.failed, c.marksUnread, c.zero);
+  const bars = barsAbove(c.energies, c.failed, c.marksUnread, c.zero?.energy);
   const shares = c.populations?.length === c.count;
   const named = c.names?.length === c.count && c.names.some(Boolean);
-  const head = ["Frame", ...(named ? ["Name"] : []), "Energy (Eh)", c.fromStart ? "From its start (kcal/mol)" : "Above the lowest (kcal/mol)", ...(shares ? ["Share (%)"] : [])];
+  const head = ["Frame", ...(named ? ["Name"] : []), "Energy (Eh)", c.fromStart ? "From its start (kcal/mol)" : `Above the lowest${c.zero ? `, ${elsewhereSaid(c.zero)}` : ""} (kcal/mol)`, ...(shares ? ["Share (%)"] : [])];
   const rows = c.energies.map((e, i) => {
     const at = bars.above[i];
     const above = at == null ? "" : c.fromStart ? (bars.above[0] != null ? (at - bars.above[0]).toFixed(2) : "") : at.toFixed(2);

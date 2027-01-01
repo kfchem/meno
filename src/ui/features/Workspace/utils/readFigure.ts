@@ -7,8 +7,8 @@
  * apart from ./figures, which the workers' own code imports: a worker cannot
  * start another of its kind.
  */
-import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { Box, FigureDrawn } from "../../../../lib/figure/drawn";
+import { platform } from "../../../../lib/platform";
 import type { FigureRead } from "../../../../lib/figure/read";
 import { pictureFigure, scaledFigure } from "../../../../lib/figure/picture";
 import { fitToPicture } from "../../../../lib/figure/inkFit";
@@ -17,12 +17,14 @@ import { chemWorker, roleChosen, rolePlugin } from "../../../../lib/roles/worker
 import { ChemTimeout, type ChemClient } from "../../../../lib/roles/client";
 import { toBase64 } from "../../../../lib/clipboard";
 import { PICTURE_DPI, PICTURE_DPI_MOST, pictureDpi } from "../../../../lib/figure/tracedRead";
-import type { FigureSpot, PictureItem } from "../store/types";
+import type { PictureItem } from "../store/types";
 import { picturePng, pngPixels } from "./pictures";
 import { pngBuffer } from "./pngPixels";
 import { systemGlyphs } from "./glyphShapes";
 import { pictureReadOff } from "./pictureOff";
-import { figureFrom, modelOf, pictureResult, type FigureResult, type Unread } from "./figures";
+import { askedReadOff } from "./askedOff";
+import { lettersAsShapes, modelOf } from "./figures";
+import type { FigureResult, Unread } from "./figurePlaces";
 
 /**
  * A figure within a box of a PDF's page, read as a structure: its atoms
@@ -30,10 +32,11 @@ import { figureFrom, modelOf, pictureResult, type FigureResult, type Unread } fr
  * draws one - each tied to where it was drawn; or why it gave none.
  */
 export async function readBox(sha256: string, page: number, box: Box, working?: (what: string) => void, by?: "plugin"): Promise<FigureResult | Unread> {
-  if (!isTauri()) return { none: "Figures are read in the app." };
-  const drawn = await invoke<FigureDrawn>("pdf_figure", { sha: sha256, page, box });
+  const pdf = platform().pdf;
+  if (!pdf) return { none: "Figures are read in the app." };
+  const drawn = await pdf.figure(sha256, page, box);
   if (by === "plugin") return readBoxPicture(sha256, page, box);
-  const read = figureFrom(drawn, sha256, page);
+  const read = await askedReadOff({ drawn, sha256, page, known: lettersAsShapes(drawn) ? systemGlyphs() : [] });
   // (a figure that is a picture: the picture read by Meno, traced - the PDF's letters over it read as written; where Meno reads
   // nothing, the plugin chosen to read pictures offered by name, never run unasked)
   if ("none" in read && drawn.pictures.length) {
@@ -42,7 +45,7 @@ export async function readBox(sha256: string, page: number, box: Box, working?: 
     // (a pixel is 72/dpi of a point, from the box's top left as the reader drew it: whole pixels)
     const k = 72 / shot.dpi;
     const at = { scale: k, x: Math.floor(box[0] / k) * k, y: Math.floor(box[1] / k) * k };
-    return withPluginOffered(await ownPicture(shot.png, at, drawn.letters, (x, y, bond) => ({ sha256, page, x, y, bond })));
+    return withPluginOffered(await ownPicture(shot.png, at, drawn.letters, { sha256, page }));
   }
   return read;
 }
@@ -54,11 +57,11 @@ export async function readBox(sha256: string, page: number, box: Box, working?: 
  * A structure with an atom with more bonds than it takes is left out and said, as a figure's is; what is left must hold a bond: a
  * lone atom is no structure read (the ring of a charge, read as an O, once its structure is left out).
  */
-async function ownPicture(png: Uint8Array, at: { scale: number; x: number; y: number }, letters: FigureDrawn["letters"], spot: (x: number, y: number, bond: number) => FigureSpot): Promise<FigureResult | Unread> {
+async function ownPicture(png: Uint8Array, at: { scale: number; x: number; y: number }, letters: FigureDrawn["letters"], on: { sha256: string; page?: number }): Promise<FigureResult | Unread> {
   const read = await pictureReadOff({ png: pngBuffer(png), at, known: systemGlyphs(), letters: [...letters] });
   // (why none: what Read as structure says - where a picture drawn too small lies is the column's to light)
   if ("none" in read) return { none: read.none };
-  return pictureResult(read, (x, y) => spot(x, y, read.bond));
+  return askedReadOff({ ...on, traced: read });
 }
 
 /** Where Meno read nothing from a picture: the plugin chosen to read pictures, by name, to offer - none where none is chosen. */
@@ -112,10 +115,11 @@ async function readBoxPicture(sha256: string, page: number, box: Box): Promise<F
  * reads pictures, where Meno read nothing and the chemist asks for it.
  */
 export async function readPicture(picture: Pick<PictureItem, "sha256" | "media">, by?: "plugin"): Promise<FigureResult | Unread> {
-  if (!isTauri()) return { none: "Pictures are read in the app." };
+  // (Meno's own reading needs nothing of the computer's: a page in a browser reads as the app does)
+  if (by === "plugin" && !platform().plugins) return { none: "Plugins run in the app only." };
   const png = await picturePng(picture);
   if (!png) return { none: "A film is not read as a structure." };
-  if (by !== "plugin") return withPluginOffered(await ownPicture(png, { scale: 1, x: 0, y: 0 }, [], (x, y, bond) => ({ sha256: picture.sha256, x, y, bond })));
+  if (by !== "plugin") return withPluginOffered(await ownPicture(png, { scale: 1, x: 0, y: 0 }, [], { sha256: picture.sha256 }));
   const read = await readByPlugin(png);
   if ("none" in read) return read;
   return { model: modelOf(read, (x, y) => ({ sha256: picture.sha256, x, y, bond: read.bond })) };

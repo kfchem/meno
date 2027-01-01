@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { ChemClient, ChemError, type ChemTransport } from "./client";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import { ChemClient, ChemError, type ChemOp, type ChemTransport } from "./client";
 
 /** A worker played by the test: what was sent, and a way to answer. */
 function fakeWorker() {
@@ -48,6 +48,19 @@ describe("the chemistry client", () => {
     await expect(b).resolves.toEqual({ molblock: "B" });
   });
 
+  it("carries what a plugin is always told in every request of that op, whoever asks, and in no other", async () => {
+    const w = fakeWorker();
+    const c = new ChemClient(w.transport, undefined, undefined, undefined, undefined, { conformers: { free: 0.5 } });
+    void c.request("conformers", { molblock: "A", count: 100, draw: 1 });
+    void c.asking({ ms: 5 }).request("conformers", { molblock: "B", count: 20 }).catch(() => {});
+    void c.request("to_smiles", { molblock: "A" });
+    expect(w.sent).toEqual([
+      { id: 1, op: "conformers", free: 0.5, molblock: "A", count: 100, draw: 1 },
+      { id: 2, op: "conformers", free: 0.5, molblock: "B", count: 20 },
+      { id: 3, op: "to_smiles", molblock: "A" },
+    ]);
+  });
+
   it("fails a request Sketchkit could not answer, saying why", async () => {
     const w = fakeWorker();
     const c = new ChemClient(w.transport);
@@ -76,7 +89,7 @@ describe("the chemistry client", () => {
   it("fails whatever is waiting when it closes, and stops listening", async () => {
     const w = fakeWorker();
     const c = new ChemClient(w.transport);
-    const r = c.request("analyse", { molblock: "A" });
+    const r = c.request("to_smiles", { molblock: "A" });
     c.close("the chemistry worker stopped");
     await expect(r).rejects.toThrow("the chemistry worker stopped");
     expect(w.stopped()).toBe(true);
@@ -170,5 +183,12 @@ describe("the chemistry client", () => {
     w.say({ id: 1, ok: true, result: { text: "boomafter" } });
     await expect(r).resolves.toEqual({ text: "boomafter" });
     expect(parts).toEqual(["boom", "after"]);
+  });
+});
+
+describe("the roles' requests", () => {
+  it("ask nothing for a program outside Meno: Meno's backend listens itself, and the plugin brings a bridge (checked by the compiler)", () => {
+    expectTypeOf<Extract<ChemOp, "listen" | "tools" | "opened" | "answered" | "unlisten">>().toEqualTypeOf<never>();
+    expect(true).toBe(true);
   });
 });

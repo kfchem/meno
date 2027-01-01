@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Model } from "../store/types";
-import { inBox, inLasso, insidePolygon, middleOf, pathBetween, turned, turnedArrows, turnedOver, turnedOverArrows, turnSnapped, wordsIn } from "./selection";
+import { cyclesIn, inBox, inLasso, insidePolygon, middleOf, pathBetween, slidesIn, turned, turnedArrows, turnedOver, turnedOverArrows, turnSnapped, wordsIn } from "./selection";
 
 const atom = (id: number, x: number, y: number) => ({ id, x, y, r: 0.9, el: "C" });
 
@@ -54,6 +54,85 @@ describe("wordsIn", () => {
     expect(wordsIn(words, "box", [{ x: 0, y: 0 }, { x: 5, y: 5 }])).toEqual([1, 3]);
     expect(wordsIn(words, "lasso", [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }])).toEqual([1, 2, 3]);
     expect(wordsIn(words, "box", [{ x: 20, y: 20 }, { x: 30, y: 30 }])).toEqual([]);
+  });
+});
+
+describe("slidesIn", () => {
+  // (a print frame 20 by 30 about the origin, and a slide 16 by 9 fifty to its right)
+  const slides = [
+    { id: 1, x: 0, y: 0, w: 20, h: 30, paper: { size: "a4" } },
+    { id: 2, x: 50, y: 0, w: 16, h: 9 },
+  ];
+  const round = (x: number, w: number, h: number) => [{ x: x - w / 2, y: -h / 2 }, { x: x + w / 2, y: h / 2 }];
+  const ring = (w: number, h: number) => [{ x: -w / 2, y: -h / 2 }, { x: w / 2, y: -h / 2 }, { x: w / 2, y: h / 2 }, { x: -w / 2, y: h / 2 }];
+
+  it("takes a print frame that lies whole in a box or a lasso, and none round its middle, or short of one edge", () => {
+    expect(slidesIn(slides, "box", round(0, 22, 32))).toEqual([1]);
+    expect(slidesIn(slides, "box", round(0, 4, 4))).toEqual([]);
+    expect(slidesIn(slides, "box", round(0, 22, 28))).toEqual([]);
+    expect(slidesIn(slides, "box", round(0, 18, 32))).toEqual([]);
+    expect(slidesIn(slides, "lasso", ring(22, 32))).toEqual([1]);
+    expect(slidesIn(slides, "lasso", ring(4, 4))).toEqual([]);
+  });
+
+  it("takes a slide by its middle", () => {
+    expect(slidesIn(slides, "box", round(50, 2, 2))).toEqual([2]);
+    expect(slidesIn(slides, "box", [{ x: 51, y: -9 }, { x: 60, y: 9 }])).toEqual([]);
+  });
+});
+
+describe("cyclesIn", () => {
+  // (a cycle of radius 4 about the origin, and one of radius 2 twenty to its right)
+  const cycles = [
+    { id: 1, x: 0, y: 0, r: 4 },
+    { id: 2, x: 20, y: 0, r: 2 },
+  ];
+
+  it("takes a cycle whose whole circle a box holds, its edge touching the box's too - and none the box cuts, nor one round its middle alone", () => {
+    expect(cyclesIn(cycles, "box", [{ x: -4, y: -4 }, { x: 4, y: 4 }])).toEqual([1]);
+    // (drawn from either corner)
+    expect(cyclesIn(cycles, "box", [{ x: 4, y: 4 }, { x: -4, y: -4 }])).toEqual([1]);
+    expect(cyclesIn(cycles, "box", [{ x: -5, y: -5 }, { x: 25, y: 5 }])).toEqual([1, 2]);
+    // (a tenth of a unit short on the left: the circle stands out of it)
+    expect(cyclesIn(cycles, "box", [{ x: -3.9, y: -5 }, { x: 5, y: 5 }])).toEqual([]);
+    // (round its middle alone)
+    expect(cyclesIn(cycles, "box", [{ x: -1, y: -1 }, { x: 1, y: 1 }])).toEqual([]);
+    expect(cyclesIn(cycles, "box", [{ x: -5, y: -5 }])).toEqual([]);
+  });
+
+  it("takes a cycle whose whole circle a lasso holds, by how near its stretches come to the middle - not by four points of the circle", () => {
+    const square = [
+      { x: -5, y: -5 },
+      { x: 5, y: -5 },
+      { x: 5, y: 5 },
+      { x: -5, y: 5 },
+    ];
+    expect(cyclesIn(cycles, "lasso", square)).toEqual([1]);
+    // (a diamond |x| + |y| = 5 holds the circle's left, right, top and bottom - each at 4 - but its sides pass 5 / sqrt 2 = 3.54
+    //  from the middle: across the line)
+    const diamond = (h: number) => [
+      { x: h, y: 0 },
+      { x: 0, y: h },
+      { x: -h, y: 0 },
+      { x: 0, y: -h },
+    ];
+    expect(cyclesIn(cycles, "lasso", diamond(5))).toEqual([]);
+    // (one whose sides pass 4.002 from it: 5.66 / sqrt 2)
+    expect(cyclesIn(cycles, "lasso", diamond(5.66))).toEqual([1]);
+    // (round its middle alone; and a lasso about it that leaves its middle out - a C open to the right)
+    expect(cyclesIn(cycles, "lasso", diamond(1))).toEqual([]);
+    const c = [
+      { x: -6, y: -6 },
+      { x: 6, y: -6 },
+      { x: 6, y: -5 },
+      { x: -5, y: -5 },
+      { x: -5, y: 5 },
+      { x: 6, y: 5 },
+      { x: 6, y: 6 },
+      { x: -6, y: 6 },
+    ];
+    expect(cyclesIn(cycles, "lasso", c)).toEqual([]);
+    expect(cyclesIn(cycles, "lasso", square.slice(0, 2))).toEqual([]);
   });
 });
 

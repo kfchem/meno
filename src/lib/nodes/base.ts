@@ -32,26 +32,29 @@ export const entries = (n: number) => `${n} ${n === 1 ? "entry" : "entries"}`;
 /** "1 group", "3 groups". */
 export const groups = (n: number) => `${n} ${n === 1 ? "group" : "groups"}`;
 
+/** A property's name as a card and a reason say it: in words where its name is a key of the files. */
+export const propertyWords = (name: string): string => (name === "thermo.g-correction" ? "thermal correction to G" : name);
+
 /** A property of an entry as a number in `unit`, or why it cannot be read as one: it is not there, it was not worked out, it is no number - or none finite - or its unit is of another dimension. */
 export function numberIn(e: Entry, name: string, unit: Unit | "none"): { value: number } | { why: string } {
   const p = e.properties[name];
   const why = unreadable(p, name);
   if (why) return { why };
-  if (typeof p!.value !== "number") return { why: `its ${name} is not a number` };
+  if (typeof p!.value !== "number") return { why: `its ${propertyWords(name)} is not a number` };
   // (not a number to compare or add: NaN, or an infinity, as a plugin may write one)
-  if (!Number.isFinite(p!.value)) return { why: `its ${name} is not a finite number` };
+  if (!Number.isFinite(p!.value)) return { why: `its ${propertyWords(name)} is not a finite number` };
   if (p!.unit === "none" || unit === "none") {
-    if (p!.unit !== unit) return { why: `its ${name} is in ${unitLabel(p!.unit)}, not ${unitLabel(unit)}` };
+    if (p!.unit !== unit) return { why: unit === "none" ? `its ${propertyWords(name)} is in ${unitLabel(p!.unit)}, where a number without a unit is asked for` : `its ${propertyWords(name)} has no unit, where one in ${unitLabel(unit)} is asked for` };
     return { value: p!.value };
   }
-  if (!sameDimension(p!.unit, unit)) return { why: `its ${name} is in ${unitLabel(p!.unit)}, which does not convert to ${unitLabel(unit)}` };
+  if (!sameDimension(p!.unit, unit)) return { why: `its ${propertyWords(name)} is in ${unitLabel(p!.unit)}, which does not convert to ${unitLabel(unit)}` };
   return { value: convert(p!.value, p!.unit, unit) };
 }
 
 /** Why a property cannot be read at all - not there, or not worked out - else nothing. */
 export function unreadable(p: Property | undefined, name: string): string | null {
-  if (!p) return `it has no ${name}`;
-  if (p.status !== "computed") return "failed" in p.status ? `its ${name} failed: ${p.status.failed}` : `its ${name} does not apply: ${p.status.notApplicable}`;
+  if (!p) return `it has no ${propertyWords(name)}`;
+  if (p.status !== "computed") return "failed" in p.status ? `its ${propertyWords(name)} failed: ${p.status.failed}` : `its ${propertyWords(name)} does not apply: ${p.status.notApplicable}`;
   return null;
 }
 
@@ -96,6 +99,9 @@ export const isPositiveInteger = (n: number) => Number.isInteger(n) && n > 0;
  * - `thermo.free-energy`: the total free energy G, at the temperature (and,
  *   where the program states it, the pressure) the program used;
  * - `degeneracy`: how many forms of it a conformer search found alike;
+ * - `symmetry-number`: in how many ways its geometry lies on itself, turned
+ *   alone (its rotational symmetry number), as Meno found it - the one a
+ *   program worked a free energy out with is in that value's `by`;
  * - `group`: the group an entry is in, which the nodes that work in each
  *   group read;
  * - `population`: its share within its group.
@@ -104,11 +110,39 @@ export const PROPERTY = {
   energy: "energy",
   freeEnergy: "thermo.free-energy",
   degeneracy: "degeneracy",
+  symmetryNumber: "symmetry-number",
   /** How many imaginary frequencies its calculation judged it has: one that has any is no minimum. */
   imaginary: "imaginary",
   group: "group",
   population: "population",
 } as const;
+
+/** An entry's own rotational symmetry number, where Meno found one. */
+export const symmetryOf = (e: Entry): number | undefined => {
+  const p = e.properties[PROPERTY.symmetryNumber];
+  return p?.status === "computed" && typeof p.value === "number" && p.value >= 1 ? p.value : undefined;
+};
+
+/** Those of Meno's names whose value has no entropy of rotation in it, and so no symmetry number. */
+const NO_ROTATION: ReadonlySet<string> = new Set([PROPERTY.energy, "thermo.enthalpy", "thermo.zpve"]);
+
+/**
+ * The rotational symmetry number the energy `name` has in it (lib/boltzmann
+ * `Formed`): none, 1, of an electronic energy, an enthalpy, a zero-point
+ * energy; else the one its program said it used, or "its own", where none is
+ * said. A sum's is that of its part with an entropy of rotation - a number
+ * given to every entry alike, a standard state's, is no conformer's own. An
+ * ensemble's value, and a sum with one in it, has "its forms": its members
+ * have each been counted by theirs, and what stands for them counts once.
+ */
+export function symmetryHeld(name: string, p: Pick<Property, "by" | "parts" | "ensemble">): number | "its own" | "its forms" {
+  if (p.ensemble || p.parts?.some((q) => q.ensemble)) return "its forms";
+  if (NO_ROTATION.has(name)) return 1;
+  if (!p.parts?.length) return p.by?.symmetryNumber ?? "its own";
+  const turning = p.parts.filter((q) => q.at && !NO_ROTATION.has(q.property));
+  if (!turning.length) return 1;
+  return turning.find((q) => q.by?.symmetryNumber != null)?.by?.symmetryNumber ?? "its own";
+}
 
 /** The reason on an entry's status: why it was set aside or failed; nothing for one done. */
 export function reasonOf(e: Entry): string | null {
@@ -189,10 +223,4 @@ export function workedOutUnlike(es: readonly Entry[], name: string): string | nu
     if (d) return `differ in ${d[0]}: ${d[1]} (${having[0].id}) and ${d[2]} (${e.id})`;
   }
   return null;
-}
-
-/** A group's letter, by its place among a set's: a to z, then aa, ab... - as a compound's in a conformer set is written. */
-export function groupLetter(i: number): string {
-  const a = "abcdefghijklmnopqrstuvwxyz";
-  return i < 26 ? a[i] : groupLetter(Math.floor(i / 26) - 1) + a[i % 26];
 }

@@ -11,7 +11,7 @@ function Read-MenoWheelUp {
     #>
     param([Parameter(Mandatory)] [string] $Path)
     if (-not (Test-Path -LiteralPath $Path)) { return "in" }
-    try { $s = Get-Content -Raw -LiteralPath $Path | ConvertFrom-Json } catch { return "in" }
+    try { $s = [System.IO.File]::ReadAllText((Resolve-Path -LiteralPath $Path).ProviderPath) | ConvertFrom-Json } catch { return "in" }
     if ($s -and $s.PSObject.Properties["pointer"] -and $s.pointer -and $s.pointer.PSObject.Properties["wheelUp"] -and $s.pointer.wheelUp -eq "out") { return "out" }
     return "in"
 }

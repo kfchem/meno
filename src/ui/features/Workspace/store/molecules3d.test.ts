@@ -5,6 +5,7 @@ import { connectStoreToDocument, createEditorStore } from ".";
 import { addMolecule3d, createWorkspaceDocument, schemeOf } from "../document";
 import { molecules3dIn } from "../utils/selection";
 import { readRecord, recordText } from "../utils/copyPaste";
+import { menuWords } from "../../../../lib/doc/stepWords";
 import { linkOf, signatureOf } from "../utils/drawnLink";
 import type { CalcInfo } from "../../../../lib/calc/output";
 import type { Turn3D } from "./types";
@@ -155,6 +156,24 @@ describe("molecules in 3D, chosen and selected", () => {
     expect(state().chosen3d).toEqual({ id: 2, atoms: [0], bonds: [] });
   });
 
+  it("choose many at once, in the place of what was; an atom clicked then starts afresh, though it is one of them", () => {
+    const { state } = editor();
+    state().chooseAtom3d(2, 0);
+    // (each once, and none the molecule has not)
+    state().chooseAtoms3d(1, [4, 2, 2, 0, 1, 3, 99, -1]);
+    expect(state().chosen3d).toEqual({ id: 1, atoms: [4, 2, 0, 1, 3], bonds: [] });
+    state().chooseAtom3d(1, 2);
+    expect(state().chosen3d).toEqual({ id: 1, atoms: [2], bonds: [] });
+    // (none at all, or no molecule: the selection as it is)
+    state().chooseAtoms3d(1, [99]);
+    state().chooseAtoms3d(77, [0]);
+    expect(state().chosen3d).toEqual({ id: 1, atoms: [2], bonds: [] });
+    // (one selection: the molecules selected let go)
+    state().selectMolecules3d([2]);
+    state().chooseAtoms3d(1, [0, 1]);
+    expect(state().sel3d.size).toBe(0);
+  });
+
   it("choose bonds too, with atoms, and let them go likewise", () => {
     const { state } = editor();
     state().chooseBond3d(1, 0);
@@ -174,6 +193,32 @@ describe("molecules in 3D, chosen and selected", () => {
     expect(state().molecules3d[0].measures).toEqual([{ id: 1, atoms: [1, 0, 2] }]);
     expect(state().chosen3d).toBeNull();
     expect(doc.history().undoLabel).toBe("measure angle");
+  });
+
+  it("are moved, turned together and set to a value each in one step, however long the hand rests in the drag", () => {
+    const { doc, state } = editor();
+    state().chooseAtom3d(1, 1);
+    state().chooseAtom3d(1, 0);
+    state().chooseAtom3d(1, 2);
+    state().measureChosen3d();
+    const drags: Record<string, (k: number, gesture: string) => void> = {
+      move: (k, g) => state().moveMolecules3d([{ id: 1, at: { x: k, y: 0 } }], g),
+      turn: (k, g) => state().turnMolecules3d([{ id: 2, at: { x: 6, y: k, z: 0 }, turn: [0, 1, 0, 0] }], g),
+      value: (k, g) => void state().setMeasure3d(1, 1, 100 + 5 * k, g),
+    };
+    vi.useFakeTimers({ toFake: ["Date", "performance"] });
+    try {
+      for (const [name, drag] of Object.entries(drags)) {
+        const depth = doc.history().undoDepth;
+        for (const k of [1, 2, 3]) {
+          drag(k, name);
+          vi.advanceTimersByTime(60_000);
+        }
+        expect([name, doc.history().undoDepth - depth]).toEqual([name, 1]);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("measure a bond chosen as its length, and two bonds as the angle between them", () => {
@@ -280,7 +325,8 @@ describe("molecules in 3D and their drawings", () => {
       { m: { ...water, at: { x: 14, y: 0 } }, turn: [0, 1, 0, 0], from: { x: 1, y: 1 } },
     ]);
     expect(ids).toEqual([3, 4]);
-    expect(doc.history().undoLabel).toBe("make 3D structures");
+    expect(doc.history().undoLabel).toBe("make 2 3D structures");
+    expect(menuWords(doc.history().undoLabel)).toBe("2 structures in 3D");
     expect(state().turns3d[4]).toEqual([0, 1, 0, 0]);
     expect(state().rising3d[4].start).toBeGreaterThan(state().rising3d[3].start);
     state().risen3d(3);
@@ -325,6 +371,23 @@ describe("molecules in 3D and their drawings", () => {
     expect(state().molecules3d[0].drawnFrom).toBeUndefined();
   });
 
+  it("are left tied as they were by a formula none of whose atoms is known to be theirs, put down all the same", () => {
+    const { doc, state } = editor();
+    const formula = { atoms: [{ id: 7, x: -5, y: 0, r: 0.9, el: "O" }], bonds: [] };
+    state().drawFormula3d(1, formula, [null, null, null, null, null]);
+    expect(state().model.atoms.map((a) => a.el)).toEqual(["O"]);
+    expect(linkOf(state().molecules3d[0], state().model)).toBeNull();
+    // (and one tied to a drawing still stands to that one as it did)
+    state().drawFormula3d(1, formula, [7, null, null, null, null]);
+    const tied = state().molecules3d[0];
+    state().drawFormula3d(1, formula, [null, null, null, null, null]);
+    expect(state().model.atoms).toHaveLength(3);
+    expect(state().molecules3d[0].drawnFrom).toEqual(tied.drawnFrom);
+    expect(linkOf(state().molecules3d[0], state().model)).toBe("live");
+    doc.undo();
+    expect(state().model.atoms).toHaveLength(2);
+  });
+
   it("pasted with their drawing, are tied to the pasted drawing; pasted alone, to none", () => {
     const { state } = editor();
     const drawing = { atoms: [{ id: 50, x: 0, y: 0, r: 0.9, el: "O" }], bonds: [] };
@@ -355,6 +418,19 @@ describe("molecules in 3D and their drawings", () => {
     expect(state().overlay3d).toEqual({ 2: true });
     state().setOverlay3d(2, false);
     expect(state().overlay3d).toEqual({});
+  });
+
+  it("show those as pale as their shares, or as is usual, as the view has it: apart from their being shown", () => {
+    const { state } = editor();
+    state().setOverlayByShare3d(2, true);
+    expect(state().overlayByShare3d).toEqual({ 2: true });
+    expect(state().overlay3d).toEqual({});
+    // (shown and hidden again: still so)
+    state().setOverlay3d(2, true);
+    state().setOverlay3d(2, false);
+    expect(state().overlayByShare3d).toEqual({ 2: true });
+    state().setOverlayByShare3d(2, false);
+    expect(state().overlayByShare3d).toEqual({});
   });
 });
 
@@ -566,6 +642,21 @@ describe("a measurement on a molecule in 3D set to a value", () => {
     expect(state().molecules3d[0].atoms[2]).toEqual({ el: "C", x: 2, y: 1.4, z: 0 });
   });
 
+  it("takes a ring bound by its middle along with its metal, as the bond beside is turned", () => {
+    const ring = [0, 1, 2, 3, 4].map((k) => ({ el: "C", x: 1.2 * Math.cos((72 * k * Math.PI) / 180), y: 1.2 * Math.sin((72 * k * Math.PI) / 180), z: 1.7 }));
+    const atoms = [{ el: "Fe", x: 0, y: 0, z: 0 }, ...ring, { el: "Cl", x: 1.4, y: 0, z: -1.7 }, { el: "P", x: -1.4, y: 1, z: -1.3 }, { el: "C", x: -3.1, y: 0.6, z: -1.5 }];
+    const bonds = [...[1, 2, 3, 4, 5].map((k) => ({ a1: k, a2: (k % 5) + 1, order: 1 })), { a1: 0, a2: 6, order: 1 }, { a1: 0, a2: 7, order: 1 }, { a1: 7, a2: 8, order: 1 }];
+    const { state } = store({ ...propane(), atoms, bonds, centres: [{ metal: 0, atoms: [1, 2, 3, 4, 5] }], measures: [{ id: 1, atoms: [8, 7, 0, 6] }] });
+    state().setMeasure3d(1, 1, 90);
+    const now = state().molecules3d[0].atoms;
+    const far = (p: { x: number; y: number; z: number }, q: { x: number; y: number; z: number }) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+    expect(far(now[6], atoms[6])).toBeGreaterThan(0.5);
+    for (const k of [1, 2, 3, 4, 5]) {
+      expect(far(now[k], now[0])).toBeCloseTo(far(atoms[k], atoms[0]), 6);
+      expect(far(now[k], now[6])).toBeCloseTo(far(atoms[k], atoms[6]), 6);
+    }
+  });
+
   it("never edits a result: the edit is a copy beside it, saying what it was made from - one undo step with it", () => {
     const frames = [[0, 0, 0, 1.5, 0, 0, 2.1, 1.3, 0, 3.1, 1.4, 0.3]];
     const { doc, state } = store(propane({ conformerSet: true, frames, energies: [-1, -1.001], numbers: [4, 9] }));
@@ -645,7 +736,7 @@ describe("a measurement on a molecule in 3D set to a value", () => {
 });
 
 describe("a molecule in 3D shown overlaid, undone away", () => {
-  it("is not shown overlaid in the next molecule made with its id, and is again when redone", () => {
+  it("is not shown overlaid in the next molecule made with its id, nor as pale as its shares, and is again when redone", () => {
     const doc = createWorkspaceDocument();
     const store = createEditorStore(doc);
     connectStoreToDocument(store, doc);
@@ -654,16 +745,20 @@ describe("a molecule in 3D shown overlaid, undone away", () => {
     doc.edit("3D structure", (d) => addMolecule3d(d, { ...water, frames, at: { x: 0, y: 0 } }));
     const first = state().molecules3d[0].id;
     state().setOverlay3d(first, true);
+    state().setOverlayByShare3d(first, true);
     doc.undo();
     expect(state().overlay3d[first]).toBeUndefined();
+    expect(state().overlayByShare3d[first]).toBeUndefined();
     // redone: the same molecule, overlaid as it was
     doc.redo();
     expect(state().overlay3d[first]).toBe(true);
+    expect(state().overlayByShare3d[first]).toBe(true);
     // undone, and another made in its place, with its id: not overlaid
     doc.undo();
     doc.edit("3D structure", (d) => addMolecule3d(d, { ...water, frames, at: { x: 9, y: 0 } }));
     expect(state().molecules3d[0].id).toBe(first);
     expect(state().overlay3d[first]).toBeUndefined();
+    expect(state().overlayByShare3d[first]).toBeUndefined();
   });
 });
 
@@ -725,3 +820,49 @@ const WATER_TALK = {
     { a1: 0, a2: 2, order: 1 },
   ],
 };
+
+describe("what is seen of a PDB entry's chains, chosen", () => {
+  const chain = {
+    atoms: [0, 1, 2].map((k) => ({ el: "C", x: 3.8 * k, y: 0, z: 0 })),
+    bonds: [],
+    biopolymer: { names: ["CA", "CA", "CA"], residueOf: [0, 1, 2], residues: [1, 2, 3].map((seq) => ({ name: "ALA", chain: "A", seq, iCode: "", standard: true })), structure: [null, null, null] },
+  };
+
+  it("is one step for all of them, undone and done again, and named by what it does", () => {
+    const doc = createWorkspaceDocument();
+    doc.edit("add", (d) => addMolecule3d(addMolecule3d(d, { ...chain, at: { x: 0, y: 0 } }), { ...chain, at: { x: 0, y: 9 } }));
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const st = () => store.getState();
+    const now = () => st().molecules3d.map((m) => m.chainsDrawn);
+    const label = () => doc.history().undoLabel;
+    st().setChainsDrawn([1, 2], { atoms: "shown" });
+    expect(now()).toEqual([{ primary: { atoms: "shown" } }, { primary: { atoms: "shown" } }]);
+    expect(label()).toBe("show atoms");
+    st().setChainsDrawn([1], { ribbon: false });
+    expect(label()).toBe("hide ribbon");
+    doc.undo();
+    doc.undo();
+    expect(now()).toEqual([undefined, undefined]);
+    doc.redo();
+    expect(now()).toEqual([{ primary: { atoms: "shown" } }, { primary: { atoms: "shown" } }]);
+    st().setChainsDrawn([1], { atoms: "hidden" });
+    expect(label()).toBe("hide atoms");
+    // (as it is already: no step)
+    const depth = doc.history().undoDepth;
+    st().setChainsDrawn([1], { atoms: "hidden" });
+    expect(doc.history().undoDepth).toBe(depth);
+    // a ribbon's colour: each swatch a step, a run of colours in the system's chooser one
+    st().setChainsDrawn([2], { chains: ["A"], colour: "#d55e00" });
+    expect(label()).toBe("colour ribbon");
+    st().setChainsDrawn([2], { chains: ["A"], colour: "#0072b2" });
+    for (const colour of ["#111111", "#222222", "#333333"]) st().setChainsDrawn([2], { chains: ["A"], colour }, "chooser");
+    expect(doc.history().undoDepth).toBe(depth + 3);
+    expect(now()[1]).toEqual({ primary: { atoms: "shown", chains: [{ chain: "A", colour: "#333333" }] } });
+    doc.undo();
+    doc.undo();
+    expect(now()[1]).toEqual({ primary: { atoms: "shown", chains: [{ chain: "A", colour: "#d55e00" }] } });
+    doc.undo();
+    expect(now()[1]).toEqual({ primary: { atoms: "shown" } });
+  });
+});

@@ -13,8 +13,9 @@
 import type { Conformers } from "../../../../lib/roles/client";
 import type { Configuration } from "../../../../lib/chem/stereoOpen";
 import type { Model } from "../store/types";
-import { fragmentsHolding, partOf } from "./cleanUp";
-import { blockOf, standsForMolecule, type Block } from "./make3d";
+import { fragmentsHolding } from "./pieces";
+import { partOf } from "./structuresIn";
+import { blockOf, standsForMolecule, type Block } from "./blocks3d";
 import { identityInputOf, labelsDrawnOut } from "./identityOf";
 
 /** A part of a structure, as the plugin is asked about it alone: its block, and where its atoms and bonds stand in the whole's. */
@@ -55,7 +56,8 @@ const tableOf = (molblock: string) => molblock.replace(/-?\d+\.\d+/g, "#").split
  * one is searched whole, as before).
  */
 export function partsAlone(model: Model, block: Block): PartAlone[] | null {
-  if (block.centres?.length) return null;
+  // (its repeat units written out: more of each part than the drawing holds, so searched whole)
+  if (block.centres?.length || block.copies) return null;
   // (largest first - a salt's ion of one atom after the rest - parts of one size as the drawing has them)
   const pieces = fragmentsHolding(model, block.atoms, false).sort((p, q) => q.size - p.size);
   if (pieces.length < 2) return null;

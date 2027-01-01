@@ -1,6 +1,8 @@
 import type { EditorStore } from "../store";
 import { DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
+import { putIcon } from "../utils/quickAddPut";
 import { drawnArrowPoint } from "../../../../lib/chem/reactionScheme";
+import { hostOf } from "../../../../lib/page/host";
 
 type Pt = { x: number; y: number };
 
@@ -20,6 +22,7 @@ export function arrowFrom(
   /** Where a point in the window is on the page; null off the canvas. */
   toPage: (clientX: number, clientY: number) => Pt | null,
 ): void {
+  const host = hostOf(store);
   const sx = press.clientX;
   const sy = press.clientY;
   let started = false;
@@ -42,7 +45,7 @@ export function arrowFrom(
     if (pause != null) window.clearTimeout(pause);
     window.removeEventListener("pointermove", onMove, true);
     window.removeEventListener("pointerup", onUp, true);
-    window.removeEventListener("keydown", onKey, true);
+    host.removeEventListener("keydown", onKey, true);
     };
   const onMove = (ev: PointerEvent) => {
     last = { x: ev.clientX, y: ev.clientY };
@@ -65,8 +68,8 @@ export function arrowFrom(
     st.setArrowDraft(null);
     st.suppressDoubleClick(DOUBLE_CLICK_MS);
     if (!started) {
-      // (a click: one as an arrow is made, where Quick Add was)
-      st.addArrow(start.x, start.y);
+      // (a click: one as an arrow is made, where Quick Add was - put as each of its icons is: utils/quickAddPut)
+      putIcon(store, "arrow", start);
       return;
     }
     last = { x: ev.clientX, y: ev.clientY };
@@ -87,5 +90,5 @@ export function arrowFrom(
   };
   window.addEventListener("pointermove", onMove, true);
   window.addEventListener("pointerup", onUp, true);
-  window.addEventListener("keydown", onKey, true);
+  host.addEventListener("keydown", onKey, true);
 }

@@ -13,7 +13,7 @@ import type { FigureDrawn, FigurePath, PathStep } from "../../../../lib/figure/d
 import { readFigure, type FigureRead } from "../../../../lib/figure/read";
 import { readDrawnLabel } from "../../../../lib/figure/structure";
 import { APART_SAID, openIonSaid, readTracedPicture } from "../../../../lib/figure/tracedRead";
-import { partFormula } from "../chem/cleanUp";
+import { partFormula } from "../chem/formulasWritten";
 import { identityOfDrawn } from "../chem/identityOf";
 import { figureLabels, pictureResult } from "./figures";
 import { drawnFromSmiles } from "./smilesDrawn";

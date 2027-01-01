@@ -3,22 +3,35 @@
  * (docs/WORKSPACE.md, *Drawing style*): the new style at once, but its bond
  * printing from the old length to the new over `DURATION.move`, the page
  * converted at each frame from the page as it was (never frame upon frame)
- * and the frames one undo step. The view follows the bond (FollowStyle), so
- * the page holds still while the structures grow or shrink.
+ * and the frames one undo step. The labels' size goes over with the bond,
+ * as the words' does, so that all of it is one movement. The view follows
+ * the bond (FollowStyle), so that the scheme grows or shrinks about the
+ * middle of the view.
  */
 import type { DocumentStore } from "../../../lib/doc";
 import type { StyleChoice } from "../../../lib/chem/style";
 import { DURATION } from "../../theme/motion";
 import type { WorkspaceDocument } from "./document";
 import { easeInOut } from "./presenting/zoomPath";
-import { bondPtOf, restyledDocument } from "./restyle";
+import { bondPtOf, labelPtOf, restyledDocument } from "./restyle";
 import { gestureStep, type EditMeta } from "../../../lib/doc/document";
 
 /** The ease under way in each document, so that one begun takes over from it. */
 const going = new WeakMap<object, { stop: () => void }>();
 
-/** `to` with its bond printing `pt` long. */
-const withBond = (to: StyleChoice, pt: number): StyleChoice => ({ ...to, changes: { ...to.changes, bondLengthPt: pt } });
+/** The style each one on its way (`between`) is on its way to. */
+const chosen = new WeakMap<StyleChoice, StyleChoice>();
+
+/** The style chosen, where `style` is one on its way to it; else `style` itself. */
+export const styleChosen = (style: StyleChoice): StyleChoice => chosen.get(style) ?? style;
+
+/** `to` on its way from `from`, `t` of it gone: its bond's length and its labels' size between the two. */
+function between(from: StyleChoice, to: StyleChoice, t: number): StyleChoice {
+  const at = (of: (s: StyleChoice) => number) => of(from) + (of(to) - of(from)) * t;
+  const style: StyleChoice = { ...to, changes: { ...to.changes, bondLengthPt: at(bondPtOf), fontSize: { value: at(labelPtOf), unit: "pt" } } };
+  chosen.set(style, to);
+  return style;
+}
 
 /**
  * `to` taken by `doc`, its bond eased in from the old one's length; `frame`
@@ -52,7 +65,7 @@ export function easeStyle(doc: DocumentStore<WorkspaceDocument>, to: StyleChoice
     }
     const t = Math.min(1, (performance.now() - t0) / (DURATION.move * 1000));
     // (from the page as it was each time: the last frame is the change made at once)
-    doc.edit("change drawing style", () => restyledDocument(start, t < 1 ? withBond(to, from + (pt - from) * easeInOut(t)) : to), frames);
+    doc.edit("change drawing style", () => restyledDocument(start, t < 1 ? between(start.style, to, easeInOut(t)) : to), frames);
     last = doc.getState();
     if (t < 1) frame(tick);
     else going.delete(doc);

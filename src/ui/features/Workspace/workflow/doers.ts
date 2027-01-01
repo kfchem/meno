@@ -9,16 +9,19 @@
 import { looksOffered, renderOptions } from "../render/renderOptions";
 import { chosenFrom, presetOffer } from "../render/presets";
 import { absentName, anyPluginById, pluginById, PLUGINS, PLUGINS_ADDED_WHERE, presetsFor, UNNAMED_PLUGIN } from "../../../../lib/calc/catalog";
-import { addedNow, useReaders } from "../../../../lib/calc/workers";
-import { defaultsFrom, valuesOf, type Option, type OptionValues } from "../../../../lib/options";
-import { RING_CONFORMERS, roundsAsked, roundsChosen, soughtOptions } from "../../../../lib/chem/conformersSought";
+import { addedNow, useReaders } from "../../../../lib/plugins/added";
+import { defaultsFrom, rememberable, valuesOf, type Option, type OptionValues } from "../../../../lib/options";
+import { RING_CONFORMERS, roundsChosen, soughtOptions, WITHIN_3D } from "../../../../lib/chem/conformersSought";
 import { isRole, roleOptionsRole } from "../../../../lib/plugins/roles";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
+import { platform } from "../../../../lib/platform";
 import type { InstalledDecl } from "../../../../lib/plugins/manifest";
-import { tooOld, whereIs } from "../../../../lib/plugins/installed";
+import { tooOld, whereIs } from "../../../../lib/plugins/whereInstalled";
 import { systemHere } from "../../../../lib/plugins/here";
+import { offersOf } from "../../../../lib/plugins/offers";
+import { useOnline } from "../../../../lib/plugins/listed";
 import type { WorkflowSet, WorkflowStep } from "../store/types";
-import { exitOf, exitsOf, inputsOf, KINDS, kindInfo, madeName, MENO_DOES, needsOf, optionsOf, takenBy, takes, type StepKind, type StepPort, type ValueKind } from "./kinds";
+import { exitOf, exitsOf, inputsOf, KINDS, kindInfo, madeName, MENO_DOES, optionsOf, takenBy, takes, type StepKind, type StepPort, type ValueKind } from "./kinds";
 
 export type Doer = { id: string; name: string };
 
@@ -105,10 +108,21 @@ export function doerOf(step: Pick<WorkflowStep, "kind" | "by">): Doer | undefine
 
 export { absentName };
 
-/** What a step says where the plugin `by` that does it is not here to: the plugin by its name as Settings, Plugins shows it (`absentName`), and what to do - or, where Meno knows no name of it, so, and where plugins are added. */
-export function absentSaid(by: string): string {
-  const name = absentName(by);
+/** What a step says where the plugin `by` that does it is not here to: the plugin by its name as Settings, Plugins shows it (`absentName`), and what to do - or, where Meno knows no name of it, so, and where plugins are added. `name`: what the runs kept call it (doerKept `nameKept`). */
+export function absentSaid(by: string, name = absentName(by)): string {
   return name !== UNNAMED_PLUGIN ? `${name} is not added: add it in Settings, Plugins` : `The plugin that does this step is not added, and Meno does not know its name: ${PLUGINS_ADDED_WHERE}`;
+}
+
+/**
+ * What a step says where the plugin that does it answered as one that does not know what was asked: made before steps gave that, most
+ * likely, so that it is to be updated - to the version on offer, where the plugins online are listed. Null where the list has none newer
+ * for this computer and this Meno: its age is not why.
+ */
+export function olderSaid(plugin: { id: string; name: string; version: string }): string | null {
+  const { catalogue } = useOnline.getState();
+  const newer = catalogue && offersOf(catalogue, new Map([[plugin.id, plugin.version]]), systemHere()).find((o) => o.entry.id === plugin.id && o.offer === "update");
+  if (catalogue && !newer) return null;
+  return `${plugin.name} ${plugin.version} does not give what this step asks for: ${newer ? `update it to ${newer.entry.version}` : "look for a newer version"} in Settings, Plugins`;
 }
 
 /**
@@ -181,17 +195,58 @@ export const stepRole = (kind: StepKind, by: string) => `step:${by}:${kind}`;
  */
 export const stepOptions = (step: Pick<WorkflowStep, "kind" | "by">, by = byOf(step)) => defaultsFrom(optionsFor(step.kind, by), useAppSettings.getState().options[stepRole(step.kind, by)]);
 
+/** Whether Settings gives a *Conformers* step done by `by` its window for new conformers: the page's (Chemistry), or its kind's own (Calculations). */
+function windowSettled(by: string): boolean {
+  const { chemistry, options } = useAppSettings.getState();
+  const own = options[stepRole("conformers", by)]?.within;
+  return chemistry.within3d != null || (typeof own === "number" && own >= 0);
+}
+
+/**
+ * Whether the window for new conformers among a *Conformers* step's
+ * `values` is only the one Meno starts from (lib/chem/conformersSought
+ * `WITHIN_3D`), which neither the step nor Settings gives: its key (flow
+ * `inputKey`) then says none, as it did when Meno had none to start from.
+ * A run of then - of a number of the chemist's own, or of molecules in 3D,
+ * each asked once: the window plays no part in either - is so still one of
+ * the same, and a saved step that is done stays done. What it costs: should
+ * Meno's number ever be another, a step that holds none of its own and ran
+ * in rounds with the one before does not say that it has changed.
+ */
+export const windowMenos = (step: Pick<WorkflowStep, "kind" | "options">, by: string, values: OptionValues): boolean =>
+  // (Meno's own options of rounds, never a plugin's that goes by the same name: with their first round)
+  step.kind === "conformers" && "first" in values && values.within === WITHIN_3D && step.options?.within == null && !windowSettled(by);
+
+/**
+ * What Settings, Calculations, keeps of `values`, the defaults of `kind` as
+ * the chemist set them, `was` those it kept: all but what is never
+ * remembered (options `rememberable`), and Meno's window for new conformers
+ * where a step starts from it anyway, which is none of the chemist's own -
+ * so that another default set beside it changes no step that ran with none
+ * (`windowMenos`).
+ */
+export function defaultsKept(kind: StepKind, options: readonly Option[], values: OptionValues, was: Readonly<Record<string, unknown>> | undefined): OptionValues {
+  const { within, ...rest } = rememberable(options, values);
+  const menos = kind === "conformers" && "first" in rest && within === WITHIN_3D && options.find((o) => o.id === "within")?.default === within;
+  return within === undefined || (menos && was?.within !== within) ? rest : { ...rest, within };
+}
+
+/** Whether step `s` is done by a plugin that cannot be had here: one Meno knows nothing of, in a shell that has no plugins (a page in a browser). */
+export const beyondReach = (by: string): boolean => !!by && by !== MENO.id && platform().plugins === null && !pluginById(by);
+
 /** A step's option values: its own, else Settings' for its kind (`stepOptions`), else each option's default. */
 export const stepValues = (step: Pick<WorkflowStep, "kind" | "by" | "options">, by = byOf(step)) => optionsOf(stepOptions(step, by), step.options);
 
 /**
  * A set's name, as its frame says it: a step's first exit's, as the kind
- * names what it makes, as it was set; another exit's, by its own name; a
- * chemist's, theirs, or "Input".
+ * names what it makes, as it was set; another exit's, by its own name - a
+ * program's *Failed* by what stands there: *Set aside*, where the chemist's
+ * answers put all of it there -; a chemist's, theirs, or "Input".
  */
 export function setName(set: Pick<WorkflowSet, "made" | "name">, steps: readonly WorkflowStep[]): string {
   const made = set.made ? steps.find((s) => s.id === set.made!.step) : undefined;
   const exit = made && set.made ? exitOf(made.kind, set.made.exit) : undefined;
+  if (made?.ran?.aside && exit?.of === "failed") return made.ran.aside === "all" ? "Set aside" : `${exit.name} and set aside`;
   // (any exit but the first by its own name: an Atom map's Bond changes, as much as what a step set aside)
   return made && exit ? (exit.id !== exitsOf(made.kind)[0].id ? exit.name : madeName(made.kind, stepOptions(made), made.options)) : (set.name ?? "Input");
 }
@@ -212,37 +267,4 @@ export function missingFor(step: Pick<WorkflowStep, "kind" | "by">): string | un
   const by = byOf(step);
   const d = installedFor(step.kind, by).find((d) => whereIs(by, d.name) === null);
   return d && `${d.label} ${tooOld(by, d.name) ? "too old" : "not found"}`;
-}
-
-/** What step `s`'s card says where it would say *Ready*, where it cannot run: a program it runs found nowhere or too old (`missingFor`), else what it still needs of its options (`optionsNeed`). */
-export function notReadyFor(s: Pick<WorkflowStep, "kind" | "by" | "options" | "bound">): string | undefined {
-  return missingFor(s) ?? optionsNeed(s);
-}
-
-/** What step `s` still needs of its options before it can run, in its card's words: a value the chemist gives (kinds `needsOf`) - an Energy window's window, a Conformers step's window for new conformers (`roundsNeed`). */
-export function optionsNeed(s: Pick<WorkflowStep, "kind" | "by" | "options" | "bound">): string | undefined {
-  const by = byOf(s);
-  // (its values: its own, else Settings' for its kind, else each option's default - `stepValues`; one taken from a property is
-  // given entry by entry, so needs no value of the step's own: a stand-in that reads, the option's least or one)
-  const values = { ...stepValues(s) };
-  for (const o of stepOptions(s, by)) {
-    const name = s.bound?.[o.id];
-    if (name == null) continue;
-    // (taken from a property not yet named: said, as a value not given is)
-    if (!name.trim()) return `Name the property its ${(o.label.split(",")[0] ?? o.label).toLowerCase()} is taken from`;
-    if (o.type === "number" && !Number.isFinite(Number(values[o.id]))) values[o.id] = o.min ?? 1;
-  }
-  return needsOf({ ...s, options: values }) ?? roundsNeed(s.kind, !!pluginById(by)?.roleDraws.includes("conformers"), values);
-}
-
-/**
- * What a *Conformers* step asked for as many as the molecule needs still
- * needs, where its plugin's search takes draws and so is asked in rounds
- * (lib/chem/conformersSought `roundsAsked`): its window for new conformers,
- * the chemist's own - its own, else Settings' - none until given.
- */
-export function roundsNeed(kind: StepKind, draws: boolean, values: OptionValues): string | undefined {
-  if (kind !== "conformers" || !draws) return undefined;
-  const asked = roundsAsked(values, () => 1);
-  return asked && "needs" in asked ? asked.needs : undefined;
 }

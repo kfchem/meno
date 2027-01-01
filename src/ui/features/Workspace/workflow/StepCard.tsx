@@ -1,20 +1,23 @@
 import clsx from "clsx";
 import { ArrowPathIcon, CheckCircleIcon, ClockIcon, ExclamationCircleIcon, StopCircleIcon } from "@heroicons/react/24/outline";
 import type { ComponentProps, CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { DURATION, EASE, LEAVE } from "../../../theme/motion";
+import PageOver from "../../../controls/PageOver";
 import OptionsForm from "../../../options/OptionsForm";
+import { RowEasing } from "../MenuChoice";
 import type { Option, OptionValues } from "../../../../lib/options";
 import type { JobSeen, WorkflowStep } from "../store/types";
 import { finished } from "../../../../lib/jobs";
 import type { StepState } from "./flow";
 import { StepGlyph } from "./icons";
-import { cardHighOf, type KindInfo, type StepKind } from "./kinds";
-import { CARD_W, PORT_STEP, portDown, portSize, PX } from "./look";
-import { cardState } from "./cardState";
-import { renderWords } from "../render/renders";
+import { cardHighOf, inputPlace, type KindInfo, type StepKind } from "./kinds";
+import { EXIT_NAME_RISE } from "./exitNames";
+import { CARD_W, countRoom, INPUT_NAME_OUT, PORT_STEP, portDown, PX, COUNT_PX } from "./look";
+import { portSize } from "./wireLanes";
+import { cardState, runningFor, type CardState, type PassUnderWay } from "./cardState";
+import { useSeconds } from "../../../controls/seconds";
+import { renderWords } from "../render/renderer";
 import { COPYABLE } from "../hooks/useKeepUnselected";
-import { settingLines, WORDS_COL } from "../pageGl/cardFace";
+import { settingLines, settingWhole, WORDS_COL } from "../pageGl/cardFace";
 
 /**
  * A port's look (docs/WORKFLOWS.md, *How it looks*): as it is; or, while a
@@ -105,7 +108,7 @@ export function Port({
  * their place among those waiting; where they run, since when, how many of
  * how many have ended, and what the log says last.
  */
-export type RunView = { place?: number; since?: number; ended: number; total: number; line?: string; share?: number; /** How many minutes the quietest of its running jobs has written nothing, where past what Settings says (lib/jobs `quietFor`). */ quiet?: number };
+export type RunView = { /** Saved while it ran, and not to be looked at here: that it was running is all there is to say (runViews). */ left?: true; place?: number; since?: number; ended: number; total: number; /** How many of its jobs wait their turn still. */ waiting?: number; /** Of a Repeat, the pass it is in. */ pass?: PassUnderWay; line?: string; share?: number; /** How many minutes the quietest of its running jobs has written nothing, where past what Settings says (lib/jobs `quietFor`). */ quiet?: number };
 
 /**
  * How far a run's jobs are, as a share - where a running one says how far
@@ -132,9 +135,8 @@ export function lineOf(kind: string, seen: readonly (Pick<JobSeen, "state" | "pr
   return renderWords(false, undefined, share != null ? { done: share, total: 1 } : null);
 }
 
-/** A run as its step lists it: when, what it said, how it was set, whether it is the one shown. */
-/** A run as its card lists it: when, named apart from the step's other runs (workflow/earlierRuns `namesOf`); what it said; how it was set; whether it is shown, and kept. */
-export type RunRow = { at: number; name: string; said: string; how: string; shown: boolean; keep: boolean };
+/** A run as its card lists it: when, named apart from the step's other runs (workflow/earlierRuns `namesOf`); what it said; what of how it was set differs from the others (`apart`), and the rest of it; its place among the earlier runs, or -1 where it is the one shown; and whether it is kept. */
+export type RunRow = { at: number; name: string; said: string; apart?: string; how: string; index: number; keep: boolean };
 
 /** Each of a card's state icons by name (cardState), as Heroicons' outline set draws them. */
 const STATE_ICONS = { waiting: ClockIcon, running: ArrowPathIcon, stopped: StopCircleIcon, done: CheckCircleIcon, failed: ExclamationCircleIcon } as const;
@@ -142,12 +144,22 @@ const STATE_ICONS = { waiting: ClockIcon, running: ArrowPathIcon, stopped: StopC
 const TONE_CLASS = { quiet: "text-gh-gray", base: "text-accel-base", attention: "text-accel-accent" } as const;
 
 /** What a state says, with its icon and its words' colour (cardState). */
-export function stateLine(...args: Parameters<typeof cardState>): { Icon?: typeof CheckCircleIcon; text: string; tone: string; turning?: true } {
+export function stateLine(...args: Parameters<typeof cardState>): { Icon?: typeof CheckCircleIcon; text: string; tone: string; turning?: true; why?: string; clock?: CardState["clock"] } {
   const c = cardState(...args);
-  return { ...(c.icon ? { Icon: STATE_ICONS[c.icon] } : {}), text: c.text, tone: TONE_CLASS[c.tone], ...(c.turning ? { turning: true as const } : {}) };
+  return { ...(c.icon ? { Icon: STATE_ICONS[c.icon] } : {}), text: c.text, tone: TONE_CLASS[c.tone], ...(c.turning ? { turning: true as const } : {}), ...(c.why ? { why: c.why } : {}), ...(c.clock ? { clock: c.clock } : {}) };
+}
+
+/** How long a step has run, going on by the second as its face's does (pageGl/RunningClocks). */
+function RunFor({ since }: { since: number }) {
+  const [s] = useSeconds([since]);
+  return <>{runningFor(s)}</>;
 }
 
 export type StepCardProps = {
+  /** On a page given to be looked at: its options and runs are read, and nothing that would change them can be pressed. */
+  looked?: boolean;
+  /** Whether nothing can run where it is shown: what running again would drop is not said. */
+  runsNothing?: boolean;
   step: WorkflowStep;
   info: KindInfo;
   /** Who does it - a plugin, or Meno - by name: its title. */
@@ -158,19 +170,25 @@ export type StepCardProps = {
   /** Selected, with the rest: its border in the accent, as a set's chosen. */
   selected?: boolean;
   open: boolean;
+  /** Its card came only now, to open: its options ease open - open as the page is first shown, they are simply there. */
+  comes?: boolean;
   /** Its options shut: by its Close, or Escape - as by a double-click on it; never by themselves, while the page is worked on. */
   onClose: () => void;
-  /** Its inputs, in the kind's order: named beside their ports down its left side, where there is more than one (the ports themselves are on the workflow's ports layer, Workflow2D). What it gives is its exits' sets, beside it, each from a port of its own down its right side, its set's (on the same layer). */
-  inputs: readonly { id: string; name: string; look: PortLook }[];
+  /** Its inputs, in the kind's order: named beside their ports down its left side, where there is more than one (the ports themselves are on the workflow's ports layer, Workflow2D), with how many wires come into it, where several do. What it gives is its exits' sets, beside it, each from a port of its own down its right side, its set's (on the same layer). */
+  inputs: readonly { id: string; name: string; look: PortLook; wires?: number }[];
   /** How its jobs are getting on, where it runs any. */
   run?: RunView;
-  /** Why it cannot run as it is, said where *Ready* would be (doers `notReadyFor`): a program installed separately it runs, found nowhere or too old ("ORCA not found") - its *Run* opens Settings, Plugins, to locate it - or what it still needs of its options ("Give a charge, a multiplicity, or both"). */
+  /** Why it cannot run as it is, said where *Ready* would be (stepNeeds `notReadyFor`): a program installed separately it runs, found nowhere or too old ("ORCA not found") - its *Run* opens Settings, Plugins, to locate it - or what it still needs of its options ("Give a charge, a multiplicity, or both"). */
   missing?: string;
+  /** Whose results stand under it, where its last run brought nothing in (workflow/earlierRuns `resultsFrom`): said after *Stopped*, or *Failed*. */
+  from?: string;
   /** A wire just let go on it that it does not take: why, in plain words (flow `wireRefusal`), said where its state is. */
   refused?: string;
   /** The options it takes, as who does it declares them; and their values. */
   optionList: readonly Option[];
   options: OptionValues;
+  /** None to show, who declares them not being here, though how it was set is known and said in its line (workflow/doerKept): not said to have none. */
+  setAs?: boolean;
   /** The kinds of step who does it fills: another of them can be chosen in it. */
   kinds: readonly { kind: StepKind; name: string }[];
   /** Its runs, newest first - the one shown first: when, what it said, how it was set, whether it is kept; an earlier one can be shown again. */
@@ -183,33 +201,49 @@ export type StepCardProps = {
   /** Its atoms option being chosen on the drawing, by id; and choosing begun or ended (OptionsForm `onChoose`). */
   choosing?: string | null;
   onChoose?: (id: string | null) => void;
-  /** It still needs a value of its options (doers `optionsNeed`): opened, its first number that holds none is focused, to be given at once. */
+  /** It still needs a value of its options (stepNeeds `optionsNeed`): opened, its first number that holds none is focused, to be given at once. */
   asks?: boolean;
   onKind: (kind: StepKind) => void;
   onShowRun: (index: number) => void;
   /** A run kept, or no longer: the one shown at -1, an earlier one by its place among them. */
   onKeepRun: (index: number, keep: boolean) => void;
   onCardDown: (e: ReactPointerEvent) => void;
+  /** Whether a press on its head now leaves the keys in the field that has them (cardOpen `opensStill`). */
+  keepsKeys?: () => boolean;
   onContextMenu: (e: ReactMouseEvent) => void;
   onHover: (on: boolean) => void;
 };
+
+/** Where the name of an input stands beside its port, or its count, `out` px from the card: as its shut card has it (workflow/inputNames `inputNameAt`). */
+function besidePort(kind: StepKind, port: string, out: number): CSSProperties {
+  const { k, right } = inputPlace(kind, port);
+  const top = right ? portDown(k) / PX - EXIT_NAME_RISE : (portDown(k) - PORT_STEP / 2) / PX;
+  return { [right ? "left" : "right"]: `calc(100% + ${out}px)`, top, transform: "translateY(-50%)" };
+}
 
 /**
  * A step's card (docs/WORKFLOWS.md, *What is on the page*), drawn as
  * Meno's cards are: who does it - a plugin, or Meno - with the icon of
  * what it does; what it does and how; and what state it is in, in words
  * and an icon - running several jobs, a thin bar saying how many have
- * ended. It takes on its left edge and gives on its right.
+ * ended. It takes on its left edge and gives on its right - a Repeat takes
+ * what its own steps give under what it gives (kinds `StepPort.right`).
  * Clicked, it opens in place to what it does - another of the kinds who
  * does it fills - and its options.
  */
 export default function StepCard(p: StepCardProps) {
-  const line = p.refused ? { Icon: ExclamationCircleIcon, text: p.refused, tone: TONE_CLASS.attention } : stateLine(p.state, p.step.ran?.said, p.run, Date.now(), p.missing);
-  // (what it does and how, under its name - its kind alone where its state line says the same: what it still needs, said once)
-  const summary = [p.info.name, p.how && p.how !== line.text ? p.how : ""].filter(Boolean).join(" \u00b7 ");
+  const line: ReturnType<typeof stateLine> = p.refused ? { Icon: ExclamationCircleIcon, text: p.refused, tone: TONE_CLASS.attention } : stateLine(p.state, p.step.ran?.said, p.run, Date.now(), p.missing, p.from, p.step.ran?.anew);
+  // (what it does and how, under its name - its kind alone where its state line, or the mark beside the card, says the same: what it
+  //  still needs, said once - Workflow2D draws that mark, why it cannot run or failed, its words in its tip)
+  const summary = [p.info.name, p.how && p.how !== line.text && p.how !== line.why ? p.how : ""].filter(Boolean).join(" \u00b7 ");
   const said = p.state === "running" && p.run?.line ? p.run.line : undefined;
   // (how far a run is, as a share: of several jobs, how many have ended - and how far each running one says it is)
   const progress = p.state === "running" && p.run && (p.run.share != null || p.run.total > 1) ? (p.run.share ?? p.run.ended / p.run.total) : undefined;
+  // (shut, four lines at most; opened, the lines past them eased in under them, the last of the four then said whole)
+  const shutLines = settingLines(summary, WORDS_COL);
+  const wholeLines = settingWhole(summary, WORDS_COL);
+  const lines = p.open ? wholeLines.slice(0, shutLines.length) : shutLines;
+  const more = wholeLines.slice(shutLines.length);
   const w = CARD_W / PX;
   // (at least as tall as its kind's ports make it: one port's step taller for each past three - look `cardHigh`)
   const high = cardHighOf(p.step.kind) / PX;
@@ -225,10 +259,10 @@ export default function StepCard(p: StepCardProps) {
         role="group"
         aria-label={`Step: ${p.who}, ${p.info.name}`}
         onPointerDown={p.onCardDown}
-        className={clsx("rounded-xl bg-white shadow-sm", HAIR_LINE)}
+        className={clsx("rounded-xl bg-white shadow-sm transition-shadow duration-150 ease-meno", HAIR_LINE)}
         style={{ padding: HAIR, cursor: "default", ["--tw-inset-ring-color" as string]: hairInk(p.selected ? "var(--color-accel-base)" : "var(--color-gh-line)") }}
       >
-        <div className="grid">
+        <div className="grid" onMouseDown={(e) => p.keepsKeys?.() && e.preventDefault()}>
           {/* (two columns: the icons - what it does, and its state - and the words beside them; its first line level with its ports) */}
           <div className="grid items-start gap-x-2 px-3 pt-2 pb-2.5" style={{ gridArea: "1 / 1", gridTemplateColumns: "16px minmax(0, 1fr)", minHeight: high }}>
             <span className="flex h-5 items-center text-gh-gray">
@@ -236,58 +270,61 @@ export default function StepCard(p: StepCardProps) {
             </span>
             <span className="h-5 truncate text-[13px] font-medium leading-5 text-gh-black">{p.who}</span>
             <span />
-            {/* (laid as its face lays it, pageGl/cardFace `settingLines`: whole, broken between its parts, the face under it the same) */}
-            <span className="text-[11px] leading-4 text-gh-gray" title={summary}>
-              {settingLines(summary, WORDS_COL).map((l, i) => (
+            {/* (laid as its face lays it, pageGl/cardFace `settingLines`: broken between its parts, the face under it the same - opened, whole) */}
+            <div className="text-[11px] leading-4 text-gh-gray" title={summary}>
+              {lines.map((l, i) => (
                 <span key={i} className="block whitespace-nowrap">
                   {l}
                 </span>
               ))}
-            </span>
+              <RowEasing open={p.open && more.length > 0} comes={p.comes}>
+                {more.map((l, i) => (
+                  <span key={i} className="block whitespace-nowrap">
+                    {l}
+                  </span>
+                ))}
+              </RowEasing>
+            </div>
             <span className={clsx("mt-1.5 flex h-4 items-center transition-colors duration-200 ease-meno", line.tone)}>
               {line.Icon && <line.Icon className={clsx("h-3.5 w-3.5", line.turning && "animate-spin motion-reduce:animate-none [animation-duration:2s]")} aria-hidden />}
             </span>
-            {/* (a failure's words - a program's own error among them - can be selected and copied: COPYABLE) */}
-            <span
-              {...(line.tone === "text-accel-accent" ? COPYABLE : {})}
-              className={clsx("mt-1.5 line-clamp-2 text-[11px] leading-4 transition-colors duration-200 ease-meno", line.tone, line.tone === "text-accel-accent" && "select-text")}
-              title={[line.text, p.step.ran?.named].filter(Boolean).join("\n")}
-            >
-              {line.text}
-            </span>
-            {said && (
-              <>
-                <span />
-                <span {...COPYABLE} className={clsx("truncate select-text text-[10px] leading-4 text-gh-gray", p.step.kind !== "render" && "font-mono")} title={said}>
+            {/* (its words, what its log says and how far it is: other words, a line more or fewer, go over the last ones, and the options under them go along - what only counts on is written at once) */}
+            <PageOver page={`${line.clock ? line.text.slice(line.clock.words.length) : line.text}|${said != null}|${progress != null}`}>
+              {/* (a failure's words - a program's own error among them - can be selected and copied: COPYABLE) */}
+              <span
+                {...(line.tone === "text-accel-accent" ? COPYABLE : {})}
+                className={clsx("mt-1.5 line-clamp-2 text-[11px] leading-4 transition-colors duration-200 ease-meno", line.tone, line.tone === "text-accel-accent" && "select-text")}
+                title={[line.clock ? "" : line.text, p.step.ran?.named].filter(Boolean).join("\n")}
+              >
+                {line.clock ? (
+                  <>
+                    <RunFor since={line.clock.since} />
+                    {line.text.slice(line.clock.words.length)}
+                  </>
+                ) : (
+                  line.text
+                )}
+              </span>
+              {said && (
+                <span {...COPYABLE} className={clsx("block truncate select-text text-[10px] leading-4 text-gh-gray", p.step.kind !== "render" && "font-mono")} title={said}>
                   {said}
                 </span>
-              </>
-            )}
-            {progress != null && (
-              <>
-                <span />
-                {/* (how far its jobs have got: a thin bar, filling as each ends) */}
+              )}
+              {/* (how far its jobs have got: a thin bar, filling as each ends) */}
+              {progress != null && (
                 <span role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} className="mt-1.5 block h-[3px] overflow-hidden rounded-full bg-gh-line">
                   <span className="block h-full rounded-full bg-accel-base transition-[width] duration-300 ease-meno" style={{ width: `${progress * 100}%` }} />
                 </span>
-              </>
-            )}
+              )}
+            </PageOver>
           </div>
         </div>
         {/* (its options open and shut as a card does, never at a jump: the card grows and shrinks with them) */}
-        <AnimatePresence initial={false}>
-        {p.open && (
-          <motion.div
-            key="options"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0, transition: LEAVE }}
-            transition={{ duration: DURATION.base, ease: EASE }}
-            style={{ overflow: "hidden" }}
-          >
-          <div className="px-3 py-2.5" style={{ paddingTop: `calc(0.625rem + ${HAIR})`, boxShadow: `inset 0 ${HAIR} ${hairInk("var(--color-gh-line)")}` }} onPointerDown={(e) => e.stopPropagation()}>
+        {/* (shut, it gives up the keys as it goes: what is typed in a field of it is set) */}
+        <RowEasing open={p.open} comes={p.comes}>
+          <div className="px-3 py-2.5" style={{ paddingTop: `calc(10px + ${HAIR})`, boxShadow: `inset 0 ${HAIR} ${hairInk("var(--color-gh-line)")}` }} onPointerDown={(e) => e.stopPropagation()}>
             {/* (another kind its doer fills to switch to - none for a kind not among them, a Repeat's: no empty choice) */}
-            {p.kinds.length > 1 && p.kinds.some((k) => k.kind === p.step.kind) && (
+            {!p.looked && p.kinds.length > 1 && p.kinds.some((k) => k.kind === p.step.kind) && (
               <div className="mb-3">
                 <OptionsForm
                   options={[{ id: "kind", label: "Calculation", type: "choice", choices: p.kinds.map((k) => ({ value: k.kind, label: k.name })), default: p.step.kind }]}
@@ -297,11 +334,13 @@ export default function StepCard(p: StepCardProps) {
               </div>
             )}
             {p.optionList.length ? (
-              <OptionsForm options={p.optionList} values={p.options} onChange={p.onOptions} choosing={p.choosing} onChoose={p.onChoose} asks={p.asks} binds={p.binds} />
-            ) : (
+              <fieldset disabled={p.looked} className="contents">
+                <OptionsForm options={p.optionList} values={p.options} onChange={p.onOptions} choosing={p.choosing} onChoose={p.onChoose} asks={p.asks && !p.looked} binds={p.binds} />
+              </fieldset>
+            ) : p.setAs ? null : (
               <div className="text-xs text-gh-gray">No options</div>
             )}
-            {p.runs.length > 1 && (
+            {p.runs.some((r) => r.index >= 0) && (
               <div className="mt-3">
                 <div className="text-xs text-gh-gray mb-1">Runs</div>
                 <div className="space-y-1.5">
@@ -311,22 +350,28 @@ export default function StepCard(p: StepCardProps) {
                         <div {...COPYABLE} className="text-[11px] leading-4 text-gh-black truncate select-text" title={r.said}>
                           {`${r.name} \u00b7 ${r.said}`}
                         </div>
-                        {r.how && <div className="text-[10px] leading-4 text-gh-gray truncate">{r.how}</div>}
+                        {/* (what sets it apart from the others whole, on the lines it needs: cut, two runs would read alike) */}
+                        {r.apart && <div className="text-[10px] leading-4 text-gh-black break-words">{r.apart}</div>}
+                        {r.how && (
+                          <div className="text-[10px] leading-4 text-gh-gray truncate" title={r.how}>
+                            {r.how}
+                          </div>
+                        )}
                       </div>
-                      <button
-                        onClick={() => p.onKeepRun(i - 1, !r.keep)}
+                      {!p.looked && <button
+                        onClick={() => p.onKeepRun(r.index, !r.keep)}
                         aria-pressed={r.keep}
                         title={r.keep ? "Kept until this is pressed again" : "Keep this run: running again never drops it"}
-                        className={clsx("h-6 shrink-0 rounded-md border px-2 text-[11px]", r.keep ? "border-accel-base bg-accel-base/5 text-accel-base" : "border-gh-line bg-white text-gh-black hover:bg-gh-base")}
+                        className={clsx("h-6 shrink-0 rounded-md border px-2 text-[11px] transition-colors duration-150 ease-meno", r.keep ? "border-accel-base bg-accel-base/5 text-accel-base" : "border-gh-line bg-white text-gh-black hover:bg-gh-base")}
                       >
                         {r.keep ? "Kept" : "Keep"}
-                      </button>
-                      {r.shown ? (
+                      </button>}
+                      {r.index < 0 ? (
                         <span className="shrink-0 text-[11px] leading-6 text-gh-gray">Shown</span>
-                      ) : (
+                      ) : p.looked ? null : (
                         <button
-                          onClick={() => p.onShowRun(i - 1)}
-                          className="h-6 shrink-0 rounded-md border border-gh-line bg-white px-2 text-[11px] text-gh-black hover:bg-gh-base"
+                          onClick={() => p.onShowRun(r.index)}
+                          className="h-6 shrink-0 rounded-md border border-gh-line bg-white px-2 text-[11px] text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base"
                         >
                           Show
                         </button>
@@ -334,30 +379,42 @@ export default function StepCard(p: StepCardProps) {
                     </div>
                   ))}
                 </div>
-                {p.drops && <div className="mt-1.5 text-[11px] leading-4 text-gh-gray">{`Running again drops ${p.drops} from this workspace`}</div>}
+                {p.drops && !p.runsNothing && <div className="mt-1.5 text-[11px] leading-4 text-gh-gray">{`Running again drops ${p.drops} from this workspace`}</div>}
               </div>
             )}
             <div className="mt-3 flex justify-end">
-              <button onClick={p.onClose} className="h-6 rounded-md border border-gh-line bg-white px-2 text-[11px] text-gh-black hover:bg-gh-base">
+              {/* (pressed, a field typed in keeps the keys till the click: set as they left it, its value could make the card taller, and this go from under the press) */}
+              <button onMouseDown={(e) => e.preventDefault()} onClick={p.onClose} className="h-6 rounded-md border border-gh-line bg-white px-2 text-[11px] text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base">
                 Close
               </button>
             </div>
           </div>
-          </motion.div>
-        )}
-        </AnimatePresence>
+        </RowEasing>
       </div>
-      {/* (an input's name, where there is more than one: outside the card, half a port's step above its port - between its wire, coming in level with the port, and the one above: through neither) */}
+      {/* (an input's name, where there is more than one: outside the card, half a port's step above its port - between its wire, coming in level with the port, and the one above: through neither; on the right side as an exit's name stands there) */}
       {p.inputs.length > 1 &&
-        p.inputs.map((input, k) => (
+        p.inputs.map((input) => (
           <div
             key={`n${input.id}`}
             className="pointer-events-none absolute select-none whitespace-nowrap text-right text-[10px] leading-none text-gh-gray"
-            style={{ right: `calc(100% + 8px)`, top: (portDown(k) - PORT_STEP / 2) / PX, transform: "translateY(-50%)" }}
+            style={besidePort(p.step.kind, input.id, INPUT_NAME_OUT + countRoom(input.wires ?? 1))}
           >
             {input.name}
           </div>
         ))}
+      {/* (and how many wires come into it, where several do: as its shut card has it, between the name and the card - pageGl/ports `portCount`) */}
+      {p.inputs.length > 1 &&
+        p.inputs.map((input) =>
+          (input.wires ?? 1) > 1 ? (
+            <div
+              key={`c${input.id}`}
+              className="pointer-events-none absolute select-none whitespace-nowrap text-right font-medium leading-none text-gh-gray"
+              style={{ ...besidePort(p.step.kind, input.id, INPUT_NAME_OUT), fontSize: COUNT_PX }}
+            >
+              {input.wires}
+            </div>
+          ) : null,
+        )}
     </div>
   );
 }

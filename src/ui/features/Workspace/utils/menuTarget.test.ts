@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import { createWorkspaceDocument } from "../document";
-import { aboutDrawing, colourTargetGone, menuTargetGone, pushFromMenu } from "./menuTarget";
+import { addMolecule3d, createWorkspaceDocument } from "../document";
+import { aboutDrawing, colourTargetGone, drawingChanged, menuTargetGone, pushFromMenu } from "./menuTarget";
 import { ringKeyOf } from "./rings";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import type { MenuTarget } from "../PartMenu";
@@ -59,6 +60,14 @@ describe("a right-click menu over a part gone (Workspace closes it)", () => {
     expect(menuTargetGone(on("ink", k), state())).toBe(true);
   });
 
+  it("knows a conversation deleted - its frame's menu with it", () => {
+    const { state } = editor();
+    const c = state().addConversation({ x0: 0, y0: 0, x1: 10, y1: 10 })!;
+    expect(menuTargetGone(on("conversation", c), state())).toBe(false);
+    state().removeConversation(c);
+    expect(menuTargetGone(on("conversation", c), state())).toBe(true);
+  });
+
   it("knows an atom deleted, and leaves a menu on empty space be", () => {
     const { state } = editor();
     const c = state().addAtom(0, 0, "C");
@@ -70,7 +79,7 @@ describe("a right-click menu over a part gone (Workspace closes it)", () => {
 });
 
 describe("a colour card over what an undo took away (it closes; a ring is filled only while drawn)", () => {
-  it("knows a ring undone away, fills it with nothing, and a ring drawn again with its ids comes up plain", () => {
+  it("knows a ring undone away, fills it with nothing, and a ring drawn again - on ids of its own - comes up plain", () => {
     const { doc, store, state } = editor();
     // a ring, drawn as one step as Quick Add's is
     const ring = (ox: number) => {
@@ -102,15 +111,24 @@ describe("a colour card over what an undo took away (it closes; a ring is filled
     state().fillRings([key], "#ff0000");
     expect(doc.history().undoDepth).toBe(depth);
     expect(state().ringFills[key]).toBeUndefined();
-    // the next ring takes the same ids, and is drawn plain
-    expect(ringKeyOf(ring(20))).toBe(key);
+    // the next ring is given ids of its own - an undone step's are never given again (docs/REFERENCES.md, *Ids*) - and is drawn plain
+    const again = ring(20);
+    expect(again.some((id) => ids.includes(id))).toBe(false);
+    expect(state().ringFills[ringKeyOf(again)]).toBeUndefined();
     expect(state().ringFills[key]).toBeUndefined();
     // and an atom or a bond of a card's target, likewise
     const bond = state().model.bonds[0].id;
-    expect(colourTargetGone({ atoms: [ids[0]], bonds: [bond], rings: [] }, store.getState())).toBe(false);
+    expect(colourTargetGone({ atoms: [again[0]], bonds: [bond], rings: [] }, store.getState())).toBe(false);
     doc.undo();
-    expect(colourTargetGone({ atoms: [ids[0]], bonds: [], rings: [] }, store.getState())).toBe(true);
+    expect(colourTargetGone({ atoms: [again[0]], bonds: [], rings: [] }, store.getState())).toBe(true);
     expect(colourTargetGone({ atoms: [], bonds: [bond], rings: [] }, store.getState())).toBe(true);
+    // and the PDB entry of a card for its chains
+    doc.edit("add", (d) => addMolecule3d(d, { atoms: [{ el: "C", x: 0, y: 0, z: 0 }], bonds: [], at: { x: 0, y: 0 } }));
+    const entry = state().molecules3d[0].id;
+    const ribbons = { atoms: [], bonds: [], rings: [], ribbons: { molecule: entry, chains: ["A"] } };
+    expect(colourTargetGone(ribbons, store.getState())).toBe(false);
+    state().removeMolecule3d(entry);
+    expect(colourTargetGone(ribbons, store.getState())).toBe(true);
   });
 });
 
@@ -143,5 +161,42 @@ describe("an electron-pushing arrow begun from a right-click menu", () => {
   it("is begun from no other menu", () => {
     for (const kind of ["ring", "push", "arrow", "caption", "molecule3d", null] as const) expect(pushFromMenu(rightClicked(kind, 1))).toBeNull();
     expect(pushFromMenu(rightClicked("atom", null))).toBeNull();
+  });
+});
+
+describe("a repeat unit's brackets right-clicked", () => {
+  it("are gone from the menu with the brackets, the atoms still there", () => {
+    const { doc, state } = editor();
+    const ids = [0, 1, 2, 3].map((i) => state().addAtom(i, 0, "C"));
+    for (let i = 1; i < 4; i++) state().addBond(ids[i - 1], ids[i]);
+    const unit = state().bracketUnit(ids.slice(1, 3))!;
+    expect(menuTargetGone(on("unit", unit), state())).toBe(false);
+    doc.undo();
+    expect(menuTargetGone(on("unit", unit), state())).toBe(true);
+    expect(state().model.atoms).toHaveLength(4);
+  });
+});
+
+describe("a change of the drawing, which closes a menu about it", () => {
+  it("is told once for each change and its Undo, and for nothing else; and no more once ended", () => {
+    const { doc, state, store } = editor();
+    let told = 0;
+    const end = drawingChanged(store, () => void told++);
+    const a = state().addAtom(0, 0, "C");
+    expect(told).toBe(1);
+    state().selectAll();
+    state().clearSel();
+    expect(told).toBe(1);
+    doc.undo();
+    expect(told).toBe(2);
+    end();
+    state().addAtom(L, 0, "C");
+    expect([told, a > 0]).toEqual([2, true]);
+  });
+
+  it("sets nothing of the page's own by an effect of the drawing alone: that rendered the whole page twice for each change", () => {
+    const page = readFileSync(new URL("../Workspace.tsx", import.meta.url), "utf8");
+    expect(page).toContain("useEffect(() => drawingChanged(store, () => setMenu((m) => (m && aboutDrawing(m) ? null : m))), [store]);");
+    expect(page).not.toMatch(/\}?, \[model\]\);/);
   });
 });

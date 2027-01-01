@@ -1,12 +1,14 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { renderToString } from "react-dom/server";
-import QuickAdd, { DrawAs, Under } from "./QuickAdd";
+import { DURATION } from "../../theme/motion";
+import QuickAdd, { DrawAs, FoundRows, Under } from "./QuickAdd";
 import { CALC_MOST, CALC_ROW, LIST_LEAST, LIST_MOST, listWidth, stepsMost } from "./quickAddLabel";
 import { pastedAs } from "./quickAddPaste";
-import { calcMadeWith, toggledPanel } from "./quickAddPanel";
+import { calcMadeWith, panelShows, toggledPanel, type QuickPanel } from "./quickAddPanel";
 import { registerKinds } from "../../../lib/io/kinds";
 import { MANIFESTS } from "../../../lib/plugins/known";
 import { resolve } from "./chem/resolve";
+import { fieldReadings } from "./quickAddSmiles";
 
 // Vitest runs in Node, with no page to mount on: the server's renderer
 // draws Quick Add, and what its rows hold is read off that.
@@ -21,17 +23,19 @@ function rows() {
   const first = html.match(/<div role="toolbar" aria-label="Add"[^>]*><div class="flex items-center gap-0.5">(.*?)<div class="mx-1/)?.[1] ?? "";
   const group = (name: string) => html.match(new RegExp(`<div role="group" aria-label="${name}"[^>]*>(.*?)</div>`))?.[1] ?? "";
   const names = (s: string) => [...s.matchAll(/<button[^>]*aria-label="([^"]+)"/g)].map((m) => m[1]);
-  return { first: names(first), scheme: names(group("Scheme")), marks: names(group("Marks on the page")), projections: names(group("Projections")) };
+  return { first: names(first), scheme: names(group("Scheme")), orbitals: names(group("Orbital")), marks: names(group("Marks on the page")), projections: names(group("Projections")) };
 }
 
 describe("Quick Add", () => {
   it("has in its first row what makes a structure and a scheme's words and arrow, then two groups - each opening a row of its own (layout A, 2026-10-29)", () => {
-    const { first, scheme, marks, projections } = rows();
+    const { first, scheme, orbitals, marks, projections } = rows();
     expect(first).toEqual(["Bond", "Chain", "SMILES", "Text", "Arrow", "Scheme", "Marks on the page", "Projections", "Conversation"]);
-    // (Scheme: the "+", the electron-pushing arrow, the catalytic cycle and the slide; one arrow on the page, the Arrow, in the first row)
-    expect(scheme).toEqual(["Plus", "Electron-pushing arrow", "Catalytic cycle", "Slide"]);
-    // (Marks on the page: the shapes - a rectangle, its corners rounded from its menu, an ellipse and a line - and the pen)
-    expect(marks).toEqual(["Rectangle", "Ellipse", "Line", "Pen"]);
+    // (Scheme: the "+", the electron-pushing arrow, the orbitals, the catalytic cycle, the slide, the print frame and the column beside it; one arrow on the page, the Arrow, in the first row)
+    expect(scheme).toEqual(["Plus", "Electron-pushing arrow", "Arrow between atoms", "Orbital", "Table", "Catalytic cycle", "Slide", "Print frame", "Column print frame"]);
+    // (Orbital, a row under Scheme's: an atom's orbitals, then a bond's)
+    expect(orbitals).toEqual(["s orbital", "p orbital", "sp orbital", "sp\u00b2 orbital", "sp\u00b3 orbital", "\u03c3 orbital", "\u03c0 orbital"]);
+    // (Marks on the page: the shapes - a rectangle, its corners rounded from its menu, an ellipse, a line and brackets - and the pen)
+    expect(marks).toEqual(["Rectangle", "Ellipse", "Line", "Brackets", "Pen"]);
     // (Projections: the solids put down as a drawing is made of them - the chair first)
     expect(projections).toEqual(["Chair", "Haworth ring", "Newman projection"]);
   });
@@ -63,6 +67,15 @@ describe("Quick Add's groups", () => {
     expect(toggledPanel("smiles", "scheme")).toBe("scheme");
   });
 
+  it("the orbitals open a row under Scheme's, which stays: Orbital pressed again shuts its own alone, Scheme both", () => {
+    expect(toggledPanel("scheme", "orbitals")).toBe("orbitals");
+    expect(["scheme", "orbitals", "marks"].map((id) => panelShows("orbitals", id as QuickPanel))).toEqual([true, true, false]);
+    expect(toggledPanel("orbitals", "orbitals")).toBe("scheme");
+    expect(toggledPanel("orbitals", "scheme")).toBe("none");
+    expect(toggledPanel("orbitals", "marks")).toBe("marks");
+    expect(panelShows("scheme", "orbitals")).toBe(false);
+  });
+
   it("say they open and are shut, mark only themselves as opening a row, and keep a shut row out of the keys' reach", () => {
     const h = html();
     // (each of the first row's buttons, by name: what it says of opening, and whether it carries the corner mark)
@@ -74,9 +87,15 @@ describe("Quick Add's groups", () => {
     const of = (name: string) => buttons.find((b) => b.name === name)!;
     expect(of("Scheme")).toMatchObject({ expanded: "false", mark: true });
     expect(of("Marks on the page")).toMatchObject({ expanded: "false", mark: true });
-    for (const name of ["Bond", "Chain", "Text", "Arrow"]) expect(of(name), name).toMatchObject({ expanded: undefined, mark: false });
+    expect(of("Orbital")).toMatchObject({ expanded: "false", mark: true });
+    for (const name of ["Bond", "Chain", "Text", "Arrow", "Plus", "p orbital"]) expect(of(name), name).toMatchObject({ expanded: undefined, mark: false });
+    // (its groups' rooms - the field's, the scheme's, the orbitals', the marks', the steps' - each come and go in the time a menu does, evenly
+    //  both ways: of two that change places the one gives what the other takes. What is said of a word typed has a way of its own)
+    const rooms = [...h.matchAll(/<div class="grid transition-\[grid-template-rows,opacity\] ([^"]*)" style="grid-template-rows:0fr/g)].map((m) => m[1]).filter((c) => !c.includes("motion-reduce"));
+    expect(rooms.length).toBeGreaterThanOrEqual(5);
+    expect(new Set(rooms)).toEqual(new Set([`duration-${DURATION.base * 1000} ease-meno-leave`]));
     // (a shut row is inert: hidden, it takes no focus)
-    for (const name of ["Scheme", "Marks on the page"]) expect(h, name).toMatch(new RegExp(`inert=""><div role="group" aria-label="${name}"`));
+    for (const name of ["Scheme", "Orbital", "Marks on the page"]) expect(h, name).toMatch(new RegExp(`inert=""><div role="group" aria-label="${name}"`));
   });
 });
 
@@ -86,13 +105,27 @@ describe("what the SMILES field's text will be drawn as", () => {
     return renderToString(<DrawAs offered={readings} chosen={readings[choice]} onChoose={none} />);
   };
 
-  it("NBS: the SMILES and N-bromosuccinimide each offered, with its formula, the one chosen in Meno's colour", () => {
+  it("NBS: N-bromosuccinimide and the SMILES each offered, with its formula, the one chosen in Meno's colour", () => {
     const html = drawAs("NBS");
     expect([...html.matchAll(/role="radio" aria-checked="(\w+)"/g)].map((m) => m[1])).toEqual(["true", "false"]);
     expect(html).toContain("SMILES");
     expect(html).toContain("N-bromosuccinimide");
     expect(html.match(/border-accel-base/g)).toHaveLength(1);
-    expect(drawAs("NBS", 1).match(/aria-checked="true"[^>]*>N-bromosuccinimide/)).not.toBeNull();
+    expect(html.match(/aria-checked="true"[^>]*>N-bromosuccinimide/)).not.toBeNull();
+    expect(drawAs("NBS", 1).match(/aria-checked="true"[^>]*>SMILES/)).not.toBeNull();
+  });
+
+  it("words: said to be text, and over the arrow where they go over one, beside the structure the text is", () => {
+    const words = (text: string, over: boolean) => {
+      const { readings } = fieldReadings(text, true, undefined, undefined, undefined, { read: () => ({ reading: { typed: text, as: "words", over }, first: true }), draw: none });
+      return renderToString(<DrawAs offered={readings} chosen={readings[0]} onChoose={none} />);
+    };
+    const html = words("THF", true);
+    expect(html).toContain('aria-label="Set or draw as"');
+    expect(html).toMatch(/aria-checked="true" aria-label="Text over the arrow"/);
+    expect(html).toMatch(/aria-checked="false" aria-label="tetrahydrofuran/);
+    expect(words("rt", false).match(/role="radio"[^>]*aria-label="([^"]+)"/g)).toHaveLength(1);
+    expect(words("rt", false)).toContain('aria-label="Text"');
   });
 
   it("the text looked up as a name: a row of its own, last; chosen in Meno's colour; dimmed where it cannot go out", () => {
@@ -127,7 +160,7 @@ describe("what the SMILES field's text will be drawn as", () => {
     expect(chip?.[2]).toMatch(/grid-cols-\[auto_minmax\(0,max-content\)_auto\]/);
     expect(chip?.[2]).not.toMatch(/\btruncate\b/);
     // (split at the quotes, not where the words happen to hold the same letters)
-    expect(chip?.[3]).toBe('<span class="whitespace-pre">Look up \u201c</span><span class="truncate">Look</span><span class="whitespace-pre">\u201d at Names Service</span>');
+    expect(chip?.[3]).toBe('<span class="whitespace-pre">Look up \u201c</span><span data-typed="" class="truncate">Look</span><span class="whitespace-pre">\u201d at Names Service</span>');
     // (a reading's chip shortened only after it: shrinking as a chip does, its words cut short with an ellipsis)
     const reading = /<button type="button" role="radio" aria-checked="true"[^>]*class="([^"]*)"/.exec(html)?.[1] ?? "";
     expect(reading).toMatch(/\btruncate\b/);
@@ -137,11 +170,80 @@ describe("what the SMILES field's text will be drawn as", () => {
     expect(away).toMatch(/class="[^"]*\btruncate\b[^"]*">Looking up\u2026<\/button>/);
   });
 
+  it("a name being looked up: a mark turning beside the words, and Stop beside the row, come after a moment - neither where nothing is looked up", () => {
+    const { readings } = resolve("NBS", "molecule");
+    const row = (over: object) => renderToString(<DrawAs offered={readings} chosen={undefined} onChoose={none} lookup={{ text: "Looking up\u2026", chosen: true, dim: false, onChoose: none, ...over }} />);
+    // (the clock standing still: a runner that stalls adds no second to those said)
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    onTestFinished(() => clock.mockRestore());
+    const going = row({ since: 1_000_000, onStop: none });
+    expect(going).toMatch(/<svg[^>]*animate-spin[^>]*>.*Looking up\u2026/);
+    expect(going).toMatch(/<button type="button" class="meno-in-a-moment[^"]*">Stop<\/button>/);
+    // (whole, whatever readings stand beside it: they are shortened instead)
+    expect(/<button type="button" role="radio" aria-checked="true"[^>]*class="([^"]*)"/.exec(going)?.[1].split(" ")).toContain("shrink-0");
+    // (a quick one shows no seconds; one that has gone on does)
+    expect(going).not.toContain("tabular-nums");
+    expect(row({ since: 1_000_000 - 4200, onStop: none }).replace(/<!-- -->/g, "")).toMatch(/tabular-nums[^>]*>4 s</);
+    const still = row({});
+    expect(still).not.toContain("animate-spin");
+    expect(still).not.toContain("Stop");
+  });
+
+  it("compounds found while another could not be looked up now: how many said in words under the rows, which ones on hovering, and a way to look up again - nothing of it where all were", () => {
+    const f = { id: "J1.001A", page: "https://names.example/1", title: "testamine", smiles: "CCN", structureOnly: true as const };
+    const html = (unasked?: { id: string; title: string }[]) =>
+      renderToString(<FoundRows answers={[{ by: { id: "names", name: "Names Service" }, found: { found: [f], more: 0, unasked } }]} chosen={0} onChoose={none} onAgain={none} />).replace(/<!-- -->/g, "");
+    const short = html([{ id: "J1.002B", title: "testamine" }]);
+    expect(short).toContain('<span title="testamine \u00b7 J1.002B">1 more could not be looked up now</span>');
+    expect(short).toMatch(/<button type="button"[^>]*>Look up again<\/button>/);
+    expect(html([{ id: "J1.002B", title: "a" }, { id: "J1.003C", title: "a" }])).toContain("2 more could not be looked up now");
+    for (const whole of [html([]), html()]) {
+      expect(whole).toContain("J1.001A");
+      expect(whole).not.toContain("could not");
+      expect(whole).not.toContain("Look up again");
+    }
+  });
+
+  it("compounds whose entries differ on the configuration: said in words on the second line of each such row, and to assistive technology - on no other", () => {
+    const f = (id: string, more: object = {}) => ({ id, title: "mirror oil", smiles: "CC(N)O", structureOnly: true as const, ...more });
+    const found = [f("1", { configurationDiffers: true }), f("2", { configurationDiffers: true, centres: { defined: 1, undefined: 1 }, doubleBonds: { defined: 0, undefined: 0 } }), f("3")];
+    const html = renderToString(<FoundRows answers={[{ by: { id: "names", name: "Names dictionary" }, found: { found, more: 0, unasked: [] } }]} chosen={0} onChoose={none} onAgain={none} />).replace(/<!-- -->/g, "");
+    const rows = html.split("<button").slice(1);
+    expect(rows.map((r) => /<span class="block truncate text-gh-gray">([^<]*)</.exec(r)?.[1])).toEqual(["Entries differ on the configuration", "Entries differ on the configuration, 1 of 2 stereocentres not defined", undefined]);
+    expect(rows.map((r) => /aria-label="([^"]*)"/.exec(r)?.[1])).toEqual(["mirror oil \u00b7 1, Entries differ on the configuration", "mirror oil \u00b7 2, Entries differ on the configuration, 1 of 2 stereocentres not defined", "mirror oil \u00b7 3"]);
+  });
+
   it("a formula's counts set below the line at the drawing's size, never a font's subscript digits", () => {
     const html = drawAs("DMF");
     expect(html).toContain("N,N-dimethylformamide");
     expect(html).toMatch(/font-size:0.75em[^>]*>3</);
     expect(html).not.toMatch(/[\u2080-\u2089]/);
+  });
+
+  it("a ring's size: named with its formula on the dictionary's own chip, as DMF is - cyclooctane; on an atom, cyclooctyl, and beside it the ring with the atom in it, spiro where the atom is in one already", () => {
+    const words = (html: string) => html.replace(/<[^>]+>/g, "").replace(/<!-- -->/g, "");
+    const ring = (toAtom: boolean, inRing = true) => {
+      const { readings } = fieldReadings("8", true, { on: toAtom ? "atom" : "point", draw: none, inRing: () => inRing });
+      return renderToString(<DrawAs offered={readings} chosen={readings[0]} onChoose={none} />);
+    };
+    expect(words(ring(false))).toBe("cyclooctane \u00b7 C8H16");
+    // (on an atom, a chip each for the ring joined to it and the ring it is itself in: the first the one chosen)
+    const chips = (inRing: boolean) => [...ring(true, inRing).matchAll(/<button ([^>]*)>(.*?)<\/button>/g)].map(([, tag, inside]) => [words(inside), /aria-checked="(\w+)"/.exec(tag)?.[1]]);
+    expect(chips(true)).toEqual([["cyclooctyl \u00b7 C8H15", "true"], ["Spiro ring of 8", "false"]]);
+    expect(chips(false)).toEqual([["cyclooctyl \u00b7 C8H15", "true"], ["Ring of 8 with this atom", "false"]]);
+    expect(ring(false)).toContain('aria-label="cyclooctane \u00b7 C8H16"');
+    // (the same row and chip as a molecule the dictionary has, chosen: only what it says differs)
+    const chip = (html: string) => /^(<div [^>]*>)<button ([^>]*)>/.exec(html.replace(/ aria-label="[^"]*"/g, ""))?.slice(1);
+    expect(chip(ring(false))).toEqual(chip(drawAs("DMF")));
+    expect(chip(ring(false))).toBeDefined();
+  });
+
+  it("a group joined to an atom: named with its formula, each count below the line - phenyl's C6H5 read as a formula, not as Ph's other name", () => {
+    const { readings } = fieldReadings("Ph", true, { on: "atom", draw: none });
+    const html = renderToString(<DrawAs offered={readings} chosen={readings[0]} onChoose={none} />);
+    expect(html.replace(/<[^>]+>/g, "").replace(/<!-- -->/g, "")).toBe("phenyl · C6H5");
+    expect(html).toMatch(/font-size:0.75em[^>]*>6</);
+    expect(html).toMatch(/font-size:0.75em[^>]*>5</);
   });
 
   it("a label that is its formula said once (PdCl2), one that is not with its formula (Et3N)", () => {
@@ -171,6 +273,11 @@ describe("what is pasted in the SMILES field", () => {
     const water = QUANTA.split("\n").slice(3).join("\n");
     expect(pastedAs(water, all)).toMatchObject({ structures: [{ atoms: [{ el: "O" }, { el: "H" }, { el: "H" }] }] });
     expect(pastedAs("c1ccccc1O", all)).toBeNull();
+  });
+
+  it("is a SMILES broken over two lines, joined; two on two lines, or words, as they are", () => {
+    expect(pastedAs("CC(=O)Oc1ccc\ncc1C(=O)O", all)).toEqual({ smiles: "CC(=O)Oc1ccccc1C(=O)O" });
+    for (const two of ["CCO\nCCN", "CC(=O)Oc1ccc\ncc1C(=O)O\nCCO", "acetic\nacid", "C1CC\n\nCC1"]) expect(pastedAs(two, all)).toBeNull();
   });
 });
 
@@ -237,7 +344,7 @@ describe("Quick Add opened by Space pressed twice", () => {
     const html = typed();
     expect(html).not.toContain('class="flex items-center gap-0.5"');
     expect(html).not.toContain('aria-label="Calculations"');
-    expect(html).toMatch(/grid-template-rows:1fr;opacity:1"><div class="-m-1 p-1 overflow-hidden"><form class="pb-0.5"/);
+    expect(html).toMatch(/grid-template-rows:1fr;opacity:1"><div class="-m-1 p-1 overflow-hidden"><form class="pb-0.5 [^"]*"/);
     expect(html).toContain('aria-label="SMILES"');
     expect(html).not.toMatch(/inert=""><form/);
   });
@@ -246,20 +353,21 @@ describe("Quick Add opened by Space pressed twice", () => {
     const html = typed();
     // (the card's padding, 4 px, and a ring of 2 px: the clip begins 4 px above the field and ends 4 px below the form, its own room given back)
     expect(html).toMatch(/class="absolute z-50 rounded-lg border border-gh-line bg-white p-1 /);
-    expect(html).toMatch(/<div class="-m-1 p-1 overflow-hidden"><form class="pb-0.5"/);
+    expect(html).toMatch(/<div class="-m-1 p-1 overflow-hidden"><form class="pb-0.5 [^"]*"/);
     // (Quick Add's own: the rule over the field leaves its room, the clip at its sides alone)
     const quick = renderToString(
       <QuickAdd x={10} y={10} within={{ width: 800, height: 600 }} steps={[]} onChoose={none} onChain={none} onArrow={none} onShape={none} onSmiles={async () => {}} onStep={none} onClose={none} />,
     );
-    expect(quick).toMatch(/<div class="-mx-1 px-1 overflow-hidden" inert=""><form class="mt-1 pt-1 pb-0.5 border-t border-gh-line"/);
+    expect(quick).toMatch(/<div class="-mx-1 px-1 overflow-hidden" inert=""><form class="mt-1 pt-1 pb-0.5 border-t border-gh-line [^"]*"/);
   });
 
-  it("has each line under its field standing in what eases it: the chips, the compounds found, what a lookup or a reading said, where chemistry stands, the offer", () => {
+  it("has each line under its field standing in what eases it: the chips, the compounds found, what is being laid out, what a lookup or a reading said, where chemistry stands, the offer", () => {
     const html = typed();
     const after = /<form [^>]*><input [^>]*\/>(.*)<\/form>/.exec(html)?.[1] ?? "";
     const lines = [...after.matchAll(/<div class="grid transition-\[grid-template-rows,opacity\] duration-200 ease-meno motion-reduce:transition-none" style="grid-template-rows:0fr;opacity:0"><div class="min-h-0 overflow-hidden" inert="" aria-hidden="true"><\/div><\/div>/g)];
-    // (the chips, the compounds found, none found, a lookup's error, where chemistry stands, an error, the name's offer, a plugin's offer - and nothing else)
-    expect(lines).toHaveLength(8);
+    // (the chips - a group typed among them, as the dictionary's molecules are - a group refused, the compounds found, what is
+    //  being laid out, none found, a lookup's error, where chemistry stands, an error, the name's offer, a plugin's offer - and nothing else)
+    expect(lines).toHaveLength(10);
     expect(lines.map((m) => m[0]).join("")).toBe(after);
   });
 
@@ -267,7 +375,7 @@ describe("Quick Add opened by Space pressed twice", () => {
     const html = typed(400, 300);
     const row = 10 * (36 + 2) + 8 + 9;
     expect(html).toMatch(new RegExp(`left:${400 - row / 2}px;top:${300 - 22}px`));
-    expect(html).toMatch(new RegExp(`<form class="pb-0.5" style="width:${row - 8}px"`));
+    expect(html).toMatch(new RegExp(`<form class="pb-0.5 [^"]*" style="width:${row - 8}px"`));
   });
 
   it("comes in eased, as Quick Add does: from nothing, a little lower and smaller, about its middle", () => {

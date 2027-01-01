@@ -103,14 +103,14 @@ export function records(text: string, delimiter: string): string[][] {
   return out;
 }
 
-/** A header's name and its unit, where it gives one in brackets: "energy (kcal/mol)" - a unit Meno's units table does not know, said. */
-export function headerOf(text: string): { name: string; unit?: Unit | "none"; unknown?: string } {
+/** A header's name and its unit, where it gives one in brackets: "energy (kcal/mol)". Whatever else a bracket holds is the name's, whole - a unit Meno's units table does not have, a share, a compound's number: "Time (h)", "yield (%)", "ee [%]". */
+export function headerOf(text: string): { name: string; unit?: Unit | "none" } {
   const m = /^(.*?)\s*[([]\s*([^)\]]*?)\s*[)\]]\s*$/.exec(text.trim());
   if (!m) return { name: text.trim() };
   const name = m[1].trim() || text.trim();
   const u = m[2];
   if (u === "" || u.toLowerCase() === "none") return { name, unit: "none" };
-  return isUnit(u) ? { name, unit: u } : { name, unknown: u };
+  return isUnit(u) ? { name, unit: u } : { name: text.trim() };
 }
 
 /** A number as a table's cell writes it: digits with a point, a sign (a minus sign too) and an exponent - nothing else (no thousands' separators: a comma means one thing or another). */
@@ -169,14 +169,13 @@ export function readTable(given: string): Table {
   });
   // (each column's kind: from its unit, else from what its cells say)
   const columns: TableColumn[] = heads.map((h, j) => {
-    if (h.unknown != null) unread.push({ row: 0, column: h.name, text: h.unknown, why: "a unit Meno's units table does not know: read as text" });
     if (h.unit) return { name: h.name, kind: "number", unit: h.unit };
     const cells = body.map((r) => r[j].trim()).filter(Boolean);
     const numbers = cells.filter((c) => numberOf(c) != null).length;
-    if (h.unknown == null && cells.length && numbers === cells.length) return { name: h.name, kind: "number", unit: "none" };
+    if (cells.length && numbers === cells.length) return { name: h.name, kind: "number", unit: "none" };
     if (cells.length && cells.every((c) => TRUE.has(c.toLowerCase()) || FALSE.has(c.toLowerCase()))) return { name: h.name, kind: "bool" };
     // (numbers but for some: read as text, and said why - with the first cell that is no number)
-    if (h.unknown == null && numbers) {
+    if (numbers) {
       const k = body.findIndex((r) => r[j].trim() && numberOf(r[j].trim()) == null);
       unread.push({ row: k + 1, column: h.name, text: body[k][j].trim(), why: `read as text: ${cells.length - numbers} of ${cells.length} cells are no number` });
     }
@@ -277,59 +276,65 @@ export type ConstitutionOf = (input: IdentityInput) => string;
 
 /** A cell whose value is being worked out, off the drawing thread: not given yet, and last in a sort (`noValue`). */
 export const NOT_YET = "not worked out: still being worked out";
+/** A cell whose value was asked for and did not come, in its time or at all: last in a sort as well. */
+export const NO_ANSWER_CAME = "not worked out: no answer in time";
+
+/** What a table's columns are made of, for a row: its properties, and its own geometry's key (`geometryKey`) - asked for only where a property says the geometry it is at. */
+export type RowProperties = { properties: Readonly<Record<string, Property>>; own: () => string | undefined };
+
+/** The columns rows' properties give (`propertyColumns`): each with the property it is of, its cells row by row, and what was left. */
+export type PropertyColumns = { columns: TableColumn[]; /** The property each column is of, by its name. */ of: string[]; rows: Cell[][]; left: Table["left"] };
 
 /**
- * Molecules seen as a table (FOUNDATION: "molecules into a port that takes
- * a table, as a view"): one row per entry, in order - its id; its
- * constitution (`constitutionKey` of its atoms, charges and bonds; isotopes
- * are not part of it); its configuration (`stereoIdentity`; "not known"
- * where not perceived, or an element left unspecified); and each property
- * a column. A property whose values were worked out in more than one way -
- * another method, temperature or solvent - is a column for each, named for
- * how - where, as at the entry's own geometry or at another (`asSeen`). One
- * that is no number, text or true or false is left, and said; one with no
- * value, or not worked out, is missing in its row, and counted.
+ * Rows' properties as columns: one for each that any row has. A property
+ * whose values were worked out in more than one way - another method,
+ * temperature or solvent - is a column for each, named for how - where, as
+ * at the row's own geometry or at another (`asSeen`). One that is no
+ * number, text or true or false is left, and said; one with no value, or
+ * not worked out, is missing in its row, and counted.
  */
-export function moleculesAsTable(entries: readonly Entry[], constitutionOf: ConstitutionOf = constitutionKey): Table {
-  const columns: TableColumn[] = [
-    { name: "id", kind: "entry" },
-    { name: "constitution", kind: "text" },
-    { name: "configuration", kind: "text" },
-  ];
+export function propertyColumns(given: readonly RowProperties[]): PropertyColumns {
+  const columns: TableColumn[] = [];
   // (each property's ways it was worked out, in the order first met)
   const ways = new Map<string, Map<string, Property>>();
   const left = new Map<string, string>();
   const missing = new Map<string, number>();
   const failed = new Map<string, number>();
-  for (const e of entries) {
-    const own = ownKey(e);
-    for (const [name, given] of Object.entries(e.properties)) {
-      const p = asSeen(given, own);
+  const count = (of: Map<string, number>, name: string) => void of.set(name, (of.get(name) ?? 0) + 1);
+  // (each row's values with the way each was worked out, read once)
+  const seen = given.map((e) => {
+    const mine = new Map<string, { variant: string; value: Cell }>();
+    let key: { own: string | undefined } | undefined;
+    for (const [name, stated] of Object.entries(e.properties)) {
+      const p = stated.at ? asSeen(stated, (key ??= { own: e.own() }).own) : stated;
       const v = p.value as Property["value"] | null | undefined;
       // (a property with no value, or not worked out - failed, or still to be: missing in its row, and counted)
       if (v == null) {
-        missing.set(name, (missing.get(name) ?? 0) + 1);
+        count(missing, name);
         continue;
       }
       if (p.status !== "computed") {
-        failed.set(name, (failed.get(name) ?? 0) + 1);
+        count(failed, name);
         continue;
       }
       if (typeof v === "object" && !("entry" in v)) {
         left.set(name, `${"list" in v ? "a list" : "table" in v ? "a table" : "vector" in v ? "a vector" : "modes" in v ? "modes" : "restraints"}, not a column`);
         continue;
       }
+      const variant = variantOf(p);
       const of = ways.get(name) ?? new Map<string, Property>();
-      if (!of.has(variantOf(p))) of.set(variantOf(p), p);
+      if (!of.has(variant)) of.set(variant, p);
       ways.set(name, of);
+      mine.set(name, { variant, value: typeof v === "object" ? v.entry : v });
     }
-  }
+    return mine;
+  });
   const keys: { name: string; variant: string }[] = [];
   for (const [name, of] of ways) {
-    const given = [...of.values()];
+    const each = [...of.values()];
     // (one at another geometry than its entry's says so in its name, whether or not another way tells it apart: its values are of geometries other than their rows')
-    const labels = variantNames(name, given).map((label, k) =>
-      given[k].at?.geometry !== ANOTHER_GEOMETRY || label.includes(ANOTHER_SAID) ? label : `${label}${label === name ? " \u00b7 " : " "}${ANOTHER_SAID}`,
+    const labels = variantNames(name, each).map((label, k) =>
+      each[k].at?.geometry !== ANOTHER_GEOMETRY || label.includes(ANOTHER_SAID) ? label : `${label}${label === name ? " \u00b7 " : " "}${ANOTHER_SAID}`,
     );
     [...of].forEach(([variant, p], k) => {
       const label = labels[k];
@@ -346,25 +351,41 @@ export function moleculesAsTable(entries: readonly Entry[], constitutionOf: Cons
       keys.push({ name, variant });
     });
   }
-  const rows = entries.map((e): Cell[] => [
-    e.id,
-    constitutionOf({ atoms: e.structure.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}) })), bonds: e.structure.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })) }),
-    stereoIdentity(e.stereo) ?? "not known",
-    ...keys.map(({ name, variant }) => {
-      const given = e.properties[name];
-      const p = given && asSeen(given, ownKey(e));
-      if (!p || p.value == null || p.status !== "computed" || variantOf(p) !== variant) return null;
-      const v = p.value;
-      return typeof v === "object" ? ("entry" in v ? v.entry : null) : v;
-    }),
-  ]);
   return {
     columns,
-    rows,
-    unread: [],
+    of: keys.map((k) => k.name),
+    rows: seen.map((mine) =>
+      keys.map(({ name, variant }): Cell => {
+        const c = mine.get(name);
+        return c?.variant === variant ? c.value : null;
+      }),
+    ),
     left: [...[...left].map(([column, why]) => ({ column, why })), ...[...missing].map(([column, k]) => ({ column, why: `${k} with no value, missing in ${k === 1 ? "its row" : "their rows"}` })),
       ...[...failed].map(([column, k]) => ({ column, why: `${k} not worked out, missing in ${k === 1 ? "its row" : "their rows"}` })),
     ],
+  };
+}
+
+/**
+ * Molecules seen as a table (FOUNDATION: "molecules into a port that takes
+ * a table, as a view"): one row per entry, in order - its id; its
+ * constitution (`constitutionKey` of its atoms, charges and bonds; isotopes
+ * are not part of it); its configuration (`stereoIdentity`; "not known"
+ * where not perceived, or an element left unspecified); and each property
+ * a column (`propertyColumns`).
+ */
+export function moleculesAsTable(entries: readonly Entry[], constitutionOf: ConstitutionOf = constitutionKey): Table {
+  const found = propertyColumns(entries.map((e) => ({ properties: e.properties, own: () => ownKey(e) })));
+  return {
+    columns: [{ name: "id", kind: "entry" }, { name: "constitution", kind: "text" }, { name: "configuration", kind: "text" }, ...found.columns],
+    rows: entries.map((e, k): Cell[] => [
+      e.id,
+      constitutionOf({ atoms: e.structure.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}) })), bonds: e.structure.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order, ...(b.quadruple ? { quadruple: true as const } : {}) })) }),
+      stereoIdentity(e.stereo) ?? "not known",
+      ...found.rows[k],
+    ]),
+    unread: [],
+    left: found.left,
   };
 }
 

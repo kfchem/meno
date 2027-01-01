@@ -22,6 +22,7 @@ import { valencesAt } from "./hydrogens";
 import { kekuleOrders, AROMATIC_BOND } from "./kekule";
 import { LOCANT_PARENTS, type EntryLocant } from "./locantParents";
 import { vonBaeyer } from "./vonBaeyer";
+import { sharesThreeAtoms } from "./rings";
 import { CLASS, groupsOf, type Group } from "./locantGroups";
 
 /** A locant as written: its base ("1", "4a", "2'") and a superscript where it has one (pyrene's 3a with a superscript 1). */
@@ -293,7 +294,7 @@ function vonBaeyerKind(c: Ctx, sys: { atoms: number[]; rings: number[] }): "von 
   for (let i = 0; i < rings.length; i++) {
     for (let j = i + 1; j < rings.length; j++) {
       const n = sharedAtoms(rings[i], rings[j]);
-      if (n >= 3) bridged = true;
+      if (sharesThreeAtoms(rings[i], rings[j])) bridged = true;
       if (n === 2) {
         sharesBond = true;
         if (rings[i].length >= 5 && rings[j].length >= 5) fusedLarge = true;

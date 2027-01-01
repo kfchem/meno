@@ -10,8 +10,10 @@ import { resultOf } from "./flow";
 import { sortedRows, structuresAsTable } from "./structuresTable";
 import { drawnSmiles, drawnStereo } from "../chem/drawnSmiles";
 import { cipInput, cipSaid } from "../../../../lib/chem/cip/testdata/cipFrom";
-import { setStructures, setStructuresTable } from "./run";
+import { setStructuresSeen, setStructuresTable } from "./structuresSeen";
+import { setStructures } from "./setsLaid";
 import StructuresTableBody from "./StructuresTableBody";
+import "../../../../testing/runsThere";
 
 // Vitest runs in Node, with no page to mount on: the server's renderer draws
 // the table, and what it shows is read off that.
@@ -320,6 +322,26 @@ describe("a set of structures drawn as a table", () => {
     expect(column(structuresAsTable([{ place: 0, drawn: labelled }]), "SMILES (drawing)")).toEqual(["CCC1=CC=CC=C1"]);
   });
 
+  it("says in the column no state of structures no step made or judged, and which structure each is only where that is not its place - a chart has both", () => {
+    /** The names of the columns seen, and the states told, of a set of two ethanols, a step's or the chemist's own. */
+    const seen = (record: (k: number) => DrawnRecord, made: boolean) => {
+      const { doc, set } = holding(2, 1, record);
+      const of = made ? set : (({ made: _made, ...own }) => own)(set);
+      const t = setStructuresSeen(doc.getState(), of);
+      const state = t.columns.findIndex((c) => c.name === "state");
+      expect(column(setStructuresTable(doc.getState(), of), "state")).toHaveLength(3);
+      return [t.columns.map((c) => c.name).filter((n) => n !== "id" && n !== "what" && n !== "SMILES (drawing)"), state < 0 ? null : t.rows.map((r) => r[state])];
+    };
+    const named = (): DrawnRecord => ({ properties: { name: value("ethanol") } });
+    expect(seen(named, false)).toEqual([["name"], null]);
+    expect(seen(named, true)).toEqual([["state", "name"], ["finished", "finished", "finished"]]);
+    // (one of them failed at a step, one edited since: those alone say what they are)
+    expect(seen((k) => (k === 0 ? { status: { failed: "no geometry" } } : k === 1 ? { stale: BEFORE_THE_EDIT } : {}), false)).toEqual([["state"], ["failed: no geometry", `edited since: ${BEFORE_THE_EDIT}`, null]]);
+    // (numbers a step gave: 4, 5, 6 are not their places; 1, 2, 3 are)
+    expect(seen((k) => ({ properties: { number: value(k + 4) }, status: "done" }), true)[0]).toEqual(["structure", "state", "number"]);
+    expect(seen((k) => ({ properties: { number: value(k + 1) }, status: "done" }), true)[0]).toEqual(["state", "number"]);
+  });
+
   it("shows in the column every row - drawn only where seen - its values' names with their units", () => {
     const record = (k: number): DrawnRecord => ({ properties: { mw: value(46.07 + k, "g/mol") } });
     const { doc, set } = holding(50, 70, record);
@@ -330,7 +352,8 @@ describe("a set of structures drawn as a table", () => {
     );
     // (a name's chevron before it where it is set to the right: the name read past it)
     const names = [...html.matchAll(/role="columnheader"[^>]*><button[^>]*>(?:<svg.*?<\/svg>)?<span[^>]*>([^<]*)</g)].map((m) => m[1]);
-    expect(names).toEqual(["#", "structure", "SMILES (drawing)", "state", "mw (g/mol)"]);
+    // (which structure each is, its place: # alone)
+    expect(names).toEqual(["#", "SMILES (drawing)", "state", "mw (g/mol)"]);
     expect(html).toContain("120 structures");
     expect(html).toContain(`aria-rowcount="121"`);
     const drawn = html.match(/role="row" aria-rowindex/g) ?? [];

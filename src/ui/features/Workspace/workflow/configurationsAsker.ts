@@ -1,19 +1,14 @@
 /**
- * Who perceives configurations now (workflow/configurations): the plugin that
- * fills the role, asked in its worker - apart from the rest, which is plain
- * data and is read where no worker runs.
+ * Who perceives configurations now (workflow/configurations): Meno itself, from where each entry's atoms are (lib/chem/stereoIn3d), off the
+ * drawing thread (./stereoOff) - apart from the rest, which is plain data and is read where no worker runs. No plugin is asked, and none is
+ * needed.
  */
-import { pluginWorker, rolePlugin } from "../../../../lib/roles/worker";
-import type { Asker } from "./configurations";
+import { axesOf, type Asker } from "./configurations";
+import { stereoRead } from "./stereoOff";
 
-/** Who answers now: the plugin that fills the role, where one does - asked in its worker, set up first where it must be, as any role's. */
+/** Which way of reading a key was made by: another, should the same molecule's key ever be written otherwise. */
+const READING = "2";
+
 export function askerFor(): Asker {
-  const plugin = rolePlugin("configurations");
-  if (!plugin) return { none: "Nothing added tells stereoisomers apart" };
-  return {
-    plugin: plugin.id,
-    name: plugin.name,
-    version: plugin.version,
-    ask: async (molblocks) => (await (await pluginWorker(plugin)).request("configurations", { molblocks })).molecules,
-  };
+  return { version: READING, read: (entries) => stereoRead(entries.map((e) => [e.atoms, e.bonds, e.xyz, axesOf(e)])) };
 }

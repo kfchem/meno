@@ -5,7 +5,8 @@ import {
   type StyleChoice,
 } from "../../../lib/chem/style";
 import type { LayoutOptions } from "../../../lib/chem/layout2d";
-import { useEditor } from "./store";
+import { useAppSettings } from "../../../lib/settings/appSettings";
+import { useEditor, useEditorStoreIfAny } from "./store";
 import { editorLayoutOptions } from "./layoutOptions";
 
 /** The style choice this canvas is drawn in: its workspace's, the one it was made in or given since. */
@@ -17,6 +18,13 @@ export function useStyleChoice(): StyleChoice {
 export function useDrawingStyle(): DrawingStyle {
   const choice = useStyleChoice();
   return useMemo(() => styleOf(choice), [choice]);
+}
+
+/** Whether a charge of one is drawn in a circle here, for a label the interface sets in a line of its own (abbreviations/FormulaText): by this canvas's style, or, outside one, the application's. */
+export function useChargesCircled(): boolean {
+  const store = useEditorStoreIfAny();
+  const chosen = useAppSettings((s) => s.drawingStyle);
+  return styleOf(store?.getState().docStyle ?? chosen).chargeCircles !== "none";
 }
 
 /**

@@ -37,6 +37,8 @@ export interface FieldHost {
   readonly text: string;
   composing: Composing | null;
   focused: boolean;
+  /** Its words are read and copied alone. */
+  asRead?: boolean;
   stirred: number;
   onChange(): void;
   command(c: Command, mac: boolean): void;
@@ -175,6 +177,7 @@ class TextareaField extends Field {
     super(ta, ed);
     this.on<InputEvent>(ta, "beforeinput", (e) => this.onBeforeInput(e));
     this.on(ta, "input", () => this.onInput());
+    this.on(ta, "select", () => this.onSelect());
     this.on(ta, "compositionstart", () => this.onCompositionStart());
     this.on(ta, "compositionend", () => this.onCompositionEnd());
   }
@@ -207,6 +210,14 @@ class TextareaField extends Field {
       return false;
     }
     return super.onKey(e);
+  }
+
+  /** All of the field selected by the system: *Select All* of a Mac's Edit menu, which goes to the field and gives the page no key. The editor's own, as the key's is: the text's, or a table's cell. */
+  private onSelect(): void {
+    const { value, selectionStart: a, selectionEnd: b } = this.ta;
+    if (!this.win || this.composing || !value || a !== 0 || b !== value.length || (a === this.win.sel[0] && b === this.win.sel[1])) return;
+    this.ed.command({ kind: "selectAll" }, IS_MAC);
+    this.sync();
   }
 
   private onBeforeInput(e: InputEvent): void {

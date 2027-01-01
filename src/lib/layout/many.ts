@@ -11,6 +11,7 @@ import { layout2D, type Layout2D } from "./engine";
 import type { LayoutInput } from "./perceive";
 import { notAsGiven } from "./readBack";
 import { bareGraph, coreMatches, graphText, matchedByRank, ringScaffold } from "./scaffold";
+import * as ownMath from "../ownMath";
 
 /** One structure laid out: its drawing (none where the engine could not lay it out) and what it does not show as given (none where it is the molecule given). */
 export type LaidOut = { layout: Layout2D | null; notAsGiven: string[] };
@@ -78,13 +79,13 @@ export function laidOnto(layout: Layout2D, pairs: readonly [number, { x: number;
       c += u * X + v * Y;
       s += u * Y - v * X;
     }
-    const t = Math.atan2(s, c);
-    const [cos, sin] = [Math.cos(t), Math.sin(t)];
+    const t = ownMath.atan2(s, c);
+    const [cos, sin] = [ownMath.cos(t), ownMath.sin(t)];
     let off = 0;
     for (const [i, p] of pairs) {
       const u = mirror * (layout.x[i] - ax);
       const v = layout.y[i] - ay;
-      off += (cos * u - sin * v - (p.x - bx)) ** 2 + (sin * u + cos * v - (p.y - by)) ** 2;
+      off += ownMath.sq(cos * u - sin * v - (p.x - bx)) + ownMath.sq(sin * u + cos * v - (p.y - by));
     }
     return { mirror, cos, sin, off };
   };
@@ -206,7 +207,7 @@ export function arranged(
       const on = laidOnto(l, pairs);
       layouts[i] = on;
       const bond = bondOf(inputs[i], on);
-      off[i] = bond > 0 ? Math.sqrt(pairs.reduce((s, [a, p]) => s + (on.x[a] - p.x) ** 2 + (on.y[a] - p.y) ** 2, 0) / pairs.length) / bond : null;
+      off[i] = bond > 0 ? Math.sqrt(pairs.reduce((s, [a, p]) => s + ownMath.sq(on.x[a] - p.x) + ownMath.sq(on.y[a] - p.y), 0) / pairs.length) / bond : null;
       // (moved, not reshaped: read back again all the same)
       shown[i] = notAsGiven(inputs[i], on);
     });
@@ -248,6 +249,6 @@ function agree(p: readonly boolean[], q: readonly boolean[]): number {
 
 /** A drawing's bond length: its bonds' median. */
 function bondOf(input: LayoutInput, l: Layout2D): number {
-  const lengths = input.bonds.map((b) => Math.hypot(l.x[b.a] - l.x[b.b], l.y[b.a] - l.y[b.b])).sort((p, q) => p - q);
+  const lengths = input.bonds.map((b) => ownMath.hypot(l.x[b.a] - l.x[b.b], l.y[b.a] - l.y[b.b])).sort((p, q) => p - q);
   return lengths.length ? lengths[lengths.length >> 1] : 0;
 }

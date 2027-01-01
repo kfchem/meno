@@ -23,7 +23,8 @@ Blender plugin, in Settings, *Plugins*). A card over the canvas asks:
 - **Picture** or **Film**.
 - Meno's own choices, whoever renders:
   - a film's motion: Meno's own - **turning** once round, about the
-    page's up, each molecule in place; **through its frames**, where one
+    page's up, each molecule in place - structures superposed as one,
+    about the first of them; **through its frames**, where one
     has several, each blended into the next (a conformer set's shown one
     after another, none being a step on the way to the next); or **in the
     vibration** shown, from its calculation's list - only those that can
@@ -103,18 +104,34 @@ down -Z (3.4). Built by `render/renderScene.ts`:
   Where the look colours a bond by its atoms (`bondColouring: "byAtom"`),
   each line is two sticks, its halves, each in its atom's colour, as the
   canvas splits it at its middle.
-- **Its chains as ribbons**, where its look draws them so: one mesh, made
+- **Its chains as ribbons**, those shown so, with or without their atoms
+  (docs/WORKSPACE.md, *Ribbons*): one mesh, made
   as the canvas makes it (`utils/ribbon.ts`), each point in the ribbon's
   colour (`COLOR_0` over a white material, as an NCI surface's below) and
   in the look's finish - clay and white one colour - and the chain atoms
-  the ribbon stands for left out, as the canvas leaves them. Its triangles
+  that are not shown left out, as the canvas leaves them. Its triangles
   face as their normals do (anticlockwise seen from outside, 3.7.2.1): a
   renderer that takes a face's front by its turn, as Cycles does, lights
   it. A film that moves its atoms has the ribbon of each moment, shown
   only then (a scale key of `STEP`, 3.11) - every so many moments where a
   large protein's ribbons, all told, would weigh too much (1.5 million
-  points), each held till the next; the render's frame on the page then
-  says so ("Ribbons move every 4th frame").
+  points), each held till the next; the grey mark beside the render's
+  frame on the page then says so as it is pointed at ("Ribbons move every
+  4th frame").
+- **Superposed structures** (docs/WORKSPACE.md, *Superposition*): each
+  where and as it stands, in its own colour. Told apart by paleness, the
+  others' materials are their colours mixed with white by as much as the
+  canvas shows them paler: solid, not see-through. A film through their
+  frames lays them on the first anew at each moment, by the pairs they are
+  laid by, in the atoms' places at that moment: the one laid has a turn
+  and a place of its own at each, as in a film that turns them about the
+  first - and so has one of a single frame, where the first goes through
+  several. How a file turns one frame of the one laid against another is
+  taken away first, since halfway between two such frames its atoms would
+  be drawn in towards their middle. The first, laid on none, turns as its
+  file turns it from frame to frame, evenly and the shorter way round, and
+  the others with it (`utils/superposition3d` `turnsThrough`): half round,
+  it goes one of the two ways, and keeps to it till it is there.
 - **Lines on its balls**, where its look draws them (`ballLines`): great
   circles about the molecule's own axes - x and y, or all three - each a
   thin ring (`lib/scene/shapes.ts` `unitRing`) lying on its ball, as wide
@@ -199,6 +216,52 @@ before anything is rendered, saying how long it needs to be ("This film
 needs at least 6 s for 3 molecules"): the rule is Meno's, and no renderer
 keeps a copy of it (the boundary, 2026-10-31).
 
+### Several motions in one film
+
+A film may be made of several motions, one after another: a molecule comes,
+is shown, becomes the next, and the last goes. *Moving* offers it, after
+Meno's own motions, as *Several, one after another* - only where a plugin that brings motions says
+what each begins and ends with (`starts`, `ends`: docs/PLUGINS.md,
+*Motions*), and the renderer takes such a film (its interface of version 1.1
+or later, *Presets* there). Meno names no motion: what a motion can be in
+the film follows from what it begins and ends with.
+
+Under *Moving* the card then shows the film as a list, top to bottom as it
+plays (`render/SeveralMotions.tsx`, its rules in `render/filmSteps.ts`):
+
+- **Each molecule**, by its title, as the page says it - its file's name,
+  or with neither its formula - to drag by the handle beside it, or to move
+  with the up and down arrows there; the cross takes it out while another
+  is left.
+- Under it its choices, each one row that opens in place: *Opens with*, on
+  the first - a motion that begins with nothing, or in the dark, and ends
+  with the molecule whole; *Shows*, a motion that begins and ends with it
+  whole; *Becomes ...*, how it becomes the next; and *Closes with*, on the
+  last - a motion that ends with nothing. Each but the change may be
+  *Nothing*.
+- *Every change*, above them: how every molecule becomes the next, chosen
+  once for all; a molecule's own row makes an exception of it, and *As every
+  change* takes that back. A change is a motion that changes one molecule
+  into the next, or one that takes the molecule away and then one that
+  brings the next.
+- *Show one again* puts a molecule in once more, last. Twice running, a
+  molecule has no change between: that is how two motions show it.
+
+Looped, the film has no opening and no closing: the last molecule becomes
+the first. One molecule alone in a Loop is shown by a motion, as nothing
+else would move. Where nothing in the list moves, *Render* cannot be
+pressed, and the card says why - nor where the film would have more frames
+than a film may, 3600: it is not played faster than its motions can be read.
+
+Each motion takes as long as its own shortest, or longer in proportion where
+the film is longer; the card's shortest length is all of theirs together
+("At least 17 s for its 5 motions"). What was chosen for the opening, the
+changes and the closing is remembered for the next film; the molecules are
+that film's own. The entry says the motions as `steps`, in order: each with
+the plugin it is `from`, the motion's id and file, the `molecule` it shows by
+its number in the scene, the one that comes `next` where it is a change, and
+its share of the film's `frames`. It says no `motion`; `mode` stays.
+
 ## Presets
 
 A renderer may take looks, studios and motions from plugins of their own
@@ -260,8 +323,10 @@ maintainer to change later:
   its frame, pictures too: moved or copied, its pictures go with it. Run
   again, the set's pictures are replaced by the new ones - with what it
   did - as **one step to undo**; a run that makes none leaves them as they
-  were and says why. An earlier run kept on the card keeps what it did,
-  not its pictures.
+  were and says why. An earlier run kept on the card keeps its pictures
+  with what it did, and *Show* brings them back. Each picture keeps which
+  entry it is of, so that a slide's step on one is on the same molecule's
+  once it is rendered again (PRESENTING.md, *Steps*).
 - Its jobs are a step's: they wait their turn with the others, and a
   workspace opened again picks them up (the size each picture takes on
   the page kept with its job).
@@ -321,7 +386,10 @@ its button just below it, in a box as wide as two lines of them need or
 as the frame, keeping only its bar. The frame and its words zoom with the
 page alike, so where they go is the same at every zoom, and it is set as
 the render begins, by all it may say as it runs; why one failed goes
-inside where it holds, below where it is long. Words below a frame are
+inside where it holds, below where it is long. A note on how it is made
+is said in the grey mark beside the frame's top right corner, its words
+in the page's tip (WORKSPACE.md, *A thing's notice*); the frame keeps
+room for the mark. Words below a frame are
 part of it on the page: its place is found clear of all with them, they
 are kept clear as it is, and where the view eases to a render, it takes
 them in too. What

@@ -7,6 +7,11 @@
  * a chemist's next bond almost always goes. A chain drawn in one stroke
  * turns 120 degrees at every atom, one way or the other, whichever brings
  * it nearer the pointer, and zigzags when the pointer goes straight.
+ *
+ * Out of an atom of a ring, it also snaps to the next corner of a regular
+ * three- or four-membered ring fused on a ring bond there, outside the
+ * ring, when the pointer is near that way (`corners`, from
+ * ./ringsByHand `smallRingCorners`).
  */
 
 export type Pt = { x: number; y: number };
@@ -25,6 +30,8 @@ const CROWDED = (45 * Math.PI) / 180;
  * without this it went to and fro between them as the pointer crossed.
  */
 const KEEP = (14 * Math.PI) / 180;
+/** How near the pointer's direction a small ring's corner has to be for the bond to go to it (./ringsByHand). */
+const CORNER_REACH = (15 * Math.PI) / 180;
 
 const norm = (a: number) => ((a % TAU) + TAU) % TAU;
 const between = (a: number, b: number) => {
@@ -47,6 +54,8 @@ export type SnappedBond = {
    * can be told from one that only happens to sit on the grid.
    */
   trigonalTo?: number;
+  /** Set when it went to a corner of a small ring fused on a ring's bond (`corners`): exactly there, whatever `length` is. */
+  corner?: true;
 };
 
 /**
@@ -55,6 +64,9 @@ export type SnappedBond = {
  * - in the tie only, the two angles either side of a bond at the atom -
  * while it is no farther from the pointer than `KEEP` more than the
  * angle it would go to, and no nearer another bond than one may be.
+ * `corners` are the places a small ring fused on a ring's bond puts the
+ * bond's end: the one nearest the pointer's direction, within
+ * `CORNER_REACH`, takes it, unless 120 degrees to a bond is nearer still.
  */
 export function snapBond(
   tip: Pt,
@@ -62,8 +74,13 @@ export function snapBond(
   pointer: Pt,
   length: number,
   held?: number,
+  corners: readonly Pt[] = [],
 ): SnappedBond {
   const found = snapFresh(tip, neighbours, pointer, length);
+  const corner = cornerNear(tip, neighbours, pointer, corners);
+  if (corner && !(found.trigonalTo != null && between(found.angle, toward(tip, pointer)) < corner.off)) {
+    return { end: { x: corner.at.x, y: corner.at.y }, angle: corner.angle, corner: true };
+  }
   if (held == null) return found;
   const want = toward(tip, pointer);
   const taken = neighbours
@@ -77,6 +94,24 @@ export function snapBond(
   if (between(held, want) > between(found.angle, want) + KEEP) return found;
   const from = taken.find((a) => [TRIGONAL, -TRIGONAL].some((turn) => between(norm(a + turn), held) < 1e-6));
   return { end: out(tip, held, length), angle: norm(held), ...(from != null ? { trigonalTo: from } : {}) };
+}
+
+/** The corner nearest the pointer's direction from the tip, within `CORNER_REACH` and not crowding a bond there; or null. */
+function cornerNear(tip: Pt, neighbours: Pt[], pointer: Pt, corners: readonly Pt[]): { at: Pt; angle: number; off: number } | null {
+  if (!corners.length) return null;
+  const want = toward(tip, pointer);
+  const taken = neighbours
+    .filter((n) => Math.hypot(n.x - tip.x, n.y - tip.y) > 1e-9)
+    .map((n) => toward(tip, n));
+  let best: { at: Pt; angle: number; off: number } | null = null;
+  for (const at of corners) {
+    if (Math.hypot(at.x - tip.x, at.y - tip.y) < 1e-9) continue;
+    const angle = norm(toward(tip, at));
+    if (taken.some((t) => between(t, angle) < CROWDED)) continue;
+    const off = between(angle, want);
+    if (off <= CORNER_REACH && (!best || off < best.off)) best = { at, angle, off };
+  }
+  return best;
 }
 
 function snapFresh(

@@ -229,6 +229,22 @@ describe("structure document operations", () => {
     expect(replaced.aromaticRings).toEqual({});
   });
 
+  it("clears the page of every kind of thing drawn on it as a file's drawing takes its place, and leaves the rest", () => {
+    // (one of each kind there is, whatever it holds: a kind added to the page fails here until it is said what becomes of it)
+    const kinds = Object.keys(ops.AS_REPLACED).filter((k) => k !== "model") as (keyof typeof ops.AS_REPLACED)[];
+    const d = { ...ethane(), ...Object.fromEntries(kinds.map((k) => [k, [{ id: 3 }]])), nextCycleId: 4 } as unknown as WorkspaceDocument;
+    const next = ops.replaceModel(d, { atoms: [], bonds: [] });
+    const left = kinds.filter((k) => (next[k] as unknown[] | undefined)?.length);
+    expect(left.sort()).toEqual(["conversations", "inks", "pdfs", "pictures", "slides", "texts", "textsLost"]);
+    expect([next.cycles, next.nextCycleId]).toEqual([[], 1]);
+  });
+
+  it("takes a catalytic cycle's steps from the slides with it", () => {
+    const step = (id: number, thing: "cycle" | "picture") => ({ id, motion: "in", things: [{ thing, id: 3 }], start: "click", seconds: 1 });
+    const d = { ...ethane(), cycles: [{ id: 3 }], pictures: [{ id: 3 }], slides: [{ id: 1, x: 0, y: 0, steps: [step(1, "cycle"), step(2, "picture")] }] } as unknown as WorkspaceDocument;
+    expect(ops.replaceModel(d, { atoms: [], bonds: [] }).slides![0].steps!.map((s) => s.id)).toEqual([2]);
+  });
+
   it("renumbers an appended structure so ids stay unique", () => {
     const d = ethane();
     const appended = ops.appendModel(d, {
@@ -275,6 +291,11 @@ describe("structure document operations", () => {
     d = ops.setArrowForm(d, [1], { kind: null, full: false, dash: false, weight: "regular", corners: null, color: null, heads: 2 });
     expect(d.arrows[0]).toEqual({ id: 1, x: 1, y: 2, angle: 0, length: 3, heads: 2 });
     expect(ops.setArrowForm(d, [1], { heads: 2 })).toBe(d);
+    // (an equilibrium's longer line, taken away by "even")
+    const uneven = ops.setArrowForm(d, [2], { longer: "forward" });
+    expect(uneven.arrows[1]).toEqual({ ...d.arrows[1], longer: "forward" });
+    expect(ops.setArrowForm(uneven, [2], { longer: "even" }).arrows[1]).toEqual(d.arrows[1]);
+    expect(ops.setArrowForm(d, [2], { longer: "even" })).toBe(d);
     // (brought with a paste: as it was, each new id)
     const pasted = ops.withImportedScheme(ethane(), ops.schemeOf({ ...ethane().model, arrows: d.arrows }));
     expect(pasted.arrows[1]).toMatchObject({ kind: "equilibrium", corners: [{ along: 0.5, across: 1 }], color: "#c44848" });
@@ -471,6 +492,75 @@ describe("an abbreviation", () => {
     expect(methyl.y).toBeCloseTo(-L, 6);
   });
 
+  describe("whose middle atom has three like ends - tBu, TMS, SiMe3, CF3, CCl3 - drawn out as Clean-up draws the molecule it makes", () => {
+    const B = NOMINAL_BOND_LENGTH;
+    // (the label on a cyclohexane's atom, out of the ring; on the end of a zigzag chain of four carbons; on one atom of `el` bonded to
+    // nothing else; on nothing)
+    const on = (where: "ring" | "chain" | "lone" | string, label: string) => {
+      let d = emptyWorkspaceDocument();
+      const at = (x: number, y: number, el?: string) => {
+        d = ops.addAtom(d, x, y, el);
+        return d.model.atoms[d.model.atoms.length - 1].id;
+      };
+      if (where === "lone") {
+        const id = at(0, 0, label);
+        return { d, id };
+      }
+      let last: number;
+      if (where === "ring") {
+        const ring = [0, 1, 2, 3, 4, 5].map((k) => at(B * Math.cos((k * Math.PI) / 3 + Math.PI / 6), B * Math.sin((k * Math.PI) / 3 + Math.PI / 6)));
+        ring.forEach((a, k) => (d = ops.addBond(d, a, ring[(k + 1) % 6], 1)));
+        last = ring[0];
+      } else if (where === "chain") {
+        const chain = [0, 1, 2, 3].map((k) => at((k * B * Math.sqrt(3)) / 2, k % 2 ? B / 2 : 0));
+        chain.slice(1).forEach((a, k) => (d = ops.addBond(d, chain[k], a, 1)));
+        last = chain[3];
+      } else last = at(-B, 0, where);
+      const p = d.model.atoms.find((a) => a.id === last)!;
+      // (on from the last atom: out of the ring along its own radius, on along the zigzag, to the right of the one atom)
+      const r = Math.hypot(p.x, p.y);
+      const id = where === "ring" ? at(p.x + (B * p.x) / r, p.y + (B * p.y) / r, label) : where === "chain" ? at(p.x + (B * Math.sqrt(3)) / 2, p.y - B / 2, label) : at(p.x + B, p.y, label);
+      d = ops.addBond(d, last, id, 1);
+      return { d, id };
+    };
+    // (the gaps between the bonds at the atom the label was on, once drawn out: in degrees, rounded, smallest first)
+    const gapsAt = (m: Model, id: number) => {
+      const a = m.atoms.find((x) => x.id === id)!;
+      const t = m.bonds
+        .filter((b) => b.a === id || b.b === id)
+        .map((b) => m.atoms.find((x) => x.id === (b.a === id ? b.b : b.a))!)
+        .map((p) => Math.atan2(p.y - a.y, p.x - a.x))
+        .sort((p, q) => p - q);
+      return t.map((v, k) => Math.round(((k + 1 < t.length ? t[k + 1] : t[0] + 2 * Math.PI) - v) * (180 / Math.PI))).sort((p, q) => p - q);
+    };
+    const labels = ["tBu", "TMS", "SiMe3", "CF3", "CCl3"];
+
+    it("on a skeleton - a ring's atom, a chain's end - as a trident: its three ends fanned 60 degrees apart, away from the skeleton, nothing else moved", () => {
+      for (const label of labels)
+        for (const where of ["ring", "chain"]) {
+          const { d, id } = on(where, label);
+          const out = ops.expandAbbreviation(d, id);
+          expect([label, where, gapsAt(out.model, id)]).toEqual([label, where, [60, 60, 120, 120]]);
+          for (const b of d.model.atoms) if (b.id !== id) expect(out.model.atoms.find((a) => a.id === b.id)).toMatchObject({ x: b.x, y: b.y });
+        }
+    });
+
+    it("on one atom bonded to nothing else - tert-butanol's O, tert-butyl chloride's Cl, CFCl3's F, neopentane's C - as the upright cross of a molecule with four ends", () => {
+      for (const label of labels)
+        for (const el of ["O", "Cl", "F", "C"]) {
+          const { d, id } = on(el, label);
+          expect([label, el, gapsAt(ops.expandAbbreviation(d, id).model, id)]).toEqual([label, el, [90, 90, 90, 90]]);
+        }
+    });
+
+    it("bonded to nothing, as the molecule it makes with an H where it would be bonded - isobutane, trimethylsilane, CHF3, CHCl3 - its three ends 120 degrees apart; TMS, which alone is tetramethylsilane, as the upright cross", () => {
+      for (const label of labels) {
+        const { d, id } = on("lone", label);
+        expect([label, gapsAt(ops.expandAbbreviation(d, id).model, id)]).toEqual([label, label === "TMS" ? [90, 90, 90, 90] : [120, 120, 120]]);
+      }
+    });
+  });
+
   it("is gone with what it stood for once relabelled", () => {
     const { d, o } = withOMe({ atoms: [{ el: "O", x: 0, y: 0 }], bonds: [], attach: [0] });
     const out = ops.setAtomChemistry(d, o, { el: "N" });
@@ -548,6 +638,32 @@ describe("molecules in 3D on the page", () => {
     expect(ops.setLook3d(d, [1, 2], "primary")).toBe(d);
     // (back to the primary: no look of its own left)
     expect("look" in ops.setLook3d(second, [1], "primary").molecules3d![0]).toBe(false);
+  });
+
+  it("show a PDB entry's chains as chosen in the look each is in, the other look's as they were; one with no chain, as it was", () => {
+    // (three residues of a chain, an alpha carbon each)
+    const chain = {
+      atoms: [0, 1, 2].map((k) => ({ el: "C", x: 3.8 * k, y: 0, z: 0 })),
+      bonds: [],
+      biopolymer: { names: ["CA", "CA", "CA"], residueOf: [0, 1, 2], residues: [1, 2, 3].map((seq) => ({ name: "ALA", chain: "A", seq, iCode: "", standard: true })), structure: [null, null, null] },
+    };
+    const ribbons = (look: string) => look === "primary";
+    let d = ops.addMolecule3d(doc(), { ...chain, at: { x: 0, y: 0 } });
+    d = ops.addMolecule3d(d, { ...chain, at: { x: 0, y: 9 }, look: "secondary" });
+    d = ops.addMolecule3d(d, { ...water, at: { x: 9, y: 0 } });
+    const shown = ops.setChainsDrawn(d, [1, 2, 3], { atoms: "shown" }, ribbons);
+    // (the second, in the look of atoms, has them shown already)
+    expect(shown.molecules3d!.map((m) => m.chainsDrawn)).toEqual([{ primary: { atoms: "shown" } }, undefined, undefined]);
+    expect(shown.molecules3d![1]).toBe(d.molecules3d![1]);
+    expect(shown.molecules3d![2]).toBe(d.molecules3d![2]);
+    const both = ops.setChainsDrawn(ops.setLook3d(shown, [1], "secondary"), [1], { ribbon: true }, ribbons);
+    expect(both.molecules3d![0].chainsDrawn).toEqual({ primary: { atoms: "shown" }, secondary: { ribbon: true } });
+    // (each back to what its look has: nothing left said)
+    const one = ops.setChainsDrawn(both, [1], { ribbon: false }, ribbons);
+    expect(one.molecules3d![0].chainsDrawn).toEqual({ primary: { atoms: "shown" } });
+    expect("chainsDrawn" in ops.setChainsDrawn(ops.setLook3d(one, [1], "primary"), [1], { atoms: "hidden" }, ribbons).molecules3d![0]).toBe(false);
+    // (as it is already: the same document)
+    expect(ops.setChainsDrawn(shown, [1], { atoms: "shown" }, ribbons)).toBe(shown);
   });
 
   it("take new places in the frame shown - an edit of their shape - with their stereo labels as they now are", () => {

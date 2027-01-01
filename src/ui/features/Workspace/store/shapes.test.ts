@@ -53,13 +53,13 @@ describe("shapes on the page", () => {
     expect(state().shapes[0].stroke).toBe("none");
     state().colourShapes([id], "fill", null);
     expect("fill" in state().shapes[0]).toBe(false);
-    state().orderShapes([id], true);
+    state().orderThings({ shapes: [id] }, true);
     expect(state().shapes.map((s) => s.id)).toEqual([other, id]);
     const depth = doc.history().undoDepth;
     // (where it is already: no step)
-    state().orderShapes([id], true);
+    state().orderThings({ shapes: [id] }, true);
     expect(doc.history().undoDepth).toBe(depth);
-    state().orderShapes([id], false);
+    state().orderThings({ shapes: [id] }, false);
     expect(state().shapes.map((s) => s.id)).toEqual([id, other]);
   });
 
@@ -125,7 +125,7 @@ describe("shapes on the page", () => {
     const { state } = editor();
     const a = state().addShape({ ...BOX, fill: "#b2d9e4", radius: 3 })!;
     const b = state().addShape({ kind: "line", x0: 0, y0: 0, x1: 9, y1: 0, dash: true })!;
-    state().orderShapes([b], false);
+    state().orderThings({ shapes: [b] }, false);
     const text = workspaceText(state());
     expect(JSON.parse(text).shapes.map((s: { id: number }) => s.id)).toEqual([b, a]);
     const other = editor();

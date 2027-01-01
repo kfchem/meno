@@ -4,33 +4,42 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useMemo, useRef, useState, useEffect } from "react";
 import { useEditor, useEditorStore } from "../store";
 import { ringRested, ringUnder } from "./ringUnder";
-import {
-  circlePoints,
-  ringCircles,
-  type LayoutOptions,
-} from "../../../../lib/chem/layout2d";
+import { circlePoints, type LayoutOptions } from "../../../../lib/chem/layout2d";
+import { endsDrag, movePress, startPress, type Press } from "../utils/press";
+import { circlesToGive } from "../utils/rings";
 import CapJoinLine from "./CapJoinLine";
 import { drawnInk } from "./drawnInk";
 import { thinLine } from "../pageGl/units";
 import { editorLayoutOptions } from "../layoutOptions";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
+import { levelStep, restingAt, type Level } from "./ringTiming";
+import JoinedGroup from "../presenting/AwayGroup";
+import { strengthOf } from "../utils/appear";
+import { circleAtoms } from "./structureStrength";
+
+/** The atoms a circle is round, by their ids: its ring's, or the two seen along their bond, by its key - or, one of a ring seen in perspective, which has none, the atom nearest its middle. */
+function ringAtoms(c: { c: { x: number; y: number }; key?: string }, atoms: readonly { id: number; x: number; y: number }[]): number[] {
+  if (c.key) return (c.key.match(/\d+/g) ?? []).map(Number);
+  const far = (a: { x: number; y: number }) => Math.hypot(a.x - c.c.x, a.y - c.c.y);
+  return atoms.length ? [atoms.reduce((n, a) => (far(a) < far(n) ? a : n)).id] : [];
+}
+import { atLevel } from "../pageGl/levels";
 
 export default function AromaticCircles2D() {
   const { camera, invalidate } = useThree();
   const style = useDrawingStyle();
-  const { toggleAromatic, toggleRing, aromaticEnabled, aromaticRings } =
-    useEditor();
+  const { toggleRing } = useEditor();
   // the rings' circles come with the rest of the drawing
-  const { atoms, bonds, opts, layout } = useDrawnLayout();
+  const { atoms, bonds, opts, layout, growing, leaving, held, levels, goingOver } = useDrawnLayout();
   const [now, setNow] = useState(0);
   // each circle as last laid out, with how far it is in view; the preview's
   // last place, with how far it is in view
-  const circleSeen = useRef(new Map<string, { level: number; c: any }>());
+  const circleSeen = useRef(new Map<string, { level: number; c: any; atom: number; gone: boolean; byWay?: boolean }>());
   const circleOn = useRef(new Set<string>());
-  const previewSeen = useRef<{ level: number; on: boolean; last: { x: number; y: number; inner: number; outer: number } | null }>({
-    level: 0,
+  const previewSeen = useRef<{ level: Level; on: boolean; last: { x: number; y: number; inner: number; outer: number } | null }>({
+    level: restingAt(0),
     on: false,
     last: null,
   });
@@ -43,11 +52,11 @@ export default function AromaticCircles2D() {
       setNow(performance.now());
       invalidate();
     }
-    const d = Math.min(dt, 1 / 20);
+    const d = frameStep(dt);
     let moving = false;
     for (const [k, e] of circleSeen.current) {
       const to = circleOn.current.has(k) ? 1 : 0;
-      if (e.level !== to) {
+      if (e.level !== to && !e.byWay) {
         const n = follow(e.level, to, d, TAU.quick);
         e.level = Math.abs(n - to) < 0.01 ? to : n;
         moving = true;
@@ -55,12 +64,7 @@ export default function AromaticCircles2D() {
       if (e.level === 0 && to === 0) circleSeen.current.delete(k);
     }
     const p = previewSeen.current;
-    const pTo = p.on ? 1 : 0;
-    if (p.level !== pTo) {
-      const n = follow(p.level, pTo, d, TAU.quick);
-      p.level = Math.abs(n - pTo) < 0.01 ? pTo : n;
-      moving = true;
-    }
+    if (levelStep(p.level, p.on ? 1 : 0, dt)) moving = true;
     if (moving) {
       setFrame((f) => f + 1);
       invalidate();
@@ -79,16 +83,12 @@ export default function AromaticCircles2D() {
   // nothing here again)
   const zoom = useDrawnZoom((z) => (hoverCenter || circleSeen.current.size || ((layout as any).circles ?? []).length ? z : 0));
 
-  // Every ring's circle, as it would be drawn turned on, to discover ring
-  // centers even when enabled=false: the circles alone, not the drawing
+  // Every ring's circle that can be turned on, as it would be drawn, to
+  // discover ring centers even when enabled=false: the circles alone, not the drawing
   // laid out again with them, and the same at any zoom - worked out when
   // the pointer looks for one, for the drawing as it stands then, rather
   // than at every frame the drawing moves (a drag, a glide)
-  const prevOpts: LayoutOptions = useMemo(
-    () =>
-      editorLayoutOptions(style, { aromaticCircle: true }),
-    [style]
-  );
+  const prevOpts: LayoutOptions = useMemo(() => editorLayoutOptions(style), [style]);
   const drawing = useRef({ atoms, bonds, prevOpts });
   drawing.current = { atoms, bonds, prevOpts };
   const ringsFound = useRef<{
@@ -102,9 +102,7 @@ export default function AromaticCircles2D() {
     if (was && was.of.atoms === now.atoms && was.of.bonds === now.bonds && was.of.prevOpts === now.prevOpts) {
       return was.centers;
     }
-    const cs: Array<{ x: number; y: number; r: number; key?: string }> = [];
-    for (const c of ringCircles(now.atoms, now.bonds, now.prevOpts).circles)
-      if (c) cs.push({ x: c.c.x, y: c.c.y, r: c.r, key: c.key });
+    const cs = circlesToGive(now.atoms, now.bonds, now.prevOpts).map((c) => ({ x: c.c.x, y: c.c.y, r: c.r, key: c.key }));
     ringsFound.current = { of: now, centers: cs };
     return cs;
   };
@@ -117,6 +115,9 @@ export default function AromaticCircles2D() {
   const hoverCenterRef = useRef<typeof hoverCenter>(null);
   const hoverStartRef = useRef<number | null>(null);
   const pendingToggleRef = useRef(false);
+  // (the press the button is down for: one that goes further than a click's wobble drags the view, and the click it ends in turns no
+  //  circle, though the ring it began in lies under it still, moved along with the view)
+  const press = useRef<Press | null>(null);
   // where the pointer last was on the canvas, and the look for the ring under it again: a change of the drawing under a still pointer
   const pointerAt = useRef<{ x: number; y: number } | null>(null);
   const restedAgain = useRef<() => void>(() => {});
@@ -125,7 +126,9 @@ export default function AromaticCircles2D() {
   }, [hoverCenter]);
   useEffect(() => {
     hoverStartRef.current = hoverStart;
-  }, [hoverStart]);
+    // (a frame as a ring is come to and as it is left: the canvas draws on demand, and the frames of the preview's coming and going follow from it)
+    invalidate();
+  }, [hoverStart, invalidate]);
 
   // The drawing changing under a pointer that has not moved (an undo or
   // redo, a ring taken away or moved): the ring it rests on is looked for
@@ -156,6 +159,13 @@ export default function AromaticCircles2D() {
       return hs != null && performance.now() - hs >= 500;
     };
     const rested = (clientX: number, clientY: number) => {
+      // (what is dragged or turned goes with the pointer: no ring is pointed at, and none is looked for, till it is let go -
+      //  worked out at each move, every ring of the drawing was found again for each)
+      if (store.getState().panHold.active) {
+        setHoverCenter(null);
+        setHoverStart(null);
+        return;
+      }
       const rect = el.getBoundingClientRect();
       const cw = el.clientWidth || 1;
       const ch = el.clientHeight || 1;
@@ -182,6 +192,7 @@ export default function AromaticCircles2D() {
       }
     };
     const onMove = (e: PointerEvent) => {
+      if (press.current) press.current = movePress(press.current, e.clientX, e.clientY);
       pointerAt.current = { x: e.clientX, y: e.clientY };
       rested(e.clientX, e.clientY);
     };
@@ -191,21 +202,31 @@ export default function AromaticCircles2D() {
     };
     const onLeave = () => {
       pointerAt.current = null;
+      setHoverCenter(null);
+      setHoverStart(null);
     };
     el.addEventListener("pointerleave", onLeave);
     const onClick = (e: MouseEvent) => {
+      const dragged = endsDrag(press.current, e.clientX, e.clientY);
+      press.current = null;
+      if (dragged) {
+        pendingToggleRef.current = false;
+        return;
+      }
       // recompute hit at click time
       const found = circleAt(e);
       if ((pendingToggleRef.current && found) || (found && dwelt())) {
         if (found?.key) toggleRing(found.key);
-        else toggleAromatic();
         pendingToggleRef.current = false;
         e.stopPropagation();
         e.preventDefault();
       }
     };
     const onPointerDownCapture = (e: PointerEvent) => {
-      if (circleAt(e) && dwelt()) {
+      press.current = startPress(e.clientX, e.clientY);
+      pendingToggleRef.current = false;
+      // (the right button's opens the menu or moves the view, here as elsewhere)
+      if (e.button === 0 && circleAt(e) && dwelt()) {
         pendingToggleRef.current = true; // mark for click to handle once
         e.stopPropagation();
         e.preventDefault();
@@ -225,21 +246,32 @@ export default function AromaticCircles2D() {
         capture: true,
       } as any);
     };
-  }, [gl, camera, store, toggleRing, toggleAromatic]);
+  }, [gl, camera, store, toggleRing]);
 
   // Each circle comes into view as it is turned on - opening out a little
   // as it fades in - and goes out of it as it is turned off; the preview of
-  // one fades in and out the same way (TAU.quick).
+  // one fades in and out the same way (TAU.quick). One of a structure coming
+  // into view or leaving the page is drawn whole, its line as fine and as
+  // strong as the structure's are (utils/appear): it comes with it, and is
+  // gone with it.
   const circlesNow = ((layout as any).circles ?? []) as any[];
   {
     const now = new Set<string>();
+    const of = circleAtoms(layout, atoms);
     circlesNow.forEach((c, i) => {
       const k = c.key ?? `circle-${i}`;
       now.add(k);
-      const e = circleSeen.current.get(k) ?? { level: 0, c };
+      const atom = of[i];
+      const e = circleSeen.current.get(k) ?? { level: growing?.has(atom) || held?.has(atom) ? 1 : 0, c, atom, gone: false };
       e.c = c;
+      e.atom = atom;
+      e.gone = !!leaving?.has(atom);
+      // (the drawing going over from one with it to one without, or back: as large as that says, in step with the double bonds it stands for - and there, or gone, as that ends)
+      if (goingOver || e.byWay) e.level = layout.faint?.circles?.[i] ?? 1;
+      e.byWay = goingOver;
       circleSeen.current.set(k, e);
     });
+    for (const [k, e] of circleSeen.current) if ((e.gone || e.byWay) && !now.has(k)) circleSeen.current.delete(k);
     circleOn.current = now;
   }
   const preview = (() => {
@@ -253,16 +285,17 @@ export default function AromaticCircles2D() {
     const outer = Math.max(thicknessWorld * 1.2, targetR * (0.7 + 0.3 * ease));
     const inner = Math.max(0, outer - thicknessWorld);
     // (none for a ring whose circle is already on)
-    const alreadyOn = (hoverCenter as any).key ? !!aromaticRings[(hoverCenter as any).key] : aromaticEnabled;
-    if (alreadyOn) return null;
+    if (circlesNow.some((c) => c.key === (hoverCenter as any).key)) return null;
     return { x: hoverCenter.x, y: hoverCenter.y, inner, outer };
   })();
   if (preview) previewSeen.current.last = preview;
   previewSeen.current.on = !!preview;
   const lastPreview = previewSeen.current.last;
+  // (each on the level of the page its structure is on)
+  const levelled = new Map(levels?.flatMap((l) => l.drawn.layout.circles.map((c) => [c as unknown, l.level] as const)));
   return (
     <group>
-      {[...circleSeen.current.entries()].map(([k, { level, c }]) => {
+      {[...circleSeen.current.entries()].map(([k, { level, c, atom }]) => {
         // (an ellipse, for a ring seen in perspective)
         const grow = 0.85 + 0.15 * level;
         const pts: [number, number, number][] = circlePoints(c).map((p) => [
@@ -274,11 +307,13 @@ export default function AromaticCircles2D() {
           opts.units === "world"
             ? opts.lineWidthPx * Math.max(zoom, 1e-6)
             : opts.lineWidthPx;
+        // (as large as its structure is shown, one coming in as it grows with it: `Circle.times`)
         // (thinner than a device pixel, a device pixel wide and as faint as the bonds: components/drawnInk)
-        const thin = thinLine(lw, 1 / Math.max(dpr, 1));
+        const thin = thinLine(lw * (c.times ?? 1), 1 / Math.max(dpr, 1));
         return (
+          <JoinedGroup key={k} atoms={() => ringAtoms(c, atoms)}>
+          <group userData={atLevel(levelled.get(c))}>
           <CapJoinLine
-            key={k}
             points={pts}
             color={c.color ?? opts.bondColor ?? "black"}
             lineWidth={thin.width}
@@ -288,18 +323,20 @@ export default function AromaticCircles2D() {
             depthTest={false}
             depthWrite={false}
             renderOrder={25}
-            opacity={level * drawnInk(opts, zoom, dpr).ink}
+            opacity={level * strengthOf(atom, growing, held) * drawnInk(opts, zoom, dpr).ink}
           />
+          </group>
+          </JoinedGroup>
         );
       })}
       {/* hover preview ring (gray), opening out as it fades in */}
-      {lastPreview && previewSeen.current.level > 0 && (
+      {lastPreview && previewSeen.current.level.at > 0 && (
         <mesh position={[lastPreview.x, lastPreview.y, 0]} renderOrder={24}>
           <ringGeometry args={[lastPreview.inner, lastPreview.outer, 64]} />
           <meshBasicMaterial
             color="#999"
             transparent
-            opacity={0.85 * previewSeen.current.level}
+            opacity={0.85 * previewSeen.current.level.at}
             depthTest={false}
             depthWrite={false}
           />

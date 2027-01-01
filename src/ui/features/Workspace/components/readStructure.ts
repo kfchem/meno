@@ -11,9 +11,10 @@
 import type { EditorStore } from "../store";
 import type { PictureItem } from "../store/types";
 import { styleOf } from "../../../../lib/chem/style";
-import { pageBoxes } from "../utils/freePlace";
-import { placedBeside } from "../utils/figures";
-import { readBox, readPicture } from "../utils/readFigure";
+import { conversationRooms, pageBoxes } from "../utils/freePlace";
+import { placedBeside } from "../utils/figurePlaces";
+import { doorFor } from "../parts/asked";
+import { part } from "../parts/registry";
 
 type Region = { x0: number; y0: number; x1: number; y1: number };
 
@@ -44,7 +45,10 @@ export async function readStructure(
   ui.working(by === "plugin" ? "Reading the picture with the plugin…" : "picture" in source ? "Reading the picture…" : "Reading the figure…");
   ui.say(null);
   try {
-    const read = "picture" in source ? await readPicture(source.picture, by) : await readBox(source.sha256, source.page, source.box, ui.working, by);
+    // (what reads them: there in the app; on its way in a page that is not Meno's, what was asked is done once it has come)
+    const reads = part("pictureReading") ?? (await doorFor("pictureReading", store));
+    if (!reads) return;
+    const read = "picture" in source ? await reads.readPicture(source.picture, by) : await reads.readBox(source.sha256, source.page, source.box, ui.working, by);
     if ("none" in read) {
       ui.say(read.none);
       // (a picture Meno read nothing from: the plugin chosen to read pictures offered by name - run only when the chemist asks)
@@ -52,9 +56,9 @@ export async function readStructure(
       return;
     }
     const st = store.getState();
-    // (clear of all there is on the page - structures, words, arrows, pictures, PDFs, sheets, molecules in 3D - as what Open puts down is)
+    // (clear of all there is on the page - structures, words, arrows, pictures, PDFs, sheets, molecules in 3D - and of conversations' frames, as what Open puts down is)
     const style = styleOf(st.docStyle);
-    const placed = placedBeside(read, region, pageBoxes(st, style), style);
+    const placed = placedBeside(read, region, [...pageBoxes(st, style), ...conversationRooms(st)], style);
     // (selected and shown - the view moved to take it in, where the column or the view's edge hides it: modelSlice `putRead`)
     store.getState().putRead(placed.model, placed.scheme);
     // (structures left out for an atom with more bonds than it takes: said, with the rest placed)

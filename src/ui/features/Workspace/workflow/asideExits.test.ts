@@ -7,10 +7,10 @@ import type { Molecule3D } from "../store/types";
 import { cardLines } from "../pageGl/cardFace";
 import { resultOf } from "./flow";
 import { ONE_INPUT } from "./kinds";
-import { BETWEEN, CARD_H, CARD_TALL, CARD_W, GAP, PX, portDown } from "./look";
+import { BETWEEN, CARD_H, CARD_TALL, CARD_W, PORT_DOWN, PX, stepTakes } from "./look";
 import { addSet, addStep, addStepFrom, connect, moveStep, openedSet } from "./model";
 import { heldSets, setsOnPage, unseenSets } from "./onPage";
-import { clearOf, exitStart, frameAt, placeBelow, placeCard } from "./place";
+import { clearOf, frameAt, placeBelow, placeCard } from "./place";
 import { placeResults, type RunResults, type RunWith } from "./run";
 
 const extentOf: RunWith["extentOf"] = () => ({ x0: -2, x1: 2, y0: -2, y1: 2 });
@@ -111,67 +111,109 @@ describe("an exit for what a step sets aside (docs/WORKFLOWS.md, *Exits that set
 describe("a step added from an exit's port (docs/WORKFLOWS.md, *A step added from an exit*)", () => {
   /** A Filter (step 1) not run yet: its sets 2, kept, and 3, the rest. */
   const filter = () => addStep(emptyWorkspaceDocument(), "filter", 0, 0);
+  /** Where a wire let go at `at` is put to Quick Add: the card's top left for its first input, as Workspace passes it. */
+  const letGo = (at: { x: number; y: number }) => ({ x: at.x, y: at.y + PORT_DOWN });
+  const port = (s: { x: number; y: number }, k = 0) => stepTakes(s, k);
 
-  it("goes close by: GAP right of the card, its input level with the exit's port, wired - wherever the wire was let go", () => {
+  it("goes where the wire was let go: its input port lies exactly at that point, wired - wherever it was", () => {
     const doc = filter();
-    const added = addStepFrom(doc, "energy", { set: 2 }, 900, -700, {}, "some-program");
+    const at = { x: 3 * CARD_W, y: -2 * CARD_TALL };
+    const g = letGo(at);
+    const added = addStepFrom(doc, "energy", { set: 2 }, g.x, g.y, {}, "some-program");
     const s = lastStep(added);
-    expect([s.kind, s.x, s.y]).toEqual(["energy", CARD_W + GAP, exitStart(doc.steps![0], "out").y + portDown(0)]);
+    expect([s.kind, port(s)]).toEqual(["energy", at]);
     expect(added.wires!.map((w) => [w.from, w.to])).toEqual([[{ set: 2 }, { step: s.id, port: ONE_INPUT }]]);
-    // (the frame it comes from, Not run yet, where the card now stands, is no hindrance: wired on, it is held off the page)
+    // (the frame it comes from, Not run yet, wired on, is held off the page: no hindrance, where the card now stands)
     expect(heldSets(added).has(2)).toBe(true);
+    // (from a later exit alike)
+    const rest = lastStep(addStepFrom(doc, "energy", { set: 3 }, g.x, g.y, {}, "some-program"));
+    expect(port(rest)).toEqual(at);
   });
 
-  it("from a later exit, level with that port where it can be - where it cannot, plainly beneath the card it comes from, clear of what is there", () => {
+  it("is where the wire was let go even where that is the exit's own frame, held off the page - and clear of it where the chemist opened it", () => {
     const doc = filter();
-    const added = addStepFrom(doc, "energy", { set: 3 }, 900, -700, {}, "some-program");
-    const s = lastStep(added);
-    const kept = setOf(doc, 2);
-    expect(s.x).toBe(CARD_W + GAP);
-    // (the kept set's frame, shown and not run yet, stands where the card would be level with the rest's port)
-    expect(exitStart(doc.steps![0], "rest").y + portDown(0)).toBeGreaterThan(kept.y0 - BETWEEN);
-    expect(s.y).toBeLessThanOrEqual(kept.y0 - BETWEEN + 1e-9);
-    // (a step down, not a row out of line: its top the page's room under the card it comes from, drawn as tall as it can be)
-    expect(s.y).toBeLessThanOrEqual(doc.steps![0].y - CARD_TALL - BETWEEN + 1e-9);
-    // (clear of all that was there but the set its wire comes from)
-    expect(clearOf(doc, frameAt(s.x, s.y, CARD_W, CARD_H), { set: 3 })).toBe(true);
-    expect(added.wires!.map((w) => w.from)).toEqual([{ set: 3 }]);
+    const frame = setOf(doc, 2);
+    const at = { x: frame.x0, y: frame.y1 };
+    const held = lastStep(addStepFrom(doc, "energy", { set: 2 }, ...Object.values(letGo(at)) as [number, number], {}, "some-program"));
+    expect(port(held)).toEqual(at);
+    const opened = openedSet(connect(addStep(doc, "energy", 900, 0, {}, "some-program"), { set: 2 }, 4), 2, true);
+    const near = lastStep(addStepFrom(opened, "energy", { set: 2 }, ...Object.values(letGo(at)) as [number, number], {}, "some-program"));
+    const card = frameAt(near.x, near.y, CARD_W, CARD_TALL);
+    const f = setOf(opened, 2);
+    expect(card.x0 < f.x1 + BETWEEN && f.x0 < card.x1 + BETWEEN && card.y0 < f.y1 + BETWEEN && f.y0 < card.y1 + BETWEEN).toBe(false);
   });
 
-  it("into a later input, level with that input: a table of bond changes into Measure's Atoms", () => {
-    // (its Mapped set's frame, shown and not run yet, left out: it stands where the card goes, and would send it lower)
+  it("let go over a card goes to the nearest place clear of it - straight down, a card's height and BETWEEN, in steps of BETWEEN - and nothing else moves", () => {
+    const base = addStep(filter(), "energy", 4 * CARD_W, -3 * CARD_TALL, {}, "some-program");
+    const card = base.steps![base.steps!.length - 1];
+    const at = { x: card.x, y: card.y - PORT_DOWN };
+    const g = letGo(at);
+    const added = addStepFrom(base, "energy", { set: 2 }, g.x, g.y, {}, "some-program");
+    const s = lastStep(added);
+    const rings = Math.ceil((CARD_TALL + BETWEEN) / BETWEEN);
+    expect(s.x).toBe(at.x);
+    expect(port(s).y).toBeCloseTo(at.y - rings * BETWEEN, 9);
+    // (one step nearer would not be clear: the answer is the nearest, not a far one)
+    const nearer = frameAt(s.x, s.y + BETWEEN, CARD_W, CARD_TALL);
+    const was = frameAt(card.x, card.y, CARD_W, CARD_TALL);
+    expect(nearer.y0 < was.y1 + BETWEEN && was.y0 < nearer.y1 + BETWEEN).toBe(true);
+    // (the steps that stood stand: nothing else moved)
+    expect(added.steps!.slice(0, 2)).toEqual(base.steps);
+  });
+
+  it("with the way down and up blocked too, goes right of the card it was let go over, not left", () => {
+    let base = filter();
+    const x = 4 * CARD_W;
+    // (sets the chemist made: a step's card has its exits' frames beside it, which would block the right too)
+    for (const y of [-3 * CARD_TALL, -3 * CARD_TALL - CARD_TALL - BETWEEN, -3 * CARD_TALL + CARD_TALL + BETWEEN]) base = addSet(base, { x0: x, y0: y - CARD_TALL, x1: x + CARD_W, y1: y });
+    const at = { x, y: -3 * CARD_TALL - PORT_DOWN };
+    const g = letGo(at);
+    const s = lastStep(addStepFrom(base, "energy", { set: 2 }, g.x, g.y, {}, "some-program"));
+    expect([port(s).y, s.x]).toEqual([at.y, x + Math.ceil((CARD_W + BETWEEN) / BETWEEN) * BETWEEN]);
+  });
+
+  it("three in a row: each goes where it was let go, from the one before's exit", () => {
+    let doc = filter();
+    let from = 2;
+    for (const at of [{ x: 3 * CARD_W, y: -CARD_TALL }, { x: 5 * CARD_W, y: -3 * CARD_TALL }, { x: 7 * CARD_W, y: -5 * CARD_TALL }]) {
+      const g = letGo(at);
+      doc = addStepFrom(doc, "energy", { set: from }, g.x, g.y, {}, "some-program");
+      const s = lastStep(doc);
+      expect(port(s)).toEqual(at);
+      from = resultOf(doc, s.id)!.id;
+    }
+    expect(doc.wires!.length).toBe(3);
+  });
+
+  it("into a later input, that input lies at the point: a table of bond changes into Measure's Atoms", () => {
     const made = addStep(emptyWorkspaceDocument(), "atom-map", 0, 0);
     const map = { ...made, sets: made.sets!.filter((b) => b.made!.exit !== "out") };
     const changes = resultOf(map, 1, "changes")!.id;
-    const added = addStepFrom(map, "measure", { set: changes }, 900, -700);
-    const s = lastStep(added);
-    expect(added.wires!.map((w) => w.to.port)).toEqual(["atoms"]);
-    expect([s.x, s.y]).toEqual([CARD_W + GAP, exitStart(map.steps![0], "changes").y + portDown(1)]);
+    const at = { x: 3 * CARD_W, y: -2 * CARD_TALL };
+    const g = letGo(at);
+    const s = lastStep(addStepFrom(map, "measure", { set: changes }, g.x, g.y));
+    expect(map && addStepFrom(map, "measure", { set: changes }, g.x, g.y).wires!.map((w) => w.to.port)).toEqual(["atoms"]);
+    expect(port(s, 1)).toEqual(at);
   });
 
-  it("keeps clear of the frame it comes from where the chemist opened it", () => {
-    let doc = filter();
-    doc = openedSet(connect(addStep(doc, "energy", 900, 0, {}, "some-program"), { set: 2 }, 4), 2, true);
-    const added = addStepFrom(doc, "energy", { set: 2 }, 900, -700, {}, "some-program");
-    expect(lastStep(added).y).toBeLessThanOrEqual(setOf(doc, 2).y0 - BETWEEN + 1e-9);
-  });
-
-  it("from a set the chemist made, goes where the wire was let go; where no input of it takes what the wire gives, there too, unwired", () => {
+  it("from a set the chemist made goes where the wire was let go as well, clear of that set; where no input takes what the wire gives, there too, unwired", () => {
     const doc = addSet(filter(), { x0: -300, y0: -40, x1: -200, y1: 0 });
     const chemist = doc.sets![doc.sets!.length - 1].id;
-    const added = addStepFrom(doc, "energy", { set: chemist }, 900, -700, {}, "some-program");
-    expect([lastStep(added).x, lastStep(added).y]).toEqual(Object.values(placeCard(doc, 900, -700)));
+    const at = { x: 3 * CARD_W, y: -2 * CARD_TALL };
+    const g = letGo(at);
+    const added = addStepFrom(doc, "energy", { set: chemist }, g.x, g.y, {}, "some-program");
+    expect(port(lastStep(added))).toEqual(at);
     expect(added.wires!.map((w) => w.from)).toEqual([{ set: chemist }]);
-    const none = addStepFrom(doc, "generate", { set: 2 }, 900, -700);
-    expect([lastStep(none).x, lastStep(none).y, none.wires ?? []]).toEqual([...Object.values(placeCard(doc, 900, -700)), []]);
+    const none = addStepFrom(doc, "generate", { set: 2 }, g.x, g.y);
+    expect([lastStep(none).x, lastStep(none).y, none.wires ?? []]).toEqual([...Object.values(placeCard(doc, g.x, g.y)), []]);
   });
 
   it("is as tall as its words can draw a card closed - so is every card placing keeps clear of - not as tall as its ports reach (look `CARD_TALL`)", () => {
     // (a set put a little below the level spot - clear of a card CARD_H tall there, not of one as tall as its words can draw it)
     const below = -(CARD_H + BETWEEN + 10 * PX);
-    const doc = addSet(filter(), { x0: CARD_W + GAP, y0: below - CARD_H, x1: 2 * CARD_W + GAP, y1: below });
-    const s = lastStep(addStepFrom(doc, "energy", { set: 2 }, 900, -700, {}, "some-program"));
-    expect(s.y).toBeLessThan(exitStart(doc.steps![0], "out").y + portDown(0));
+    const doc = addSet(emptyWorkspaceDocument(), { x0: 0, y0: below - CARD_H, x1: CARD_W, y1: below });
+    const s = lastStep(addStepFrom(addStep(doc, "filter", -4 * CARD_W, 0), "energy", { set: 2 }, 0, PORT_DOWN, {}, "some-program"));
+    expect(s.y).toBeLessThan(0);
     // (a frame put under a card, and a card put down there: below as much of it as its words can draw)
     const plain = filter();
     expect(placeBelow(plain, 0, 0, CARD_W, CARD_H).y1).toBeLessThanOrEqual(-CARD_TALL - BETWEEN + 1e-9);
@@ -190,6 +232,7 @@ describe("a step added from an exit's port (docs/WORKFLOWS.md, *A step added fro
     const store = createEditorStore(d);
     connectStoreToDocument(store, d);
     const id = store.getState().addStep("energy", "some-program", 900, -700, { set: 2 });
+    expect(d.getState().steps!.find((s) => s.id === id)!.x).toBe(900);
     expect([d.getState().steps!.map((s) => s.id), d.getState().wires!.map((w) => w.to.step)]).toEqual([[1, id], [id]]);
     d.undo();
     expect([d.getState().steps!.map((s) => s.id), d.getState().wires ?? []]).toEqual([[1], []]);

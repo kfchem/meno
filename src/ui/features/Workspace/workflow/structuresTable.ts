@@ -9,17 +9,17 @@
  */
 import { moleculesAsTable, WHAT_COLUMN, type Cell, type ConstitutionOf, type Table, type TableColumn } from "../../../../lib/table";
 import { drawnWritten } from "../chem/drawnSmiles";
-import { BEFORE_THE_EDIT, drawnAsEntry, FINISHED, recordNumber, recordWhy, STATE_FINISHED, type DrawnEntry } from "./entries";
+import { BEFORE_THE_EDIT, FINISHED, recordNumber, type DrawnEntry } from "./entries";
+import { drawnAsEntry, recordWhy, STATE_FINISHED } from "./entriesMade";
 import type { Property } from "../../../../lib/entry";
+import { STEREO_COLUMN, STEREO_NOT_WRITTEN } from "./stereoColumn";
 
 /** The column of each structure's SMILES as the step that made it gave it, its stereo with it - none where none did. */
 export const SMILES_RECORD_COLUMN = "SMILES (record)";
 /** The column of each structure's SMILES as Meno writes it from the drawing (`drawnSmiles`): its centres' and double bonds' configurations with it, as the drawing says them. */
 export const SMILES_DRAWING_COLUMN = "SMILES (drawing)";
-/** The column that says where a structure's drawing carries stereo that its SMILES from the drawing does not write, where any does. */
-export const STEREO_COLUMN = "stereo in the drawing";
-/** What it says there: so that two enantiomers never read the same without it. */
-export const STEREO_NOT_WRITTEN = "stereo drawn, not written here";
+/** The column of why a structure has no SMILES from its drawing, where one has none: a repeat unit whose count is not stated, or that cannot be written out (chem/repeatUnits). */
+export const NO_SMILES_COLUMN = "why no SMILES";
 /** The column of why a structure was set aside, where any was. */
 export const ASIDE_COLUMN = "set aside";
 /** Meno's own column of each structure's state: "finished", "failed: <why>", or edited since its properties were given. */
@@ -70,8 +70,9 @@ export const STRUCTURE_COLUMN = "structure";
  * write (`drawnStereo`), that it does, so that two isomers never read
  * alike unsaid;
  * its state - "finished", "failed: <why>", or edited since its properties
- * were given (`EDITED_SINCE`), never finished then; why it was set aside,
- * where any was; then each property its record holds, under its own name,
+ * were given (`EDITED_SINCE`), or read otherwise since they were (entries
+ * `readSinceSaid`), never finished then; why it was set aside, where any
+ * was; then each property its record holds, under its own name,
  * a number's with its unit - the values of the one it was made from as
  * named (`made_from.nll`). A value worked out on the structure is shown as
  * it is, whatever its state; one a step was to give and did not says so in
@@ -125,6 +126,7 @@ export function structuresAsTable(entries: readonly DrawnEntry[], idOf: (k: numb
   const fromDrawing = entries.map((e) => drawnWritten(e.drawn));
   const stereo = fromDrawing.map((w) => w.left);
   const anyStereo = stereo.some(Boolean);
+  const anyWithout = fromDrawing.some((w) => w.why);
   const anyRecorded = recorded.some((s) => s != null);
   const anyAside = aside.some((w) => w != null);
   // (which structure each row is, as a number a chart can take across: the number its record carries where every one
@@ -136,6 +138,7 @@ export function structuresAsTable(entries: readonly DrawnEntry[], idOf: (k: numb
     { name: WHAT_COLUMN, kind: "text" },
     ...(anyRecorded ? [{ name: SMILES_RECORD_COLUMN, kind: "text" } as const] : []),
     { name: SMILES_DRAWING_COLUMN, kind: "text" },
+    ...(anyWithout ? [{ name: NO_SMILES_COLUMN, kind: "text" } as const] : []),
     ...(anyStereo ? [{ name: STEREO_COLUMN, kind: "text" } as const] : []),
     { name: STATE_COLUMN, kind: "text" },
     ...(anyAside ? [{ name: ASIDE_COLUMN, kind: "text" } as const] : []),
@@ -147,13 +150,27 @@ export function structuresAsTable(entries: readonly DrawnEntry[], idOf: (k: numb
     numbered ? recordNumber(e.record)! : k + 1,
     `structure ${k + 1} of ${n}`,
     ...(anyRecorded ? [recorded[k]] : []),
-    fromDrawing[k].smiles,
+    fromDrawing[k].why ? null : fromDrawing[k].smiles,
+    ...(anyWithout ? [fromDrawing[k].why ?? null] : []),
     ...(anyStereo ? [stereo[k] ? STEREO_NOT_WRITTEN : null] : []),
     e.record?.stale === BEFORE_THE_EDIT ? EDITED_SINCE : String(read[k].properties[STATE_COLUMN]?.value ?? ""),
     ...(anyAside ? [aside[k] ?? null] : []),
     ...ownRows[k],
   ]);
   return { ...seen, columns, rows, left };
+}
+
+/**
+ * `structuresAsTable`'s table as it is read in the column, with what tells something there alone: no state of a structure that has none to
+ * tell - finished, though no step says so (`told`) -, no column of states where no row has one, and which structure a row is only where that
+ * is not its place, which the first column of the table gives. What takes the table whole - a chart - has both.
+ */
+export function structuresTableSeen(table: Table, told: (k: number) => boolean): Table {
+  const state = table.columns.findIndex((c) => c.name === STATE_COLUMN);
+  const which = table.columns.findIndex((c) => c.name === STRUCTURE_COLUMN);
+  const rows = table.rows.map((r, k) => r.map((cell, i) => (i === state && cell === FINISHED && !told(k) ? null : cell)));
+  const shown = (i: number) => (i === state ? rows.some((r) => r[i] != null) : i !== which || rows.some((r, k) => r[i] !== k + 1));
+  return { ...table, columns: table.columns.filter((_, i) => shown(i)), rows: rows.map((r) => r.filter((_, i) => shown(i))) };
 }
 
 /** How many unfinished rows a refusal names, before it says how many more (`notFinishedRows`). */

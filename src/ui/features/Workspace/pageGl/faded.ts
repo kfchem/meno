@@ -1,15 +1,17 @@
 import { useEffect, useReducer, useRef } from "react";
+import { EASE, EASE_LEAVE, eased, frameStep } from "../../../theme/motion";
 import { fading, presenceAt, presentAt, type Present } from "./presence";
 
 /**
  * What WebGL draws on the page coming and going as its HTML did
  * (`meno-fade-in`, `meno-fade-out`), over Meno's base time and easing
  * (./presence): each of `items` faded in as it comes - those there as the
- * page is first drawn there at once - and each gone kept as it last was
- * while it fades out, frame by frame while any fades. Each with how
- * present it is now, and whether it is going.
+ * page is first drawn there at once (`comeIn`: faded in as well, for a
+ * part drawn only once what it shows has come) - and each gone kept as it
+ * last was while it fades out, frame by frame while any fades. Each with
+ * how present it is now, and whether it is going.
  */
-export function useFaded<T>(items: readonly T[], keyOf: (item: T) => string): { key: string; item: T; opacity: number; leaving: boolean }[] {
+export function useFaded<T>(items: readonly T[], keyOf: (item: T) => string, comeIn = false): { key: string; item: T; opacity: number; leaving: boolean }[] {
   const was = useRef<Map<string, Present<{ key: string; item: T }>> | null>(null);
   const [, tick] = useReducer((n: number) => n + 1, 0);
   const now = performance.now();
@@ -17,7 +19,7 @@ export function useFaded<T>(items: readonly T[], keyOf: (item: T) => string): { 
     was.current ?? new Map(),
     items.map((item) => ({ key: keyOf(item), item })),
     now,
-    was.current == null,
+    was.current == null && !comeIn,
   );
   was.current = present;
   const still = fading(present, now);
@@ -45,7 +47,7 @@ export function useEasedValues(targets: ReadonlyMap<string, number>, ms = 150): 
   const last = useRef<number | null>(null);
   const [, tick] = useReducer((n: number) => n + 1, 0);
   const t = performance.now();
-  const dt = last.current == null ? 0 : Math.min(t - last.current, 1000 / 30);
+  const dt = last.current == null ? 0 : frameStep((t - last.current) / 1000) * 1000;
   last.current = t;
   let moving = false;
   const out = new Map<string, number>();
@@ -65,4 +67,9 @@ export function useEasedValues(targets: ReadonlyMap<string, number>, ms = 150): 
     return () => cancelAnimationFrame(id);
   });
   return out;
+}
+
+/** A look's value (0..1, moving linearly toward `to`) as it is drawn: coming with `EASE`, going with `EASE_LEAVE` as a highlight does (docs/LOOK.md), so it arrives softly either way. */
+export function lookShaped(x: number, to: 0 | 1): number {
+  return to === 1 ? eased(EASE, x) : 1 - eased(EASE_LEAVE, 1 - x);
 }

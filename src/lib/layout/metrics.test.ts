@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bisectorMisses, HYDROGEN_COUNT, hydrogenWritten, labelsCrowding, labelsOnVertices, layoutMetrics, ringIrregularity, scoreParts, trigonalBends } from "./metrics";
+import { bisectorMisses, HYDROGEN_COUNT, hydrogensMeet, hydrogenSpot, hydrogenWritten, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, readingsOpen, ringIrregularity, ringMisshapen, scoreParts, trigonalBends } from "./metrics";
 
 /** A regular polygon's atoms and bonds, bond length 1. */
 function polygon(k: number, cx = 0, cy = 0, turn = 0) {
@@ -72,6 +72,20 @@ describe("layoutMetrics", () => {
     });
     expect(m.crossings).toBe(1);
     expect(m.overlaps).toBeGreaterThanOrEqual(1);
+  });
+
+  it("counts an atom laid on a bond of the atom it is bonded to as crossing it, whichever side a last bit puts it; a pi system's star on its own C=C not", () => {
+    // a metal 0 with a bond to 1 two bonds long, and a donor 2 laid half way along it, a last bit above or below its line, its own
+    // bond 2-3 going up: the two bonds of the metal along one line, as a ligand laid on the ray of a donor is
+    for (const off of [1e-16, -1e-16, 0]) {
+      const m = layoutMetrics({ x: [0, 2, 1, 1], y: [0, 0, off, 1], edges: [[0, 1], [0, 2], [2, 3]] });
+      expect(m.crossings, `${off}`).toBe(1);
+    }
+    // a star 2 on the middle of the C=C 0-1 that it stands for, bonded to both, its bond to the metal 3 going up: on that bond by design
+    for (const off of [1e-16, -1e-16, 0]) {
+      const star = { x: [0, 1, 0.5, 0.5], y: [0, 0, off, 1], edges: [[0, 1], [0, 2], [1, 2], [2, 3]] as [number, number][] };
+      expect(layoutMetrics({ ...star, elements: ["C", "C", "*", "Pd"] }).crossings, `${off}`).toBe(0);
+    }
   });
 
   it("counts a label on a bare vertex, half as much on the sheet, more the nearer", () => {
@@ -231,7 +245,7 @@ describe("layoutMetrics", () => {
     expect(layoutMetrics(cf3([-90, 0, 90])).angleError).toBeCloseTo(15, 6);
   });
 
-  it("takes a molecule of four ends as an upright cross, not a trident - tert-butanol - and a group on a stub that goes on as a trident - a CF3 laid out alone", () => {
+  it("takes a molecule of four ends as an upright cross, not a trident - tert-butanol - and a group on a stub that goes on as a trident - a CF3, a tert-butyl laid out alone", () => {
     const at = (deg: number) => ({ x: Math.cos((deg * Math.PI) / 180), y: Math.sin((deg * Math.PI) / 180) });
     const g = (degs: number[], elements: string[], onward?: boolean[]) => {
       const ps = [{ x: 0, y: 0 }, ...degs.map(at)];
@@ -244,6 +258,11 @@ describe("layoutMetrics", () => {
     const cf3 = g([180, -60, 0, 60], ["C", "C", "F", "F", "F"], [false, true, false, false, false]);
     expect(layoutMetrics(cf3).gridError).toBeCloseTo(0, 6);
     expect(layoutMetrics(cf3).angleError).toBeCloseTo(0, 6);
+    // (a tert-butyl likewise, its ends carbons as the carbon for its bond out is: that carbon no fourth end - read as one, an upright
+    // cross's right angles, its fan would be 30 degrees off at each of two bonds)
+    const tBu = g([180, -60, 0, 60], ["C", "C", "C", "C", "C"], [false, true, false, false, false]);
+    expect(layoutMetrics(tBu).gridError).toBeCloseTo(0, 6);
+    expect(layoutMetrics(tBu).angleError).toBeCloseTo(0, 6);
   });
 
   it("reads a cage's substituents the same whichever of its alike rings its smallest set holds", () => {
@@ -271,6 +290,31 @@ describe("layoutMetrics", () => {
     const each = [measure([cycles[0], cycles[1]]), measure([cycles[0], cycles[2]]), measure([cycles[1], cycles[2]])];
     expect(each[1]).toBeCloseTo(each[0], 6);
     expect(each[2]).toBeCloseTo(each[0], 6);
+  });
+
+  it("counts a ring bent in at an atom, opened more than 30 degrees, or with a bond squeezed short, as out of shape; a regular one, an eased one, a pentagon set on a lattice corner or a chelate, not", () => {
+    const h = polygon(6);
+    expect(layoutMetrics(h).misshapenRings).toBe(0);
+    // (atom 0 pushed through the ring's middle: the ring bent in there, its angle inside 240 - 120 off)
+    const dent = { ...h, x: h.x.map((v, i) => (i === 0 ? 0 : v)) };
+    expect(ringMisshapen(dent.x, dent.y, [0, 1, 2, 3, 4, 5], 1)).toBe(true);
+    expect(layoutMetrics(dent).misshapenRings).toBe(1);
+    // (nor a chelate's, its angle at the metal the metal's own)
+    expect(layoutMetrics({ ...dent, elements: ["Pd", "C", "C", "C", "C", "C"] }).misshapenRings).toBe(0);
+    // (atom 0 moved in a little: angles off by under 30, bonds within a quarter - eased, not lost)
+    const eased = { ...h, x: h.x.map((v, i) => (i === 0 ? 0.85 * v : v)) };
+    expect(ringMisshapen(eased.x, eased.y, [0, 1, 2, 3, 4, 5], 1)).toBe(false);
+    // (atoms 1 and 2 drawn a third of a bond apart)
+    const short = { ...h, x: h.x.map((v, i) => (i === 1 ? h.x[2] + (v - h.x[2]) / 3 : v)), y: h.y.map((v, i) => (i === 1 ? h.y[2] + (v - h.y[2]) / 3 : v)) };
+    expect(ringMisshapen(short.x, short.y, [0, 1, 2, 3, 4, 5], 1)).toBe(true);
+    // (a pentagon with atom 0 moved in so that its angle is a lattice corner's, about 120: 12 off the pentagon's 108)
+    const p = polygon(5);
+    const corner = { ...p, x: p.x.map((v, i) => (i === 0 ? 0.85 * v : v)) };
+    expect(ringMisshapen(corner.x, corner.y, [0, 1, 2, 3, 4], 1)).toBe(false);
+    expect(layoutMetrics(corner).misshapenRings).toBe(0);
+    // (and moved further, past 138: lost)
+    const far = { ...p, x: p.x.map((v, i) => (i === 0 ? 0.65 * v : v)) };
+    expect(ringMisshapen(far.x, far.y, [0, 1, 2, 3, 4], 1)).toBe(true);
   });
 
   it("sees a ring's shape whatever it is turned to", () => {
@@ -378,6 +422,44 @@ describe("how a drawing sits", () => {
     expect(layoutMetrics(up).chainTilt).toBeCloseTo(60, 1);
   });
 
+  it("reads a lipid's acyl chains from their carbonyl carbons, each stepped chain as the straight chain it would be without its step", () => {
+    // ethylene glycol's diester of a nonanoyl, level to the left on top, and a non-4-enoyl (cis) below it, level, stepping down at its
+    // C=C as the engine draws a step - the C=C on the zigzag, the bond after it straight down - and level again; the glycol between them
+    // at the right, upright. CA 0, its chain 1..8, its =O 9, O 10, the glycol's carbons 11 and 12, O 13, CB 14, its =O 15, its chain
+    // 16..23, the C=C 18=19
+    const h = Math.sqrt(3) / 2;
+    const at: [number, number][] = [
+      [0, 2], ...Array.from({ length: 8 }, (_, i) => [-(i + 1) * h, i % 2 ? 2 : 2.5] as [number, number]),
+      [0, 3], [h, 1.5], [h, 0.5], [h, -0.5], [h, -1.5], [0, -2], [0, -3],
+      [-h, -1.5], [-2 * h, -2], [-3 * h, -1.5], [-4 * h, -2], [-4 * h, -3], [-5 * h, -3.5], [-6 * h, -3], [-7 * h, -3.5],
+    ];
+    const edges: [number, number][] = [
+      [0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [0, 9], [0, 10], [10, 11], [11, 12],
+      [12, 13], [13, 14], [14, 15], [14, 16], [16, 17], [17, 18], [18, 19], [19, 20], [20, 21], [21, 22], [22, 23],
+    ];
+    const doubles = ["0,9", "14,15", "18,19"];
+    const g = {
+      x: at.map((p) => p[0]),
+      y: at.map((p) => p[1]),
+      edges,
+      orders: edges.map(([a, b]) => (doubles.includes(`${a},${b}`) ? 2 : 1)),
+      elements: at.map((_, i) => ([9, 10, 13, 15].includes(i) ? "O" : "C")),
+      hydrogens: at.map((_, i) => ([0, 9, 10, 13, 14, 15].includes(i) ? 0 : [8, 23].includes(i) ? 3 : [18, 19].includes(i) ? 1 : 2)),
+    };
+    const deg = (r: number) => (r * 180) / Math.PI;
+    const m = layoutMetrics(g);
+    // tilt: each chain from its carbonyl carbon on its own, the glycol left out - the nonanoyl and the enoyl's first piece level, its
+    // piece past the step (4 bonds, its middles 2.5h across and 0.75 down) 19.1 degrees off, by bonds over the 15 bonds measured
+    expect(m.chainTilt).toBeCloseTo((4 * deg(Math.atan2(0.75, 2.5 * h))) / 15, 6);
+    // splay: the nonanoyl level; the enoyl read by its two pieces' axes summed (2h and 2.5h across, 0.75 down), 10.9 degrees off it
+    expect(m.chainSplay).toBeCloseTo(deg(Math.atan2(0.75, 4.5 * h)), 6);
+    // (read with no elements, no acyl known: one strand through the glycol, 38.0 degrees; the enoyl by its ends, 7h across and 1.5
+    //  down, 13.9 degrees off)
+    const bare = layoutMetrics({ x: g.x, y: g.y, edges: g.edges, orders: g.orders });
+    expect(bare.chainTilt).toBeCloseTo((16 * deg(Math.atan2(4, 5 * h)) + 4 * deg(Math.atan2(0.75, 2.5 * h))) / 20, 6);
+    expect(bare.chainSplay).toBeCloseTo(deg(Math.atan2(1.5, 7 * h)), 6);
+  });
+
   it("lets a short chain hung on a ring run straight out from it", () => {
     // a propyl group on the top of an upright hexagon, running up
     const h = polygon(6, 0, 0, Math.PI / 2);
@@ -387,6 +469,31 @@ describe("how a drawing sits", () => {
     const y = [...h.y, 2, 2.5, 3.5];
     const edges = [...h.edges, [top, 6], [6, 7], [7, 8]] as [number, number][];
     expect(layoutMetrics({ x, y, edges }).chainTilt).toBeCloseTo(0, 6);
+  });
+
+  it("reads a peptide's N end on its level main chain as its left end, not as an NH2 to hang; an amino acid's alone still hangs", () => {
+    // Ala-Ala laid as a level zigzag from its N end, its first alpha carbon low: N0 Ca1(C2) C3(=O4) N5 Ca6(C7) C8(=O9) O10, each bond
+    // 30 degrees above or below level in turn, the methyls and the C=O's on their atoms' bisectors
+    const [h, d] = [Math.sqrt(3) / 2, 0.5];
+    const alaAla = {
+      x: [0, h, h, 2 * h, 2 * h, 3 * h, 4 * h, 4 * h, 5 * h, 5 * h, 6 * h],
+      y: [d, 0, -1, d, d + 1, 0, d, d + 1, 0, -1, d],
+      edges: [[0, 1], [1, 2], [1, 3], [3, 4], [3, 5], [5, 6], [6, 7], [6, 8], [8, 9], [8, 10]] as [number, number][],
+      orders: [1, 1, 1, 2, 1, 1, 1, 1, 2, 1],
+      elements: ["N", "C", "C", "C", "O", "N", "C", "C", "C", "O", "O"],
+      hydrogens: [2, 1, 3, 0, 0, 1, 1, 3, 0, 0, 1],
+    };
+    expect(layoutMetrics(alaAla).readingOrder).toBe(0);
+    // (alanine alone, its NH2 laid so, level to the left of its alpha carbon: half a fault, as ever - it hangs below)
+    const alanine = {
+      x: [0, h, h, 2 * h, 2 * h, 3 * h],
+      y: [d, 0, -1, d, d + 1, 0],
+      edges: [[0, 1], [1, 2], [1, 3], [3, 4], [3, 5]] as [number, number][],
+      orders: [1, 1, 1, 2, 1],
+      elements: ["N", "C", "C", "C", "O", "O"],
+      hydrogens: [2, 1, 3, 0, 0, 1],
+    };
+    expect(layoutMetrics(alanine).readingOrder).toBe(0.5);
   });
 
   it("reads an acid at the end of a chain on the right, and leaves one on a ring alone", () => {
@@ -857,5 +964,152 @@ describe("the two angles read and not scored", () => {
     expect(unread.score).toBe(m.score);
     expect(scoreParts(m).bisectorMiss).toBe(0);
     expect(scoreParts(m).trigonalBend).toBe(0);
+  });
+});
+
+describe("a label's H in the way, counted", () => {
+  // ethanol's C-O drawn level, the O on the right: its H written beside it, further right (hydrogenSpot)
+  const h = hydrogenWritten(hydrogenSpot([{ x: -1, y: 0 }]), 1);
+  const ethanol = (more: { x: number; y: number }[] = [], moreEdges: [number, number][] = []) => ({
+    x: [-0.87, 0, 1, ...more.map((p) => p.x)],
+    y: [0.5, 0, 0, ...more.map((p) => p.y)],
+    edges: [[0, 1], [1, 2], ...moreEdges] as [number, number][],
+    orders: [1, 1, ...moreEdges.map(() => 1)],
+    elements: ["C", "C", "O", ...more.map(() => "C")],
+    hydrogens: [3, 2, 1, ...more.map(() => 3)],
+    labelled: [false, false, true, ...more.map(() => false)],
+  });
+
+  it("counts none where the H is clear", () => {
+    expect(layoutMetrics(ethanol()).hydrogensInTheWay).toBe(0);
+  });
+
+  it("counts one for an H on another bond, and one for an H on another atom", () => {
+    // a bond across where the H is written, its ends well off it
+    const across = ethanol([{ x: 1 + h.x, y: 0.9 }, { x: 1 + h.x, y: -0.9 }], [[3, 4]]);
+    expect(layoutMetrics(across).hydrogensInTheWay).toBe(1);
+    // a methyl's carbon on the H
+    const onAtom = ethanol([{ x: 1 + h.x, y: 0 }], [[1, 3]]);
+    expect(layoutMetrics(onAtom).hydrogensInTheWay).toBe(1);
+  });
+
+  it("counts two labels' H's side by side a word's space apart as meeting: NH HN, 0.65 of a bond apart, reads as one word", () => {
+    // (two NH's level with each other, their N's 1.65 apart, each H written on the side facing the other: NH HN)
+    const nh = { x: 0.5, y: 0, count: false };
+    const hn = (gap: number) => ({ x: 0.5 + gap, y: 0, count: false });
+    expect(hydrogensMeet(nh, hn(0.65))).toBe(true);
+    expect(hydrogensMeet(hn(0.65), nh)).toBe(true);
+    // (0.8 of a bond apart, a word's space, as between an H and another label's symbol: clear)
+    expect(hydrogensMeet(nh, hn(0.8))).toBe(false);
+    // (one over the other, a line apart: clear; half a bond: met)
+    expect(hydrogensMeet(nh, { x: 0.5, y: 0.6, count: false })).toBe(false);
+    expect(hydrogensMeet(nh, { x: 0.5, y: 0.5, count: false })).toBe(true);
+    // (an NH2's count after its H reaches 0.3 further: the next H that far on meets it)
+    expect(hydrogensMeet({ ...nh, count: true }, hn(1))).toBe(true);
+    expect(hydrogensMeet(nh, hn(1))).toBe(false);
+    // and so counted where the drawing is read: two N's, each with its H toward the other, 1.65 of a bond apart
+    const two = {
+      x: [-1, 0, 1.65, 2.65],
+      y: [0, 0, 0, 0],
+      edges: [[0, 1], [2, 3]] as [number, number][],
+      orders: [1, 1],
+      elements: ["C", "N", "N", "C"],
+      hydrogens: [3, 1, 1, 3],
+      labelled: [false, true, true, false],
+    };
+    // (the pair counted once, as two H's in each other's way always were)
+    expect(layoutMetrics(two).hydrogensInTheWay).toBe(1);
+    expect(layoutMetrics({ ...two, x: [-1, 0, 1.85, 2.85] }).hydrogensInTheWay).toBe(0);
+  });
+
+  it("weighs nothing more than the crowding already did, and is not read where the angles are not", () => {
+    const across = ethanol([{ x: 1 + h.x, y: 0.9 }, { x: 1 + h.x, y: -0.9 }], [[3, 4]]);
+    const m = layoutMetrics(across);
+    expect(scoreParts(m).hydrogensInTheWay).toBe(0);
+    const unread = layoutMetrics({ ...across, bends: false });
+    expect(unread.hydrogensInTheWay).toBe(0);
+    expect(unread.score).toBe(m.score);
+    // (and counted where the crowding weighs nothing: the count is of the drawing, not of the weight)
+    expect(layoutMetrics({ ...across, hydrogenRoom: 0 }).hydrogensInTheWay).toBe(1);
+  });
+});
+
+describe("a label on an upright bond, read the way its H runs into less", () => {
+  // ethanol's C-O drawn upright, the O above its carbon: its H written beside it - rightward (OH) as its bonds decide, or leftward (HO)
+  const up = { x: 0, y: 1 };
+  const right = hydrogenWritten(hydrogenSpot([up]), 1);
+  const left = hydrogenWritten(hydrogenSpot([up], "left"), 1);
+  const ethanol = (more: { x: number; y: number }, lean = 0) => ({
+    x: [-0.87, 0, lean, more.x],
+    y: [0.5, 0, -1, more.y],
+    edges: [[0, 1], [1, 2], [1, 3]] as [number, number][],
+    orders: [1, 1, 1],
+    elements: ["C", "C", "O", "C"],
+    hydrogens: [3, 1, 1, 3],
+    labelled: [false, false, true, false],
+  });
+  // (a methyl's carbon where the H would be written rightward, or leftward)
+  const onRight = ethanol({ x: right.x, y: -1 + right.y });
+  const onLeft = ethanol({ x: left.x, y: -1 + left.y });
+
+  it("reads HO where its H written rightward would land on an atom, and OH where leftward would", () => {
+    expect(readingsChosen(onRight)[2]).toBe("left");
+    expect(readingsChosen(onLeft)[2]).toBeUndefined();
+  });
+
+  it("is measured as it reads: the H read leftward is no longer in the way", () => {
+    expect(layoutMetrics(onRight).hydrogensInTheWay).toBe(1);
+    expect(layoutMetrics({ ...onRight, reads: readingsChosen(onRight) }).hydrogensInTheWay).toBe(0);
+  });
+
+  it("never reads one whose side the chemist set, nor one whose bond is not upright, drawn in depth itself, or on a cage drawn as a solid", () => {
+    const set = { ...onRight, sides: [undefined, undefined, "right" as const, undefined] };
+    expect(readingsChosen(set)[2]).toBeUndefined();
+    expect(layoutMetrics({ ...set, reads: [undefined, undefined, "left", undefined] }).hydrogensInTheWay).toBe(1);
+    expect(readingsChosen(ethanol({ x: right.x, y: -1 + right.y }, 0.5))[2]).toBeUndefined();
+    expect(readingsChosen({ ...onRight, depth: [null, 0.5, 0.5, null] })[2]).toBeUndefined();
+    expect(readingsChosen({ ...onRight, depth: [null, 0.5, null, null], perspective: [false, true, false, false] })[2]).toBeUndefined();
+  });
+
+  it("reads one on a ring atom of a bridge drawn across flat rings as on a flat ring: in depth, not in perspective", () => {
+    expect(readingsChosen({ ...onRight, depth: [null, 0.5, null, null] })[2]).toBe("left");
+    expect(readingsChosen({ ...onRight, depth: [null, 0.5, null, null], perspective: [false, false, false, false] })[2]).toBe("left");
+  });
+});
+
+describe("a label put to read on a free side of its row, as the page draws it", () => {
+  // a ring NH, its bonds at 80 and 200 degrees: its H stacked under it as they give it - or, on the row, to the right, which
+  // its bonds leave free (the left is within 45 degrees of the bond at 200); a bond of two more carbons passing just under it
+  const at = (d: number) => ({ x: Math.cos((d * Math.PI) / 180), y: Math.sin((d * Math.PI) / 180) });
+  const stacked = hydrogenWritten(hydrogenSpot([at(80), at(200)]), 1);
+  const ringNH = {
+    x: [0, at(80).x, at(200).x, stacked.x - 0.6, stacked.x + 0.4],
+    y: [0, at(80).y, at(200).y, stacked.y - 0.05, stacked.y - 0.05],
+    edges: [[0, 1], [0, 2], [3, 4]] as [number, number][],
+    orders: [1, 1, 1],
+    elements: ["N", "C", "C", "C", "C"],
+    hydrogens: [1, 2, 2, 3, 3],
+    labelled: [true, false, false, false, false],
+  };
+  const reading = (r: "left" | "right") => [r, undefined, undefined, undefined, undefined];
+
+  it("may put an NH's H on its row only on a side its bonds leave free; an OH on an upright bond either way; and last each over or under it, away from its bonds", () => {
+    expect(stacked.y).toBeLessThan(0);
+    expect(readingsOpen(ringNH)[0]).toEqual(["right", "below"]);
+    // (one bond up, one down to the right: under it, never up on the bond)
+    expect(readingsOpen({ ...ringNH, x: [0, at(90).x, at(-36).x, 3, 4], y: [0, at(90).y, at(-36).y, 3, 3] })[0]).toEqual(["left", "below"]);
+    // (both bonds up, 60 degrees each side of straight up: free there, and not offered)
+    expect(readingsOpen({ ...ringNH, x: [0, at(30).x, at(150).x, 3, 4], y: [0, at(30).y, at(150).y, 3, 3] })[0]).toEqual(["below"]);
+    expect(readingsOpen({ ...ringNH, sides: ["below", undefined, undefined, undefined, undefined] })[0]).toEqual([]);
+    expect(readingsOpen({ ...ringNH, depth: [0.5, null, null, null, null] })[0]).toEqual([]);
+    expect(readingsOpen({ ...ringNH, perspective: [false, true, false, false, false] })[0]).toEqual([]);
+    const upright = { x: [0, 0], y: [0, -1], edges: [[0, 1]] as [number, number][], orders: [1], elements: ["O", "C"], hydrogens: [1, 3], labelled: [true, false] };
+    expect(readingsOpen(upright)[0]).toEqual(["left", "right", "above"]);
+  });
+
+  it("is measured as it reads: the H stacked onto the bond is in the way, put on the row to the right it is not; to the left, not free, as its bonds give it", () => {
+    expect(layoutMetrics(ringNH).hydrogensInTheWay).toBeGreaterThan(0);
+    expect(layoutMetrics({ ...ringNH, reads: reading("right") }).hydrogensInTheWay).toBe(0);
+    expect(layoutMetrics({ ...ringNH, reads: reading("left") }).hydrogensInTheWay).toBe(layoutMetrics(ringNH).hydrogensInTheWay);
   });
 });

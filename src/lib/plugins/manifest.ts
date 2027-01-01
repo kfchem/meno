@@ -21,7 +21,10 @@
  * told by marks - text a file's start holds - never by a pattern or code: a
  * pattern can be written so that matching it never ends, and would hold the
  * page up. A kind told only by how it is laid out is told by its plugin when
- * asked (`probe`).
+ * asked (`probe`). The one pattern a manifest may give - the form of a name a
+ * plugin that looks names up takes (`RoleDecl.accepts`) - is of a small part
+ * of that syntax, with no group and no choice, matched by Meno itself in time
+ * that grows only with the text (./accepts).
  *
  * The plugins Meno carries for now (./known) are each read here as one
  * fetched would be.
@@ -29,7 +32,9 @@
 import { rangeOf, type DependDecl, type InterfaceDecl, type UsedInterface, type UsedProgram } from "./depends";
 import { acceptOptions, type Option } from "../options";
 import { TONE_NAMES, type Tone } from "../text/tones";
-import { isRole, ROLES, type RoleId } from "./roles";
+import { isRole, isRoleOrWas, ROLES, type RoleId } from "./roles";
+import { acceptsOf, type AcceptsDecl } from "./accepts";
+import { CONTRACTS, folded, ID, isId, MENO_MOTIONS, PLAIN_STUDIO, WORKER } from "./declared";
 import { HELD_KINDS, HOLDS_RESTRAINTS, isStepKind, LONE_ATOM_PASSES, MENO_ONLY, VALUE_KINDS, type HeldKind, type StepKind, type ValueKind } from "./steps";
 
 /** Text a file's start holds, which tells a kind: anywhere, or at a line's start; runs of spaces counted as one. */
@@ -80,6 +85,10 @@ export type KindDecl = {
   lines: string[];
   /** Told by its plugin, asked, where no mark tells it. */
   probe?: true;
+  /** What its reader gives of such a file, where that is a drawing (contract 2; lib/io/drawingGiven); unsaid, what a calculation's output is read as. */
+  gives?: "drawing";
+  /** Its files are bytes, not texts: its reader is given them in base64 (contract 2, and only with `gives`: a calculation's output is kept, and asked about again, as a text). */
+  bytes?: true;
   /** How a text of it is coloured. */
   grammar?: GrammarDecl;
 };
@@ -160,7 +169,15 @@ export type LookDecl = { id: string; label: string; description?: string; parts?
  * short description. The plugin builds it from the scene and its molecules' atoms and bonds; Meno writes the scene still for it.
  * Its options - Once or Loop among them - are the role's, each `when` this motion is chosen.
  */
-export type MotionDecl = { id: string; label: string; description?: string; shortest?: Shortest; fixed?: FixedChoice[] };
+export type MotionDecl = { id: string; label: string; description?: string; shortest?: Shortest; fixed?: FixedChoice[]; starts?: MotionStart; ends?: MotionEnd };
+
+/**
+ * What a motion's film begins and ends with, for one that can be one of several in a film (docs/RENDER.md, *Several motions in
+ * one film*): the molecule as Meno wrote it, at rest (`whole`), none of it (`empty`), or - a beginning alone, and a film's first -
+ * the molecule out of the dark (`dark`). Each begins as the one before it ends.
+ */
+export type MotionStart = "whole" | "empty" | "dark";
+export type MotionEnd = "whole" | "empty";
 
 /**
  * A choice a motion is always made with, whatever was chosen - a renderer of light traced, say: the card shows it so, and says
@@ -213,6 +230,13 @@ export type RoleDecl = {
    * role's alone, with `tries`.
    */
   draws?: true;
+  /**
+   * Its conformer search takes a share of its tries free of any rule of its
+   * own that keeps a torsion from a form it can have - an amide's cis, a
+   * diene's gauche - where Meno asks for it (`free`, from 0 to 1), which it
+   * always does (./searchFree): the conformers role's alone, with `tries`.
+   */
+  free?: true;
   /** The looks it makes, each declared in full, where the role has looks (Render: docs/RENDER.md); none declared, none said. */
   looks?: LookDecl[];
   /** The motions it makes of a film, each declared in full, where the role has them (Render); none declared, none said. */
@@ -231,6 +255,18 @@ export type RoleDecl = {
    * (docs/CONVERSATIONS.md, *Connections*; docs/PLUGINS.md, *Roles*).
    */
   hosts?: string[];
+  /**
+   * Its model is given a picture as a picture: a tool's answer that carries one (`look`) is sent to it as an image, not as text
+   * (docs/CONVERSATIONS.md, *Meno's tools*; docs/PLUGINS.md, *converse*) - the language-model role's alone. Not declared, a
+   * conversation through it is not offered `look`.
+   */
+  pictures?: true;
+  /**
+   * Where the role takes it (A structure found by its name): what text it takes - the kinds of character its names are written
+   * in, the form the whole text has, or both (lib/plugins/accepts) - so that Meno asks it only that, and asks every plugin that
+   * takes a text. Not declared, it is asked every name. Declared amiss, the role is none.
+   */
+  accepts?: AcceptsDecl;
 };
 
 /** A model's confidence below which what it reads is unsure, and on what that was set. */
@@ -376,20 +412,10 @@ export type VersionRule = { args: string[]; after: string; least: string };
 /** What makes a plugin's environment: uv, from PyPI (its requirements.lock), or pixi, where it needs conda-forge (its pixi.toml and pixi.lock). */
 export type Maker = "uv" | "pixi";
 
-/** The lock in a plugin's folder that its environment is made from. */
-export const lockOf = (maker: Maker) => (maker === "pixi" ? "pixi.lock" : "requirements.lock");
-/** A plugin's worker, in its folder. */
-export const WORKER = "worker.py";
 
 /** A program or library a plugin wraps, and the version its lock or pin fixes (a test checks it against them). */
 export type UsesDecl = { name: string; version: string };
 
-/**
- * The plugin contracts this Meno speaks: a manifest says which it is written to (`contract`, unsaid: 1, the contract
- * as docs/PLUGINS.md has it); one of a contract Meno does not speak is refused, as a catalogue's entry of one is not
- * offered.
- */
-export const CONTRACTS: readonly number[] = [1];
 
 /** A plugin's manifest, as Meno reads it. */
 export type Manifest = {
@@ -409,6 +435,8 @@ export type Manifest = {
   environment?: Maker;
   /** About how much room its environment takes once set up, in bytes, as measured - said as asking to set it up says what it fetches; unsaid, where none was measured. */
   setUpBytes?: number;
+  /** About how much the packages of its environment are to download, in bytes, by system - and processor, where they differ: said as asking to set it up says what it fetches, and what how far they have come is a share of; unsaid, where none is given for this computer. */
+  packageBytes?: PackageBytes[];
   /** Every kind of file it knows. */
   kinds: KindDecl[];
   /** The kinds it reads, by id: its own (`kinds`), or Meno's. */
@@ -439,17 +467,16 @@ export type Manifest = {
   interfaces?: InterfaceDecl[];
   /** What it brings another plugin through that one's interface, where it brings any (`PresetsDecl`). */
   presets?: PresetsDecl;
+  /** The requests of its worker that can take long, by name, where it says (./long): asked of a second worker of its own. Unsaid, Meno's table holds (`LONG_REQUESTS`); empty, none does. */
+  long?: string[];
 };
 
-const ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 /** A file name's end, as a kind says its files go by: lower case, with its dot. */
 export const EXTENSION = /^\.[a-z0-9]{1,12}$/;
 /** A mark shorter than this would claim too much. */
 const MARK_LEAST = 6;
 const MARK_MOST = 200;
 
-/** Whether a string is an id: of a plugin, a kind, a text - lower case, digits and hyphens. Meno's backend takes the same (src-tauri/src/lib.rs, jobs.rs). */
-export const isId = (v: unknown): v is string => typeof v === "string" && ID.test(v);
 
 const text = (v: unknown, most: number): string | null => (typeof v === "string" && v.trim() && v.length <= most ? v.trim() : null);
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -482,7 +509,7 @@ function grammarOf(v: unknown): { grammar?: GrammarDecl } {
   return Object.keys(tones).length ? { grammar: { file, tones } } : {};
 }
 
-function kindOf(v: unknown): KindDecl | null {
+function kindOf(v: unknown, contract: number): KindDecl | null {
   const k = v as Record<string, unknown> | null;
   const id = isId(k?.id) ? k.id : null;
   const name = text(k?.name, 80);
@@ -502,6 +529,8 @@ function kindOf(v: unknown): KindDecl | null {
     marks: marksOf(k?.marks),
     lines,
     ...(k?.probe === true ? { probe: true as const } : {}),
+    // (contract 2's: an earlier one's manifest says nothing by it)
+    ...(contract >= 2 && k?.gives === "drawing" ? { gives: "drawing" as const, ...(k.bytes === true ? { bytes: true as const } : {}) } : {}),
     ...grammarOf(k?.grammar),
   };
 }
@@ -531,18 +560,6 @@ function acceptXyzSteps(v: unknown): XyzStepsDecl[] {
   return out;
 }
 
-/**
- * Whether an XYZ file of more than one frame is the one a plugin's
- * `xyzSteps` names: by its name - `*` any run of characters, the rest as it
- * is, any case - or by its frames' comment lines, each one as the pattern
- * says.
- */
-export function xyzStepsFile(name: string, comments: readonly string[], decl: XyzStepsDecl): boolean {
-  if (decl.file && new RegExp(`^${decl.file.split("*").map((p) => p.replace(/\./g, "\\.")).join(".*")}$`, "i").test(name)) return true;
-  if (!decl.comment || comments.length < 2) return false;
-  const pattern = new RegExp(decl.comment);
-  return comments.every((c) => pattern.test(c));
-}
 /** The ways a plugin says its program writes an XYZ frame's energy: an id, and a pattern that compiles and has one capture group - what is not that is left out. */
 function acceptXyzEnergies(v: unknown): XyzEnergyDecl[] {
   const out: XyzEnergyDecl[] = [];
@@ -617,6 +634,18 @@ const LOOK_STICKS = ["shown", "stopped"];
 const oneOf = (v: unknown, among: readonly string[]) => (typeof v === "string" && among.includes(v) ? v : undefined);
 const inRange = (v: unknown, least: number, most: number) => (typeof v === "number" && Number.isFinite(v) && v >= least && v <= most ? v : undefined);
 
+/** The most a look, a motion or a studio is described with, in characters: two short sentences, read whole on Render's card. */
+const DESCRIBED_MOST = 300;
+
+/** What a manifest says of a look, a motion or a studio: its words, one longer than a card holds ending at a whole word, and saying that it goes on. */
+function describedBy(v: unknown): string | undefined {
+  const said = typeof v === "string" ? v.trim() : "";
+  if (said.length <= DESCRIBED_MOST) return said || undefined;
+  const cut = said.slice(0, DESCRIBED_MOST);
+  const whole = /\s/.test(said[DESCRIBED_MOST]) ? cut : cut.replace(/\s\S*$/, "");
+  return `${whole.replace(/[\s,;:.]+$/, "")}\u2026`;
+}
+
 /** The looks a render role declares, each checked: an id, a label, and parts from the vocabulary Meno's render knows - what is not understood is left out. */
 function acceptLooks(v: unknown): LookDecl[] {
   const seen = new Set<string>();
@@ -627,7 +656,7 @@ function acceptLooks(v: unknown): LookDecl[] {
     const label = typeof r.label === "string" ? r.label.trim().slice(0, 80) : "";
     if (!label) continue;
     seen.add(r.id);
-    const description = typeof r.description === "string" && r.description.trim() ? r.description.trim().slice(0, 200) : undefined;
+    const description = describedBy(r.description);
     const p = (r.parts ?? {}) as Record<string, unknown>;
     const parts: LookParts = {};
     const put = <K extends keyof LookParts>(k: K, x: LookParts[K] | undefined) => {
@@ -654,8 +683,6 @@ function acceptLooks(v: unknown): LookDecl[] {
   return out;
 }
 
-/** The ids Meno's own film motions have (render/renderScene): a plugin's motion takes none of them. */
-export const MENO_MOTIONS = ["turn", "frames", "vibration"] as const;
 
 /** A motion's shortest lengths, each a number of seconds from 0 to 600; what is not that is left out, and none of them, none. */
 function shortestOf(v: unknown): Shortest | undefined {
@@ -667,6 +694,11 @@ function shortestOf(v: unknown): Shortest | undefined {
     if (typeof x === "number" && Number.isFinite(x) && x >= 0 && x <= 600) out[k] = x;
   }
   return Object.keys(out).length ? out : undefined;
+}
+
+/** What a motion begins and ends with, where it says both as Meno knows them; one amiss or left out, neither: it is a whole film's alone. */
+function startEndOf(starts: unknown, ends: unknown): Pick<MotionDecl, "starts" | "ends"> {
+  return (starts === "whole" || starts === "empty" || starts === "dark") && (ends === "whole" || ends === "empty") ? { starts, ends } : {};
 }
 
 /** The choices a motion is always made with, each an option's id, its value and why, read as data; what is not that is left out. */
@@ -722,10 +754,10 @@ function acceptMotions(v: unknown): MotionDecl[] {
     const label = typeof r.label === "string" ? r.label.trim().slice(0, 80) : "";
     if (!label) continue;
     seen.add(r.id);
-    const description = typeof r.description === "string" && r.description.trim() ? r.description.trim().slice(0, 200) : undefined;
+    const description = describedBy(r.description);
     const shortest = shortestOf(r.shortest);
     const fixed = fixedOf(r.fixed);
-    out.push({ id: r.id, label, ...(description ? { description } : {}), ...(shortest ? { shortest } : {}), ...(fixed.length ? { fixed } : {}) });
+    out.push({ id: r.id, label, ...(description ? { description } : {}), ...(shortest ? { shortest } : {}), ...(fixed.length ? { fixed } : {}), ...startEndOf(r.starts, r.ends) });
     if (out.length >= 40) break;
   }
   return out;
@@ -878,8 +910,6 @@ function presetFileOk(f: unknown): f is string {
 
 /** The most files a preset plugin may hand over, all told. */
 const PRESET_FILES_MOST = 64;
-/** What a studio may not be called: the card's plain scene, "As asked". */
-export const PLAIN_STUDIO = "asked";
 
 /**
  * What a plugin brings another through that one's interface (`PresetsDecl`), checked: through an interface one of its
@@ -908,7 +938,7 @@ function presetsOf(v: unknown, depends: readonly DependDecl[]): PresetsDecl | nu
       const x = raw as Record<string, unknown> | null;
       const label = typeof x?.label === "string" ? x.label.trim().slice(0, 80) : "";
       if (typeof x?.id !== "string" || !LOOK_ID.test(x.id) || x.id === PLAIN_STUDIO || !label) return [];
-      const description = typeof x.description === "string" && x.description.trim() ? x.description.trim().slice(0, 200) : undefined;
+      const description = describedBy(x.description);
       const fixed = fixedOf(x.fixed);
       return [{ id: x.id, label, ...(description ? { description } : {}), ...(fixed.length ? { fixed } : {}) }];
     }),
@@ -1011,6 +1041,17 @@ const DOWNLOAD_FILE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 /** The most a file may be: a model's weights, a few gigabytes at most. */
 const DOWNLOAD_MOST = 20e9;
 
+/** How much the packages of an environment are to download on one system, in bytes; `arch` where that is one processor's alone. */
+export type PackageBytes = { system: System; arch?: string; bytes: number };
+
+function packageBytesOf(v: unknown): PackageBytes | null {
+  const d = v as Record<string, unknown> | null;
+  const system = SYSTEMS.find((s) => s === d?.system);
+  const arch = d?.arch === undefined ? undefined : text(d.arch, 20);
+  if (!system || arch === null || !Number.isInteger(d?.bytes) || (d!.bytes as number) <= 0 || (d!.bytes as number) > DOWNLOAD_MOST) return null;
+  return { system, ...(arch ? { arch } : {}), bytes: d!.bytes as number };
+}
+
 /** Whether a URL is one a file may be fetched from: HTTPS, with a host, and nothing in it that is not a URL's. The backend's rule (`url_ok`). */
 function downloadUrlOk(v: unknown): v is string {
   if (typeof v !== "string" || v.length > 500 || !v.startsWith("https://") || !/^[\x21-\x7e]+$/.test(v)) return false;
@@ -1078,7 +1119,7 @@ function read<T>(raw: unknown, one: (v: unknown) => T | null, key: (t: T) => str
  * does not speak, its environment of a kind it does not make, or filling a
  * role or adding a kind of step it does not know - and what, in words; none,
  * where it is not. Such a plugin is not taken (`acceptManifest`): it is said
- * to be for a newer Meno, never added half-read (./known `setInstalled`).
+ * to be for a newer Meno, never added half-read (./inPlace `setInstalled`).
  */
 export function newerOf(raw: unknown): string | null {
   const m = raw as Record<string, unknown> | null;
@@ -1086,7 +1127,7 @@ export function newerOf(raw: unknown): string | null {
   const said: string[] = [];
   if (m.contract !== undefined && (typeof m.contract !== "number" || !CONTRACTS.includes(m.contract))) said.push("a contract");
   if (m.environment !== undefined && m.environment !== "uv" && m.environment !== "pixi") said.push("an environment");
-  if (list(m.roles).some((r) => typeof (r as Record<string, unknown> | null)?.role === "string" && !isRole((r as Record<string, string>).role))) said.push("a role");
+  if (list(m.roles).some((r) => typeof (r as Record<string, unknown> | null)?.role === "string" && !isRoleOrWas((r as Record<string, string>).role))) said.push("a role");
   if (list(m.steps).some((st) => list((st as Record<string, unknown> | null)?.kinds).some((k) => typeof k === "string" && !isStepKind(k)))) said.push("a kind of step");
   if (!said.length) return null;
   return `It says ${said.length < 2 ? said[0] : `${said.slice(0, -1).join(", ")} and ${said[said.length - 1]}`} this Meno does not know`;
@@ -1104,7 +1145,7 @@ export function acceptManifest(raw: unknown): Manifest | null {
   if (typeof contract !== "number" || !CONTRACTS.includes(contract)) return null;
   if (m.environment !== undefined && m.environment !== "uv" && m.environment !== "pixi") return null;
   const environment = m.environment as Maker | undefined;
-  const kinds = read(m.kinds, kindOf, (k) => k.id);
+  const kinds = read(m.kinds, (v) => kindOf(v, contract), (k) => k.id);
   const own = (kind: string) => kinds.find((k) => k.id === kind);
   // (what it does, where it runs something to do it)
   const reads = environment ? ids(m.reads) : [];
@@ -1135,16 +1176,22 @@ export function acceptManifest(raw: unknown): Manifest | null {
           // (the hosts it talks to, where the role has them - and then it is none without them; no other role names any)
           const hosts = "hosts" in ROLES[r.role] ? hostsOf(r.hosts) : r.hosts === undefined ? undefined : null;
           if (hosts === null || ("hosts" in ROLES[r.role] && !hosts)) return null;
+          // (what text it takes, where the role has it - amiss, and it is none; another role's is left out, as options are)
+          const accepts = "accepts" in ROLES[r.role] && r.accepts !== undefined ? acceptsOf(r.accepts) : undefined;
+          if (accepts === null) return null;
           return {
             role: r.role,
             programs,
             options: "options" in ROLES[r.role] ? acceptOptions(r.options) : [],
             ...(r.role === "conformers" && r.tries === true ? { tries: true as const } : {}),
             ...(r.role === "conformers" && r.tries === true && r.draws === true ? { draws: true as const } : {}),
+            ...(r.role === "conformers" && r.tries === true && r.free === true ? { free: true as const } : {}),
             ...(looks.length ? { looks } : {}),
             ...(motions.length ? { motions } : {}),
             ...(unsure ? { unsure } : {}),
             ...(hosts ? { hosts } : {}),
+            ...(r.role === "language-model" && r.pictures === true ? { pictures: true as const } : {}),
+            ...(accepts ? { accepts } : {}),
           };
         },
         (r) => r.role,
@@ -1157,6 +1204,12 @@ export function acceptManifest(raw: unknown): Manifest | null {
   //  no other role, no step, no file to read or write - and its consent's "nothing else goes there" holds; the backend reads the same)
   const more = (k: string) => m[k] !== undefined && !(Array.isArray(m[k]) && m[k].length === 0);
   if (roles.some((r) => r.hosts) && (list(m.roles).length !== 1 || ["steps", "reads", "writes"].some(more))) return null;
+  // (a role that stands alone - the outside entrance - named anywhere in it: that role is all the plugin does, and it names no hosts,
+  //  or the plugin is none, never taken for the rest of what it says - it brings that role's bridge alone, and runs no worker:
+  //  ./roles `bridge`)
+  const named = list(m.roles).map((v) => (v ?? {}) as Record<string, unknown>);
+  const alone = named.some((r) => typeof r.role === "string" && isRole(r.role) && "alone" in ROLES[r.role]);
+  if (alone && (named.length !== 1 || named[0].hosts !== undefined || ["steps", "reads", "writes"].some(more))) return null;
   // (each kind of step once)
   const steps = environment ? list(m.steps).flatMap((v) => stepsOf(v, roles)).filter((d, i, all) => all.findIndex((e) => e.kind === d.kind) === i) : [];
   // (a kind it reads is told: by its marks, or by asking it - and then by its files' names first)
@@ -1174,6 +1227,7 @@ export function acceptManifest(raw: unknown): Manifest | null {
   // (the interfaces it declares, and what it brings through another's: as they must be, or the plugin is none)
   const interfaces = interfacesOf(m.interfaces);
   const presets = presetsOf(m.presets, depends as DependDecl[]);
+  const longs = environment ? longsOf(m.long) : null;
   if (!interfaces || presets === null) return null;
   // (a plugin that does nothing is none)
   if (!readable.length && !writes.length && !roles.length && !steps.length && !colours && !presets) return null;
@@ -1195,6 +1249,11 @@ export function acceptManifest(raw: unknown): Manifest | null {
     homepage: text(m.homepage, 200) ?? "",
     ...(environment ? { environment } : {}),
     ...(Number.isInteger(m.setUpBytes) && (m.setUpBytes as number) > 0 && (m.setUpBytes as number) <= DOWNLOAD_MOST ? { setUpBytes: m.setUpBytes as number } : {}),
+    ...(() => {
+      // (one that is not as it must be: unsaid, as a size not measured is)
+      const packageBytes = environment ? list(m.packageBytes).map(packageBytesOf).filter((d) => d != null) : [];
+      return packageBytes.length ? { packageBytes } : {};
+    })(),
     // (written by one of its own programs - one its steps or roles run - or by none it says)
     kinds: kinds.map(({ writtenBy, ...k }) => (writtenBy && [...steps, ...roles].some((s) => s.programs.includes(writtenBy)) ? { ...k, writtenBy } : k)),
     reads: readable,
@@ -1214,27 +1273,18 @@ export function acceptManifest(raw: unknown): Manifest | null {
     ...(depends.length ? { depends: depends as DependDecl[] } : {}),
     ...(interfaces.length ? { interfaces } : {}),
     ...(presets ? { presets } : {}),
+    ...(longs ? { long: longs } : {}),
   };
 }
 
-/** Text with each run of spaces and tabs one space: how marks, and what a file's start holds, are compared. */
-export function folded(text: string): string {
-  return text.replace(/[ \t]+/g, " ");
+/** A request's name, as the contract names one (`from_smiles`, `conformers`). */
+const REQUEST = /^[a-z][a-z0-9_]{0,39}$/;
+/** The most requests a manifest may say take long. */
+const LONG_MOST = 40;
+
+/** The requests a manifest says take long: each a request's name, once; none of it where any is not, or where it is not a list. */
+function longsOf(v: unknown): string[] | null {
+  if (!Array.isArray(v) || v.length > LONG_MOST || !v.every((x) => typeof x === "string" && REQUEST.test(x))) return null;
+  return [...new Set(v as string[])];
 }
 
-/** Where a file's start - folded, its line ends "\n" - first holds a mark; -1 where it does not. */
-export function markAt(head: string, mark: Mark): number {
-  const said = folded(mark.text.trim());
-  const where = mark.anyCase ? head.toLowerCase() : head;
-  const what = mark.anyCase ? said.toLowerCase() : said;
-  if (mark.at !== "line-start") return where.indexOf(what);
-  let at = 0;
-  for (const line of where.split("\n")) {
-    if (line.trimStart().startsWith(what)) return at;
-    at += line.length + 1;
-  }
-  return -1;
-}
-
-/** Whether a file's start - folded, its line ends "\n" - holds a mark. */
-export const holdsMark = (head: string, mark: Mark): boolean => markAt(head, mark) >= 0;

@@ -85,7 +85,7 @@ describe("a cis or trans that sets nothing: an end of two alike groups", () => {
     expect(given(settingCisTrans(g))).toBe(0);
     expect(text(g)).toBe(text(fromSmiles("CC(C)=CC")));
     expect(text(g)).not.toMatch(/:[ct]( |\|)/);
-    expect(one("C/C(/C)=C/C", "C/C(\\C)=C/C", "CC(C)=CC")).toBe(true);
+    expect(one("C/C(/C)=C/C", "C\\C(\\C)=C/C", "CC(C)=CC")).toBe(true);
   });
 });
 

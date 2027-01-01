@@ -33,7 +33,10 @@ describe("a press taken back, a pinch's first finger", () => {
     expect(st().model.bonds).toHaveLength(1);
 
     expect(st().takeBackPress()).toBe(true);
-    expect(doc.getState()).toBe(before);
+    // (the page as it was - but for its counter of ids: what the press was given is not given again, docs/REFERENCES.md *Ids*)
+    expect(doc.getState().model).toBe(before.model);
+    expect(doc.getState()).toEqual({ ...before, nextId: doc.getState().nextId });
+    expect(doc.getState().nextId).toBeGreaterThan(before.nextId);
     expect(st().model.bonds).toHaveLength(0);
     expect(st().model.atoms.find((x) => x.id === a)).toMatchObject({ x: 0, y: 0 });
     expect([...st().sel.atoms]).toEqual([a]);

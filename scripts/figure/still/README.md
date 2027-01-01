@@ -1,7 +1,8 @@
 # A still picture of a molecule in 3D
 
-A development script, not part of the app, with no promised interface: its
-input may change. It gives one frame of an XYZ file as the picture Meno
+A development script, not part of the app. Its manifest is a promised
+interface: one written today is read by later versions of Meno too (*The
+manifest*, below). It gives one frame of an XYZ file as the picture Meno
 itself draws of a molecule in 3D, as a PNG: lit balls and sticks with their
 shading and shadow, chosen atom pairs measured as Meno measures them (a
 dashed line, its distance written), seen from a view chosen by atoms. For a
@@ -46,7 +47,9 @@ figure is handed to the page over the DevTools protocol (Node's own
 WebSocket); the page makes the PNG a copy of molecules in 3D alone puts on
 the clipboard - the same calls, in the same order: the drawing laid out,
 the molecule drawn by WebGL as the canvas draws it (large pictures in tiles,
-as the app draws them), and the measured distances' values written over it.
+as the app draws them), and the measured distances' values drawn over it by
+the code the canvas draws them with: the same chip, as large and where the
+canvas puts it.
 The browser is then ended by its process id and its profile folder deleted,
 on an interrupt (Ctrl-C, or a signal to end) too. The folder's removal is
 tried again for a few seconds, as the browser may write a last file just
@@ -82,12 +85,14 @@ that one machine's picture equals another's.
 
 One JSON file. `out` is the folder the pictures are written to, and each
 `xyz` is a path - both relative to the manifest. A figure is written as
-`<out>/<name>.png`. A key the manifest does not know is refused by name.
-`notes` may also stand at the manifest's top, beside `out` and `figures`, to
-say it of every figure; a figure's own `notes` wins.
+`<out>/<name>.png`. `version` is the version the manifest is written in, 1;
+left out, it is 1.
+`notes` and `style` may also stand at the manifest's top, beside `out` and
+`figures`, to say it of every figure; a figure's own wins.
 
 ```json
 {
+  "version": 1,
   "out": "pictures",
   "figures": [
     {
@@ -96,6 +101,8 @@ say it of every figure; a figure's own `notes` wins.
       "frame": 1,
       "distances": [[3, 9], [5, 11]],
       "noStick": [[3, 9]],
+      "numbers": [3, 9, 5, 11],
+      "style": "balls",
       "hydrogens": true,
       "view": [3, 5, 9],
       "notes": false,
@@ -108,21 +115,37 @@ say it of every figure; a figure's own `notes` wins.
 - `name`, `xyz`: as above. A name is a file name, without a folder.
 - `frame`: which frame of the file, counting from 1; the first where left out.
 - `distances`: pairs of atoms measured as Meno measures a distance: a
-  dashed line, in depth among the atoms, and the distance written in the
-  unit and decimals Meno writes it in, where Meno places it.
+  dashed line, in depth among the atoms, and the distance in the unit and
+  decimals Meno writes it in, on its chip where the canvas places it: on the
+  middle of its own line, or, where another value is there already, just off it.
 - `noStick`: pairs whose own stick is left out, so that only the dashed line
   shows. An XYZ file has no bonds: they are found by distance, so a pair
   that is forming or breaking may come out bonded.
+- `numbers`: the atoms marked with their number, on them, as Meno shows atom
+  numbers: a list of them - those that react, say, so that the text can speak of
+  them - or `true` for every atom, to find which is which. A number too small to
+  read in the picture, or with no room on its atom, is left out as Meno leaves it
+  out, and the run says how many were. In Sticks a number stands where the sticks
+  meet, and one that rises toward the viewer can cover it: a style with balls
+  keeps it clear.
+- `style`: how the molecule is drawn, one of Meno's styles in 3D: `balls` (Ball
+  and stick, where left out), `glossy`, `outlined`, `print` (greys, for black and
+  white), `pastel`, `modelKit` (Model kit), `licorice` (Sticks) or `space`
+  (Space-filling). In a large molecule `licorice` keeps every hydrogen and still
+  shows what is behind it: each is the end of a thin stick, not a ball.
 - `hydrogens`: `true` (the default) draws every atom. `false` leaves out the
   hydrogens on carbon, as a look of Meno's can. Hiding hydrogens can mislead
   a reader about the molecule - how crowded an atom is, which way a group
   points, whether a carbon is a methyl or a methylene - so leave them in
-  unless the picture is only for the heavy atoms.
+  unless the picture is only for the heavy atoms; `"style": "licorice"` makes
+  room without leaving any out. A number asked for on a hydrogen that is left
+  out is refused; a distance to one is not drawn, and the run says so.
 - `view`: three atoms - their plane faces the eye, the first two lying left to
   right, the third above that line; or two atoms - that pair lies left to
   right, and the rest of the molecule is spread as wide as it can be up and
   down; or none - as Meno first shows the file when it is opened, along the
-  principal axes of its atoms as the file first has them.
+  principal axes of its atoms as the file first has them, a symmetric one
+  turned from there so that no atom hides another (docs/WORKFLOWS.md).
 - `notes`: `true` (the default) writes what Meno says over a molecule in a
   picture made of it (see below); `false` leaves those notes out of the
   picture, the molecule and its measured values drawn as before.
@@ -136,6 +159,15 @@ say it of every figure; a figure's own `notes` wins.
 copied picture, round what it draws with a small margin of its own, and is
 transparent round the molecule.
 
+The manifest's form is written down in `manifest-v1.schema.json`, a JSON
+Schema, and the script checks a manifest by that file: a field it does not
+have, or one given what it does not take, is refused by name, with what it
+takes. A field of version 1 keeps its name and what it does from one version of
+Meno to the next, and a manifest that says no version is read as version 1, for
+good; docs/MANIFESTS.md says what is kept and what is not. An editor that
+checks JSON by a schema finds it where the manifest names it, in `"$schema"`:
+Meno reads nothing from that field.
+
 Atoms are numbered from 1, in the file's order, as they are counted in the
 file. An atom number or a frame the file does not have, or a file that cannot
 be read, stops the run with an error that names the figure and the number.
@@ -143,7 +175,7 @@ be read, stops the run with an error that names the figure and the number.
 ## What the picture is
 
 The style is a new workspace's own (its drawing style and its styles in
-3D). What Meno says over a molecule in a picture made of it is said here
+3D), but for the `style` asked for. What Meno says over a molecule in a picture made of it is said here
 too, unless `notes` is `false` - that its bond orders are not known (an XYZ
 file has none), that its hydrogens on carbon are hidden. Sticks from an XYZ file show which atoms are
 joined, not bond orders. Unlike a picture Meno copies, the PNG carries no record of

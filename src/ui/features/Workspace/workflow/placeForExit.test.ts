@@ -30,7 +30,7 @@ describe("a set not made yet, placed for the exit it is of (place `placeFor`)", 
   // (its step read from a file written before its kind had the exit: the set made as its run fills it)
   const LATER: { name: string; kind: StepKind; exit: string; results: RunResults }[] = [
     // (its earlier exits each given something: an exit given nothing makes the sets of all its step's exits it has none for, this one too)
-    { name: "a table at a later exit", kind: "atom-map", exit: "changes", results: { molecules: [water(0)], rest: [water(1)], holds: "molecules", tables: { changes: table } } as unknown as RunResults },
+    { name: "a table at a later exit", kind: "atom-map", exit: "changes", results: { molecules: [water(0)], rest: [water(1)], holds: "molecules", more: { changes: { holds: "table", table } } } as unknown as RunResults },
     { name: "more molecules at a later exit than are laid out, held in its set", kind: "optimise", exit: "failed", results: { molecules: [water(0)], rest: Array.from({ length: 51 }, (_, i) => water(i)), holds: "molecules" } as unknown as RunResults },
     { name: "a few molecules at a later exit, laid out", kind: "optimise", exit: "failed", results: { molecules: [water(0)], rest: [water(0)], holds: "molecules" } as unknown as RunResults },
   ];

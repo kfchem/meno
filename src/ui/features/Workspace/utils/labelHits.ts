@@ -9,7 +9,12 @@
  */
 
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { ATOM_HOVER_RING_RADIUS_RATIO } from "../constants";
+import type { Ref } from "../../../../lib/chem/reference";
+import { ATOM_HOVER_RING_RADIUS_RATIO, BOND_PICK_THICKNESS_RATIO } from "../constants";
+import type { Model } from "../store/types";
+import { atomInFront, bondInFront, fromLine } from "./inFront";
+import { topLevelAt } from "./onTop";
+import { atomLevels } from "./pageOrder";
 
 type Pt = { x: number; y: number };
 type Frame = { x0: number; x1: number; y0: number; y1: number };
@@ -35,11 +40,53 @@ export function atomOfLabelAt(reach: ReadonlyMap<number, Frame> | undefined, p: 
 
 /**
  * The atom the pointer at `p` (on the page) lights on `store`'s canvas: the nearest within its hover ring, or the one whose label's letters
- * `p` is on - for the hover and for whatever must act on what the hover shows (components/BondsPick2D).
+ * `p` is on; where several lie at that one place, the one in front (./inFront) - for the hover and for whatever must act on what the
+ * hover shows (components/Atoms2D, components/BondsPick2D). Not one that lies under something there (docs/EDITOR-2D.md, *Front and
+ * back*): of those, the nearest that is on top.
  */
 export function atomLitAt(
-  store: { getState: () => { findAtomNear: (x: number, y: number, tol?: number, excludeId?: number | null) => number | null } },
+  store: {
+    getState: () => { model: Pick<Model, "atoms" | "bonds">; findAtomNear: (x: number, y: number, tol?: number, excludeId?: number | null) => number | null } & Parameters<typeof atomInFront>[0];
+  },
   p: Pt,
 ): number | null {
-  return store.getState().findAtomNear(p.x, p.y, ATOM_HOVER_RING_RADIUS_RATIO * NOMINAL_BOND_LENGTH, null) ?? atomOfLabelAt(labelReachOf(store), p);
+  const st = store.getState();
+  const reach = ATOM_HOVER_RING_RADIUS_RATIO * NOMINAL_BOND_LENGTH;
+  const near = st.findAtomNear(p.x, p.y, reach, null) ?? atomOfLabelAt(labelReachOf(store), p);
+  if (near == null) return null;
+  const top = topLevelAt(store, p);
+  const levels = atomLevels(st.model);
+  const seen = (atom: number) => (levels.get(atom) ?? 0) >= top;
+  // (of those at one place, one that is on top)
+  const front = atomInFront(st, near);
+  if (seen(front)) return front;
+  let best: { id: number; d: number } | null = null;
+  for (const a of st.model.atoms) {
+    const d = Math.hypot(p.x - a.x, p.y - a.y);
+    // (as near as another, the last drawn)
+    if (d <= reach && seen(a.id) && (!best || d <= best.d)) best = { id: a.id, d };
+  }
+  return best?.id ?? null;
+}
+
+/**
+ * The atom or the bond that lies at `p` (on the page) on `store`'s canvas, whatever else took the pointer there - an arrow's handle, a
+ * bracket: the atom the pointer would light (`atomLitAt`), or else the bond, as wide as it is taken hold of (components/BondsPick2D),
+ * the one in front of several. None that lies under something there.
+ */
+export function partUnder(store: Parameters<typeof atomLitAt>[0], p: Pt): Ref | null {
+  const atom = atomLitAt(store, p);
+  if (atom != null) return { atom };
+  const st = store.getState();
+  const at = new Map(st.model.atoms.map((a) => [a.id, a]));
+  const half = (BOND_PICK_THICKNESS_RATIO / 2) * NOMINAL_BOND_LENGTH;
+  const top = topLevelAt(store, p);
+  const levels = atomLevels(st.model);
+  const met = st.model.bonds.filter((b) => {
+    const a1 = at.get(b.a);
+    const a2 = at.get(b.b);
+    return !!a1 && !!a2 && (levels.get(b.a) ?? 0) >= top && fromLine(p, a1, a2) <= half;
+  });
+  const bond = bondInFront(st, met.map((b) => b.id), p);
+  return bond != null ? { bond } : null;
 }

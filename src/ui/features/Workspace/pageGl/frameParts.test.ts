@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { colourMix } from "../../../theme/colors";
 import { EASE, EASE_LEAVE, eased } from "../../../theme/motion";
-import { FRAME_COLORS, FRAME_PX, frameLine, frameTabParts, LOOP_LINE, lookShaped, OUTWARD_LINE, tabStart, tabWidthPx, type FrameTab } from "./frameParts";
+import { FRAME_COLORS, FRAME_PX, frameLine, frameTabParts, LOOP_LINE, OUTWARD_LINE, tabCrossed, tabInside, tabSaidAt, tabSaidOf, tabStart, tabWidthPx, type FrameTab } from "./frameParts";
+import { lookShaped } from "./faded";
+import { FADE_MS } from "./presence";
 import { NAME_DOWN, PX, TAB_INSET } from "../workflow/look";
 import { pagePx } from "./units";
 import { CURSORS } from "../../../theme/cursors";
@@ -38,6 +40,25 @@ describe("a frame with its tab, drawn as a set's", () => {
     expect(read.texts[0].x).toBeCloseTo(TAB_INSET);
     expect(read.texts[1].x).toBeCloseTo(TAB_INSET + pagePx(textWidth("Input", 11, 500) + FRAME_PX.gap));
     expect(tabWidthPx(set.tab, true)).toBeCloseTo(textWidth("Input", 11, 500) + FRAME_PX.gap + textWidth("3 structures", 11));
+  });
+
+  it("a set's is kept inside its frame: its name shortened first, then its count, all its words told for the tip; and as it is where there is room", () => {
+    const tab = { icon: "copies", name: "Conformers lowest within the window", status: "600 conformers of 3 compounds" };
+    const wide = (px: number) => ({ x0: 5, y0: 0, x1: 5 + 2 * TAB_INSET + pagePx(px), y1: 10 });
+    const all = tabWidthPx(tab, true);
+    expect(tabInside(tab, wide(all + 0.01))).toEqual({ tab });
+    // (what stands at its right takes its part of the line)
+    expect(tabInside(tab, wide(all + 100), 101).whole).toBe("Conformers lowest within the window \u00b7 600 conformers of 3 compounds");
+    for (const [px, beside] of [[all - 1, 0], [260, 0], [260, 40], [200, 0], [98, 0]]) {
+      const { tab: cut, whole } = tabInside(tab, wide(px), beside);
+      expect(tabWidthPx(cut, true), `${px}`).toBeLessThanOrEqual(px - beside);
+      expect([cut.name.endsWith("\u2026"), whole]).toEqual([true, `${tab.name} \u00b7 ${tab.status}`]);
+      // (the count whole while a few letters of the name fit before it)
+      expect(cut.status === tab.status, `${px}`).toBe(px - beside >= 40 + FRAME_PX.gap + textWidth(tab.status, 11));
+    }
+    // (a short name is left whole beside a count too long)
+    expect(tabInside({ icon: "copies", name: "Input", status: tab.status }, wide(98)).tab.name).toBe("Input");
+    expect(tabInside({ icon: "copies", name: tab.name }, wide(98)).tab.name).toMatch(/^Conformers.*\u2026$/);
   });
 
   it("starts its words where a set's name is written anew: the field over its tab stands where its name did (pageGl/PageField)", () => {
@@ -189,5 +210,66 @@ describe("a look's arrival", () => {
     expect(step(0.1, 0)).toBeLessThan(step(0.55, 0.45));
     const up = (a: number, b: number) => Math.abs(lookShaped(a, 1) - lookShaped(b, 1));
     expect(up(1, 0.9)).toBeLessThan(up(0.1, 0));
+  });
+});
+
+describe("a tab's icon and words as what it says changes - a session waited for, joined, ended", () => {
+  const joinedTab = { icon: "this-computer", status: "Joined to Scripted client" };
+  const width = (s: string) => FRAME_PX.gap + textWidth(s, FRAME_PX.words);
+
+  it("crosses the new over the old, each as present as told; an icon still the same is never faded under itself", () => {
+    // (from a model plugin's to joined: the cloud fades out under the computer, the words under the words)
+    const away = tabCrossed({ tab: joinedTab, tabIn: 0.75, was: [{ icon: "sent-away", status: "May be sent to api.example.com", opacity: 0.25 }] });
+    expect([away.iconIn, away.statusIn, [...away.icons], [...away.statuses]]).toEqual([0.75, 0.75, [["sent-away", 0.25]], [["May be sent to api.example.com", 0.25]]]);
+    expect(away.statusPx).toBeCloseTo(0.75 * width("Joined to Scripted client") + 0.25 * width("May be sent to api.example.com"));
+    // (from waiting to joined: the computer stays whole, the words cross)
+    const waited = tabCrossed({ tab: joinedTab, tabIn: 0.6, was: [{ icon: "this-computer", status: "Waiting for a session", opacity: 0.4 }] });
+    expect([waited.iconIn, waited.statusIn, waited.icons.size, [...waited.statuses]]).toEqual([1, 0.6, 0, [["Waiting for a session", 0.4]]]);
+    // (nothing changing: as it is, whole)
+    const still = tabCrossed({ tab: joinedTab });
+    expect([still.iconIn, still.statusIn, still.icons.size, still.statuses.size, still.statusPx]).toEqual([1, 1, 0, 0, width("Joined to Scripted client")]);
+  });
+
+  it("draws the old words where the new ones start, fading out as they fade in, one icon where it is still the same", () => {
+    const read = frameTabParts([frame({ tab: joinedTab, tabIn: 0.6, was: [{ icon: "this-computer", status: "Waiting for a session", opacity: 0.4 }], opacity: 0.5 })]);
+    expect(read.icons.map((i) => [i.icon, i.opacity])).toEqual([["this-computer", 0.5]]);
+    expect(read.texts.map((t) => [t.text, t.opacity])).toEqual([["Joined to Scripted client", 0.3], ["Waiting for a session", 0.2]]);
+    expect(read.texts[1].x).toBeCloseTo(read.texts[0].x);
+    expect(read.texts[0].x).toBeCloseTo(TAB_INSET + pagePx(FRAME_PX.icon + FRAME_PX.gap));
+  });
+
+  it("of the whole page, widens or narrows its tab's box with its words, its warning after them - never a jump", () => {
+    const tab = { ...joinedTab, warn: "Sees the whole page" };
+    const was = { icon: "this-computer", status: "Waiting for a session", opacity: 0.5 };
+    const parts = frameTabParts([frame({ tabOnly: true, tab, tabIn: 0.5, was: [was] })]);
+    const [box] = parts.shapes as Box[];
+    const status = 0.5 * width("Joined to Scripted client") + 0.5 * width("Waiting for a session");
+    expect(box.x1).toBeCloseTo(TAB_INSET + pagePx(tabWidthPx(tab) - width("Joined to Scripted client") + status) + TAB_INSET);
+    expect(parts.texts.find((t) => t.text === "Sees the whole page")!.x).toBeCloseTo(TAB_INSET + pagePx(FRAME_PX.icon + status + FRAME_PX.gap + FRAME_PX.icon + 4));
+    // (crossed all the way: as wide as it says now)
+    const done = frameTabParts([frame({ tabOnly: true, tab, tabIn: 1, was: [{ ...was, opacity: 0 }] })]).shapes[0] as Box;
+    expect(done.x1).toBeCloseTo(TAB_INSET + pagePx(tabWidthPx(tab)) + TAB_INSET);
+  });
+
+  it("fades what it says in over Meno's base time as the old fades out; a frame new to the page says it at once, one going crosses nothing", () => {
+    const t = (status: string, key = "conversation:1") => ({ key, tab: { icon: "this-computer", status } });
+    let said = tabSaidAt(null, [t("Waiting for a session")], 0);
+    expect(tabSaidOf(said, "conversation:1", 0)).toEqual({ tabIn: 1, was: [] });
+    said = tabSaidAt(said, [t("Joined to Scripted client")], 1000);
+    expect(tabSaidOf(said, "conversation:1", 1000)).toEqual({ tabIn: 0, was: [{ icon: "this-computer", status: "Waiting for a session", opacity: 1 }] });
+    // (halfway, 80 ms of 160: in by the same share in each frame, out by EASE_LEAVE)
+    const half = tabSaidOf(tabSaidAt(said, [t("Joined to Scripted client")], 1000 + FADE_MS / 2), "conversation:1", 1000 + FADE_MS / 2);
+    expect(FADE_MS).toBe(160);
+    expect(half.tabIn).toBeCloseTo(0.5);
+    expect(half.was[0].opacity).toBeCloseTo(1 - eased(EASE_LEAVE, 0.5));
+    // (the new words half there, the old half gone)
+    expect([half.tabIn, half.was[0].opacity].map((v) => Number(v.toFixed(3)))).toEqual([0.5, 0.5]);
+    // (done: the old dropped)
+    said = tabSaidAt(said, [t("Joined to Scripted client")], 1000 + FADE_MS);
+    expect(tabSaidOf(said, "conversation:1", 1000 + FADE_MS)).toEqual({ tabIn: 1, was: [] });
+    // (a second conversation put down: its words there with it; the first taken away: nothing crossed for it)
+    said = tabSaidAt(said, [t("Stays on this computer", "conversation:2")], 2000);
+    expect(tabSaidOf(said, "conversation:2", 2000)).toEqual({ tabIn: 1, was: [] });
+    expect(tabSaidOf(said, "conversation:1", 2000)).toEqual({ tabIn: 1, was: [] });
   });
 });

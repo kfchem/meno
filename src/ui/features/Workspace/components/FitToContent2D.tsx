@@ -12,25 +12,34 @@ import { useDrawingStyle } from "../useDrawingStyle";
 import { chemistry } from "../../../../lib/chem/molecule";
 import { style3dOf } from "../style3dOf";
 import { lookOf, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
-import { eyeOf, middleAfterPan } from "../utils/page";
-import { setViewGoal, viewGoalOf, viewStopOf } from "./viewGoal";
-import { roomAsked, roomFreed, type MenuRoom } from "../menuRoom";
-import { viewToShow } from "../utils/viewShow";
-import { opensWith } from "./openingFit";
+import { boxFitted, eyeOf, middleAfterPan } from "../utils/page";
+import { besideColumn, letViewGoalGo, setViewGoal, setViewOpened, setViewRelaid, viewGoalOf, viewStopOf } from "./viewGoal";
+import { canvasSeen } from "../utils/seenFrom";
+import { useViewBack } from "./viewBack";
+import { roomAsked, roomFreed, viewAfterMenus, type MenuRoom, type ViewAt } from "../menuRoom";
+import { largerThanView, viewToShow } from "../utils/viewShow";
+import { leastMoved, middled, openedView, opensWith } from "./openingFit";
+import { pageAsLaid } from "../utils/arrowWords";
 import { wordsSet } from "../../../../lib/chem/captions";
 import { pdfRoom } from "../../../../lib/pdf/layout";
-import { cornersOf } from "../utils/selection";
+import { atomsTaken, cornersOf } from "../utils/selection";
 import { sheetRoom } from "../utils/textSheets";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { asBonds, bondLinePtOf, shapeBounds } from "../../../../lib/chem/shapes";
+import { bondLinePtOf } from "../../../../lib/chem/shapes";
+import { shapeExtent } from "../../../../lib/chem/shapeWords";
+import { bracketsSaid, withTheirWords } from "../utils/bracketsRound";
 import { inkWidth, strokesBounds } from "../../../../lib/chem/ink";
 import { schemeExtent } from "../utils/schemeExtent";
 import { partsBounds } from "../workflow/parts";
 import { fitSpace, joined, notesOnPage, screenToPage, wiresExtent, type PageBox } from "../utils/fitExtent";
-import { usePageHtmlLayer } from "./coverLayer";
-import { labelReach } from "../workflow/selectionSet";
+import { valueChipsOn } from "../pageGl/valueChips";
+import { backBeforeRoom, columnAhead, usePageHtmlLayer } from "./coverLayer";
+import { chipsUnder, labelReach } from "../workflow/selectionSet";
+import { usePlacedBoxes } from "../pageGl/PagePlaced";
 import { selectionHandlesBox } from "./selectionHandles";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
+import { freeOrbitals } from "../../../../lib/chem/relation";
+import { freeOrbitalBox } from "../utils/orbitals";
 
 export default function FitToContent2D({
   paddingPx = 48,
@@ -49,6 +58,7 @@ export default function FitToContent2D({
   const slides = useEditor((s) => s.slides);
   const shapes = useEditor((s) => s.shapes);
   const cycles = useEditor((s) => s.cycles);
+  const relations = useEditor((s) => s.relations);
   const inks = useEditor((s) => s.inks);
   const texts = useEditor((s) => s.texts);
   const sets = useEditor((s) => s.sets);
@@ -60,6 +70,7 @@ export default function FitToContent2D({
   const { camera, size, invalidate, gl } = useThree();
   // (where this canvas's HTML is drawn: its own chips and notes, never another tab's kept alive)
   const htmlLayer = usePageHtmlLayer();
+  const placedBoxes = usePlacedBoxes();
   // Fit only when asked (the trigger): opening, adding or dropping a
   // structure asks, and so does the fit button. Drawing never does - the
   // first bond on an empty canvas is drawn where it was put, at the zoom
@@ -71,10 +82,13 @@ export default function FitToContent2D({
   // zoom alone may not reach.)
   const opened = useRef(false);
   // (the first fit, of a canvas that has shown nothing yet, is where its
-  // view starts; after that a fit goes there)
+  // view starts; after that a fit goes there - and so does the first, asked
+  // for by hand on a page drawn on)
   const fitted = useRef(false);
   // (whether it has held anything yet: what it is first given is opened)
   const held = useRef(false);
+  // (told of each move of the view to show what was put down: undone, the view goes back with it)
+  const went = useViewBack(store, camera, invalidate);
   useEffect(() => {
     const cam = camera as THREE.OrthographicCamera;
     if (autoFitSuspended) return; // skip while suspended
@@ -90,6 +104,9 @@ export default function FitToContent2D({
       lastTriggerRef.current = trigger;
       return;
     }
+    // (a file come onto a page with nothing on it: as large as what is pasted there, ./openingFit `openedView`)
+    const { openedFit } = store.getState();
+    const came = openedFit?.n === trigger ? openedFit : null;
     const first = opensWith({ firstView, firstContent, asked: trigger !== lastTriggerRef.current, fittedBefore: fitted.current });
     // What the drawing reaches, not where the atoms are: a label hangs off
     // its atom - the H of an OH, the 2 of an NH2 - and fitting to the atoms
@@ -97,7 +114,7 @@ export default function FitToContent2D({
     const index = new Map<number, number>();
     const la: LAtom[] = atoms.map((a, i) => {
       index.set(a.id, i);
-      return { id: a.id, x: a.x, y: a.y, el: a.el, ...chemistry(a), ...(a.chargeAt ? { chargeAt: a.chargeAt } : {}), ...(a.reads ? { reads: a.reads } : {}), ...(a.labelSide ? { labelSide: a.labelSide } : {}) };
+      return { id: a.id, x: a.x, y: a.y, el: a.el, ...chemistry(a), ...(a.chargeAt ? { chargeAt: a.chargeAt } : {}), ...(a.reads ? { reads: a.reads } : {}), ...(a.labelSide ? { labelSide: a.labelSide } : {}), ...(a.numberText ? { numberText: a.numberText } : {}) };
     });
     const lb: LBond[] = layoutBonds(model.bonds, index);
     // The layout's sizes are in world units here, so they do not depend on
@@ -109,13 +126,14 @@ export default function FitToContent2D({
       ? laidOut.bounds
       : { min: { x: Infinity, y: Infinity }, max: { x: -Infinity, y: -Infinity } };
     // and the arrows and "+" signs - those standing alone too, a reaction's being among its atoms
-    const scheme = schemeExtent(arrows, pluses, opts.fontPx);
+    const drawn = pageAsLaid({ model, arrows, captions, pluses, shapes, pictures, cycles, pdfs, texts, molecules3d }, opts);
+    const scheme = schemeExtent(drawn.arrows, pluses, opts.fontPx);
     if (scheme) {
       bounds.min = { x: Math.min(bounds.min.x, scheme.x0), y: Math.min(bounds.min.y, scheme.y0) };
       bounds.max = { x: Math.max(bounds.max.x, scheme.x1), y: Math.max(bounds.max.y, scheme.y1) };
     }
     // and the words on the page, as they are set
-    for (const c of captions) {
+    for (const c of drawn.captions) {
       const set = wordsSet(c, opts, labelSetOf(opts));
       bounds.min = { x: Math.min(bounds.min.x, c.x - set.halfW), y: Math.min(bounds.min.y, c.y - set.halfH) };
       bounds.max = { x: Math.max(bounds.max.x, c.x + set.halfW), y: Math.max(bounds.max.y, c.y + set.halfH) };
@@ -137,8 +155,14 @@ export default function FitToContent2D({
       bounds.max = { x: Math.max(bounds.max.x, sl.x + sl.w / 2), y: Math.max(bounds.max.y, sl.y + sl.h / 2) };
     }
     // and the shapes, all they draw (docs/PRESENTING.md, *Shapes*)
-    for (const sh of shapes) {
-      const b = shapeBounds(asBonds(sh, bondLinePtOf(opts)), opts.pointPx ?? 0);
+    for (const sh of withTheirWords(shapes, bracketsSaid(shapes, model))) {
+      const b = shapeExtent(sh, opts);
+      bounds.min = { x: Math.min(bounds.min.x, b.x0), y: Math.min(bounds.min.y, b.y0) };
+      bounds.max = { x: Math.max(bounds.max.x, b.x1), y: Math.max(bounds.max.y, b.y1) };
+    }
+    // and the orbitals free on the page
+    for (const r of freeOrbitals(relations)) {
+      const b = freeOrbitalBox(r);
       bounds.min = { x: Math.min(bounds.min.x, b.x0), y: Math.min(bounds.min.y, b.y0) };
       bounds.max = { x: Math.max(bounds.max.x, b.x1), y: Math.max(bounds.max.y, b.y1) };
     }
@@ -181,7 +205,11 @@ export default function FitToContent2D({
     const doc = htmlLayer?.current ?? gl.domElement.parentElement ?? gl.domElement;
     const now = { x: cam.position.x, y: cam.position.y, zoom: cam.zoom || 1 };
     const canvasBox = gl.domElement.getBoundingClientRect();
-    const chips = straight ? screenToPage([...doc.querySelectorAll(".meno-page-chip, [data-fit-page]")].map((el) => el.getBoundingClientRect()), now, canvasBox) : null;
+    // (and those drawn by WebGL, where it drew them last: the measurements' values on the molecules in 3D - ValueChips3D - and the
+    //  molecules' and stacks' frames chips, with their names - PagePlaced)
+    const chips = straight
+      ? [...valueChipsOn(gl.domElement), ...placedBoxes()].reduce<PageBox | null>((box, b) => joined(box, b), screenToPage([...doc.querySelectorAll(".meno-page-chip, [data-fit-page]")].map((el) => el.getBoundingClientRect()), now, canvasBox))
+      : null;
     // (and the molecules' notes over them, drawn as large as the page only between two scales: how much they take, at the zoom a fit comes to)
     const notes = straight
       ? [...doc.querySelectorAll<HTMLElement>("[data-fit-notes]")].map((el) => ({ box: el.getBoundingClientRect(), gap: Number(el.dataset.fitNotes) || 0 }))
@@ -204,7 +232,8 @@ export default function FitToContent2D({
     // and what is drawn round a selection past what it holds - its turn handle, port and 3D button - each as large on the page at
     // any zoom, so they take the same box on the page at the zoom a fit comes to (./selectionHandles)
     const picked = store.getState().selPictures;
-    const handles = selectionHandlesBox(model, store.getState().sel.atoms, picked.size, {
+    const { sel } = store.getState();
+    const handles = selectionHandlesBox(model, sel.atoms, picked.size, {
       molecules: molecules3d,
       sel3d: store.getState().sel3d,
       style: style3d,
@@ -213,11 +242,7 @@ export default function FitToContent2D({
       pictures: pictures.filter((p) => picked.has(p.id)),
       labels: laidOut ? labelReach(laidOut, la, opts) : undefined,
       eyeHeight,
-    });
-    if (handles) {
-      bounds.min = { x: Math.min(bounds.min.x, handles.x0), y: Math.min(bounds.min.y, handles.y0) };
-      bounds.max = { x: Math.max(bounds.max.x, handles.x1), y: Math.max(bounds.max.y, handles.y1) };
-    }
+    }, atomsTaken(model, sel));
     // (what can be seen: the column, over the canvas's right side, left out)
     const cover = Math.min(store.getState().cover, size.width * 0.8);
     const w = size.width - cover;
@@ -225,25 +250,29 @@ export default function FitToContent2D({
     const pad = Math.max(0, Math.min(paddingPx, Math.min(w, h) * 0.45));
     // (and the notice laid over the canvas's top, where one stands now: what is shown, and its handle and button, kept clear below it -
     //  read where it is laid out; the view is not fitted again as one comes or goes)
-    const noticeEl = gl.domElement.closest("[data-guide='page']")?.querySelector("[data-fit-top]");
+    const noticeEl = gl.domElement.closest("[data-place='page']")?.querySelector("[data-fit-top]");
     const noticeBox = noticeEl?.getBoundingClientRect();
     const space = fitSpace(w, h, pad, noticeBox && noticeBox.height > 0 ? noticeBox.bottom : null, canvasBox.top);
-    const fitFrom = (over?: { x: number; y: number }, more?: PageBox | null) => {
-      let minX = Math.min(bounds.min.x, more?.x0 ?? Infinity);
-      let minY = Math.min(bounds.min.y, more?.y0 ?? Infinity);
-      let maxX = Math.max(bounds.max.x, more?.x1 ?? -Infinity);
-      let maxY = Math.max(bounds.max.y, more?.y1 ?? -Infinity);
-      for (const pose of poses) {
+    const fitFrom = (over?: { x: number; y: number }, more?: PageBox | null, round: PageBox | null = handles) => {
+      let minX = Math.min(bounds.min.x, more?.x0 ?? Infinity, round?.x0 ?? Infinity);
+      let minY = Math.min(bounds.min.y, more?.y0 ?? Infinity, round?.y0 ?? Infinity);
+      let maxX = Math.max(bounds.max.x, more?.x1 ?? -Infinity, round?.x1 ?? -Infinity);
+      let maxY = Math.max(bounds.max.y, more?.y1 ?? -Infinity, round?.y1 ?? -Infinity);
+      for (const [i, pose] of poses.entries()) {
         const from = over ?? pose.at;
         const b = seenBounds(pose, eyeHeight == null ? undefined : { x: from.x, y: from.y, z: eyeHeight });
         minX = Math.min(minX, b.minX);
         maxX = Math.max(maxX, b.maxX);
         minY = Math.min(minY, b.minY);
         maxY = Math.max(maxY, b.maxY);
+        // (and the chip that hangs under it, saying its name and its frames: one just put down has none drawn yet)
+        const chips = chipsUnder(molecules3d[i], molecules3d, frames3d);
+        minX = Math.min(minX, chips.x - chips.wide / 2);
+        maxX = Math.max(maxX, chips.x + chips.wide / 2);
+        minY = Math.min(minY, b.minY - chips.high);
       }
-      const zx = space.across / Math.max(maxX - minX, 1e-3);
-      const zy = space.down / Math.max(maxY - minY, 1e-3);
-      return { zoom: Math.max(0.01, Math.min(zx, zy, maxFitZoom(style))), cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
+      const box = { x0: minX, y0: minY, x1: maxX, y1: maxY };
+      return { ...boxFitted(box, space, came ? (viewGoalOf(cam) ?? now).zoom : maxFitZoom(style)), box };
     };
     let seen = fitFrom();
     if (!isFinite(seen.cx)) return;
@@ -256,17 +285,28 @@ export default function FitToContent2D({
       seen = again;
       if (settled) break;
     }
-    const fit = seen.zoom;
-    const z = first ? Math.min(fit, cam.zoom || fit) : fit;
-    // (the middle of what can be seen lies half the column to the left of the canvas's)
-    const cx = seen.cx + cover / 2 / z;
-    const cy = seen.cy + space.lift / z;
-    if (fitted.current) {
-      setViewGoal(cam, { zoom: z, x: cx, y: cy });
+    if (first && !came) seen = { ...seen, zoom: Math.min(seen.zoom, cam.zoom || seen.zoom) };
+    const canvas = { w: size.width, h, cover, lift: space.lift };
+    // (a drawing's file: the middle of all it holds, its words however far to one side - not of the handles round it, as it is selected)
+    const middle = () => (({ cx, cy }) => ({ x: cx, y: cy }))(fitFrom(undefined, null, null));
+    const whole = came ? openedView(came.at ?? middle(), seen, canvas, pad) : middled(seen, canvas);
+    if (fitted.current || (trigger !== lastTriggerRef.current && store.getState().fitByHand === trigger)) {
+      fitted.current = true;
+      went("fit", viewGoalOf(cam) ?? now, whole);
+      setViewGoal(cam, whole);
     } else {
-      cam.zoom = z;
+      // (a workspace opened once the view is up: the view's middle kept where all of it is seen there, else moved as little as shows it)
+      const least = !firstView && !came && store.getState().fitKept !== trigger;
+      const to = least ? leastMoved({ x: cam.position.x, y: cam.position.y, zoom: seen.zoom }, seen, canvas, pad) : whole;
+      cam.zoom = to.zoom;
       cam.updateProjectionMatrix();
-      cam.position.set(cx, cy, cam.position.z);
+      cam.position.set(to.x, to.y, cam.position.z);
+      went("fit", now, to);
+      // (made with this to show: with the column over it from the first, whole beside that too - ./coverLayer)
+      if (firstView) setViewOpened(cam);
+      // (PanZoom2D hears of a fit from the store, before this canvas is told of it: it has the view's middle as it was, and would set it back
+      //  there at its next frame: taken up from here)
+      setViewRelaid(cam);
       fitted.current = true;
     }
     invalidate();
@@ -283,6 +323,7 @@ export default function FitToContent2D({
     pictures,
     slides,
     shapes,
+    relations,
     cycles,
     inks,
     texts,
@@ -297,15 +338,35 @@ export default function FitToContent2D({
     invalidate,
     gl,
     htmlLayer,
+    placedBoxes,
     paddingPx,
     trigger,
     autoFitSuspended,
     store,
   ]);
+  // (seen from where something else showed the same drawing: at once, and no fit of what it opened with - utils/seenFrom)
+  useEffect(() => {
+    const cam = camera as THREE.OrthographicCamera;
+    return canvasSeen(store, {
+      get: () => ({ x: cam.position.x, y: cam.position.y, zoom: cam.zoom || 1 }),
+      set: ({ x, y, zoom }) => {
+        letViewGoalGo(cam);
+        cam.zoom = zoom;
+        cam.updateProjectionMatrix();
+        cam.position.set(x, y, cam.position.z);
+        setViewRelaid(cam);
+        fitted.current = true;
+        invalidate();
+      },
+    });
+  }, [camera, store, invalidate]);
   // What was just put down, shown: the view eased along to take it in, or
   // out as little as needed, in what the column leaves (utils/viewShow)
   const showRequest = useEditor((s) => s.showRequest);
   const shown = useRef(showRequest?.n ?? 0);
+  // (the view as menus moved it, and where it is given back to as the last of them has shut: below)
+  const menuRoom = useRef<MenuRoom>(null);
+  const goingBack = useRef<ViewAt | null>(null);
   useEffect(() => {
     if (!showRequest || showRequest.n === shown.current) return;
     shown.current = showRequest.n;
@@ -313,11 +374,18 @@ export default function FitToContent2D({
     // (the column as it will be once it is open - one opening with what was put down, as a new chat's does, still shut now
     //  - or shut: the view follows it there, so the show is answered for where it comes to rest)
     const st = store.getState();
-    const open = st.textsOpen && (st.conversationShown != null || st.pdfShown != null || st.textShown != null || st.setTableShown != null);
-    const cover = open ? (st.columnFilled ? size.width : st.columnWidth) : 0;
-    const to = viewToShow({ x: cam.position.x, y: cam.position.y, zoom: cam.zoom || 1 }, { w: size.width, h: size.height, cover, coverNow: st.cover }, showRequest.box, paddingPx);
+    const cover = columnAhead(st, size.width);
+    const at = { x: cam.position.x, y: cam.position.y, zoom: cam.zoom || 1 };
+    if (showRequest.larger && !largerThanView((viewGoalOf(cam) ?? at).zoom, { w: size.width, h: size.height, cover }, showRequest.box)) return;
+    const from = (view: ViewAt) => viewToShow(view, { w: size.width, h: size.height, cover, coverNow: st.cover }, showRequest.box, paddingPx);
+    // (put down by a menu's row, the view moved for the menu: shown from where the view goes back to as the menu shuts - and it goes back
+    //  there at once where that shows it and the view as it stands does not)
+    const rest = viewAfterMenus(menuRoom.current, { at, goal: viewGoalOf(cam), stopped: viewStopOf(cam) }, goingBack.current);
+    const to = from(rest) ?? (from(at) ? rest : null);
     if (!to) return;
-    setViewGoal(cam, { zoom: to.zoom, x: to.x, y: to.y });
+    went("show", rest === at ? (viewGoalOf(cam) ?? at) : rest, to);
+    // (with the column, where it is still on its way: one move)
+    setViewGoal(cam, Math.abs(cover - st.cover) > 0.5 ? besideColumn(to) : { zoom: to.zoom, x: to.x, y: to.y });
     invalidate();
   }, [showRequest, camera, size.width, size.height, store, paddingPx, invalidate]);
   // A menu opened past the canvas's edge: the page eased along by what it lay
@@ -325,7 +393,6 @@ export default function FitToContent2D({
   // moved for has shut, if the view is still where they sent it (menuRoom)
   const panRequest = useEditor((s) => s.panRequest);
   const panned = useRef(panRequest?.n ?? 0);
-  const menuRoom = useRef<MenuRoom>(null);
   useEffect(() => {
     if (!panRequest || panRequest.n === panned.current) return;
     panned.current = panRequest.n;
@@ -333,8 +400,11 @@ export default function FitToContent2D({
     const at = { x: cam.position.x, y: cam.position.y, zoom: cam.zoom || 1 };
     const now = { at, goal: viewGoalOf(cam), stopped: viewStopOf(cam) };
     if (panRequest.back) {
-      const back = roomFreed(menuRoom.current, now);
+      const menus = menuRoom.current;
+      // (a panel or the column opened from the menu: given back as that is in the room it leaves)
+      const back = backBeforeRoom(store.getState(), cam, size, (at) => roomFreed(menus, { at })) ?? roomFreed(menus, now);
       menuRoom.current = null;
+      goingBack.current = back;
       if (!back) return;
       setViewGoal(cam, back);
     } else {

@@ -1,7 +1,6 @@
-import { invoke, isTauri } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { create } from "zustand";
 import { anyPluginById, PLUGINS } from "../calc/catalog";
+import { platform } from "../platform";
 
 /**
  * What Meno does on the network, as the window sees it. The app keeps the
@@ -25,8 +24,8 @@ export type NetTask = {
   outcome?: "done" | "failed" | null;
   /** Why it failed, or what stopped it, where it said. */
   reason?: string | null;
-  /** Where the chemist stopped it while it was under way: Meno set to work offline, or its yes withdrawn (net.rs `Task::stopped`). */
-  stopped?: "offline" | "withdrawn" | null;
+  /** Where the chemist stopped it while it was under way: Meno set to work offline, its yes withdrawn, or what it was asked taken back - Stop, Escape, another name typed (net.rs `Task::stopped`). */
+  stopped?: "offline" | "withdrawn" | "person" | null;
 };
 
 /** One connection, or one refused. */
@@ -37,14 +36,16 @@ export type NetConnection = {
   label?: string | null;
   host: string;
   port: number;
+  /** The proxy of this computer's settings it goes by, `host:port`; none, straight there. */
+  via?: string | null;
   started: number;
   ended?: number | null;
   sent: number;
   received: number;
   outcome: "open" | "done" | "failed" | "blocked";
   reason?: string | null;
-  /** Cut as the chemist stopped its task (`NetTask.stopped`): on the record as refused, no refusal of theirs on its card. */
-  stopped?: "offline" | "withdrawn" | null;
+  /** Cut as the chemist stopped its task (`NetTask.stopped`): on the record as refused, no refusal of theirs on its card - or, what it was asked taken back, as stopped by them. */
+  stopped?: "offline" | "withdrawn" | "person" | null;
 };
 
 /** A purpose's first use of the network, waiting on the user's yes or no. */
@@ -144,14 +145,10 @@ let started = false;
 
 /** Reads the app's record and keeps up with it. */
 export async function startNetwork(): Promise<void> {
-  if (started || !isTauri()) return;
+  const network = platform().network;
+  if (started || !network) return;
   started = true;
-  const state = await invoke<{
-    offline: boolean;
-    granted: string[];
-    tasks: NetTask[];
-    connections: NetConnection[];
-  }>("net_state").catch(() => null);
+  const state = await network.record().catch(() => null);
   if (!state) return;
   useNetwork.setState({
     available: true,
@@ -160,13 +157,12 @@ export async function startNetwork(): Promise<void> {
     tasks: Object.fromEntries(state.tasks.map((t) => [t.id, t])),
     connections: state.connections,
   });
-  await listen<NetTask>("net:task", (e) =>
-    useNetwork.setState((s) => ({
-      tasks: { ...s.tasks, [e.payload.id]: e.payload },
-    })),
-  );
-  await listen<NetConnection>("net:connection", (e) =>
-    upsertConnection(e.payload),
+  await network.watch(
+    (task) =>
+      useNetwork.setState((s) => ({
+        tasks: { ...s.tasks, [task.id]: task },
+      })),
+    upsertConnection,
   );
   // Whatever the window is kept from reaching goes on the record.
   document.addEventListener("securitypolicyviolation", (e) => {
@@ -191,7 +187,7 @@ function hostOf(uri: string): string | null {
 /** Puts on the record a connection that was not made. */
 export async function noteBlocked(host: string, reason: string): Promise<void> {
   if (!useNetwork.getState().available) return;
-  await invoke("net_note_blocked", { host, reason }).catch(() => undefined);
+  await platform().network?.noteBlocked(host, reason).catch(() => undefined);
 }
 
 /**
@@ -206,20 +202,18 @@ export async function applyNetworkSettings(settings: {
     offline: settings.offline,
     granted: [...settings.granted],
   });
-  if (!isTauri()) return;
-  await invoke("net_set_offline", { offline: settings.offline }).catch(
-    () => undefined,
-  );
+  const network = platform().network;
+  if (!network) return;
+  await network.setOffline(settings.offline).catch(() => undefined);
   for (const purpose of settings.granted) {
-    await invoke("net_grant", { purpose }).catch(() => undefined);
+    await network.grant(purpose).catch(() => undefined);
   }
 }
 
 /** Offline mode on or off. */
 export async function setOffline(offline: boolean): Promise<void> {
   useNetwork.setState({ offline });
-  if (isTauri())
-    await invoke("net_set_offline", { offline }).catch(() => undefined);
+  await platform().network?.setOffline(offline).catch(() => undefined);
 }
 
 /** Withdraws a purpose's leave to use the network. */
@@ -227,13 +221,13 @@ export async function revoke(purpose: string): Promise<void> {
   useNetwork.setState((s) => ({
     granted: s.granted.filter((p) => p !== purpose),
   }));
-  if (isTauri()) await invoke("net_revoke", { purpose }).catch(() => undefined);
+  await platform().network?.revoke(purpose).catch(() => undefined);
 }
 
 async function grant(purpose: string): Promise<void> {
   // (the app first: whatever the page does on seeing the purpose allowed -
   // a look for a newer Meno - is then let through)
-  if (isTauri()) await invoke("net_grant", { purpose }).catch(() => undefined);
+  await platform().network?.grant(purpose).catch(() => undefined);
   useNetwork.setState((s) =>
     s.granted.includes(purpose)
       ? s
@@ -253,32 +247,55 @@ export async function allowAnswered(purposes: readonly string[]): Promise<boolea
 
 /** The questions waiting their turn: the last's answer, the next asked after it - and each purpose's, while it is asked or waits. */
 let questions: Promise<unknown> = Promise.resolve();
-const waiting = new Map<string, Promise<boolean>>();
+const waiting = new Map<string, Question>();
+
+/** A question up, or waiting its turn: its answer, how many wait for it, and how it goes once the last of them has let go of it. */
+type Question = { answer: Promise<boolean>; askers: number; gone: boolean; close: () => void };
 
 /**
  * Whether `request.purpose` may use the network: yes when it has been
  * allowed before; otherwise the user is asked, and a yes is remembered. No
  * in offline mode, without asking. One question at a time: one asked while
  * another is up waits its turn - never taken as a no - and one for a
- * purpose already being asked shares that answer.
+ * purpose already being asked shares that answer. `signal`: what it is
+ * asked for was stopped - the question is taken back, up or waiting its
+ * turn, unless another waits for its answer too.
  */
-export function askToConnect(request: ConsentRequest): Promise<boolean> {
+export function askToConnect(request: ConsentRequest, signal?: AbortSignal): Promise<boolean> {
   const s = useNetwork.getState();
-  if (s.offline) return Promise.resolve(false);
+  if (s.offline || signal?.aborted) return Promise.resolve(false);
   if (s.granted.includes(request.purpose) && !request.again) return Promise.resolve(true);
   // (one asked again - what it fetches having grown - does not share the answer of one that is not)
   const key = request.again ? `${request.purpose} again` : request.purpose;
-  const same = waiting.get(key);
-  if (same) return same;
-  const asked = questions.then(() => askNow(request));
-  waiting.set(key, asked);
-  void asked.finally(() => waiting.delete(key));
-  questions = asked.catch(() => undefined);
-  return asked;
+  const q = waiting.get(key) ?? questionOf(key, request);
+  q.askers++;
+  signal?.addEventListener(
+    "abort",
+    () => {
+      if (--q.askers > 0) return;
+      q.gone = true;
+      if (waiting.get(key) === q) waiting.delete(key);
+      q.close();
+    },
+    { once: true },
+  );
+  return q.answer;
+}
+
+/** A question put in the row, its turn after those before it. */
+function questionOf(key: string, request: ConsentRequest): Question {
+  const q: Question = { answer: Promise.resolve(false), askers: 0, gone: false, close: () => {} };
+  q.answer = questions.then(() => (q.gone ? false : askNow(request, q)));
+  waiting.set(key, q);
+  void q.answer.finally(() => {
+    if (waiting.get(key) === q) waiting.delete(key);
+  });
+  questions = q.answer.catch(() => undefined);
+  return q;
 }
 
 /** A question, its turn come: asked - unless meanwhile Meno went offline, or the purpose was allowed (and it is not to be asked again). */
-function askNow(request: ConsentRequest): Promise<boolean> {
+function askNow(request: ConsentRequest, q: Question): Promise<boolean> {
   const s = useNetwork.getState();
   if (s.offline) return Promise.resolve(false);
   if (s.granted.includes(request.purpose) && !request.again) return Promise.resolve(true);
@@ -293,6 +310,7 @@ function askNow(request: ConsentRequest): Promise<boolean> {
       // (a yes counts once its purposes are allowed - the app's side, then the page's: what was asked for, used at once, is not asked of again - "Look them up?" answered, then "List the plugins online?" too, as Meno was upgraded. A grant the app refused is said by what it then fetches, as one allowed before is)
       void Promise.allSettled((request.grants ?? [request.purpose]).map(grant)).then(() => resolve(true));
     };
+    q.close = () => answer(false);
     useNetwork.setState({ asking: { ...request, answer } });
   });
 }

@@ -1,4 +1,15 @@
+import { fragmentsHolding } from "../chem/pieces";
 import type { EditorState } from "../store/types";
+import { freeSelected } from "./orbitals";
+
+/**
+ * Which menu a right-click gives (docs/EDITOR-2D.md, *What a right-click gives*): the thing's own (`thing`), selected alone;
+ * its kind's, acting on every one of them selected (`kind`: three atoms, two bonds, two arrows); atoms and bonds selected
+ * together, less than whole structures, theirs together (`parts`); whole structures' (`structure`), their words with them;
+ * the selection's (`selection`), on the page beside a selection of one kind or of atoms and bonds; or, the selection holding
+ * things of other kinds together, the menu it gave before (`mixed`).
+ */
+export type MenuOf = "thing" | "kind" | "parts" | "structure" | "selection" | "mixed";
 
 /**
  * What a right-click menu acts on, said in its first line (docs/EDITOR-2D.md, *Selecting*): the thing right-clicked
@@ -6,6 +17,8 @@ import type { EditorState } from "../store/types";
  * than that one thing. A thing right-clicked is selected by it, so the selection always holds it.
  */
 export type MenuScope = {
+  /** Which menu it is (`MenuOf`). */
+  menu: MenuOf;
   thing: string;
   count: string;
   more: boolean;
@@ -30,15 +43,22 @@ const NAMES = {
   ink: ["writing", "pieces of writing"],
   cycle: ["catalytic cycle", "catalytic cycles"],
   shape: ["shape", "shapes"],
+  orbital: ["orbital", "orbitals"],
   picture: ["picture", "pictures"],
   pdf: ["PDF", "PDFs"],
   slide: ["slide", "slides"],
+  printFrame: ["print frame", "print frames"],
   set: ["set", "sets"],
   step: ["step", "steps"],
+  conversation: ["conversation", "conversations"],
 } as const;
 export type ScopedKind = keyof typeof NAMES;
 
-type Held = Pick<EditorState, "sel" | "sel3d" | "selArrows" | "selPluses" | "selCaptions" | "selTexts" | "selInks" | "selCycles" | "selShapes" | "selPictures" | "selPdfs" | "selSlides" | "selFlow" | "model">;
+type Held = Pick<EditorState, "sel" | "sel3d" | "selArrows" | "selPluses" | "selCaptions" | "selTexts" | "selInks" | "selCycles" | "selShapes" | "selPictures" | "selPdfs" | "selSlides" | "selFlow" | "model"> &
+  Partial<Pick<EditorState, "captions" | "selConversations" | "selPdfPage" | "slides" | "shapes" | "relations" | "selPushes">>;
+
+/** How many of the slides selected are print frames (slides with a paper: presenting/printFrames), where the slides are known. */
+const framesSelected = (st: Held): number => (st.slides ? st.slides.filter((s) => s.paper && st.selSlides.has(s.id)).length : 0);
 
 /** How many of each kind are selected, in the order a first line says them. */
 function counts(st: Held): [ScopedKind, number][] {
@@ -53,71 +73,115 @@ function counts(st: Held): [ScopedKind, number][] {
     ["ink", st.selInks.size],
     ["cycle", st.selCycles.size],
     ["shape", st.selShapes.size],
+    // (those free on the page: one on an atom goes with it, as the arrows on the atoms do)
+    ["orbital", st.relations && st.selPushes ? freeSelected({ relations: st.relations, selPushes: st.selPushes }).length : 0],
     ["picture", st.selPictures.size],
-    ["pdf", st.selPdfs.size],
-    ["slide", st.selSlides.size],
+    // (a page of one spread, selected: its PDF, as Copy and Cut take it)
+    ["pdf", st.selPdfs.size + (st.selPdfPage ? 1 : 0)],
+    // (print frames named as what they are: slides with a paper)
+    ["slide", st.selSlides.size - framesSelected(st)],
+    ["printFrame", framesSelected(st)],
     ["set", st.selFlow.sets.size],
     ["step", st.selFlow.steps.size],
+    ["conversation", st.selConversations?.size ?? 0],
   ];
   return all.filter(([, n]) => n > 0);
 }
 
 /**
- * The atom a selection of one atom alone, or of one bond alone with its two atoms, is of (the bond's first): null for any other selection.
- * Turn over takes such a selection's whole structure (docs/EDITOR-2D.md, *Turn over*).
+ * The atom a selection of one atom alone, or of one bond - alone, or with its two atoms - is of (the bond's first): null for any other
+ * selection. Turn over takes such a selection's whole structure (docs/EDITOR-2D.md, *Turn over*).
  */
 export function oneAtomOrBond(st: Held): number | null {
-  const kinds = counts(st).map(([k]) => k);
+  const kinds = counts(st).map(([k]) => k).join();
   const { atoms, bonds } = st.sel;
-  if (kinds.join() === "atom" && atoms.size === 1) return [...atoms][0];
-  if (kinds.join() !== "atom,bond" || atoms.size !== 2 || bonds.size !== 1) return null;
+  if (kinds === "atom" && atoms.size === 1) return [...atoms][0];
+  if (bonds.size !== 1 || !(kinds === "bond" || (kinds === "atom,bond" && atoms.size === 2))) return null;
   const b = st.model.bonds.find((x) => bonds.has(x.id));
-  return b && atoms.has(b.a) && atoms.has(b.b) ? b.a : null;
+  return b && [...atoms].every((a) => a === b.a || a === b.b) ? b.a : null;
 }
 
 /** Whether the atoms and bonds selected are each structure whole - every atom of it and every bond between them - and some are. */
 export function wholeStructures(st: Pick<Held, "sel" | "model">): boolean {
   const { atoms, bonds } = st.sel;
   if (!atoms.size) return false;
-  const next = new Map<number, number[]>();
-  for (const b of st.model.bonds) {
-    (next.get(b.a) ?? next.set(b.a, []).get(b.a)!).push(b.b);
-    (next.get(b.b) ?? next.set(b.b, []).get(b.b)!).push(b.a);
-  }
-  const seen = new Set<number>();
-  for (const start of atoms) {
-    if (seen.has(start)) continue;
-    const stack = [start];
-    seen.add(start);
-    while (stack.length) {
-      const a = stack.pop()!;
-      if (!atoms.has(a)) return false;
-      for (const n of next.get(a) ?? []) {
-        if (!seen.has(n)) {
-          seen.add(n);
-          stack.push(n);
-        }
-      }
-    }
-  }
-  return st.model.bonds.every((b) => !atoms.has(b.a) || bonds.has(b.id));
+  // (no bond from an atom selected to one that is not: a metal's to the middle of a ring joins it to each of the ring's atoms)
+  return st.model.bonds.every((b) => {
+    const held = atoms.has(b.a);
+    return atoms.has(b.b) === held && !b.endpoints?.some((e) => atoms.has(e) !== held) && (!held || bonds.has(b.id));
+  });
 }
 
-/** The menu's scope, right-clicked on `kind` `id` with the selection `st` holds. */
-export function menuScope(st: Held, kind: ScopedKind, id: number): MenuScope {
-  const thing = `This ${NAMES[kind][0]}`;
+/**
+ * How many structures the selection holds whole, and nothing else but words belonging to one of them (utils/tiedCaptions) - as a
+ * long press, or a box round them, selects them: 0 where it holds anything else, or part of a structure.
+ */
+export function structuresSelected(st: Held): number {
   const held = counts(st);
-  // (the selection is the one thing: an atom alone; a bond with its two atoms; anything else, it alone)
-  const bond = kind === "bond" ? st.model.bonds.find((b) => b.id === id) : undefined;
-  const alone =
-    kind === "bond"
-      ? !!bond && st.sel.bonds.size === 1 && st.sel.bonds.has(id) && [...st.sel.atoms].every((a) => a === bond.a || a === bond.b) && held.every(([k]) => k === "atom" || k === "bond")
-      : held.length === 1 && held[0][0] === kind && held[0][1] === 1;
-  const said = (k: ScopedKind, n: number) => `${n} ${NAMES[k][n === 1 ? 0 : 1]}`;
+  if (!held.some(([k]) => k === "atom") || held.some(([k]) => k !== "atom" && k !== "bond" && k !== "caption")) return 0;
+  if (!wholeStructures(st)) return 0;
+  const words = new Map((st.captions ?? []).map((c) => [c.id, c]));
+  for (const id of st.selCaptions) {
+    const of = words.get(id)?.of;
+    if (!of || !("atom" in of) || !st.sel.atoms.has(of.atom)) return 0;
+  }
+  // (each structure once, as Clean-up and a set take it: a metal with each ring bound to it at its middle, a salt made one)
+  return fragmentsHolding(st.model, st.sel.atoms).length;
+}
+
+/** The first line of whole structures' menu: "This structure", "3 structures". */
+const structuresSaid = (n: number) => (n === 1 ? "This structure" : `${n} structures`);
+
+/** The kinds whose menu, several of them selected, is the one thing's, acting on all of them: "3 atoms", "2 bonds", "2 arrows". */
+const OWN_FOR_SEVERAL: readonly ScopedKind[] = ["atom", "bond", "arrow", "plus", "caption", "shape", "cycle"];
+
+/** The selection holds atoms and bonds and nothing else. */
+const atomsAndBonds = (held: [ScopedKind, number][]) => held.length === 2 && held.some(([k]) => k === "atom") && held.some(([k]) => k === "bond");
+
+/** The menu's scope, right-clicked on `kind` `id` with the selection `st` holds. */
+export function menuScope(st: Held, given: ScopedKind, id: number): MenuScope {
+  // (a slide with a paper is a print frame, and named so)
+  const kind: ScopedKind = given === "slide" && st.slides?.some((s) => s.id === id && s.paper) ? "printFrame" : given;
+  // (words that are a compound's number - Number compounds writes them - said to be one: "This number", "2 numbers")
+  const words = kind === "caption" && st.captions ? new Map(st.captions.map((c) => [c.id, c])) : null;
+  const numbers = !!words?.get(id)?.number && [...st.selCaptions].every((c) => words!.get(c)?.number);
+  // (shapes that are brackets, and no others: "These brackets", "2 pairs of brackets")
+  const brackets = kind === "shape" && !!st.shapes?.some((s) => s.id === id && s.kind === "brackets") && st.shapes.every((s) => s.kind === "brackets" || !st.selShapes.has(s.id));
+  const name = (k: ScopedKind, n: number): string =>
+    k === "caption" && numbers ? (n === 1 ? "number" : "numbers") : k === "shape" && brackets ? (n === 1 ? "pair of brackets" : "pairs of brackets") : NAMES[k][n === 1 ? 0 : 1];
+  const thing = brackets ? BRACKETS_SAID : `This ${name(kind, 1)}`;
+  const held = counts(st);
+  // (the selection is the one thing: it alone - a bond selected alone, its atoms not with it; a bond with its two atoms is "2 atoms, 1 bond")
+  const alone = held.length === 1 && held[0][0] === kind && held[0][1] === 1 && (kind !== "bond" || st.sel.bonds.has(id));
+  const said = (k: ScopedKind, n: number) => `${n} ${name(k, n)}`;
   const ofKind = said(kind, held.find(([k]) => k === kind)?.[1] ?? 1);
-  if (alone) return { thing, count: thing, more: false, ofKind, whole: false };
+  if (alone) return { menu: "thing", thing, count: thing, more: false, ofKind, whole: false };
   const count = held.map(([k, n]) => said(k, n)).join(", ");
-  return { thing, count: count || thing, more: true, ofKind, whole: (kind === "atom" || kind === "bond") && wholeStructures(st) };
+  const whole = (kind === "atom" || kind === "bond") && wholeStructures(st);
+  // (an atom or a bond of whole structures, selected: their menu - "This structure", "3 structures")
+  const structures = kind === "atom" || kind === "bond" ? structuresSelected(st) : 0;
+  if (structures) return { menu: "structure", thing: structuresSaid(1), count: structuresSaid(structures), more: true, ofKind, whole };
+  // (several of one kind - three atoms, two bonds, two arrows - and nothing else: the one thing's menu, acting on them all; atoms
+  //  and bonds together, on one of them: theirs together)
+  const menu: MenuOf =
+    held.length === 1 && held[0][0] === kind && OWN_FOR_SEVERAL.includes(kind) ? "kind" : (kind === "atom" || kind === "bond") && atomsAndBonds(held) ? "parts" : "mixed";
+  return { menu, thing, count: count || thing, more: true, ofKind, whole };
+}
+
+/**
+ * The scope of the menu on the page beside a selection (docs/EDITOR-2D.md, *What a right-click gives*): whole structures', as
+ * on one of them; the selection's, where it is of one kind or of atoms and bonds; the menu it gave before, where it is of other
+ * kinds together. Null with none.
+ */
+export function pageScope(st: Held): MenuScope | null {
+  const all = selectionCount(st);
+  if (!all) return null;
+  const structures = structuresSelected(st);
+  if (structures) return { menu: "structure", thing: structuresSaid(1), count: structuresSaid(structures), more: true, ofKind: "", whole: true };
+  // (more than one thing: "Slide around these"; one, "this")
+  const held = counts(st);
+  const more = held.reduce((n, [, k]) => n + k, 0) > 1;
+  return { menu: held.length === 1 || atomsAndBonds(held) ? "selection" : "mixed", thing: all, count: all, more, ofKind: "", whole: false };
 }
 
 /**
@@ -132,7 +196,23 @@ export function partsScope(chosen: { atoms: readonly number[]; bonds: readonly n
   const said = (k: ScopedKind, n: number) => `${n} ${NAMES[k][n === 1 ? 0 : 1]}`;
   const ofKind = said(kind, held[0]?.[1] ?? 1);
   const alone = held.length === 1 && held[0][1] === 1;
-  return { thing, count: alone || !held.length ? thing : held.map(([k, n]) => said(k, n)).join(", "), more: !alone && held.length > 0, ofKind, whole: false };
+  return { menu: "mixed", thing, count: alone || !held.length ? thing : held.map(([k, n]) => said(k, n)).join(", "), more: !alone && held.length > 0, ofKind, whole: false };
+}
+
+const BRACKETS_SAID = "These brackets";
+
+/** The first line of the menu of a repeat unit's brackets, which act on them alone. */
+export function unitScope(): MenuScope {
+  return { menu: "thing", thing: BRACKETS_SAID, count: BRACKETS_SAID, more: false, ofKind: "1 pair of brackets", whole: false };
+}
+
+/**
+ * The first line of the menu of a thing that is never selected - a conversation, right-clicked on its frame: that thing,
+ * "This conversation". Its menu is its own.
+ */
+export function unselectedScope(name: string): MenuScope {
+  const thing = `This ${name}`;
+  return { menu: "thing", thing, count: thing, more: false, ofKind: `1 ${name}`, whole: false };
 }
 
 /** Whether a menu's kind is one a first line names (a selectable thing's). */

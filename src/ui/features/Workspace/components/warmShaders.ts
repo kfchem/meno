@@ -1,11 +1,9 @@
-import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useRef, useState, type RefObject } from "react";
-import type * as THREE from "three";
+import { useEffect, useState } from "react";
 
 /**
- * What the page's shaders are made ready by, before what needs them is
- * first drawn (WarmShaders3D, WarmShaders2D; docs/WORKSPACE.md, *Drawn by
- * WebGL*, *Shaders made ready*).
+ * When the page's shaders are made ready, before what needs them is first
+ * drawn (WarmShaders3D, WarmShaders2D; docs/WORKSPACE.md, *Drawn by WebGL*,
+ * *Shaders made ready*). What is kept for them stands in OffPage.
  */
 
 /** Whether the page has come to be idle since it started: never in the way of its first frames (a short wait where the browser tells no idle time). */
@@ -22,33 +20,4 @@ export function useIdleStart(): boolean {
     return () => clearTimeout(id);
   }, []);
   return on;
-}
-
-/**
- * What `group` holds compiled - its shaders made, in the background where
- * the browser can (`compileAsync`) - once it is `ready`, and again as
- * `again` changes: after the page's next frame, never in it, so that what
- * it stands under - the page's lights, the key light's shadows set in that
- * frame - is as the page draws it.
- */
-export function useCompiledAfterFrame(group: RefObject<THREE.Object3D | null>, ready: boolean, again: unknown): void {
-  const { gl, camera, scene, invalidate } = useThree();
-  const asked = useRef(false);
-  const frame = useRef(0);
-  useEffect(() => {
-    if (!ready) return;
-    asked.current = true;
-    invalidate();
-    return () => {
-      asked.current = false;
-      cancelAnimationFrame(frame.current);
-    };
-  }, [ready, again, invalidate]);
-  useFrame(() => {
-    if (!asked.current) return;
-    asked.current = false;
-    frame.current = requestAnimationFrame(() => {
-      if (group.current) void gl.compileAsync(group.current, camera, scene).catch(() => undefined);
-    });
-  });
 }

@@ -5,6 +5,7 @@ import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { editorModelOf } from "../utils/io";
+import { readMarks } from "../utils/readMarks";
 import { cleanUp } from "./cleanUp";
 import { drawingOf } from "./drawing";
 
@@ -102,11 +103,16 @@ describe("a configuration the drawing does not state", () => {
     expect(stereoOf(double(175, 120)).cisTrans.size).toBe(0);
   });
 
-  it("stops Clean-up at a centre, which it would draw one way, moving nothing", async () => {
+  it("has Clean-up draw neither configuration at a centre it would draw one way: its wedge taken off, the centre ringed saying why", async () => {
     const t = canvas(modelOf(centre(0, 175, 90)));
     const tBefore = t.getState().model;
-    await expect(cleanUp(t)).rejects.toThrow(/two of its bonds in line or on top of each other/);
-    expect(t.getState().model).toBe(tBefore);
+    await cleanUp(t);
+    const after = t.getState().model;
+    expect(after.bonds.every((b) => (b.stereo ?? "none") === "none")).toBe(true);
+    const said = [...readMarks(after).atoms.values()];
+    expect(said).toHaveLength(1);
+    expect(said[0]).toMatch(/^Its wedges were taken off: they did not say its configuration \(.*two of its bonds in line or on top of each other/);
+    expect(after).not.toBe(tBefore);
   });
 
   // (the angle at an atom between two of its neighbours, by atom index in the model, in degrees)

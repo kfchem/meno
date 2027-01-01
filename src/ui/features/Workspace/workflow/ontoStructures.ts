@@ -3,7 +3,7 @@
  * structures*): each structure drawn that comes into *Structures*, given
  * what the set wired into *3D results* holds made of it - its conformers,
  * which name the structure by its lasting id in their lineage (`madeOf`,
- * entries `structureLineage`) - written on its record, as values any table,
+ * entriesMade `structureLineage`) - written on its record, as values any table,
  * chart, Filter or Rank after it reads as it reads any other; first on it,
  * before what it said already, in this order (`IN_3D`), so that a table
  * shows them first and a chart told no columns takes the share:
@@ -23,7 +23,7 @@
  * - `G min` (Eh): the lowest free energy, where each finished one has one
  *   and all were worked out alike (lib/nodes `workedOutDiffer`);
  *   of E min and G min, one optimised with atoms held where they stood is
- *   none (converged `heldAt`): no stationary point - left out, and counted
+ *   none (convergedSaid `heldAt`): no stationary point - left out, and counted
  *   in the step's line; where every one finished was, why, in their place.
  *   The shares of its isomers are refused, as Populations refuses them
  *   (meno `notAllMinima`);
@@ -39,9 +39,13 @@ import type { Property } from "../../../../lib/entry";
 import { workedOutDiffer } from "../../../../lib/nodes/base";
 import { boltzmann } from "../../../../lib/boltzmann";
 import { geometryKey } from "../../../../lib/entry";
-import { calcLevel, entryOfSet, entryState, FINISHED, freeEnergyOf, madeWords, structureLineage, type DrawnEntry, type SetEntry } from "./entries";
+import { copiesThere, COPIES_WHY } from "./copies";
+import { entryWeights, weighedSaid, withSymmetry } from "./forms";
+import { calcLevel, entryOfSet, entryState, FINISHED, madeWords, type DrawnEntry, type SetEntry } from "./entries";
+import { freeEnergyOf, structureLineage } from "./entriesMade";
 import { basisOf, hasEnergy, notAllMinima, type DrawnOutcome } from "./meno";
-import { convergedOf, heldAt } from "./converged";
+import { convergedOf } from "./converged";
+import { heldAt } from "./convergedSaid";
 import { drawingOf } from "../chem/drawing";
 import { labelsDrawnOut } from "../chem/identityOf";
 import type { Model } from "../store/types";
@@ -64,11 +68,16 @@ function isomerKey(e: SetEntry): string {
   return formulaKey(counts, e.charge ?? e.atoms.reduce((s, a) => s + (a.charge ?? 0), 0));
 }
 
-/** A structure drawn's formula and charge, as `isomerKey` keys a molecule's: its labels drawn out, each atom's hydrogens counted. */
+/** A structure drawn's formula and charge, as `isomerKey` keys a molecule's: its labels drawn out, each atom's hydrogens counted, a bond's middle no atom. */
 function drawnIsomerKey(m: Model): string {
   const counts = new Map<string, number>();
   let charge = 0;
-  for (const a of drawingOf(labelsDrawnOut(m)).atoms) {
+  // (a ligand typed on a metal that is bound by the middle of a ring or a C=C, Cp* or cod, as so bound)
+  const whole = labelsDrawnOut(m);
+  // (that middle is no atom)
+  const middles = new Set(whole.bonds.flatMap((b) => (b.endpoints?.length ? [b.a, b.b] : [])).filter((id) => whole.atoms.some((a) => a.id === id && a.el === "*")));
+  for (const [k, a] of drawingOf(whole).atoms.entries()) {
+    if (middles.has(whole.atoms[k].id)) continue;
     const el = a.el ?? "C";
     counts.set(el, (counts.get(el) ?? 0) + 1);
     if (a.hs) counts.set("H", (counts.get("H") ?? 0) + a.hs);
@@ -177,8 +186,9 @@ export function ontoStructures(rows: readonly DrawnEntry[], entries: readonly Se
     // (the isomers' free energies all worked out alike, as one compound's are, to be weighed against each other; else their electronic energies, all of one calculation)
     const basis = basisOf(all, kelvin, [{ said: "its isomers'", entries: all }]);
     const levels = new Set(all.filter(hasEnergy).map((e) => calcLevel(e.calc)));
-    const why =
-      !basis.free && !all.every(hasEnergy)
+    const why = copiesThere(all)
+      ? COPIES_WHY
+      : !basis.free && !all.every(hasEnergy)
         ? "not every finished conformer of its isomers has an energy"
         : !basis.free && levels.size > 1
           ? `its isomers' energies come from different calculations (${[...new Set(all.map(madeWords))].join("; ")})`
@@ -187,7 +197,8 @@ export function ontoStructures(rows: readonly DrawnEntry[], entries: readonly Se
       for (const k of members) properties[k][IN_3D.share] = notWorked(why);
       continue;
     }
-    const w = boltzmann(all.map((e) => basis.energy(e)!), kelvin, all.every((e) => e.degeneracy != null) ? all.map((e) => e.degeneracy!) : undefined);
+    const counted = withSymmetry(all);
+    const w = boltzmann(all.map((e) => basis.energy(e)!), kelvin, entryWeights(counted, basis.held));
     let at = 0;
     for (const k of members) {
       const of = done[k].length;
@@ -202,7 +213,7 @@ export function ontoStructures(rows: readonly DrawnEntry[], entries: readonly Se
       };
       at += of;
     }
-    sharesSaid.push(basis.words);
+    sharesSaid.push(`${basis.words}${weighedSaid(counted, basis.held)}`);
   }
   // (one with nothing finished, or none in the set: no share - said in its place, never 0)
   rows.forEach((_, k) => {

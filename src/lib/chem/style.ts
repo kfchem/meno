@@ -1,4 +1,5 @@
 import { FEWEST_HASHES, type LayoutOptions } from "./layout2d";
+import { REGULAR } from "./labelFonts";
 
 /**
  * How a structure is drawn: every width, spacing, size, angle and colour the
@@ -127,6 +128,13 @@ export type DrawingStyle = {
   fontFamily: string;
   /** The size of an atom label. */
   fontSize: Length;
+  /**
+   * The weight labels are set in, and words on the page in no typeface of
+   * their own, as CSS numbers weights (100 to 1000). What the typeface has
+   * not is drawn in the nearest it has (./labelFonts `nearestWeight`), and
+   * the number kept. Left unset, 400, regular.
+   */
+  labelWeight?: number;
   /** The colour labels are drawn in, as CSS. */
   labelColor: string;
   /** How far a bond stops short of a label's letters. */
@@ -167,13 +175,6 @@ export type DrawingStyle = {
    * meeting with the charge beside it, or with its C.
    */
   chargedCarbonLabel: "hidden" | "shown";
-
-  // --- Rings ------------------------------------------------------------------
-  /**
-   * A sugar's ring as Meno lays a structure out (Clean-up, Quick Add, a file with no places): as a chair, where it is known which
-   * chair, or flat with wedges, seen from above. Read when a structure is laid out; a drawing on the page does not change with it.
-   */
-  sugars: "chairs" | "flat";
 
   // --- Stereodescriptors ----------------------------------------------------
   /**
@@ -221,6 +222,14 @@ export type DrawingStyle = {
   electronArrowHeadWidth: Length;
   /** How far the back of its head is drawn in toward its point, as a fraction of the head's length: a barbed head. */
   electronArrowHeadInset: number;
+
+  // --- Arrows between atoms ------------------------------------------------
+  /**
+   * The colour an arrow between atoms is drawn in where it is given none of
+   * its own; unset, the bonds'. Its line and head are an electron-pushing
+   * arrow's, a little thinner (lib/chem/relationArrow `LINK_WEIGHT`).
+   */
+  linkArrowColor?: string;
 };
 
 /**
@@ -249,8 +258,6 @@ const RULES = {
   labelShareMax: 0.9,
   chargeCircles: "single",
   chargedCarbonLabel: "hidden",
-  // (sugars as chairs, where it is known which: the maintainer, 2026-12-02)
-  sugars: "chairs",
   // (bare, as IUPAC's recommendations for structure diagrams draw them,
   // and about half a capital's height off their atom, GR-11.1; the
   // journals below say nothing of them in drawings)
@@ -402,6 +409,43 @@ export const MENO: DrawingStyle = {
   reactionArrowHeadInset: 0.2,
 };
 
+/**
+ * For talks: ACS 1996 drawn heavier, so that it reads from the back of a
+ * room, with round ends and labels in IBM Plex Sans, as Meno's own style.
+ * Its bond length and its labels' size are kept, so a structure drawn in the
+ * one takes the same room in the other; lines are 1.1 pt, and what ACS 1996
+ * has in the measure of its thinner line - hashes, dashes, waves and
+ * arrowheads - grows with the line. Its labels are set in the Medium weight,
+ * whose strokes are as wide as the lines (1.13 pt at 10 pt), and not in the
+ * bold one, which is for a label meant to stand out.
+ */
+export const SLIDES: DrawingStyle = {
+  ...ACS_1996,
+  lineThickness: pt(1.1),
+  doubleGap: ofBond(0.22),
+  // (a bold bond, and a hashed one's hashes, well over twice the line)
+  boldThickness: pt(2.6),
+  wedgeBroadEnd: pt(3.0),
+  hashInterval: pt(3.0),
+  // (three hashes on a short bond to a label: two such heavy ones read as an equals sign)
+  shortHashes: "three",
+  dashLength: pt(2.2),
+  dashGap: pt(1.8),
+  arrowheadLength: pt(4.6),
+  arrowheadWidth: pt(3.8),
+  reactionArrowHeadLength: pt(7.5),
+  reactionArrowHeadWidth: pt(5.6),
+  electronArrowHeadLength: pt(4.4),
+  electronArrowHeadWidth: pt(3.6),
+  // (half circles, as ACS 1996's)
+  waveAmplitude: pt(1.5),
+  wavelength: pt(6.0),
+  ends: "round",
+  fontFamily: "IBM Plex Sans",
+  labelWeight: 500,
+  labelClearance: pt(1.6),
+};
+
 /** A style that can be picked by name. */
 export type StylePreset = {
   id: string;
@@ -441,6 +485,12 @@ export const STYLE_PRESETS: StylePreset[] = [
     name: "Nature",
     description: "Nature and the Nature journals.",
     style: NATURE,
+  },
+  {
+    id: "slides",
+    name: "Slides",
+    description: "ACS 1996, heavier, round ends, IBM Plex Sans, for talks.",
+    style: SLIDES,
   },
 ];
 
@@ -560,6 +610,7 @@ export function layoutOptionsFor(
     wavyAmpPx: at(style.waveAmplitude),
     wavyPeriodPx: at(style.wavelength),
     fontPx: at(style.fontSize),
+    ...(style.labelWeight && style.labelWeight !== REGULAR ? { labelWeight: style.labelWeight } : {}),
     pointPx: L / style.bondLengthPt,
     fontFamily: style.fontFamily,
     labelMarginPx: at(style.labelClearance),

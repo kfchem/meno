@@ -261,5 +261,14 @@ describe("a centre of three bonds the plugin leaves unspecified", () => {
     expect(key(cis).startsWith("N.N.[Cl][Pt][Cl]|m")).toBe(true);
     // (no metal: the plugin's key as it was)
     expect(withArrangements(geometry(0), { elements: [], key: "O" })).toEqual({ elements: [], key: "O" });
+    // (six donors all different and their mirror image are two stereoisomers; five, one of them on the axis or round the middle)
+    const placed = (el: string, ends: string[], places: number[][]) => ({ ...geometry(0), atoms: [el, ...ends].map((e) => ({ el: e, x: 0, y: 0, z: 0 })), bonds: ends.map((_, k) => ({ a1: 0, a2: k + 1, order: 1 })), xyz: [0, 0, 0, ...places.flat().map((x) => 2 * x)] });
+    const keyed = (g: ReturnType<typeof placed>) => withArrangements(g, { elements: [], key: "one" }).key;
+    const six = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    const ends = ["F", "Cl", "Br", "I", "N", "O"];
+    expect(keyed(placed("Co", ends, six))).not.toBe(keyed(placed("Co", ends, six.map(([x, y, z]) => [-x, y, z]))));
+    expect(keyed(placed("Co", ends, six))).toBe(keyed(placed("Co", ends, six.map(([x, y, z]) => [-y, x, z]))));
+    const five = [[0, 0, 1], [0, 0, -1], ...[0, 120, 240].map((t) => [Math.cos((t * Math.PI) / 180), Math.sin((t * Math.PI) / 180), 0])];
+    expect(keyed(placed("Fe", ["P", "C", "C", "C", "C"], five))).not.toBe(keyed(placed("Fe", ["C", "C", "P", "C", "C"], five)));
   });
 });

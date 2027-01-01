@@ -1,14 +1,18 @@
 import { layout2D, type Layout2D } from "../layout/engine";
-import type { LayoutInput } from "../layout/perceive";
-import { abbreviationStructure, bondedAbbreviationStructure } from "./abbreviations";
+import { key, perceive, type LayoutInput } from "../layout/perceive";
+import { placeStereo } from "../layout/stereo";
 import { contractGraph, contractionTrials, hiddenIn, type Contraction } from "./contract";
-import type { GroupStructure, StructureBond } from "./ligands";
+import type { GroupStructure } from "./ligands";
 import { kekuleOrders } from "./kekulize";
-import { implicitHydrogens, valenceOrder, type AbbreviationStructure, type AtomChem } from "./molecule";
+import type { Labelled } from "./labelOnBonds";
+import { placedBetween } from "./labelBetween";
+import { drawnAsSaid, labelRead, placedFrom, waysOf, type WayOut } from "./labelRead";
+import type { AbbreviationStructure } from "./molecule";
 import { readSmiles, type SmilesAtom } from "./smiles";
-import { movedBond } from "./structureBonds";
+import { movedAtom, movedBond } from "./structureBonds";
 
-type P = { x: number; y: number };
+// (what reads a label and lays nothing out: ./labelRead)
+export { drawnAsSaid, heldAsItLies, labelOnBonds, labelRead, standingBeside, unplacedAbbreviation, type WayOut } from "./labelRead";
 
 /**
  * The atoms an abbreviation stands for, placed: laid out by Meno's own
@@ -24,22 +28,79 @@ type P = { x: number; y: number };
  * has them. A pi system's star is set at its centre; a stereocentre is
  * drawn as Clean-up draws it, by the same engine. Nothing, for a label Meno
  * does not know.
+ *
+ * What the bonds out are counts too: the CH of CHPh has its one H on a
+ * double bond, on a single one and between two (`drawnAsSaid`).
+ *
+ * `laid`: the engine's layout of it bonded to nothing (`aloneInput`), where
+ * that was made off this thread; else made here.
  */
 export function placedAbbreviation(
-  label: string,
-  neighbour: P | readonly P[] | null,
+  label: Labelled,
+  neighbour: WayOut | readonly WayOut[] | null,
   bondLength: number,
+  goesOn = true,
+  laid?: Layout2D,
 ): AbbreviationStructure | null {
-  // (bonded, a label that reads otherwise alone - NCS, an isothiocyanate bonded, N-chlorosuccinimide alone)
-  const bonded = neighbour != null && (!Array.isArray(neighbour) || neighbour.length > 0);
-  const s = (bonded ? bondedAbbreviationStructure(label) : null) ?? abbreviationStructure(label);
-  return s ? placedStructure(s, neighbour, bondLength) : null;
+  const s = labelRead(label, waysOf(neighbour));
+  // (one compound of several metals whose formula does not say what holds them: words, never drawn as so many compounds)
+  return s && !s.untold ? placedStructure(s, neighbour, bondLength, goesOn, laid) : null;
 }
 
-/** A structure laid out as `placedAbbreviation` lays out an abbreviation's. */
-export function placedStructure(given: GroupStructure, neighbour: P | readonly P[] | null, bondLength: number): AbbreviationStructure {
-  const s = drawnAsSaid(given);
-  return placedFrom(given, s, layout2D(inputFor(s)), neighbour, bondLength);
+/**
+ * A structure laid out as `placedAbbreviation` lays out an abbreviation's: as the molecule it is part of, Clean-up's drawing of
+ * that molecule. Its bond out goes on into more of it (`goesOn`, a group on a skeleton: a tert-butyl's methyls fanned away from
+ * the skeleton as a trident), or to an atom bonded to nothing else (a tert-butyl on the O of tert-butanol: four ends, the
+ * molecule's upright cross). Given no neighbour at all - an empty list: a label bonded to nothing, drawn out as the molecule it
+ * makes with an H where it would be attached - no room is kept for a bond out that is not there (a tert-butyl alone is
+ * isobutane, three methyls 120 degrees apart). Given none said (`null`: a group pictured by itself), its bond out goes on.
+ *
+ * A stereocentre it is attached by has that carbon for its neighbour outside, and the H that stands there where it is bonded to
+ * nothing (*[C@H](C)CC alone is butane: no centre). Bonded to several atoms at that one, it states nothing there: which of them
+ * its SMILES's "*" was, nothing says.
+ */
+export function placedStructure(given: GroupStructure, neighbour: WayOut | readonly WayOut[] | null, bondLength: number, goesOn = true, laid?: Layout2D): AbbreviationStructure {
+  const said = drawnAsSaid(given, waysOf(neighbour));
+  // (a piece of a chain, from the one of its two neighbours to the other: ./labelBetween)
+  const ways = waysOf(neighbour);
+  if (given.chain && ways.length === 2) {
+    const laid = placedBetween({ ...given, chain: given.chain }, ways[0], ways[1], bondLength);
+    return {
+      atoms: said.atoms.map(({ hs: _hs, tetra: _tetra, aromatic: _aromatic, cls: _cls, ...chem }, i) => ({ ...chem, ...laid[i] })),
+      bonds: said.bonds.map((b) => ({ a1: b.a1, a2: b.a2, order: b.order as 1 | 2 | 3 })),
+      attach: said.attach,
+    };
+  }
+  const out = Array.isArray(neighbour) && neighbour.length === 0 ? "none" : goesOn ? "on" : "end";
+  // (the carbon `inputFor` puts after its atoms, an H, or no one atom)
+  const outside = Array.isArray(neighbour) && neighbour.length > 1 ? undefined : out === "none" ? -1 : said.atoms.length;
+  const { s, input } = askedOf(said, out, outside);
+  return placedFrom(given, s, markedWithin(input, laid ?? layout2D(input), said.atoms.length), neighbour, bondLength);
+}
+
+/** A structure as it is drawn (`drawnAsSaid`), and what the engine is given for it. */
+function askedOf(said: ReturnType<typeof drawnAsSaid>, out: "on" | "end" | "none", outside: number | undefined) {
+  const s = { ...said, atoms: said.atoms.map((a) => movedAtom(a, (i) => i, outside)) };
+  return { s, input: inputFor(s, out) };
+}
+
+/** What the engine is given for the molecule a label bonded to nothing stands for, as `placedAbbreviation` gives it: to be laid out off the drawing's thread, and given back to it as `laid`. */
+export const aloneInput = (given: GroupStructure): LayoutInput => askedOf(drawnAsSaid(given, []), "none", -1).input;
+
+/**
+ * A group's layout with every wedge on a bond of its own. The bond out is the drawing's, not the group's - it may hold a wedge of the
+ * atom at its other end - so a centre the engine marked on it, to `from`, is marked anew where it stands, on another of its bonds or on
+ * an H drawn for it: a wedge left there would be on no bond of the group, and the centre would say nothing.
+ */
+function markedWithin(input: LayoutInput, laid: Layout2D, from: number): Layout2D {
+  const at = laid.wedges.find((w) => w.to === from)?.from;
+  const tetra = at == null ? undefined : input.atoms[at].tetra;
+  if (at == null || !tetra) return laid;
+  const wedges = laid.wedges.filter((w) => w.from !== at);
+  const hydrogens = laid.hydrogens.filter((h) => h.on !== at);
+  const pos = new Map(laid.x.map((x, i) => [i, { x, y: laid.y[i] }]));
+  const anew = placeStereo(perceive(input), pos, new Map([[at, tetra]]), new Set([key(at, from)]), { stereo: { wedges, hydrogens } });
+  return { ...laid, wedges: [...wedges, ...anew.wedges], hydrogens: [...hydrogens, ...anew.hydrogens] };
 }
 
 /**
@@ -65,7 +126,7 @@ export function picturedStructure(given: GroupStructure, bondLength: number): Ab
   for (let trial = trials.next(); !trial.done; ) {
     const written = writtenShort(given, trial.value);
     const s = drawnAsSaid(written);
-    const input = inputFor(s);
+    const input = inputFor(s, "on");
     const laid = layout2D(input);
     const hidden = hiddenIn(input, laid);
     if (!best || hidden < best.hidden) best = { given: written, s, laid, hidden };
@@ -86,8 +147,7 @@ function writtenShort(given: GroupStructure, cs: readonly Contraction[]): GroupS
   return {
     atoms: kept.map((i): SmilesAtom => {
       if (label.has(i)) return { el: label.get(i)!, hs: 0 };
-      const a = given.atoms[i];
-      return a.tetra ? { ...a, tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map((n) => (n < 0 ? n : to(n))) } } : a;
+      return movedAtom(given.atoms[i], (n) => at.get(n));
     }),
     bonds: given.bonds
       .filter((b) => !(groupOf.has(b.a1) && groupOf.get(b.a1) === groupOf.get(b.a2)))
@@ -104,15 +164,22 @@ function writtenShort(given: GroupStructure, cs: readonly Contraction[]): GroupS
           })),
         }
       : {}),
+    // (a donor written in its group's label is that label's atom: PCy3's P)
+    ...(given.arrangements
+      ? { arrangements: given.arrangements.filter((x) => [x.metal, ...x.pairs.flat()].every((i) => at.has(i))).map((x) => ({ metal: to(x.metal), pairs: x.pairs.map(([p, q]): [number, number] => [to(p), to(q)]) })) }
+      : {}),
   };
 }
 
 /**
  * What the engine is given for a structure as a drawing shows it: its
  * atoms, their H and bonds, a carbon after them for its bond out where it
- * is attached, and its axes.
+ * is attached - one the structure goes on through (`onward`), or an end
+ * bonded to nothing else, as `out` says; none for a structure bonded to
+ * nothing - and its axes.
  */
-function inputFor(s: ReturnType<typeof drawnAsSaid>): LayoutInput {
+function inputFor(s: ReturnType<typeof drawnAsSaid>, out: "on" | "end" | "none"): LayoutInput {
+  const bondOut = s.attach.length > 0 && out !== "none";
   const stars = new Map((s.haptic ?? []).map((h) => [h.star, h.atoms]));
   const head = s.attach[0] ?? 0;
   const from = s.atoms.length;
@@ -127,230 +194,32 @@ function inputFor(s: ReturnType<typeof drawnAsSaid>): LayoutInput {
         ...(a.tetra ? { tetra: a.tetra } : {}),
         ...(stars.has(i) ? { pi: stars.get(i)! } : {}),
       })),
-      // (the carbon for its bond out: the structure it goes on into, no end of it)
-      { el: "C", onward: true as const },
+      // (the carbon for its bond out: the structure it goes on into, no end of it - or the end it is on)
+      ...(out === "none" ? [] : [{ el: "C", ...(out === "on" ? { onward: true as const } : {}) }]),
     ],
     bonds: [
       // (a double bond's cis or trans, as the engine places a drawing's: a ref to the atom outside, the carbon for its bond out)
       ...s.bonds.map((b) => {
-        const refs = b.cisTrans?.refs.map((r) => (r === -1 ? (s.attach.length ? from : null) : r));
+        const refs = b.cisTrans?.refs.map((r) => (r === -1 ? (bondOut ? from : null) : r));
         const stereo = b.cisTrans && refs && refs[0] != null && refs[1] != null ? { refs: [refs[0], refs[1]] as [number, number], cis: b.cisTrans.cis } : null;
         return { a: b.a1, b: b.a2, order: b.coordination ? 1 : b.order, ...(stereo ? { stereo } : {}) };
       }),
-      ...(s.attach.length ? [{ a: from, b: head, order: 1 }] : []),
+      ...(bondOut ? [{ a: from, b: head, order: 1 }] : []),
     ],
     ...(s.axes?.length ? { axes: s.axes } : {}),
+    ...(s.arrangements?.length ? { arrangements: s.arrangements } : {}),
   };
-}
-
-/** A structure placed as `placedStructure` places it, from the engine's layout of it (`inputFor`). */
-function placedFrom(
-  given: GroupStructure,
-  s: ReturnType<typeof drawnAsSaid>,
-  laid: Layout2D,
-  neighbour: P | readonly P[] | null,
-  bondLength: number,
-): AbbreviationStructure {
-  const around = (Array.isArray(neighbour) ? neighbour : neighbour ? [neighbour as P] : []).filter((d) => Math.hypot(d.x, d.y) > 1e-9);
-  const stars = new Map((s.haptic ?? []).map((h) => [h.star, h.atoms]));
-  const head = s.attach[0] ?? 0;
-  const from = s.atoms.length;
-  // each star at its pi system's centre
-  for (const [star, ring] of stars) {
-    laid.x[star] = ring.reduce((t, k) => t + laid.x[k], 0) / ring.length;
-    laid.y[star] = ring.reduce((t, k) => t + laid.y[k], 0) / ring.length;
-  }
-  // (in perspective: each atom's depth, and the centres the drawing itself shows)
-  const atoms: { el: string; at: P; chem: Omit<Said, "hs" | "tetra" | "aromatic" | "cls">; depth?: number; shown?: boolean }[] =
-    s.atoms.map((a, i) => {
-      const { hs: _hs, tetra: _tetra, aromatic: _aromatic, cls: _cls, ...chem } = a;
-      return {
-        el: a.el,
-        at: { x: laid.x[i], y: laid.y[i] },
-        chem,
-        ...(laid.depth[i] != null ? { depth: laid.depth[i]! } : {}),
-        ...(laid.solid[i] && a.tetra ? { shown: true } : {}),
-      };
-    });
-  const bonds: AbbreviationStructure["bonds"] = s.bonds.map((b) => ({
-    a1: b.a1,
-    a2: b.a2,
-    order: (b.coordination ? 1 : b.order) as 1 | 2 | 3,
-    ...(b.coordination ? { coordination: true } : {}),
-    ...(b.endpoints ? { endpoints: b.endpoints, attach: "all" as const } : {}),
-  }));
-  // a ring seen in perspective: its near edges bold (a double bond's where
-  // it is drawn as a single one - a ring face-on to its metal, drawn with
-  // its circle)
-  for (const [u, v] of laid.bold) {
-    const b = bonds.find((x) => (x.a1 === u && x.a2 === v) || (x.a1 === v && x.a2 === u));
-    if (b) b.display = "bold";
-  }
-  // a stereocentre's H the engine draws to carry its wedge
-  const hydrogenOn = new Map<number, number>();
-  for (const h of laid.hydrogens) {
-    atoms.push({ el: "H", at: h.at, chem: { el: "H" } });
-    hydrogenOn.set(h.on, atoms.length - 1);
-    bonds.push({ a1: h.on, a2: atoms.length - 1, order: 1 });
-  }
-  // each wedge on its bond, its narrow end at its centre
-  for (const w of laid.wedges) {
-    const to = w.to === -1 ? hydrogenOn.get(w.from) : w.to;
-    const b = bonds.find((x) => !x.endpoints && ((x.a1 === w.from && x.a2 === to) || (x.a1 === to && x.a2 === w.from)));
-    if (!b) continue;
-    b.stereo = w.stereo;
-    b.narrow = w.from;
-  }
-  // and a ring's bond toward the viewer, a wedge narrow at its far end
-  // a cluster's metals in contact, dashed
-  for (const [u, v] of laid.dashed) {
-    const b = bonds.find((x) => (x.a1 === u && x.a2 === v) || (x.a1 === v && x.a2 === u));
-    if (b) b.display = "dashed";
-  }
-  for (const [far, nearer] of laid.toward) {
-    const b = bonds.find((x) => (x.a1 === far && x.a2 === nearer) || (x.a1 === nearer && x.a2 === far));
-    if (!b) continue;
-    b.display = "wedge";
-    b.narrow = far;
-  }
-
-  const into = { x: laid.x[head] - laid.x[from], y: laid.y[head] - laid.y[from] };
-  // attached through a pi system: its centre as far again from the bond's
-  // other end as the system is wide, so that its atoms keep clear of it
-  const pi = stars.get(head);
-  const reach = pi && around.length ? Math.max(...pi.map((k) => Math.hypot(laid.x[k] - laid.x[head], laid.y[k] - laid.y[head]))) : 0;
-  const away = Math.hypot(into.x, into.y) || 1;
-  // attached by nothing: its middle where the label was
-  const xs = atoms.map((a) => a.at.x);
-  const ys = atoms.map((a) => a.at.y);
-  const at = s.attach.length
-    ? { x: laid.x[head] - (into.x / away) * reach, y: laid.y[head] - (into.y / away) * reach }
-    : { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
-  // the way the bond runs now: from the neighbour to the label's atom - or,
-  // bonded at that atom to more than one, the way its own bonds there go
-  // together, into the widest opening between those (bonded at more than
-  // one of its atoms: on from all of them together)
-  const among = around.length > 1 && s.attach.length === 1;
-  const own = among ? ownWay(bonds, atoms, head) ?? into : into;
-  const back = around.length > 1 ? together(around) ?? around[0] : around[0];
-  const want = among ? widestOpening(around) : back && s.attach.length ? { x: -back.x, y: -back.y } : into;
-  const turn = s.attach.length ? Math.atan2(want.y, want.x) - Math.atan2(own.y, own.x) : 0;
-  const cos = Math.cos(turn) * bondLength;
-  const sin = Math.sin(turn) * bondLength;
-  return {
-    atoms: atoms.map(({ at: p, chem, depth, shown }) => {
-      const dx = p.x - at.x;
-      const dy = p.y - at.y;
-      return {
-        ...chem,
-        x: dx * cos - dy * sin,
-        y: dx * sin + dy * cos,
-        ...(depth != null ? { z: depth * bondLength } : {}),
-        ...(shown ? { stereoCentre: true } : {}),
-      };
-    }),
-    bonds,
-    attach: s.attach,
-    ...(s.haptic?.length ? { haptic: s.haptic } : {}),
-    ...(given.lends?.some(Boolean) ? { lends: given.lends } : {}),
-  };
-}
-
-/** The way an atom's bonds go together, from it (`together`). */
-function ownWay(bonds: AbbreviationStructure["bonds"], atoms: readonly { at: P }[], at: number): P | null {
-  const p = atoms[at].at;
-  const out = bonds.flatMap((b) => {
-    if (b.endpoints || (b.a1 !== at && b.a2 !== at)) return [];
-    const q = atoms[b.a1 === at ? b.a2 : b.a1].at;
-    return Math.hypot(q.x - p.x, q.y - p.y) > 1e-9 ? [{ x: q.x - p.x, y: q.y - p.y }] : [];
-  });
-  return together(out);
-}
-
-/** These directions together: the sum of them each as long as the other, or nothing where they cancel. */
-function together(ds: readonly P[]): P | null {
-  const sum = ds.reduce((t, d) => {
-    const l = Math.hypot(d.x, d.y);
-    return { x: t.x + d.x / l, y: t.y + d.y / l };
-  }, { x: 0, y: 0 });
-  return Math.hypot(sum.x, sum.y) > 1e-6 ? sum : null;
-}
-
-/** The bisector of the widest opening between these directions. */
-function widestOpening(ds: readonly P[]): P {
-  const t = ds.map((d) => Math.atan2(d.y, d.x)).sort((a, b) => a - b);
-  let widest = -1;
-  let at = 0;
-  t.forEach((a, k) => {
-    const gap = (k + 1 < t.length ? t[k + 1] : t[0] + 2 * Math.PI) - a;
-    if (gap > widest + 1e-9) [widest, at] = [gap, a + gap / 2];
-  });
-  return { x: Math.cos(at), y: Math.sin(at) };
-}
-
-/** An atom of a structure, with what a drawing needs said of it besides. */
-type Said = SmilesAtom & Pick<AtomChem, "radical" | "valence">;
-
-/**
- * A structure as a drawing will show it, its atoms' hydrogens counted as
- * a drawing counts them (molecule.valenceOrder, implicitHydrogens): one
- * that says more than that - Bu3SnH's tin, a metal's hydride - has the
- * rest drawn as atoms; one that says fewer is a radical where it is one
- * short and bonded to nothing outside (TEMPO's oxygen, a neutral Cp*'s
- * ring), and else keeps the valence it has (a carbene's carbon). With each
- * atom's H as drawn.
- */
-function drawnAsSaid(s: GroupStructure): GroupStructure & { atoms: Said[]; hs: number[] } {
-  const atoms: Said[] = s.atoms.map((a) => ({ ...a }));
-  const bonds: StructureBond[] = [...s.bonds];
-  const sum = atoms.map(() => 0);
-  for (const b of bonds) {
-    sum[b.a1] += valenceOrder(b, atoms[b.a1].el);
-    sum[b.a2] += valenceOrder(b, atoms[b.a2].el);
-  }
-  // (a bond out: a coordination bond where the atom lends its pair)
-  s.attach.forEach((at, k) => {
-    sum[at] += s.lends?.[k] ? valenceOrder({ order: 1, coordination: true }, atoms[at].el) : 1;
-  });
-  const outside = new Set(s.attach);
-  // (a pi system's atom, bound face-on: one short is the ring's unpaired
-  // electron - Cp* as a neutral ligand - drawn as the ring's circle is)
-  const pi = new Set((s.haptic ?? []).flatMap((h) => h.atoms));
-  const n = atoms.length;
-  for (let i = 0; i < n; i++) {
-    const a = atoms[i];
-    if (a.hs == null || a.el === "*") continue;
-    const usual = implicitHydrogens(a.el, sum[i], a.charge ?? 0);
-    if (a.hs > usual) {
-      for (let k = usual; k < a.hs; k++) {
-        atoms.push({ el: "H", hs: 0 });
-        bonds.push({ a1: i, a2: atoms.length - 1, order: 1 });
-      }
-    } else if (a.hs < usual) {
-      if (usual - a.hs === 1 && !outside.has(i) && (a.el !== "C" || pi.has(i))) atoms[i] = { ...a, radical: "doublet" };
-      else atoms[i] = { ...a, valence: sum[i] + a.hs };
-    }
-  }
-  const hs = atoms.map((a, i) =>
-    a.el === "*"
-      ? 0
-      : a.valence != null
-        ? Math.max(0, a.valence - (sum[i] ?? 0))
-        : implicitHydrogens(a.el, sum[i] ?? 0, a.charge ?? 0, a.radical),
-  );
-  return { ...s, atoms, bonds, hs };
 }
 
 /**
  * A structure in SMILES drawn out by Meno's own engine, `bondLength` apart -
- * an abbreviation's, its "*" where it is attached - for a picture of it:
- * atoms with ids from 1, an aromatic ring's bonds in Kekulé form. Null for
- * SMILES that does not read.
+ * an abbreviation's, its "*" where it is attached - for a picture of it, an
+ * aromatic ring's bonds in Kekulé form: its centres wedged and its double
+ * bonds cis or trans by what draws the group out on the page
+ * (`placedStructure`), no wedge on the bond to its "*", as there none is on
+ * the bond out. Null for SMILES that does not read.
  */
-export function drawnSmiles(
-  smiles: string,
-  bondLength: number,
-): { atoms: (AtomChem & { id: number; x: number; y: number; z?: number })[]; bonds: { id: number; a: number; b: number; order: 1 | 2 | 3 }[] } | null {
+export function drawnSmiles(smiles: string, bondLength: number): AbbreviationStructure | null {
   let read: ReturnType<typeof readSmiles>;
   try {
     read = readSmiles(smiles);
@@ -359,22 +228,13 @@ export function drawnSmiles(
   }
   if (!read.atoms.length) return null;
   const orders = kekuleOrders(read.atoms, read.bonds);
-  const laid = layout2D({
-    // (the "*" laid out as a carbon would be)
-    atoms: read.atoms.map((a) => ({ el: a.el === "*" ? "C" : a.el, ...(a.charge ? { charge: a.charge } : {}) })),
-    bonds: read.bonds.map((b, i) => ({ a: b.a1, b: b.a2, order: orders[i] })),
-  });
-  return {
-    atoms: read.atoms.map((a, i) => ({
-      id: i + 1,
-      x: laid.x[i] * bondLength,
-      y: laid.y[i] * bondLength,
-      // (a cage's depth: a bond passing behind another is drawn broken there)
-      ...(laid.depth[i] != null ? { z: laid.depth[i]! * bondLength } : {}),
-      el: a.el,
-      ...(a.charge ? { charge: a.charge } : {}),
-      ...(a.isotope ? { isotope: a.isotope } : {}),
-    })),
-    bonds: read.bonds.map((b, i) => ({ id: read.atoms.length + i + 1, a: b.a1 + 1, b: b.a2 + 1, order: orders[i] as 1 | 2 | 3 })),
-  };
+  const atoms = read.atoms.map(({ aromatic: _aromatic, cls: _cls, ...a }) => a);
+  const bonds = read.bonds.map((b, i) => ({ ...b, order: orders[i] as 1 | 2 | 3 }));
+  // (the H of its centres alone, which a wedge may need: counted on every atom, they would turn the pictures of all the others)
+  const s = { atoms, bonds, attach: [], hs: atoms.map((a, i) => (a.tetra ? read.hydrogens[i] : 0)), ...(read.axes?.length ? { axes: read.axes } : {}) };
+  // (the "*" laid out as a carbon would be)
+  const star = atoms.findIndex((a) => a.el === "*");
+  const input = inputFor({ ...s, atoms: atoms.map((a) => (a.el === "*" ? { ...a, el: "C" } : a)) }, "none");
+  const laid = layout2D(input);
+  return placedFrom(s, s, star < 0 ? laid : markedWithin(input, laid, star), null, bondLength);
 }

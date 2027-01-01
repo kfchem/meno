@@ -17,16 +17,20 @@ import {
   splitOutside,
   splitWidestGap,
   sub,
+  TIP_PAIR_HALF,
   wrap,
   type Point,
 } from "./geometry";
 import { metalSlots } from "./hapto";
-import { isMetal, key, METAL_BOND, orderOf, squarePlanarMetal, straightThrough, twoLonePairsOnFour, type Molecule } from "./perceive";
+import { chainCarries, endsOnChain } from "./mainChain";
+import { isMetal, key, METAL_BOND, orderOf, squarePlanarMetal, straightThrough, threeRingTip, twoLonePairsOnFour, type Molecule } from "./perceive";
 import { valencesAt } from "../chem/molecule";
 import { arrangementOpen } from "../chem/identity";
-import { MACROCYCLE } from "./ringSystem";
+import { isMacrocycle, MACROCYCLE } from "./ringSystem";
+import { bridgedRings } from "../chem/perception/cages";
 import { byStructure, ringKey, ringRank } from "./ranks";
-import { backboneOnward } from "../chem/perception/residues";
+import { backbone, backboneOnward, residueRuns, type Residue, type Residues } from "../chem/perception/residues";
+import * as ownMath from "../ownMath";
 
 /** How the frame is set: turned by a multiple of 60 degrees, and mirrored or not. */
 /**
@@ -47,7 +51,7 @@ export const FRAMES: Frame[] = [false, true].flatMap((mirrored) =>
 );
 
 
-/** For each acyclic bond (by key, and which end), how many atoms lie beyond it. */
+/** For each acyclic bond (by key, and which end), how many atoms lie beyond it - what an atom standing for the structure a group goes on into stands for among them (`LayoutAtom.beyond`). */
 export function sidesOf(mol: Molecule): Map<string, number> {
   const out = new Map<string, number>();
   for (const [k] of mol.bondIndex) {
@@ -68,15 +72,34 @@ export function sidesOf(mol: Molecule): Map<string, number> {
           }
         }
       }
-      out.set(`${from}>${to}`, seen.size - 1);
+      let past = 0;
+      for (const [a, more] of mol.beyond) if (a !== from && seen.has(a)) past += more;
+      out.set(`${from}>${to}`, seen.size - 1 + past);
     }
   }
   return out;
 }
 
 /**
+ * Whether a longest path (`path`) goes on by three carbons at least on either side of the straight run its atom `i` is in, the first of
+ * them no four-bonded one, nor the end of a row of double bonds with a branch on it, whose two groups lie alike about a level run: an
+ * alkyne's two chains, or an allene's.
+ */
+function zigzagsPast(mol: Molecule, path: readonly number[], i: number): boolean {
+  const past = (step: 1 | -1) => {
+    let run = 0;
+    while (straightThrough(mol, path[i + step * run])) run++;
+    let carbons = 0;
+    while (mol.el[path[i + step * (run + carbons)]] === "C") carbons++;
+    const first = path[i + step * run];
+    return { carbons, bonds: mol.neighbours[first].length, most: orderOf(mol, first, path[i + step * (run - 1)]) === 2 ? 2 : 3 };
+  };
+  return [past(-1), past(1)].every(({ carbons, bonds, most }) => carbons >= 3 && bonds <= most);
+}
+
+/**
  * The middle atom of a piece's longest path: where a structure with no ring
- * starts. Of paths as long, the one with carbon chain ends before a
+ * starts (a peptide's by its main chain instead: `mainChainOf`). Of paths as long, the one with carbon chain ends before a
  * heteroatom's, then by its ends' structure - never by which atom is listed
  * first; walked from its carbon end, else the end the structure puts first.
  */
@@ -98,11 +121,14 @@ function middleOfLongestPath(mol: Molecule, piece: number[]): { middle: number; 
   };
   const same = byStructure(mol);
   const carbon = (v: number) => (mol.el[v] === "C" ? 1 : 0);
+  // (an atom standing for what a group goes on into is no end: the chain runs on through it, before one as long that ends)
+  const on = (v: number) => (mol.beyond.has(v) ? 1 : 0);
   let best: { a: number; b: number; length: number; parent: Map<number, number> } | null = null;
   for (const u of piece) {
     const { d, parent } = bfs(u);
-    for (const [v, length] of d) {
+    for (const [v, steps] of d) {
       if (v === u) continue;
+      const length = steps + on(u) + on(v);
       // (each pair once, from a carbon end, as a chain is read - then the
       // end the structure puts first)
       const [a, b] = carbon(u) - carbon(v) > 0 || (carbon(u) === carbon(v) && same(u, v) < 0) ? [u, v] : [v, u];
@@ -179,7 +205,9 @@ export function grow(
     for (const [a, p] of L) pos.set(a, set(sub(p, c)));
     queue.push(...mol.systems[root].atoms);
   } else {
-    const { middle, path } = middleOfLongestPath(mol, piece);
+    // (a chain compound with its rings on its side chains grown from the middle of its main chain, as one with none is from its longest)
+    const chain = mainChainOf(mol, piece);
+    const { middle, path } = chain ? { middle: middleOffRings(mol, chain), path: chain } : middleOfLongestPath(mol, piece);
     pos.set(middle, { x: 0, y: 0 });
     // the longest chain level through the middle, the middle at a peak;
     // anything else on it straight up
@@ -197,6 +225,8 @@ export function grow(
     // lone pair, or by a triple one: an allene's, a ketene's, CO2's middle -
     // as it is in a chain; SO2's S, with its lone pair, bent)
     const linear = along.length === 2 && straightThrough(mol, middle);
+    // (in a long chain that goes on either side of it as a zigzag, along one of the zigzag's bonds, so that the chain lies level)
+    const aslant = linear && zigzagsPast(mol, path, i);
     // (a trident fanned, the bond into it level to the right)
     const fanEnds = tridentEnds(mol, middle);
     const fan = fanEnds ? mol.neighbours[middle].find((v) => !fanEnds.includes(v))! : -1;
@@ -206,7 +236,9 @@ export function grow(
         : fan >= 0
           ? [0, Math.PI, (2 * Math.PI) / 3, (4 * Math.PI) / 3]
           : between || linear
-            ? [Math.PI, 0]
+            ? aslant
+              ? [(5 * Math.PI) / 6, -Math.PI / 6]
+              : [Math.PI, 0]
             : cross && along.length === 2
               ? [Math.PI, 0, Math.PI / 2, -Math.PI / 2]
               : deg === 2
@@ -231,6 +263,15 @@ export function grow(
     order.forEach((v, k) => placeChild(mol, pos, local, queue, middle, v, ways[k], transforms, hints, upright));
     queue.push(...order);
   }
+
+  // (a peptide's main chain as it is laid level (`levelChainOf`) carried on through each of its alpha carbons, from whichever atom of the
+  // chain it is reached by: glutathione's through its glutamate, from its side chain on to its N)
+  const levelHere = levelChainOf(mol, piece)?.chain ?? [];
+  const onward = (a: number, from: number): number | null => {
+    const i = levelHere.indexOf(a);
+    if (!mol.residues.has(a) || i <= 0 || i + 1 >= levelHere.length) return null;
+    return levelHere[i - 1] === from ? levelHere[i + 1] : levelHere[i + 1] === from ? levelHere[i - 1] : null;
+  };
 
   for (let h = 0; h < queue.length; h++) {
     const a = queue[h];
@@ -282,7 +323,7 @@ export function grow(
     }
     const rest = children.filter((c) => !byHint.some(([h]) => h === c) && !closing.some(([h]) => h === c));
     const assigned = rest.length
-      ? assign(mol, pos, sides, a, placed, [...taken, ...byHint.map(([, t]) => t), ...closing.map(([, t]) => t)], rest)
+      ? assign(mol, pos, sides, a, placed, [...taken, ...byHint.map(([, t]) => t), ...closing.map(([, t]) => t)], rest, onward)
       : [];
     for (const [child, t] of [...byHint, ...assigned]) {
       const h = (faceOn.has(a) || exact.has(child)) && mol.systemOf[child] < 0 && T ? hinted?.get(child) : undefined;
@@ -328,7 +369,7 @@ export function rootSystem(mol: Molecule, piece: number[]): number {
  */
 export function rootSystems(mol: Molecule, piece: number[]): number[] {
   const systemsHere = [...new Set(piece.map((a) => mol.systemOf[a]).filter((s) => s >= 0))];
-  if (!systemsHere.length) return [];
+  if (!systemsHere.length || mainChainOf(mol, piece)) return [];
   const reach = (s: number) => {
     const d = new Map<number, number>();
     const q = [...mol.systems[s].atoms];
@@ -358,6 +399,174 @@ export function rootSystems(mol: Molecule, piece: number[]): number[] {
     if (!out.some((o) => keyOf(o) === keyOf(s))) out.push(s);
   }
   return out;
+}
+
+/**
+ * The main chain a chain compound is grown from, rather than from a ring
+ * or the middle of its longest line:
+ * a peptide's longest run of residues, two or more (the core's, lib/chem/
+ * perception/residues), N, alpha carbon and C(=O) of each in turn, where
+ * none of them is in a ring but a proline's (`onProlineRing`) and every
+ * other ring of the piece is a small one on a side chain - aspartame's
+ * phenyl on its phenylalanine - so that the main chain carries the zigzag,
+ * level, through its prolines, and the rings hang from it, as a peptide is
+ * drawn. A peptide with no ring at all by the main chain it is laid level
+ * by (`levelChainOf`: glutathione's through its glutamate's side chain) -
+ * its longest line may run out through a lipidated lysine's side chain,
+ * and grown along that half the main chain is a branch and folds into the
+ * other half's side chains. Null for any other piece: an amino acid alone
+ * (tryptophan is drawn from its indole, its backbone hung from it as an
+ * amino acid's is), a cyclic peptide, a ring of another size on the main
+ * chain (pipecolic acid's), a ring on no side chain.
+ */
+function mainChainOf(mol: Molecule, piece: number[]): number[] | null {
+  const ringed = piece.filter((v) => mol.systemOf[v] >= 0);
+  if (!ringed.length) return levelChainOf(mol, piece)?.chain ?? null;
+  const here = new Set(piece);
+  const runs = residueRuns(mol.residues).filter((run) => here.has(run[0]) && run.length >= 2);
+  if (!runs.length) return null;
+  const run = runs.reduce((best, r) => (r.length > best.length ? r : best));
+  const chain = run.flatMap((alpha) => {
+    const r = mol.residues.get(alpha)!;
+    return [r.n, alpha, r.carbonyl];
+  });
+  // (no ring on it but a proline's, on its own N and alpha carbon)
+  const prolines = new Set(run.map((alpha) => mol.residues.get(alpha)!).flatMap((r) => (onProlineRing(mol, r) ? [r.n, r.alpha] : [])));
+  if (chain.some((v) => mol.systemOf[v] >= 0 && !prolines.has(v))) return null;
+  // (what hangs from the run's side chains, not passing through the chain)
+  const onChain = new Set(chain);
+  const side = new Set<number>();
+  const q = run.flatMap((alpha) => mol.residues.get(alpha)!.side);
+  q.forEach((v) => side.add(v));
+  for (let h = 0; h < q.length; h++) {
+    for (const v of mol.neighbours[q[h]]) {
+      if (side.has(v) || onChain.has(v)) continue;
+      side.add(v);
+      q.push(v);
+    }
+  }
+  const small = (v: number) => mol.ringsOf[v].every((r) => mol.rings[r].length < MACROCYCLE);
+  return ringed.every((v) => (side.has(v) || prolines.has(v)) && small(v)) ? chain : null;
+}
+
+/**
+ * Whether a residue is on a proline's ring: its N and its alpha carbon side by side on one pentagon, the only ring of each, its carbonyl
+ * carbon off it - proline, hydroxyproline.
+ */
+export function onProlineRing(mol: Molecule, r: Residue): boolean {
+  const [ring, ...more] = mol.ringsOf[r.alpha];
+  return (
+    ring != null &&
+    !more.length &&
+    mol.rings[ring].length === 5 &&
+    mol.ringsOf[r.n].length === 1 &&
+    mol.ringsOf[r.n][0] === ring &&
+    !mol.ringsOf[r.carbonyl].includes(ring)
+  );
+}
+
+/**
+ * The atom of a main chain (`mainChainOf`) a peptide is grown from: its middle one, or where that is on a proline's ring or has four
+ * bonds to heavy atoms (alpha-aminoisobutyric acid's alpha carbon) the nearest to it that is and has neither, the N end's side first -
+ * the carbonyl carbon of every residue. Grown from an atom of the ring, the chain's bonds were set there as on any chain atom, and the
+ * ring laid to fit them, its pentagon lost; grown from an atom of four bonds, the chain's two were set at a right angle, as two arms of
+ * the cross its four make, not straight through it.
+ */
+function middleOffRings(mol: Molecule, chain: readonly number[]): number {
+  const middle = Math.floor((chain.length - 1) / 2);
+  const from = (k: number) => Math.abs(k - middle);
+  const starts = (v: number) => mol.systemOf[v] < 0 && mol.neighbours[v].length < 4;
+  return chain[[...chain.keys()].filter((k) => starts(chain[k])).sort((p, q) => from(p) - from(q) || p - q)[0]];
+}
+
+/**
+ * A peptide's main chain as the layout lays it level (engine's `laidOutOnce`; on a piece with a macrocycle, as a zigzag on from the
+ * ring, not level: `tailLaid`): of the piece's peptides' main chains (the core's `backbone`, lib/chem/perception/residues: from the N
+ * end's N to the C end's carbonyl carbon through every alpha carbon - glutathione's from its glutamate's N, along its side chain), the
+ * longest stretch that lies on no ring closing the chain on itself - a macrocycle, or a ring through a peptide bond (a
+ * diketopiperazine's) - with two alpha carbons on it or more: a linear peptide's whole main chain, its N end's N and its C end's
+ * carbonyl carbon its ends, each side chain a branch however long; the tail of a cyclic one (oxytocin's Pro-Leu-Gly-NH2). Proline's N
+ * and alpha carbon, on a small ring of their own, are on it. Null where there is none: an amino acid alone, a cyclic peptide with no
+ * tail of two residues.
+ */
+export function levelChainOf(mol: Molecule, piece: number[]): { chain: number[] } | null {
+  if (!mol.residues.size) return null;
+  const here = new Set(piece);
+  let best: { chain: number[]; alphas: number } | null = null;
+  for (const run of residueRuns(mol.residues)) {
+    if (!here.has(run[0])) continue;
+    const chain = levelStretchOf(mol.residues, run, (v) => mol.ringsOf[v].map((r) => mol.rings[r]));
+    const alphas = chain ? chain.filter((a) => mol.residues.has(a)).length : 0;
+    if (chain && (!best || alphas > best.alphas)) best = { chain, alphas };
+  }
+  return best && { chain: best.chain };
+}
+
+/**
+ * Of a run's main chain (`backbone`), the longest stretch on no ring closing the chain on itself - a ring of `MACROCYCLE` atoms or more,
+ * or one through a bond joining two residues along it, a peptide bond or a side chain's to the next residue's N (a diketopiperazine's, a
+ * beta-lactam's) - by its alpha carbons, two or more (`levelChainOf`; the reading order's measure of an amino acid's NH2, metrics). Null
+ * where none has two. Each atom's rings, as atom lists, by `ringsAt`.
+ */
+export function levelStretchOf(residues: Residues, run: readonly number[], ringsAt: (v: number) => readonly (readonly number[])[]): number[] | null {
+  const core = backbone(residues, run);
+  // (each bond joining two residues along it, by its C(=O) and its N)
+  const links = core.flatMap((c, i) => (i > 0 && [...residues.values()].some((r) => r.n === c && r.alpha === core[i + 1]) ? [[core[i - 1], c]] : []));
+  const closing = (ring: readonly number[]) => ring.length >= MACROCYCLE || links.some(([c, n]) => ring.includes(c) && ring.includes(n));
+  const off = (v: number) => ringsAt(v).some(closing);
+  let best: { chain: number[]; alphas: number } | null = null;
+  let from = 0;
+  for (let i = 0; i <= core.length; i++) {
+    if (i < core.length && !off(core[i])) continue;
+    const chain = core.slice(from, i);
+    from = i + 1;
+    const alphas = chain.filter((a) => residues.has(a)).length;
+    if (alphas < 2 || (best && alphas <= best.alphas)) continue;
+    best = { chain, alphas };
+  }
+  return best && best.chain;
+}
+
+/** The residue of a piece that is an amino acid alone (the core's `alone`: lib/chem/perception/residues) - its only residue; null for none. */
+function aloneIn(mol: Molecule, piece: number[]): Residue | null {
+  if (!mol.residues.size) return null;
+  const here = new Set(piece);
+  const residues = [...mol.residues.values()].filter((r) => here.has(r.alpha));
+  return residues.length === 1 && residues[0].alone ? residues[0] : null;
+}
+
+/**
+ * An amino acid alone laid with its backbone level, as a peptide's main chain is (engine's `laidOutOnce`): where its N, alpha carbon and
+ * carbonyl carbon are on no ring and its one side chain, on no ring at its first atom, carries a ring system - the ring the piece is
+ * grown from - that first atom, the alpha carbon and the carbonyl carbon, in order: laid level, the alpha carbon low, its NH2 straight
+ * down and its C=O up, as the amino acids grown along their chains lie; the ring turned to fit the backbone, not the backbone to the
+ * ring's way out (tryptophan's indole, which lies on the lattice by its six-ring, its bond out of the five-ring off it). Null for any
+ * other piece: an amino acid with no ring, which its own chain lays level, or one with its alpha carbon on a ring or bonded to one.
+ */
+export function loneBackboneOf(mol: Molecule, piece: number[]): number[] | null {
+  const r = aloneIn(mol, piece);
+  if (!r || r.side.length !== 1 || [r.n, r.alpha, r.carbonyl, r.side[0]].some((v) => mol.systemOf[v] >= 0)) return null;
+  return piece.some((v) => mol.systemOf[v] >= 0) ? [r.side[0], r.alpha, r.carbonyl] : null;
+}
+
+/**
+ * An amino acid alone on a ring of its own (engine's `laidOutOnce`): its N and alpha carbon on one small ring, the piece's only one, with
+ * nothing on it but the carboxyl and single atoms (proline, pipecolic acid; not kainic acid, with its side chains on the ring): drawn as
+ * a lone amino acid is, its carboxyl on the right, 30 degrees above level from the alpha carbon, its C=O up, and its ring on the left
+ * with its N low. Null for any other piece.
+ */
+export function ringAminoAcidOf(mol: Molecule, piece: number[]): Residue | null {
+  const r = aloneIn(mol, piece);
+  if (!r || mol.systemOf[r.alpha] < 0 || mol.systemOf[r.carbonyl] >= 0 || mol.systemOf[r.n] !== mol.systemOf[r.alpha]) return null;
+  const sys = mol.systems[mol.systemOf[r.alpha]];
+  if (sys.rings.length !== 1 || mol.rings[sys.rings[0]].length >= MACROCYCLE) return null;
+  const ring = new Set(sys.atoms);
+  const carboxyl = new Set([r.carbonyl, ...mol.neighbours[r.carbonyl]]);
+  // (each atom off the ring the carboxyl's, or a single atom on it: bonded to the ring alone)
+  return piece.every((v) => ring.has(v) || carboxyl.has(v) || mol.el[v] === "H" || mol.neighbours[v].every((w) => ring.has(w))) &&
+    mol.systems.every((s) => s === sys || !s.atoms.some((v) => piece.includes(v)))
+    ? r
+    : null;
 }
 
 /**
@@ -433,7 +642,7 @@ function leanAway(mol: Molecule, pos: Grown, a: number, taken: readonly number[]
   // (not in a bridged system laid flat, its gaps where a bridge was pressed
   // into the page - tetrodotoxin's)
   const rings = mol.systems[mol.systemOf[a]].rings.map((r) => mol.rings[r]);
-  if (rings.some((r, i) => rings.slice(i + 1).some((q) => q.filter((v) => r.includes(v)).length >= 3))) return slots;
+  if (bridgedRings(rings)) return slots;
   // (an atom across a narrow gap: bonded with `a` to one atom, the two
   // bonds under 45 degrees apart)
   const near: Point[] = [];
@@ -478,7 +687,7 @@ function openPi(mol: Molecule, star: number): number[] | null {
 }
 
 /** Which child goes which way from atom `a`. */
-function assign(
+export function assign(
   mol: Molecule,
   pos: Grown,
   sides: Map<string, number>,
@@ -486,6 +695,8 @@ function assign(
   placed: number[],
   taken: number[],
   children: number[],
+  /** Which neighbour carries a peptide's main chain laid level on through an alpha carbon on it, from the one it was reached by; null off it. */
+  onward: (a: number, from: number) => number | null = () => null,
 ): [number, number][] {
   const at = pos.get(a)!;
   const k = children.length;
@@ -534,7 +745,7 @@ function assign(
     // (a macrocycle's centre is not counted: at a zigzag corner the
     // substituent takes the wider side, inside the macrocycle or out)
     const centres = mol.ringsOf[a]
-      .filter((r) => mol.rings[r].length < MACROCYCLE)
+      .filter((r) => !isMacrocycle(mol, mol.rings[r]))
       .map((r) => angleOf(sub(centroid(mol.rings[r].map((v) => pos.get(v)!)), at)));
     // A metal in a ring (a chelate's): its ligands out of the ring evenly
     // over the room outside it, the one it was reached by among them - not
@@ -554,12 +765,12 @@ function assign(
         const taken = placed.map((v) => angleOf(sub(pos.get(v)!, at)));
         const spokes = Array.from({ length: nSpokes }, (_, k) => ownAt[0] + k * grid).filter((t) => taken.every((u) => Math.abs(wrap(t - u)) > grid / 2));
         if (spokes.length >= k) {
-          const mid = Math.atan2(
-            spokes.reduce((t, u) => t + Math.sin(u), 0),
-            spokes.reduce((t, u) => t + Math.cos(u), 0),
+          const mid = ownMath.atan2(
+            spokes.reduce((t, u) => t + ownMath.sin(u), 0),
+            spokes.reduce((t, u) => t + ownMath.cos(u), 0),
           );
           const byCentre = [...spokes].sort((p, q) => Math.abs(wrap(p - mid)) - Math.abs(wrap(q - mid)));
-          return byWeight.map((c, i) => [c, byCentre[i]]);
+          return acrossAsGiven(mol, pos, a, byWeight.map((c, i) => [c, byCentre[i]]));
         }
       }
     }
@@ -575,13 +786,14 @@ function assign(
       for (const t of inAt) free.splice(free.reduce((b, u, i) => (Math.abs(wrap(u - t)) < Math.abs(wrap(free[b] - t)) ? i : b), 0), 1);
       const mid = all.reduce((sum, t) => sum + t, 0) / all.length;
       const byCentre = [...free].sort((p, q) => Math.abs(wrap(p - mid)) - Math.abs(wrap(q - mid)));
-      return byWeight.map((c, i) => [c, byCentre[i]]);
+      return acrossAsGiven(mol, pos, a, byWeight.map((c, i) => [c, byCentre[i]]));
     }
-    const even = mol.systemOf[a] >= 0 ? splitOutside(taken, centres, k) : splitWidestGap(taken, k);
+    // (a pair on the tip of a three-membered ring fused on another: 90 degrees apart, `TIP_PAIR_HALF`)
+    const even = mol.systemOf[a] >= 0 ? splitOutside(taken, centres, k, threeRingTip(mol, a) ? TIP_PAIR_HALF : undefined) : splitWidestGap(taken, k);
     const slots = mol.systemOf[a] >= 0 ? leanAway(mol, pos, a, taken, even) : even;
     const mid = slots.reduce((s, t) => s + t, 0) / slots.length;
     const byCentre = [...slots].sort((p, q) => Math.abs(wrap(p - mid)) - Math.abs(wrap(q - mid)));
-    return byWeight.map((c, i) => [c, byCentre[i]]);
+    return acrossAsGiven(mol, pos, a, byWeight.map((c, i) => [c, byCentre[i]]));
   }
 
   const parent = placed[0];
@@ -619,7 +831,7 @@ function assign(
       const order = (c: number) => orderOf(mol, a, c);
       const [first, ...rest] = [...children].sort((u, v) => weight(v) - weight(u) || order(u) - order(v) || same(u, v));
       const [hi, lo] = rest.sort((u, v) => order(v) - order(u) || same(u, v));
-      const up = Math.sin(slots[1]) >= Math.sin(slots[2]) ? slots[1] : slots[2];
+      const up = ownMath.sin(slots[1]) >= ownMath.sin(slots[2]) ? slots[1] : slots[2];
       return [
         [first, slots[0]],
         [hi, up],
@@ -640,7 +852,10 @@ function assign(
         [m2, p - Math.PI / 3],
       ];
     }
-    return byWeight.map((c, i) => [c, slots[i]]);
+    // (a peptide's main chain straight on through its alpha carbon, however light it is that way: on to the N end's NH2)
+    const next = onward(a, parent);
+    const inTurn = next != null && children.includes(next) ? [next, ...byWeight.filter((c) => c !== next)] : byWeight;
+    return inTurn.map((c, i) => [c, slots[i]]);
   }
   if (deg > 4) {
     const slots = splitWidestGap(taken, k);
@@ -677,7 +892,7 @@ function assign(
     // free: the way that runs the chain nearest level
     const level = (t: number) => {
       const axis = add(dir(angleOf(bond)), dir(t));
-      return Math.abs(Math.sin(angleOf(axis)));
+      return Math.abs(ownMath.sin(angleOf(axis)));
     };
     carryOn = level(both[0]) <= level(both[1]) + 1e-9 ? both[0] : both[1];
   }
@@ -688,7 +903,7 @@ function assign(
   if (resumed) {
     const along = (t: number) => {
       const axis = add(dir(angleOf(bond)), dir(t));
-      return Math.cos(angleOf(axis) - angleOf(resumed));
+      return ownMath.cos(angleOf(axis) - angleOf(resumed));
     };
     carryOn = along(both[0]) >= along(both[1]) ? both[0] : both[1];
   }
@@ -701,7 +916,7 @@ function assign(
     // else straight on
     const turns = [0, 1, 2, 3].map((i) => (i * Math.PI) / 2);
     const open = turns.filter(opens);
-    const level = open.find((t) => Math.abs(Math.cos(t)) > 0.5);
+    const level = open.find((t) => Math.abs(ownMath.cos(t)) > 0.5);
     const into = level ?? open[0] ?? turns.find((t) => angleAt(t) > Math.PI - 1e-6);
     if (into != null) return [[children[0], into]];
   }
@@ -714,11 +929,14 @@ function assign(
   }
   if (k === 1) return [[children[0], carryOn]];
   // At an alpha carbon the backbone carries on, N to C(=O) or back, and the
-  // side chain branches off - however much heavier the side chain is. Which
-  // carbon is an acid's C=O, and which neighbour carries the backbone on, is
-  // the core's (lib/chem/perception/acyls, residues).
-  const next = backboneOnward(mol.input, mol.acyls, a, parent, children);
-  const first = next ?? byWeight[0];
+  // side chain branches off - however much heavier the side chain is; reached
+  // from its side chain, on to its C(=O), its N branching. Which carbon is an
+  // alpha carbon, and which neighbour carries the backbone on from whichever
+  // it was reached by, is the core's (lib/chem/perception/residues) - on a
+  // main chain laid level, its own: glutathione's glutamate's N carries it
+  // on from its side chain, its acid branching.
+  const next = onward(a, parent) ?? backboneOnward(mol.residues, a, parent);
+  const first = next != null && children.includes(next) ? next : byWeight[0];
   const second = children.find((c) => c !== first)!;
   return [
     [first, carryOn],
@@ -758,7 +976,7 @@ function atMetal(
       let cost = 0;
       for (let u = 0; u < placedAt.length; u++) {
         for (let v = u + 1; v < placedAt.length; v++) {
-          cost += weight(placedAt[u][0]) * weight(placedAt[v][0]) * Math.cos(placedAt[u][1] - placedAt[v][1]);
+          cost += weight(placedAt[u][0]) * weight(placedAt[v][0]) * ownMath.cos(placedAt[u][1] - placedAt[v][1]);
         }
       }
       if (!best || cost < best.cost - 1e-9) best = { cost, out };
@@ -826,7 +1044,8 @@ function metalSquareX(mol: Molecule, a: number): boolean {
 
 /**
  * A stereocentre of four bonds in no ring - CH3-CFClBr's carbon, a
- * quaternary carbon in a chain: drawn as its configuration is best shown
+ * quaternary carbon in a chain - or an atom of four single bonds that a long
+ * chain runs through with two ends on it (`endsOnChain`): drawn as its configuration is best shown
  * (Brecher 2006, ST-1.1.1; Brecher 2008, GR-4.1.3), two bonds in the page
  * a third of a turn apart and, opposite them, the two that will carry a
  * solid and a hashed wedge, a sixth of a turn apart - never as a cross,
@@ -835,13 +1054,29 @@ function metalSquareX(mol: Molecule, a: number): boolean {
  */
 export function isFourCentre(mol: Molecule, a: number): boolean {
   return (
-    mol.tetra.has(a) &&
+    (mol.tetra.has(a) || onLongChain(mol, a)) &&
     mol.systemOf[a] < 0 &&
     mol.neighbours[a].length === 4 &&
     !isMetal(mol.el[a]) &&
     !mol.neighbours[a].some((v) => isMetal(mol.el[v])) &&
     !isCross(mol, a)
   );
+}
+
+/** Whether a long chain runs through an atom of four single bonds with two ends on it (`endsOnChain`). */
+export function onLongChain(mol: Molecule, a: number): boolean {
+  if (mol.neighbours[a].length !== 4 || mol.neighbours[a].some((b) => orderOf(mol, a, b) !== 1)) return false;
+  const inRing = { has: (b: number) => mol.ringsOf[b].length > 0 };
+  const chain = {
+    neighbours: mol.neighbours,
+    carbon: (b: number) => chainCarries((c) => mol.el[c], mol.neighbours, b),
+    inRing,
+    heavy: (b: number) => mol.el[b] !== "H",
+    straight: (b: number) => straightThrough(mol, b),
+    onward: (b: number) => mol.onward.has(b),
+    said: (b: number) => mol.longChain.get(b),
+  };
+  return endsOnChain(chain, a) != null;
 }
 
 /**
@@ -931,14 +1166,15 @@ export function isCross(mol: Molecule, a: number): boolean {
  * (choline's), a CF3's or a CCl3's halogens. Its middle a carbon, a
  * silicon or a nitrogen in no ring, with four bonds - three to like ends,
  * each bonded to nothing else, and the fourth to an atom that goes on: a
- * group on a skeleton. Four ends, alike or not - neopentane's middle
- * carbon, CF4, tert-butanol, CFCl3, chlorotrimethylsilane - are a
- * molecule's upright cross, not a trident (GR-4.1.3). Null for any other
- * atom.
+ * group on a skeleton. The carbon for a group's bond out, laid out alone
+ * (`LayoutAtom.onward`), goes on: never one of its ends. Four ends, alike
+ * or not - neopentane's middle carbon, CF4, tert-butanol, CFCl3,
+ * chlorotrimethylsilane - are a molecule's upright cross, not a trident
+ * (GR-4.1.3). Null for any other atom.
  */
 export function tridentEnds(mol: Molecule, a: number): number[] | null {
   if (!TRIDENT_MIDDLES.has(mol.el[a]) || mol.systemOf[a] >= 0 || mol.neighbours[a].length !== 4) return null;
-  const kind = (v: number) => (mol.neighbours[v].length === 1 && TRIDENT_ENDS.has(mol.el[v]) ? mol.el[v] : null);
+  const kind = (v: number) => (mol.neighbours[v].length === 1 && !mol.onward.has(v) && TRIDENT_ENDS.has(mol.el[v]) ? mol.el[v] : null);
   for (const el of TRIDENT_ENDS) {
     const ends = mol.neighbours[a].filter((v) => kind(v) === el);
     const on = mol.neighbours[a].find((v) => !ends.includes(v))!;
@@ -1044,7 +1280,7 @@ function placeChild(
       : isMetal(mol.el[a]) !== isMetal(mol.el[child]) && mol.el[a] !== "*" && mol.el[child] !== "*"
         ? METAL_BOND
         : 1;
-  const at = add(pos.get(a)!, { x: Math.cos(t) * length, y: Math.sin(t) * length });
+  const at = add(pos.get(a)!, { x: ownMath.cos(t) * length, y: ownMath.sin(t) * length });
   const s = mol.systemOf[child];
   if (s < 0) {
     pos.set(child, at);
@@ -1068,15 +1304,18 @@ function placeChild(
   const slots = splitOutside(
     ringNb.map((v) => angleOf(sub(L.get(v)!, c0))),
     mol.ringsOf[child]
-      .filter((r) => mol.rings[r].length < MACROCYCLE)
+      .filter((r) => !isMacrocycle(mol, mol.rings[r]))
       .map((r) => angleOf(sub(centroid(mol.rings[r].map((v) => L.get(v)!)), c0))),
     out.length,
+    // (hung from the tip of a three-membered ring fused on another, the bond in one of its pair, 90 degrees apart)
+    threeRingTip(mol, child) ? TIP_PAIR_HALF : undefined,
   );
   const mid = slots.reduce((sum, x) => sum + x, 0) / slots.length;
   const hinted = hints.get(child)?.get(a);
-  const slot = hinted
-    ? angleOf(sub(hinted, c0))
-    : [...slots].sort((p, q) => Math.abs(wrap(p - mid)) - Math.abs(wrap(q - mid)))[0];
+  // (a chelate's metal reached from a ligand given across from one of its donors: the way out furthest from that one)
+  const across = L.get(acrossInChelate(mol, child, a) ?? -1);
+  const off = across ? (p: number) => -Math.abs(wrap(p - angleOf(sub(across, c0)))) : (p: number) => Math.abs(wrap(p - mid));
+  const slot = hinted ? angleOf(sub(hinted, c0)) : [...slots].sort((p, q) => off(p) - off(q))[0];
   const turn = t + Math.PI - slot;
   // hung from a ring's atom (a biaryl's bond), the ring system the way round
   // that puts what hangs beside the bond on its side opposite what hangs
@@ -1099,6 +1338,34 @@ function placeChild(
     pos.set(v, T(p));
     queue.push(v);
   }
+}
+
+/** The donor of four-bond metal `m`'s chelate that its ligand `v`, on no ring with it, is across from, where the input says (`LayoutInput.arrangements`). */
+export function acrossInChelate(mol: Molecule, m: number, v: number): number | undefined {
+  if (mol.systemOf[m] < 0 || mol.neighbours[m].length !== 4) return undefined;
+  const pair = mol.input.arrangements?.find((x) => x.metal === m)?.pairs.find((p) => p.includes(v));
+  const o = pair && pair[pair[0] === v ? 1 : 0];
+  return o != null && mol.systemOf[v] !== mol.systemOf[m] && mol.systemOf[o] === mol.systemOf[m] ? o : undefined;
+}
+
+/** Whether a drawing keeps each such ligand plainly across from its donor, within 30 degrees of a line, as it is set down: the steps that set a drawing right keep it so (engine, with `antiKept`). */
+export function acrossKept(mol: Molecule): (pos: Grown) => boolean {
+  const held = (mol.input.arrangements ?? []).flatMap(({ metal, pairs }) => pairs.flat().flatMap((v) => (acrossInChelate(mol, metal, v) != null ? [[metal, v, acrossInChelate(mol, metal, v)!]] : [])));
+  return (pos) =>
+    held.every((atoms) => {
+      const [m, v, o] = atoms.map((a) => pos.get(a));
+      return !m || !v || !o || Math.abs(wrap(angleOf(sub(v, m)) - angleOf(sub(o, m)))) > (5 * Math.PI) / 6 - 1e-3;
+    });
+}
+
+/** `set` - the two ligands of metal `a` out of its chelate, each with its bond's way - changed over where so each lies across from the donor it is given across from (`acrossInChelate`). */
+function acrossAsGiven(mol: Molecule, pos: Grown, a: number, set: [number, number][]): [number, number][] {
+  if (set.length !== 2) return set;
+  const [[c, t], [d, u]] = set;
+  const [p, q] = [c, d].map((v) => pos.get(acrossInChelate(mol, a, v) ?? -1));
+  if (!p || !q) return set;
+  const off = (way: number, o: Point) => Math.abs(wrap(way - angleOf(sub(o, pos.get(a)!))));
+  return off(t, p) + off(u, q) < off(u, p) + off(t, q) ? [[c, u], [d, t]] : set;
 }
 
 /** `v` reflected across the line through the origin at angle `t`. */
@@ -1230,7 +1497,7 @@ export function turnSide(pos: Grown, side: readonly number[], pivot: Point, angl
     const from = heldExits.get(v);
     if (from == null || side.includes(from)) continue;
     const at = pos.get(from);
-    if (at && Math.hypot(at.x - pivot.x, at.y - pivot.y) < 1e-9) return;
+    if (at && ownMath.hypot(at.x - pivot.x, at.y - pivot.y) < 1e-9) return;
   }
   for (const v of side) pos.set(v, add(pivot, rotate(sub(pos.get(v)!, pivot), angle)));
 }
@@ -1255,6 +1522,8 @@ export function flippable(mol: Molecule, sides: Map<string, number>): [number, n
   for (const [k, i] of mol.bondIndex) {
     if (mol.ringBonds.has(k) || mol.bonds[i].order !== 1) continue;
     const [a, b] = k.split(",").map(Number);
+    // (an atom standing for what a group goes on into is alone in the drawing, whatever lies past it)
+    if (mol.beyond.has(a) || mol.beyond.has(b)) continue;
     const small = Math.min(sides.get(`${a}>${b}`) ?? 0, sides.get(`${b}>${a}`) ?? 0);
     // one atom beyond is on the line itself; two or more can move
     if (small >= 2) out.push([a, b]);

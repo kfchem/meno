@@ -1,6 +1,10 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from ".";
 import { createWorkspaceDocument, isBlankDocument } from "../document";
+import { asFileHasIt } from "../../../../lib/text/editing";
+import { readWorkspace, workspaceText } from "../utils/workspace";
 
 /** Store wired to a document, the way a workspace tab is put together. */
 function editor(data?: unknown) {
@@ -123,6 +127,31 @@ describe("the texts a workspace holds", () => {
   });
 });
 
+describe("a text's line ends, as its file is written", () => {
+  const WINDOWS = "# Notes\r\n\r\nOne\r\nTwo\r\n";
+  it.each([
+    ["Windows'", WINDOWS, WINDOWS, "\r\n"],
+    ["plain", "# Notes\n\nOne\nTwo\n", "# Notes\n\nOne\nTwo\n", "\n"],
+    ["both, most of them Windows'", "One\r\nTwo\nThree\r\n", "One\r\nTwo\r\nThree\r\n", "\r\n"],
+    ["both, most of them plain", "One\nTwo\r\nThree\n", "One\nTwo\nThree\n", "\n"],
+  ])("%s: the file's own kind, what is typed with it", (_, text, written, end) => {
+    const { state } = editor();
+    state().addTexts([{ name: "notes.md", text, markdown: true }]);
+    const [t] = state().texts;
+    expect(t.text).not.toContain("\r");
+    expect(asFileHasIt(t)).toBe(written);
+    state().editText(t.id, `${t.text}Three\n`);
+    expect(asFileHasIt(state().texts[0])).toBe(`${written}Three${end}`);
+  });
+
+  it("kept in the workspace's file, and by a sheet put on the page", () => {
+    const { state } = editor();
+    state().addTexts([{ name: "notes.md", text: WINDOWS, markdown: true, at: { x: 0, y: 0 } }]);
+    const read = readWorkspace(workspaceText(state(), new Set(), ["0".repeat(64)]))!;
+    expect(read.texts).toEqual([expect.objectContaining({ name: "notes.md", crlf: true })]);
+  });
+});
+
 describe("a double-click on empty space", () => {
   const quick = { at: { x: 1, y: 2 }, x: 10, y: 20, within: { width: 800, height: 600 } };
 
@@ -146,7 +175,12 @@ describe("a double-click on empty space", () => {
   });
 });
 
-describe("New text", () => {
+describe("New text file", () => {
+  it("is what the page's menu calls the row that makes one in the column of texts", () => {
+    const page = readFileSync(join(process.cwd(), "src/ui/features/Workspace/Workspace.tsx"), "utf8");
+    expect([...page.matchAll(/name: "([^"]+)"[^\n]*\.newText\(/g)].map((m) => m[1])).toEqual(["New text file"]);
+  });
+
   it("makes an empty text, shows it in the column and marks it to be given the keys there - once", () => {
     const doc = createWorkspaceDocument();
     const store = createEditorStore(doc);

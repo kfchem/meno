@@ -1,34 +1,28 @@
 import { NOMINAL_BOND_LENGTH } from "./acs";
 import { wedgeNarrowAtom } from "./layout2d";
-import { abbreviationOf, abbreviationStructure } from "./abbreviations";
 import { placedAbbreviation } from "./abbreviationPlace";
-import { COORDINATION_BOND, type AbbreviationStructure, type AtomChem, type BondChem, type SgroupMark } from "./molecule";
-import { ladderElement, valenceCounts, type Radical } from "./perception/hydrogens";
-import { overBonded, type OverBond } from "./perception/overBonded";
-import { metal } from "./perception/elements";
+import { COORDINATION_BOND, type SgroupMark } from "./molecule";
+import { hydrogenCounts, implicitHydrogens, ladderElement, valenceCounts, valencesAt, type CountedAtom, type CountedBond, type Radical } from "./perception/hydrogens";
+import { boundAt, faceOnSystems } from "./perception/faceOn";
+import { isQuadruple } from "./perception/graph";
+import { halogens, metal } from "./perception/elements";
 import { valenceOrders } from "./perception/kekule";
-import { ELEMENTS } from "./elements";
-import { TABLE_MASS } from "./ctfile";
-import { atTrueSize } from "./magnified2d";
-import { greatest, least } from "./lists";
-import { isMetal } from "../layout/perceive";
-import { takesLentPair } from "./perception/elements";
+import { TABLE_MASS } from "./tableMass";
+import { besideFaceOn, frontsToWrite, ringInFront, saysBeside, saysFront } from "./frontEdgeSgroup";
+import { ringsFaceOn } from "./perception/faceHands";
+import { QUADRUPLE_FIELD, readsQuadruple, saysQuadruple } from "./quadrupleSgroup";
+import { atTrueSize, structuresOf } from "./magnified2d";
+import { groupBrackets } from "./brackets";
+import { openDoubleBonds } from "../layout/drawn";
 import { boundLigandStructure } from "./boundLigand";
 import { atomParities } from "./ctfileParity";
+import { countedDrawn, ELEMENT_SYMBOLS, hydrogensStated, prepared, type Placing, type Sup, type WriterAtom, type WriterBond, type WriterModel } from "./writtenOut";
 
-/** An atom to write: what it is (./molecule), and where, in the editor's world units. */
-export type WriterAtom = AtomChem & { id: number; x: number; y: number; magnified?: number };
-/** A bond to write, between two atoms by id, as the editor holds it. */
-export type WriterBond = BondChem & {
-  a: number;
-  b: number;
-  order: 1 | 2 | 3;
-  stereo?: "up" | "down" | "wavy" | "either" | "none";
-  /** The atom (by id, `a` or `b`) a wedge is narrow at; none given, the end with more bonds. */
-  narrow?: number;
-  dative?: boolean;
-};
-export type WriterModel = { atoms: WriterAtom[]; bonds: WriterBond[] };
+// (what a drawing written out so is, and what is counted of it with nothing laid out: ./writtenOut)
+export { chargesWritten, countedDrawn, overBondedDrawn, takesLabelPair, writtenElements, type CountedDrawn, type WriterAtom, type WriterBond, type WriterModel } from "./writtenOut";
+
+/** Each label's atoms laid out, by Meno's own engine. */
+const LAID_OUT: Placing = { label: (label, neighbour) => placedAbbreviation(label, neighbour, NOMINAL_BOND_LENGTH), ligand: boundLigandStructure };
 
 /** How long a MOL file's bonds are, in ångström: the usual 1.5. */
 export const MOL_BOND_LENGTH = 1.5;
@@ -63,8 +57,12 @@ function bondType(b: WriterBond): number {
 
 /**
  * The bonds as a MOL file lists them: 1-based atoms, the first of a wedge its
- * narrow end - the stereocentre, as the drawing has it - and the first of a
- * wavy bond or a dative one where the drawing starts it.
+ * narrow end - the stereocentre, as the drawing has it - the first of a
+ * wavy bond the atom it starts at, where the drawing says so (`narrow`), of
+ * a dative one where the drawing starts it, and the first of a
+ * coordination bond between a metal and an atom of no metal that atom, the
+ * one that lends the pair (molecule `ParsedBond`), whichever way it was
+ * drawn - a multi-centre one (ENDPTS) as it is made.
  */
 function rows(model: WriterModel, index: Map<number, number>): Row[] {
   const deg = new Map<number, number>();
@@ -88,7 +86,10 @@ function rows(model: WriterModel, index: Map<number, number>): Row[] {
         deg,
       );
     } else if (stereo === "wavy") {
-      first = (deg.get(i) ?? 0) >= (deg.get(j) ?? 0) ? i : j;
+      // (where the drawing says it starts, an allyl's end; else at the atom with more bonds)
+      first = (b.narrow == null ? undefined : [i, j].find((k) => k === index.get(b.narrow!))) ?? ((deg.get(i) ?? 0) >= (deg.get(j) ?? 0) ? i : j);
+    } else if (b.coordination && !b.dative && !b.endpoints?.length && metal.has(model.atoms[i].el) !== metal.has(model.atoms[j].el)) {
+      first = metal.has(model.atoms[i].el) ? j : i;
     }
     const second = first === i ? j : i;
     // ("either" is a double bond's alone: cis or trans not known)
@@ -132,168 +133,93 @@ const V3000_COUNTS = "  0  0  0     0  0  0  0  0  0999 V3000";
 /** MOL's radical codes. */
 const RADICAL_CODE = { singlet: 1, doublet: 2, triplet: 3 } as const;
 
-const ELEMENT_SYMBOLS = new Set(ELEMENTS.map((e) => e.symbol));
-/** The elements that form no bonds: one drawn with a bond stands for something else - Ar for an aryl group. */
-const NO_BONDS = new Set(["He", "Ne", "Ar"]);
-/**
- * The elements whose symbol is a variable's too (the maintainer, 2026-10-17): Y with one bond, in a substituent's place, stands
- * for a group as X and Z do; alone, with several bonds, or with a charge - a variable carries none: the ion - it is yttrium.
- */
-const VARIABLES = new Set(["Y"]);
-
-/** The atom types "CTfile Formats" reserves: written as they are. */
-const RESERVED = new Set(["A", "Q", "X", "M", "R", "*", "LP", "R#", "L"]);
-
-/** An abbreviation Sgroup to write: its atoms by id (the labelled atom's first) and its label. */
-type Sup = { label: string; atoms: number[] };
-
-/** Whether an atom is written as it is drawn, an element's atom - no label, group or list to write out - as most are. */
-const writtenAsIs = (a: WriterAtom): boolean => ELEMENT_SYMBOLS.has(a.el) && !a.abbrev && !a.list && !NO_BONDS.has(a.el) && !VARIABLES.has(a.el);
 
 /**
- * The structure as a file holds it: each abbreviation written out - the
- * atoms a file gave it, or the dictionary's, placed - its labelled atom
- * become the atom it is attached by, where it was, and the rest after the
- * drawing's atoms, so that those keep their places; the abbreviation
- * Sgroups that say how they were shown; and every other label that is not
- * an element nor a reserved type, an alias on a star atom.
+ * `model` with those of the double bonds `sideless` that could have a cis and a trans (../layout/drawn `openDoubleBonds`) marked as of
+ * neither: C=N to a label, NBoc, says no side, and a file has only the places of the group's atoms to say one by ("CTfile Formats", the
+ * bond block: a double bond's stereo 0 takes cis or trans from the coordinates, 3 is either). A group held under its label as it was drawn
+ * lies as drawn, and is not among them.
  */
-function prepared(model: WriterModel): { model: WriterModel; sups: Sup[]; aliases: Map<number, string> } {
-  const atoms = model.atoms.map((a) => ({ ...a }));
-  const bonds = model.bonds.map((b) => ({ ...b }));
-  const sups: Sup[] = [];
-  const aliases = new Map<number, string>();
-  let nextId = Math.max(0, greatest(model.atoms.map((a) => a.id))) + 1;
-  const byId = new Map(atoms.map((a) => [a.id, a]));
-  for (const a of model.atoms) {
-    // (an element's atom, as most are, written as it is - without going through the bonds for it)
-    if (writtenAsIs(a)) continue;
-    const touching = bonds.filter((b) => b.a === a.id || b.b === a.id);
-    // (a group named as an element is - Ac, Pr, Ts - written out as the group it holds; an element that forms no bonds drawn
-    // with one - Ar, an aryl group's symbol as well as argon's (IUPAC GR-9.2) - is no element: its label, as any other; nor is a
-    // variable named as an element is - Y with one bond, a substituent's place, as X and Z are)
-    const bondless = NO_BONDS.has(a.el) && touching.length > 0;
-    const variable = VARIABLES.has(a.el) && touching.length === 1 && !a.charge;
-    if ((ELEMENT_SYMBOLS.has(a.el) && !a.abbrev && !bondless && !variable) || RESERVED.has(a.el) || a.list) continue;
-    const first = touching[0] ? byId.get(touching[0].a === a.id ? touching[0].b : touching[0].a) : undefined;
-    // (bonded more than once - an NMe in a chain - laid out away from all its bonds, as a drawn substituent is)
-    const toward = touching.flatMap((b) => {
-      const o = byId.get(b.a === a.id ? b.b : b.a);
-      return o ? [{ x: o.x - a.x, y: o.y - a.y }] : [];
-    });
-    // (a label on a metal that names a ligand bound so - Cp, allyl, CO - written out as bound: lib/chem/boundLigand)
-    const bound = !a.abbrev && touching.length === 1 && first && isMetal(first.el) ? boundLigandStructure(a.el, { x: first.x - a.x, y: first.y - a.y }) : null;
-    const structure: AbbreviationStructure | null =
-      a.abbrev ??
-      bound ??
-      (abbreviationOf(a.el)
-        ? placedAbbreviation(a.el, toward.length > 1 ? toward : first ? { x: first.x - a.x, y: first.y - a.y } : null, NOMINAL_BOND_LENGTH)
-        : null);
-    if (!structure || !structure.atoms.length) {
-      aliases.set(a.id, a.el);
-      continue;
-    }
-    const head = structure.attach[0] ?? 0;
-    const ids = structure.atoms.map((_, k) => (k === head ? a.id : nextId++));
-    const at = byId.get(a.id)!;
-    structure.atoms.forEach((s, k) => {
-      const { x, y, ...chem } = s;
-      const atom = { ...chem, id: ids[k], x: a.x + x, y: a.y + y };
-      if (k === head) Object.assign(at, { ...atom, abbrev: undefined, rgroups: undefined });
-      else atoms.push(atom);
-    });
-    for (const b of structure.bonds) {
-      bonds.push({ ...b, a: ids[b.a1], b: ids[b.a2], ...(b.narrow != null ? { narrow: ids[b.narrow] } : {}), ...(b.endpoints ? { endpoints: b.endpoints.map((e) => ids[e]) } : {}) });
-    }
-    // the bonds out, to the atoms it is attached by, in order - haptic
-    // where that is a pi system's star
-    touching.forEach((b, k) => {
-      const other = byId.get(b.a === a.id ? b.b : b.a);
-      const at = structure.attach[k] ?? head;
-      const to = ids[at];
-      if (b.a === a.id) b.a = to;
-      else b.b = to;
-      if (b.narrow === a.id) b.narrow = to;
-      const pi = structure.haptic?.find((h) => h.star === at);
-      if (pi) Object.assign(b, { endpoints: pi.atoms.map((e) => ids[e]), attach: "all", coordination: true });
-      // (a donor that lends its pair to an atom that takes one: a coordination bond; to any other, the bond as drawn)
-      else if (structure.lends?.[k] && !b.dative && takesLabelPair(other)) Object.assign(b, { coordination: true });
-    });
-    // (a ligand bound through more pi systems than it is drawn with bonds - cod, nbd: two C=C - bonded to a metal by one:
-    // bound through each of them all the same, to that metal, a star left with no bond being no atom of anything)
-    const metal = touching.length === 1 ? byId.get(touching[0].a === a.id ? touching[0].b : touching[0].a) : undefined;
-    if (metal && isMetal(metal.el)) {
-      for (const at of structure.attach.slice(1)) {
-        const pi = structure.haptic?.find((h) => h.star === at);
-        if (!pi) continue;
-        bonds.push({ ...touching[0], a: metal.id, b: ids[at], endpoints: pi.atoms.map((e) => ids[e]), attach: "all", coordination: true });
-      }
-    }
-    sups.push({ label: a.el, atoms: [a.id, ...ids.filter((id) => id !== a.id)] });
-  }
-  // (and each P, S or Se on a metal - one a label held among them - with the valence the core gives it)
-  return { model: metalBoundValences({ atoms, bonds }), sups, aliases };
+function withSidesOpen(model: WriterModel, sideless: ReadonlySet<WriterBond>): WriterModel {
+  if (!sideless.size) return model;
+  // (asked of each such bond's own structure alone, one at a time: what else is on the page has no say in it, and asked of a whole page of
+  //  structures it took seconds)
+  const structures = structuresOf(model.atoms, model.bonds);
+  const structureOf = new Map(structures.flatMap((places, s) => places.map((i) => [model.atoms[i].id, s] as const)));
+  const asked = new Set([...sideless].flatMap((b) => structureOf.get(b.a) ?? []));
+  const bondsOf = new Map([...asked].map((s) => [s, [] as WriterBond[]]));
+  for (const b of model.bonds) if (structureOf.has(b.b)) bondsOf.get(structureOf.get(b.a) ?? -1)?.push(b);
+  const either = new Set([...bondsOf].flatMap(([s, bonds]) => openAmong(structures[s].map((i) => model.atoms[i]), bonds, sideless)));
+  return either.size ? { ...model, bonds: model.bonds.map((b) => (either.has(b) ? { ...b, stereo: "either" as const } : b)) } : model;
 }
 
-/**
- * The element each atom drawn is written as, by id: its own, or - a label
- * written out (MeCN, OMe, a Pr held as propyl) - that of the group's atom
- * the label carries its bonds by, which a file and the checks put in the
- * label's place (MeCN's N, OMe's O, propyl's C). An atom written as no
- * element - an alias, an R, a pi system's star - is not in it.
- */
-export function writtenElements(model: WriterModel): Map<number, string> {
-  const { model: out, aliases } = prepared(model);
-  const drawn = new Set(model.atoms.map((a) => a.id));
-  return new Map(out.atoms.filter((a) => drawn.has(a.id) && !aliases.has(a.id) && ELEMENT_SYMBOLS.has(a.el)).map((a) => [a.id, a.el]));
-}
-
-/**
- * The atoms drawn that, written out as a file has them - each label as the
- * atoms it stands for - have an atom with too many bonds, by the core's one
- * rule (./perception/overBonded): by id, a label's for any atom of it, each
- * with the valence and the most it takes of its first such atom. An atom's
- * hydrogens stated (`hCount`, or what a valence set leaves) count with its
- * bonds.
- */
-export function overBondedDrawn(model: WriterModel): Map<number, OverBond> {
-  // (a drawing of elements' atoms alone, as most are, as it is: nothing to write out)
-  const { model: out, sups } = model.atoms.every(writtenAsIs) ? { model, sups: [] } : prepared(model);
-  const drawn = new Map<number, number>();
-  for (const s of sups) for (const id of s.atoms) drawn.set(id, s.atoms[0]);
-  const index = new Map(out.atoms.map((a, i) => [a.id, i]));
-  const bonds = out.bonds.flatMap((b) => {
-    const [a, c] = [index.get(b.a), index.get(b.b)];
-    return a == null || c == null ? [] : [{ a, b: c, order: b.order, ...(b.dative ? { dative: true } : {}), ...(b.coordination ? { coordination: true } : {}), ...(b.hydrogen ? { hydrogen: true } : {}) }];
+/** Of one structure, its `atoms` and the `listed` bonds between them, the double bonds among `sideless` that could have a cis and a trans. */
+function openAmong(atoms: readonly WriterAtom[], listed: readonly WriterBond[], sideless: ReadonlySet<WriterBond>): WriterBond[] {
+  const index = new Map(atoms.map((a, i) => [a.id, i]));
+  const bonds = listed.map((b) => ({ ...b, a: index.get(b.a)!, b: index.get(b.b)!, ...boundAt(b, index) }));
+  const hs = hydrogenCounts(
+    atoms.map((a) => ({ el: a.el, x: a.x, y: a.y, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}) })),
+    bonds,
+  );
+  const open = openDoubleBonds({
+    atoms: atoms.map((a, i) => ({ el: a.el, hs: hs[i], ...(a.charge ? { charge: a.charge } : {}) })),
+    bonds: bonds.map(({ a, b, order }) => ({ a, b, order })),
   });
-  // (its hydrogens stated: a count set, or what a valence set leaves past its bonds - a [BH3]'s three)
-  const orders = out.atoms.map(() => 0);
-  for (const b of bonds) if (!b.hydrogen) [orders[b.a], orders[b.b]] = [orders[b.a] + b.order, orders[b.b] + b.order];
-  const stated = (a: WriterAtom, i: number) => a.hCount ?? (a.valence != null ? Math.max(0, a.valence - orders[i]) : undefined);
-  const atoms = out.atoms.map((a, i) => {
-    const hs = stated(a, i);
-    return { el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}), ...(hs != null ? { hs } : {}) };
-  });
-  const over = new Map<number, OverBond>();
-  for (const [i, o] of overBonded(atoms, bonds)) {
-    const id = drawn.get(out.atoms[i].id) ?? out.atoms[i].id;
-    if (!over.has(id)) over.set(id, o);
-  }
-  return over;
+  const straight = new Set(open.straight);
+  return listed.filter((b, i) => sideless.has(b) && (open.either.includes(i) || (straight.has(bonds[i].a) && straight.has(bonds[i].b))));
 }
 
 /**
- * Whether the atom at the other end of a ligand label's bond takes the pair the label lends (./perception/elements `takesLentPair`): an
- * element's atom by its element, a label by the atom it is attached by (PdCl2's Pd, Et's C). One that says no element - M, a star, any
- * other text - is taken to, as a metal's place is.
+ * The structure as a file holds it (`prepared`), a double bond whose side only a label's group drawn out would say marked as of neither
+ * (`withSidesOpen`), each atom a reader would give other hydrogens than the core does with the valence that leaves it the core's
+ * (`withStatedValences`): what both writers write. `centres`: whether the file holds a bond to a ligand's centre - V3000's does; V2000's does
+ * not, and has a line to each of the ligand's atoms for it (`withLinesForCentres`).
  */
-export function takesLabelPair(atom: { el: string; abbrev?: AbbreviationStructure } | undefined): boolean {
-  if (!atom) return true;
-  if (ELEMENT_SYMBOLS.has(atom.el) && !atom.abbrev) return takesLentPair(atom.el);
-  const s = atom.abbrev ?? abbreviationStructure(atom.el);
-  const head = s?.atoms[s.attach[0] ?? -1]?.el;
-  return head == null || takesLentPair(head);
+function written(model: WriterModel, centres: boolean): { model: WriterModel; sups: Sup[]; aliases: Map<number, string> } {
+  const { model: out, sups, aliases, sideless } = prepared(model, LAID_OUT);
+  const lined = centres ? { model: out, sups } : withLinesForCentres(out, sups);
+  return { model: withStatedValences(withSidesOpen(lined.model, sideless), aliases), sups: lined.sups, aliases };
 }
+
+/**
+ * A structure with each bond from an atom to the centre of a ring, a chain or an alkene (ENDPTS, ATTACH=ALL) as a plain line to each of its
+ * atoms, and no star at the centre: how a file with no such bond says what is bound. Read again, ferrocene is the ferrocene drawn so
+ * (perception/faceOn). Each atom keeps its hydrogens: where the lines would give it others - an ethylene's carbon on a magnesium - it states the
+ * valence that leaves it its own, and a valence it states already counts its lines. A bond to any one of several atoms (ATTACH=ANY) stays.
+ */
+function withLinesForCentres(model: WriterModel, sups: Sup[]): { model: WriterModel; sups: Sup[] } {
+  const el = new Map(model.atoms.map((a) => [a.id, a.el]));
+  const ends = new Map<number, number>();
+  for (const b of model.bonds) for (const i of [b.a, b.b]) ends.set(i, (ends.get(i) ?? 0) + 1);
+  const starOf = (b: WriterModel["bonds"][number]) => (b.endpoints?.length && b.attach !== "any" ? [b.b, b.a].find((i) => el.get(i) === "*" && ends.get(i) === 1) : undefined);
+  const stars = new Set(model.bonds.flatMap((b) => starOf(b) ?? []));
+  if (!stars.size) return { model, sups };
+  // (each atom's lines more than the bonds it had: what a valence it states counts besides)
+  const more = new Map<number, number>();
+  const add = (i: number, n: number) => more.set(i, (more.get(i) ?? 0) + n);
+  const bonds = model.bonds.flatMap((b): WriterModel["bonds"] => {
+    const star = starOf(b);
+    if (star == null) return [b];
+    const from = b.a === star ? b.b : b.a;
+    const to = b.endpoints!.filter((i) => el.has(i));
+    add(from, to.length - 1);
+    for (const i of to) add(i, 1);
+    return to.map((i) => ({ a: from, b: i, order: 1 }));
+  });
+  const atoms = model.atoms.filter((a) => !stars.has(a.id)).map((a) => (a.valence != null && more.get(a.id) ? { ...a, valence: a.valence + more.get(a.id)! } : a));
+  const before = countedDrawn(model);
+  const lined = { ...model, atoms, bonds };
+  const after = countedDrawn(lined);
+  const [was, now] = [before, after].map(({ atoms: of, bonds: by, at }) => {
+    const { hs, drawn } = valenceCounts(of, by);
+    return new Map(at.map((id, i) => [id, { hs: hs[i], drawn: Math.round(drawn[i]) }]));
+  });
+  return {
+    model: { ...lined, atoms: atoms.map((a) => (more.has(a.id) && a.valence == null && a.hCount == null && was.get(a.id)?.hs !== now.get(a.id)?.hs ? { ...a, valence: now.get(a.id)!.drawn + was.get(a.id)!.hs } : a)) },
+    sups: sups.map((s) => (s.atoms.some((i) => stars.has(i)) ? { ...s, atoms: s.atoms.filter((i) => !stars.has(i)) } : s)),
+  };
+}
+
 
 
 /** An Sgroup to write: its type, its atoms by id, and what the file says of it. */
@@ -313,16 +239,56 @@ type Group = {
   field?: SgroupMark["field"];
 };
 
+/** The structure by its atoms' places, for what reads it so. */
+function placed(model: WriterModel): { atoms: WriterAtom[]; bonds: (Omit<WriterBond, "endpoints"> & { endpoints?: readonly number[] })[] } {
+  const index = new Map(model.atoms.map((a, i) => [a.id, i]));
+  const bonds = model.bonds.flatMap((b) => {
+    const [p, q] = [index.get(b.a), index.get(b.b)];
+    if (p == null || q == null) return [];
+    const { narrow, endpoints: _ends, ...rest } = b;
+    return [{ ...rest, a: p, b: q, ...(narrow == null ? {} : { narrow: index.get(narrow) }), ...boundAt(b, index) }];
+  });
+  return { atoms: model.atoms, bonds };
+}
+
+/** The marks, by id, that say "front" of atoms of one ring bound to a metal face-on, or of the rings fused to it: the bonds say themselves what is in front. */
+function frontsMisread(model: WriterModel): number[] {
+  const said = new Map<number, number[]>();
+  model.atoms.forEach((a, i) => {
+    for (const m of a.sgroups ?? []) if (saysFront(m) || saysBeside(m)) said.set(m.id, [...(said.get(m.id) ?? []), i]);
+  });
+  if (!said.size) return [];
+  const { atoms, bonds } = placed(model);
+  const rings = ringsFaceOn(atoms, bonds);
+  const beside = besideFaceOn(atoms.length, bonds, rings);
+  return [...said].flatMap(([id, front]) => (ringInFront(rings, front) || beside.some((n) => front.every((a) => n.atoms.has(a))) ? [id] : []));
+}
+
+/** The marks, by id, that say "quadruple" of two metals a triple bond joins: written, a file would be read as holding a quadruple bond there. A bond that is one says so itself. */
+function wordsMisread(model: WriterModel): Set<number> {
+  const said = new Map<number, WriterAtom[]>();
+  for (const a of model.atoms) for (const m of a.sgroups ?? []) if (saysQuadruple(m)) said.set(m.id, [...(said.get(m.id) ?? []), a]);
+  const joined = (p: number, q: number) => model.bonds.some((b) => b.order === 3 && ((b.a === p && b.b === q) || (b.a === q && b.b === p)));
+  return new Set([...said].flatMap(([id, [p, q, more]]) => (p && q && !more && readsQuadruple(p.el, q.el) && joined(p.id, q.id) ? [id] : [])));
+}
+
 /**
  * Every Sgroup to write: the abbreviations written out, then the groups
- * the atoms carry (SgroupMark), each once, in the order they first come.
+ * the atoms carry (SgroupMark), each once, in the order they first come,
+ * then the data that says of a triple bond that it is a quadruple one
+ * (./quadrupleSgroup), and the atoms in front of a ring bound to a metal
+ * face-on (./frontEdgeSgroup) - and no such data the atoms carry from a
+ * file, where the bonds between them would be read by it as what they are
+ * not.
  */
 function groupsOf(model: WriterModel, sups: Sup[]): Group[] {
   const out: Group[] = sups.map((g) => ({ type: "SUP", atoms: g.atoms, label: g.label }));
+  const misread = new Set([...wordsMisread(model), ...frontsMisread(model)]);
   const at = new Map<number, number>();
   const parents: (number | undefined)[] = [];
   for (const a of model.atoms) {
     for (const m of a.sgroups ?? []) {
+      if (misread.has(m.id)) continue;
       let k = at.get(m.id);
       if (k == null) {
         k = out.length;
@@ -349,6 +315,11 @@ function groupsOf(model: WriterModel, sups: Sup[]): Group[] {
   parents.forEach((p, k) => {
     if (p != null && at.has(p)) out[k].parent = at.get(p);
   });
+  for (const b of model.bonds) if (isQuadruple(b)) out.push({ type: "DAT", atoms: [b.a, b.b], field: QUADRUPLE_FIELD });
+  if (model.bonds.some((b) => b.display || b.stereo === "up") || model.atoms.some((a) => a.z)) {
+    const { atoms, bonds } = placed(model);
+    for (const front of frontsToWrite(atoms, bonds)) out.push({ type: "DAT", atoms: front.atoms.map((i) => atoms[i].id), field: front.field });
+  }
   return out;
 }
 
@@ -363,34 +334,26 @@ const BRACKETED = new Set(["SRU", "COP", "MON", "MER", "CRO", "MOD", "GRA", "COM
 
 /**
  * A group's brackets as the file has them, in its units: one across each
- * bond out of it, at its middle, or for a group with no bond out, one
- * either side of it - as Meno draws them.
+ * bond out of it, at its middle, and past its far end where that is one bond
+ * alone, or for a group with no bond out, one either side of it - as Meno
+ * draws them.
  */
 function bracketsOf(model: WriterModel, g: Group, scale: number): { x1: number; y1: number; x2: number; y2: number }[] {
   const inside = new Set(g.atoms);
   const byId = new Map(model.atoms.map((a) => [a.id, a]));
-  const out: { x1: number; y1: number; x2: number; y2: number }[] = [];
-  for (const b of model.bonds) {
-    if (inside.has(b.a) === inside.has(b.b) || b.endpoints?.length) continue;
-    const p = byId.get(b.a);
-    const q = byId.get(b.b);
-    if (!p || !q) continue;
-    const len = Math.hypot(q.x - p.x, q.y - p.y) || 1;
-    const n = { x: -(q.y - p.y) / len, y: (q.x - p.x) / len };
-    const c = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
-    const h = len * 0.35;
-    out.push({ x1: (c.x - n.x * h) * scale, y1: (c.y - n.y * h) * scale, x2: (c.x + n.x * h) * scale, y2: (c.y + n.y * h) * scale });
-  }
-  if (!out.length && g.atoms.length) {
-    const ats = g.atoms.map((id) => byId.get(id)!).filter(Boolean);
-    const xs = ats.map((a) => a.x);
-    const ys = ats.map((a) => a.y);
-    const pad = NOMINAL_BOND_LENGTH * 0.5;
-    const [x0, x1, y0, y1] = [least(xs) - pad, greatest(xs) + pad, least(ys) - pad, greatest(ys) + pad];
-    out.push({ x1: x0 * scale, y1: y0 * scale, x2: x0 * scale, y2: y1 * scale });
-    out.push({ x1: x1 * scale, y1: y0 * scale, x2: x1 * scale, y2: y1 * scale });
-  }
-  return out;
+  const out = model.bonds.flatMap((b) => {
+    if (inside.has(b.a) === inside.has(b.b) || b.endpoints?.length) return [];
+    const p = byId.get(inside.has(b.a) ? b.a : b.b);
+    const q = byId.get(inside.has(b.a) ? b.b : b.a);
+    return p && q ? [{ inside: p, outside: q }] : [];
+  });
+  const at = g.atoms.flatMap((id) => byId.get(id) ?? []);
+  return groupBrackets(out, at, NOMINAL_BOND_LENGTH, NOMINAL_BOND_LENGTH * 0.5, !!g.paren).map(({ c, n, half }) => ({
+    x1: (c.x - n.x * half) * scale,
+    y1: (c.y - n.y * half) * scale,
+    x2: (c.x + n.x * half) * scale,
+    y2: (c.y + n.y * half) * scale,
+  }));
 }
 
 /** An atom's type as written: its element, a reserved type, a star for a label, L for a list. */
@@ -569,7 +532,7 @@ function chiralFlag(model: WriterModel): boolean {
 const PROGRAM_LINE = "  Meno    " + " ".repeat(10) + "2D";
 
 function writeV2000(given: WriterModel, title: string): string {
-  const { model, sups, aliases } = prepared(given);
+  const { model, sups, aliases } = written(given, false);
   const index = new Map(model.atoms.map((a, i) => [a.id, i]));
   const scale = MOL_BOND_LENGTH / NOMINAL_BOND_LENGTH;
   const bonds = rows(model, index);
@@ -619,7 +582,7 @@ function writeV3000(given: WriterModel, title: string): string {
 
 /** The structure as a V3000 CTAB block, BEGIN CTAB to END CTAB: a MOL file's, or one molecule's in an RXN file. */
 function ctabV3000(given: WriterModel): string[] {
-  const { model, sups: found, aliases } = prepared(given);
+  const { model, sups: found, aliases } = written(given, true);
   // (V3000 has no alias: a label is an abbreviation Sgroup of its one star atom)
   const sups = [...found, ...[...aliases].map(([id, label]) => ({ label, atoms: [id] }))];
   const groups = groupsOf(model, sups);
@@ -732,27 +695,130 @@ export function writeMolfile(
 }
 
 /**
- * `model` with the valence the core gives each P, S or Se bonded to a metal written as its own (`valence`): the core chooses such an
- * atom's valence by its bonds to non-metals alone (perception/hydrogens `LADDER`), and a reader left to its own rule would not - a
- * phosphine on Pd read as P(V) with an H. Its bonds and its hydrogens as the core counts them; one whose valence or hydrogen count is
- * set already keeps it.
+ * An atom as `statedValences` reads it: as the core counts it, whether it is an element's atom, whether its valence or hydrogen count
+ * is set (`set`), and whether it is a skeleton's, its hydrogens not there (`bare`), which states its valence whatever its element.
  */
-function metalBoundValences(model: WriterModel): WriterModel {
+type StatedAtom = CountedAtom & { element: boolean; set?: boolean; bare?: boolean };
+/**
+ * A bond as `statedValences` reads it: as the core counts it (perception/hydrogens `CountedBond`), the CTfile type the file writes it
+ * with (`type`; in 3D, an aromatic one's the order a Kekule structure gives it), and the atom the file writes first (`first`).
+ */
+type StatedBond = CountedBond & { type: number; first: number };
+
+/**
+ * What a reader of a file sums toward an atom's stated valence for a bond of CTfile type `type` there: a single, double or triple bond
+ * its type; a coordination bond (9) one at a metal it is written to - its second atom, the first the one that lends the pair - as a
+ * file's valence counts it at a metal (a cisplatin's Pt VAL=4, two bonds to Cl and two from its NH3: molecule `setValenceOrder`), and
+ * nothing at the atom it is written from, nor at a non-metal, where Meno's own reading of a file counts the pair nothing either (a P on
+ * a metal); a hydrogen or a query bond nothing.
+ */
+function readerOrder(type: number, el: string, first: boolean): number {
+  if (type >= 1 && type <= 3) return type;
+  return type === COORDINATION_BOND && !first && metal.has(el) ? 1 : 0;
+}
+
+/**
+ * The valence a file states for each atom (V3000's VAL, V2000's vvv) whose hydrogens a program reading it would count otherwise than
+ * the core does (perception/hydrogens `hydrogenCounts`), and null for every other atom, which a reader counts as the core does:
+ * - (a) an element the core counts no hydrogens on (`valencesAt` none): Sn, Pb, Al, Ga, In, Tl, Bi and the metals, which a reader fills
+ *   to a valence of its own - Me3Sn read as Me3SnH, Me2Al as Me2AlH, an ether's Mg as MgH2;
+ * - (b) a carbon that lends its pair, by a dative or coordination bond to a metal or by an arrow from it, which the core counts two
+ *   at it (`valenceOrder`) and a reader none or one (`readerOrder`): an NHC's, a Fischer carbene's, CO's, an isocyanide's - read as
+ *   CH2 otherwise;
+ * - (c) a halogen of more than one bond, which the core takes no further than its bonds (I with two or four), and a reader on to a
+ *   higher valence with an H;
+ * - (d) a P, an S or an Se bonded to a metal, whose step the core chooses by its bonds to non-metals alone - a phosphine on Pd read as
+ *   P(V) with an H otherwise;
+ * - (e) an atom of a ring, a chain or an alkene bound to a metal face-on (perception/faceOn), where a reader's own count gives another
+ *   number: a carbon of ferrocene's drawn with a line from the iron to each, whose line a reader counts as a bond - no hydrogen on the four
+ *   with a double bond otherwise, C10H2Fe - and a cyclopentadienyl's fifth carbon under one multi-centre bond, read as CH2 otherwise;
+ * - (f) an atom whose pair a plain line holds (perception/plainPair), where a reader that counts the line one bond of it gives another
+ *   number: a carbene carbon on a silver, read as CH otherwise; Me3P-BH3's P and Me2S-BH3's S, read with an H; H3N-BF3's N, read as NH2.
+ * Each states its bonds' orders as a reader sums them (`readerOrder`) and the hydrogens the core gives it, so that the hydrogens a
+ * reader leaves are the core's. An atom whose valence or hydrogen count is set already keeps it; an H, and an atom that is no
+ * element's (a label, a star, a list), states none. Not stated: an O that an N, S or P lends its pair to by an arrow - the core counts
+ * the arrow two at it, a reader one - which a reader would read, its valence stated, as a radical: the file leaves it as drawn.
+ *
+ * An atom of a quadruple bond states its valence too, whatever its element: a file has a triple bond there (./quadrupleSgroup), and a
+ * reader would fill the fourth place with an H - C2's carbons read as ethyne's.
+ */
+function statedValences(atoms: readonly StatedAtom[], bonds: readonly StatedBond[]): (number | null)[] {
+  const { hs, pairs } = valenceCounts(atoms, bonds);
+  const lends = new Set(pairs.flatMap((p) => (p.told ? [p.donor] : [])));
+  const onQuadruple = atoms.map(() => false);
+  const written = atoms.map(() => 0);
+  const lent = atoms.map(() => false);
+  const onMetal = atoms.map(() => false);
+  const faceOn = new Set(faceOnSystems(atoms, bonds).flatMap((s) => s.atoms));
+  for (const b of bonds) {
+    for (const [end, other] of [
+      [b.a, b.b],
+      [b.b, b.a],
+    ]) {
+      written[end] += readerOrder(b.type, atoms[end].el, end === b.first);
+      if (isQuadruple(b)) onQuadruple[end] = true;
+      // (an arrow lends from its first atom, a: perception/hydrogens `valenceOrder`)
+      if ((b.dative || b.coordination) && (metal.has(atoms[other].el) || (b.dative && end === b.a))) lent[end] = true;
+      if (metal.has(atoms[other].el)) onMetal[end] = true;
+    }
+  }
+  return atoms.map((a, i) => {
+    if (a.bare) return written[i];
+    if (!a.element || a.set || a.el === "H") return null;
+    if (onQuadruple[i]) return written[i] + hs[i];
+    const differs =
+      valencesAt(a.el).length === 0 || (a.el === "C" && lent[i]) || (halogens.has(a.el) && written[i] > 1) || (ladderElement(a.el) && onMetal[i]) ||
+      ((faceOn.has(i) || lends.has(i)) && implicitHydrogens(a.el, written[i], a.charge ?? 0, a.radical, 0) !== hs[i]);
+    return differs ? written[i] + hs[i] : null;
+  });
+}
+
+/** `model` with the valence `statedValences` gives each of its atoms written as its own (`valence`; 0 for none), `aliases` no element's. */
+function withStatedValences(model: WriterModel, aliases: Map<number, string>): WriterModel {
   const index = new Map(model.atoms.map((a, i) => [a.id, i]));
+  // (each bond as the file lists it, `rows`: one for each bond both of whose atoms are written, in the same order)
+  const listed = rows(model, index);
   const bonds = model.bonds.flatMap((b) => {
     const [a, c] = [index.get(b.a), index.get(b.b)];
-    return a == null || c == null ? [] : [{ a, b: c, order: b.order, ...(b.dative ? { dative: true } : {}), ...(b.coordination ? { coordination: true } : {}), ...(b.hydrogen ? { hydrogen: true } : {}) }];
+    if (a == null || c == null) return [];
+    const row = listed.shift()!;
+    return [
+      {
+        a,
+        b: c,
+        order: b.order,
+        ...(isQuadruple(b) ? { quadruple: true } : {}),
+        ...(b.dative ? { dative: true } : {}),
+        ...(b.coordination ? { coordination: true } : {}),
+        ...(b.hydrogen ? { hydrogen: true } : {}),
+        ...boundAt(b, index),
+        type: row.type,
+        first: row.first - 1,
+      },
+    ];
   });
-  // (the atoms bonded to a metal, in one pass over the bonds)
-  const onMetal = new Set<number>();
-  for (const b of bonds) {
-    if (metal.has(model.atoms[b.b].el)) onMetal.add(b.a);
-    if (metal.has(model.atoms[b.a].el)) onMetal.add(b.b);
-  }
-  const held = model.atoms.map((a, i) => ladderElement(a.el) && a.valence == null && a.hCount == null && onMetal.has(i));
-  if (!held.some(Boolean)) return model;
-  const counts = valenceCounts(model.atoms.map((a) => ({ el: a.el, charge: a.charge, ...(a.radical ? { radical: a.radical } : {}) })), bonds);
-  return { ...model, atoms: model.atoms.map((a, i) => (held[i] ? { ...a, valence: Math.round(counts.sum[i]) + counts.hs[i] } : a)) };
+  const given = hydrogensStated(model.atoms, bonds);
+  const stated = statedValences(
+    model.atoms.map((a, i) => ({
+      el: a.el,
+      x: a.x,
+      y: a.y,
+      ...(a.charge ? { charge: a.charge } : {}),
+      ...(a.radical ? { radical: a.radical } : {}),
+      ...given(a, i),
+      element: ELEMENT_SYMBOLS.has(a.el) && !a.list && !aliases.has(a.id),
+      set: a.valence != null || a.hCount != null,
+    })),
+    bonds,
+  );
+  // (one set already, a quadruple bond of its atom counted as four: as the file has the bond, as three)
+  for (const b of bonds)
+    if (b.quadruple)
+      for (const end of [b.a, b.b]) {
+        const set = model.atoms[end].valence;
+        if (set != null) stated[end] = (stated[end] ?? set) - 1;
+      }
+  return stated.some((v) => v != null) ? { ...model, atoms: model.atoms.map((a, i) => (stated[i] == null ? a : { ...a, valence: stated[i]! })) } : model;
 }
 
 /** A title as a header's line: one line, of no more than 80 characters - cut between characters, never in one (an emoji's two halves). */
@@ -774,7 +840,7 @@ function titleLine(title: string | undefined): string {
  */
 export function needsV3000(given: WriterModel): boolean {
   // (as written: a label's atoms - a complex's coordination bonds - among them)
-  const { model, sups } = prepared(given);
+  const { model, sups } = prepared(given, LAID_OUT);
   const scale = MOL_BOND_LENGTH / NOMINAL_BOND_LENGTH;
   const groups = groupsOf(model, sups);
   return (
@@ -861,11 +927,12 @@ export function writeRxnfile(
 /**
  * An atom in 3D as a molfile writes it. `noImplicitH`: an atom of a
  * skeleton (lib/chem/skeleton) - its hydrogens not there - written with its
- * valence set to the bonds it has, so that no reader adds any.
+ * valence set to the bonds it has, so that no reader adds any. `map`: its
+ * atom-map number, written in the atom-atom mapping field; none, 0 there.
  */
-export type Atom3D = { el: string; x: number; y: number; z: number; charge?: number; radical?: Radical; isotope?: number; noImplicitH?: boolean };
-/** A bond of a molecule in 3D, by its atoms' numbers from 0 - and, for a bond to several atoms at once (V3000 ENDPTS), those atoms, bound to all of them. */
-export type Bond3D = { a1: number; a2: number; order: number; endpoints?: number[] };
+export type Atom3D = { el: string; x: number; y: number; z: number; charge?: number; radical?: Radical; isotope?: number; noImplicitH?: boolean; map?: number };
+/** A bond of a molecule in 3D, by its atoms' numbers from 0 - and, for a bond to several atoms at once (V3000 ENDPTS), those atoms, bound to all of them; a quadruple bond of order 3, and said so (./perception/graph `isQuadruple`). */
+export type Bond3D = { a1: number; a2: number; order: number; endpoints?: number[]; quadruple?: true };
 
 /**
  * A molecule in 3D with each ring or chain bound to a metal through all its
@@ -892,23 +959,30 @@ const PROGRAM_LINE_3D = "  Meno    " + " ".repeat(10) + "3D";
 /**
  * Whether V2000 cannot hold a molecule in 3D: past 999 atoms or bonds - the
  * counts line's fields and the bond block's atom numbers are three columns
- * - a coordinate past xxxxx.xxxx or a symbol past aaa ("CTfile Formats",
- * automatic V3000 output: long fields); or a bond of a type V2000 has not,
- * its types stopping at 8: a coordination (9) or a hydrogen (10) bond; or a
- * bond to several atoms at once (ENDPTS), which V2000 has not.
+ * - a mapping number past 999 (mmm, three columns too), a coordinate past
+ * xxxxx.xxxx or a symbol past aaa ("CTfile Formats", automatic V3000
+ * output: long fields); or a bond of a type V2000 has not, its types
+ * stopping at 8: a coordination (9) or a hydrogen (10) bond; or a bond to
+ * several atoms at once (ENDPTS), which V2000 has not.
  */
 export function needsV3000In3d(atoms: readonly Atom3D[], bonds: readonly Bond3D[]): boolean {
   return (
     atoms.length > 999 ||
     bonds.length > 999 ||
     bonds.some((b) => b.order > 8 || b.endpoints?.length) ||
-    atoms.some((a) => a.el.length > 3 || !fitsF10(a.x) || !fitsF10(a.y) || !fitsF10(a.z))
+    atoms.some((a) => (a.map ?? 0) > 999 || a.el.length > 3 || !fitsF10(a.x) || !fitsF10(a.y) || !fitsF10(a.z))
   );
 }
 
+/** An atom's atom-map number as a molfile's mapping field holds it: a whole number from 1, or 0 for none. */
+const mapField = (a: Atom3D): number => (a.map != null && Number.isInteger(a.map) && a.map > 0 ? a.map : 0);
+
 /**
  * A molecule in 3D as a molfile: its atoms where they are, in ångströms,
- * its bonds by type as given, its charges, radicals and isotopes, and a
+ * in the order given - the molecule's own, which a map never changes -
+ * each atom's atom-map number in the atom-atom mapping field (V2000's mmm,
+ * V3000's aamap; 0 where it has none), its bonds by type as given, its
+ * charges, radicals and isotopes, and a
  * header that says it is 3D ("CTfile Formats"). V2000 - charges, radicals
  * and isotopes as M  CHG, M  RAD and M  ISO lines - wherever V2000 holds
  * it, and V3000 - CHG, RAD and MASS on the atoms - where it cannot
@@ -916,7 +990,11 @@ export function needsV3000In3d(atoms: readonly Atom3D[], bonds: readonly Bond3D[
  * format codes it: 1 singlet, 2 doublet, 3 triplet. An atom that takes no
  * hydrogens beyond its bonds (`noImplicitH`) has its valence written - the
  * atom block's vvv, 1 to 14 or 15 for none; V3000's VAL, -1 for none
- * ("CTfile Formats") - as the sum of its bonds' orders.
+ * ("CTfile Formats") - as the sum of its bonds' orders; and so has each
+ * atom a reader would give hydrogens the core does not (`statedValences`:
+ * a tin, a metal, a carbene's carbon, an iodine of two bonds, a P on a
+ * metal), every H here an atom. A quadruple bond is written as a drawing's
+ * is: a triple bond, with the word on its two atoms (./quadrupleSgroup).
  */
 export function writeMolfile3d(
   atoms: Atom3D[],
@@ -925,36 +1003,45 @@ export function writeMolfile3d(
 ): string {
   const version = options.version ?? "auto";
   const head = [titleLine(options.title), PROGRAM_LINE_3D, ""];
-  // (each atom's bonds' orders summed, for one whose valence is written: an aromatic bond by the order a Kekule structure gives it, as
-  // the core counts it (perception/kekule `valenceOrders`; perception/hydrogens `hydrogenCounts`), a coordination or hydrogen bond none -
-  // a pyrrole's N with its H, three; without it, two, which its file says, never three as one and a half each would)
-  const valence = new Float64Array(atoms.length);
+  // (the valence stated, as the 2D writer states it (`statedValences`), each H here an atom: an atom of a skeleton (`noImplicitH`) and
+  // any atom a reader would count otherwise than the core, its bonds' orders summed as a reader sums them (`readerOrder`) - an
+  // aromatic bond by the order a Kekule structure gives it, as the core counts it (perception/kekule `valenceOrders`): a pyrrole's N
+  // with its H, three; without it, two, which its file says, never three as one and a half each would)
   const orders = valenceOrders(atoms, bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })));
-  bonds.forEach((b, k) => {
-    const order = orders[k] >= 1 && orders[k] <= 3 ? orders[k] : 0;
-    valence[b.a1] += order;
-    valence[b.a2] += order;
-  });
-  const valenceOf = (i: number) => valence[i];
-  // (and a P, S or Se on a metal: its hydrogens all atoms here, its valence its bonds - a reader left to its own rule would lift it,
-  //  a phosphine on Pd read as P(V) with an H: `metalBoundValences`, as the 2D writer says it)
-  const touchesMetal = new Set<number>();
-  for (const b of bonds) {
-    if (metal.has(atoms[b.a2].el)) touchesMetal.add(b.a1);
-    if (metal.has(atoms[b.a1].el)) touchesMetal.add(b.a2);
-  }
-  const valenceWritten = (i: number) => !!atoms[i].noImplicitH || (ladderElement(atoms[i].el) && touchesMetal.has(i));
+  const stated = statedValences(
+    atoms.map((a) => ({
+      el: a.el,
+      ...(a.charge ? { charge: a.charge } : {}),
+      ...(a.radical ? { radical: a.radical } : {}),
+      hs: 0,
+      element: ELEMENT_SYMBOLS.has(a.el),
+      ...(a.noImplicitH ? { bare: true } : {}),
+    })),
+    bonds.map((b, k) => ({
+      a: b.a1,
+      b: b.a2,
+      order: b.order,
+      ...(b.order === COORDINATION_BOND ? { coordination: true } : {}),
+      ...(b.order === HYDROGEN_BOND ? { hydrogen: true } : {}),
+      ...(isQuadruple(b) ? { quadruple: true } : {}),
+      type: b.order === 4 ? orders[k] : b.order,
+      first: b.a1,
+    })),
+  );
+  const valenceWritten = (i: number) => stated[i] != null;
+  const valenceOf = (i: number) => stated[i] ?? 0;
+  const quadruple = bonds.filter(isQuadruple);
   if (version === "V3000" || (version === "auto" && needsV3000In3d(atoms, bonds))) {
     const lines = [
       ...head,
       V3000_COUNTS,
       "M  V30 BEGIN CTAB",
-      `M  V30 COUNTS ${atoms.length} ${bonds.length} 0 0 0`,
+      `M  V30 COUNTS ${atoms.length} ${bonds.length} ${quadruple.length} 0 0`,
       "M  V30 BEGIN ATOM",
     ];
     atoms.forEach((a, i) =>
       lines.push(
-        `M  V30 ${i + 1} ${v30String(a.el)} ${v30Number(a.x)} ${v30Number(a.y)} ${v30Number(a.z)} 0` +
+        `M  V30 ${i + 1} ${v30String(a.el)} ${v30Number(a.x)} ${v30Number(a.y)} ${v30Number(a.z)} ${mapField(a)}` +
           (a.charge ? ` CHG=${a.charge}` : "") +
           (a.radical ? ` RAD=${RADICAL_CODE[a.radical]}` : "") +
           (a.isotope ? ` MASS=${a.isotope}` : "") +
@@ -972,17 +1059,23 @@ export function writeMolfile3d(
       );
       lines.push("M  V30 END BOND");
     }
+    if (quadruple.length) {
+      lines.push("M  V30 BEGIN SGROUP");
+      quadruple.forEach((b, k) => lines.push(`M  V30 ${k + 1} DAT 0 ATOMS=(2 ${b.a1 + 1} ${b.a2 + 1}) FIELDNAME=${v30String(QUADRUPLE_FIELD.name)} FIELDDATA=${v30String(QUADRUPLE_FIELD.data[0])}`));
+      lines.push("M  V30 END SGROUP");
+    }
     lines.push("M  V30 END CTAB", "M  END");
     return lines.flatMap(fitV3000).join("\n") + "\n";
   }
   const lines = [...head, `${i3(atoms.length)}${i3(bonds.length)}  0  0  0  0  0  0  0  0999 V2000`];
-  // (aaaddcccssshhhbbbvvvHHH...: the mass difference dd and charge ccc in the old range, and the valence, vvv, the sixth field after the symbol)
+  // (aaaddcccssshhhbbbvvvHHHrrriiimmmnnneee: the mass difference dd and charge ccc in the old range, the valence, vvv, the sixth field
+  //  after the symbol, and the atom-atom mapping number, mmm, the tenth)
   atoms.forEach((a, i) => {
     const { dd, ccc } = oldRangeFields(a);
     // (past 14 the field cannot say it: left unmarked)
     const v = valenceWritten(i) ? valenceOf(i) : -1;
     const vvv = v === 0 ? " 15" : v >= 1 && v <= 14 ? i3(v) : "  0";
-    lines.push(`${f10(a.x)}${f10(a.y)}${f10(a.z)} ${a.el.padEnd(3)}${String(dd).padStart(2)}${i3(ccc)}  0  0  0${vvv}  0  0  0  0  0  0`);
+    lines.push(`${f10(a.x)}${f10(a.y)}${f10(a.z)} ${a.el.padEnd(3)}${String(dd).padStart(2)}${i3(ccc)}  0  0  0${vvv}  0  0  0${i3(mapField(a))}  0  0`);
   });
   for (const b of bonds) lines.push(`${i3(b.a1 + 1)}${i3(b.a2 + 1)}${i3(b.order)}  0  0  0  0`);
   // (eight to a line)
@@ -995,6 +1088,15 @@ export function writeMolfile3d(
   props("CHG", atoms.flatMap((a, i) => (a.charge ? [[i + 1, a.charge] as [number, number]] : [])));
   props("RAD", atoms.flatMap((a, i) => (a.radical ? [[i + 1, RADICAL_CODE[a.radical]] as [number, number]] : [])));
   props("ISO", atoms.flatMap((a, i) => (a.isotope ? [[i + 1, a.isotope] as [number, number]] : [])));
+  quadruple.forEach((b, k) => {
+    const n = i3(k + 1);
+    lines.push(
+      `M  STY${i3(1)} ${n} DAT`,
+      `M  SAL ${n}${i3(2)} ${i3(b.a1 + 1)} ${i3(b.a2 + 1)}`,
+      `M  SDT ${n} ${QUADRUPLE_FIELD.name.padEnd(SDT_NAME)}T${" ".repeat(SDT_UNITS)}`,
+      `M  SED ${n} ${QUADRUPLE_FIELD.data[0]}`,
+    );
+  });
   lines.push("M  END");
   return lines.join("\n") + "\n";
 }

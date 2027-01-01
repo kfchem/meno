@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { cardPlaces, forgetIndex, hurryIndex, indexPdf, indexWhole, labelPlaces, labelsRead, type PageLabels } from "./compoundIndex";
+import { cardPlaces, figuresRead, forgetIndex, hurryIndex, indexPdf, indexPlaces, indexProgress, indexWhole, labelPlaces, labelsRead, onIndexGrown, type PageLabels } from "./compoundIndex";
 
 type B = [number, number, number, number];
 const fig = (y: number): B => [0, y, 100, y + 50];
@@ -111,6 +111,45 @@ describe("a PDF's compounds by their numbers", () => {
     labelsRead("pdf", 0, fig(0), [{ ...label("12"), caption: [5, 10, 40, 18] }, label("13", "0:1")]);
     expect(labelPlaces("pdf", "12").map((p) => p.caption)).toEqual([[5, 10, 40, 18]]);
     expect(labelPlaces("pdf", "13").map((p) => p.caption)).toEqual([[10, 10, 20, 18]]);
+  });
+
+  it("gives every number with its place in the PDF's order - by page, figure, then where it is set - a picture's marked so", () => {
+    labelsRead("pdf", 2, fig(0), [label("9")]);
+    labelsRead("pdf", 0, fig(200), [label("4")]);
+    labelsRead("pdf", 0, fig(0), [{ ...label("2"), drawn: [10, 30, 20, 60] }, { ...label("1", "0:1"), drawn: [10, 0, 20, 25] }], true);
+    expect(indexPlaces("pdf").map((p) => [p.label, p.place.page, p.place.picture ?? false])).toEqual([
+      ["1", 0, true],
+      ["2", 0, true],
+      ["4", 0, false],
+      ["9", 2, false],
+    ]);
+    expect(indexPlaces("other")).toEqual([]);
+    // (two figures side by side, and two structures in one: from the left, though the right one is drawn higher; one structure's numbers as a reader orders them)
+    const figure = (x: number, y: number): [number, number, number, number] => [x, y, x + 90, y + 50];
+    labelsRead("row", 0, figure(100, 40), [{ ...label("3"), drawn: [100, 40, 180, 80] }]);
+    labelsRead("row", 0, figure(0, 44), [{ ...label("2b"), drawn: [50, 44, 80, 84] }, { ...label("2a"), drawn: [50, 44, 80, 84] }, { ...label("9", "0:1"), drawn: [0, 48, 40, 88] }]);
+    expect(indexPlaces("row").map((p) => p.label)).toEqual(["9", "2a", "2b", "3"]);
+    expect(figuresRead("row").map((f) => f.figure[0])).toEqual([0, 100]);
+    forgetIndex("row");
+  });
+
+  it("tells those listening each time it grows - a figure read, numbering anything or not; one read again tells none - and how far through its pages it is", async () => {
+    const told: number[] = [];
+    const stop = onIndexGrown("pdf", () => told.push(told.length));
+    labelsRead("pdf", 0, fig(0), [label("1")]);
+    labelsRead("pdf", 0, fig(0), [label("1")]);
+    labelsRead("pdf", 0, fig(100), []);
+    // (a figure numbering nothing: told too, its structures the set's)
+    expect(told).toEqual([0, 1]);
+    expect(figuresRead("pdf").map((f) => f.figure[1])).toEqual([0, 100]);
+    expect(indexProgress("pdf")).toBeNull();
+    await indexPdf("pdf", 2, async (p) => [{ figure: fig(300 + p), labels: [label(`${p + 5}`)] }], now);
+    expect(indexProgress("pdf")).toEqual({ read: 2, of: 2 });
+    expect(told.length).toBeGreaterThanOrEqual(3);
+    stop();
+    const was = told.length;
+    labelsRead("pdf", 1, fig(0), [label("8")]);
+    expect(told).toHaveLength(was);
   });
 });
 

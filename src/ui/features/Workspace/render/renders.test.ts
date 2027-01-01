@@ -59,8 +59,10 @@ vi.mock("../../../../lib/calc/workers", async (actual) => ({
 
 import { PX } from "../workflow/look";
 import { pictureBytes } from "../../../../lib/picture/held";
-import { boxOf, madeOf, moveRender, progressOf, rendersOf, startRender, stopRender, stopRenders, withWords } from "./renders";
+import { NOTES_MARK_GAP_PX, NOTES_MARK_PX } from "../utils/molecule3d";
+import { boxOf, madeOf, moleculeNames, moveRender, rendersOf, startRender, stopRender, stopRenders, withWords } from "./renders";
 import { askOf, renderOptions } from "./renderOptions";
+import { progressOf } from "./renderer";
 import type { RenderAsk } from "./renderScene";
 import { valuesOf } from "../../../../lib/options";
 import { freePlace, pageBoxes } from "../utils/freePlace";
@@ -68,6 +70,9 @@ import { styleOf } from "../../../../lib/chem/style";
 import { useReaders } from "../../../../lib/calc/workers";
 import { addMolecule3d, addPicture, createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, madeStoreOf, storeOf } from "../store";
+import { appsFiles } from "../../../../test/appsFiles";
+
+await appsFiles();
 
 /** The look as the canvas draws it: lit, and not outlined. */
 const LIT = { look: "meno", sticks: "shown", shading: "lit", outlines: "none", outline: 3, outlineColour: "black", band: 0.5 };
@@ -252,6 +257,11 @@ describe("a render's frame with its words", () => {
     expect(ww.x0).toBeLessThan(b.x0);
     expect(ww.x1).toBeGreaterThan(b.x1);
   });
+
+  it("reaches as far right as the grey mark of its note beside its top right corner, where it has one", () => {
+    const large = { x: 0, y: 0, w: 640 * PX, h: 360 * PX };
+    expect(withWords(large, true)).toEqual({ ...boxOf(large), x1: boxOf(large).x1 + (NOTES_MARK_GAP_PX + NOTES_MARK_PX) * PX });
+  });
 });
 
 describe("where a render lands", () => {
@@ -357,5 +367,18 @@ describe("What a render's job made", () => {
     expect(madeOf([{ entry: 0, file: "../film.mp4", media: "video/mp4" }]).page).toBeNull();
     expect(madeOf([{ entry: 0, file: "film.mov", media: "video/quicktime" }]).page).toBeNull();
     expect(madeOf(undefined).page).toBeNull();
+  });
+});
+
+describe("What the card calls the molecules", () => {
+  const ethane = [...Array.from({ length: 2 }, () => ({ el: "C" })), ...Array.from({ length: 6 }, () => ({ el: "H" }))].map((a) => ({ ...a, x: 0, y: 0, z: 0 }));
+  const named = (...ms: { name?: string; title?: string }[]) => moleculeNames(ms.map((m) => ({ ...m, atoms: ethane as never })));
+
+  it("is a molecule's title, as the page says it, before its file's name, and its formula where it has neither", () => {
+    expect(named({ name: "batch-7.sdf", title: "Caffeine" }, { name: "aspirin.mol" }, {})).toEqual([{ text: "Caffeine" }, { text: "aspirin" }, { text: "C2H6", formula: true }]);
+  });
+
+  it("is never the same for two", () => {
+    expect(named({ name: "a.mol", title: "Caffeine" }, { name: "b.mol", title: "Caffeine" }, {}, {}).map((n) => n.text)).toEqual(["Caffeine", "Caffeine (2)", "C2H6", "C2H6 (2)"]);
   });
 });

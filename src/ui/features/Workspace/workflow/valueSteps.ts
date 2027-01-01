@@ -12,7 +12,8 @@ import { rank, type RankOptions } from "../../../../lib/nodes/rank";
 import { compoundLetter, entryOfSet, entryState, FINISHED, type SetEntry } from "./entries";
 import type { Holds3D } from "./kinds";
 import type { Outcome3D } from "./meno";
-import { SET_ASIDE, withSaid } from "./structureSteps";
+import { withSaid } from "./structureSteps";
+import { SET_ASIDE } from "./setAside";
 
 /** An entry as a step's line names it: its compound's letter and its number, "b #2". */
 const named = (e: SetEntry) => `${compoundLetter(e.compound)} #${e.number}`;

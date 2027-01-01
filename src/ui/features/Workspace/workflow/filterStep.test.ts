@@ -8,10 +8,15 @@ import { noting } from "../utils/readNotes";
 import { editedCopy } from "../utils/edit3d";
 import { setMolecules } from "./entries";
 import { inputKey, resultOf } from "./flow";
-import { filterHow, howOf, kindInfo } from "./kinds";
+import { conditionsIn } from "../../../../lib/nodes/filter";
+import { optionsFor } from "./doers";
+import { filterAsks } from "./filterAsks";
+import { kindInfo } from "./kinds";
+import { filterHow, howOf, kindSaid } from "./kindSaid";
 import { addSet, addStep, connect, updateStep } from "./model";
 import { runStep, type RunWith } from "./run";
 import { STATE_FINISHED } from "./meno";
+import "../../../../testing/runsThere";
 
 const W: RunWith = { extentOf: () => ({ x0: -1, x1: 1, y0: -1, y1: 1 }), byOf: () => "meno", now: 1000 };
 
@@ -72,7 +77,7 @@ describe("a Filter step", () => {
     expect(ran(doc)).toMatchObject({ ok: true, said: "2 of 4 entries kept \u00b7 rest 2 (1: a #2 not converged; 1: a #3 refused)" });
     expect([out(doc)[0].numbers, out(doc, "rest")[0].numbers]).toEqual([[1, 4], [2, 3]]);
     // (and where any is met, as well)
-    expect(ran(runStep(filtering([set], "energy < 0 Eh; nll < 5", "any"), 2, W))?.said).toMatch(/^2 of 4 entries kept/);
+    expect(ran(runStep(filtering([set], "energy < 0 Eh; degeneracy < 5", "any"), 2, W))?.said).toMatch(/^2 of 4 entries kept/);
     // (on its state alone, judged by that: kept where its state is asked for)
     expect(ran(runStep(filtering([set], 'state = "not converged"'), 2, W))?.said).toMatch(/^1 of 4 entries kept/);
   });
@@ -139,9 +144,15 @@ describe("a Filter step", () => {
     expect(filterHow("last end = its product", "all")).toBe("last end = its product");
   });
 
+  it("shows in its empty Conditions field how they are written", () => {
+    expect(optionsFor("filter", "meno").find((o) => o.id === "conditions")).toMatchObject({ type: "text", example: "MW < 500 and logP < 5" });
+    // (and what it shows reads as conditions)
+    expect(conditionsIn("MW < 500 and logP < 5", "all")).toMatchObject({ conditions: [{ property: "MW" }, { property: "logP" }] });
+  });
+
   it("says how it filters on its card: its conditions as read, all or any", () => {
     const info = kindInfo("filter");
-    expect(howOf(info.options!, { conditions: "nll<30;mw <= 500", match: "all" }, info.how)).toBe("nll < 30 and mw \u2264 500");
+    expect(howOf(info.options!, { conditions: "nll<30;mw <= 500", match: "all" }, kindSaid(info.kind).how)).toBe("nll < 30 and mw \u2264 500");
     expect(filterHow("nll < 30; mw <= 500", "any")).toBe("nll < 30 or mw \u2264 500");
     expect(filterHow("", "all")).toBe("No conditions yet");
     expect(filterHow("nll 30", "all")).toMatch(/compares nothing/);
@@ -171,7 +182,7 @@ describe("a Filter step", () => {
 
   it("says each choice by its name and what is chosen - and several choices with one value once, the options after it", () => {
     const four = acceptOptions(
-      ["Radicals", "More than one part (a salt, a mixture)", "An atom with more bonds than it can have", "SMILES left open"].map((label, i) => ({
+      ["Radicals", "More than one part (a salt, an adduct, a mixture)", "An atom with more bonds than it can have", "SMILES left open"].map((label, i) => ({
         id: `o${i}`,
         label,
         ...(i === 2 ? { brief: "Too many bonds" } : {}),
@@ -188,6 +199,21 @@ describe("a Filter step", () => {
     expect(howOf(four, { o0: "keep" })).toBe("Radicals: Keep \u00b7 Set aside: more than one part, too many bonds, SMILES left open");
     // (the one that differs read first, wherever it stands among them: a card cuts its line short)
     expect(howOf(four, { o3: "keep" })).toBe("SMILES left open: Keep \u00b7 Set aside: radicals, more than one part, too many bonds");
+  });
+
+  it("says on its card, before it runs, its conditions by what comes in - a number's unit with it - and one that names nothing there, with the names there are", () => {
+    const set = () => water([{ nll: nll(30), gap: { value: 0.3, unit: "Eh", status: "computed" } }]);
+    const said = (conditions: string, match: "all" | "any" = "all", molecules = [set()]) => filterAsks(filtering(molecules, conditions, match), filtering(molecules, conditions, match).steps![0], W.byOf);
+    expect(said("NLL < 40, gap > 0.2")).toEqual({ how: "NLL < 40 and gap > 0.2 Eh" });
+    // (typed back, the same)
+    expect(said(said("NLL < 40, gap > 0.2").how)).toEqual({ how: "NLL < 40 and gap > 0.2 Eh" });
+    expect(said("nll < 40 or gap > 0.2", "any")).toEqual({ how: "nll < 40 or gap > 0.2 Eh" });
+    expect(said("logD < 2")).toEqual({ how: "logD < 2", needs: expect.stringMatching(/^No entry has "logD"\. They have nll, gap, group, number, energy, /) });
+    // (its run refused as well, nothing brought in)
+    expect(ran(runStep(filtering([set()], "logD < 2"), 2, W))).toMatchObject({ ok: false, said: expect.stringMatching(/^No entry has "logD"/) });
+    // (nothing in it yet: nothing said of names)
+    expect(said("logD < 2", "all", [])).toEqual({ how: "logD < 2" });
+    expect(said("this is none")).toEqual({ how: expect.stringMatching(/compares nothing/) });
   });
 
   it("is run again when the properties of what comes in change", () => {

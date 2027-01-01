@@ -3,11 +3,13 @@ import { addMolecule3d, emptyWorkspaceDocument } from "../document";
 import type { Molecule3D } from "../store/types";
 import { countOf, setEntries } from "./entries";
 import { addSet } from "./model";
-import { clock, conformersWorked, doneSaid, entryFiles, splitByFailures, hartrees, isFailure, jobEntries, notAsAsked, passedAsLone, passedSaid, passesAsLone, pluginEntry, readCollected, readKept, readNote, readPrepared, readRefused, sameCompound, solvationAsked, UNLINKED_WHY, workedOf } from "./programs";
+import { conformersWorked, doneSaid, entryFiles, splitByFailures, hartrees, isFailure, jobEntries, notAsAsked, passedAsLone, passedSaid, passesAsLone, pluginEntry, readCollected, readKept, readNote, sameCompound, solvationAsked, UNLINKED_WHY, workedOf } from "./programs";
+import { readPrepared } from "./programPrepared";
+import { clock, readRefused } from "./programsKept";
 import { runMeno } from "./meno";
 import type { SetEntry } from "./entries";
 import { resultsOf, type Worked } from "./run";
-import { convergedAt } from "./converged";
+import { convergedAt } from "./convergedSaid";
 import { covalentLength, holdsGraphOf3d, madeChecks, metalHolds } from "../../../../lib/chem/metalHolds";
 import { COORDINATION_BOND } from "../../../../lib/chem/molecule";
 
@@ -268,6 +270,14 @@ describe("what a plugin reads back of a job", () => {
     expect(sameCompound(WATER, out.frames[1])).toBe(true);
   });
 
+  it("is the same compound where a calcium moves among its ligands' atoms, still held by the same two O of a carboxylate", () => {
+    const at = (x: number) => [x, 0, 0, 2.226, 1.093, 0, 2.226, -1.093, 0, 2.832, 0, 0, 4.352, 0, 0];
+    const held = { ...WATER, atoms: ["Ca", "O", "O", "C", "C"].map((el) => ({ el, x: 0, y: 0, z: 0 })), xyz: at(-0.1) };
+    // (the carboxylate's carbon, 2.93 A off and then 2.98, is bonded to it in neither)
+    expect(sameCompound(held, at(-0.15))).toBe(true);
+    expect(sameCompound(held, at(-0.6))).toBe(false);
+  });
+
   it("keeps conformers optimised linked to the structure drawn, through to their populations - what it was made from riding with them as properties", () => {
     // (a generated structure's provenance: a model's NLL, a descriptor, what it was made from)
     const properties = {
@@ -276,7 +286,7 @@ describe("what a plugin reads back of a job", () => {
       "made_from.smiles": { value: "O", unit: "none" as const, status: "computed" as const },
     };
     const drawn: SetEntry = { ...WATER, properties, keep: { drawnFrom: [11, 12, 13], drawnAs: "drawn" } };
-    const searched = conformersWorked(drawn, { schema: 1, program: "Sketchkit", atoms: ["O", "H", "H"], frames: [WATER.xyz as number[], [0, 0, 0.02, 0, 0.75, 0.6, 0, -0.75, 0.6]], energies: [-1, -0.99] }, []);
+    const searched = conformersWorked(drawn, { schema: 1, program: "Sketchkit", atoms: ["O", "H", "H"], frames: [WATER.xyz as number[], [0, 0, 0.02, 0, 0.9, 0.4, 0, -0.75, 0.6]], energies: [-1, -0.99] }, []);
     if (isFailure(searched)) throw new Error(searched.why);
     const conformers = resultsOf({ ok: true, holds: "conformers", kept: searched.map((e) => ({ ...e, keep: drawn.keep })), aside: [], said: "" }, "conformers").molecules;
     const optimised = setEntries(conformers.map((m, i) => ({ ...m, id: i + 1, at: { x: 0, y: 0 } })), "conformers").map((e) => {
@@ -286,7 +296,10 @@ describe("what a plugin reads back of a job", () => {
     });
     const mols = resultsOf({ ok: true, holds: "conformers", kept: optimised, aside: [], said: "" }, "conformers").molecules;
     expect(mols.map((m) => [m.drawnFrom, m.drawnAs])).toEqual([[[11, 12, 13], "drawn"]]);
-    const populated = runMeno("populations", setEntries(mols.map((m, i) => ({ ...m, id: i + 1, at: { x: 0, y: 0 } })), "conformers"), "conformers");
+    // (each kept once first: a search's conformers have no shares while copies may be among them - workflow/copies)
+    const once = runMeno("duplicates", setEntries(mols.map((m, i) => ({ ...m, id: i + 1, at: { x: 0, y: 0 } })), "conformers"), "conformers");
+    if (!once.ok) throw new Error(once.said);
+    const populated = runMeno("populations", once.kept as SetEntry[], "conformers");
     if (!populated.ok) throw new Error(populated.said);
     const shared = resultsOf(populated, "populations").molecules;
     expect(shared.map((m) => [m.drawnFrom, m.drawnAs, m.shares?.length])).toEqual([[[11, 12, 13], "drawn", 2]]);
@@ -410,7 +423,11 @@ describe("a conformer search", () => {
     const counted = conformersWorked(WATER, { ...out, degeneracies: [1, 2] }, []);
     if (isFailure(counted)) throw new Error(counted.why);
     expect(counted.map((w) => w.degeneracy)).toEqual([1, 2]);
-    expect(resultsOf({ ok: true, holds: "conformers", kept: counted, aside: [], said: "" }, "conformers").molecules[0].degeneracies).toEqual([1, 2]);
+    expect(resultsOf({ ok: true, holds: "conformers", kept: counted, aside: [], said: "" }, "conformers").molecules[0]).toMatchObject({ degeneracies: [1, 2], countsFrom: "search" });
+    // (what the molecule searched counted before, or whose symmetry it said, is none of what the search made)
+    const anew = conformersWorked({ ...WATER, degeneracy: 2, mirror: [0, 2, 1], countsFrom: "search", symmetryNumber: 2 }, out, []);
+    if (isFailure(anew)) throw new Error(anew.why);
+    expect(anew.map((w) => [w.degeneracy, w.mirror, w.countsFrom, w.symmetryNumber])).toEqual([[undefined, undefined, undefined, undefined], [undefined, undefined, undefined, undefined]]);
     // (all one, or not a whole number for each: none kept)
     expect(resultsOf({ ok: true, holds: "conformers", kept: made, aside: [], said: "" }, "conformers").molecules[0].degeneracies).toBeUndefined();
     const odd = conformersWorked(WATER, { ...out, degeneracies: [1, 1.5] }, []);

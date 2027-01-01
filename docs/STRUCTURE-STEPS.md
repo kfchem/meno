@@ -177,6 +177,17 @@ start of a restrained minimisation towards the product.
   property. Entries re-bonded from one geometry compound onto one bonding
   entry are one compound of their own. A pair that cannot be re-bonded sets
   the geometry entry aside, naming the bonding entry and why ("onto b #1: …").
+  Matched on a property that no entry of an input has at all, the step's line
+  says so, of which input, and what gives an entry one (`lib/nodes/match`
+  `noneHasSaid`, *Compare bonding*'s line too): "no entry of Geometry or Bonding
+  has species. Put a Tag before each and match on its ID; of an SD file's
+  data items only energy, charge and multiplicity are read". Any other
+  (`> <species>`) is no property of its entry (docs/CTFILE.md, *Reading*).
+  The card says the same before the run, where it would say *Ready*
+  (workflow/comingIn `propertyNeeds`) - of every kind that matches its two inputs
+  on a property typed: *Join*, *Atom map*, *Compare torsions*, *Torsion
+  restraints*, *Path search*, *Barrier*, *Optimise to a saddle point* - as
+  soon as both what comes in and what it carries are known.
 
 - **One numbering.** The two must hold the same atoms in one numbering, atom
   by atom; an *Atom map* step writes its products in the reactants'. Where
@@ -211,7 +222,8 @@ start of a restrained minimisation towards the product.
     standing. A name (the compound's) is such a value, and the new entry
     has none. Where each entry stood in its set and how it ended (its
     number, its state) are not values of it, and are not marked: Meno gives
-    the new entry its own.
+    the new entry its own. What a calculation changed of the bonds either
+    had (`bonds_changed`) is left behind with those bonds.
 - **While it runs.** Each bonding entry's structure is known by its key
   once, however many geometries take its bonds. A large structure's key -
   a metal with four phosphines on it - takes long to work out, so it is
@@ -259,14 +271,16 @@ references, the first it is bonded as (`matchingReference`).
 
 - **Bonds read from the geometry** as Meno reads any geometry given no bonds
   (`bondedPairs`): two atoms closer than their single-bond covalent radii
-  (Pyykkö's) together, times the reach. The reach is on the card
+  (Pyykkö's) together, times the reach, and a metal's to the atoms that can
+  bind it (FILE-IO.md, *Bonds by distance*). The reach is on the card
   (*Bonded within*): 1.2 unless set, the maintainer's of 2026-10-22,
   measured over 1,437 molecules laid out by ETKDG and MMFF (1.1 missed 12
   bonds, 9 of them peroxides' O-O; 1.2 missed 1 and made none extra:
   `BOND_REACH`, `src/utils/structureParsers.ts`). It is at least a floor
   over their radii together, on the card too (*At least the sum plus, Å*): 0.15 Å unless set, the maintainer's of 2026-10-13, for H2's
   0.741 Å bond (`REACH_FLOOR`), as for every geometry Meno reads. Each
-  difference says whether the reach or the floor decided. The reach is
+  difference says whether the reach or the floor decided, or that an atom
+  near a metal does not bind it as it stands. The reach is
   taken from 1 to 2, the floor from 0 to 1 Å; outside them the step
   refuses. Which atoms are bonded is compared, not bond orders.
 - **R or S, where asked.** Because the two share one numbering, a centre has
@@ -537,7 +551,8 @@ conformers, case F, F2).
 
   *Against* is *The one reference* (the default), *In order*, or *Matched
   on* a property - a Tag's *reaction* or *species*. *Maps* is *First map*
-  (the default) or *Every map*. Two rules say which side goes onto which:
+  (the default), *Every map*, or *Ask*, which waits with a side whose maps
+  change different bonds (docs/WORKFLOWS.md, *A step that asks*). Two rules say which side goes onto which:
   - *Matched on* a property, *One side together* is one side for each
     value of it: the entries of a set holding several reactions, each
     reaction's products as one side onto its reactants as one side (after
@@ -562,9 +577,19 @@ conformers, case F, F2).
   restraints, its stereo elements, and a measure's name - `distance 1-2`
   of a hydrogen and its oxygen, the oxygen now atom 1, is `distance 2-1`.
   A value worked out at its geometry
-  still names that geometry, in the new order. An entry keeps its place in
-  its set - its compound and its number - and with every map, each entry
-  is a compound of its own, its maps numbered from 1. A side of several
+  still names that geometry, in the new order. Where no bond changes, equivalent atoms - a CH2's two
+  hydrogens, a ring's faces - are the reference's by where they stand. An
+  entry keeps its place in its set - its compound and its number - and with every map, each entry
+  is a compound of its own, its maps numbered from 1. A conformer set's
+  entries are to be frames of one molecule: the first of a compound mapped is
+  matched with the reference (where no bond changes), and each other of its
+  conformers with that first one, equivalent atoms by where they stand
+  (docs/ATOM-MAPPING.md, *One compound, its atoms in another order*), so that
+  the hydrogen a reaction moves is the same one in every frame. Where that is
+  not certain the entry is not mapped, and why is said. Maps of one compound
+  that bond its atoms otherwise - every map of a conformer - cannot be frames
+  of one molecule: each other bonding is a compound after the last, counted
+  in the step's line. A side of several
   entries comes out as one entry, in the places the map set them in, with
   none of its parts' own values.
 - **Bond changes**, a table (`bondChangesTable`): a row a bond each map

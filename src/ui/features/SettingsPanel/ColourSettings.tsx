@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import clsx from "clsx";
 import { PlusIcon } from "@heroicons/react/24/outline";
+import { heardAt } from "../../page";
+import { RowEasing } from "../Workspace/MenuChoice";
 import { RISE } from "../../theme/motion";
+import Takes from "../../controls/Takes";
+import { cardLook } from "../../controls/cardLook";
+import { takesSaid } from "../../controls/number";
+import { useRefused } from "../../controls/refused";
 import { useAppSettings } from "../../../lib/settings/appSettings";
 import {
   allSets,
@@ -17,9 +23,8 @@ import {
   SETS_MOST,
   type ColourSet,
 } from "../../../lib/chem/palette";
+import { SWATCH, carried, swatchMotion, type Keyed } from "./colourRow";
 
-/** A swatch of the set in use, in px. */
-const SWATCH = 24;
 /** A box to type in, as the drawing style's are. */
 const BOX = "h-7 rounded-md border border-gh-line bg-white px-2 text-xs text-gh-black tabular-nums";
 
@@ -43,11 +48,17 @@ export default function ColourSettings() {
   const sets = allSets(colours);
   const chosen = setInUse(colours);
   const own = !isBuiltIn(chosen.id);
+  // (a set made while this is open comes into view; those there as it opened are simply there)
+  const [there] = useState(() => new Set(sets.map((s) => s.id)));
   const box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<Open | null>(null);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [dragged, setDragged] = useState<number | null>(null);
   useEffect(() => setOpen(null), [chosen.id]);
+  // (each colour's key as the list changes, and anew for another set)
+  const still = !!useReducedMotion();
+  const keyed = useRef<{ set: string; list: Keyed[] }>({ set: "", list: [] });
+  keyed.current = { set: chosen.id, list: carried(keyed.current.set === chosen.id ? keyed.current.list : [], chosen.colours) };
 
   const names = sets.map((s) => s.name);
   const ids = colours.sets.map((s) => s.id);
@@ -85,8 +96,9 @@ export default function ColourSettings() {
                 setOpen({ kind: "set", id: s.id, ...at(e) });
               }}
               className={clsx(
-                "text-left rounded-lg border px-3 py-2 transition-colors cursor-pointer outline-none",
-                on ? "border-accel-base bg-accel-lightbase/40 ring-1 ring-accel-base" : "border-gh-line bg-white hover:bg-gh-base",
+                cardLook(on, { on: "bg-accel-lightbase/40", off: "bg-white hover:bg-gh-base" }),
+                "text-left px-3 py-2 cursor-pointer",
+                !there.has(s.id) && "meno-fade-in",
               )}
             >
               {renaming?.id === s.id ? (
@@ -132,66 +144,73 @@ export default function ColourSettings() {
         )}
       </div>
       {/* the user's own set in use: its colours to change */}
-      {own && (
-        <div role="list" aria-label={`Colours of ${chosen.name}`} className="mt-3 flex flex-wrap items-center gap-2">
-          {chosen.colours.map((c, i) => (
-            <button
-              key={c}
-              role="listitem"
-              aria-label={c}
-              title={c}
-              draggable
-              onDoubleClick={(e) => setOpen({ kind: "edit", index: i, ...at(e) })}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                setOpen({ kind: "swatch", index: i, ...at(e) });
-              }}
-              onDragStart={(e) => {
-                setDragged(i);
-                e.dataTransfer.effectAllowed = "move";
-              }}
-              onDragOver={(e) => {
-                if (dragged == null) return;
-                e.preventDefault();
-                e.dataTransfer.dropEffect = "move";
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                if (dragged == null || dragged === i) return;
-                const list = chosen.colours.slice();
-                const [moved] = list.splice(dragged, 1);
-                list.splice(i, 0, moved);
-                recolour(list);
-                setDragged(null);
-              }}
-              onDragEnd={() => setDragged(null)}
-              className={clsx(
-                "shrink-0 rounded-full border border-black/10 transition-shadow duration-150 ease-meno",
-                open?.kind !== "set" && open?.index === i && "ring-2 ring-offset-1 ring-gh-gray",
-                dragged === i && "opacity-40",
-              )}
-              style={{ width: SWATCH, height: SWATCH, background: c }}
-            />
-          ))}
-          {chosen.colours.length < SET_COLOURS_MOST && (
-            <button
-              aria-label="Add a colour"
-              title="Add a colour"
-              onClick={(e) => {
-                // (a gray not in it yet, opened to be changed)
-                let c = "#808080";
-                for (let k = 1; chosen.colours.includes(c); k++) c = hexOf([128 + k, 128 + k, 128 + k]);
-                recolour([...chosen.colours, c]);
-                setOpen({ kind: "edit", index: chosen.colours.length, ...at(e) });
-              }}
-              className="shrink-0 rounded-full border border-dashed border-gh-line text-gh-gray hover:text-gh-black flex items-center justify-center"
-              style={{ width: SWATCH, height: SWATCH }}
-            >
-              <PlusIcon className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-      )}
+      {/* (its room opening and shutting as another set is chosen; as wide beside it and under it as the ring round a colour being changed) */}
+      <div className="-mx-1">
+        <RowEasing open={own}>
+          <div role="list" aria-label={`Colours of ${chosen.name}`} className="px-1 pt-3 pb-1 flex flex-wrap items-center gap-2">
+            <AnimatePresence key={chosen.id} initial={false}>
+              {chosen.colours.map((c, i) => (
+                <motion.div key={keyed.current.list[i].key} className="shrink-0 flex justify-center" {...swatchMotion(still)}>
+                  <button
+                    role="listitem"
+                    data-chosen={open?.kind !== "set" && open?.index === i}
+                    aria-label={c}
+                    title={c}
+                    draggable
+                    onDoubleClick={(e) => setOpen({ kind: "edit", index: i, ...at(e) })}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setOpen({ kind: "swatch", index: i, ...at(e) });
+                    }}
+                    onDragStart={(e) => {
+                      setDragged(i);
+                      e.dataTransfer.effectAllowed = "move";
+                    }}
+                    onDragOver={(e) => {
+                      if (dragged == null) return;
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = "move";
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (dragged == null || dragged === i) return;
+                      const list = chosen.colours.slice();
+                      const [moved] = list.splice(dragged, 1);
+                      list.splice(i, 0, moved);
+                      recolour(list);
+                      setDragged(null);
+                    }}
+                    onDragEnd={() => setDragged(null)}
+                    className={clsx(
+                      "shrink-0 rounded-full border border-black/10 transition-shadow duration-150 ease-meno",
+                      open?.kind !== "set" && open?.index === i && "ring-2 ring-offset-1 ring-gh-gray",
+                      dragged === i && "opacity-40",
+                    )}
+                    style={{ width: SWATCH, height: SWATCH, background: c }}
+                  />
+                </motion.div>
+              ))}
+            </AnimatePresence>
+            {chosen.colours.length < SET_COLOURS_MOST && (
+              <button
+                aria-label="Add a colour"
+                title="Add a colour"
+                onClick={(e) => {
+                  // (a gray not in it yet, opened to be changed)
+                  let c = "#808080";
+                  for (let k = 1; chosen.colours.includes(c); k++) c = hexOf([128 + k, 128 + k, 128 + k]);
+                  recolour([...chosen.colours, c]);
+                  setOpen({ kind: "edit", index: chosen.colours.length, ...at(e) });
+                }}
+                className="shrink-0 rounded-full border border-dashed border-gh-line text-gh-gray hover:text-gh-black flex items-center justify-center"
+                style={{ width: SWATCH, height: SWATCH }}
+              >
+                <PlusIcon className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        </RowEasing>
+      </div>
       {open?.kind === "set" && (
         <Popover x={open.x} y={open.y} onClose={() => setOpen(null)} menu>
           {[
@@ -246,7 +265,7 @@ function Popover({ x, y, onClose, menu, children }: { x: number; y: number; onCl
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    const onPress = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && onClose();
+    const onPress = (e: PointerEvent) => !ref.current?.contains(heardAt(e) as Node) && onClose();
     window.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onPress, true);
     return () => {
@@ -279,9 +298,9 @@ function MenuItem({ name, run }: { name: string; run: () => void }) {
  * One colour, to change: in the system's own chooser, as hex (#rrggbb) or as
  * red, green and blue (0 to 255 each), which keep in step - what is typed
  * taken as soon as it is a colour, and put back as it was on leaving the
- * box where it is not one.
+ * box where it is not one, the box saying what it takes.
  */
-function ColourFields({ colour, onChange }: { colour: string; onChange: (c: string) => void }) {
+export function ColourFields({ colour, onChange }: { colour: string; onChange: (c: string) => void }) {
   const [hex, setHex] = useState(colour);
   const [rgb, setRgb] = useState(rgbOf(colour).map(String));
   useEffect(() => {
@@ -290,40 +309,82 @@ function ColourFields({ colour, onChange }: { colour: string; onChange: (c: stri
   }, [colour]);
   const typedHex = (v: string) => {
     setHex(v);
-    const c = (v.startsWith("#") ? v : `#${v}`).toLowerCase();
-    if (/^#[0-9a-f]{6}$/.test(c)) onChange(c);
+    const c = hexTyped(v);
+    if (c) onChange(c);
   };
   const typedRgb = (k: number, v: string) => {
     const next = rgb.map((x, i) => (i === k ? v : x));
     setRgb(next);
-    const n = next.map((x) => (/^\d{1,3}$/.test(x.trim()) ? Number(x) : NaN));
-    if (n.every((x) => x >= 0 && x <= 255)) onChange(hexOf(n as [number, number, number]));
+    const n = next.map(channelTyped);
+    if (n.every((x) => x != null)) onChange(hexOf(n as [number, number, number]));
   };
+  // (the colour as a box was taken: what it goes back to from one it does not take, the colour having followed what was typed till then)
+  const began = useRef(colour);
   const back = () => {
     setHex(colour);
     setRgb(rgbOf(colour).map(String));
   };
+  const left = (taken: boolean) => {
+    back();
+    if (!taken && began.current !== colour) onChange(began.current);
+  };
   return (
-    <div className="flex items-center gap-3 text-xs text-gh-gray">
+    <div className="flex items-center gap-3 text-xs text-gh-gray" onFocus={() => (began.current = colour)}>
       <input type="color" aria-label="Colour" value={colour} onChange={(e) => onChange(e.target.value.toLowerCase())} className="h-7 w-9 rounded-md border border-gh-line bg-white p-0.5" />
-      <label className="flex items-center gap-1.5">
-        Hex
-        <input aria-label="Hex" value={hex} maxLength={7} onChange={(e) => typedHex(e.target.value.trim())} onBlur={back} className={clsx(BOX, "w-20 font-mono")} />
-      </label>
-      {(["R", "G", "B"] as const).map((name, k) => (
-        <label key={name} className="flex items-center gap-1.5">
-          {name}
-          <input
-            aria-label={name === "R" ? "Red" : name === "G" ? "Green" : "Blue"}
-            inputMode="numeric"
-            value={rgb[k]}
-            maxLength={3}
-            onChange={(e) => typedRgb(k, e.target.value)}
-            onBlur={back}
-            className={clsx(BOX, "w-12")}
-          />
-        </label>
+      <Typed name="Hex" label="Hex" text={hex} most={7} look="w-20 font-mono" takes={(t) => hexTyped(t) != null} said="A colour as #1e90ff" onType={(t) => typedHex(t.trim())} onLeave={left} />
+      {(["Red", "Green", "Blue"] as const).map((label, k) => (
+        <Typed
+          key={label}
+          name={label[0]}
+          label={label}
+          text={rgb[k]}
+          most={3}
+          number
+          look="w-12 tabular-nums"
+          takes={(t) => channelTyped(t) != null}
+          said={takesSaid({ min: 0, max: 255, whole: true })}
+          onType={(t) => typedRgb(k, t)}
+          onLeave={left}
+        />
       ))}
     </div>
   );
 }
+
+/** A colour's hex, or its red, green or blue, typed: `onLeave` as its box is left, with whether what is in it is taken - where it is not, the box marked a moment, what it takes said under it. */
+function Typed({ name, label, text, most, number, look, takes, said, onType, onLeave }: { name: string; label: string; text: string; most: number; number?: boolean; look: string; takes: (text: string) => boolean; said: string; onType: (text: string) => void; onLeave: (taken: boolean) => void }) {
+  const field = useRef<HTMLInputElement>(null);
+  const [refused, refuse] = useRefused(field);
+  return (
+    <label className="flex items-center gap-1.5">
+      {name}
+      <input
+        ref={field}
+        aria-label={label}
+        aria-invalid={refused || undefined}
+        inputMode={number ? "numeric" : undefined}
+        value={text}
+        maxLength={most}
+        onChange={(e) => {
+          refuse(false);
+          onType(e.target.value);
+        }}
+        onBlur={() => {
+          const taken = takes(text);
+          onLeave(taken);
+          if (!taken) refuse(true);
+        }}
+        className={clsx("h-7 rounded-md border bg-white px-2 text-xs text-gh-black transition-colors duration-150 ease-meno", look, refused ? "border-accel-accent" : "border-gh-line")}
+      />
+      <Takes field={field} refused={refused} said={said} />
+    </label>
+  );
+}
+
+/** A colour as typed in hex, its # there or not: as #rrggbb, or null. */
+const hexTyped = (text: string): string | null => {
+  const digits = text.trim().toLowerCase().replace(/^#/, "");
+  return /^[0-9a-f]{6}$/.test(digits) ? `#${digits}` : null;
+};
+/** A colour's red, green or blue as typed: 0 to 255, or null. */
+const channelTyped = (text: string): number | null => (/^\d{1,3}$/.test(text.trim()) && Number(text) <= 255 ? Number(text) : null);

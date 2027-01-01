@@ -4,6 +4,7 @@ import type { Carried3D } from "../store/types";
 import { STYLE_3D, type Style3D } from "../../../../lib/chem/style3d";
 import { bondsAt, heightOf, lookOf, solidOf, WORLD_PER_ANGSTROM } from "./molecule3d";
 import { isSkeleton } from "./completeness";
+import { writtenTogether } from "./superposition3d";
 
 /** A molecule in 3D's atoms' places in one of its frames, where its file had them, in ångströms: x, y, z of each. */
 function frameXyz(m: Carried3D, frame = 0): number[] {
@@ -30,7 +31,8 @@ const stem = (name: string) => name.replace(/\.[^.]*$/, "");
  * of its frames: where its file had them; or - `placed`, one of several
  * written as one system - as it stands on the page, about its centre in
  * that frame, turned as it is seen, where on the page and how high, its
- * file's ångströms kept. With what its atoms carry.
+ * file's ångströms kept (superposed structures: given as `writtenTogether`
+ * has them). With what its atoms carry.
  */
 export function writtenAtoms(m: Carried3D, frame: number | undefined, placed: boolean, style: Style3D = STYLE_3D): WrittenAtom[] {
   const xyz = frameXyz(m, frame);
@@ -67,13 +69,14 @@ export function writtenAtoms(m: Carried3D, frame: number | undefined, placed: bo
  * `WrittenMolecule`), in ångströms, each in the frame it shows, with the
  * bonds that frame has: one, where its file had it; several, one system,
  * as they stand on the page (`writtenAtoms`) - so that a complex put
- * together on the page is written as it was put together. Called by the
- * name of the file each came from.
+ * together on the page is written as it was put together, and structures
+ * superposed there lie on each other. Called by the name of the file each
+ * came from.
  */
 export function writtenOf(molecules: readonly Carried3D[], style: Style3D = STYLE_3D): WrittenMolecule {
   const atoms: WrittenAtom[] = [];
   const bonds: WrittenMolecule["bonds"] = [];
-  for (const m of molecules) {
+  for (const m of writtenTogether(molecules)) {
     const first = atoms.length;
     for (const a of writtenAtoms(m, m.frame, molecules.length > 1, style)) atoms.push(a);
     for (const b of bondsAt(m, m.frame)) bonds.push({ a1: first + b.a1, a2: first + b.a2, order: b.order });

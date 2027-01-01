@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { ReaderClient } from "./client";
+import { ReaderClient, type Asked, type Queue } from "./client";
+import { picturesComing } from "../io/picturesGiven";
+import { partLines } from "../../test/pictureBytes";
 
 /** A worker's two ends, by hand: what the client sent, and a way to answer. */
 function fakeWorker() {
@@ -22,6 +24,47 @@ describe("a reader's worker, asked", () => {
     w.say("a line manyread printed on its way in");
     w.say({ event: "ready", reader: "manyread", version: "1.9rc1" });
     expect(await client.ready).toBe("1.9rc1");
+  });
+
+  it("is told what is taken of pictures where they are, and has their parts gathered before its answer, its own alone", async () => {
+    const w = fakeWorker();
+    const client = new ReaderClient("doodles", w.transport);
+    const [one, two] = [picturesComing(), picturesComing()];
+    const reading = client.read("doodle-page", "a.doodle", "the text", one);
+    const other = client.read("doodle-page", "b.doodle", "the text", two);
+    const plain = client.read("quanta", "job.out", "the text");
+    expect(w.sent[0]).toEqual({ id: 1, op: "read", kind: "doodle-page", name: "a.doodle", takes: { pictures: { one: 8_388_608, all: 33_554_432, part: 262_144 } }, text: "the text" });
+    expect(w.sent[2]).not.toHaveProperty("takes");
+    const bytes = Uint8Array.from([1, 2, 3, 4, 5]);
+    // (of the other question, of one that asked for none, of none there is, and of none said: each passed over by the first)
+    for (const of of [2, 3, 9]) for (const l of partLines(4, Uint8Array.from([7]), 3, of)) w.say(l);
+    w.say({ event: "part", picture: 1, at: 0, bytes: "AAAA" });
+    for (const l of partLines(1, bytes, 3)) w.say(l);
+    w.say({ id: 1, ok: true, result: { drawing: {} } });
+    expect(await reading).toEqual({ drawing: {} });
+    expect([...one.taken(1)!]).toEqual([1, 2, 3, 4, 5]);
+    expect(one.taken(4)).toBeNull();
+    expect([...two.taken(4)!]).toEqual([7]);
+    w.say({ id: 2, ok: true, result: {} });
+    w.say({ id: 3, ok: true, result: {} });
+    await Promise.all([other, plain]);
+  });
+
+  it("has the parts that came let go of where its question is taken back to be asked again", async () => {
+    const w = fakeWorker();
+    const queue: Queue & { asked: Asked[] } = { asked: [], ask: (q) => void queue.asked.push(q), settled: () => {}, overdue: () => {}, cancel: () => {} };
+    const client = new ReaderClient("doodles", w.transport, 1000, undefined, queue);
+    const coming = picturesComing();
+    const reading = client.read("doodle-page", "a.doodle", "the text", coming);
+    const lines = partLines(1, Uint8Array.from([1, 2, 3, 4]), 3);
+    queue.asked[0].begun(undefined);
+    w.say(lines[0]);
+    queue.asked[0].paused();
+    queue.asked[0].begun(undefined);
+    for (const l of lines) w.say(l);
+    w.say({ id: 1, ok: true, result: {} });
+    await reading;
+    expect([...coming.taken(1)!]).toEqual([1, 2, 3, 4]);
   });
 
   it("is sent a file's kind, name and text, and answers with what it read", async () => {
@@ -87,17 +130,13 @@ describe("a reader's worker, asked", () => {
     await expect(client.read("quanta", "big.out", "text")).rejects.toThrow("manyread did not finish reading big.out in time");
   });
 
-  it("gives what is run at once the time it was given - asked again of the worker started in its place, too", async () => {
-    // (a run given longer than a request has - Generate's - keeps it where its worker had stopped unused)
-    const old = fakeWorker();
-    const fresh = fakeWorker();
-    const client = new ReaderClient("reinvent", old.transport, 10);
-    const next = new ReaderClient("reinvent", fresh.transport, 10);
-    client.handOver(async () => next);
-    client.close("stopped unused");
+  it("gives what is run at once the time it was given, not a request's", async () => {
+    // (a run given longer than a request has - Generate's)
+    const w = fakeWorker();
+    const client = new ReaderClient("reinvent", w.transport, 10);
     const answered = client.run("generate", [], { count: 1 }, "molecules", 5_000);
     await new Promise((go) => setTimeout(go, 60));
-    fresh.say({ id: fresh.sent[0].id, ok: true, result: { outputs: [] } });
+    w.say({ id: w.sent[0].id, ok: true, result: { outputs: [] } });
     await expect(answered).resolves.toEqual({ outputs: [] });
   });
 

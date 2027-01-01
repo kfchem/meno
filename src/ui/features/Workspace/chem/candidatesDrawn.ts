@@ -8,14 +8,14 @@
  * (chem/identityOf `identityInputOf`), its plain hydrogens counted on their atoms. Each place is asked only when it is asked
  * of, once; a centre two of whose groups are alike (lib/chem/identity `groupsAlike`, the one test) sets nothing with no identity
  * asked, and the rest are asked of identity off the drawing thread (chem/identityOff): one not yet answered is offered by its shape, so the menu opens at once.
- * A cage's atom (lib/chem/perception/stereo/units `cageAtoms`) is offered where the CIP labels it as drawn, whatever identity's
+ * A cage's atom (lib/chem/perception/cages `cageAtoms`) is offered where the CIP labels it as drawn, whatever identity's
  * turning says: camphor's bridgeheads, not quinuclidin-3-ol's C4 nor a bridgehead with no configuration drawn.
  */
 import { groupsAlike, waysAt, type IdentityInput, type Place as IdentityPlace } from "../../../../lib/chem/identity";
 import type { AlikeTest } from "../../../../lib/chem/perception/stereo/alike";
 import { identityKnown } from "./identityOff";
 import { candidates } from "../../../../lib/chem/perception/stereo/candidates";
-import { cageAtoms } from "../../../../lib/chem/perception/stereo/units";
+import { cageAtoms } from "../../../../lib/chem/perception/cages";
 import { hydrogensFolded, plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
 import type { Model } from "../store/types";
 import { identityInputOf } from "./identityOf";
@@ -23,7 +23,7 @@ import { identityInputOf } from "./identityOf";
 /** A place of identity's input a configuration can be given at. */
 type Place = { kind: "centre"; at: number } | { kind: "bond"; at: number } | { kind: "run"; ends: [number, number]; axis: boolean } | { kind: "biaryl"; atoms: [number, number] };
 
-export function candidatesDrawn(part: Model): { atom: (id: number) => boolean; bond: (id: number) => boolean } {
+export function candidatesDrawn(part: Model): { atom: (id: number) => boolean; bond: (id: number) => boolean; axis: (p: number, q: number) => boolean } {
   const { input, bondAt } = identityInputOf(part);
   const folded = plainHydrogenAtoms(input);
   // (each atom of the folded structure, by its place there: its place in identity's input, which is the drawing's order)
@@ -79,20 +79,27 @@ export function candidatesDrawn(part: Model): { atom: (id: number) => boolean; b
   const alike = () => (alikeOf ??= groupsAlike(input));
   // (a cage's atom - its configuration tied to the cage's other bridgehead's, so turned alone it makes no structure - is offered
   //  where the CIP labels it as drawn: R, S, r or s; the CIP alone decides there, not identity's turning, the chemistry check's
-  //  ruling. Worked out off the drawing thread with the identities; not yet answered, offered by its shape)
+  //  ruling. Worked out off the drawing thread with the identities; not answered yet, or not in time, offered by its shape)
   let cagedOf: Set<number> | null = null;
   const inCage = (at: number) => (cagedOf ??= cageAtoms(input)).has(at);
   const labelledInCage = (at: number): boolean => {
     if (!input.atoms[at].tetra) return false;
     const said = identityKnown(input, "cage labels");
-    return !said || said.text.split(",").includes(String(at));
+    return !said || !!said.late || said.text.split(",").includes(String(at));
   };
   const unit = (place: Place | undefined): boolean => {
     if (!place) return false;
     if (!known.has(place)) known.set(place, place.kind === "centre" && inCage(place.at) ? labelledInCage(place.at) : setsSomething(input, place, alike));
     return known.get(place)!;
   };
-  return { atom: (id) => unit(atoms.get(id)), bond: (id) => unit(bonds.get(id)) };
+  // (an axis between two atoms, stated here or not: none where either has two groups alike besides the other - a phenyl's two sides -,
+  //  its two senses being one structure)
+  const placeOf = new Map(part.atoms.map((a, i) => [a.id, i]));
+  const axis = (p: number, q: number): boolean => {
+    const [i, j] = [placeOf.get(p), placeOf.get(q)];
+    return i != null && j != null && !alike()(i, j) && !alike()(j, i);
+  };
+  return { atom: (id) => unit(atoms.get(id)), bond: (id) => unit(bonds.get(id)), axis };
 }
 
 /**

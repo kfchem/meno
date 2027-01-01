@@ -15,6 +15,7 @@ npm run layout-order                                   # each molecule in four o
 npm run layout-drawings                                # every drawing to 1e-6 of a bond -> .layout/drawings.json; --against=<file>: which moved
 npm run layout-timing                                  # the engine timed on every molecule -> .layout/timing.json; --rounds=5 --against=<checkout>
 npm run layout-timing-command                          # Clean-up itself timed on a canvas -> .layout/cleanup-timing.json
+npm run layout-engines                                 # every drawing in both JavaScript engines, bit for bit (a Mac) -> .layout/engines.json
 
 npm run layout-fetch -- --list=heldout                 # the held-out natural products (heldout.json), likewise
 <chem python> scripts/layout/baselines.py --list=heldout
@@ -61,6 +62,11 @@ npm run layout-drawings -- --root=<the other checkout> --out=/tmp/before.json
 npm run layout-drawings -- --against=/tmp/before.json
 ```
 
+With `--check-near` each label the engine reads near the atoms a move
+carries (lib/layout/labelsRead `labelsLandingNear`) is read from the whole
+drawing as well; it prints how many were read and how many differ, and
+exits 1 if any do.
+
 `layout-timing` times the engine on each molecule: one call first, not
 timed, then five timed, and the **median of 5** kept; for each list, the
 median over its molecules, the 90th percentile and the sum, in
@@ -97,6 +103,17 @@ canvas, the median of 5 after one untimed; all of them on one canvas in one
 call; and a polyalanine of sixty residues. Cold, as above. Its JSON goes to
 `.layout/cleanup-timing.json`, or where `LAYOUT_TIMING_OUT` says;
 `LAYOUT_TIMING_ONLY=Name,Name` times just those molecules.
+
+`layout-engines` draws every molecule in the JavaScript engine the tests
+and the Windows app run in, and in the one the Mac app's web view runs in
+(its shell, a part of macOS), and compares every number - each atom's place
+and depth, each H, each wedge - bit for bit: the drawing must be the same
+in both (`docs/LAYOUT-2D.md`, *The same drawing in every engine*). Where one
+differs it says how far its atoms moved, in bond lengths, and it exits 1.
+It runs on a Mac only (exit 2 elsewhere, CI included, where
+`src/lib/ownMath.test.ts` holds the same instead); `--root=` is not taken,
+but the script and `enginesEntry.ts` copied into another checkout measure
+that one.
 
 Nothing measured is ever committed: the results stay under `.layout/`
 (ignored by git) or go where `--out=` says.
@@ -159,8 +176,8 @@ before, not a record of how particular molecules are drawn.
 |---|---|
 | bond lengths | how much bond lengths vary |
 | angles | how far angles at chain atoms are from ideal: 120°, or 180° across a triple bond, between two double bonds or between two phosphate crosses; a bond joining a cross to a zigzag may give way to 150° |
-| rings | how far rings of up to eight are from regular polygons. In a bridged system drawn flat with more than one smallest set of rings, the set that fits the drawing best is read - shortest first, then the most regular - not the one the order of the atoms gives |
-| macrocycle angles | how far the angles round a ring of nine or more are from a zigzag's 120° - a macrocycle drawn as a round polygon is far off; a ring that runs through other rings (a porphyrin's) is a ring of rings, and not counted |
+| rings | how far rings of up to eight are from regular polygons, and a larger one drawn as one (its double bonds all cis, more than a zigzag of its size keeps: docs/LAYOUT-2D.md, section 2). In a bridged system drawn flat with more than one smallest set of rings, the set that fits the drawing best is read - shortest first, then the most regular - not the one the order of the atoms gives |
+| macrocycle angles | how far the angles round a ring of nine or more are from a zigzag's 120° - a macrocycle drawn as a round polygon is far off; a ring that runs through other rings (a porphyrin's) is a ring of rings, and not counted, nor is one drawn as a regular polygon (counted under rings) |
 | substituents | how far a ring atom's other bonds are from splitting the room outside the ring evenly: an H at a ring fusion drawn straight out, not aslant. In a bridged system the room outside is read against every ring as small as one of its smallest set - all three of quinuclidine's six-membered cycles, of which the set holds two by the order of the atoms |
 | wedges on rings | wedges and hashes on ring bonds, where they read badly |
 
@@ -174,7 +191,7 @@ before, not a record of how particular molecules are drawn.
 | long axis | how far the drawing's long axis is from level, in proportion to how much longer than broad it is |
 | tall | height over width, past square |
 | macrocycle tall | a ring of sixteen or more drawn taller than wide |
-| folded chains, splayed chains | long chains folded up rather than drawn out, and not running parallel as lipids' do |
+| folded chains, splayed chains | long chains folded up rather than drawn out, and not running parallel as lipids' do; a chain with a small branch on it is one chain, not two |
 | reading order | an acid at the end of a chain on the right; an amino acid's NH2 below its alpha carbon; a chain folded back on itself (a prostaglandin's two chains) with its carboxyl end above its tail; a double-bonded O on a phosphate above the chain; a macrolide's lactone at the lower left of its ring, the ring numbered from it counterclockwise; a ring system to the left of the chains out of it; the rings hung on a macrocycle to its right and below it |
 | ring order | fused rings as IUPAC orients them for numbering - as many in a horizontal row as can be, the rest above and to the right; and a ring system's benzene rings at its left, the heteroatoms of a ring fused to one below it, which outweighs how the rest lie |
 | face | the face of a ring system the drawing shows: its angular groups - the one bond out of the rings at an atom with three ring bonds, a steroid's methyls - in front of the page, on wedges, as a steroid's beta face is; how many more are behind it than in front |
@@ -185,7 +202,7 @@ molecule on which either grew by more than half a degree, and exits 1:
 
 | | |
 |---|---|
-| bend at a trigonal atom | at an atom with three bonds, a double bond among them, in no ring of eight or fewer: how far one of its three angles is from 120° (an ester's C=O turned 30° reads 30) |
+| bend at a trigonal atom | at an atom with three bonds, a double bond among them, in no ring drawn as a regular polygon: how far one of its three angles is from 120° (an ester's C=O turned 30° reads 30) |
 | off a ring's bisector | at a ring atom with two ring bonds and one or two bonds out - a ring C=O's among them, a drawn H's not: how far that bond, or the pair's mean direction, is from the bisector of the larger angle between its ring bonds |
 
 Neither reads a ring drawn in perspective. They judge nothing: where a

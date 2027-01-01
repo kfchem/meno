@@ -20,7 +20,7 @@ import { lonePairs, MOST_STRUCTURES, prepared, type Prepared } from "./prepare";
 import { parity, Ranker, RULE_5, Unknown } from "./rank";
 import { runsThrough } from "../perception/stereo/runs";
 import { smallRingSidesDropped } from "../perception/stereo/candidates";
-import { cageAtoms } from "../perception/stereo/units";
+import { cageAtoms } from "../perception/cages";
 import { tiesOf, volumeOfThree } from "../perception/stereo/ties";
 
 /**

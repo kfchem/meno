@@ -47,6 +47,16 @@ export function withDpi(png: Uint8Array, dpi: number): Uint8Array {
   return concat([png.subarray(0, afterHeader), chunk("pHYs", data), png.subarray(afterHeader)]);
 }
 
+/** How large `png` is in CSS px, as its header and the resolution `withDpi` said of it tell; of none said, a px to a dot. */
+export function cssSizeOf(png: Uint8Array): { width: number; height: number } {
+  if (!isPng(png)) throw new Error("not a PNG");
+  const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+  const next = 8 + 12 + view.getUint32(8);
+  const said = new TextDecoder().decode(png.subarray(next + 4, next + 8)) === "pHYs";
+  const k = said ? 96 / (view.getUint32(next + 8) * 0.0254) : 1;
+  return { width: view.getUint32(16) * k, height: view.getUint32(20) * k };
+}
+
 /** The text under `keyword` in an uncompressed iTXt chunk of `png`, if there is one. */
 export function textOf(png: Uint8Array, keyword: string): string | null {
   if (!isPng(png)) return null;

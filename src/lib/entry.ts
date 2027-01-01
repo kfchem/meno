@@ -23,9 +23,10 @@ export type EntryAtom = { el: string; isotope?: number; charge?: number; radical
  * A bond between two atoms by their number, from 0, with its order - and,
  * where it is a coordination bond (a ligand's donor to a metal, as drawn or
  * as a reader knows it), so: a restraint keeps such a bond as one, not as a
- * covalent bond of its order.
+ * covalent bond of its order. A quadruple bond is of order 3, and said so
+ * (lib/chem/perception/graph `isQuadruple`).
  */
-export type EntryBond = { a1: number; a2: number; order: 1 | 2 | 3; coordination?: true };
+export type EntryBond = { a1: number; a2: number; order: 1 | 2 | 3; coordination?: true; quadruple?: true };
 
 /**
  * Where an entry's atoms are: none (a graph, as a generator may give), its
@@ -172,10 +173,17 @@ export type Property = {
    * each member's value.
    */
   ensemble?: { of: number };
+  /** That its structure is read otherwise now than as it was worked out, by an earlier version of Meno: the value stands, and is to be worked out again. */
+  anew?: ReadAnew;
 };
 
-/** One part of a sum or an ensemble (`Property.parts`): the property it was, as it was - with its own parts, where it was a sum itself, one level down. */
-export type PropertyPart = { property: string; value: number; unit: Unit | "none"; at?: At; by?: By; parts?: PropertyPart[] };
+/** How a structure is read now, and how an earlier version of Meno read it, where that is known: "as C10H10Fe" now, "C10H12Fe" then. */
+export type ReadAnew = { now: string; then?: string };
+/** That, in words to follow "read": "as C10H10Fe now, C10H12Fe then". */
+export const anewSaid = ({ now, then }: ReadAnew): string => `${now} now${then ? `, ${then} then` : ""}`;
+
+/** One part of a sum or an ensemble (`Property.parts`): the property it was, as it was - with its own parts, where it was a sum itself, one level down; and over how many members, where it was an ensemble's (`Property.ensemble`). */
+export type PropertyPart = { property: string; value: number; unit: Unit | "none"; at?: At; by?: By; parts?: PropertyPart[]; ensemble?: { of: number } };
 
 /**
  * An element of an entry that could be stereogenic: a centre (its atom), a
@@ -188,12 +196,12 @@ export type PropertyPart = { property: string; value: number; unit: Unit | "none
 export type StereoElement = { kind: "centre" | "double" | "axis" | "cumulene" | "other"; atoms: number[]; specified: boolean; flat?: number };
 
 /**
- * Which stereoisomer an entry is, as the plugin that perceives
- * configurations found it from the entry's own geometry: its elements that
+ * Which stereoisomer an entry is, as Meno (`by.plugin` "meno") - or a
+ * plugin - read it from the entry's own geometry: its elements that
  * could be stereogenic - none, for a molecule with no stereo - and a key,
  * the same for two entries exactly when they are one stereoisomer, as that
- * plugin's version makes it. Or not perceived, and why: no plugin to
- * perceive it, or one that could not read the molecule. Not perceived is
+ * version of the reading makes it. Or not perceived, and why the molecule
+ * could not be read. Not perceived is
  * neither "no stereo" nor "unspecified".
  */
 export type EntryStereo = { perceived: true; elements: StereoElement[]; key: string; by: By } | { perceived: false; why: string };
@@ -211,6 +219,26 @@ export function stereoIdentity(stereo: EntryStereo | undefined): string | null {
   if (!stereo?.perceived || stereo.elements.some((e) => !e.specified)) return null;
   if (!stereo.by.plugin || !stereo.by.version) return null;
   return JSON.stringify([stereo.by.plugin, stereo.by.version, stereo.key]);
+}
+
+/** Each kind of element, as what a geometry should show of it. */
+const SHOWN: Readonly<Record<StereoElement["kind"], string>> = {
+  centre: "the configuration of a stereocentre",
+  double: "whether a double bond is E or Z",
+  axis: "which way an axis is turned, an allene's or a biaryl's",
+  cumulene: "whether a row of double bonds is E or Z",
+  other: "how the groups round an atom stand",
+};
+
+/**
+ * What an entry's geometry does not clearly show of which stereoisomer it
+ * is, in words: its elements left unspecified, each kind once - an allene
+ * lying flat is no stereocentre, and is not said to be one. None where
+ * nothing is left so.
+ */
+export function notShown(elements: readonly StereoElement[]): string | null {
+  const kinds = (Object.keys(SHOWN) as StereoElement["kind"][]).filter((k) => elements.some((e) => !e.specified && e.kind === k)).map((k) => SHOWN[k]);
+  return kinds.length > 1 ? `${kinds.slice(0, -1).join(", ")}, or ${kinds[kinds.length - 1]}` : (kinds[0] ?? null);
 }
 
 /** An entry's status: done, failed (why), or set aside (why). */
@@ -325,7 +353,7 @@ const BY_FIELDS = ["step", "run", "plugin", "version", "program", "method", "bas
 /**
  * A table of numbers as a file gives one, read back: its columns, each a
  * name and a unit; its rows, each a finite number for each column - as a
- * conformer carries its vibrations (workflow/entries `calcProperties`).
+ * conformer carries its vibrations (workflow/entriesMade `calcProperties`).
  * None where any of that does not read.
  */
 function numberTableIn(v: unknown): PropertyValue | undefined {
@@ -382,26 +410,36 @@ function restraintsIn(v: unknown): { restraints: Restraint[]; start?: number[] }
   return { restraints: out, ...(start != null ? { start: [...(start as number[])] } : {}) };
 }
 
+/** Vibrations' modes read back: each a row of numbers, x, y and z of each atom, all of one length; none where any is not. */
+function modesIn(v: unknown): PropertyValue | undefined {
+  if (!Array.isArray(v) || !v.length) return undefined;
+  const long = Array.isArray(v[0]) ? v[0].length : 0;
+  if (!long || long % 3) return undefined;
+  return v.every((m) => Array.isArray(m) && m.length === long && m.every(Number.isFinite)) ? { modes: v as number[][] } : undefined;
+}
+
 /**
  * A property as a file or a plugin gives it, read back: its value - a
- * number, a text, true or false, a table of numbers (`numberTableIn`), or
- * restraints (`restraintsIn`) -
+ * number, a text, true or false, a table of numbers (`numberTableIn`),
+ * restraints (`restraintsIn`), or a vibration's modes (`modesIn`) -
  * its unit, what worked it out and where (each field a text, a temperature
  * and a pressure numbers), and whether it was. None where any of that does
  * not read, or its value is of another kind - a list, a table of other
- * cells, modes - which a molecule on the page does not keep as a property.
+ * cells - which a molecule on the page does not keep as a property.
  * (A workspace saved before restraints were read back kept them only until
  * it was opened again.)
  */
 export function propertyIn(v: unknown): Property | undefined {
-  const p = v as { value?: unknown; unit?: unknown; at?: unknown; of?: unknown; label?: unknown; by?: unknown; status?: unknown; parts?: unknown; ensemble?: unknown } | null;
+  const p = v as { value?: unknown; unit?: unknown; at?: unknown; of?: unknown; label?: unknown; by?: unknown; status?: unknown; parts?: unknown; ensemble?: unknown; anew?: unknown } | null;
   if (!p || typeof p !== "object") return undefined;
   const value: PropertyValue | undefined =
     (typeof p.value === "number" && Number.isFinite(p.value)) || typeof p.value === "string" || typeof p.value === "boolean"
       ? p.value
       : typeof p.value === "object" && p.value !== null && "restraints" in p.value
         ? restraintsIn(p.value)
-        : numberTableIn(p.value);
+        : typeof p.value === "object" && p.value !== null && "modes" in p.value
+          ? modesIn(p.value.modes)
+          : numberTableIn(p.value);
   if (value === undefined) return undefined;
   if (!(p.unit === "none" || (typeof p.unit === "string" && isUnit(p.unit)))) return undefined;
   const st = p.status as { failed?: unknown; notApplicable?: unknown } | string | null | undefined;
@@ -416,12 +454,9 @@ export function propertyIn(v: unknown): Property | undefined {
   // (a sum's parts, or an ensemble's: each as it was, or none of them - one whose parts do not all read is not read without them)
   const parts = p.parts != null ? partsIn(p.parts, 1) : undefined;
   if (parts === null) return undefined;
-  let ensemble: { of: number } | undefined;
-  if (p.ensemble != null) {
-    const of = (p.ensemble as { of?: unknown }).of;
-    if (typeof of !== "number" || !Number.isInteger(of) || of < 1) return undefined;
-    ensemble = { of };
-  }
+  const ensemble = ensembleIn(p.ensemble);
+  if (ensemble === null) return undefined;
+  const anew = readAnewIn(p.anew);
   // (in the order the file gives its fields: as it was written, so that what keys a step on it - workflow/flow `inputKey` - is
   //  the key it was run on)
   return inGivenOrder(
@@ -435,9 +470,16 @@ export function propertyIn(v: unknown): Property | undefined {
       status,
       ...(parts ? { parts } : {}),
       ...(ensemble ? { ensemble } : {}),
+      ...(anew ? { anew } : {}),
     },
     p,
   );
+}
+
+/** How a structure is read otherwise, as a file gives it, read back: none where it does not read. */
+export function readAnewIn(v: unknown): ReadAnew | undefined {
+  const { now, then } = (typeof v === "object" && v !== null ? v : {}) as { now?: unknown; then?: unknown };
+  return typeof now === "string" && now ? { now, ...(typeof then === "string" && then ? { then } : {}) } : undefined;
 }
 
 /**
@@ -454,20 +496,28 @@ function inGivenOrder<T>(read: T, given: unknown): T {
   return Object.fromEntries(keys.map((k) => [k, inGivenOrder(r[k], g[k])])) as T;
 }
 
+/** Over how many members an ensemble's value is, as a file gives it, read back; none where none is given; null where it does not read. */
+function ensembleIn(v: unknown): { of: number } | undefined | null {
+  if (v == null) return undefined;
+  const { of } = v as { of?: unknown };
+  return typeof of === "number" && Number.isInteger(of) && of >= 1 ? { of } : null;
+}
+
 /** A sum's or an ensemble's parts as a file gives them, read back: each as it was, with its own parts `deeper` levels down at most; null where any does not read, or there are none. */
 function partsIn(v: unknown, deeper: number): PropertyPart[] | null {
   if (!Array.isArray(v) || !v.length) return null;
   const parts: PropertyPart[] = [];
   for (const raw of v as unknown[]) {
-    const q = raw as { property?: unknown; value?: unknown; unit?: unknown; at?: unknown; by?: unknown; parts?: unknown } | null;
+    const q = raw as { property?: unknown; value?: unknown; unit?: unknown; at?: unknown; by?: unknown; parts?: unknown; ensemble?: unknown } | null;
     if (!q || typeof q.property !== "string" || !q.property || typeof q.value !== "number" || !Number.isFinite(q.value)) return null;
     if (!(q.unit === "none" || (typeof q.unit === "string" && isUnit(q.unit)))) return null;
     const qBy = byIn(q.by);
     const qAt = atIn(q.at);
     if (qBy === null || qAt === null) return null;
     const inner = q.parts != null ? (deeper > 0 ? partsIn(q.parts, deeper - 1) : null) : undefined;
-    if (inner === null) return null;
-    parts.push({ property: q.property, value: q.value, unit: q.unit as Unit | "none", ...(qAt ? { at: qAt } : {}), ...(qBy ? { by: qBy } : {}), ...(inner ? { parts: inner } : {}) });
+    const over = ensembleIn(q.ensemble);
+    if (inner === null || over === null) return null;
+    parts.push({ property: q.property, value: q.value, unit: q.unit as Unit | "none", ...(qAt ? { at: qAt } : {}), ...(qBy ? { by: qBy } : {}), ...(inner ? { parts: inner } : {}), ...(over ? { ensemble: over } : {}) });
   }
   return parts;
 }
@@ -495,6 +545,9 @@ function atIn(v: unknown): At | undefined | null {
 /** Properties by name as a file or a plugin gives them, read back (`propertyIn`): those that read; none where none do. */
 export function propertiesIn(v: unknown): Record<string, Property> | undefined {
   if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
-  const out = Object.fromEntries(Object.entries(v as Record<string, unknown>).flatMap(([k, p]) => (k && propertyIn(p) ? [[k, propertyIn(p)!]] : [])));
+  const out = Object.fromEntries(Object.entries(v as Record<string, unknown>).flatMap(([k, p]) => {
+    const read = k ? propertyIn(p) : undefined;
+    return read ? [[k, read]] : [];
+  }));
   return Object.keys(out).length ? out : undefined;
 }

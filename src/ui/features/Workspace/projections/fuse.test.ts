@@ -11,6 +11,8 @@ import { projectionsIn } from "./rings";
 import { ATOM_HOVER_RING_RADIUS_RATIO, BOND_PICK_THICKNESS_RATIO } from "../constants";
 import { bondTakesPress } from "../utils/press";
 
+/** R and S asked for on every atom, as *Show R/S* on the whole structure asks: no tool shows them by itself. */
+const asked = (m: Model): Model => ({ ...m, atoms: m.atoms.map((a) => ({ ...a, stereoShown: true as const })) });
 const draw = () => chairDrawing({ at: { x: 0, y: 0 }, firstId: 1, firstBondId: 100 });
 
 /** The chair with a methyl on each (atom, face) given. */
@@ -226,7 +228,7 @@ describe("what Meno reads back from a fused chair", () => {
         const place = seenPlaces(d, 5).find((s) => s.free.kind === kind)!;
         m.atoms.push({ id: 50, el: "C", r: 0.9, x: place.place.x, y: place.place.y });
         m.bonds.push({ id: 200, a: d.ring[5], b: 50, order: 1 });
-        const marks = cipMarksOf(m);
+        const marks = cipMarksOf(asked(m));
         expect([d.ring[5], d.ring[0], d.ring[1]].map((id) => marks.centres.get(id)), `${named(how)} ${kind}`).toEqual(byHand[`${named(how)} ${kind}`]);
       }
     }
@@ -301,7 +303,7 @@ describe("what Meno reads back from a fused chair", () => {
       const length = Math.hypot(place.at.x - here.x, place.at.y - here.y) / NOMINAL_BOND_LENGTH;
       if (kind === "axial") expect(length).toBeCloseTo(SHORT_PLACE, 9);
       const m: Model = { atoms: [...m0.atoms, { id: 50, el: "C", r: 0.9, ...place.at }], bonds: [...m0.bonds, { id: 200, a: id, b: 50, order: 1 }] };
-      const marks = cipMarksOf(m);
+      const marks = cipMarksOf(asked(m));
       expect([id, d.ring[2], d.ring[1]].map((c) => marks.centres.get(c)), `${named(how)} ${kind}`).toEqual(byHand);
     }
   });

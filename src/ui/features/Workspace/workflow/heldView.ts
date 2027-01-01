@@ -11,8 +11,9 @@ import type { Molecule3D, WorkflowSet } from "../store/types";
 import type { WorkspaceDocument } from "../document";
 import { compoundLetter, LARGE_SET, setMolecules, type Frame } from "./entries";
 import { setsOnPage } from "./onPage";
-import { CHIP, PX, SET_PAD, SET_TOP } from "./look";
+import { CHIP, PX, SET_PAD, SET_TOP, TAB_INSET } from "./look";
 import { hasChip } from "./selectionSet";
+import { textWidth } from "../pageGl/texts";
 
 /** Views take the ids below `-HELD_VIEWS`, each set's own span of that many: a collection's molecules are numbered from -1 down within it (`setMolecules`), well short of it. */
 export const HELD_VIEWS = 2 ** 24;
@@ -23,6 +24,10 @@ export const heldViewId = (set: number, index: number): number => -(HELD_VIEWS *
 /** Whether `id` is a held view's (`heldViewId`), not a molecule of the page. */
 export const isHeldView = (id: number): boolean => id <= -HELD_VIEWS;
 
+/** What the set of the view `id` holds at its place, of `sets`: none, where that set is gone or holds as many no more. */
+export const heldAt = (sets: readonly Pick<WorkflowSet, "id" | "collection">[], id: number) =>
+  isHeldView(id) ? sets.find((b) => b.id === Math.floor(-id / HELD_VIEWS) - 1)?.collection?.[-id % HELD_VIEWS] : undefined;
+
 /** Whether a set shows its molecules one at a time: it holds more than a page lays out. */
 export const showsOneAtATime = (b: Pick<WorkflowSet, "collection">): boolean => (b.collection?.length ?? 0) > LARGE_SET;
 
@@ -32,6 +37,11 @@ export function shownIn(b: Pick<WorkflowSet, "id" | "collection">, shown: Readon
   const k = shown[b.id];
   return k != null && Number.isInteger(k) && k >= 0 && k < n ? k : 0;
 }
+
+/** What a held set's button at the right of its tab's line says, and how much of the line it takes, in page pixels: its words and sides, the gap before it, and how much further in than the tab's own padding it ends. */
+export const OPEN_TABLE = "Open as a table";
+/** Measured as it is asked for, never as the module loads: the typeface may not have come yet. */
+export const openTableWidth = () => textWidth(OPEN_TABLE, 12) + 16 + 8 + (SET_PAD - TAB_INSET) / PX;
 
 /** The least a held set's frame is wide: its tab's name and count, and *Open as a table* beside them, in its first line. */
 export const HELD_LEAST_W = 300 * PX;

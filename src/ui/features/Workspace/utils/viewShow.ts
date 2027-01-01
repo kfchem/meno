@@ -11,10 +11,19 @@
  * now to where that following brings it to rest showing it - one move.
  */
 
+/** What is kept clear round what is shown, in screen pixels. */
+export const SHOWN_MARGIN = 48;
+
 /** A box on the page. */
 export type ShowBox = { x0: number; x1: number; y0: number; y1: number };
 /** A view: its middle on the page, and its zoom (screen pixels to a page unit). */
 export type View = { x: number; y: number; zoom: number };
+
+/** Whether `box` is wider or taller than what is seen of the page at `zoom` beside the column. */
+export function largerThanView(zoom: number, screen: { w: number; h: number; cover: number }, box: ShowBox): boolean {
+  const seenW = screen.w - Math.max(0, Math.min(screen.cover, screen.w * 0.8));
+  return (box.x1 - box.x0) * zoom > seenW || (box.y1 - box.y0) * zoom > screen.h;
+}
 
 /**
  * The view that shows `box` whole on a canvas `w` by `h` pixels, `cover`
@@ -23,7 +32,7 @@ export type View = { x: number; y: number; zoom: number };
  * rest of the way), `marginPx` round it - or null, where `view`, followed,
  * shows it already.
  */
-export function viewToShow(view: View, screen: { w: number; h: number; cover: number; coverNow?: number }, box: ShowBox, marginPx = 48): View | null {
+export function viewToShow(view: View, screen: { w: number; h: number; cover: number; coverNow?: number }, box: ShowBox, marginPx = SHOWN_MARGIN): View | null {
   // (what the column's following has still to move the view, in screen pixels)
   const ahead = (screen.cover - (screen.coverNow ?? screen.cover)) / 2;
   const to = shownBeside({ ...view, x: view.x + ahead / view.zoom }, screen, box, marginPx);

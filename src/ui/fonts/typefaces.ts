@@ -1,154 +1,22 @@
-import { invoke, isTauri } from "@tauri-apps/api/core";
-import { useEffect, useState } from "react";
-import { create } from "zustand";
-import plexSans from "../../assets/fonts/IBMPlexSans-Regular.ttf?url";
-import plexSansJp from "../../assets/fonts/IBMPlexSansJP-Regular.ttf?url";
-import { drawableByTextRenderer } from "./drawable";
+import { useEffect, useMemo, useState } from "react";
+import { useStore } from "zustand";
+import { preloadFont } from "troika-three-text";
 import "./textRenderer";
-import {
-  addFallbackGlyphs,
-  DEFAULT_LABEL_FAMILY,
-  readGlyphs,
-  registerGlyphs,
-} from "../../lib/chem/labelFonts";
+import { DEFAULT_LABEL_FAMILY, type Cut } from "../../lib/chem/labelFonts";
 import { isTypefaceName } from "../../lib/chem/styleFields";
+import { platform } from "../../lib/platform";
+import { cutName, cutsWaitFor, FALLBACK_TYPEFACE, labelFonts, requestCut, requestTypeface, type LabelFontsState } from "./typefaceFiles";
 
-/**
- * The font files atom labels are drawn from, and the letters the layout
- * places them by. A typeface is read once, when first used: from Meno's own
- * files for the ones that come with it, from the system's for any other.
- * Nothing is fetched. What a label's typeface lacks - Japanese, in a Latin
- * typeface - comes from IBM Plex Sans JP, and a typeface that cannot be had
- * is drawn, and placed, in IBM Plex Sans.
- */
+export * from "./typefaceFiles";
 
-/** The typefaces that come with Meno, by their files. */
-export const BUNDLED_TYPEFACES: Readonly<Record<string, string>> = {
-  "IBM Plex Sans": plexSans,
-  "IBM Plex Sans JP": plexSansJp,
-};
+// The typefaces' files (./typefaceFiles) as the page's components ask for them, drawn from by the canvas's text renderer.
 
-/** Where a label's characters its own typeface lacks come from. */
-export const FALLBACK_TYPEFACE = "IBM Plex Sans JP";
+// (a cut is ready only once the canvas can draw from its file at once)
+cutsWaitFor((font) => new Promise<void>((done) => preloadFont({ font, characters: "a" }, done)));
 
-/**
- * Typefaces drawn to Arial's widths, tried in turn when a system has not
- * the one asked for: Arial's table places them all alike.
- */
-const STAND_INS: Readonly<Record<string, readonly string[]>> = {
-  arial: ["Liberation Sans", "Arimo", "Helvetica"],
-  helvetica: ["Arial", "Liberation Sans", "Arimo"],
-};
-
-export type TypefaceState = "loading" | "ready" | "missing" | "unreadable";
-
-type LabelFontsState = {
-  /** Goes up whenever a typeface's letters are added, so layouts redo themselves. */
-  version: number;
-  /** How reading each typeface went, by the name it was asked for. */
-  state: Readonly<Record<string, TypefaceState>>;
-  /** The file each typeface is drawn from. */
-  urls: Readonly<Record<string, string>>;
-};
-
-export const useLabelFonts = create<LabelFontsState>(() => ({
-  version: 0,
-  state: {},
-  urls: {},
-}));
-
-const started = new Set<string>();
-
-/** Starts reading `family`, once. */
-export function requestTypeface(family: string): void {
-  if (started.has(family)) return;
-  started.add(family);
-  const settle = (state: TypefaceState, url?: string) =>
-    useLabelFonts.setState((s) => ({
-      version: s.version + (state === "ready" ? 1 : 0),
-      state: { ...s.state, [family]: state },
-      urls: url ? { ...s.urls, [family]: url } : s.urls,
-    }));
-  useLabelFonts.setState((s) => ({
-    state: { ...s.state, [family]: "loading" },
-  }));
-  void (async () => {
-    const bytes = await typefaceBytes(family);
-    if (!bytes) return settle("missing");
-    // One the canvas could not draw from is as good as none.
-    if (!drawableByTextRenderer(bytes)) return settle("unreadable");
-    const url =
-      BUNDLED_TYPEFACES[family] ??
-      URL.createObjectURL(new Blob([bytes], { type: "font/ttf" }));
-    try {
-      const letters = readGlyphs(await readFont(bytes));
-      registerGlyphs(family, letters);
-      if (family === FALLBACK_TYPEFACE) addFallbackGlyphs(letters);
-      settle("ready", url);
-    } catch {
-      settle("unreadable");
-    }
-  })();
-}
-
-/**
- * A font file read, a letter at a time as asked for - a Japanese font has
- * tens of thousands. The reader logs every table it passes over, a line
- * each; that is kept out of the console.
- */
-async function readFont(bytes: ArrayBuffer) {
-  const { parse } = await import("opentype.js/dist/opentype.mjs");
-  const log = console.log;
-  console.log = () => {};
-  try {
-    return parse(bytes, { lowMemory: true });
-  } finally {
-    console.log = log;
-  }
-}
-
-async function typefaceBytes(family: string): Promise<ArrayBuffer | null> {
-  const bundled = BUNDLED_TYPEFACES[family];
-  if (bundled) {
-    const response = await fetch(bundled).catch(() => null);
-    return response?.ok ? response.arrayBuffer() : null;
-  }
-  if (!isTauri()) return null;
-  for (const name of [family, ...(STAND_INS[family.toLowerCase()] ?? [])]) {
-    const bytes = await invoke<ArrayBuffer>("font_file", {
-      family: name,
-    }).catch(() => null);
-    if (bytes) return bytes;
-  }
-  return null;
-}
-
-/**
- * Once reading `family` - started now, if it was not - has come to an end,
- * as it went: ready, or not to be had (then drawn in the default typeface,
- * which is read too).
- */
-export function typefaceRead(family: string): Promise<void> {
-  requestTypeface(family);
-  const read = () => {
-    const state = useLabelFonts.getState().state[family];
-    return state !== undefined && state !== "loading";
-  };
-  if (read()) return Promise.resolve();
-  return new Promise((done) => {
-    const stop = useLabelFonts.subscribe(() => {
-      if (!read()) return;
-      stop();
-      done();
-    });
-  });
-}
-
-/** Whether any of `texts` has a character outside printable ASCII. */
-export function needsFallback(texts: Iterable<string>): boolean {
-  for (const t of texts) if (/[^\x20-\x7e]/.test(t)) return true;
-  return false;
-}
+/** `labelFonts` for a component: what `pick` takes of it, drawn again as that changes. */
+const useLabels = <T>(pick: (s: LabelFontsState) => T): T => useStore(labelFonts, pick);
+export const useLabelFonts = Object.assign(useLabels, labelFonts);
 
 /**
  * Reads what labels in `family` need - and IBM Plex Sans JP too when
@@ -191,17 +59,78 @@ export function useLabelFontUrl(
   });
 }
 
+/**
+ * The files letters set in typefaces of their own - some of a words box's,
+ * as the chemist marked them - are drawn from, by the typeface's name: one
+ * that cannot be had, from the default typeface's, as it is placed. Only
+ * those known so far: a text with letters in one not yet known is left as
+ * it was until it is, so that no letter is drawn in one typeface and then
+ * jumps to another.
+ */
+export function useRunFontUrls(
+  families: readonly string[],
+): Readonly<Record<string, string>> {
+  const key = families.join("\n");
+  useEffect(() => {
+    if (!key) return;
+    for (const family of key.split("\n")) requestTypeface(family);
+    // (what one that cannot be had is drawn in)
+    requestTypeface(DEFAULT_LABEL_FAMILY);
+  }, [key]);
+  const known = useLabelFonts((s) => {
+    if (!key) return "";
+    const out: string[] = [];
+    for (const family of key.split("\n")) {
+      const own = s.state[family];
+      if (own === undefined || own === "loading") continue;
+      const url = own === "ready" ? s.urls[family] : s.urls[DEFAULT_LABEL_FAMILY];
+      if (url) out.push(`${family}\t${url}`);
+    }
+    return out.join("\n");
+  });
+  return useMemo(
+    () => Object.fromEntries(known ? known.split("\n").map((line) => line.split("\t")) : []),
+    [known],
+  );
+}
+
+/**
+ * The files that letters set bold or italic are drawn from, by the
+ * `cutName` of what they are set in, of those `asked` for: null where the
+ * typeface has none of its own - its upright letters thickened, or leaned.
+ * One still being read is left out: a text with letters set so is left as
+ * it was until it is known, so that no letter is drawn one way and then
+ * jumps.
+ */
+export function useCutUrls(asked: readonly { family: string; as: Cut }[]): Readonly<Record<string, string | null>> {
+  const key = asked.map(({ family, as }) => cutName(family, as)).join("\n");
+  useEffect(() => {
+    for (const { family, as } of asked) requestCut(family, as);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- key: which are asked for
+  }, [key]);
+  const known = useLabelFonts((s) => {
+    if (!key) return "";
+    return key
+      .split("\n")
+      .filter((name) => s.state[name] !== undefined && s.state[name] !== "loading")
+      .map((name) => `${name}\t${(s.state[name] === "ready" && s.urls[name]) || ""}`)
+      .join("\n");
+  });
+  return useMemo(
+    () => Object.fromEntries(known ? known.split("\n").map((line) => line.split("\t")).map(([name, url]) => [name, url || null]) : []),
+    [known],
+  );
+}
+
 let systemFamilies: Promise<string[]> | undefined;
 
 /**
- * The typefaces installed on this computer; none outside the app. Only
+ * The typefaces installed on this computer; none where the shell has none. Only
  * those a style keeps (`isTypefaceName`): one picked is read back from the
  * settings and from files.
  */
 export function systemTypefaces(): Promise<string[]> {
-  systemFamilies ??= isTauri()
-    ? invoke<string[]>("font_families").then((names) => names.filter(isTypefaceName)).catch(() => [])
-    : Promise.resolve([]);
+  systemFamilies ??= platform().typefaces?.families().then((names) => names.filter(isTypefaceName)).catch(() => []) ?? Promise.resolve([]);
   return systemFamilies;
 }
 

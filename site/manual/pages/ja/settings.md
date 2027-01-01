@@ -8,7 +8,7 @@ Menoの設定の開き方と、各セクションにある設定項目を説明�
 
 ## ワークスペースごとのスタイル {#workspace}
 
-ここで指定した構造式と3D構造のスタイルは、新規ワークスペースの初期設定になります。各ワークスペースは、作成時のスタイルを自身のファイルに保存しています。スタイルを変更するには、そのワークスペースのキャンバス（ワークスペースの作業領域）の空白部分を右クリックし、「Styles…」を選びます。そこで「Use Settings' styles」を選ぶと、設定のスタイルが再び使われます。ワークスペースを開いている間に設定のスタイルを変更すると、確認画面（「Settings has a new style」）が表示されます。「Keep its style」か「Apply to this workspace」を選びます。
+ここで指定した構造式と3D構造のスタイルは、新規ワークスペースの初期設定になります。各ワークスペースは、作成時のスタイルを自身のファイルに保存しています。スタイルを変更するには、そのワークスペースのキャンバス（ワークスペースの作業領域）の空白部分を右クリックし、「Styles…」を選びます。そこで「Use Settings' styles」を選ぶと、設定のスタイルが再び使われます。構造式のスタイルを変えると、反応式全体の大きさが変わります。間隔、矢印、文字も、構造式の結合の長さと同じ比率で大きく、または小さくなるので、見た目の釣り合いは変わりません。印刷枠は用紙の大きさのままなので、反応式が枠に収まっているか確認してください。変更は1回の取り消しで元に戻ります。ワークスペースを開いている間に設定のスタイルを変更すると、確認画面（「Settings has a new style」）が表示されます。「Keep its style」か「Apply to this workspace」を選びます。
 
 ## General {#general}
 
@@ -17,12 +17,12 @@ Menoの設定の開き方と、各セクションにある設定項目を説明�
 - 「Read labels as they are meant」と「Write words on the page as they are meant」：略記で入力したラベルや、ページ（キャンバス）上に入力したテキストが、意味に合った表記に自動で整形されます。
 - 「Colours」：カラーパレットを、「Meno」「Okabe–Ito」、または「New set」で作成した独自のセットから選びます。
 - 「Say a workspace is large past」：保存時に確認画面を表示する、ワークスペースのファイルサイズのしきい値です。
-- 「First steps」は、Menoでの描き方を、ウィンドウの該当箇所の横で1手順ずつ紹介する短いガイドで、「Show」を選ぶと表示されます。「A long press」は、構造式全体を選択するときや、キャンバスの空白部分から範囲選択を始めるときに、押したまま動かさずに待つ時間で、「Shorter」「Normal」「Longer」から選びます。
+- 「A long press」は、構造式全体を選択するときや、キャンバスの空白部分から範囲選択を始めるときに、押したまま動かさずに待つ時間で、「Shorter」「Normal」「Longer」から選びます。
 - 「Meno's log」と、ログのフォルダーを開く「Open log folder」、そしてMenoに組み込まれたほかのソフトウェアとそれぞれのライセンスを示す「Licences」があります。
 
 ## Drawing {#drawing}
 
-「Drawing style」：新規ワークスペースで使う構造式のスタイルです。「Meno」「ACS 1996」「RSC」「Wiley」「Nature」、またはこれらをもとに「Save as style…」で作成した独自のスタイルから選びます。「Bond length」や「Line thickness」からラベルや矢印まで、すべての項目を変更できます。「Find a setting」で設定項目を検索でき、変更した項目はそれぞれ元に戻せます。「Preview」には、現在のスタイルが表示されます。
+「Drawing style」：新規ワークスペースで使う構造式のスタイルです。「Meno」「ACS 1996」「RSC」「Wiley」「Nature」「Slides」（ACS 1996より線を太く、端を丸くし、原子のラベルをIBM Plex SansのMediumにした発表スライド用のスタイル）、またはこれらをもとに「Save as style…」で作成した独自のスタイルから選びます。「Bond length」や「Line thickness」からラベルや矢印まで、すべての項目を変更できます。「Label weight」には、選んだフォントにあるウェイトが並びます。ウェイトが1つしかないフォントでは、文字を太らせた「Bold (thickened)」を選べます。「Find a setting」で設定項目を検索でき、変更した項目はそれぞれ元に戻せます。「Preview」には、現在のスタイルが表示されます。
 
 ## 3D {#3d}
 
@@ -30,14 +30,14 @@ Menoの設定の開き方と、各セクションにある設定項目を説明�
 
 ## Chemistry {#chemistry}
 
-- 「Point out atoms with too many bonds」：許容される数より多くの結合が描かれた原子に印を付けます。印はキャンバス上にだけ表示されます。
-- Menoの各処理を担当するプラグイン（「Structures from SMILES, and SMILES from structures」から「Pictures and films of molecules in 3D, rendered」まで）。同じ処理を2つのプラグインが行える場合は、どちらを使うかを選びます。プラグインの設定項目は、その下に表示されます。
+- 「Point out atoms with too many bonds」：許容される数より多くの結合が描かれた原子と、必要な数より少ない結合で描かれた基のラベル（鎖の末端のCHPhなど）に印を付けます。印はキャンバス上にだけ表示されます。
+- Menoの各処理を担当するプラグイン（「Structures from SMILES」から「Pictures and films of molecules in 3D, rendered」まで）。同じ処理をMeno自身や複数のプラグインが行える場合は、どれを使うかを選びます。プラグインの設定項目は、その下に表示されます。化合物名の検索は、名前を受け付けるすべてのプラグインで行われます。「A structure found by its name, in a database outside Meno」と「A structure found by its name, in a dictionary on this computer」の下に、名前を検索する各プラグインが、受け付ける名前（「Names in Latin letters, Greek letters and digits」など）とともに表示されます。追加していないプラグインには「Not added」と表示されます。
 - 「Keep conformers within」：キャンバス上で3D構造を生成するとき、その構造の最低エネルギー配座からこの値以内にある配座だけが残り、それより高い配座は除外されます。ワークフローの「Conformers」ステップには適用されず、すべての配座が残ります。
 
 ## Files {#files}
 
 - Menoで開けるファイルの種類ごとに、読み込みと書き出しを担当するものを示した表があります。
-- 「Opening files」：Menoをファイルの関連付け先にできる形式と、関連付けを行う「Use Meno」があります。
+- 「Opening files」：Menoをファイルの関連付け先にできる形式と、関連付けを行う「Use Meno」があります。システムの応答を待っている間は、その行に「Waiting for the system」と表示されます。
 - 「Copied pictures」：コピーした画像の解像度を決める「Resolution」があります。
 
 ## Calculations {#calculations}
@@ -59,6 +59,7 @@ Menoが提供するすべてのプラグインが、「Add」「Remove」とと�
 各ラベル（Boc、DMP、XPhos、Grubbs IIなど）が表す構造式を表示します。
 
 - 「Yours」：独自のラベルです。「Add a label」を選ぶと、ラベル、別の表記、名前、結合位置を`*`で示したSMILESを入力する画面が開きます。または、キャンバス上で置換基を選択し、右クリックメニューから「Save as abbreviation…」を選びます。
+- 「Templates」：「Yours」の略記の下に、[「Save as template…」](drawing#templates)で保存した構造式が、保存したときの配置のまま、名前と分子式とともに並びます。「Rename」で名前を変更し、「Remove」で削除します。テンプレートは設定と一緒に保存されます。
 - 続いて、Menoに組み込まれたラベルが「Groups」「Reagents」「Ligands」「Buchwald precatalysts」「Counter-anions」に分かれて並びます。
 - 「Find a label, name or SMILES」で、すべてのラベルを検索できます。
 
@@ -67,4 +68,4 @@ Menoが提供するすべてのプラグインが、「Add」「Remove」とと�
 - 「Work offline」：オンにすると、オフラインで作業します。
 - 「Keep Meno up to date」と、新しいバージョンがあるかをすぐに確認する「Look now」があります（[インストール](installing#updates)）。
 - 「Allowed」：ネットワークの使用を許可した項目の一覧です。更新の確認、オンラインのプラグイン一覧の取得、プラグインなどのセットアップに伴うダウンロード、アシスタントとの会話の送信、プラグインによる化合物名の検索などの許可が、1件ずつ並びます。会話の送信と化合物名の検索の許可は、プラグインとその送信先ホストごとに1件です。各項目の「Withdraw」を選ぶと、許可を取り消せます。
-- 「Connections since Meno started」：Menoの起動以降のすべての接続について、日時、目的、接続先、送受信したデータ量が表示されます。
+- 「Connections since Meno started」：Menoの起動以降のすべての接続について、日時、目的、接続先（コンピューターに[プロキシ](installing#network)が設定されていれば、通したプロキシも）、送受信したデータ量、終了のしかたが表示されます。途中で取りやめたものは「stopped by you」と表示されます。

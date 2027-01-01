@@ -6,7 +6,7 @@ Put a molecule and a conversation down on the page, move the molecule into the c
 2. {#type-smiles} Type a SMILES: here, `NCC(=O)O`. A field opens under the icons as you type.
 3. {#put-down} Press Enter. The structure, glycine, is put down where you double-clicked.
 4. {#open-quick-add-again} Double-click an empty spot under the structure.
-5. {#conversation} Choose *Conversation*, the icon of a speech bubble. An empty frame is put down, with a card against its right edge, and the conversation opens in the column on the right as well. Nothing on the page is inside the frame yet.
+5. {#conversation} Choose *Conversation*, the icon of a speech bubble. An empty frame is put down, with a card against its right edge. Nothing on the page is inside the frame yet.
 6. {#move-in} Press and hold a bond of the structure until the whole of it is chosen, then, without letting go, drag it into the frame, to the left of the card.
 7. {#field} Click the field at the foot of the card.
 8. {#type-question} Type your question: here, *Which functional groups does this molecule have? Answer in one short line.*

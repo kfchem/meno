@@ -16,8 +16,10 @@ $onPage = @(1200, 800)
 $columnTo = 1500
 # in the narrowed column: the bond from each ring to its C=O carbon, in scheme 1 of the paper (acid 1, ester 3)
 $inColumn = @(@(1734, 594), @(2145, 594))
-# where each is let go on the page - high on its left, side by side, clear of the paper - and lies when chosen
-$dropAt = @(@(350, 380), @(900, 380))
+# where each is let go on the page - high on its left, side by side, clear of the paper, with room for a slide round each
+$dropAt = @(@(350, 380), @(1110, 380))
+# and where each is held once it lies there, its number under it: on the bond from its ring to its C=O carbon
+$holdAt = @(@(430, 382), @(1135, 382))
 # empty space, clear of the slides and of the paper, where a menu opens with room below it
 $empty = @(400, 700)
 # where the pointer rests between steps, so that no tip or hover mark lies over the work
@@ -40,7 +42,7 @@ Move-MenoPointer -X $rest[0] -Y $rest[1]
 
 Step open Shortcut -Text O
 # (the system's own window, which no shot of Meno's holds: the step's words say what to choose in it)
-Complete-FileDialog -Path $paper
+$null = Complete-FileDialog -Path $paper
 Start-Sleep -Seconds 4
 Wait-MenoSettled -TimeoutMs 8000 | Out-Null
 
@@ -63,13 +65,13 @@ foreach ($i in 0, 1) {
     Start-Sleep -Milliseconds 800
 }
 
-# a slide round each: the structure chosen whole by holding it, then its menu's Slide around these
+# a slide round each: the structure chosen whole by holding it, then its menu's Slide around this
 foreach ($i in 0, 1) {
     $which = @("first", "second")[$i]
-    Step "choose-$which" LongPress -At (Point $dropAt[$i][0] $dropAt[$i][1])
+    Step "choose-$which" LongPress -At (Point $holdAt[$i][0] $holdAt[$i][1])
     Start-Sleep -Milliseconds 600
-    Step "menu-$which" RightClick -At (Point $dropAt[$i][0] $dropAt[$i][1])
-    Step "slide-$which" Click -At (Part MenuItem "Slide around these")
+    Step "menu-$which" RightClick -At (Point $holdAt[$i][0] $holdAt[$i][1])
+    Step "slide-$which" Click -At (Part MenuItem "Slide around this")
     Start-Sleep -Seconds 2
     Move-MenoPointer -X $rest[0] -Y $rest[1]
     Start-Sleep -Milliseconds 800

@@ -1,30 +1,38 @@
-import { boltzmann } from "../../../../lib/boltzmann";
-import { imaginaryWords } from "../../../../lib/calc/output";
+import { boltzmann, weightsOf } from "../../../../lib/boltzmann";
+import { COPIES_WHY } from "../workflow/copies";
+import { countedFrames, symmetryAsKnown } from "../workflow/forms";
+import { imaginaryWords } from "../../../../lib/calc/imaginary";
 import { FAILURE_WORDS, failureSaid, RECORD_UNREAD, WHY_SHUT } from "../workflow/failures";
-import { easeInOut, easeOut } from "../../../theme/motion";
+import { easeInOut, evenly } from "../../../theme/motion";
 import { ROOM_TEMPERATURE } from "../../../../lib/units";
 import * as THREE from "three";
 import { bentPieces } from "./stickBend";
+import { shownAs } from "./shownAs";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { PAGE_PX } from "./pageScale";
-import { atomColour, atomRadius, bondRadiusOf, countedAtoms, hiddenAtoms, hidesCarbonHydrogens, HIDDEN_MARK, HIDDEN_MARK_COLOUR, ribbonsOf, type BondEnds, type MoleculeLook, type Role3D, type Style3D } from "../../../../lib/chem/style3d";
-import { chainRuns } from "../../../../lib/chem/biopolymer";
-import { ribbonPoints } from "./ribbon";
-import { ADDED_MARK, atomsLeftOutMark, CCD_HYDROGENS_MARK, ESTIMATED_MARK, leftOutMark, NO_H_MARK, noHydrogensInFile, ORDERS_MARK, ordersUnknown, entriesMark, notConvergedMark, TOGETHER_MARK } from "./completeness";
+import { atomColour, atomRadius, bondRadiusOf, countedAtoms, hiddenAtoms, hidesCarbonHydrogens, HIDDEN_MARK, HIDDEN_MARK_COLOUR, layersOf, ribbonsOf, type BondEnds, type MoleculeLook, type Role3D, type Style3D } from "../../../../lib/chem/style3d";
+import type { ChainRun } from "../../../../lib/chem/biopolymer";
+import { ribbonPoints, ribbonsBy } from "./ribbon";
+import { ADDED_MARK, atomsLeftOutMark, CCD_HYDROGENS_MARK, ESTIMATED_MARK, leftOpenMarks, leftOutMark, NO_H_MARK, noHydrogensInFile, ORDERS_MARK, ordersUnknown, stillBareMark, bondsChangedMarks, entriesMark, notConvergedMark, TOGETHER_MARK } from "./completeness";
 import { measureLabelBox, type MeasureMark, type SolidMark } from "../../../../lib/chem/layout2d";
 import { seenAt, type Eye } from "./page";
 import { MARK_SCALE, stereoTextEms } from "../chem/marks";
 import type { Carried3D, Growing3D, Molecule3D, Turn3D } from "../store/types";
 import type { ParsedBond } from "../../../../lib/chem/molecule";
+import { isQuadruple } from "../../../../lib/chem/perception/graph";
 import { bondedPairs, bondRadii } from "../../../../utils/structureParsers";
 import { least } from "../../../../lib/chem/lists";
+import { shapedBy } from "./memberLook";
+import { motionsSaid } from "./motions";
 
-/** How far a ribbon reaches about its chain's backbone, at the most - a strand's arrowhead's half width - in ångströms. */
+/**
+ * How far a ribbon reaches about its chain's backbone, at the most - a strand's arrowhead's half width - in ångströms; and
+ * how near a residue's backbone atom the pointer takes it by, where nothing is drawn under the pointer (components/frontPart).
+ */
 export const RIBBON_REACH = 1.3;
 
 /** World units to the ångström: a bond of 1.5 Å as long as a drawn bond. */
 export const WORLD_PER_ANGSTROM = NOMINAL_BOND_LENGTH / 1.5;
-
 
 /**
  * The widest way out from a point between the ways to its neighbours, given
@@ -135,12 +143,11 @@ export type LabelFade = { v: number; from: number; to: number; t: number };
 
 /**
  * A label's fade one frame of `dt` seconds on, toward in view (`to` 1) or
- * out of it (0), over `time` seconds either way: eased into view as a mark
- * comes (easeOut), and out of it as gently out of its start as into its end
+ * out of it (0), over `time` seconds: into view the same share in every
+ * frame (`evenly`), and out of it as gently out of its start as into its end
  * (easeInOut), as CSS's `meno-fade-in` and `meno-fade-out` are. It goes by
- * the frames' `dt` as given - the 3D view's, at most a thirtieth of a
- * second, so that a frame slow to come takes it no further than one on time
- * would. One coming into view starts only once
+ * the frames' `dt` as given - the 3D view's, a step of the page's one rule
+ * (theme/motion `frameStep`). One coming into view starts only once
  * `goIn` says so - every label shown with it there to be seen - so that
  * labels shown together come into view together; one going goes at once.
  * Changed in place; whether it is still on its way.
@@ -150,7 +157,7 @@ export function fadeStep(fade: LabelFade, to: 0 | 1, goIn: boolean, dt: number, 
   if (fade.v === fade.to) return false;
   fade.t += Math.max(dt, 0);
   const u = fade.t / time;
-  fade.v = u >= 1 ? fade.to : fade.from + (fade.to - fade.from) * (fade.to ? easeOut(u) : easeInOut(u));
+  fade.v = u >= 1 ? fade.to : fade.from + (fade.to - fade.from) * (fade.to ? evenly(u) : easeInOut(u));
   return fade.v !== fade.to;
 }
 
@@ -160,7 +167,45 @@ export const VALUE_SLACK_PX = 3;
 export const VALUE_OFF_PX = 3;
 
 /** A measurement's value on the screen: its point (`o`), its half size, the way off it it goes where it must (a distance's square to its line, an angle's out from its atoms), and where it stood last about its point, if it has been placed. */
-export type ValueAt = { o: { x: number; y: number }; half: { x: number; y: number }; way: { x: number; y: number }; was?: SpotAbout };
+export type ValueAt = { o: { x: number; y: number }; half: { x: number; y: number }; way: { x: number; y: number }; was?: SpotAbout; /** The stick its point is on, where it is on one: it stands beside that, never on it. */ stick?: StickUnder };
+
+/** A forming bond's stick as a value on its middle keeps clear of it, on the screen: its half width, the balls of its two atoms, and what else of the molecule is about it - the other atoms' balls, their bonds' middles. */
+export type StickUnder = { r: number; ends: readonly [Ball, Ball]; others: readonly Ball[] };
+export type Ball = { x: number; y: number; r: number };
+
+/** How many half heights further off a value goes from its stick where one before it stands on either side. */
+const STICK_FARTHER = 4;
+
+/** How far a box is from a ball on the screen: less than nothing where it lies over it. */
+const boxToBall = (box: LabelBox, b: Ball) => Math.hypot(Math.max(Math.abs(b.x - box.x) - box.hx, 0), Math.max(Math.abs(b.y - box.y) - box.hy, 0)) - b.r;
+
+/**
+ * Where a value may stand beside the stick `v` is on: square to it, either
+ * side, its box clear of the whole stick - not of its middle alone - by
+ * `off`, and of the balls at its two ends; the side with more room about
+ * it first - the farther from the nearest of the molecule's other atoms -
+ * the side it stood on while the other has no more by `slack`.
+ */
+function besideSpots(v: ValueAt, { r, ends, others }: StickUnder, off: number, slack: number): SpotAbout[] {
+  const way = Math.atan2(v.way.y, v.way.x);
+  const sides = [way, way + Math.PI].map((a) => {
+    const u = { x: Math.cos(a), y: Math.sin(a) };
+    const box = (t: number): LabelBox => ({ x: v.o.x + u.x * t, y: v.o.y + u.y * t, hx: v.half.x, hy: v.half.y });
+    const least = r + off + Math.abs(u.x) * v.half.x + Math.abs(u.y) * v.half.y;
+    let [lo, hi] = [least, least + Math.max(ends[0].r, ends[1].r, 0)];
+    const clear = (t: number) => ends.every((b) => boxToBall(box(t), b) >= 0);
+    if (clear(lo)) hi = lo;
+    for (let i = 0; i < 30 && hi > lo; i++) {
+      const mid = (lo + hi) / 2;
+      if (clear(mid)) hi = mid;
+      else lo = mid;
+    }
+    const stood = v.was && v.was.r > 0 && Math.cos(v.was.a - a) > 0;
+    return { a, r: hi, room: others.reduce((least, b) => Math.min(least, boxToBall(box(hi), b)), Infinity), stood };
+  });
+  const [one, two] = sides[1].stood ? [sides[1], sides[0]] : sides;
+  return (two.room > one.room + (one.stood ? slack : 0) ? [two, one] : [one, two]).map(({ a, r }) => ({ a, r }));
+}
 
 /**
  * Where the measurements' values are to stand about their points, in
@@ -168,7 +213,9 @@ export type ValueAt = { o: { x: number; y: number }; half: { x: number; y: numbe
  * running into one before it by no more than VALUE_SLACK_PX; one moved off
  * it stays where it is while that is clear, and goes back once its point is
  * clear by VALUE_SLACK_PX; else off it, the way it goes, clear of them
- * (labelSpot). Two close together, the view turning slowly, keep their
+ * (labelSpot). One on a forming bond's stick is always beside it, on the
+ * side with more room (besideSpots) unless one before it is there. Two
+ * close together, the view turning slowly, keep their
  * places rather than trade them frame by frame. All on the screen, `page`
  * screen pixels to a page pixel: the values and how far apart they keep
  * scaled with the page alike.
@@ -187,11 +234,14 @@ export function valueSpots(values: readonly ValueAt[], page = 1): SpotAbout[] {
     const home: SpotAbout = { a: v.was?.a ?? Math.atan2(v.way.y, v.way.x), r: 0 };
     const off = v.was && v.was.r > 0;
     let goal: SpotAbout;
-    if (off && into(boxAt(v, home)) < -slack) goal = home;
-    else if (off && into(boxAt(v, v.was!)) <= slack) goal = v.was!;
-    else if (!off && into(boxAt(v, home)) <= slack) goal = home;
+    const besides = v.stick ? besideSpots(v, v.stick, VALUE_OFF_PX * page, slack) : [];
+    const beside = besides.find((s) => into(boxAt(v, s)) <= slack);
+    if (beside) goal = beside;
+    else if (!v.stick && off && into(boxAt(v, home)) < -slack) goal = home;
+    else if (!v.stick && off && into(boxAt(v, v.was!)) <= slack) goal = v.was!;
+    else if (!v.stick && !off && into(boxAt(v, home)) <= slack) goal = home;
     else {
-      const spot = labelSpot(v.o, VALUE_OFF_PX * page, v.half, v.way, [], placed);
+      const spot = labelSpot(v.o, (v.stick?.r ?? 0) + VALUE_OFF_PX * page, v.half, v.way, [], placed, v.stick ? [{ a: v.stick.ends[0], b: v.stick.ends[1], r: v.stick.r }] : [], v.stick ? STICK_FARTHER : 1);
       goal = { a: Math.atan2(spot.y - v.o.y, spot.x - v.o.x), r: Math.hypot(spot.x - v.o.x, spot.y - v.o.y) };
     }
     placed.push(boxAt(v, goal));
@@ -260,12 +310,12 @@ export function labelSpot(
 
 /**
  * How much of a conformer set each conformer is at room temperature (298.15
- * K), by Boltzmann: from its energy in hartrees - each weighed by its
- * degeneracy where its conformer search said one - the shares adding up to
- * one.
+ * K), by Boltzmann: from its energy in hartrees - each weighed by how much
+ * it counts, where that is given (lib/boltzmann `weightsOf`) - the shares
+ * adding up to one.
  */
-export function populations(energies: readonly number[], degeneracies?: readonly number[]): number[] {
-  return boltzmann(energies, ROOM_TEMPERATURE, degeneracies);
+export function populations(energies: readonly number[], weights?: readonly number[]): number[] {
+  return boltzmann(energies, ROOM_TEMPERATURE, weights);
 }
 
 /**
@@ -273,18 +323,33 @@ export function populations(energies: readonly number[], degeneracies?: readonly
  * step found them, or else by Boltzmann at room temperature (`populations`)
  * - none of only a part of a search's conformers (`partOf`), whose shares
  * of these alone would not be the compound's, nor where its energies are
- * not each frame's, nor where a frame is no minimum (`sharesWithheld`).
+ * not each frame's, nor where a frame is no minimum (`sharesWithheld`), nor
+ * while in how many ways each lies on itself, which its share counts by, is
+ * still being measured (workflow/forms).
  */
 /** Why a structure of several parts, each searched alone, has no shares, nor Populations or Ensemble of it (docs/WORKSPACE.md, *A structure of several parts*). */
 export const PARTS_ALONE_WHY = "each part's conformers are its own: no shares of the whole are given";
 
-export function sharesOf(m: Pick<Molecule3D, "frames" | "shares" | "conformerSet" | "partOf" | "partsAlone" | "energies" | "degeneracies" | "failed" | "imaginary" | "numbers" | "marksUnread">): number[] | undefined {
+export function sharesOf(m: Pick<Molecule3D, "frames" | "shares" | "conformerSet" | "partOf" | "partsAlone" | "mayHoldCopies" | "energies" | "degeneracies" | "countsFrom" | "symmetryNumbers" | "failed" | "imaginary" | "numbers" | "marksUnread">): number[] | undefined {
   const n = 1 + (m.frames?.length ?? 0);
-  if (sharesWithheld(m)) return undefined;
+  // (nor while whether copies are among them is still being asked: withheld, and nothing said - workflow/copies)
+  if (m.mayHoldCopies || sharesWithheld(m)) return undefined;
   if (m.shares?.length === n) return m.shares;
   // (shares need every conformer's energy: a frame its file gave none leaves them out - each frame keeping its own)
-  return m.conformerSet && !m.partOf && m.energies?.length === n && m.energies.every(Number.isFinite) ? populations(m.energies, m.degeneracies) : undefined;
+  if (!m.conformerSet || m.partOf || m.energies?.length !== n || !m.energies.every(Number.isFinite)) return undefined;
+  const counted = countedFrames(m);
+  return counted && populations(m.energies, weightsOf(counted));
 }
+
+/** The shares a molecule would have, were nothing of its frames still to be measured and no copies among them (`sharesOf`): for whether it has any to come, never for their numbers. */
+export const sharesOnceKnown = (m: Parameters<typeof sharesOf>[0]): number[] | undefined => sharesOf({ ...symmetryAsKnown(m), mayHoldCopies: undefined });
+
+/** Whether *Paleness by share* is offered on a molecule's menu: its conformers are shown together (`together`), and it has shares for them to be as pale as. */
+export const byShareOffered = (m: Parameters<typeof sharesOf>[0], together: boolean): boolean => together && (m.frames?.length ?? 0) > 0 && !!sharesOf(m);
+
+/** Why *Paleness by share* cannot be, on the menu of a set that would have shares but for the copies among them (workflow/copies): none, where it is offered or where it has none to give - nor while they are asked for. */
+export const byShareWhy = (m: Parameters<typeof sharesOf>[0], together: boolean): string | undefined =>
+  m.mayHoldCopies === true && together && (m.frames?.length ?? 0) > 0 && sharesOnceKnown(m) ? COPIES_WHY : undefined;
 
 /**
  * Why a conformer set shows no shares: a frame that is no minimum - its
@@ -292,12 +357,15 @@ export function sharesOf(m: Pick<Molecule3D, "frames" | "shares" | "conformerSet
  * imaginary frequency - whose energy weighed as a minimum's would share
  * out nothing real, named by its number, as *Populations* names one it
  * refuses (workflow/meno `notAllMinima`); or that its file's marks of that
- * did not read (`marksUnread`); or a frame its file gave no energy. None
+ * did not read (`marksUnread`); or a frame its file gave no energy; or that
+ * copies of one conformer are among them (`mayHoldCopies`). None
  * where each frame is one, with its energy.
  */
-export function sharesWithheld(m: Pick<Molecule3D, "frames" | "failed" | "imaginary" | "numbers" | "marksUnread" | "partsAlone"> & Partial<Pick<Molecule3D, "energies">>): string | null {
+export function sharesWithheld(m: Pick<Molecule3D, "frames" | "failed" | "imaginary" | "numbers" | "marksUnread" | "partsAlone" | "mayHoldCopies"> & Partial<Pick<Molecule3D, "energies">>): string | null {
   // (a structure of several parts, each searched alone: one part varied at a time, the rest at their lowest - no compound's population)
   if (m.partsAlone) return PARTS_ALONE_WHY;
+  // (copies of one conformer, each weighed apart: a share of nothing - workflow/copies)
+  if (m.mayHoldCopies === true) return COPIES_WHY;
   // (its file's marks of which frames failed did not read: whether each is a minimum is not known)
   if (m.marksUnread) return `whether each frame finished, and so is a minimum, is not known: ${RECORD_UNREAD} - no shares are given`;
   const n = 1 + (m.frames?.length ?? 0);
@@ -339,17 +407,17 @@ export function lookOf(m: Pick<Molecule3D, "look">): Look {
 /** Molecules in 3D each in the look `looks` gives it, where it gives one - the same list where it gives none. */
 export function withLooks<M extends Pick<Molecule3D, "id" | "look">>(list: readonly M[], looks: Readonly<Record<number, Look>>): M[] {
   if (!Object.keys(looks).length) return list as M[];
-  return list.map((m) => (looks[m.id] && looks[m.id] !== lookOf(m) ? { ...m, look: looks[m.id] } : m));
+  return list.map((m) => (looks[m.id] && looks[m.id] !== lookOf(m) ? shownAs(m, { ...m, look: looks[m.id] }) : m));
 }
 
 /** Each molecule with what its search going on has brought so far (`grown`, by id) over what the document holds of it. */
-export function withGrowth<M extends Pick<Molecule3D, "id" | "frames">>(list: readonly M[], grown: Readonly<Record<number, Growing3D>>): M[] {
+export function withGrowth<M extends Pick<Molecule3D, "id" | "frames" | "symmetryNumbers">>(list: readonly M[], grown: Readonly<Record<number, Growing3D>>): M[] {
   if (!Object.keys(grown).length) return list as M[];
   return list.map((m) => {
     const g = grown[m.id]?.grown;
     if (!g) return m;
-    const { frames: _frames, ...rest } = m;
-    return { ...rest, ...g } as unknown as M;
+    const { frames: _frames, symmetryNumbers: _symmetry, ...rest } = m;
+    return shownAs(m, { ...rest, ...g } as unknown as M);
   });
 }
 
@@ -359,19 +427,31 @@ export type Solid = {
   frames: Float32Array[];
   /** Each atom's radius as each look draws it: none, where the look leaves it out (`hidden`). */
   radii: Record<Look, Float32Array>;
+  /** Each atom's radius as each look has it, those it leaves out as well: what one shown or hidden grows to, or shrinks from. */
+  sizes: Record<Look, Float32Array>;
   /** The atoms each look leaves out - those its ribbons stand for, the hydrogens on carbon where it hides them: 1, left out. */
   hidden: Record<Look, Uint8Array>;
   /** Whether each look leaves out hydrogens on carbon it would draw: the molecule says so (`HIDDEN_MARK`). */
   hidesH: Record<Look, boolean>;
   /** How many atoms each look counts toward a very large drawing (utils/largeDrawing): lib/chem/style3d `countedAtoms`. */
   counted: Record<Look, number>;
-  /** Whether each look draws its chains as ribbons (Ribbon3D). */
+  /** Whether each look draws its chains as ribbons, all or some of them. */
   ribbons: Record<Look, boolean>;
+  /** The ribbons each look draws: the runs, and which residues' own atoms they go through (lib/chem/biopolymer `chainLayers`). */
+  bands: Record<Look, { runs: readonly ChainRun[]; through: Uint8Array | null }>;
+  /**
+   * The atoms nothing in each look shows: 1, left out (`hidden`), and no
+   * ribbon drawn goes along it. A ribbon shows the backbone atom of each of
+   * its residues - what a press on it takes - so that a measurement to one
+   * is drawn (`seenShare`).
+   */
+  unseen: Record<Look, Uint8Array>;
   /**
    * How far each atom reaches as each look draws it - its ball; or, a
    * chain's backbone atom where the chain is a ribbon, the ribbon's half
-   * width about it: what the molecule is found by under the pointer, and
-   * what room it takes.
+   * width about it: what room the molecule takes, and how near its outline
+   * the pointer is (`onMolecule`). What of it is under the pointer is what
+   * is drawn there: components/frontPart.
    */
   extent: Record<Look, Float32Array>;
   /** How far it reaches from its centre in any frame, all each look draws. */
@@ -385,11 +465,14 @@ export type Solid = {
   ends: Record<Look, (BondEnds | null)[] | null>;
 };
 
-// (by its atoms, which a move, a new look or a measurement leave as they were)
-const solids = new WeakMap<object, WeakMap<Style3D, { frames: unknown; solid: Solid }>>();
+// (by its atoms, which a move, a new look or a measurement leave as they were; the style; and what is chosen of its chains -
+//  each apart, so that two copies of an entry shown otherwise are each worked out once)
+const solids = new WeakMap<object, WeakMap<Style3D, WeakMap<object, { frames: unknown; solid: Solid }>>>();
+/** What is chosen of the chains of a molecule nothing is chosen of. */
+const NOTHING_CHOSEN = {};
 
 /** Each atom's place in a frame, about the frame's centre, in world units. */
-function placesOf(xyz: ArrayLike<number>, n: number): Float32Array {
+export function placesOf(xyz: ArrayLike<number>, n: number): Float32Array {
   let cx = 0, cy = 0, cz = 0;
   for (let i = 0; i < n; i++) {
     cx += xyz[3 * i];
@@ -411,21 +494,26 @@ function placesOf(xyz: ArrayLike<number>, n: number): Float32Array {
   return local;
 }
 
-export function solidOf(m: Molecule3D, style: Style3D): Solid {
+export function solidOf(m: Molecule3D, given: Style3D): Solid {
+  // (a superposed structure's own style differs in colours alone: utils/memberLook)
+  const style = shapedBy(given);
   let byStyle = solids.get(m.atoms);
   if (!byStyle) solids.set(m.atoms, (byStyle = new WeakMap()));
-  const known = byStyle.get(style);
+  let byChains = byStyle.get(style);
+  if (!byChains) byStyle.set(style, (byChains = new WeakMap()));
+  const known = byChains.get(m.chainsDrawn ?? NOTHING_CHOSEN);
   if (known && known.frames === m.frames) return known.solid;
   const n = m.atoms.length;
   const first = m.atoms.flatMap((a) => [a.x, a.y, a.z]);
   // (a frame that does not hold every atom is left out)
   const frames = [first, ...(m.frames ?? []).filter((f) => f.length === 3 * n)].map((f) => placesOf(f, n));
   const k = WORLD_PER_ANGSTROM;
-  const hidden = { primary: hiddenAtoms(m, style.primary), secondary: hiddenAtoms(m, style.secondary) };
+  // (what each look draws of its chains, as the chemist has chosen in it)
+  const layers = { primary: layersOf(m, style.primary, m.chainsDrawn?.primary), secondary: layersOf(m, style.secondary, m.chainsDrawn?.secondary) };
+  const hidden = { primary: hiddenAtoms(m, style.primary, layers.primary), secondary: hiddenAtoms(m, style.secondary, layers.secondary) };
   const ends = { primary: endsAt(m, style.primary), secondary: endsAt(m, style.secondary) };
-  const radiiOf = (look: Look) =>
+  const sizesOf = (look: Look) =>
     Float32Array.from(m.atoms, (a, i) => {
-      if (hidden[look][i]) return 0;
       const r = atomRadius(a.el, style[look]);
       const end = ends[look]?.[i];
       if (!end) return r * k;
@@ -435,15 +523,26 @@ export function solidOf(m: Molecule3D, style: Style3D): Solid {
       // (a joint as large as takes the lines' ends in; with a curve, no ball of its own: as thin as the lines, inside where they turn)
       return (end === "joint" ? Math.max(r, bondReach(order, bondR)) : end === "curve" ? BOND_LINE * bondR : r) * k;
     });
+  const sizes = { primary: sizesOf("primary"), secondary: sizesOf("secondary") };
+  const radiiOf = (look: Look) => sizes[look].map((r, i) => (hidden[look][i] ? 0 : r));
   const radii = { primary: radiiOf("primary"), secondary: radiiOf("secondary") };
-  const ribbons = { primary: ribbonsOf(m, style.primary), secondary: ribbonsOf(m, style.secondary) };
+  const bandOf = (look: Look) => ({ runs: layers[look]?.runs ?? [], through: layers[look]?.through ?? null });
+  const bands = { primary: bandOf("primary"), secondary: bandOf("secondary") };
+  const ribbons = { primary: ribbonsOf(m, style.primary, layers.primary), secondary: ribbonsOf(m, style.secondary, layers.secondary) };
   // (a ribbon's backbone atoms reach as far as the ribbon does about them)
-  const traces = m.biopolymer && (ribbons.primary || ribbons.secondary) ? chainRuns(m.biopolymer, m.atoms).flatMap((r) => r.trace) : [];
   const extentOf = (look: Look) => {
     const e = Float32Array.from(radii[look]);
-    if (ribbons[look]) for (const i of traces) e[i] = Math.max(e[i], RIBBON_REACH * k);
+    for (const run of bands[look].runs) for (const i of run.trace) e[i] = Math.max(e[i], RIBBON_REACH * k);
     return e;
   };
+  // (and are seen in it)
+  const unseenOf = (look: Look) => {
+    if (!ribbons[look]) return hidden[look];
+    const u = Uint8Array.from(hidden[look]);
+    for (const run of bands[look].runs) for (const i of run.trace) u[i] = 0;
+    return u;
+  };
+  const unseen = { primary: unseenOf("primary"), secondary: unseenOf("secondary") };
   const extent = { primary: extentOf("primary"), secondary: extentOf("secondary") };
   const reachOf = (r: Float32Array) => {
     let reach = 0;
@@ -452,25 +551,30 @@ export function solidOf(m: Molecule3D, style: Style3D): Solid {
     }
     return reach;
   };
-  const hidesH = { primary: hidesCarbonHydrogens(m, style.primary), secondary: hidesCarbonHydrogens(m, style.secondary) };
-  const counted = { primary: countedAtoms(m, style.primary, hidden.primary), secondary: countedAtoms(m, style.secondary, hidden.secondary) };
-  const solid = { frames, radii, hidden, hidesH, counted, ribbons, extent, reach: { primary: reachOf(extent.primary), secondary: reachOf(extent.secondary) }, ends };
-  byStyle.set(style, { frames: m.frames, solid });
+  const hidesH = { primary: hidesCarbonHydrogens(m, style.primary, layers.primary), secondary: hidesCarbonHydrogens(m, style.secondary, layers.secondary) };
+  const counted = { primary: countedAtoms(m, style.primary, layers.primary, hidden.primary), secondary: countedAtoms(m, style.secondary, layers.secondary, hidden.secondary) };
+  const solid = { frames, radii, sizes, hidden, unseen, hidesH, counted, ribbons, bands, extent, reach: { primary: reachOf(extent.primary), secondary: reachOf(extent.secondary) }, ends };
+  byChains.set(m.chainsDrawn ?? NOTHING_CHOSEN, { frames: m.frames, solid });
   return solid;
 }
 
+/** How large each atom's ball is drawn in the look `m` has: 0, one that look leaves out. The same list while neither changes. */
+export const ballsDrawn = (m: Carried3D, style: Style3D): ArrayLike<number> => solidOf({ ...m, id: 0 }, style).radii[lookOf(m)];
+
 /**
- * How much of atoms `atoms` is drawn as a molecule goes over from its
- * primary look to its secondary (`fill`, 0 to 1): none of an atom either
- * look leaves out, while that look is shown - what is drawn of one of
+ * How much of atoms `atoms` is seen as a molecule goes over from its
+ * primary look to its secondary (`fill`, 0 to 1), from how much of each atom
+ * each look leaves out (`gone`: `Solid.unseen` or `Solid.hidden`, or on
+ * their way as one is shown or hidden - utils/layersShown): none of an atom
+ * a look leaves out, while that look is shown - what is drawn of one of
  * them, a chosen atom's ring or a measurement, goes with it, as a bond to
  * it does; the least of any of them.
  */
-export function seenShare(hidden: Solid["hidden"], atoms: readonly number[], fill: number): number {
+export function seenShare(gone: Record<Look, ArrayLike<number>>, atoms: readonly number[], fill: number): number {
   let least = 1;
   for (const i of atoms) {
-    const p = hidden.primary[i] ? 0 : 1;
-    least = Math.min(least, p + ((hidden.secondary[i] ? 0 : 1) - p) * fill);
+    const p = 1 - gone.primary[i];
+    least = Math.min(least, p + (1 - gone.secondary[i] - p) * fill);
   }
   return least;
 }
@@ -497,10 +601,11 @@ export function frameBondsOf(m: Pick<Molecule3D, "atoms" | "bonds" | "frames" | 
   const index = new Map<number, number>();
   const bonds: ParsedBond[] = [];
   // (a bond its first frame has keeps the order found for it: utils/completeness)
-  const ordered = new Map(m.bonds.map((b) => [keyOf(b.a1, b.a2), b.order]));
-  const radii = bondRadii(m.atoms.map((a) => a.el));
+  const ordered = new Map(m.bonds.map((b) => [keyOf(b.a1, b.a2), b]));
+  const els = m.atoms.map((a) => a.el);
+  const radii = bondRadii(els);
   const each = xyzs.map((xyz) => {
-    const pairs = bondedPairs(xyz, radii);
+    const pairs = bondedPairs(xyz, els, radii);
     const ks: number[] = [];
     for (let j = 0; j < pairs.length; j += 2) {
       const key = keyOf(pairs[j], pairs[j + 1]);
@@ -508,7 +613,8 @@ export function frameBondsOf(m: Pick<Molecule3D, "atoms" | "bonds" | "frames" | 
       if (k === undefined) {
         k = bonds.length;
         index.set(key, k);
-        bonds.push({ a1: pairs[j], a2: pairs[j + 1], order: ordered.get(key) || 1 });
+        const found = ordered.get(key);
+        bonds.push({ a1: pairs[j], a2: pairs[j + 1], order: found?.order || 1, ...(found && isQuadruple(found) ? { quadruple: true as const } : {}) });
       }
       ks.push(k);
     }
@@ -524,8 +630,14 @@ export function frameBondsOf(m: Pick<Molecule3D, "atoms" | "bonds" | "frames" | 
   return v;
 }
 
-/** A bond as drawn in 3D: one of a molecule's, or a stick to a centre (`withCentres`), its atoms its `endpoints`. */
-export type DrawnBond = ParsedBond & { endpoints?: number[] };
+/** A bond as drawn in 3D: one of a molecule's, or a stick to a centre (`withCentres`), its atoms its `endpoints`; or a forming bond's dashed stick (`drawnBonds`). */
+export type DrawnBond = ParsedBond & {
+  endpoints?: number[];
+  /** The dashed stick of the forming bond marked so (`formingKey`), and the bond, by its place in the list, whose place it takes: none, where its two atoms are not bonded. */
+  dashed?: { mark: string; over: number | null };
+  /** Drawn as the dashed stick of the forming bond marked so, in place of its own lines. */
+  under?: string;
+};
 
 const centreBonds = new WeakMap<readonly ParsedBond[], { centres: Molecule3D["centres"]; bonds: DrawnBond[] }>();
 
@@ -551,6 +663,40 @@ export function withCentres(m: Pick<Molecule3D, "atoms" | "centres">, bonds: Par
   );
   const out = extra.length ? [...bonds, ...extra] : bonds;
   centreBonds.set(bonds, { centres: m.centres, bonds: out });
+  return out;
+}
+
+/** Two atoms marked as joined by a forming bond, whichever of them is said first. */
+export const formingKey = (a: number, b: number): string => (a < b ? `${a}-${b}` : `${b}-${a}`);
+
+/** Whether two of a molecule's atoms are marked as joined by a forming bond. */
+export const isForming = (m: Pick<Molecule3D, "forming">, a: number, b: number): boolean => !!m.forming?.some(([p, q]) => formingKey(p, q) === formingKey(a, b));
+
+const formingBonds = new WeakMap<readonly ParsedBond[], { forming: Molecule3D["forming"]; bonds: DrawnBond[] }>();
+
+/**
+ * The bonds drawn for `bonds` of molecule `m`: those, each in its place;
+ * its sticks to centres after them (`withCentres`); and after those a
+ * dashed stick for each forming bond marked on it (`Molecule3D.forming`) -
+ * where its two atoms are bonded, in place of that bond's own lines
+ * (`under`). The bonds themselves, where it has neither.
+ */
+export function drawnBonds(m: Pick<Molecule3D, "atoms" | "centres" | "forming">, bonds: ParsedBond[]): DrawnBond[] {
+  const all: DrawnBond[] = withCentres(m, bonds);
+  // (bonds that hold them already, as they are: never twice)
+  if (!m.forming?.length || all.some((b) => b.dashed)) return all;
+  const known = formingBonds.get(all);
+  if (known && known.forming === m.forming) return known.bonds;
+  const n = m.atoms.length;
+  const marked = new Map(m.forming.filter(([a, b]) => a !== b && [a, b].every((i) => Number.isInteger(i) && i >= 0 && i < n)).map(([a, b]) => [formingKey(a, b), { a1: a, a2: b, over: null as number | null }]));
+  const out = all.map((b, i): DrawnBond => {
+    const mark = b.endpoints?.length ? undefined : marked.get(formingKey(b.a1, b.a2));
+    if (!mark) return b;
+    mark.over = i;
+    return { ...b, under: formingKey(b.a1, b.a2) };
+  });
+  for (const [mark, { a1, a2, over }] of marked) out.push({ a1, a2, order: 1, dashed: { mark, over } });
+  formingBonds.set(all, { forming: m.forming, bonds: out });
   return out;
 }
 
@@ -587,6 +733,25 @@ export function heightOf(m: Pick<Molecule3D, "at" | "magnified">, s: Solid, look
 export function magnifiedOf(m: Pick<Molecule3D, "magnified">): number {
   const k = m.magnified;
   return k != null && Number.isFinite(k) && k > 0 ? k : 1;
+}
+
+/**
+ * Where on the page a molecule stands once `added` are among its atoms, so
+ * that the atoms it has are seen where they were: it is drawn, and turned,
+ * about the middle of its atoms, and more atoms move that middle.
+ */
+export const heldAt = (m: Molecule3D, added: readonly { x: number; y: number; z: number }[], turn?: Turn3D): Molecule3D["at"] => heldAs(m, [...m.atoms, ...added], turn);
+
+/** Where on the page a molecule stands once its atoms are `atoms` - more of them, or fewer - so that those it keeps are seen where they were (`heldAt`). */
+export function heldAs(m: Molecule3D, now: readonly { x: number; y: number; z: number }[], turn?: Turn3D): Molecule3D["at"] {
+  const middle = (atoms: readonly { x: number; y: number; z: number }[]) => {
+    const sum = new THREE.Vector3();
+    for (const { x, y, z } of atoms) sum.add(new THREE.Vector3(x, y, z));
+    return sum.divideScalar(atoms.length || 1);
+  };
+  const by = middle(now).sub(middle(m.atoms)).multiplyScalar(WORLD_PER_ANGSTROM * magnifiedOf(m));
+  if (turn) by.applyQuaternion(new THREE.Quaternion(...turn));
+  return { x: m.at.x + by.x, y: m.at.y + by.y, ...(m.at.z != null ? { z: m.at.z + by.z } : {}) };
 }
 
 /** How far a molecule reaches about its centre, in the look shown, as large as it is shown. */
@@ -639,13 +804,14 @@ export function seenOnPage(pose: Pose, eye?: Eye): Seen[] {
 
 /**
  * How far a molecule reaches on the page, as it is turned and shown now, as
- * a camera sees it (`seenOnPage`): what a fit makes room for.
+ * a camera sees it (`seenOnPage`): what a fit makes room for. `of`: those
+ * of its atoms alone.
  */
-export function seenBounds(pose: Pose, eye?: Eye): { minX: number; maxX: number; minY: number; maxY: number } {
+export function seenBounds(pose: Pose, eye?: Eye, of?: ReadonlySet<number>): { minX: number; maxX: number; minY: number; maxY: number } {
   const b = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
-  for (const { x, y, r } of seenOnPage(pose, eye)) {
+  for (const [i, { x, y, r }] of seenOnPage(pose, eye).entries()) {
     // (an atom its look leaves out takes no room)
-    if (r <= 0) continue;
+    if (r <= 0 || (of && !of.has(i))) continue;
     b.minX = Math.min(b.minX, x - r);
     b.maxX = Math.max(b.maxX, x + r);
     b.minY = Math.min(b.minY, y - r);
@@ -671,19 +837,6 @@ export function reachOverFrames(m: Molecule3D, style: Style3D, turn?: Turn3D): {
     r.y1 = Math.max(r.y1, b.maxY);
   }
   return r;
-}
-
-/** The atom seen at a point of the page, the nearest of those there; null where there is none. */
-export function atomAt(pose: Pose, eye: Eye | undefined, x: number, y: number): number | null {
-  let best: number | null = null;
-  let z = -Infinity;
-  seenOnPage(pose, eye).forEach((a, i) => {
-    if (Math.hypot(x - a.x, y - a.y) <= a.r && a.z > z) {
-      best = i;
-      z = a.z;
-    }
-  });
-  return best;
 }
 
 /**
@@ -735,6 +888,76 @@ export function linesOf(order: number): number {
   return order === 2 ? 2 : order === 3 ? 3 : 1;
 }
 
+/** How many dashes a forming bond's stick has, whatever its length - so that along a path it grows and shrinks, and none comes or goes. Even: a gap at its middle, each dash wholly one atom's colour. */
+export const FORMING_DASHES = 4;
+/** The gap between two of them, as a part of a dash. */
+const FORMING_GAP = 0.6;
+
+/** How many lines a bond is drawn with, a forming bond's its dashes. */
+const linesDrawn = (b: DrawnBond): number => (b.dashed ? FORMING_DASHES : linesOf(b.order));
+
+/** Each line drawn for `bonds`, in the order `bondLines` gives them: its bond, by its place among them, and the atoms whose colours its two ends take - a dash's both the nearer atom's. */
+export function drawnLines(bonds: readonly DrawnBond[]): { bond: number; a: number; b: number }[] {
+  return bonds.flatMap((b, bond) =>
+    Array.from({ length: linesDrawn(b) }, (_, k) => {
+      if (!b.dashed) return { bond, a: b.a1, b: b.a2 };
+      const near = k < FORMING_DASHES / 2 ? b.a1 : b.a2;
+      return { bond, a: near, b: near };
+    }),
+  );
+}
+
+/** The most of a forming bond's stick its gaps may take, the rest its dashes'. */
+const FORMING_GAPS_MOST = 0.65;
+/** As many gaps as there is room for, and where they close, one to none: the two outer ones, then the middle one (`formingGaps`). */
+const OUTER_GAPS_CLOSE = [3, 2.6] as const;
+const MIDDLE_GAP_CLOSES = [1, 0.8] as const;
+
+/**
+ * The outer and the middle gap of a forming bond's stick, `length` long between its balls, thick by `r`, at a slant to the eye (`slant`,
+ * the cosine of the angle its axis makes with the line of sight: 0 face on, 1 end on). Each is as long on the screen as it is face on:
+ * the stick is seen shortened, and the round ends of its dashes reach into a gap from both sides. Where there is no room for three such
+ * gaps the outer two close, leaving two dashes, and then the middle one, leaving one - each little by little with the slant, so that
+ * nothing jumps as the molecule turns.
+ */
+export function formingGaps(length: number, r: number, slant: number): { outer: number; middle: number } {
+  const faceOn = (FORMING_GAP * length) / (FORMING_DASHES + (FORMING_DASHES - 1) * FORMING_GAP);
+  const s = Math.min(1, Math.abs(slant));
+  const c = Math.sqrt(1 - s * s);
+  const gap = (faceOn + 2 * r * s) / Math.max(c, 1e-6);
+  const room = (FORMING_GAPS_MOST * length) / gap;
+  const open = ([from, to]: readonly [number, number]) => Math.min(1, Math.max(0, (room - to) / (from - to)));
+  return { outer: gap * open(OUTER_GAPS_CLOSE), middle: gap * open(MIDDLE_GAP_CLOSES) };
+}
+
+/**
+ * A forming bond's dashes from `a` to `b`, between the balls of radii `ra` and `rb` there: the first and the last meeting them, as a stick
+ * does. `toward`: the way to the eye, by which its gaps stay open at a slant (`formingGaps`) - none given, as it is face on.
+ */
+function formingDashes(a: THREE.Vector3, b: THREE.Vector3, r: number, ra: number, rb: number, toward?: THREE.Vector3): BondLine[] {
+  const along = b.clone().sub(a);
+  const length = along.length();
+  const [from, to] = [ra, rb].map((ball) => Math.sqrt(Math.max(0, ball * ball - r * r)));
+  const between = length - from - to;
+  // (balls that meet: nothing of it between them)
+  if (!(between > 1e-6)) return Array.from({ length: FORMING_DASHES }, () => ({ a: a.clone(), b: b.clone(), r: 0 }));
+  along.divideScalar(length);
+  const { outer, middle } = formingGaps(between, r, toward ? along.dot(toward) : 0);
+  const dash = (between - 2 * outer - middle) / FORMING_DASHES;
+  let s = from;
+  return [outer, middle, outer, 0].map((gap) => {
+    const line = { a: a.clone().addScaledVector(along, s), b: a.clone().addScaledVector(along, s + dash), r };
+    s += dash + gap;
+    return line;
+  });
+}
+
+/** The way to the eye - straight above the page - in the frame of a molecule turned by `turn`: what a forming bond's gaps go by (`bondLines`). */
+export const towardEye = (turn?: THREE.Quaternion | null): THREE.Vector3 => {
+  const v = new THREE.Vector3(0, 0, 1);
+  return turn ? v.applyQuaternion(turn.clone().invert()) : v;
+};
+
 /** One line of a bond: from where to where, how thick. */
 export type BondLine = {
   a: THREE.Vector3;
@@ -750,12 +973,24 @@ export type BondLine = {
  * Each bond's lines, from atom to atom about the molecule's centre: a single
  * bond one, of radius `r`; a double bond two, and a triple three, thinner,
  * side by side - in the plane of a neighbouring atom, so that a double bond
- * lies in the plane its atoms make.
+ * lies in the plane its atoms make. A forming bond (`drawnBonds`) its
+ * dashes, between the atoms' balls (`balls`, their radii), and the bond in
+ * whose place it is no thickness - or, one coming or going, as far as it is
+ * there (`level`, 0 to 1, by its mark) - its gaps open however it is seen
+ * (`toward`, the way to the eye in the frame of `places`: `towardEye`).
  */
-export function bondLines(m: Molecule3D, places: Float32Array, r: number, ends?: readonly (BondEnds | null)[] | null, one = false): BondLine[] {
+export function bondLines(
+  m: Molecule3D,
+  places: Float32Array,
+  r: number,
+  ends?: readonly (BondEnds | null)[] | null,
+  one = false,
+  forming: { balls?: (atom: number) => number; level?: (mark: string) => number; toward?: THREE.Vector3 } = {},
+): BondLine[] {
+  const levelOf = (mark: string) => forming.level?.(mark) ?? 1;
   const near: number[][] = m.atoms.map(() => []);
   for (const b of m.bonds as DrawnBond[]) {
-    if (b.endpoints?.length) continue;
+    if (b.endpoints?.length || b.dashed) continue;
     near[b.a1].push(b.a2);
     near[b.a2].push(b.a1);
   }
@@ -771,6 +1006,11 @@ export function bondLines(m: Molecule3D, places: Float32Array, r: number, ends?:
       continue;
     }
     const b = at(bond.a2);
+    if (bond.dashed) {
+      const level = levelOf(bond.dashed.mark);
+      for (const l of formingDashes(a, b, r, forming.balls?.(bond.a1) ?? 0, forming.balls?.(bond.a2) ?? 0, forming.toward)) lines.push({ ...l, r: l.r * level });
+      continue;
+    }
     const n = linesOf(bond.order);
     if (n === 1) {
       lines.push({ a, b, r });
@@ -839,6 +1079,13 @@ export function bondLines(m: Molecule3D, places: Float32Array, r: number, ends?:
       continue;
     }
     for (const o of offsets) lines.push({ a: a.clone().addScaledVector(across, o), b: b.clone().addScaledVector(across, o), r: thin });
+  }
+  const bonds = m.bonds as DrawnBond[];
+  if (bonds.some((b) => b.under)) {
+    drawnLines(bonds).forEach(({ bond }, k) => {
+      const mark = bonds[bond].under;
+      if (mark) lines[k].r *= 1 - levelOf(mark);
+    });
   }
   return lines;
 }
@@ -987,27 +1234,6 @@ export function onMolecule(
   }
   if (d > 0 && ringsOf(m).some((ring) => inPolygon(x, y, ring.map((i) => seen[i])))) d = 0;
   return d <= reach;
-}
-
-/**
- * The bond seen at a point of the page - within its stick, the nearest of
- * those there - or null; in balls and sticks, where a molecule has sticks.
- */
-export function bondAt(m: Molecule3D, pose: Pose, eye: Eye | undefined, x: number, y: number, bondRadius: number): number | null {
-  const seen = seenOnPage(pose, eye);
-  let best: number | null = null;
-  let z = -Infinity;
-  m.bonds.forEach((b, i) => {
-    const a1 = seen[b.a1], a2 = seen[b.a2];
-    if (!(pose.radii[b.a1] > 0 && pose.radii[b.a2] > 0)) return;
-    const r = bondRadius * WORLD_PER_ANGSTROM * ((a1.k + a2.k) / 2);
-    const mid = (a1.z + a2.z) / 2;
-    if (toSegment(x, y, a1, a2) <= r && mid > z) {
-      best = i;
-      z = mid;
-    }
-  });
-  return best;
 }
 
 /** The atom whose centre is seen nearest a point of the page. */
@@ -1276,8 +1502,9 @@ export function pictureMarks(m: Carried3D, style: Style3D, eye?: Eye): SolidMark
   if (solid.ribbons[look] && m.biopolymer) {
     const turned = new Float32Array(places.length);
     for (let i = 0; i < radii.length; i++) at(i).toArray(turned, 3 * i);
-    for (const run of chainRuns(m.biopolymer, m.atoms)) {
-      const line = ribbonPoints(turned, run, m.biopolymer, style.ribbonColours, 1, WORLD_PER_ANGSTROM, 2);
+    const { runs, through } = solid.bands[look];
+    for (const run of runs) {
+      const line = ribbonPoints(turned, run, m.biopolymer, ribbonsBy(style.ribbonColours, m.chainsDrawn?.[look]), 1, WORLD_PER_ANGSTROM, 2, undefined, through);
       for (let j = 0; j + 1 < line.length; j++) {
         const a = seen(line[j].at);
         const b = seen(line[j + 1].at);
@@ -1295,7 +1522,12 @@ export function pictureMarks(m: Carried3D, style: Style3D, eye?: Eye): SolidMark
  */
 export type StereoMark3D = { key: string; atoms: number[]; around: number[]; text: string };
 
-/** The R, S, E and Z a molecule in 3D shows: of those it has (`stereo`), those `only` names (document `stereoShownOf`); none where nothing is named. */
+/** The stereocentres and double bonds a molecule in 3D shows the labels of: those asked for on it, or - none asked for - those its drawing left open. */
+export function stereoShownOf(m: Pick<Molecule3D, "stereo">): { atoms: number[]; bonds: number[] } | null {
+  return m.stereo?.shown ?? m.stereo?.chosen ?? null;
+}
+
+/** The R, S, E and Z a molecule in 3D shows: of those it has (`stereo`), those `only` names (`stereoShownOf`); none where nothing is named. */
 export function stereoMarks3d(m: Pick<Molecule3D, "stereo" | "bonds">, only: { atoms: readonly number[]; bonds: readonly number[] } | null): StereoMark3D[] {
   const st = m.stereo;
   if (!st || !only) return [];
@@ -1471,7 +1703,8 @@ const lastUnfinished = (m: Pick<Molecule3D, "entryFrames" | "notConverged" | "fr
  * hidden; its file's hydrogens missing; hydrogens added to it; its bond
  * orders not known - its own, or a biopolymer's chains' where they are
  * drawn as atoms; atoms of its file's it leaves out, their element not
- * read; an optimisation it was opened from that never converged. All of
+ * read; an optimisation it was opened from that never converged; bonds
+ * a calculation changed, still drawn as they were given. All of
  * it is said in a picture made of it (`notePictureMarks`); on the page,
  * only what is not the chemist's own choice (`notesOf`).
  */
@@ -1485,12 +1718,15 @@ export function saidOf(m: Molecule3D, solid: Solid, look: Look): string[] {
     ...(noHydrogensInFile(m, chainsDrawn) ? [NO_H_MARK, ...(m.bondOrders === "estimated" ? [ESTIMATED_MARK] : [])] : []),
     ...(m.hydrogensAdded?.some((x) => x.by === "chosen") ? [ADDED_MARK] : []),
     ...(m.hydrogensAdded?.some((x) => x.by === "dictionary") ? [CCD_HYDROGENS_MARK] : []),
+    ...(chainsDrawn && stillBareMark(m) ? [stillBareMark(m)!] : []),
     ...(ordersUnknown(m, chainsDrawn) ? [ORDERS_MARK] : []),
     ...(m.framesLeftOut ? [leftOutMark(m.framesLeftOut)] : []),
     ...(m.together ? [TOGETHER_MARK] : []),
+    ...leftOpenMarks(m),
     ...(m.entryFrames ? [entriesMark(m.entryFrames.length, 1 + (m.frames?.length ?? 0), m.noEntryWhy, lastUnfinished(m))] : []),
     ...(m.notConverged ? [notConvergedMark(m.entryFrames ? m.entryFrames.length - (lastUnfinished(m) ? 1 : 0) : 0)] : []),
     ...(m.atomsLeftOut ? [atomsLeftOutMark(m.atomsLeftOut)] : []),
+    ...bondsChangedMarks(m),
   ];
 }
 
@@ -1498,22 +1734,90 @@ export function saidOf(m: Molecule3D, solid: Solid, look: Look): string[] {
  * What a molecule's mark on the page says while it is pointed at: what
  * `saidOf` says, but for what the chemist chose and sees on the molecule -
  * hydrogens on carbon hidden by its look, hydrogens added to it, or from
- * the CCD (the maintainer, 2026-11-25). The rest is about its data.
+ * the CCD (the maintainer, 2026-11-25). The rest is about its data - and
+ * whose motions it keeps, where not all its conformers' (utils/motions).
  */
 export function notesOf(m: Molecule3D, solid: Solid, look: Look): string[] {
-  return saidOf(m, solid, look).filter((t) => !OWN_CHOICE.has(t));
+  return [...saidOf(m, solid, look).filter((t) => !OWN_CHOICE.has(t)), ...motionsSaid(m)];
 }
 
 /** What a molecule says that the chemist chose, and sees: not said on the page. */
 const OWN_CHOICE = new Set([HIDDEN_MARK, ADDED_MARK, CCD_HYDROGENS_MARK]);
 
 /** A molecule's mark of its notes, its width across and its gap over the molecule, in page pixels (a bond is 48): scaled with the page (NotesMark3D). */
-export const NOTES_MARK_PX = 10;
+export const NOTES_MARK_PX = 15;
 export const NOTES_MARK_GAP_PX = 6;
+
+/** What the mark of a molecule's notes is: the warning sign a compound set's table shows before a row to check (pageGl/icons, workflow/CompoundSetTableBody). */
+export const NOTES_SIGN = "warning";
+/**
+ * How large the sign's drawing is, in page pixels: its square, the triangle
+ * in it about as wide as the mark (`NOTES_MARK_PX`) - the drawing leaves a
+ * little room round it. Its line is the drawing's own (1.5 of its 24), so it
+ * grows with it, and the "!" in it reads at this size.
+ */
+export const NOTES_SIGN_PX = 18;
+/** The round the sign takes the pointer in, its reach from the sign's middle in page pixels: its drawing's half and 7 more round it, scaled with the page as all of it is (NotesMark3D). */
+export const NOTES_HIT_PX = NOTES_SIGN_PX / 2 + 7;
 
 /** The words of a molecule's mark (`notesOf`), one line to a note; none, and so no mark, where it says nothing. */
 export function notesTip(notes: readonly string[]): string | null {
   return notes.length ? notes.join("\n") : null;
+}
+
+/** What a molecule made from a drawing says once the drawing has changed since: made again from its menu (PartMenu, *Make again from the drawing*). */
+export const DRAWING_CHANGED = "Its drawing has changed";
+
+/** What a molecule made by editing a result says of it - an edited result is no longer that result: what it was edited from, said in grey. */
+export const editedFrom = (from: string) => `Edited from ${from}`;
+
+/** How the *Rounds* row of a search for conformers that never came to its end stops (utils/workspace `cutShort`). */
+export const CUT_SHORT = ": cut short while it searched";
+
+/** What a molecule whose search for conformers was cut short says of it - it may have more than those it shows: how far it came, as its *Rounds* row has it. None where its search ended, or goes on. */
+export function searchCutShort(made: Molecule3D["made"]): string | null {
+  const rounds = made?.how.find((r) => r.label === "Rounds")?.text;
+  return rounds?.endsWith(CUT_SHORT) ? `Its search for conformers was cut short: ${rounds.slice(0, -CUT_SHORT.length)}` : null;
+}
+
+/**
+ * What a molecule in 3D's one mark says (NotesMark3D, `noticeOf`): what is
+ * wrong - its drawing changed since it was made from it (`drawingChanged`),
+ * and its notes about its data (`notesOf`) - and what only says how it is:
+ * its entries' note where it is no problem (`plainNoteOf`; in a set, where
+ * molecules stand close under its name, left to its frames chip, which says
+ * its frames), its search for conformers cut short (`searchCutShort`; in a
+ * set, left to its chip's rows), and what it was edited from. Under *Bond orders unknown*,
+ * what is said of those read with a charge its file does not give
+ * (`offered`, chem/ordersOffered).
+ */
+export function moleculeSays(m: Molecule3D, solid: Solid, look: Look, at: { drawingChanged?: boolean; inSet?: boolean; offered?: readonly string[] } = {}): { warnings: string[]; info: string[] } {
+  const notes = notesOf(m, solid, look);
+  const plain = plainNoteOf(m);
+  const cut = at.inSet ? null : searchCutShort(m.made);
+  return {
+    warnings: [...(at.drawingChanged ? [DRAWING_CHANGED] : []), ...notes.flatMap((t) => (t === plain ? [] : t === ORDERS_MARK && at.offered ? [t, ...at.offered] : [t]))],
+    info: [...(plain && !at.inSet && notes.includes(plain) ? [plain] : []), ...(cut ? [cut] : []), ...(m.edited ? [editedFrom(m.edited.from)] : [])],
+  };
+}
+
+/**
+ * What a mark that only says how a thing is looks like: the 2D marks' ring
+ * (MarkBoxes2D), drawn in the page's own grey (pageGl/icons) - as wide as
+ * the warning sign's triangle, its line as heavy as the ring's.
+ */
+export const INFO_SIGN = "info-ring";
+
+/**
+ * The one mark of what a thing on the page says (NotesMark3D): the warning
+ * sign where anything of it says what is wrong (`warnings`), else the grey
+ * ring where it only says how it is (`info`: where it was read from, what
+ * it was edited from); its words for the tip, the warnings first, one line
+ * to each. None, and so no mark, where it says nothing.
+ */
+export function noticeOf(warnings: readonly string[], info: readonly string[] = []): { sign: typeof NOTES_SIGN | typeof INFO_SIGN; words: string } | null {
+  const words = notesTip([...warnings, ...info]);
+  return words ? { sign: warnings.length ? NOTES_SIGN : INFO_SIGN, words } : null;
 }
 
 /**

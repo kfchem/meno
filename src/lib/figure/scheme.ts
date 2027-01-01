@@ -8,8 +8,9 @@
  */
 import { chargeMarks, withoutMarks } from "./charges";
 import { boxOf, narrowestBox, shapesOf, type Blob, type Box, type FigureDrawn, type FigureLetter, type Point, type Shapes, type Stroke, type Wedge } from "./drawn";
-import { bondOf, dativeArrows, readFigure, sizedOutlines, type FigureRead } from "./read";
+import { bondOf, dativeArrows, ionLetters, joinsAcross, readFigure, SIGN_BETWEEN, SIGN_BY, signedCorner, sizedOutlines, ION_BY, type FigureRead, type ReadAtom } from "./read";
 import { shapeLetters, sureEnough, type GlyphShape } from "./glyphs";
+import { endingNear } from "./near";
 import type { ArrowForm, ArrowWeight } from "../chem/reactionArrow";
 import type { WordsMark, WordsStyle } from "../chem/captions";
 import { marksOf } from "../chem/captions";
@@ -51,6 +52,10 @@ const cross = (u: Point, v: Point) => u.x * v.y - u.y * v.x;
 const sub = (p: Point, q: Point): Point => ({ x: p.x - q.x, y: p.y - q.y });
 const along = (p: Point, u: Point, t: number): Point => ({ x: p.x + u.x * t, y: p.y + u.y * t });
 
+/** Whether the line from `a` to `b` crosses the one from `p` to `q`. */
+const crosses = (a: Point, b: Point, p: Point, q: Point): boolean =>
+  cross(sub(b, a), sub(p, a)) * cross(sub(b, a), sub(q, a)) < 0 && cross(sub(q, p), sub(a, p)) * cross(sub(q, p), sub(b, p)) < 0;
+
 /** A straight line of an arrow: a stroke, or dashes in a row read as one dashed line - its pieces kept. */
 type Line = { a: Point; b: Point; w: number; ink?: string; dash: boolean; of: object[] };
 
@@ -58,8 +63,8 @@ type Line = { a: Point; b: Point; w: number; ink?: string; dash: boolean; of: ob
 /** What may be a head: its outline's points, whether it is open, what it was drawn as - and, a wedge, from its wide end to its narrow one. */
 type HeadShape = { pts: Point[]; open: boolean; of: object[]; axis?: { base: Point; tip: Point } };
 
-/** A head found at a line's end: its point, whole or half (and on which side of the line, as the page has it), how long, what it was drawn as, and - filled - its outline. */
-type Head = { tip: Point; side: 0 | 1 | -1; open: boolean; length: number; of: object[]; outline?: Point[] };
+/** A head found at a line's end: its point, whole or half (and on which side of the line, as the page has it), how long, what it was drawn as, and - filled - its outline; or that it is one stroke back from the end (`barb`). */
+type Head = { tip: Point; side: 0 | 1 | -1; open: boolean; length: number; of: object[]; outline?: Point[]; barb?: true };
 
 /** Points' hull, anticlockwise as the page's y goes down. */
 function hull(pts: readonly Point[]): Point[] {
@@ -162,6 +167,20 @@ function acrossAt(ts: readonly number[], cs: readonly number[], t: number): numb
   return hi > lo ? hi - lo : 0;
 }
 
+/**
+ * Whether a filled shape is a bar - a hash's line, thick, a short one near a square, a wedge-shaped hash's a little wider on one side:
+ * four corners, each near a right angle (within 30 degrees). It is no head, whichever corner points along the line: a head's point is sharp.
+ */
+function isBar(pts: readonly Point[]): boolean {
+  const round = hull([...pts]);
+  const corners = round.filter((p, i) => {
+    const [q, r] = [round[(i + round.length - 1) % round.length], round[(i + 1) % round.length]];
+    return Math.abs(cross(unit(q, p), unit(p, r))) > Math.sin((10 * Math.PI) / 180) || dot(unit(q, p), unit(p, r)) < 0;
+  });
+  if (corners.length !== 4 || Math.abs(area([...pts])) < 0.95 * Math.abs(area(round))) return false;
+  return corners.every((p, i) => Math.abs(dot(unit(p, corners[(i + 3) % 4]), unit(p, corners[(i + 1) % 4]))) < 0.5);
+}
+
 /** How nearly along the line a wedge-shaped head points, from its wide end to its narrow one: within 35 degrees (a half head's leans off it by half its width). */
 const HEAD_ALONG = Math.cos((35 * Math.PI) / 180);
 
@@ -207,10 +226,13 @@ function headAt(e: Point, u: Point, w: number, shapes: readonly HeadShape[], bar
     const v = unit(near, far);
     const back = -dot(v, u);
     if (back < Math.cos((50 * Math.PI) / 180) || back > Math.cos((10 * Math.PI) / 180)) continue;
-    return { tip: e, side: cross(u, v) > 0 ? 1 : -1, open: true, length: back * len(s), of: [s] };
+    return { tip: e, side: cross(u, v) > 0 ? 1 : -1, open: true, length: back * len(s), of: [s], barb: true };
   }
   return null;
 }
+
+/** How many times as thick as a stroke of its head an arrow's line is, at the most. */
+const THIN_BARB = 3;
 
 /** An arrow being read: its lines from its tail, its line's points, its head, a head at its tail where it has one, and whether it is a retrosynthesis's. */
 type Found = { lines: Line[]; path: Point[]; head: Head; tailHead: Head | null; retro?: true };
@@ -239,31 +261,6 @@ function middleOf(path: readonly Point[]): Point {
     left -= l;
   }
   return path[path.length - 1];
-}
-
-/**
- * The items that may have an end within `r` of a point, in their own order: those with an end in the point's square of a grid of side `r`, or
- * in one of the eight around it - so one with an end nearer is always among them, and a page of thousands of lines is not asked of each.
- */
-export function endingNear<T>(items: readonly T[], ends: (t: T) => readonly Point[], r: number): (p: Point) => readonly T[] {
-  if (!(r > 0) || !Number.isFinite(r)) return () => items;
-  // (a little over r: two points under r apart are never two squares apart for a rounding)
-  const side = r * (1 + 1e-9);
-  const square = (x: number, y: number) => `${Math.floor(x / side)} ${Math.floor(y / side)}`;
-  const at = new Map<string, number[]>();
-  items.forEach((t, i) => {
-    for (const k of new Set(ends(t).map((e) => square(e.x, e.y)))) {
-      const here = at.get(k);
-      if (here) here.push(i);
-      else at.set(k, [i]);
-    }
-  });
-  return (p) => {
-    const [x, y] = [Math.floor(p.x / side), Math.floor(p.y / side)];
-    const by = new Set<number>();
-    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const i of at.get(`${x + dx} ${y + dy}`) ?? []) by.add(i);
-    return [...by].sort((i, j) => i - j).map((i) => items[i]);
-  };
 }
 
 /**
@@ -378,6 +375,7 @@ export function arrowsOf(shapes: Shapes, letters: readonly FigureLetter[], bond:
     ...shapes.wedges.filter((x: Wedge) => x.outline && dist(x.tip, x.base) < 1.2 * bond && !atCentre(x)).map((x): HeadShape => ({ pts: hull(x.outline!), open: false, of: [x], axis: { base: x.base, tip: x.tip } })),
     ...shapes.blobs
       .filter((b: Blob) => b.parts.length === 1 && Math.max(b.box[2] - b.box[0], b.box[3] - b.box[1]) < 1.2 * bond && Math.max(b.box[2] - b.box[0], b.box[3] - b.box[1]) > 0.06 * bond)
+      .filter((b) => b.curved || !isBar(b.pts))
       .map((b): HeadShape => {
         const h = hull(b.pts);
         return { pts: h, open: area(b.pts) < 0.5 * area(h), of: [b] };
@@ -413,6 +411,11 @@ export function arrowsOf(shapes: Shapes, letters: readonly FigureLetter[], bond:
         return dist(at, tip) < tol && dot(unit(far, at), back) < Math.cos((20 * Math.PI) / 180);
       });
       if (atAtom) continue;
+      // (nor two bonds each of whose far ends meets another line than one from the one to the other: a head's strokes end in the open, or at
+      //  its back - prismane's top corner, over the bond broken behind its front face)
+      const goesOnFrom = (far: Point, other: Point) =>
+        lines.some((m) => m !== p && m !== q && ((dist(m.a, far) < tol && dist(m.b, other) >= tol) || (dist(m.b, far) < tol && dist(m.a, other) >= tol)));
+      if (goesOnFrom(pf, qf) && goesOnFrom(qf, pf)) continue;
       chevrons.push({ pts: [tip, pf, qf], open: true, of: [...p.of, ...q.of] });
     }
   }
@@ -460,6 +463,17 @@ export function arrowsOf(shapes: Shapes, letters: readonly FigureLetter[], bond:
     });
   };
 
+  // (a line's end away from `p` stops short of a label: a letter within half its size ahead of it)
+  const runsIntoLabel = (s: { a: Point; b: Point }, p: Point) => {
+    const [near, far] = dist(s.a, p) < dist(s.b, p) ? [s.a, s.b] : [s.b, s.a];
+    const u = unit(near, far);
+    return letters.some((l) => /[A-Za-z]/.test(l.c) && [0, 0.25, 0.5].some((t) => {
+      const q = along(far, u, t * l.size);
+      const pad = 0.1 * l.size;
+      return q.x > l.box[0] - pad && q.x < l.box[2] + pad && q.y > l.box[1] - pad && q.y < l.box[3] + pad;
+    }));
+  };
+
   // arrows drawn as one outline each
   const found: Found[] = [];
   for (const b of shapes.blobs) {
@@ -478,24 +492,38 @@ export function arrowsOf(shapes: Shapes, letters: readonly FigureLetter[], bond:
     ] as const) {
       if (taken(l)) break;
       const u = unit(from, e);
-      const free = headsNear(e, l.w, heads).filter((h) => !h.of.some((o) => used.has(o) || l.of.includes(o)));
+      // (a head's strokes, and a barb, no line far thinner than the arrow's: a bond beside a bar, or two of an atom under a thick line's end)
+      const penned = (o: object) => !("w" in o) || THIN_BARB * (o as Stroke).w >= l.w;
+      const free = headsNear(e, l.w, heads).filter((h) => !h.of.some((o) => used.has(o) || l.of.includes(o)) && (!h.open || h.of.every(penned)));
       // (a barb only by the end: headAt takes one with an end within its tolerance of it)
       const barbTol = Math.max(0.06 * bond, 2 * l.w) * (1 + 1e-9) + 1e-9;
-      const head = headAt(e, u, l.w, free, barbs.filter((b) => !used.has(b) && !l.of.includes(b) && Math.min(dist(b.a, e), dist(b.b, e)) <= barbTol), bond);
+      const head = headAt(e, u, l.w, free, barbs.filter((b) => !used.has(b) && !l.of.includes(b) && penned(b) && Math.min(dist(b.a, e), dist(b.b, e)) <= barbTol), bond);
       if (!head || sharedOpenHead(l, e, u, head)) continue;
       // (nothing but its head where its line ends there - another line ending by it there too: an atom, its bonds a structure's)
       const own = (m: Line) => head.of.some((o) => m.of.includes(o)) || (!!head.outline && onOutline(m.a, head.outline) && onOutline(m.b, head.outline));
       if (linesNear(e).some((m) => m !== l && !taken(m) && (dist(m.a, e) < near || dist(m.b, e) < near) && !own(m))) continue;
+      // (nor a single barb where a wedge begins too: a stereocentre, the barb its next bond)
+      if (head.barb && shapes.wedges.some((w) => dist(w.tip, e) < near)) continue;
       // (back along it: through a corner where one line, and only one, goes on from its end)
       const chain: Line[] = [l];
       const path: Point[] = [e, from];
+      let joint = false;
       for (;;) {
         const end = path[path.length - 1];
         const on = linesNear(end).filter((m) => !chain.includes(m) && !taken(m) && !head.of.some((o) => m.of.includes(o)) && (dist(m.a, end) < near || dist(m.b, end) < near));
+        joint = on.length > 1;
         if (on.length !== 1) break;
         const m = on[0];
         chain.push(m);
         path.push(dist(m.a, end) < near ? m.b : m.a);
+      }
+      // (a single barb running into a label, and a tail that does too, or stops short of a line passing in front of it, or where two
+      //  lines or more meet: a structure's bonds, the barb the next one, cut short at its label - a cage's, drawn at a sharp angle)
+      if (head.barb && head.of.some((o) => runsIntoLabel(o as Stroke, e))) {
+        const [last, tail, before] = [chain[chain.length - 1], path[path.length - 1], path[path.length - 2]];
+        const ahead = along(tail, unit(before, tail), 0.3 * bond);
+        const behind = () => shapes.strokes.some((t) => !chain.some((c) => c.of.includes(t)) && crosses(tail, ahead, t.a, t.b));
+        if (joint || runsIntoLabel(last, before) || behind()) continue;
       }
       path.reverse();
       // (as long as a bond or so at least, its head and its point with it; its head the lesser part)
@@ -668,14 +696,19 @@ export function arrowsOf(shapes: Shapes, letters: readonly FigureLetter[], bond:
   return { arrows, used, usedLetters };
 }
 
+/** How large a "+" is at most, in bonds, to be a charge's by a corner of a structure and no scheme's. */
+const SMALL_SIGN = 0.5;
+/** How far off a letter drawn as an outline a "+" is of its word, at most, for the letter's height: less than a space is wide. */
+const SIGN_GAP = 0.25;
+
 /**
  * The "+" signs drawn with strokes or filled: two strokes crossing at
  * their middles, square to each other and as long, touching nothing; or a
  * filled cross of twelve corners.
  */
-export function plusesOf(shapes: Shapes, bond: number, used: ReadonlySet<object>): { pluses: Point[]; taken: Set<object> } {
+export function plusesOf(shapes: Shapes, bond: number, used: ReadonlySet<object>): { pluses: (Point & { size: number })[]; taken: Set<object> } {
   const taken = new Set<object>();
-  const pluses: Point[] = [];
+  const pluses: (Point & { size: number })[] = [];
   const free = shapes.strokes.filter((s) => !used.has(s) && len(s) > 0.15 * bond && len(s) < 1.2 * bond);
   const ends = shapes.strokes.flatMap((s) => [s.a, s.b]).concat(shapes.wedges.flatMap((w) => [w.tip, w.base]));
   for (let i = 0; i < free.length; i++) {
@@ -695,7 +728,7 @@ export function plusesOf(shapes: Shapes, bond: number, used: ReadonlySet<object>
       if (ends.some((e) => !own.includes(e) && dist(e, pm) < r)) continue;
       taken.add(p);
       taken.add(q);
-      pluses.push({ x: (pm.x + qm.x) / 2, y: (pm.y + qm.y) / 2 });
+      pluses.push({ x: (pm.x + qm.x) / 2, y: (pm.y + qm.y) / 2, size: Math.max(len(p), len(q)) });
     }
   }
   for (const b of shapes.blobs) {
@@ -709,7 +742,7 @@ export function plusesOf(shapes: Shapes, bond: number, used: ReadonlySet<object>
     const arm = 0.3 * Math.max(w, h);
     if (!b.pts.every((p) => Math.abs(p.x - c.x) <= arm || Math.abs(p.y - c.y) <= arm)) continue;
     taken.add(b);
-    pluses.push(c);
+    pluses.push({ ...c, size: Math.max(w, h) });
   }
   return { pluses, taken };
 }
@@ -766,13 +799,15 @@ function rowsOf(letters: readonly FigureLetter[], arrows: readonly SchemeArrow[]
       r.box = [Math.min(r.box[0], l.box[0]), Math.min(r.box[1], l.box[1]), Math.max(r.box[2], l.box[2]), Math.max(r.box[3], l.box[3])];
     } else rows.push({ letters: [l], size: l.size, base: baseOf(l), box: [...l.box] });
   }
-  // (the smaller letters - subscripts, superscripts - each with the line beside it)
+  // (the smaller letters - subscripts, superscripts - each with the line beside it: by the middle of its capitals, a raised one of a
+  // line being nearer the foot of the line over it than its own)
+  const middleOfRow = (r: Row) => r.base - 0.36 * r.size;
   for (const l of letters) {
     if (main.includes(l)) continue;
     const mid = (l.box[1] + l.box[3]) / 2;
     const r = rows
       .filter((r) => mid > r.box[1] - 0.6 * r.size && mid < r.box[3] + 0.5 * r.size && l.box[0] < r.box[2] + 0.6 * r.size && l.box[2] > r.box[0] - 0.6 * r.size)
-      .sort((p, q) => Math.abs(p.base - mid) - Math.abs(q.base - mid))[0];
+      .sort((p, q) => Math.abs(middleOfRow(p) - mid) - Math.abs(middleOfRow(q) - mid))[0];
     if (r) {
       r.letters.push(l);
       r.box = [Math.min(r.box[0], l.box[0]), Math.min(r.box[1], l.box[1]), Math.max(r.box[2], l.box[2]), Math.max(r.box[3], l.box[3])];
@@ -855,6 +890,103 @@ function wordsStretch(a: SchemeArrow): { a: Point; b: Point } {
   return best;
 }
 
+/** The arrow a box - words set at `size`, or a structure - stands over or under, by its place among them: alongside its longest stretch, on one side of it, near; none where it is by none. */
+function arrowBy(box: Box, size: number, arrows: readonly SchemeArrow[]): number | undefined {
+  const centre = boxMiddle(box);
+  let arrow: number | undefined;
+  let nearest = Infinity;
+  arrows.forEach((a, k) => {
+    const s = wordsStretch(a);
+    const u = unit(s.a, s.b);
+    const l = len(s);
+    const t = dot(sub(centre, s.a), u);
+    if (t < -0.1 * l || t > 1.1 * l) return;
+    const corners: Point[] = [
+      { x: box[0], y: box[1] },
+      { x: box[2], y: box[1] },
+      { x: box[0], y: box[3] },
+      { x: box[2], y: box[3] },
+    ];
+    // (some of it alongside the stretch: not all of it before its tail or past its point, as a compound's number by it may be)
+    const ts = corners.map((p) => dot(sub(p, s.a), u));
+    if (Math.max(...ts) <= 0 || Math.min(...ts) >= l) return;
+    const cs = corners.map((p) => cross(u, sub(p, s.a)));
+    if (Math.min(...cs) < 0 && Math.max(...cs) > 0) return;
+    const off = Math.min(...cs.map(Math.abs));
+    if (off > 2.5 * size) return;
+    if (off < nearest) {
+      nearest = off;
+      arrow = k;
+    }
+  });
+  return arrow;
+}
+
+const boxAll = (boxes: readonly Box[]): Box => boxes.reduce((p, b) => [Math.min(p[0], b[0]), Math.min(p[1], b[1]), Math.max(p[2], b[2]), Math.max(p[3], b[3])]);
+/** The sign of the charge an atom read bears, written in its label or drawn by it: naught where it has none. */
+const signOf = (a: ReadAtom): number => {
+  const m = /([+-])\d*(?:\)\d*)?$/.exec(a.label ?? "");
+  return Math.sign((m ? (m[1] === "+" ? 1 : -1) : 0) + (a.marked ?? 0));
+};
+
+/**
+ * A figure read without the ions that are an arrow's conditions: a word over
+ * or under an arrow is one, charged (the H+ of "MeOH, H+", a KF's K+) as any
+ * other (HCl, H2O), so its letters are given back to the words. Told by the
+ * whole block it is written in, as an arrow's words are (`arrowBy`). One by a
+ * structure drawn over that arrow and charged the other way is that
+ * structure's counter-ion, and stays.
+ */
+function conditionsOf(figure: FigureRead, arrows: readonly SchemeArrow[], bond: number): FigureRead {
+  const bonded = new Set(figure.bonds.flatMap((b) => [b.a, b.b]));
+  const ions = arrows.length ? figure.atoms.flatMap((a, i) => (!bonded.has(i) && ionLetters(a).length ? [i] : [])) : [];
+  if (!ions.length) return figure;
+  const at = new Map<FigureLetter, number>();
+  for (const block of blocksOf(rowsOf([...figure.left.letters, ...ions.flatMap((i) => ionLetters(figure.atoms[i]))], arrows), arrows)) {
+    const arrow = arrowBy(boxAll(block.map((r) => r.box)), block[0].size, arrows);
+    if (arrow != null) for (const l of block.flatMap((r) => r.letters)) at.set(l, arrow);
+  }
+  const boxOfAtom = (a: ReadAtom): Box => a.box ?? [a.x, a.y, a.x, a.y];
+  // (the structure an atom is of: every atom its bonds reach)
+  const structureOf = (i: number): ReadAtom[] => {
+    const own = new Set([i]);
+    for (const j of own) for (const b of figure.bonds) if (b.a === j || b.b === j) own.add(b.a === j ? b.b : b.a);
+    return [...own].map((j) => figure.atoms[j]);
+  };
+  const saltOver = (ion: ReadAtom, arrow: number, size: number): boolean => {
+    const box = boxOfAtom(ion);
+    const gap = (b: Box) => Math.hypot(Math.max(b[0] - box[2], box[0] - b[2], 0), Math.max(b[1] - box[3], box[1] - b[3], 0));
+    return [...bonded].some((i) => {
+      if (signOf(figure.atoms[i]) !== -signOf(ion) || gap(boxOfAtom(figure.atoms[i])) > ION_BY * bond) return false;
+      return arrowBy(boxAll(structureOf(i).map(boxOfAtom)), size, arrows) === arrow;
+    });
+  };
+  const out = new Set(
+    ions.filter((i) => {
+      const letters = ionLetters(figure.atoms[i]);
+      const arrow = at.get(letters[0]);
+      return arrow != null && !saltOver(figure.atoms[i], arrow, Math.max(...letters.map((l) => l.size)));
+    }),
+  );
+  if (!out.size) return figure;
+  // (a charge drawn in a ring by it, no letter of its own: written after it, as its sign)
+  const written = [...out].flatMap((i): FigureLetter[] => {
+    const a = figure.atoms[i];
+    const letters = ionLetters(a);
+    const last = letters.reduce((p, l) => (l.box[2] > p.box[2] ? l : p));
+    const [, y0, x1] = last.box;
+    return a.marked ? [...letters, { ...last, loose: undefined, c: a.marked > 0 ? "+" : "-", size: 0.7 * last.size, box: [x1, y0 - 0.2 * last.size, x1 + 0.4 * last.size, y0 + 0.2 * last.size] }] : [...letters];
+  });
+  const to = new Map<number, number>();
+  figure.atoms.forEach((_, i) => !out.has(i) && to.set(i, to.size));
+  return {
+    ...figure,
+    atoms: figure.atoms.filter((_, i) => !out.has(i)),
+    bonds: figure.bonds.map((b) => ({ ...b, a: to.get(b.a)!, b: to.get(b.b)! })),
+    left: { ...figure.left, letters: [...figure.left.letters, ...written] },
+  };
+}
+
 /**
  * The words of a scheme: its letters left over, set in lines and blocks -
  * none across an arrow's line; a "+" alone, as large as the figure's
@@ -881,33 +1013,7 @@ export function wordsOf(letters: readonly FigureLetter[], arrows: readonly Schem
     }
     const styles = lines.flatMap((l, i) => [...l.styles, ...(i < lines.length - 1 ? [undefined] : [])]);
     const written = writtenAsMeant(text, styles);
-    // over or under an arrow: by its longest stretch, within it along, on one side of it, near
-    let arrow: number | undefined;
-    let nearest = Infinity;
-    arrows.forEach((a, k) => {
-      const s = wordsStretch(a);
-      const u = unit(s.a, s.b);
-      const l = len(s);
-      const t = dot(sub(centre, s.a), u);
-      if (t < -0.1 * l || t > 1.1 * l) return;
-      const corners: Point[] = [
-        { x: box[0], y: box[1] },
-        { x: box[2], y: box[1] },
-        { x: box[0], y: box[3] },
-        { x: box[2], y: box[3] },
-      ];
-      // (some of it alongside the stretch: not all of it before its tail or past its point, as a compound's number by it may be)
-      const ts = corners.map((p) => dot(sub(p, s.a), u));
-      if (Math.max(...ts) <= 0 || Math.min(...ts) >= l) return;
-      const cs = corners.map((p) => cross(u, sub(p, s.a)));
-      if (Math.min(...cs) < 0 && Math.max(...cs) > 0) return;
-      const off = Math.min(...cs.map(Math.abs));
-      if (off > 2.5 * block[0].size) return;
-      if (off < nearest) {
-        nearest = off;
-        arrow = k;
-      }
-    });
+    const arrow = arrowBy(box, block[0].size, arrows);
     // (lines set flush left, not about a middle: left)
     const lefts = block.map((r) => r.box[0]);
     const middles = block.map((r) => (r.box[0] + r.box[2]) / 2);
@@ -963,7 +1069,8 @@ export function readScheme(
   // (charges drawn in rings, kept from the arrows and the signs: the structure's - lib/figure/charges)
   const marked = withoutMarks(shapes, chargeMarks(shapes, bond));
   // (letters drawn as outlines and read surely from their shapes - an S, a C, an N of one part - no arrow's head, however like one)
-  const asLetters = new Set((known.length ? shapeLetters(marked, bond, known) : []).filter((l) => /^[A-Za-z0-9]$/.test(l.c) && sureEnough(l)).flatMap((l) => l.from));
+  const lettered = (known.length ? shapeLetters(marked, bond, known) : []).filter((l) => /^[A-Za-z0-9]$/.test(l.c) && sureEnough(l));
+  const asLetters = new Set(lettered.flatMap((l) => l.from));
   const free = asLetters.size ? without(marked, asLetters) : marked;
   // (a dative bond's arrow - short, an atom at each end: a letter, or another line's end - is the structure's bond, no scheme's arrow:
   //  left for the structure's reading, lib/figure/read `dativeArrows`)
@@ -971,10 +1078,26 @@ export function readScheme(
   const atAtom = (p: Point, own: Stroke) => drawn.letters.some((l) => toBox(p, l.box) < 0.5 * bond) || free.strokes.some((s) => s !== own && Math.min(dist(s.a, p), dist(s.b, p)) < 0.1 * bond);
   const dative = new Set<object>(dativeArrows(free, bond).filter((d) => atAtom(d.from, d.stroke) && atAtom(d.to, d.stroke)).flatMap((d) => [d.stroke, d.head, ...(d.dot ? [d.dot] : [])]));
   const { arrows, used, usedLetters } = arrowsOf(dative.size ? without(free, dative) : free, drawn.letters, bond, lineWidth);
-  const signs = plusesOf(free, bond, used);
+  // (a cross as close after such a letter as the next one of its word would stand, or raised over a small count: the sign of its label's charge)
+  const signsOfLabels = free.blobs.filter((b) => lettered.some((l) => {
+    const h = l.box[3] - l.box[1];
+    return b.box[0] > l.box[0] && b.box[0] - l.box[2] < SIGN_GAP * h && b.box[1] < l.box[3] && l.box[1] - b.box[3] < h / 2;
+  }));
+  const signs = plusesOf(free, bond, new Set([...used, ...signsOfLabels]));
   for (const o of signs.taken) used.add(o);
   const rest = without(shapes, used);
-  const figure = readFigure({ ...drawn, letters: drawn.letters.filter((l) => !usedLetters.has(l)) }, reads, known, rest);
+  // (an arrow's conditions are words, an ion among them too: H+ as HCl)
+  const figure = conditionsOf(readFigure({ ...drawn, letters: drawn.letters.filter((l) => !usedLetters.has(l)) }, reads, known, rest), arrows, bond);
+  // (a "+" of lines small and close by a structure's corner is a carbocation's charge, no scheme's: that atom's, and said - unless something
+  // else stands across it, another molecule or a word, which it may join: the scheme's then, and said too)
+  signs.pluses = signs.pluses.filter((p) => {
+    const i = p.size < SMALL_SIGN * bond ? signedCorner(p, figure.atoms, figure.bond || bond) : -1;
+    if (i < 0) return true;
+    const a = figure.atoms[i];
+    const joins = joinsAcross(p, i, figure.atoms, figure.bonds, figure.left.letters.map((l) => l.box), bond);
+    figure.atoms[i] = { ...a, ...(joins ? {} : { marked: (a.marked ?? 0) + 1 }), unsure: [...(a.unsure ?? []), joins ? SIGN_BETWEEN : SIGN_BY] };
+    return joins;
+  });
   const { words: all, pluses } = wordsOf(figure.left.letters, arrows, sizes[Math.floor(sizes.length / 2)]);
   // (a "+" on its line, within a bond of it - or two and a half of its letters' height, where that is further - joins it to the rest)
   const signed = [...signs.pluses, ...pluses];
@@ -1005,7 +1128,7 @@ export function readScheme(
   const words = all.filter((w) => !molecules.includes(w) && !inTable(w) && !within(w));
   const marks = over.marks + all.filter(within).length;
   const { table: _table, ...read } = over.read;
-  return { figure: { ...read, atoms: [...read.atoms, ...written], left: { letters: [], ...(read.left.lines ? { lines: read.left.lines } : {}), ...(read.left.triples ? { triples: read.left.triples } : {}), ...(marks ? { marks } : {}) } }, arrows, pluses: signed, words, bond: atBond };
+  return { figure: { ...read, atoms: [...read.atoms, ...written], left: { letters: [], ...(read.left.lines ? { lines: read.left.lines } : {}), ...(read.left.triples ? { triples: read.left.triples } : {}), ...(marks ? { marks } : {}), ...(shapes.charts ? { charts: shapes.charts } : {}) } }, arrows, pluses: signed, words, bond: atBond };
 }
 
 /** A measurement written over a picture - a distance, an angle, an energy: a number with a decimal point, or with a unit. A compound's number (3, 12a, 4') is none. */

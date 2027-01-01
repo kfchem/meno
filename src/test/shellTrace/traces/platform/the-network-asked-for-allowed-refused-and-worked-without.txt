@@ -1,0 +1,21 @@
+net_state {}
+listen net:task
+listen net:connection
+net_note_blocked {"host":"example.com","reason":"the window is kept from the network"}
+net_set_offline {"offline":false}
+net_grant {"purpose":"app-update"}
+net_grant {"purpose":"plugin-catalogue"}
+ccd_components {"ids":["HOH"],"fetch":false}
+ccd_components {"ids":["HOH","ATP","ZZZ"],"fetch":false}
+ccd_components {"ids":["HOH","ATP","ZZZ"],"fetch":false}
+net_grant {"purpose":"ccd"}
+ccd_components {"ids":["ATP","ZZZ"],"fetch":true,"hosts":["files.wwpdb.org"]}
+ccd_components {"ids":["ATP"],"fetch":false}
+ccd_components {"ids":["ATP"],"fetch":true,"hosts":["files.wwpdb.org"]}
+net_revoke {"purpose":"ccd"}
+net_set_offline {"offline":true}
+ccd_components {"ids":["ATP"],"fetch":false}
+net_set_offline {"offline":false}
+net_grant {"purpose":"python-env:a"}
+net_grant {"purpose":"python-env:b"}
+net_grant {"purpose":"plugin-catalogue"}

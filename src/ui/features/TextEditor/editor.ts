@@ -24,7 +24,7 @@ import {
 } from "../../../lib/text/editing";
 import { lineComposing } from "../../../lib/text/field";
 import type { Command, Unit } from "../../../lib/text/keys";
-import { TAU, follow } from "../../theme/motion";
+import { TAU, follow, frameStep } from "../../theme/motion";
 import { colAt, LINE_PX, lineWidth, xAt } from "./linePictures";
 import type { FieldBox, FieldHost } from "./typingField";
 
@@ -80,11 +80,15 @@ export class Editor implements FieldHost {
   private goalX: number | null = null;
   scrollTop = 0;
   scrollLeft = 0;
+  /** How far above its first line it may be scrolled, in px: the room of a field over its top (the search's). */
+  headroom = 0;
   /** How large the view is, in CSS pixels. */
   viewW = 0;
   viewH = 0;
   composing: Composing | null = null;
   focused = false;
+  /** Read alone, on a page given to be looked at: selected and copied in, and nothing typed, pasted or taken away. */
+  asRead = false;
   /** When the caret was last moved or typed at: it shows, steadily, a moment from then. */
   stirred = 0;
   /** How wide the longest line is, as far as it is known - and the line the IME is composing in, while it does. */
@@ -133,7 +137,7 @@ export class Editor implements FieldHost {
     const goal = this.gutterGoal;
     const now = this.gutter;
     if (now === goal) return false;
-    const next = follow(now, goal, Math.min(dt, 1 / 20), TAU.quick);
+    const next = follow(now, goal, frameStep(dt), TAU.quick);
     this.gutterNow = Math.abs(next - goal) < 0.25 ? goal : next;
     return true;
   }
@@ -208,7 +212,7 @@ export class Editor implements FieldHost {
   }
 
   scrollTo(top: number, left = this.scrollLeft): void {
-    const t = Math.min(Math.max(0, top), this.mostTop);
+    const t = Math.min(Math.max(-this.headroom, top), this.mostTop);
     const l = Math.min(Math.max(0, left), this.mostLeft);
     if (t === this.scrollTop && l === this.scrollLeft) return;
     this.scrollTop = t;
@@ -262,6 +266,7 @@ export class Editor implements FieldHost {
 
   /** An edit typed: made, the selection then `sel` - or the caret after what was put in. */
   edit(e: Edit, sel?: Sel): void {
+    if (this.asRead) return;
     const text = applyEdit(this.text, e);
     this.lines = new Lines(text);
     this.widest = Math.max(this.widest, lineWidth(this.lines.line(this.lines.at(e.from + e.insert.length))));
@@ -279,6 +284,7 @@ export class Editor implements FieldHost {
   }
 
   setComposing(c: Composing | null): void {
+    if (this.asRead) return;
     this.composing = c;
     this.stirred = performance.now();
     this.composedWide = 0;

@@ -84,3 +84,20 @@ describe("what a set's frame shows while the pointer is held", () => {
     expect(setSigns(pressed, deleted)).toEqual(new Map());
   });
 });
+
+describe("an ion of a salt held over a set", () => {
+  /** A sodium (atom 1) in a set's frame, and a chloride (atom 2) at `x`. */
+  const ions = (x: number): WorkspaceDocument => ({ ...emptyWorkspaceDocument(), model: { atoms: [{ id: 1, el: "Na", charge: 1, x: 0, y: 0, r: 0.9 }, { id: 2, el: "Cl", charge: -1, x, y: 0, r: 0.9 }], bonds: [] } });
+  const to = (doc: WorkspaceDocument, x: number) => membersSettled({ ...doc, model: { ...doc.model, atoms: doc.model.atoms.map((a) => (a.id === 2 ? { ...a, x } : a)) } }, doc);
+
+  it("shows that the set takes it, or lets go of it, though it is one member with its counter-ion", () => {
+    const frame = { x0: -2, y0: -2, x1: 4, y1: 2 };
+    const outside = addSet(ions(30), frame);
+    const over = to(outside, 2);
+    expect(over.sets![0].members).toMatchObject([{ structure: [1, 2] }]);
+    expect(setSigns(outside, over)).toEqual(new Map([[1, "takes"]]));
+    const inside = addSet(ions(2), frame);
+    expect(setSigns(inside, to(inside, 2.5))).toEqual(new Map());
+    expect(setSigns(inside, to(inside, 30))).toEqual(new Map([[1, "letsGo"]]));
+  });
+});

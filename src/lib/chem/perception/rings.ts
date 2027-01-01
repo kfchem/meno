@@ -38,6 +38,9 @@ export type Edge = readonly [number, number];
 /** A double bond in a ring of this many atoms or fewer states no cis or trans (the reader's and the CIP's number; stereo/units, and the aromatic form's side kept). */
 export const SMALL_RING = 7;
 
+/** Rings this size and over are macrocycles: to the layout, and where rings are counted by families (./ringFamilies). Meno's own line, not a published one. */
+export const MACROCYCLE = 9;
+
 /** A ring kept, with the atom and bond (global indices) it was first found from. */
 type Found = { ring: number[]; v: number; e: number };
 
@@ -127,8 +130,24 @@ export function ringParts(n: number, edges: readonly Edge[]): { atoms: number[];
   return parts;
 }
 
-/** The rings of one connected part, by its own indices, each with what it was first found from. */
-function ringsOfPart(n: number, edges: readonly Edge[]): Found[] {
+/** The rings of one connected part, by its own indices, each with what it was first found from: kept for the parts last asked for, which a drawing being judged asks for again and again. */
+function ringsOfPart(n: number, edges: readonly Edge[]): readonly Found[] {
+  const part = `${n}|${edges.join(";")}`;
+  const kept = partsFound.get(part) ?? foundIn(n, edges);
+  partsFound.delete(part);
+  partsFound.set(part, kept);
+  if (partsFound.size > PARTS_KEPT) partsFound.delete(partsFound.keys().next().value!);
+  return kept;
+}
+
+/** How many parts' rings are kept (`ringsOfPart`). */
+const PARTS_KEPT = 64;
+
+/** The rings of the parts last asked for, by their atoms' number and bonds, the oldest let go first (`ringsOfPart`). */
+const partsFound = new Map<string, readonly Found[]>();
+
+/** The rings of one connected part (`ringsOfPart`), found. */
+function foundIn(n: number, edges: readonly Edge[]): Found[] {
   const adj: { to: number; edge: number }[][] = Array.from({ length: n }, () => []);
   edges.forEach(([a, b], e) => {
     adj[a].push({ to: b, edge: e });
@@ -222,6 +241,37 @@ function ringsOfPart(n: number, edges: readonly Edge[]): Found[] {
   return kept;
 }
 
+/** Cycles, each by its bonds over GF(2), no two with the same pivot: each reduced by those before it. */
+export type CycleBasis = { pivot: number; v: Uint32Array }[];
+
+/**
+ * The cycles through `atoms` as sets of bonds, which add over GF(2): a ring's, and what is left of one when those of `basis` are taken out
+ * (`reduce` changes the one given), with its first bond, -1 for nothing left. What is left has no basis cycle's pivot, so two cycles that
+ * differ by a sum of the basis leave the same.
+ */
+export function cycleSpace(atoms: ReadonlySet<number>, neighbours: readonly (readonly number[])[]) {
+  const bondIndex = new Map<string, number>();
+  const key = (a: number, b: number) => (a < b ? `${a},${b}` : `${b},${a}`);
+  for (const a of atoms) for (const b of neighbours[a]) if (atoms.has(b) && !bondIndex.has(key(a, b))) bondIndex.set(key(a, b), bondIndex.size);
+  const words = Math.ceil(bondIndex.size / 32);
+  const vectorOf = (ring: readonly number[]): Uint32Array => {
+    const v = new Uint32Array(words);
+    ring.forEach((a, i) => {
+      const e = bondIndex.get(key(a, ring[(i + 1) % ring.length]))!;
+      v[e >>> 5] ^= 1 << (e & 31);
+    });
+    return v;
+  };
+  const reduce = (v: Uint32Array, basis: Readonly<CycleBasis>): number => {
+    for (const { pivot, v: b } of basis) {
+      if (v[pivot >>> 5] & (1 << (pivot & 31))) for (let w = 0; w < words; w++) v[w] ^= b[w];
+    }
+    for (let w = 0; w < words; w++) if (v[w]) return w * 32 + (31 - Math.clz32(v[w] & -v[w]));
+    return -1;
+  };
+  return { vectorOf, reduce };
+}
+
 /**
  * Every ring among `rings` (a smallest set, or part of one: a ring system's)
  * and every other cycle through their atoms that no sum of shorter rings
@@ -236,27 +286,7 @@ export function ringsAlike(rings: readonly (readonly number[])[], neighbours: re
   if (!rings.length) return [];
   const atoms = new Set(rings.flat());
   const longest = Math.max(...rings.map((r) => r.length));
-  // each cycle by its bonds, over GF(2)
-  const bondIndex = new Map<string, number>();
-  const key = (a: number, b: number) => (a < b ? `${a},${b}` : `${b},${a}`);
-  for (const a of atoms) for (const b of neighbours[a]) if (atoms.has(b) && !bondIndex.has(key(a, b))) bondIndex.set(key(a, b), bondIndex.size);
-  const words = Math.ceil(bondIndex.size / 32);
-  const vectorOf = (ring: readonly number[]) => {
-    const v = new Uint32Array(words);
-    ring.forEach((a, i) => {
-      const e = bondIndex.get(key(a, ring[(i + 1) % ring.length]))!;
-      v[e >>> 5] ^= 1 << (e & 31);
-    });
-    return v;
-  };
-  // (reduced against the rings shorter than it: nothing left, a sum of them)
-  const reduce = (v: Uint32Array, basis: readonly { pivot: number; v: Uint32Array }[]) => {
-    for (const { pivot, v: b } of basis) {
-      if (v[pivot >>> 5] & (1 << (pivot & 31))) for (let w = 0; w < words; w++) v[w] ^= b[w];
-    }
-    for (let w = 0; w < words; w++) if (v[w]) return w * 32 + (31 - Math.clz32(v[w] & -v[w]));
-    return -1;
-  };
+  const { vectorOf, reduce } = cycleSpace(atoms, neighbours);
   // every simple cycle of up to `longest` atoms, each once
   const cycles: number[][] = [];
   const path: number[] = [];
@@ -287,7 +317,7 @@ export function ringsAlike(rings: readonly (readonly number[])[], neighbours: re
   const byLength = [...rings].sort((p, q) => p.length - q.length);
   const out: number[][] = [];
   for (const cycle of cycles.sort((p, q) => p.length - q.length)) {
-    const basis: { pivot: number; v: Uint32Array }[] = [];
+    const basis: CycleBasis = [];
     for (const r of byLength) {
       if (r.length >= cycle.length) break;
       const v = vectorOf(r);
@@ -326,8 +356,15 @@ export const spiro = (r: Ring, s: Ring): boolean => {
 /** Two rings sharing one bond: fused. */
 export const fused = (r: Ring, s: Ring): boolean => shared(r, s).bonds === 1;
 
-/** Bridged, as three or more atoms in common: the bridge rings of a norbornane share three. */
-export const sharesThreeAtoms = (r: Ring, s: Ring): boolean => shared(r, s).atoms >= 3;
+/**
+ * Bridged, as three or more atoms in common: the bridge rings of a norbornane share three. The one test of two rings bridged, which
+ * every reader asks (cages.ts: a set of rings bridged, a cage, a cage core); counted by atoms alone, the first three found enough.
+ */
+export const sharesThreeAtoms = (r: Ring, s: Ring): boolean => {
+  let n = 0;
+  for (const a of r) if (s.includes(a) && ++n >= 3) return true;
+  return false;
+};
 
 /** Bridged, as more than one bond shared with a ring no larger: whether `r` is held in its shape by `s` (conformersSought's question: can it flip). Against a larger ring, more than one bond is no bridge but the way round it. */
 export const sharesMoreThanABond = (r: Ring, s: Ring): boolean => s.length <= r.length && shared(r, s).bonds > 1;

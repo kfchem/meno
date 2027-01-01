@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Molecule } from "./molecule";
-import { dielsAlder, molecule, sn2, trueMap } from "./reactionMap.fixtures";
-import { bondChanges, heavyAtomPairs, mapOnto, mapReaction, toAtoms, withMapNumbers, type ReactionMap } from "./reactionMap";
+import { fluorobenzene } from "./atomOrder.fixtures";
+import { chlorineShift, dielsAlder, esterHydrolysis, molecule, sn2, trueMap } from "./reactionMap.fixtures";
+import { bondChanges, heavyAtomPairs, mapOnto, mapReaction, reactionText, toAtoms, withMapNumbers, type ReactionMap } from "./reactionMap";
 
 const DA_REACTANT_NAMES = ["C1", "C2", "C3", "C4", "H2", "H3", "H1a", "H1b", "H4a", "H4b", "C5", "C6", "H5a", "H5b", "H6a", "H6b"];
 
@@ -297,5 +298,38 @@ describe("mapOnto, its sides and its bonds", () => {
     expect(same.notMapped[0].reason).toMatch(/^The map has bonds .* formed, .* broken, and its bonds are to stay the same\.$/);
     // (the reactant onto itself: every bond the same)
     expect(mapOnto([r], [[r]], { bonds: "same" }).mapped).toHaveLength(1);
+  });
+});
+
+describe("reactionText: whether two maps make the same reaction", () => {
+  const side = (ms: readonly Molecule[]): Molecule => mapped([...ms], [...ms]).reactant;
+  const texts = (reactants: Molecule[], products: Molecule[]) => {
+    const { mapped: all } = mapOnto(reactants, [products], { bonds: "change", every: true });
+    return { maps: all.length, distinct: new Set(all.map((m) => reactionText(side(reactants), m.molecule))).size };
+  };
+
+  it("is one for maps that differ in which of atoms alike is which, and another for each that changes other bonds", () => {
+    const [da, sub, shift, ester] = [dielsAlder(), sn2(), chlorineShift(), esterHydrolysis()];
+    expect(texts(da.reactants, [da.product])).toEqual({ maps: 64, distinct: 1 });
+    expect(texts([sub.reactant], [sub.product])).toEqual({ maps: 2, distinct: 1 });
+    expect(texts([shift.reactant], [shift.product])).toEqual({ maps: 12, distinct: 2 });
+    expect(texts(ester.reactants, ester.products)).toEqual({ maps: 6, distinct: 3 });
+  });
+
+  it("reads a ring as aromatic: its two ortho places are alike, whichever Kekule structure it is drawn in, and no meta place is", () => {
+    const ring = fluorobenzene(false);
+    // (the H of carbon `at` gone, the other places as they are; `other`: the ring's bonds drawn the other way after)
+    const without = (at: number, other = false): Molecule => ({ atoms: ring.atoms, bonds: fluorobenzene(other).bonds.filter((b) => b.a2 !== at + 6) });
+    expect(reactionText(ring, without(5))).toBe(reactionText(ring, without(1)));
+    expect(reactionText(ring, without(1, true))).toBe(reactionText(ring, without(1)));
+    expect(reactionText(ring, without(2))).not.toBe(reactionText(ring, without(1)));
+  });
+
+  it("tells a change of charge, and of a bond's order alone", () => {
+    const { reactant, product } = sn2();
+    const m = mapOnto([reactant], [[product]], { bonds: "change" }).mapped[0].molecule;
+    expect(reactionText(reactant, { ...m, atoms: m.atoms.map((a) => (a.el === "Br" ? { ...a, charge: (a.charge ?? 0) - 1 } : a)) })).not.toBe(reactionText(reactant, m));
+    const [ester] = esterHydrolysis().reactants;
+    expect(reactionText(ester, { ...ester, bonds: ester.bonds.map((b) => (b.order === 2 ? { ...b, order: 1 } : b)) })).not.toBe(reactionText(ester, ester));
   });
 });

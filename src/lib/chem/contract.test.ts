@@ -5,8 +5,9 @@ import { ELEMENTS } from "./elements";
 import { implicitHydrogens } from "./molecule";
 import { isMetal } from "../layout/perceive";
 import { counterIonStructure, ligandPicture, namedLigand } from "./ligands";
-import { atomWithGroups, contractGraph, contractionTrials, contractions, shapeOf, shapeOfStructure, type ContractGraph } from "./contract";
+import { atomWithGroups, contractGraph, contractionTrials, contractions, labelTrials, namedContractions, shapeOf, shapeOfStructure, wholeIon, type ContractGraph } from "./contract";
 import { kekuleOrders } from "./kekulize";
+import { hydrogenCounts } from "./perception/hydrogens";
 import { readSmiles } from "./smiles";
 import { smilesStructure } from "./reagents";
 import { measured } from "../../testing/timeouts";
@@ -130,6 +131,120 @@ describe("contractionTrials", () => {
   });
 });
 
+describe("a whole ion", () => {
+  it("is written as its formula where it is one centre, four or more atoms of one element on it, and a charge of one", () => {
+    const ion = (smiles: string) => wholeIon(fromSmiles(smiles))?.label ?? null;
+    expect(ion("F[P-](F)(F)(F)(F)F")).toBe("PF6-");
+    expect(ion("F[B-](F)(F)F")).toBe("BF4-");
+    expect(ion("[O-]Cl(=O)(=O)=O")).toBe("ClO4-");
+    expect(ion("F[Sb-](F)(F)(F)(F)F")).toBe("SbF6-");
+    expect(ion("Cl[Al-](Cl)(Cl)Cl")).toBe("AlCl4-");
+    // (where the label is at its centre, standing for every atom)
+    const pf6 = wholeIon(fromSmiles("F[P-](F)(F)(F)(F)F"))!;
+    expect([pf6.at, pf6.atoms.length]).toEqual([1, 7]);
+  });
+
+  it("is drawn where it is not one: no charge, a charge of two, something else on it, three atoms round, a formula Meno does not read", () => {
+    // (and one whose formula Meno reads as other bonds: four O double-bonded to a Cl-, not perchlorate)
+    for (const smiles of ["FS(F)(F)(F)(F)F", "F[Si-2](F)(F)(F)(F)F", "CC(=O)[O-]", "F[B-](F)(F)C", "F[C-](F)F", "[NH4+]", "C[N+](C)(C)C", "O=[Cl-](=O)(=O)=O"]) {
+      expect(wholeIon(fromSmiles(smiles)), smiles).toBeNull();
+    }
+  });
+
+  it("is left drawn where it was just drawn out (`keep`)", () => {
+    expect(wholeIon(fromSmiles("F[B-](F)(F)F"), new Set([0]))).toBeNull();
+  });
+});
+
+describe("every group written by its name", () => {
+  const named = (smiles: string) => namedContractions(fromSmiles(smiles)).map((c) => c.label).sort();
+  it("writes paclitaxel's NHBz, OBz, two OAc, the side chain's phenyl and its four methyls: nine labels, counted by hand from the rule", () => {
+    expect(named(TAXOL)).toEqual(["Me", "Me", "Me", "Me", "NHBz", "OAc", "OAc", "OBz", "Ph"]);
+  });
+
+  it("leaves two atoms drawn: toluene's methyl written, its phenyl not; ethane drawn; tert-butyl methyl ether's O drawn beside t-Bu", () => {
+    expect(named("Cc1ccccc1")).toEqual(["Me"]);
+    expect(named("CC")).toEqual([]);
+    expect(named("COC(C)(C)C")).toEqual(["t-Bu"]);
+    expect(named("CCO[Si](C)(C)C(C)(C)C")).toEqual(["OTBS"]);
+    // (a formula too, where it is the largest)
+    expect(named("FC(F)(F)CCCl")).toEqual(["CF3"]);
+  });
+
+  it("of two groups alike in size, writes the one written already", () => {
+    // (phenylcyclohexane: one of the two, the other drawn - two atoms stay drawn)
+    const g = fromSmiles("C1CCCCC1c1ccccc1");
+    expect(namedContractions(g)).toHaveLength(1);
+    expect(namedContractions(g, new Set(), new Set([0, 1, 2, 3, 4, 5])).map((c) => c.label)).toEqual(["Cy"]);
+    expect(namedContractions(g, new Set(), new Set([6, 7, 8, 9, 10, 11])).map((c) => c.label)).toEqual(["Ph"]);
+  });
+});
+
+describe("every group written by its name, alkyls drawn", () => {
+  const named = (smiles: string, alkylsDrawn: boolean) => namedContractions(fromSmiles(smiles), new Set(), new Set(), alkylsDrawn).map((c) => c.label).sort();
+  const both = (smiles: string) => [named(smiles, false), named(smiles, true)];
+
+  it("writes paclitaxel's NHBz, OBz, two OAc and the side chain's phenyl, its four methyls drawn: five labels, counted by hand from the rule", () => {
+    expect(named(TAXOL, true)).toEqual(["NHBz", "OAc", "OAc", "OBz", "Ph"]);
+  });
+
+  it("draws an alkyl, a vinyl or an allyl on a carbon - toluene's methyl, tert-butylbenzene's tert-butyl, butylbenzene's butyl, vinylcyclohexane's vinyl - and writes one on another atom: OMe, NMe2, OEt", () => {
+    // (Written by name first, then the alkyls drawn)
+    expect(both("Cc1ccccc1")).toEqual([["Me"], []]);
+    expect(both("CC(C)(C)c1ccccc1")).toEqual([["Me", "Me", "Ph"], []]);
+    expect(both("CCCCc1ccccc1")).toEqual([["Bn", "Me"], []]);
+    expect(both("CN(C)c1ccccc1")).toEqual([["Me", "Ph"], ["NMe2"]]);
+    expect(both("CCOC(=O)c1ccccc1")).toEqual([["OBz"], ["OEt"]]);
+    // (a chain of carbons alone, in no ring, by single bonds or not: a vinyl and an allyl drawn too; a methoxymethyl written)
+    expect(both("C=CC1CCCCC1")).toEqual([["Cy"], []]);
+    expect(both("C=CCc1ccccc1")).toEqual([["Bn"], []]);
+    expect(named("C=Cc1ccccc1", true)).toEqual([]);
+    expect(named("COCC1CCC(CC1)c1ccccc1", true)).toEqual(["MOM", "Ph"]);
+  });
+
+  it("draws the ring a structure is built on - one in no group that has a name: anisole's OMe, trifluorotoluene's CF3 and methyl benzoate's OMe written, the phenyl drawn", () => {
+    expect(both("COc1ccccc1")).toEqual([["Ph"], ["OMe"]]);
+    expect(both("FC(F)(F)c1ccccc1")).toEqual([["Ph"], ["CF3"]]);
+    expect(both("COC(=O)c1ccccc1")).toEqual([["Bz"], ["OMe"]]);
+    // (but a protecting group doing its work, whatever it holds: ethyl tosylate's OTs, Cbz-glycine's NHCbz, as Auto writes them)
+    expect(named("CCOS(=O)(=O)c1ccc(C)cc1", true)).toEqual(["OTs"]);
+    expect(named("OC(=O)CNC(=O)OCc1ccccc1", true)).toEqual(["NHCbz"]);
+    expect(named("CCO[Si](C)(C)C(C)(C)C", true)).toEqual(["OTBS"]);
+  });
+
+  it("writes a cyclohexyl as a phenyl: only where the structure is built on a ring besides - 4-cyclohexylpiperidine's and 4-cyclohexylphenol's Cy; cyclohexylbenzene drawn", () => {
+    // (each ring a group of the other's: the structure built on neither, both drawn - as with two phenyls, or a cyclohexyl and a phenyl on one carbon)
+    expect(both("C1CCC(CC1)c1ccccc1")).toEqual([["Ph"], []]);
+    expect(both("c1ccccc1-c1ccccc1")).toEqual([["Ph"], []]);
+    expect(named("OC(C1CCCCC1)c1ccccc1", true)).toEqual([]);
+    expect(both("COc1ccc(cc1)-c1ccccc1")).toEqual([["PMP"], ["OMe"]]);
+    // (built on a piperidine, a phenol: the cyclohexyl on a carbon of it written)
+    expect(both("C1CC(CCN1)C1CCCCC1")).toEqual([["Cy"], ["Cy"]]);
+    expect(named("Oc1ccc(cc1)C1CCCCC1", true)).toEqual(["Cy"]);
+  });
+});
+
+describe("labelTrials", () => {
+  it("tries as each choice of Labels asks: nothing kept as written, every group by name once, the rules' trials for Auto and Drawn out", () => {
+    const g = fromSmiles(TAXOL);
+    const first = (labels: Parameters<typeof labelTrials>[2]) => (labelTrials(g, new Set(), labels).next().value ?? []).map((c) => c.label).sort();
+    expect(first("kept")).toEqual([]);
+    expect(first("byName")).toHaveLength(9);
+    expect(first("byNameAlkylsDrawn")).toEqual(["NHBz", "OAc", "OAc", "OBz", "Ph"]);
+    expect(first("auto")).toEqual(["NHBz", "OAc", "OAc", "OBz"]);
+    expect(first("drawnOut")).toEqual(first("auto"));
+    const byName = labelTrials(g, new Set(), "byName");
+    byName.next();
+    expect(byName.next(5).done).toBe(true);
+    const alkylsDrawn = labelTrials(g, new Set(), "byNameAlkylsDrawn");
+    alkylsDrawn.next();
+    expect(alkylsDrawn.next(5).done).toBe(true);
+    // (a whole ion, under every choice but Kept as written)
+    expect((labelTrials(fromSmiles("F[B-](F)(F)F"), new Set(), "auto").next().value ?? []).map((c) => c.label)).toEqual(["BF4-"]);
+    expect(labelTrials(fromSmiles("F[B-](F)(F)F"), new Set(), "kept").next().value).toEqual([]);
+  });
+});
+
 describe("a label of an atom and its groups", () => {
   it("reads PPh2 and PCy2 as phosphorus with the groups that fill its valence", () => {
     const heavy = (label: string) => abbreviationStructure(label)?.atoms.filter((a) => a.el !== "H" && a.el !== "*").length;
@@ -214,7 +329,7 @@ describe("an atom and its groups in one label, read as they are", () => {
       }
     }
     expect(merged).toBeGreaterThan(500);
-  }, 60_000);
+  }, measured(11_000));
 
   it("writes a label only where it is read as the atoms it stands for", () => {
     // (Ses is a group's name: Se and s-Bu run together are read as it)
@@ -222,6 +337,102 @@ describe("an atom and its groups in one label, read as they are", () => {
     expect(atomWithGroups("Se", 0, "s-Bu", 1, shape)).toBe("Se(s-Bu)");
     expect(atomWithGroups("P", 0, "Ph", 3, shapeOfStructure(abbreviationStructure("PPh3")!))).toBe("PPh3");
     expect(atomWithGroups("P", 0, "Ph", 3, shape)).toBeNull();
+  });
+});
+
+describe("the H a label takes away are the H it says", () => {
+  type A = { el: string; charge?: number; hs?: number };
+  type B = { a1: number; a2: number; order: number };
+  /** A SMILES's atoms and bonds, each `[H]` in it an H drawn. */
+  const drawn = (smiles: string): { atoms: A[]; bonds: B[] } => {
+    const r = readSmiles(smiles.replace(/\[H\]/g, "[2H]"));
+    const orders = kekuleOrders(r.atoms, r.bonds);
+    return { atoms: r.atoms.map((a) => ({ el: a.el, charge: a.charge, hs: a.hs })), bonds: r.bonds.map((b, i) => ({ a1: b.a1, a2: b.a2, order: orders[i] })) };
+  };
+  const formula = (atoms: readonly A[], bonds: readonly B[]) => {
+    const hs = hydrogenCounts(atoms, bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })));
+    const n = new Map<string, number>();
+    atoms.forEach((a, i) => {
+      n.set(a.el, (n.get(a.el) ?? 0) + 1);
+      n.set("H", (n.get("H") ?? 0) + hs[i]);
+    });
+    return [...n]
+      .filter(([, k]) => k)
+      .sort(([p], [q]) => (p < q ? -1 : 1))
+      .map(([el, k]) => `${el}${k}`)
+      .join(" ");
+  };
+  /** The formula with each label of `cs` drawn out again on its bond, by the atom it is attached by, or its first. */
+  const drawnOut = (atoms: readonly A[], bonds: readonly B[], cs: ReturnType<typeof contractions>) => {
+    let all: (A | null)[] = [...atoms];
+    let on = [...bonds];
+    for (const c of cs) {
+      const read = abbreviationStructure(c.label)!;
+      const gone = new Set(c.atoms);
+      const from = all.length;
+      const end = (i: number) => (gone.has(i) ? from + (read.attach[0] ?? 0) : i);
+      all = [...all.map((a, i) => (gone.has(i) ? null : a)), ...read.atoms.map((a) => ({ el: a.el, charge: a.charge, hs: a.hs }))];
+      on = [...on.filter((b) => !(gone.has(b.a1) && gone.has(b.a2))).map((b) => ({ ...b, a1: end(b.a1), a2: end(b.a2) })), ...read.bonds.map((b) => ({ a1: b.a1 + from, a2: b.a2 + from, order: b.order }))];
+    }
+    const at = new Map(all.flatMap((a, i) => (a ? [i] : [])).map((i, k) => [i, k]));
+    return formula(all.flatMap((a) => a ?? []), on.map((b) => ({ ...b, a1: at.get(b.a1)!, a2: at.get(b.a2)! })));
+  };
+
+  it("on every element, with one group or two and one H drawn or two: the formula is the same with the labels drawn out again", () => {
+    const chain = "C".repeat(12);
+    let labels = 0;
+    let withH = 0;
+    for (const el of ["Al", "Ga", "In", "Tl", "Be", "Mg", "Zn", "B", "Si", "Ge", "Sn", "Pb", "N", "P", "As"])
+      for (const name of ["Me", "Et", "iBu", "t-Bu", "Ph", "Cy", "Boc", "Ts", "TBS"])
+        for (const n of [1, 2])
+          for (const h of [1, 2]) {
+            const { atoms, bonds } = drawn(`${chain}[${el}]${`(${GROUPS.find((g) => g.label === name)!.smiles.slice(1)})`.repeat(n)}`);
+            const all = [...atoms.map((a, i) => (i === chain.length ? { el: a.el } : a)), ...Array.from({ length: h }, () => ({ el: "H", hs: 0 }))];
+            const on = [...bonds, ...Array.from({ length: h }, (_, k) => ({ a1: chain.length, a2: atoms.length + k, order: 1 }))];
+            const g = contractGraph(all, on);
+            for (const cs of [contractions(g), namedContractions(g), namedContractions(g, new Set(), new Set(), true)]) {
+              labels += cs.length;
+              withH += cs.filter((c) => c.at === chain.length && c.label.includes("H")).length;
+              expect(drawnOut(all, on, cs), `${el} ${name} x${n} H${h}: ${cs.map((c) => c.label).join(" ")}`).toBe(formula(all, on));
+            }
+          }
+    expect(labels).toBeGreaterThan(1500);
+    // (and the H's written in the label with the atom, where it reads as the same atoms)
+    expect(withH).toBeGreaterThan(300);
+  }, 60_000);
+
+  /** The labels, every group written by name, an alkyl on a carbon drawn. */
+  const byName = (smiles: string) => {
+    const { atoms, bonds } = drawn(smiles);
+    return namedContractions(contractGraph(atoms, bonds), new Set(), new Set(), true)
+      .map((c) => c.label)
+      .sort();
+  };
+
+  it("an aluminium's H is written as a silicon's is: diisobutylaluminium hydride AlHiBu, triethylsilane SiHEt2, on the group left drawn", () => {
+    expect(byName("CC(C)C[Al]([H])CC(C)C")).toEqual(["AlHiBu"]);
+    expect(byName("CC[Si]([H])(CC)CC")).toEqual(["SiHEt2"]);
+  });
+
+  it("no label takes an H `keep` holds: the atom that carries it stays drawn, and a group that holds it", () => {
+    // N-butyl tert-butyl carbamate with an H drawn on its N and one on a methyl
+    const { atoms, bonds } = drawn("CC(C)(C[H])OC(=O)N([H])CCCC");
+    const g = contractGraph(atoms, bonds);
+    const [onC, onN] = atoms.flatMap((a, i) => (a.el === "H" ? [i] : []));
+    expect(written(g)).toEqual(["NHBoc"]);
+    expect(written(g, new Set([onN]))).toEqual(["Boc"]);
+    expect(written(g, new Set([onC]))).toEqual([]);
+  });
+
+  it("an H between two metals, and a hydride's charged centre, stay drawn", () => {
+    // tetraethyldialane, its two H's each on both aluminiums; a dialkoxyaluminium hydride's anion
+    expect(byName("CC[Al]1(CC)[H][Al](CC)(CC)[H]1").filter((l) => l.includes("Al"))).toEqual([]);
+    expect(byName("COCCO[Al-]([H])([H])OCCOC").filter((l) => l.includes("Al"))).toEqual([]);
+  });
+
+  it("a formula is read back by its H too: a nitro group is NO2, two OH's on an N are not", () => {
+    expect(written(fromSmiles("c1ccccc1[N+](=O)[O-]"))).toEqual(["NO2"]);
+    expect(written(fromSmiles("c1ccccc1N(O)O"))).toEqual([]);
   });
 });
 

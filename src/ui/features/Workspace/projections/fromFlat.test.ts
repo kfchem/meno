@@ -3,10 +3,11 @@ import { identityInputOf, identityOfDrawn } from "../chem/identityOf";
 import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { chairDrawing, chairOf, chairsIn, placeHeld } from "./chair";
-import { sameStereo } from "../chem/engineLayout";
+import { sameStereo } from "../chem/sameStereo";
 import { CHAIR_CHANGED, chairFromFlat, flatRingOf, type FromFlat, groupKind, NOT_DRAWN } from "./fromFlat";
 import { measured } from "../../../../testing/timeouts";
 import { cipMarksOf } from "../chem/cipMarks";
+import { segmentsCross } from "../../../../lib/layout/geometry";
 
 // *Draw as chair* (docs/EDITOR-2D.md, *Projections*): the known answers of the brief, each a flat drawing of a SMILES as Clean-up draws it.
 
@@ -97,7 +98,7 @@ describe("a flat six-ring drawn as a chair (Draw as chair)", () => {
 
   it("draws 1,3,5-cyclohexanetriol with one centre open as the compound drawn, however it is written: the configurations that set nothing taken out lowest rank first", () => {
     // (an OH centre left open: which of the two given ones then sets nothing depends on the order they are asked in)
-    for (const w of ["C1[C@H](O)C[C@@H](O)C[CH](O)1", "[C@@H]1(O)C[C@@H](O)C[CH](O)C1", "C1[C@@H](O)C[C@H](O)C[CH](O)1"]) drawn(w, 1);
+    for (const w of ["C1[C@H](O)C[C@@H](O)C[CH]1O", "[C@@H]1(O)C[C@@H](O)C[CH](O)C1", "C1[C@@H](O)C[C@H](O)C[CH]1O"]) drawn(w, 1);
   }, measured(2000));
 
   it("draws every writing of 1,2,4,5-tetramethylcyclohexane as the compound drawn", () => {
@@ -223,6 +224,47 @@ describe("the conventions, whichever way the flat drawing lies", () => {
   /** A flat drawing turned half round, mirrored, or both. */
   const lying = (m: Model, k: number): Model => ({ ...m, atoms: m.atoms.map((a) => ({ ...a, x: k & 1 ? -a.x : a.x, y: k & 2 ? -a.y : a.y })) });
 
+  /** The bonds of a chair's ring that a bond to one of its groups crosses, and its ring atoms with a group at its two ends, furthest left and right. */
+  const seenRound = (m: Model) => {
+    const [ring] = chairsIn(m, new Set(m.atoms.map((a) => a.id)));
+    const inRing = new Set(ring);
+    const at = new Map(m.atoms.map((a) => [a.id, a]));
+    const p = (id: number) => at.get(id)!;
+    const out = m.bonds.filter((b) => inRing.has(b.a) !== inRing.has(b.b));
+    const within = m.bonds.filter((b) => inRing.has(b.a) && inRing.has(b.b));
+    const crossed = out.flatMap((g) => within.filter((b) => ![b.a, b.b].some((e) => e === g.a || e === g.b) && segmentsCross(p(g.a), p(g.b), p(b.a), p(b.b)))).length;
+    const xs = ring.map((r) => p(r).x);
+    const ends = ring.filter((r) => (p(r).x < Math.min(...xs) + 1e-6 || p(r).x > Math.max(...xs) - 1e-6) && out.some((b) => (b.a === r || b.b === r) && p(b.a === r ? b.b : b.a).el !== "H"));
+    return { crossed, ends: ends.length };
+  };
+
+  it.each([
+    ["trans-4-ethylcyclohexanol", "CC[C@H]1CC[C@H](O)CC1", 3],
+    ["cis-4-ethylcyclohexanol", "CC[C@H]1CC[C@@H](O)CC1", 3],
+    ["trans-4-tert-butylcyclohexanol", "CC(C)(C)[C@H]1CC[C@H](O)CC1", 5],
+    ["cis-4-tert-butylcyclohexanol", "CC(C)(C)[C@H]1CC[C@@H](O)CC1", 5],
+    ["4,4-dimethylcyclohexanol", "CC1(C)CCC(O)CC1", 2],
+    ["menthol", "CC(C)[C@@H]1CC[C@@H](C)C[C@H]1O", 4],
+    ["1-methyl-4-phenylpiperidine", "CN1CCC(CC1)c1ccccc1", 2],
+    ["1,4-dimethylpiperazine", "CN1CCN(C)CC1", 2],
+    ["trans-cyclohexane-1,4-dicarboxylic acid", "OC(=O)[C@H]1CC[C@@H](CC1)C(O)=O", 4],
+  ])("draws %s with its 1,4-groups at the chair's two ends, no group's bond across the ring, however the flat drawing lies", (_, smiles, id) => {
+    const flat = drawnFromSmiles(smiles);
+    // (a drawing mirrored one way states the other configuration by its wedges as they are: the other enantiomer, or the same compound)
+    for (let k = 0; k < 4; k++) expect(seenRound(asChair(lying(flat, k), id)), `${k}`).toEqual({ crossed: 0, ends: 2 });
+  }, measured(1000));
+
+  it.each([
+    ["cis-1,2-dimethylcyclohexane", "C[C@@H]1CCCC[C@@H]1C"],
+    ["trans-1,2-dimethylcyclohexane", "C[C@@H]1CCCC[C@H]1C"],
+    ["cis-1,3-dimethylcyclohexane", "C[C@@H]1CCC[C@H](C)C1"],
+    ["trans-1,3-dimethylcyclohexane", "C[C@@H]1CCC[C@@H](C)C1"],
+    ["1-tert-butyl-1-methylcyclohexane", "CC(C)(C)C1(C)CCCCC1"],
+  ])("draws %s with no group's bond across the ring, however the flat drawing lies", (_, smiles) => {
+    const flat = drawnFromSmiles(smiles);
+    for (let k = 0; k < 4; k++) expect(seenRound(asChair(lying(flat, k), flat.atoms.find((a) => flatRingOf(flat, a.id))!.id)).crossed, `${k}`).toBe(0);
+  }, measured(1000));
+
   it("lays a 2,6-dimethoxyoxane as any ring - both carbons beside its O carry one - not as a pyranose: as near the flat drawing as it can", () => {
     for (const smiles of ["CO[C@H]1CCC[C@@H](OC)O1", "CO[C@H]1CCC[C@H](OC)O1"]) {
       const flat = drawnFromSmiles(smiles);
@@ -296,8 +338,9 @@ describe("the conventions, whichever way the flat drawing lies", () => {
     for (const m of [flat, labelled]) {
       const chair = asChair(m, r);
       const at = new Map(chair.atoms.map((a) => [a.id, a]));
-      // (the OH straight up or down from its ring atom: axial; the OMe equatorial)
-      expect(Math.abs(at.get(hydroxyl.id)!.x - at.get(r)!.x), m === flat ? "drawn out" : "label").toBeLessThan(1e-6);
+      // (the OH up or down from its ring atom, turned no more than clears it of the OMe's O: axial; the OMe equatorial)
+      const [o, c] = [at.get(hydroxyl.id)!, at.get(r)!];
+      expect(Math.abs(o.x - c.x) / Math.abs(o.y - c.y), m === flat ? "drawn out" : "label").toBeLessThan(Math.tan((15 * Math.PI) / 180));
       expect(axialOf(chair), m === flat ? "drawn out" : "label").toMatchObject({ axial: 1, equatorial: 1 });
     }
   }, measured(1000));
@@ -351,7 +394,8 @@ describe("Draw as chair on a page", () => {
     expect(identityOfDrawn(doc.getState().model).text).toBe(was);
     // (Draw flat: no depth, the compound the same)
     const { cleanUp } = await import("../chem/cleanUp");
-    await cleanUp(store, null, true);
+    const { DRAWN_FLAT } = await import("../chem/cleanUpSaid");
+    await cleanUp(store, null, DRAWN_FLAT);
     expect(doc.getState().model.atoms.every((a) => a.z == null)).toBe(true);
     expect(identityOfDrawn(doc.getState().model).text).toBe(was);
     // (undone to the flat drawing it started from)
@@ -610,7 +654,8 @@ describe("Draw as chair as the page draws it: offered only where the page then d
     expect(identityOfDrawn(chair).text).toBe(identityOfDrawn(flat).text);
     expect(sameStereo(flat, chair), "each ring atom's groups on the faces the flat drawing says").toBe(true);
     const { cleanUp } = await import("../chem/cleanUp");
-    await cleanUp(store, null, true);
+    const { DRAWN_FLAT } = await import("../chem/cleanUpSaid");
+    await cleanUp(store, null, DRAWN_FLAT);
     const back = doc.getState().model;
     expect(back.atoms.every((a) => a.z == null), "laid flat").toBe(true);
     expect(identityOfDrawn(back).text, "Draw flat: the same compound").toBe(identityOfDrawn(flat).text);
@@ -646,7 +691,8 @@ describe("Draw as chair as the page draws it: offered only where the page then d
     // (each ring atom's groups from axial to equatorial and back: as many axial now as were equatorial)
     expect(axialOf(flipped)).toEqual({ axial: first.equatorial, equatorial: first.axial });
     const { cleanUp } = await import("../chem/cleanUp");
-    await cleanUp(store, null, true);
+    const { DRAWN_FLAT } = await import("../chem/cleanUpSaid");
+    await cleanUp(store, null, DRAWN_FLAT);
     const back = doc.getState().model;
     expect(back.atoms.every((a) => a.z == null), "laid flat").toBe(true);
     expect(identityOfDrawn(back).text, "Draw flat: the same compound").toBe(identityOfDrawn(flat).text);
@@ -791,7 +837,7 @@ describe("Draw as chair as the page draws it: offered only where the page then d
 
   it("draws a 1,3,5-ring with a tert-butyl and two OH, one OH open, as the compound drawn: the given OH on the face its wedge says", async () => {
     // (refused before: the given OH sets nothing without the open one, and was put by its size, not by its wedge)
-    const { chair } = await chairAndBack(drawnFromSmiles("C1[CH](O)C[C@H](C(C)(C)C)C[C@@H](O)1"), 1);
+    const { chair } = await chairAndBack(drawnFromSmiles("C1[CH](O)C[C@H](C(C)(C)C)C[C@H]1O"), 1);
     expect(chair.bonds.filter((b) => b.stereo === "wavy")).toHaveLength(1);
   }, measured(6000));
 });

@@ -13,63 +13,105 @@
  *   and selected, and the drag then moves it. A click selects it alone;
  *   Ctrl (Cmd on a Mac) and a click adds it to the selection or takes it
  *   out. Selected, a drag on its edge moves the selection.
- * - Its number dragged onto another slide puts it there in the talk's
- *   order, the others moving up or down one; held still and let go, it
- *   selects it as the edge does.
+ * - Its number dragged onto another slide's number puts it there in the
+ *   talk's order, the others moving up or down one; let go anywhere else,
+ *   and at Escape, the order is as it was; held still and let go, it selects it as
+ *   the edge does.
  * - Selected, a handle at each corner makes it larger or smaller, its
  *   proportions kept and the opposite corner where it was.
  * - Lit while the pointer is on its edge or its number.
+ *
+ * While the column lists the slides' steps, each thing a step names carries
+ * the number of the click that brings it, and what becomes something else a
+ * line to that (./StepMarks2D).
+ *
+ * A print frame (presenting/printFrames) is drawn as a slide is, but out of
+ * the talk: its paper's name over its upper left corner in place of a
+ * number - a press on it is as on its edge - no line to or from it, and no
+ * handles: it is always as large as its paper - or, a journal's column, as
+ * high as what is in it, its bottom edge easing there, its top edge still.
  */
 import { longPressMs } from "../longPress";
 import * as THREE from "three";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { useFrame, useThree } from "@react-three/fiber";
-import { Text } from "@react-three/drei";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import Text from "./PageText";
 import { useEditor, useEditorStore } from "../store";
 import type { Slide } from "../store/types";
 import { COLORS } from "../../../theme/colors";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
+import { levelStep, restingAt } from "./ringTiming";
 import { setCursor } from "../../../theme/cursors";
 import { pressWithKeys } from "../utils/dragCopy";
+import { swallowRelease } from "../utils/press";
 import { waitsToSee } from "../utils/pressKeys";
+import { placeBetween, type MarkPlace } from "../utils/markPresence";
+import { useMarks } from "./markPresence";
 import { pageAt } from "../utils/page";
 import { guideScale } from "../utils/guiding";
 import { dragSelection } from "../utils/dragSelection";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { HeldLight } from "./HeldLight";
 import { heldShows, type Held } from "./held";
+import { JOIN, Join } from "./joinLine";
+import { FIGURES_PX, NUMBER_PX, PartFrames, SlideNumber, usePartFrame, useScreenSize, type PartFrame } from "./slideNumber";
+import StepMarks2D from "./StepMarks2D";
 import { useStyleOptions } from "../useDrawingStyle";
 import { useLabelFontUrl } from "../../../fonts/typefaces";
 import { boxOf, joinOf, markScale } from "../presenting/slides";
+import { frameName, isColumn, talkOf } from "../presenting/printFrames";
 import { pageLength, reachAt } from "../utils/pageScale";
-import { devicePx, thinLine } from "../pageGl/units";
+import { thinLine } from "../pageGl/units";
+import { useHost } from "../../../../lib/page/host";
 
 /** Where slides' frames lie: over the drawing and what is on the page. */
 const Z = 0.6;
-/** The frame's line, in page pixels; how far either side of it a press still takes it, in screen pixels; the number's disc and its figures, the dashes of the line to the next and its arrowhead, in page pixels. */
+/** The frame's line, in page pixels; how far either side of it a press still takes it, in screen pixels. */
 const LINE_PX = 1.5;
 const EDGE_PX = 6;
-const NUMBER_PX = 11;
-const FIGURES_PX = 12;
-const JOIN_PX = 1.5;
-const DASH_PX = 7;
-const GAP_PX = 5;
-const HEAD_PX = 6;
+/** How far over a print frame's top its name stands, in page pixels. */
+const NAME_GAP_PX = 4;
 /** A corner's handle: its radius on the page, in page pixels, and how far off it a press still takes it, in its radii on the screen at the page's own scale; how small a slide may be made, in screen pixels. */
 const HANDLE_PX = 6;
 const HANDLE_HIT = 2;
 const LEAST_PX = 48;
-/** How a frame is seen at rest, and lit; the line to the next. */
+/** How a frame is seen at rest, and lit. */
 const REST = 0.45;
 const LIT = 0.95;
-const JOIN = 0.5;
+/** Its handles are drawn before its line and its number (40 and on). */
+const GRIP_ORDER = 0;
+/** Its line's colour at rest, and selected. */
+const BASE = new THREE.Color(COLORS.base);
+const HIGHLIGHT = new THREE.Color(COLORS.highlight);
 /** How far a press may move and still be a click, and before it moves the view (PanZoom2D's), in pixels. */
 const CLICK_PX = 4;
 const PAN_PX = 3;
 
 type Pt = { x: number; y: number };
 
+/** How near another slide's number one dragged is let go to take its place, in screen pixels at least. */
+const NUMBER_REACH_PX = 16;
+
+/** Where a slide lies, going over to another place or size no hand gives it (utils/markPresence): not a journal's column, whose height goes by itself. */
+type Placed = { x: number; y: number; w: number; h: number };
+const PLACE: MarkPlace<Slide, Placed | null> = {
+  of: (s) => (isColumn(s.paper) ? null : { x: s.x, y: s.y, w: s.w, h: s.h }),
+  between: (a, b, k) => a && b && placeBetween(a, b, k),
+  put: (s, at) => (at ? { ...s, ...at } : s),
+};
+/** The numbers and the lines between slides are marks by themselves: a slide's number, another as its place in the talk changes, comes as the last one goes; a line is from one slide to the next. */
+type Numbered = { id: number; n: number };
+type Joined = { id: number; from: Slide; to: Slide };
+const ALIKE = { form: "", colour: "" };
+const slideLook = () => ALIKE;
+const joinLook = () => ALIKE;
+const numberLook = ({ n }: Numbered) => ({ form: String(n), colour: "" });
+/** A number at a slide's corner, and how strong. */
+type NumberSeen = { n: number; strength: number };
+const NO_NUMBERS: readonly NumberSeen[] = [];
+
 export default function Slides2D() {
+  const host = useHost();
   const slides = useEditor((s) => s.slides);
   const selSlides = useEditor((s) => s.selSlides);
   const hovered = useEditor((s) => s.hoveredSlide);
@@ -91,7 +133,7 @@ export default function Slides2D() {
     const to = presenting ? 0 : 1;
     const now = seen.current;
     if (now !== to) {
-      const next = Math.abs(now - to) < 0.01 ? to : follow(now, to, Math.min(dt, 1 / 20), TAU.move);
+      const next = Math.abs(now - to) < 0.01 ? to : follow(now, to, frameStep(dt), TAU.move);
       seen.current = next;
       if ((next === 0) !== gone) setGone(next === 0);
       invalidate();
@@ -99,21 +141,26 @@ export default function Slides2D() {
     const px = 1 / ((camera as THREE.OrthographicCamera).zoom || 1);
     for (const part of parts) part(px, dt);
   });
-  // a number being dragged onto another slide: where it is, and the slide it is over
+  // a number being dragged onto another slide's: where it is, and the slide whose number it is over
   const [carried, setCarried] = useState<{ id: number; at: Pt; over: number | null } | null>(null);
 
-  const toWorld = (cx: number, cy: number): Pt => {
-    const rect = gl.domElement.getBoundingClientRect();
-    const p = pageAt(((cx - rect.left) / rect.width) * 2 - 1, -(((cy - rect.top) / rect.height) * 2 - 1), camera);
-    return { x: p.x, y: p.y };
-  };
-  // the slide a point lies in, other than `not`: the smallest that holds it
-  const slideAt = (p: Pt, not: number): number | null => {
-    let best: Slide | null = null;
-    for (const s of store.getState().slides) {
+  const toWorld = useCallback(
+    (cx: number, cy: number): Pt => {
+      const rect = gl.domElement.getBoundingClientRect();
+      const p = pageAt(((cx - rect.left) / rect.width) * 2 - 1, -(((cy - rect.top) / rect.height) * 2 - 1), camera);
+      return { x: p.x, y: p.y };
+    },
+    [gl, camera],
+  );
+  // the slide of the talk whose number a point is on, or a little way off - the nearest, other than `not`; none anywhere else on a slide,
+  // so that a number let go there leaves the talk's order as it was (a print frame is in no talk)
+  const numberAt = (p: Pt, not: number): number | null => {
+    let best: { id: number; d: number } | null = null;
+    for (const s of talkOf(store.getState().slides)) {
       if (s.id === not) continue;
-      const b = boxOf(s);
-      if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1 && (!best || s.w * s.h < best.w * best.h)) best = s;
+      const drawn = pageLength(NUMBER_PX * markScale(s.h, 2 * NUMBER_PX));
+      const d = Math.hypot(p.x - (s.x - s.w / 2), p.y - (s.y + s.h / 2));
+      if (d <= reachAt(NUMBER_REACH_PX, (camera as THREE.OrthographicCamera).zoom || 1, 1.5 * drawn) && (!best || d < best.d)) best = { id: s.id, d };
     }
     return best?.id ?? null;
   };
@@ -125,53 +172,105 @@ export default function Slides2D() {
       if (!moved && Math.hypot(m.clientX - from.x, m.clientY - from.y) < CLICK_PX) return;
       moved = true;
       const at = toWorld(m.clientX, m.clientY);
-      setCarried({ id, at, over: slideAt(at, id) });
+      setCarried({ id, at, over: numberAt(at, id) });
       invalidate();
     };
-    const onUp = (u: PointerEvent) => {
+    const end = (pointerId: number) => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
+      host.removeEventListener("keydown", onKey, true);
       const s = store.getState();
-      s.endPanHold(u.pointerId);
+      s.endPanHold(pointerId);
       s.suppressDoubleClick(DOUBLE_CLICK_MS);
       setCarried(null);
+    };
+    // Escape - or undo, which sends it - lets the number go: the talk's order as it was
+    const onKey = (k: KeyboardEvent) => {
+      if (k.key !== "Escape") return;
+      k.preventDefault();
+      k.stopPropagation();
+      end(ev.pointerId);
+      swallowRelease();
+    };
+    const onUp = (u: PointerEvent) => {
+      end(u.pointerId);
+      const s = store.getState();
       if (!moved) {
         s.clearSel();
         s.selectSlides([id]);
         return;
       }
-      const over = slideAt(toWorld(u.clientX, u.clientY), id);
-      const to = over == null ? -1 : s.slides.findIndex((x) => x.id === over);
+      const over = numberAt(toWorld(u.clientX, u.clientY), id);
+      const to = over == null ? -1 : talkOf(s.slides).findIndex((x) => x.id === over);
       if (to >= 0) s.orderSlide(id, to);
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
+    host.addEventListener("keydown", onKey, true);
   };
 
-  const joins = useMemo(() => slides.slice(1).map((s, i) => joinOf(slides[i], s)), [slides]);
-  const joinSeen = useCallback(() => JOIN * seen.current, []);
+  // (the talk's slides - numbered, and joined each to the next - without the print frames)
+  const talk = useMemo(() => talkOf(slides), [slides]);
+  // (one put down, gone, or given another place or size by itself: utils/markPresence - its line, its number and the lines to it as strong
+  //  as each other in every frame. In a talk each is as the talk has it)
+  const numbered = useMemo(() => talk.map((s, i): Numbered => ({ id: s.id, n: i + 1 })), [talk]);
+  const joined = useMemo(() => talk.slice(1).map((s, i): Joined => ({ id: talk[i].id * 1e6 + s.id, from: talk[i], to: s })), [talk]);
+  const marks = useMarks("slide", slides, slideLook, {}, PLACE);
+  const numbers = useMarks("slide", numbered, numberLook);
+  const lines = useMarks("slide", joined, joinLook);
+  const onWay = marks.on || numbers.on || lines.on;
+  const places = new Map(numbered.map((x) => [x.id, x.n]));
+  /** A slide's numbers on their way: the one it has, and those it had. */
+  const numbersOf = (id: number): readonly NumberSeen[] => {
+    if (!numbers.on) return NO_NUMBERS;
+    const n = places.get(id);
+    const were = numbers.gone.filter((g) => g.item.id === id).map((g) => ({ n: g.item.n, strength: g.strength }));
+    const own = n == null ? 1 : (numbers.wayIn(id)?.strength ?? 1);
+    return own === 1 && !were.length ? NO_NUMBERS : [...were, ...(n == null ? [] : [{ n, strength: own }])];
+  };
+  // (what each part draws set as the frame's step is taken, its place with it: the parts' own work may be done before that in the frame)
+  // (and once more as they are there)
+  const wasOn = useRef(false);
+  useLayoutEffect(() => {
+    if (!onWay && !wasOn.current) return;
+    wasOn.current = onWay;
+    const px = 1 / ((camera as THREE.OrthographicCamera).zoom || 1);
+    for (const part of parts) part(px, 0);
+  }, [onWay, marks, numbers, lines, parts, camera]);
   const carriedSeen = useCallback(() => 0.85, []);
-  if (!slides.length || (gone && presenting)) return null;
+  const carry = useRef(startCarry);
+  carry.current = startCarry;
+  const onCarry = useCallback((id: number, ev: PointerEvent) => carry.current(id, ev), []);
+  if ((!slides.length && !onWay) || (gone && presenting)) return null;
   return (
     <PartFrames.Provider value={parts}>
       <group position={[0, 0, Z]}>
-        {joins.map((j, i) => (j ? <Join key={`${slides[i].id}-${slides[i + 1].id}`} from={j.from} to={j.to} h={Math.min(slides[i].h, slides[i + 1].h)} opacity={joinSeen} /> : null))}
-        {slides.map((s, i) => (
+        {[...joined.map((x) => ({ x, strength: lines.wayIn(x.id)?.strength ?? 1 })), ...lines.gone.map((g) => ({ x: g.item, strength: g.strength }))].map(({ x, strength }) => {
+          const [from, to] = [marks.placed(x.from), marks.placed(x.to)];
+          const j = joinOf(from, to);
+          return j && <SlideJoin key={x.id} from={j.from} to={j.to} h={Math.min(from.h, to.h)} seen={seen} strength={strength} />;
+        })}
+        {[...slides.map((s) => ({ s, strength: marks.wayIn(s.id)?.strength ?? 1, left: false })), ...marks.gone.map((g) => ({ s: g.item, strength: g.strength, left: true }))].map(({ s, strength, left }) => (
           <SlideFrame
             key={s.id}
-            s={s}
-            n={i + 1}
+            s={left ? s : marks.placed(s)}
+            lies={s}
+            n={places.get(s.id) ?? null}
+            numbers={numbersOf(s.id)}
+            strength={strength}
+            gone={left}
             seen={seen}
             font={font}
-            selected={selSlides.has(s.id)}
-            lit={hovered === s.id || carried?.over === s.id}
+            selected={!left && selSlides.has(s.id)}
+            lit={!left && (hovered === s.id || carried?.over === s.id)}
             toWorld={toWorld}
-            onCarry={startCarry}
+            onCarry={onCarry}
           />
         ))}
+        <StepMarks2D font={font} seen={seen} />
         {carried && (
           <group position={[carried.at.x, carried.at.y, 0.01]}>
-            <SlideNumber n={slides.findIndex((x) => x.id === carried.id) + 1} font={font} opacity={carriedSeen} />
+            <SlideNumber n={talk.findIndex((x) => x.id === carried.id) + 1} font={font} opacity={carriedSeen} />
           </group>
         )}
       </group>
@@ -179,63 +278,37 @@ export default function Slides2D() {
   );
 }
 
-/** A part's work at each frame, before it is drawn: given a pixel's size on the page, and the frame's time. */
-type PartFrame = (px: number, dt: number) => void;
-const PartFrames = createContext<Set<PartFrame> | null>(null);
+/** The line from a slide to the next, `strength` strong while it comes or goes. */
+function SlideJoin({ from, to, h, seen, strength }: { from: Pt; to: Pt; h: number; seen: { readonly current: number }; strength: number }) {
+  const strong = useRef(strength);
+  strong.current = strength;
+  const opacity = useCallback(() => JOIN * seen.current * strong.current, [seen]);
+  return <Join from={from} to={to} h={h} opacity={opacity} />;
+}
 
-/** `work` done at each frame by the slides' one frame callback (Slides2D), as long as the part is there. */
-function usePartFrame(work: PartFrame): void {
-  const parts = useContext(PartFrames);
-  const latest = useRef(work);
-  latest.current = work;
-  useEffect(() => {
-    if (!parts) return;
-    const part: PartFrame = (px, dt) => latest.current(px, dt);
-    parts.add(part);
-    return () => void parts.delete(part);
-  }, [parts]);
+/** A slide's number at its corner, `strength` strong while it comes or goes. */
+function NumberSeenAt({ n, font, h, seen, strength }: { n: number; font: string | null; h: number; seen: { readonly current: number }; strength: number }) {
+  const strong = useRef(strength);
+  strong.current = strength;
+  const opacity = useCallback(() => seen.current * strong.current, [seen]);
+  return <SlideNumber n={n} font={font} opacity={opacity} h={h} />;
 }
 
 /**
- * A part kept the same size on the screen at any zoom: `place` called with
- * a pixel's size on the page as it changes - before the frame is drawn, never
- * by drawing anything again - and once more where `deps` change.
+ * A print frame's name - its paper's, "A4" or "Letter" - over its upper left
+ * corner, in Meno's colour as its edge is, as large on the page at every
+ * zoom; as seen as `opacity` says, frame by frame. Never printed.
  */
-function useScreenSize(place: (px: number) => void, deps: readonly unknown[]): void {
-  const at = useRef<{ px: number; deps: readonly unknown[] } | null>(null);
-  usePartFrame((px) => {
-    const was = at.current;
-    if (was && was.px === px && was.deps.length === deps.length && was.deps.every((d, i) => d === deps[i])) return;
-    at.current = { px, deps };
-    place(px);
-  });
-}
-
-/**
- * A slide's number: a disc in Meno's colour, its figures in white, as large
- * on the page at every zoom - but never more than a sixth of its slide's
- * height (`h`, the slide's on the page), smaller with a smaller slide
- * (presenting/slides `markScale`); as seen as `opacity` says, frame by frame.
- * Carried onto another slide, with no `h`, at its own size.
- */
-function SlideNumber({ n, font, opacity, h }: { n: number; font: string | null; opacity: () => number; h?: number }) {
-  const group = useRef<THREE.Group>(null);
-  const disc = useRef<THREE.MeshBasicMaterial>(null);
-  const figures = useRef<THREE.Mesh & { fillOpacity: number }>(null);
-  const k = pageLength(h == null ? 1 : markScale(h, 2 * NUMBER_PX));
+function FrameName({ name, font, opacity }: { name: string; font: string | null; opacity: () => number }) {
+  const words = useRef<THREE.Mesh & { fillOpacity: number }>(null);
   usePartFrame(() => {
-    const o = opacity();
-    if (disc.current) disc.current.opacity = o;
-    if (figures.current) figures.current.fillOpacity = o;
+    if (words.current) words.current.fillOpacity = opacity();
   });
+  const k = pageLength(1);
   return (
-    <group ref={group} scale={[k, k, 1]}>
-      <mesh renderOrder={44}>
-        <circleGeometry args={[NUMBER_PX, 28]} />
-        <meshBasicMaterial ref={disc} color={COLORS.base} transparent opacity={opacity()} depthTest={false} toneMapped={false} />
-      </mesh>
-      <Text ref={figures} font={font ?? undefined} fontSize={FIGURES_PX} anchorX="center" anchorY="middle" color="#ffffff" fillOpacity={opacity()} renderOrder={45}>
-        {String(n)}
+    <group scale={[k, k, 1]}>
+      <Text ref={words} font={font ?? undefined} fontSize={FIGURES_PX} anchorX="left" anchorY="bottom" position={[0, NAME_GAP_PX, 0]} color={COLORS.base} fillOpacity={opacity()} renderOrder={45}>
+        {name}
       </Text>
     </group>
   );
@@ -251,9 +324,14 @@ function sidesOf(s: Pick<Slide, "w" | "h">, line: number): [number, number, numb
   ];
 }
 
-function SlideFrame({
+// (drawn again only as it changes: one coming, going or growing leaves the others as they are)
+const SlideFrame = memo(function SlideFrame({
   s,
+  lies,
   n,
+  numbers,
+  strength,
+  gone,
   seen,
   font,
   selected,
@@ -261,8 +339,16 @@ function SlideFrame({
   toWorld,
   onCarry,
 }: {
+  /** The slide as it is drawn, and as it lies: the same, but on its way there. */
   s: Slide;
-  n: number;
+  lies: Slide;
+  /** Its place in the talk, from 1; none for a print frame, which is in no talk. */
+  n: number | null;
+  /** Its numbers, where one comes or goes: those going, and the one it has. */
+  numbers: readonly NumberSeen[];
+  /** How strong it is drawn, coming or going; and off the page, going: nothing of it takes the pointer. */
+  strength: number;
+  gone: boolean;
   seen: { readonly current: number };
   font: string | null;
   selected: boolean;
@@ -275,24 +361,46 @@ function SlideFrame({
   // its line, lit while the pointer is on it, coming and going
   const material = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.base, transparent: true, opacity: REST, depthTest: false, depthWrite: false, toneMapped: false }), []);
   useEffect(() => () => material.dispose(), [material]);
+  // (its handles, as strong as the blue of its line is: one step for the two, coming and going, and none of them pressed on its way out)
+  const grips = useMemo(() => {
+    const of = (color: string) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false });
+    return { ground: of("#ffffff"), ring: of(COLORS.highlight) };
+  }, []);
+  useEffect(() => () => (grips.ground.dispose(), grips.ring.dispose()), [grips]);
+  const picked = useRef(restingAt(0));
+  const [gripped, setGripped] = useState(selected);
+  if (selected && !gripped) setGripped(true);
   // (how much it is seen, eased; and its line's ink - thinner than a device pixel, as much fainter: pageGl/units `thinLine`)
-  const shown = useRef(REST);
+  const shown = useRef(restingAt(REST));
+  const strong = useRef(strength);
+  strong.current = strength;
   const ink = useRef(1);
+  // (how high it is seen: a column's eased to where what is in it has it, any other's as it is)
+  const high = useRef(s.h);
+  const lay = useRef<(px: number) => void>(() => undefined);
   // taken hold of by a press held on its edge: where, lit from there
   const [held, setHeld] = useState<(Held & Pt) | null>(null);
   const [, setTick] = useState(0);
   useEffect(() => invalidate(), [held, invalidate]);
-  usePartFrame((_, dt) => {
+  usePartFrame((px, dt) => {
+    if (high.current !== s.h) {
+      const there = !isColumn(s.paper) || Math.abs(high.current - s.h) < 0.5 * px;
+      high.current = there ? s.h : follow(high.current, s.h, frameStep(dt), TAU.quick);
+      lay.current(px);
+      if (!there) invalidate();
+    }
     if (held && heldShows(held, performance.now())) {
       setTick((t) => t + 1);
       invalidate();
     }
     const to = (lit || selected ? LIT : REST) * seen.current;
-    material.color.set(selected ? COLORS.highlight : COLORS.base);
-    const near = Math.abs(shown.current - to) < 1e-3;
-    shown.current = near ? to : follow(shown.current, to, Math.min(dt, 1 / 20), TAU.quick);
-    material.opacity = shown.current * ink.current;
-    if (!near) invalidate();
+    const picks = levelStep(picked.current, selected ? 1 : 0, dt);
+    if (!picks && !selected && gripped) setGripped(false);
+    material.color.copy(BASE).lerp(HIGHLIGHT, picked.current.at);
+    grips.ground.opacity = grips.ring.opacity = picked.current.at * strong.current;
+    const lights = levelStep(shown.current, to, dt) || picks;
+    material.opacity = shown.current.at * ink.current * strong.current;
+    if (lights) invalidate();
   });
 
   // (what is drawn on the page under its edge is pressed, not the slide)
@@ -387,22 +495,32 @@ function SlideFrame({
   const lines = useRef<(THREE.Mesh | null)[]>([]);
   const bands = useRef<(THREE.Mesh | null)[]>([]);
   useScreenSize(
-    (px) => {
+    (lay.current = (px) => {
       const drawn = thinLine(pageLength(LINE_PX), px / gl.getPixelRatio());
       const line = drawn.width;
       ink.current = drawn.ink;
-      material.opacity = shown.current * ink.current;
+      material.opacity = shown.current.at * ink.current * strong.current;
       const edge = 2 * EDGE_PX * px;
-      sidesOf(s, line).forEach(([x, y, w, h], k) => {
+      // (its top edge where it is: only the bottom one comes and goes)
+      const down = (s.h - high.current) / 2;
+      sidesOf({ w: s.w, h: high.current }, line).forEach(([x, mid, w, h], k) => {
+        const y = mid + down;
         lines.current[k]?.position.set(x, y, 0);
         lines.current[k]?.scale.set(w, h, 1);
+        if (lies !== s) return;
         bands.current[k]?.position.set(x, y, 0);
         bands.current[k]?.scale.set(k < 2 ? w + edge : edge, k < 2 ? edge : h + edge, 1);
       });
-    },
-    [s.w, s.h],
+      // (a press takes it where it lies, not on its way there)
+      if (lies !== s)
+        sidesOf(lies, line).forEach(([x, y, w, h], k) => {
+          bands.current[k]?.position.set(lies.x - s.x + x, lies.y - s.y + y, 0);
+          bands.current[k]?.scale.set(k < 2 ? w + edge : edge, k < 2 ? edge : h + edge, 1);
+        });
+    }),
+    [s.x, s.y, s.w, s.h, lies.x, lies.y, lies.w, lies.h],
   );
-  const opacity = useCallback(() => seen.current, [seen]);
+  const opacity = useCallback(() => seen.current * strong.current, [seen]);
   const now = performance.now();
   return (
     <group position={[s.x, s.y, 0]}>
@@ -412,7 +530,7 @@ function SlideFrame({
         </mesh>
       ))}
       {/* (what a press takes - never drawn: a pointer finds it all the same) */}
-      {[0, 1, 2, 3].map((k) => (
+      {!gone && [0, 1, 2, 3].map((k) => (
         <mesh key={`edge-${k}`} ref={(m) => void (bands.current[k] = m)} onPointerOver={over} onPointerOut={out} onPointerDown={(e) => onDown(e, false)}>
           <planeGeometry args={[1, 1]} />
           <meshBasicMaterial visible={false} transparent opacity={0} depthWrite={false} />
@@ -421,6 +539,7 @@ function SlideFrame({
       <group
         position={[-s.w / 2, s.h / 2, 0.002]}
         onPointerOver={() => {
+          if (gone) return;
           over();
           setCursor(gl.domElement, "move");
         }}
@@ -428,22 +547,27 @@ function SlideFrame({
           out();
           setCursor(gl.domElement, null);
         }}
-        onPointerDown={(e) => onDown(e, true)}
+        // (a print frame's name is as its edge: never carried into a talk)
+        onPointerDown={(e) => !gone && onDown(e, n != null)}
       >
-        <SlideNumber n={n} font={font} opacity={opacity} h={s.h} />
+        {(numbers.length ? numbers : n != null ? [{ n, strength: 1 }] : []).map((x) => (
+          <NumberSeenAt key={x.n} n={x.n} font={font} seen={seen} strength={x.strength} h={s.h} />
+        ))}
+        {s.paper && <FrameName name={frameName(s.paper)} font={font} opacity={opacity} />}
       </group>
       {held && <HeldLight b={{ x0: -s.w / 2, x1: s.w / 2, y0: -s.h / 2, y1: s.h / 2 }} at={held} held={held} now={now} z={-0.001} />}
-      {selected && <Handles s={s} toWorld={toWorld} />}
+      {/* (a print frame is as large as its paper: no handles) */}
+      {gripped && !s.paper && <Handles s={lies} on={s} toWorld={toWorld} grips={grips} pressed={selected} />}
     </group>
   );
-}
+});
 
 /**
  * A selected slide's handles, one at each corner, as large on the page at
  * every zoom, a press taking each from as far on the screen: dragged, it makes the slide larger or smaller - its
  * proportions kept, the opposite corner where it was - as one step.
  */
-function Handles({ s, toWorld }: { s: Slide; toWorld: (cx: number, cy: number) => Pt }) {
+function Handles({ s, on, toWorld, grips, pressed }: { s: Slide; /** As it is drawn, on its way to where it lies. */ on: Slide; toWorld: (cx: number, cy: number) => Pt; /** What they are drawn in, as strong as the slide's light. */ grips: Record<"ground" | "ring", THREE.Material>; /** Whether they take a press: not on their way out. */ pressed: boolean }) {
   const store = useEditorStore();
   const { camera, gl } = useThree();
   const handles = useRef<(THREE.Group | null)[]>([]);
@@ -455,12 +579,13 @@ function Handles({ s, toWorld }: { s: Slide; toWorld: (cx: number, cy: number) =
       h?.children[0]?.scale.setScalar(reach);
     });
   }, []);
-  const corners = [
-    { x: s.x - s.w / 2, y: s.y - s.h / 2 },
-    { x: s.x + s.w / 2, y: s.y - s.h / 2 },
-    { x: s.x + s.w / 2, y: s.y + s.h / 2 },
-    { x: s.x - s.w / 2, y: s.y + s.h / 2 },
+  const cornersOf = (of: Slide): Pt[] => [
+    { x: of.x - of.w / 2, y: of.y - of.h / 2 },
+    { x: of.x + of.w / 2, y: of.y - of.h / 2 },
+    { x: of.x + of.w / 2, y: of.y + of.h / 2 },
+    { x: of.x - of.w / 2, y: of.y + of.h / 2 },
   ];
+  const corners = cornersOf(s);
   const startScale = (k: number, ev: PointerEvent) => {
     const fixed = corners[(k + 2) % 4];
     const grabbed = corners[k];
@@ -492,143 +617,34 @@ function Handles({ s, toWorld }: { s: Slide; toWorld: (cx: number, cy: number) =
   };
   return (
     <group>
-      {corners.map((c, k) => (
+      {cornersOf(on).map((c, k) => (
         <group
           key={k}
           ref={(g) => void (handles.current[k] = g)}
-          position={[c.x - s.x, c.y - s.y, 0.003]}
-          onPointerOver={() => setCursor(gl.domElement, k % 2 === 0 ? "corner-up" : "corner-down")}
-          onPointerOut={() => setCursor(gl.domElement, null)}
-          onPointerDown={(e) => {
-            if (e.nativeEvent.button !== 0) return;
-            e.stopPropagation();
-            startScale(k, e.nativeEvent);
-          }}
+          position={[c.x - on.x, c.y - on.y, 0.003]}
+          {...(pressed && {
+            onPointerOver: () => setCursor(gl.domElement, k % 2 === 0 ? "corner-up" : "corner-down"),
+            onPointerOut: () => setCursor(gl.domElement, null),
+            onPointerDown: (e: ThreeEvent<PointerEvent>) => {
+              if (e.nativeEvent.button !== 0) return;
+              e.stopPropagation();
+              startScale(k, e.nativeEvent);
+            },
+          })}
         >
           <mesh>
             <circleGeometry args={[HANDLE_HIT, 20]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
-          <mesh renderOrder={46}>
+          {/* (under the slide's number, which lies over the handle at its corner) */}
+          <mesh renderOrder={GRIP_ORDER} material={grips.ground}>
             <circleGeometry args={[1, 20]} />
-            <meshBasicMaterial color="#ffffff" depthTest={false} toneMapped={false} />
           </mesh>
-          <mesh renderOrder={47}>
+          <mesh renderOrder={GRIP_ORDER + 0.1} material={grips.ring}>
             <ringGeometry args={[0.68, 1, 20]} />
-            <meshBasicMaterial color={COLORS.highlight} depthTest={false} toneMapped={false} />
           </mesh>
         </group>
       ))}
-    </group>
-  );
-}
-
-// language=GLSL
-const JOIN_VERTEX = /* glsl */ `
-uniform vec2 uFrom;
-uniform vec2 uTo;
-uniform float uWidth;
-varying float vAlong;
-void main() {
-  vec2 d = uTo - uFrom;
-  float len = length(d);
-  vec2 u = d / max(len, 1e-9);
-  vec2 n = vec2(-u.y, u.x);
-  float along = (position.x + 0.5) * len;
-  vAlong = along;
-  vec2 p = uFrom + u * along + n * position.y * uWidth;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 0.0, 1.0);
-}
-`;
-// language=GLSL
-const JOIN_FRAGMENT = /* glsl */ `
-uniform float uPx;
-uniform float uDash;
-uniform float uGap;
-uniform vec3 uColor;
-uniform float uOpacity;
-varying float vAlong;
-void main() {
-  if (mod(vAlong / uPx, uDash + uGap) > uDash) discard;
-  gl_FragColor = vec4(uColor, uOpacity);
-  #include <colorspace_fragment>
-}
-`;
-
-/**
- * The line from a slide to the next: dashed, as large on the page at every
- * zoom, with an arrowhead half way along that says which way the talk goes
- * - smaller with the smaller slide's number where that is (`h`, its height
- * on the page; presenting/slides `markScale`); as seen as `opacity` says,
- * frame by frame.
- */
-function Join({ from, to, h, opacity }: { from: Pt; to: Pt; h: number; opacity: () => number }) {
-  const material = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        uniforms: {
-          uFrom: { value: new THREE.Vector2() },
-          uTo: { value: new THREE.Vector2() },
-          uWidth: { value: 1 },
-          uPx: { value: 1 },
-          uDash: { value: DASH_PX },
-          uGap: { value: GAP_PX },
-          uColor: { value: new THREE.Color(COLORS.base) },
-          uOpacity: { value: JOIN },
-        },
-        vertexShader: JOIN_VERTEX,
-        fragmentShader: JOIN_FRAGMENT,
-        transparent: true,
-        depthTest: false,
-        depthWrite: false,
-        toneMapped: false,
-      }),
-    [],
-  );
-  useEffect(() => () => material.dispose(), [material]);
-  const len = Math.hypot(to.x - from.x, to.y - from.y);
-  const ux = (to.x - from.x) / len;
-  const uy = (to.y - from.y) / len;
-  const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
-  const head = useRef<THREE.Mesh>(null);
-  const headMaterial = useRef<THREE.MeshBasicMaterial>(null);
-  const long = useRef(true);
-  const line = useRef<THREE.Mesh>(null);
-  // (its line thinner than a device pixel: a device pixel wide and as much fainter - components/drawnInk)
-  const dpr = useThree((st) => st.viewport.dpr);
-  const ink = useRef(1);
-  useScreenSize(
-    (screen) => {
-      // (its pixel as its numbers': a page pixel, smaller with them where they are smaller with their slides)
-      const px = pageLength(markScale(h, 2 * NUMBER_PX));
-      // (a little apart from the frames at either end)
-      const gap = Math.min(NUMBER_PX * px * 1.4, len / 3);
-      material.uniforms.uFrom.value.set(from.x + ux * gap, from.y + uy * gap);
-      material.uniforms.uTo.value.set(to.x - ux * gap, to.y - uy * gap);
-      const drawn = thinLine(JOIN_PX * px, devicePx(1 / screen, dpr));
-      material.uniforms.uWidth.value = drawn.width;
-      ink.current = drawn.ink;
-      material.uniforms.uPx.value = px;
-      if (head.current) head.current.scale.setScalar(HEAD_PX * px);
-      long.current = len > 6 * HEAD_PX * px;
-    },
-    [from.x, from.y, to.x, to.y, h, material, dpr],
-  );
-  usePartFrame(() => {
-    const o = opacity();
-    if (head.current) head.current.visible = long.current;
-    material.uniforms.uOpacity.value = o * ink.current;
-    if (headMaterial.current) headMaterial.current.opacity = o * 1.4;
-  });
-  return (
-    <group>
-      <mesh ref={line} material={material} renderOrder={38} frustumCulled={false}>
-        <planeGeometry args={[1, 1]} />
-      </mesh>
-      <mesh ref={head} position={[mid.x, mid.y, 0]} rotation={[0, 0, Math.atan2(uy, ux)]} renderOrder={39}>
-        <circleGeometry args={[1, 3]} />
-        <meshBasicMaterial ref={headMaterial} color={COLORS.base} transparent opacity={opacity() * 1.4} depthTest={false} toneMapped={false} />
-      </mesh>
     </group>
   );
 }

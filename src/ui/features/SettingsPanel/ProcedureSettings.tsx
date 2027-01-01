@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { askWhere } from "../../../lib/io/chosen";
 import { writeDocument } from "../../../lib/io/writeDocument";
 import { useAppSettings } from "../../../lib/settings/appSettings";
 import { useReaders } from "../../../lib/calc/workers";
@@ -31,9 +31,9 @@ export default function ProcedureSettings() {
   const writeOut = async (p: Procedure) => {
     setProblem(undefined);
     try {
-      const picked = await saveDialog({ title: "Save procedure", defaultPath: procedureFileName(p.name), filters: [{ name: "Meno workspace", extensions: ["meno"] }] });
+      const picked = await askWhere({ title: "Save procedure", name: procedureFileName(p.name), kinds: [{ name: "Meno workspace", extensions: ["meno"] }] });
       if (!picked) return;
-      await writeDocument(/\.meno$/i.test(picked) ? picked : `${picked}.meno`, await procedureWorkspace(p));
+      await writeDocument(picked, await procedureWorkspace(p));
     } catch (e) {
       setProblem(`The procedure could not be saved: ${e instanceof Error ? e.message : String(e)}`);
     }

@@ -72,7 +72,7 @@ export function fusedOn(model: Model, ids: ReadonlySet<number>, bondId: number, 
   // (the new atoms placed as the first ring's are: the drawing's first ring centred where the chair's middle is, each bond as long as its are)
   const both = pairDrawing(found, at, how);
   if (!both) return null;
-  const atoms = both.atoms.slice(6).map(({ x, y, z }) => ({ el: "C", r: 0.9, x, y, z: z!, stereoCentre: true as const, stereoShown: true as const }));
+  const atoms = both.atoms.slice(6).map(({ x, y, z }) => ({ el: "C", r: 0.9, x, y, z: z!, stereoCentre: true as const }));
   // (another atom of the drawing in the place of a new one, in the depth too: a ring already there)
   for (const a of atoms) {
     if (model.atoms.some((o) => Math.hypot(o.x - a.x, o.y - a.y, (o.z ?? 0) - a.z) < 0.5 * NOMINAL_BOND_LENGTH)) return { refused: "Another atom stands where the new ring would go." };

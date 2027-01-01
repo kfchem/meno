@@ -407,3 +407,43 @@ describe("a stroke's start on empty space, alone (Quick Add's Chain)", () => {
     expect(startAlone(null, null)).toBeNull();
   });
 });
+
+describe("a bond stroke fusing a small ring on a ring's bond", () => {
+  // a regular eight-ring of bonds one long, turned 13 degrees: atoms 1..8 anticlockwise round the origin
+  const r = 1 / (2 * Math.sin(Math.PI / 8));
+  const atoms = Array.from({ length: 8 }, (_, k) => {
+    const t = ((13 + 45 * k) * Math.PI) / 180;
+    return { id: k + 1, x: r * Math.cos(t), y: r * Math.sin(t) };
+  });
+  const bonds = atoms.map((a, k) => ({ a: a.id, b: atoms[(k + 1) % 8].id }));
+  const [a, x] = [atoms[0], atoms[1]];
+  const m = { x: (a.x + x.x) / 2, y: (a.y + x.y) / 2 };
+  const out = Math.hypot(m.x, m.y);
+  const apex = { x: m.x + ((m.x / out) * Math.sqrt(3)) / 2, y: m.y + ((m.y / out) * Math.sqrt(3)) / 2 };
+  const led = (from: Pt, to: Pt, turn: number, reach: number): Pt => {
+    const t = Math.atan2(to.y - from.y, to.x - from.x) + (turn * Math.PI) / 180;
+    return { x: from.x + reach * Math.cos(t), y: from.y + reach * Math.sin(t) };
+  };
+
+  it("lays the three-ring's apex outside, a bond from both its atoms, from a pointer led 10 degrees off and short", () => {
+    const nodes = finishStroke({ atoms, bonds }, startStroke("bond", 1), led(a, apex, 10, 0.9), L);
+    expect(nodes).toHaveLength(1);
+    expect(nodes[0].atomId).toBeUndefined();
+    expect(Math.hypot(nodes[0].x - a.x, nodes[0].y - a.y)).toBeCloseTo(1, 9);
+    expect(Math.hypot(nodes[0].x - x.x, nodes[0].y - x.y)).toBeCloseTo(1, 9);
+    expect(Math.hypot(nodes[0].x, nodes[0].y)).toBeGreaterThan(r);
+  });
+
+  it("closes the three-ring from its apex onto the ring's other atom, from a pointer led 12 degrees off and short", () => {
+    const model = { atoms: [...atoms, { id: 9, ...apex }], bonds: [...bonds, { a: 1, b: 9 }] };
+    const nodes = finishStroke(model, startStroke("bond", 9), led(apex, x, 12, 0.8), L);
+    expect(nodes).toHaveLength(1);
+    expect(nodes[0].atomId).toBe(2);
+  });
+
+  it("lays a bond out of an atom in no ring as before", () => {
+    const t = strokeTarget(methyl, startStroke("bond", 1), led({ x: 0, y: 0 }, { x: 1, y: 0 }, -50, 0.9), L)!;
+    expect(t.end.x).toBeCloseTo(0.5, 6);
+    expect(t.end.y).toBeCloseTo(-Math.sqrt(3) / 2, 6);
+  });
+});

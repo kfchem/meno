@@ -10,10 +10,13 @@
  * Requests wait their turn, at most a few at once, nearest first; one no
  * longer wanted before its turn is dropped.
  */
-import { invoke, isTauri } from "@tauri-apps/api/core";
 import { isLocked, markLocked, markUnlocked } from "../doc/locked";
 import { markHad, markNotHad } from "../doc/notHad";
 import { sha256Hex } from "../binary/sha256";
+import { keptWorker } from "../work/keptWorker";
+import { platform } from "../platform";
+import { targetOf } from "../io/chosen";
+import { pdfHost } from "./host";
 
 /**
  * A PDF held: what it is known by, its size, and each page's width and height, in points. One locked with a password it was
@@ -41,20 +44,20 @@ const had = (h: HeldPdf): HeldPdf => {
  * refused in words (a rejection with that message). The password goes to Meno's reader and nowhere else.
  */
 export async function unlockPdf(sha256: string, password: string): Promise<HeldPdf> {
-  const held = await invoke<HeldPdf>("pdf_unlock", { sha: sha256, password });
+  const held = await pdfHost().unlock(sha256, password);
   markUnlocked(sha256);
   return held;
 }
 
-/** A PDF on the disk, held. */
-export const holdPdfPath = (path: string) => invoke<HeldPdf>("pdf_hold_path", { path }).then(had);
+/** A PDF on the disk, held. (Its path, as the app's dialog gives it or as it was opened from outside: lib/io/chosen.) */
+export const holdPdfPath = async (path: string) => had(await pdfHost().hold(targetOf(path)));
 
 /** A PDF's bytes held - dropped, pasted, or kept in a workspace's file. */
-export const holdPdfBytes = (bytes: Uint8Array) => invoke<HeldPdf>("pdf_hold_bytes", bytes).then(had);
+export const holdPdfBytes = async (bytes: Uint8Array) => had(await pdfHost().holdBytes(bytes));
 
 /** A PDF held, as its bytes: what a workspace's file keeps. */
 export async function pdfBytes(sha256: string): Promise<Uint8Array> {
-  return new Uint8Array(await invoke<ArrayBuffer>("pdf_bytes", { sha: sha256 }));
+  return new Uint8Array(await pdfHost().bytes(sha256));
 }
 
 /** PDFs being held, by SHA-256: drawing one waits for it (a workspace's file opened holds its PDFs as it opens). */
@@ -70,7 +73,7 @@ type KeptPdfs = { files: { sha256: string; media: string; name?: string }[]; dat
  * held from elsewhere.
  */
 export function holdPdfsOf(file: KeptPdfs, refused: (name: string, why: string) => void = () => {}): void {
-  if (isTauri()) holdEachKept(file, holdPdfBytes, refused, holding, heldWhole);
+  if (platform().pdf) holdEachKept(file, holdPdfBytes, refused, holding, heldWhole);
 }
 
 /** Whether Meno holds the PDF known by `sha256` already, whole: what it holds, read back, is what that SHA-256 says. */
@@ -125,85 +128,47 @@ export type DrawnPart = { bitmap: ImageBitmap; w: number; h: number; ms: number 
 /** What is asked to be drawn: a page's part at a scale, in pixels a point. */
 export type PartAsk = { sha256: string; page: number; scale: number; x?: number; y?: number; w?: number; h?: number };
 
-/** A picture's PNG decoded here, on the drawing's thread: where there is no worker, or the worker cannot decode it. */
+/** A picture's PNG decoded here, on the drawing's thread: where there is no worker, or the worker did not decode it. One tile, a few ms at most. */
 const decodedHere = (body: Uint8Array): Promise<ImageBitmap> =>
   createImageBitmap(new Blob([body as BlobPart], { type: "image/png" }), { imageOrientation: "flipY", premultiplyAlpha: "none" });
 
-let decoder: Worker | null = null;
-/** The worker could not be started, or failed: every picture decoded here from then on, as before. */
-let decoderDead = false;
-let decodes = 0;
-const decoding = new Map<number, { body: Uint8Array; resolve: (b: ImageBitmap) => void; reject: (e: unknown) => void }>();
-
-/** The worker gone: the pictures waiting on it decoded here, and every one after. */
-function decoderFailed(): void {
-  decoderDead = true;
-  decoder?.terminate();
-  decoder = null;
-  for (const [id, w] of [...decoding]) {
-    decoding.delete(id);
-    decodedHere(w.body).then(w.resolve, w.reject);
-  }
-}
+/** How many parts are drawn at once: PDFium draws one at a time, and the rest are on their way. */
+const AT_ONCE = 4;
+/** The longest one picture may take to be decoded, in ms. */
+const DECODED_MOST_MS = 10_000;
+const decoder = keptWorker<{ body: Uint8Array }, { bitmap: ImageBitmap }>(() => new Worker(new URL("./decodeWorker.ts", import.meta.url), { type: "module" }), {
+  most: DECODED_MOST_MS,
+  ahead: AT_ONCE,
+});
 
 /**
  * A picture's PNG decoded in a worker (./decodeWorker), all of it, before it comes back: none of its decoding left for the frame it is put on
  * the graphics card in. The Mac's WebKit can leave a picture made on the main thread undecoded until its first use, which was the upload
- * inside a frame: the long frames of a heavy PDF's scroll. Where the worker cannot be had, or cannot decode one, it is decoded here, as
- * before: a PDF is never left without its pictures.
+ * inside a frame: the long frames of a heavy PDF's scroll. One the worker did not decode is decoded here: a PDF is never left without its
+ * pictures.
  */
 export function decodedOff(body: Uint8Array): Promise<ImageBitmap> {
-  if (typeof Worker === "undefined" || decoderDead) return decodedHere(body);
-  if (!decoder) {
-    try {
-      decoder = new Worker(new URL("./decodeWorker.ts", import.meta.url), { type: "module" });
-    } catch {
-      decoderDead = true;
-      return decodedHere(body);
-    }
-    decoder.onmessage = (e: MessageEvent<{ id: number; bitmap?: ImageBitmap; error?: string }>) => {
-      const w = decoding.get(e.data.id);
-      if (!w) return;
-      decoding.delete(e.data.id);
-      // (one the worker could not decode: decoded here)
-      if (e.data.bitmap) w.resolve(e.data.bitmap);
-      else decodedHere(w.body).then(w.resolve, w.reject);
-    };
-    decoder.onerror = decoderFailed;
-    decoder.onmessageerror = decoderFailed;
-  }
-  const id = ++decodes;
-  return new Promise((resolve, reject) => {
-    decoding.set(id, { body, resolve, reject });
-    const copy = body.slice();
-    try {
-      decoder!.postMessage({ id, body: copy }, [copy.buffer]);
-    } catch {
-      // (it could not be sent: decoded here)
-      decoding.delete(id);
-      decodedHere(body).then(resolve, reject);
-    }
-  });
+  if (typeof Worker === "undefined") return decodedHere(body);
+  // (sent as a copy: of these bytes alone, where they lie in more)
+  return decoder.ask({ body: body.byteLength === body.buffer.byteLength ? body : body.slice() }).then(
+    (a) => a.bitmap,
+    () => decodedHere(body),
+  );
 }
 
 /** For the tests: the worker let go, as a fresh start has it. */
-export function decoderForgotten(): void {
-  decoder = null;
-  decoderDead = false;
-  decoding.clear();
-}
+export const decoderForgotten = (): void => decoder.letGo();
 
 async function draw(ask: PartAsk): Promise<DrawnPart> {
   await holding.get(ask.sha256);
-  const buf = await invoke<ArrayBuffer>("pdf_render", {
-    sha: ask.sha256,
+  const buf = await pdfHost().draw({
+    sha256: ask.sha256,
     page: ask.page,
     scale: ask.scale,
     x: Math.round(ask.x ?? 0),
     y: Math.round(ask.y ?? 0),
     w: ask.w != null ? Math.round(ask.w) : null,
     h: ask.h != null ? Math.round(ask.h) : null,
-    packed: true,
   });
   const view = new DataView(buf);
   const w = view.getUint32(0, true);
@@ -216,9 +181,6 @@ async function draw(ask: PartAsk): Promise<DrawnPart> {
     : await createImageBitmap(new ImageData(new Uint8ClampedArray(body.buffer, body.byteOffset, body.byteLength), w, h), { imageOrientation: "flipY" });
   return { bitmap, w, h, ms };
 }
-
-/** How many parts are drawn at once: PDFium draws one at a time, and the rest are on their way. */
-const AT_ONCE = 4;
 
 type Waiting = { ask: PartAsk; nearness: () => number; wanted: () => boolean; resolve: (d: DrawnPart | null) => void; reject: (e: unknown) => void };
 const queue: Waiting[] = [];
@@ -277,15 +239,14 @@ export async function boxPicture(sha256: string, page: number, box: readonly [nu
   const inches = ((x1 - x0) / 72) * ((y1 - y0) / 72);
   const at = Math.min(dpi, Math.sqrt(MOST_BOX_PIXELS / Math.max(inches, 1e-6)));
   const scale = at / 72;
-  const buf = await invoke<ArrayBuffer>("pdf_render", {
-    sha: sha256,
+  const buf = await pdfHost().draw({
+    sha256,
     page,
     scale,
     x: Math.floor(x0 * scale),
     y: Math.floor(y0 * scale),
     w: Math.max(1, Math.ceil((x1 - x0) * scale)),
     h: Math.max(1, Math.ceil((y1 - y0) * scale)),
-    packed: true,
   });
   const head = new DataView(buf, 0, 16);
   return { png: new Uint8Array(buf, 16), width: head.getUint32(0, true), height: head.getUint32(4, true), dpi: at };
@@ -304,11 +265,12 @@ export function linksOf(sha256: string, page: number, came: () => void = () => {
   if (had && had !== "asked") return had;
   // (a PDF locked with a password has none to read until it is opened: nothing asked, nothing kept as none)
   if (isLocked(sha256)) return null;
-  if (!had && isTauri()) {
+  const pdf = platform().pdf;
+  if (!had && pdf) {
     links.set(key, "asked");
     // (once the PDF is held, if it is being held)
     void Promise.resolve(holding.get(sha256))
-      .then(() => invoke<PdfLink[]>("pdf_links", { sha: sha256, page }))
+      .then(() => pdf.links(sha256, page))
       .then((l) => {
         links.set(key, Array.isArray(l) ? l : []);
         came();

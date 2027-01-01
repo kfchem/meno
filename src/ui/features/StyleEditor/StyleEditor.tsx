@@ -3,7 +3,9 @@ import {
   MagnifyingGlassIcon,
 } from "@heroicons/react/24/outline";
 import clsx from "clsx";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { flushSync } from "react-dom";
 import {
   baseOf,
   inPoints,
@@ -40,8 +42,18 @@ import CardMenu from "./CardMenu";
 import { exportStyles } from "./exportStyle";
 import { chosenCard, presetCards } from "./styleMenus";
 import TypefacePicker from "./TypefacePicker";
+import PageOver from "../../controls/PageOver";
+import { cardLook } from "../../controls/cardLook";
+import { Leaving } from "../../theme/leaving";
+import { LEAVE } from "../../theme/motion";
 import Checkbox from "../../controls/Checkbox";
+import { KEPT_ON_LEAVING } from "../../controls/keptOnLeaving";
 import Select from "../../controls/Select";
+import { requestTypeface, useLabelFonts } from "../../fonts/typefaces";
+import { boldMadeUp, weightName, weightSet, weightsOf } from "../../../lib/chem/labelFonts";
+import Takes from "../../controls/Takes";
+import { takesSaid, typedNumber } from "../../controls/number";
+import { useRefused } from "../../controls/refused";
 
 /**
  * Every drawing setting, grouped, with a preview drawn by the same layout as
@@ -51,6 +63,8 @@ import Select from "../../controls/Select";
  */
 export type StyleEditorProps = {
   choice: StyleChoice;
+  /** The style as it is drawn now, where that is still on its way to `choice`: what the settings show. */
+  now?: StyleChoice;
   /**
    * A changed choice. `setting` names the setting a change is to, so that a
    * run of changes to one setting - a slider being dragged - can be taken as
@@ -63,10 +77,22 @@ export type StyleEditorProps = {
 
 export default function StyleEditor({
   choice,
+  now = choice,
   onChange,
   layout = "wide",
 }: StyleEditorProps) {
-  const style = useMemo(() => styleOf(choice), [choice]);
+  const style = useMemo(() => styleOf(now), [now]);
+  const chosen = useMemo(() => styleOf(choice), [choice]);
+  // (a setting under the hand - a slider, a number typed - is followed as it goes; a style chosen or gone back to goes over: Preview)
+  const [byHand, setByHand] = useState<StyleChoice | null>(null);
+  const resetRoom = useRef<HTMLDivElement>(null);
+  const cutOff = (overflow: "clip" | "") => {
+    if (resetRoom.current) resetRoom.current.style.overflow = overflow;
+  };
+  const onHand: StyleEditorProps["onChange"] = (next, setting) => {
+    setByHand(next);
+    onChange(next, setting);
+  };
   // (side by side with the preview only where there is room for both: else as in a narrow panel)
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   const roomy = useAtLeastWide(box);
@@ -93,15 +119,35 @@ export default function StyleEditor({
             className="w-full h-8 rounded-md border border-gh-line bg-white pl-8 pr-2 text-sm outline-none focus:border-accel-base focus:ring-2 focus:ring-accel-lightbase"
           />
         </label>
-        {changedCount > 0 && (
-          <button
-            onClick={() => onChange({ ...choice, changes: {} })}
-            className="h-8 px-3 rounded-md border border-gh-line bg-white text-xs text-gh-black hover:bg-gh-base whitespace-nowrap"
-            title={`Take all ${changedCount} changes back to ${baseOf(choice).name}`}
-          >
-            Reset all ({changedCount})
-          </button>
-        )}
+        {/* (its room, and the gap before it, come and go with it: the field gives way evenly) */}
+        <AnimatePresence initial={false}>
+          {changedCount > 0 && (
+            <Leaving key="reset">
+              {(held, leaving) => (
+                <motion.div
+                  {...held}
+                  inert={leaving}
+                  initial={NO_RESET}
+                  animate={{ width: "auto", marginLeft: 0, opacity: 1 }}
+                  exit={NO_RESET}
+                  transition={LEAVE}
+                  ref={resetRoom}
+                  // (cut off at its room's edge only meanwhile: there, it and the ring of its focus are whole)
+                  onAnimationStart={() => cutOff("clip")}
+                  onAnimationComplete={() => cutOff("")}
+                >
+                  <button
+                    onClick={() => onChange({ ...choice, changes: {} })}
+                    className="h-8 px-3 rounded-md border border-gh-line bg-white text-xs text-gh-black hover:bg-gh-base whitespace-nowrap"
+                    title={`Take all ${changedCount} changes back to ${baseOf(choice).name}`}
+                  >
+                    Reset all ({changedCount})
+                  </button>
+                </motion.div>
+              )}
+            </Leaving>
+          )}
+        </AnimatePresence>
       </div>
       {STYLE_GROUPS.map((group) => {
         const inGroup = STYLE_FIELDS.filter(
@@ -123,6 +169,7 @@ export default function StyleEditor({
                   choice={choice}
                   style={style}
                   onChange={onChange}
+                  onHand={onHand}
                   stacked={narrow}
                 />
               ))}
@@ -138,6 +185,7 @@ export default function StyleEditor({
                   choice={choice}
                   style={style}
                   onChange={onChange}
+                  onHand={onHand}
                   stacked={narrow}
                 />
               ))}
@@ -165,11 +213,14 @@ export default function StyleEditor({
       <div className={narrow ? "pt-3" : "contents"}>{fields}</div>
       {/* (narrow, a little wider than the settings it lies over: a chosen preset's ring, scrolled under it, no longer shows at its sides) */}
       <div className={narrow ? "order-first sticky top-0 z-10 -mx-1 px-1 bg-white pb-3 border-b border-gh-line" : "w-[26rem] shrink-0 sticky top-4"}>
-        <Preview style={style} compact={narrow} />
+        <Preview style={chosen} byHand={choice === byHand} compact={narrow} />
       </div>
     </div>
   );
 }
+
+/** Where *Reset all* comes from and goes to: no room, nor the gap before it (`gap-2`). */
+const NO_RESET = { width: 0, marginLeft: -8, opacity: 0 };
 
 const groupId = (g: string) =>
   `style-${g.toLowerCase().replace(/[^a-z]+/g, "-")}`;
@@ -249,10 +300,8 @@ function PresetPicker({
               }}
               title={p.description || undefined}
               className={clsx(
-                "text-left rounded-lg border px-3 py-2 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-accel-base",
-                on
-                  ? "border-accel-base bg-accel-lightbase/40 ring-1 ring-accel-base"
-                  : "border-gh-line bg-white hover:bg-gh-base",
+                cardLook(on, { on: "bg-accel-lightbase/40", off: "bg-white hover:bg-gh-base" }),
+                "text-left px-3 py-2 cursor-pointer focus-visible:ring-2 focus-visible:ring-accel-base",
               )}
             >
               {renaming === p.key ? (
@@ -377,30 +426,34 @@ function PresetPicker({
   );
 }
 
-/** A style's name, being typed: Enter keeps it, Escape the old one; an empty name, or another style's, is said and not kept. */
-function NameField({ name, taken, onDone }: { name: string; taken: (name: string) => boolean; onDone: (name: string | null) => void }) {
+/** A style's name, being typed: Enter keeps it, Escape the old one; an empty name, or another style's, is said under it and not kept. */
+export function NameField({ name, taken, onDone }: { name: string; taken: (name: string) => boolean; onDone: (name: string | null) => void }) {
   const [text, setText] = useState(name);
+  const field = useRef<HTMLInputElement>(null);
   const n = text.trim();
   const wrong = !n ? "A style needs a name." : taken(n) ? "Another style has this name." : null;
   return (
-    <input
-      autoFocus
-      value={text}
-      maxLength={OWN_NAME_MOST}
-      aria-label="Style name"
-      aria-invalid={!!wrong}
-      title={wrong ?? undefined}
-      onFocus={(e) => e.currentTarget.select()}
-      onClick={(e) => e.stopPropagation()}
-      onChange={(e) => setText(e.target.value)}
-      onKeyDown={(e) => {
-        e.stopPropagation();
-        if (e.key === "Enter" && !wrong) onDone(n);
-        else if (e.key === "Escape") onDone(null);
-      }}
-      onBlur={() => onDone(wrong ? null : n)}
-      className={clsx("h-7 rounded-md border bg-white px-2 text-sm font-medium text-gh-black outline-none", wrong ? "border-red-500" : "border-accel-base")}
-    />
+    <>
+      <input
+        ref={field}
+        autoFocus
+        value={text}
+        maxLength={OWN_NAME_MOST}
+        aria-label="Style name"
+        aria-invalid={!!wrong}
+        onFocus={(e) => e.currentTarget.select()}
+        onClick={(e) => e.stopPropagation()}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Enter" && !wrong) onDone(n);
+          else if (e.key === "Escape") onDone(null);
+        }}
+        onBlur={() => onDone(wrong ? null : n)}
+        className={clsx("h-7 rounded-md border bg-white px-2 text-sm font-medium text-gh-black outline-none", wrong ? "border-red-500" : "border-accel-base")}
+      />
+      <Takes field={field} refused={!!wrong} said={wrong ?? ""} />
+    </>
   );
 }
 
@@ -419,34 +472,16 @@ function summary(style: DrawingStyle): string {
 type Magnification = "fit" | 1 | 2 | 4;
 const MAGNIFICATIONS: Magnification[] = ["fit", 1, 2, 4];
 
-function Preview({
-  style,
-  compact = false,
-}: {
-  style: DrawingStyle;
-  compact?: boolean;
-}) {
+/**
+ * What the style draws: a molecule, and the kinds of bond and an arrow.
+ * Another style - one chosen, or gone back to - goes over the one before,
+ * and what lies under it goes along with its height (controls/PageOver); a
+ * setting under the hand (`byHand`) is followed as it goes.
+ */
+function Preview({ style, byHand, compact = false }: { style: DrawingStyle; byHand: boolean; compact?: boolean }) {
   const [mag, setMag] = useState<Magnification>("fit");
-  // placed by the typeface's own letters once they have been read
-  const fonts = useTypefaces(style.fontFamily);
-  const molecule = useMemo(
-    // Fitted, it is drawn large and scaled down to the box.
-    () => sampleSvg(SAMPLE_MOLECULE, style, mag === "fit" ? 4 : mag),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- fonts: see above
-    [style, mag, fonts],
-  );
-  const bonds = useMemo(
-    () => [
-      ...SAMPLE_BONDS.map((s) => ({
-        name: s.name,
-        svg: sampleSvg(s, style, 2),
-      })),
-      { name: "Reaction arrow", svg: arrowSampleSvg(style, 2) },
-    ],
-    [style],
-  );
-  // (beside a narrow panel's molecule, the arrow alone)
-  const arrow = useMemo(() => arrowSampleSvg(style, 1.5), [style]);
+  const [shown, setShown] = useState({ style, turn: 0 });
+  if (shown.style !== style) setShown({ style, turn: shown.turn + (byHand ? 0 : 1) });
   return (
     <div>
       <div className="flex items-center justify-between">
@@ -482,6 +517,36 @@ function Preview({
           ))}
         </div>
       </div>
+      <PageOver page={String(shown.turn)}>
+        <Drawings style={style} mag={mag} compact={compact} />
+      </PageOver>
+    </div>
+  );
+}
+
+function Drawings({ style, mag, compact }: { style: DrawingStyle; mag: Magnification; compact: boolean }) {
+  // placed by the typeface's own letters once they have been read
+  const fonts = useTypefaces(style.fontFamily);
+  const molecule = useMemo(
+    // Fitted, it is drawn large and scaled down to the box.
+    () => sampleSvg(SAMPLE_MOLECULE, style, mag === "fit" ? 4 : mag),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fonts: see above
+    [style, mag, fonts],
+  );
+  const bonds = useMemo(
+    () => [
+      ...SAMPLE_BONDS.map((s) => ({
+        name: s.name,
+        svg: sampleSvg(s, style, 2),
+      })),
+      { name: "Reaction arrow", svg: arrowSampleSvg(style, 2) },
+    ],
+    [style],
+  );
+  // (beside a narrow panel's molecule, the arrow alone)
+  const arrow = useMemo(() => arrowSampleSvg(style, 1.5), [style]);
+  return (
+    <>
       <div
         className={clsx(
           "mt-2 rounded-lg border border-gh-line bg-white flex overflow-auto p-3 [&>svg]:m-auto [&>svg]:shrink-0",
@@ -519,7 +584,7 @@ function Preview({
           ))}
         </div>
       )}
-    </div>
+    </>
   );
 }
 
@@ -530,12 +595,15 @@ function FieldRow({
   choice,
   style,
   onChange,
+  onHand,
   stacked,
 }: {
   field: StyleField;
   choice: StyleChoice;
   style: DrawingStyle;
   onChange: StyleEditorProps["onChange"];
+  /** A value set here, by hand. */
+  onHand: StyleEditorProps["onChange"];
   /** The control below the words rather than beside them, for a narrow panel. */
   stacked: boolean;
 }) {
@@ -546,7 +614,7 @@ function FieldRow({
       field={field}
       style={style}
       changed={key in choice.changes}
-      onSet={(value) => onChange(withSetting(choice, key, value), key)}
+      onSet={(value) => onHand(withSetting(choice, key, value), key)}
       onReset={() => onChange(withSetting(choice, key, preset.style[key] as never), key)}
       resetTitle={`Back to ${preset.name}'s value`}
       stacked={stacked}
@@ -781,6 +849,8 @@ function Control({
           onChange={set}
         />
       );
+    case "weight":
+      return <WeightPicker label={field.label} family={style.fontFamily} value={value as number} onChange={set} />;
     case "choice":
       return (
         <Segmented
@@ -791,6 +861,15 @@ function Control({
         />
       );
   }
+}
+
+/** The weights `family` has, by name, the one letters set in `value` are drawn in chosen: a weight it has not stays the style's, for a typeface that has it. */
+function WeightPicker({ label, family, value, onChange }: { label: string; family: string; value: number; onChange: (v: number) => void }) {
+  // (what it has is known once its file is read)
+  useEffect(() => requestTypeface(family), [family]);
+  useLabelFonts((s) => s.version);
+  const options = weightsOf(family).map((w) => ({ value: `${w}`, label: weightName(w, boldMadeUp(family)) }));
+  return <Select label={label} value={`${weightSet(family, value)}`} options={options} onChange={(v) => onChange(Number(v))} className="shrink-0" />;
 }
 
 function Segmented({
@@ -832,10 +911,10 @@ function Segmented({
 
 /**
  * A number to type or slide. What is typed is taken as soon as it is a
- * number in range, so the preview follows; leaving the box brings anything
- * out of range back into it.
+ * number in range, so the preview follows; one it does not take goes back,
+ * as the box is left, to the number before, and the box says what it takes.
  */
-function Numeric({
+export function Numeric({
   value,
   min,
   max,
@@ -861,10 +940,13 @@ function Numeric({
   useEffect(() => {
     if (!editing) setText(fmt(value, digits));
   }, [value, digits, editing]);
-  const take = (t: string) => {
-    const n = Number(t);
-    if (t.trim() !== "" && Number.isFinite(n) && n >= min && n <= max)
-      onChange(n);
+  const field = useRef<HTMLInputElement>(null);
+  const [refused, refuse] = useRefused(field);
+  // (the number as its field was taken: what it goes back to from one it does not take, the drawing having followed what was typed till then)
+  const began = useRef(value);
+  const read = (t: string) => {
+    const n = typedNumber(t);
+    return n >= min && n <= max ? n : null;
   };
   return (
     <div className="flex items-center gap-2">
@@ -881,33 +963,41 @@ function Numeric({
       />
       <span className="flex items-center gap-1">
         <input
+          ref={field}
           type="text"
           inputMode="decimal"
           value={text}
           disabled={disabled}
           aria-label={label}
-          onFocus={() => setEditing(true)}
+          aria-invalid={refused || undefined}
+          {...KEPT_ON_LEAVING}
+          onFocus={() => {
+            setEditing(true);
+            began.current = value;
+          }}
           onChange={(e) => {
             setText(e.target.value);
-            take(e.target.value);
+            refuse(false);
+            const n = read(e.target.value);
+            if (n != null) onChange(n);
           }}
           onBlur={() => {
             setEditing(false);
-            const n = Number(text);
-            if (Number.isFinite(n) && text.trim() !== "") {
-              const c = Math.min(max, Math.max(min, n));
-              if (c !== value) onChange(c);
-            }
+            // (as it shows the number, or one it takes: taken as it was typed)
+            if (text === fmt(value, digits) || read(text) != null) return;
+            if (began.current !== value) onChange(began.current);
+            refuse(true);
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter") (e.target as HTMLInputElement).blur();
             if (e.key === "Escape") {
-              setText(fmt(value, digits));
+              flushSync(() => setText(fmt(value, digits)));
               (e.target as HTMLInputElement).blur();
             }
           }}
-          className="w-16 h-7 rounded-md border border-gh-line bg-white px-2 text-right text-sm tabular-nums outline-none focus:border-accel-base focus:ring-2 focus:ring-accel-lightbase disabled:opacity-50"
+          className={clsx("w-16 h-7 rounded-md border bg-white px-2 text-right text-sm tabular-nums outline-none transition-colors duration-150 ease-meno focus:ring-2 focus:ring-accel-lightbase disabled:opacity-50", refused ? "border-accel-accent" : "border-gh-line focus:border-accel-base")}
         />
+        <Takes field={field} refused={refused} said={takesSaid({ min, max })} />
         {unit && (
           <span className="text-xs text-gh-gray min-w-[1.25rem]">{unit}</span>
         )}

@@ -15,6 +15,9 @@ import { holdPicture } from "../../../../lib/picture/held";
 import { withDpi } from "../../../../lib/binary/png";
 import { copying, writeClipboard } from "../../../../lib/clipboard";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
+import { pointOfStyle } from "../restyle";
+import { putAndShown } from "../utils/arrivalView";
+import { carriedTo } from "../utils/putRows";
 import { overCanvasAt, putDownAt, type OnScreen } from "./wordsDrag";
 
 /** Whether a point of a page, in points from its top left, lies in a box drawn there. */
@@ -36,10 +39,10 @@ export async function boxToAdd(pdf: Pick<PdfItem, "name" | "sha256">, box: PdfBo
   return { name: boxName(pdf, box.page), sha256: held.sha256, media: "image/png", width: drawn.width, height: drawn.height, dpi: drawn.dpi, from: { sha256: pdf.sha256, page: box.page, box: box.box } };
 }
 
-/** A box of a PDF, as a picture, put on the page where `at` is - clear of what lies there - selected (its menu's *Put on the page*). */
+/** A box of a PDF, as a picture, put on the page where `at` is - clear of what lies there - selected, and the view eased to it where the column or the view's edge hides it (its menu's *Put picture on the page*). */
 export async function putBox(store: EditorStore, pdf: Pick<PdfItem, "name" | "sha256">, box: PdfBox, at: { x: number; y: number }): Promise<void> {
   const picture = await boxToAdd(pdf, box);
-  if (picture) store.getState().addPictures([picture], at);
+  if (picture) putAndShown(store, () => store.getState().addPictures([picture], at));
 }
 
 /** A box of a PDF copied as a picture, for other programs (its menu's *Copy picture*). */
@@ -54,7 +57,8 @@ export function copyBox(pdf: Pick<PdfItem, "sha256">, box: PdfBox): Promise<void
  * A box drawn on a PDF's page carried out, from where the pointer pressed
  * it: its picture drawn at once as the screen shows it, for the flight, and
  * at the copied pictures' resolution, for the page. Let go on the canvas,
- * a picture on the page where it was held, as one step; anywhere else, or
+ * a picture on the page where it was held, as one step - but never across a
+ * conversation's frame's side (utils/putRows `carriedTo`); anywhere else, or
  * on its own PDF, back.
  */
 export async function dragBox(store: EditorStore, pdf: Pick<PdfItem, "id" | "name" | "sha256" | "point">, box: PdfBox, at: { x: number; y: number }, screen: OnScreen): Promise<void> {
@@ -90,15 +94,22 @@ export async function dragBox(store: EditorStore, pdf: Pick<PdfItem, "id" | "nam
     window.removeEventListener("pointerup", onUp, true);
     window.removeEventListener("pointercancel", onUp, true);
     const world = putDownAt(store, pdf.id, e);
-    flight.now.end = { to: world ? "page" : "back", start: performance.now() };
-    if (!world) return;
+    if (!world) {
+      flight.now.end = { to: "back", start: performance.now() };
+      return;
+    }
+    // (in a conversation's frame where it has room, else outside, never across its side: as a picture pasted there)
+    const at = { x: world.x - held.x, y: world.y - held.y };
+    const half = Math.max(1, pointOfStyle(store.getState().docStyle) / pointOf(pdf)) / 2;
+    const { to, put } = carriedTo(store, { x0: -w * half, y0: -h * half, x1: w * half, y1: h * half }, at, world);
+    flight.now.end = { to: "page", start: performance.now(), by: { x: to.x - at.x, y: to.y - at.y } };
     const p = await picture;
     // (not to be drawn as a picture: back, after all)
     if (!p) {
       flight.now.end = { to: "back", start: performance.now() };
       return;
     }
-    const [id] = store.getState().addPictures([p], { x: world.x - held.x, y: world.y - held.y }, true);
+    const [id] = put(() => store.getState().addPictures([p], to, true));
     if (store.getState().pdfPicture === flight) store.getState().setPdfPicture({ ...flight, landing: id ?? null });
   };
   window.addEventListener("pointermove", onMove);

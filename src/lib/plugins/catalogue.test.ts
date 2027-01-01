@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { acceptCatalogue, offeredFor, offersOf, type Catalogue } from "./catalogue";
+import { acceptCatalogue, type Catalogue } from "./catalogue";
+import { offeredFor, offersOf } from "./offers";
 
 const HEX = "a".repeat(64);
 
@@ -177,7 +178,7 @@ describe("a catalogue of plugins online, read", () => {
 });
 
 describe("what Settings offers of each plugin online", () => {
-  const listed = (read(catalogue([entry(), entry({ id: "lens", version: "1.0.0", systems: [] }), entry({ id: "winonly", systems: ["windows"] }), entry({ id: "future", contract: 2 })])) as { catalogue: Catalogue }).catalogue;
+  const listed = (read(catalogue([entry(), entry({ id: "lens", version: "1.0.0", systems: [] }), entry({ id: "winonly", systems: ["windows"] }), entry({ id: "future", contract: 3 })])) as { catalogue: Catalogue }).catalogue;
 
   it("adds one not here, updates one older here, and leaves one as new or newer here", () => {
     const offers = (here: [string, string][]) => offersOf(listed, new Map(here), "macos").map((o) => [o.entry.id, o.offer]);
@@ -192,19 +193,45 @@ describe("what Settings offers of each plugin online", () => {
     expect(why()).toEqual(["For Windows only", "It is for a newer Meno"]);
     expect(why([["future", "0.1.0"]])[1]).toBe("Its newer versions are for a newer Meno");
     // (a Meno that speaks its contract offers it; a system not known, every one)
-    expect(offersOf(listed, new Map(), null, [1, 2]).map((o) => o.offer)).toEqual(["add", "add", "add", "add"]);
+    expect(offersOf(listed, new Map(), null, [1, 2, 3]).map((o) => o.offer)).toEqual(["add", "add", "add", "add"]);
+  });
+
+  it("a plugin of the second contract, to a Meno that speaks only the first: listed as for a newer Meno, the rest of the list as ever", () => {
+    const kind = { id: "sketch-page", name: "Sketch page", extensions: [".skp"], marks: [{ text: "SKETCH PAGE" }], gives: "drawing" };
+    const list = (read(catalogue([entry(), entry({ id: "drawn", contract: 2, reads: ["sketch-page"], fileKinds: [kind] })])) as { catalogue: Catalogue }).catalogue;
+    expect(offersOf(list, new Map(), "macos", [1])).toMatchObject([{ offer: "add" }, { offer: "not-here", why: "It is for a newer Meno" }]);
+    expect(offersOf(list, new Map(), "macos").map((o) => o.offer)).toEqual(["add", "add"]);
+    // (its kind gives a drawing, by its contract; an entry of the first says nothing by it)
+    expect(list.plugins[1].fileKinds).toEqual([kind]);
+    const { gives: _g, ...first } = kind;
+    expect((read(catalogue([entry({ reads: ["sketch-page"], fileKinds: [kind] })])) as { catalogue: Catalogue }).catalogue.plugins[0].fileKinds).toEqual([first]);
+    // (and that it is bytes, the same way)
+    const kindsOf = (contract: number, said: object) => (read(catalogue([entry({ contract, reads: ["sketch-page"], fileKinds: [said] })])) as { catalogue: Catalogue }).catalogue.plugins[0].fileKinds;
+    expect(kindsOf(2, { ...kind, bytes: true })).toEqual([{ ...kind, bytes: true }]);
+    expect(kindsOf(1, { ...kind, bytes: true })).toEqual([first]);
+    expect(kindsOf(2, { ...first, bytes: true })).toEqual([first]);
   });
 });
 
 describe("what is offered for a role no plugin here fills", () => {
   it("the plugins online that fill it, not here yet, for this system and this Meno", () => {
-    const listed = (acceptCatalogue(catalogue([entry(), entry({ id: "other", roles: ["checks"] }), entry({ id: "winonly", systems: ["windows"] }), entry({ id: "future", contract: 2 })])) as { catalogue: Catalogue }).catalogue;
+    const listed = (acceptCatalogue(catalogue([entry(), entry({ id: "other", roles: ["pictures"] }), entry({ id: "winonly", systems: ["windows"] }), entry({ id: "future", contract: 3 })])) as { catalogue: Catalogue }).catalogue;
     const offers = offersOf(listed, new Map(), "macos");
     expect(offeredFor("smiles", offers).map((e) => e.id)).toEqual(["sketch"]);
-    expect(offeredFor("checks", offers).map((e) => e.id)).toEqual(["other"]);
+    expect(offeredFor("pictures", offers).map((e) => e.id)).toEqual(["other"]);
     expect(offeredFor("conformers", offers)).toEqual([]);
     // (one here already: nothing offered for it)
     expect(offeredFor("smiles", offersOf(listed, new Map([["sketch", "0.2.0"]]), "macos"))).toEqual([]);
+  });
+
+  it("a plugin that names a role an earlier Meno asked and this one does itself: offered for the rest it does, never as a newer Meno's", () => {
+    const listed = (read(catalogue([entry({ roles: ["smiles", "checks", "conformers"] })])) as { catalogue: Catalogue }).catalogue;
+    expect(listed.plugins[0].newer).toBeUndefined();
+    expect(listed.plugins[0].roles).toEqual(["smiles", "conformers"]);
+    expect(offeredFor("conformers", offersOf(listed, new Map(), "macos")).map((e) => e.id)).toEqual(["sketch"]);
+    // (beside a role this Meno does not know: a newer Meno's, as ever)
+    const newer = (read(catalogue([entry({ roles: ["checks", "anything"] })])) as { catalogue: Catalogue }).catalogue;
+    expect(newer.plugins[0]).toMatchObject({ newer: "It says a role this Meno does not know", roles: [] });
   });
 
   it("reads what brings presets for another, and the plugins no longer offered - each as Meno takes it; one that brings presets as this Meno does not take them listed as a newer Meno's, the list read whole", () => {

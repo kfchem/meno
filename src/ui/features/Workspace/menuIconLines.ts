@@ -16,9 +16,9 @@ export const MENU_ICON_SPLIT = 4;
 
 /**
  * The most icons a menu holds on one line, the selection's among them: an
- * atom's eight with Delete (charges, clean up, 3D, the two arrows from it,
- * colour), and cut and copy. Past them a menu grows no wider, and its icons
- * take a second line.
+ * atom's in a selection of several kinds, eight with Delete (charges, clean
+ * up, 3D, the two arrows from it, colour), and cut and copy. Past them a menu
+ * grows no wider, and its icons take a second line.
  */
 export const MENU_ICONS_MOST = 10;
 

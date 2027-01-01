@@ -47,9 +47,12 @@ export function layoutAtomOf(a: Atom, at?: { x: number; y: number }): LAtom {
     ...(a.reads ? { reads: a.reads } : {}),
     // (the side its label runs to, where the chemist set it)
     ...(a.labelSide ? { labelSide: a.labelSide } : {}),
-    // (its colour, and its highlight)
+    // (its atom number shown beside it, of the kind its group shows: utils/drawnNumbers)
+    ...(a.numberText ? { numberText: a.numberText } : {}),
+    // (its colour, its highlight, and its label bold)
     ...(a.color ? { color: a.color } : {}),
     ...(a.highlight ? { highlight: a.highlight } : {}),
+    ...(a.weight ? { weight: a.weight } : {}),
     // (shown magnified: laid out in the style so many times over)
     ...(a.magnified != null && a.magnified !== 1 ? { magnified: a.magnified } : {}),
   };
@@ -79,7 +82,10 @@ export function layoutBonds(
  * which drifted: only the bonds kept a minimum on-screen width, so at low
  * zoom they and the wedges disagreed about how wide a bond was, and the SVG
  * export drew to yet another set. Pass overrides for what genuinely differs
- * (the aromatic circles a view shows, a caller's own settings).
+ * (the aromatic circles a view shows, a caller's own settings). Bold and
+ * italic letters are measured as they are drawn, by the typeface's own; a
+ * clean-up, which must come out the same whatever has been read, passes
+ * `ownCuts` false.
  */
 export function editorLayoutOptions(
   style: DrawingStyle,
@@ -90,6 +96,7 @@ export function editorLayoutOptions(
     // (a bond thinner than a device pixel drawn so by the view, as every line on the page is: components/drawnInk -
     // a caller with its own least, a picture's or a measure's, laid out with that)
     thinDrawn: over?.minLinePx == null,
+    ownCuts: true,
     ...over,
   });
 }

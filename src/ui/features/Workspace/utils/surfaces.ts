@@ -1,83 +1,99 @@
 /**
- * A grid's surface at a value, asked of the surfaces' worker
- * (./surfaceWorker): the grid's values read once (lib/calc/results
- * `floatsOf`) and placed as its molecule is - about its centre, in the
- * page's units - then sent once, the worker keeping them while the value
- * changes.
+ * A grid's surface, asked of the surfaces' worker (./surfaceWorker) - at a
+ * value, or on its way from what is seen to another (./surfaceWay): the grid
+ * placed as its molecule is - about its centre, in the page's units - and
+ * sent once, its values as the text they come in, which the worker reads
+ * (lib/calc/results `floatsOf`), off the page's thread, and keeps while the
+ * value changes.
  */
 import { floatsOf, type Grid } from "../../../../lib/calc/results";
-import { coloursOf, isosurface, type Mesh, type MeshGrid, type Vec3 } from "./isosurface";
+import { coloursOf, isosurface, type Mesh, type MeshGrid, type SentGrid, type Vec3 } from "./isosurface";
+import { gridsOf, isWay, type Drawn, type Pair, type Seen, type Shape } from "./surfaceWay";
+import type { SurfaceQuestion } from "./surfaceWorker";
 import { WORLD_PER_ANGSTROM } from "./molecule3d";
+import { keptWorker } from "../../../../lib/work/keptWorker";
 
-let worker: Worker | null = null;
+type Made = { drawn: Drawn | null; lost?: boolean };
+/** The longest one surface may take the worker, in ms. */
+const MOST_MS = 60_000;
+/** A grid where its molecule is: the grid, its molecule's centre (ångströms, in the frame it belongs to), and its id with the worker. */
+export type PlacedGrid = { id: number; grid: Grid; centre: Vec3 };
 let next = 1;
-const pending = new Map<number, { resolve: (v: { plus: Mesh; minus: Mesh | null }) => void; reject: (e: Error) => void }>();
-/** Each grid's id with the worker, and whether the worker has it; by the grid and where its molecule's centre is. */
-const ids = new WeakMap<Grid, Map<string, number>>();
+/** Each grid's, by the grid and where its molecule's centre is. */
+const places = new WeakMap<Grid, Map<string, PlacedGrid>>();
+/** Those the worker has. */
 const sent = new Set<number>();
+const worker = keptWorker<SurfaceQuestion, Made>(() => new Worker(new URL("./surfaceWorker.ts", import.meta.url), { type: "module" }), {
+  most: MOST_MS,
+  // (its grids gone with it: sent again)
+  ended: () => sent.clear(),
+});
 
-function post(question: Record<string, unknown>, transfer: Transferable[] = []): Promise<{ plus: Mesh; minus: Mesh | null; lost?: boolean }> {
-  if (!worker) {
-    worker = new Worker(new URL("./surfaceWorker.ts", import.meta.url), { type: "module" });
-    worker.onmessage = (e) => {
-      const p = pending.get(e.data.id);
-      if (!p) return;
-      pending.delete(e.data.id);
-      p.resolve(e.data);
-    };
-  }
-  const id = next++;
-  return new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject });
-    worker!.postMessage({ id, ...question }, transfer);
-  });
-}
-
-/** A grid as the mesher takes it: in the page's units, about `centre` (ångströms) - its molecule's, in the frame it belongs to. */
-function placed(grid: Grid, centre: Vec3): MeshGrid {
+/** A grid in the page's units, about `centre` (ångströms) - its molecule's, in the frame it belongs to -, its values as they came. */
+function placed(grid: Grid, centre: Vec3): SentGrid {
   const k = WORLD_PER_ANGSTROM;
   return {
-    values: floatsOf(grid.values),
+    text: grid.values,
     counts: grid.counts,
     origin: [(grid.origin[0] - centre[0]) * k, (grid.origin[1] - centre[1]) * k, (grid.origin[2] - centre[2]) * k],
     axes: grid.axes.map((a) => [a[0] * k, a[1] * k, a[2] * k]) as MeshGrid["axes"],
   };
 }
 
-/** A grid's id with the worker, placed about `centre`. */
-function idOf(grid: Grid, centre: Vec3): number {
+/** The same as the mesher takes it, its values read here. */
+function readHere(grid: Grid, centre: Vec3): MeshGrid {
+  const { text, ...place } = placed(grid, centre);
+  return { ...place, values: floatsOf(text) };
+}
+
+/** A grid placed about `centre`: the same one each time it is asked for. */
+export function placedGrid(grid: Grid, centre: Vec3): PlacedGrid {
   const where = centre.map((v) => v.toFixed(4)).join(",");
-  let byCentre = ids.get(grid);
-  if (!byCentre) ids.set(grid, (byCentre = new Map()));
-  let id = byCentre.get(where);
-  if (id == null) byCentre.set(where, (id = next++));
-  return id;
+  let byCentre = places.get(grid);
+  if (!byCentre) places.set(grid, (byCentre = new Map()));
+  let one = byCentre.get(where);
+  if (!one) byCentre.set(where, (one = { id: next++, grid, centre }));
+  return one;
+}
+
+/** What is seen, its grids by their ids. */
+function asSent(s: Seen<PlacedGrid>): Seen<number> {
+  const shape = (one: Shape<PlacedGrid> | null): Shape<number> | null =>
+    one && { grid: one.grid.id, iso: one.iso, signed: one.signed, ...(one.colour ? { colour: { ...one.colour, grid: one.colour.grid.id } } : {}) };
+  return isWay(s) ? { was: asSent(s.was), is: shape(s.is), e: s.e } : shape(s);
 }
 
 /**
- * A grid's surface at `iso` - and, a two-signed grid's, at its negative -
- * placed about `centre`; or, where `colour` says so, one surface coloured
- * by another grid's values where it passes, on the scale from `from` to
- * `to` (lib/calc/results `SurfaceColour`).
+ * What is seen of a surface - one of a grid, or on its way into another -
+ * as it is drawn, its phases in the colours `pair`, its triangles in order
+ * for looking along `look`; null where there is nothing of it. Worked out
+ * while somebody waits for it (`signal`).
  */
-export async function surfaceOf(grid: Grid, centre: Vec3, iso: number, colour?: { grid: Grid; from: number; to: number }): Promise<{ plus: Mesh; minus: Mesh | null }> {
-  const id = idOf(grid, centre);
-  const by = colour ? idOf(colour.grid, centre) : undefined;
-  const signed = !!grid.signed;
-  const scale = colour && by != null ? { from: colour.from, to: colour.to } : undefined;
-  if (sent.has(id) && (by == null || sent.has(by))) {
-    const answer = await post({ grid: id, iso, signed, ...(scale ? { colour: { grid: by, ...scale } } : {}) });
-    if (!answer.lost) return answer;
-  }
-  const data = placed(grid, centre);
-  const byData = colour && by != null ? placed(colour.grid, centre) : undefined;
-  sent.add(id);
-  if (by != null) sent.add(by);
-  return post(
-    { grid: id, data, iso, signed, ...(scale && byData ? { colour: { grid: by, data: byData, ...scale } } : {}) },
-    [data.values.buffer, ...(byData ? [byData.values.buffer] : [])],
-  );
+export async function surfaceSeen(seen: Seen<PlacedGrid>, pair: Pair, look: Vec3, signal?: AbortSignal): Promise<Drawn | null> {
+  const question = { seen: asSent(seen), pair, look };
+  const grids = [...new Set(gridsOf(seen))];
+  const ask = async (missing: PlacedGrid[]) => {
+    const answer = await worker.ask({ ...question, ...(missing.length ? { sent: missing.map((g) => ({ id: g.id, data: placed(g.grid, g.centre) })) } : {}) }, { signal });
+    for (const g of missing) sent.add(g.id);
+    return answer;
+  };
+  const answer = await ask(grids.filter((g) => !sent.has(g.id)));
+  // (let go of there meanwhile: sent again)
+  return (answer.lost ? await ask(grids) : answer).drawn;
 }
+
+/** A grid's surface at `iso`, as a picture made off the page draws it: its two phases apart, each point's colour given where another grid colours it. */
+export async function surfaceOf(grid: Grid, centre: Vec3, iso: number, colour?: { grid: Grid; from: number; to: number }): Promise<{ plus: Mesh; minus: Mesh | null }> {
+  const signed = !!grid.signed && !colour;
+  const by = colour && { ...colour, grid: placedGrid(colour.grid, centre) };
+  const all = (await surfaceSeen({ grid: placedGrid(grid, centre), iso, signed, ...(by ? { colour: by } : {}) }, WHITE, [0, 0, -1]))!;
+  const at = 3 * all.split;
+  return {
+    plus: { positions: all.positions.subarray(0, at), normals: all.normals.subarray(0, at), ...(by ? { colours: all.colours } : {}) },
+    minus: signed ? { positions: all.positions.subarray(at), normals: all.normals.subarray(at) } : null,
+  };
+}
+const WHITE: Pair = { plus: [1, 1, 1], minus: [1, 1, 1] };
 
 // (worked out here, kept by the grid and where and at what it was)
 const now = new WeakMap<Grid, Map<string, { plus: Mesh; minus: Mesh | null }>>();
@@ -92,10 +108,10 @@ export function surfaceNow(grid: Grid, centre: Vec3, iso: number, colour?: { gri
   if (!byKey) now.set(grid, (byKey = new Map()));
   const known = byKey.get(key);
   if (known && (!colour || known.plus.colours)) return known;
-  const data = placed(grid, centre);
+  const data = readHere(grid, centre);
   const plus = isosurface(data, iso, 1);
   // (coloured by another grid: one surface, whatever the sign of its own, as the canvas draws it)
-  if (colour) plus.colours = coloursOf(plus, placed(colour.grid, centre), colour.from, colour.to);
+  if (colour) plus.colours = coloursOf(plus, readHere(colour.grid, centre), colour.from, colour.to);
   const made = { plus, minus: grid.signed && !colour ? isosurface(data, iso, -1) : null };
   byKey.set(key, made);
   return made;

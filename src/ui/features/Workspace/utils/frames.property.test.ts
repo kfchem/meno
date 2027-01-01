@@ -29,10 +29,11 @@ import { combine } from "../../../../lib/calc/read";
 import type { ReaderOutput } from "../../../../lib/calc/output";
 import { bondsByDistance } from "../../../../utils/structureParsers";
 import { readMoleculesFromText } from "../../../../utils/importers";
-import { pdbFileText, structureFileText } from "../fileActions";
+import { pdbFileText, structureFileText } from "../exportMade";
 import type { Carried3D, Molecule3D } from "../store/types";
 import { setEntries } from "../workflow/entries";
 import { readCarried3D } from "./copyPaste";
+import { carriedOf } from "./workspace";
 import { placesOf } from "./edit3d";
 import { calcResult } from "./io";
 import { bondsAt, frameBondsOf, frameOf, solidOf, WORLD_PER_ANGSTROM } from "./molecule3d";
@@ -461,11 +462,9 @@ describe("a molecule's frames and what belongs to each stay together, whatever r
         ...(made.energies ? { energies: made.energies } : {}),
         ...(made.numbers ? { numbers: made.numbers } : {}),
         ...(made.shares ? { shares: made.shares } : {}),
-        // (the frame it showed, as the view kept it: one it had)
-        ...(shown ? { frame: shown } : {}),
       };
-      // (as a copy or a file carries it: JSON, where a coordinate that is no number is null)
-      const text = JSON.stringify(carried);
+      // (as a copy or a file carries it, showing the frame it showed: JSON, where a coordinate that is no number is null)
+      const text = JSON.stringify(carriedOf({ molecules3d: [{ ...carried, id: 1 } as Molecule3D], turns3d: {}, frames3d: shown ? { 1: shown } : {} })[0]);
       return {
         made,
         read: () => {

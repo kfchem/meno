@@ -71,6 +71,9 @@ export function rangeSaid({ min, max, whole }: NumberRange): string {
   return bounds && bounds[0].toUpperCase() + bounds.slice(1);
 }
 
+/** What a field of `range` takes, as it says it where it refused what was typed: `rangeSaid`, or that it takes a number at all. */
+export const takesSaid = (range: NumberRange): string => rangeSaid(range) || "A number";
+
 /**
  * The field after `e`. While it is typed in it holds any text - nothing,
  * a minus alone, "1." - so that what is there can be put right a key at a

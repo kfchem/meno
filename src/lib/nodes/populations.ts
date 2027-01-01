@@ -2,7 +2,9 @@
  * *Populations* (docs/WORKFLOWS-FOUNDATION.md, *Meno's own nodes*): each
  * entry's share within its group at a temperature, by Boltzmann's
  * distribution of the free energy G (`thermo.free-energy`), each counted as
- * many times as its degeneracy says, where every one in its group has one.
+ * many times as its degeneracy says, where every one in its group has one,
+ * and by its rotational symmetry, where every one's is given (lib/boltzmann
+ * `weightsOf`).
  *
  * Shares come from G, never from the electronic energy: an entry that has no
  * free energy goes out of the *failed* exit, saying so, and is never weighted
@@ -28,9 +30,9 @@
  * not converge never comes this far: its step gave it out of its own
  * *failed* exit.
  */
-import { boltzmann } from "../boltzmann";
-import { stereoIdentity, type Entry, type EntryStereo, type Property } from "../entry";
-import { failedWith, groups, inGroups, numberIn, PROPERTY, tally, workedOutUnlike, type NodeOutcome } from "./base";
+import { boltzmann, weightsOf } from "../boltzmann";
+import { notShown, stereoIdentity, type Entry, type EntryStereo, type Property } from "../entry";
+import { failedWith, groups, inGroups, numberIn, PROPERTY, symmetryHeld, symmetryOf, tally, workedOutUnlike, type NodeOutcome } from "./base";
 
 /** How near a free energy's temperature must be to the node's to be the same, in kelvin. */
 const SAME_KELVIN = 1e-6;
@@ -73,7 +75,8 @@ function configurationUnknown(e: Entry): string | null {
       const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
       return `${list} ${names.length > 1 ? "are" : "is"} too close to flat to have a configuration`;
     }
-    return "a configuration of it (R/S, E/Z) is left unspecified";
+    const unclear = notShown(stereo.elements);
+    return `${unclear ? `its geometry does not clearly show ${unclear}` : "it is not said what read its configuration (R/S, E/Z)"}, so stereoisomers could not be told apart`;
   }
   return null;
 }
@@ -109,8 +112,10 @@ export function populations(entries: readonly Entry[], options: PopulationsOptio
     }
     weighted++;
     const energies = g.map((e) => (numberIn(e, PROPERTY.freeEnergy, "Eh") as { value: number }).value);
-    const counted = g.every((e) => e.properties[PROPERTY.degeneracy]) ? g.map((e) => e.properties[PROPERTY.degeneracy].value as number) : undefined;
-    const w = boltzmann(energies, kelvin, counted);
+    const weights = weightsOf(
+      g.map((e) => ({ count: e.properties[PROPERTY.degeneracy]?.value as number | undefined, symmetryNumber: symmetryOf(e), held: symmetryHeld(PROPERTY.freeEnergy, e.properties[PROPERTY.freeEnergy]) })),
+    );
+    const w = boltzmann(energies, kelvin, weights);
     g.forEach((e, i) => {
       const fe = e.properties[PROPERTY.freeEnergy];
       shares.set(e, { value: w[i], unit: "none", at: { ...fe.at!, kelvin }, ...(fe.by ? { by: { ...fe.by } } : {}), status: "computed" });

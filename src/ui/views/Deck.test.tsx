@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { container, type FakeNode } from "../../test/fakeDom";
+import { DURATION } from "../theme/motion";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import type { TabInstance } from "../../lib/core";
 import type { ViewEntry } from "./registry";
@@ -55,5 +59,69 @@ describe("Deck", () => {
     expect(["a", "b", "c"].map((id) => layerOf(id, again))).toEqual(["hidden", "beneath", "active"]);
     // (and back to the one beneath)
     expect(chosen(over, "a")).toEqual({ active: "a", beneath: "b" });
+  });
+});
+
+describe("a tab closed", () => {
+  const roots: Root[] = [];
+  afterEach(async () => {
+    for (const r of roots.splice(0)) await act(async () => r.unmount());
+    vi.useRealTimers();
+  });
+  /** The deck mounted with tabs of these kinds, by id, the last of them in front; what is on the page, and the tabs changed. */
+  async function mounted(kinds: Record<string, string>, documents: readonly string[]) {
+    const at = container();
+    // (the stand-in window has no clock of its own: the test's)
+    Object.assign(window, { setTimeout: (f: () => void, ms: number) => setTimeout(f, ms), clearTimeout: (t: number) => clearTimeout(t) });
+    const root = createRoot(at as never);
+    roots.push(root);
+    const tabs: Record<string, TabInstance> = Object.fromEntries(Object.entries(kinds).map(([id, kind]) => [id, tab(id, kind)]));
+    const asked: string[] = [];
+    const show = (ids: string[], activeId: string) =>
+      act(async () =>
+        root.render(
+          <Deck
+            order={ids}
+            tabs={Object.fromEntries(ids.map((id) => [id, tabs[id]]))}
+            activeId={activeId}
+            resolveView={(kind) => ({ ...entry(kind), ...(documents.includes(kind) ? { createDocument: () => ({}) } : {}) }) as unknown as ViewEntry}
+            patchData={() => {}}
+            getDocument={(t) => void asked.push(t.meta.id)}
+            renameTab={() => {}}
+          />,
+        ),
+      );
+    /** The views on the page, by what they say, each with how its layer is drawn: beneath, in front, or hidden. */
+    const layersNow = () => {
+      const deckOf = at.childNodes[0] as FakeNode;
+      return (deckOf.childNodes as FakeNode[]).map((n) => {
+        const how = String(n.getAttribute("class"));
+        return [n.textContent, how.includes("hidden") ? "hidden" : how.includes("z-10") ? "in front" : "beneath"];
+      });
+    };
+    return { show, layersNow, asked };
+  }
+
+  it("Settings closed stays beneath the tab coming in till that has faded in, and is gone then", async () => {
+    vi.useFakeTimers();
+    const d = await mounted({ a: "workspace", b: "settings" }, ["workspace"]);
+    await d.show(["a", "b"], "b");
+    await d.show(["a"], "a");
+    expect(d.layersNow()).toEqual([["workspace", "in front"], ["settings", "beneath"]]);
+    // (the one coming in is there after `meno-fade-in`'s time)
+    await act(async () => void vi.advanceTimersByTime(DURATION.base * 1000));
+    expect(d.layersNow()).toEqual([["workspace", "in front"], ["settings", "beneath"]]);
+    await act(async () => void vi.advanceTimersByTime(40));
+    expect(d.layersNow()).toEqual([["workspace", "in front"]]);
+  });
+
+  it("a view of a document goes with its document, which is not asked for again", async () => {
+    vi.useFakeTimers();
+    const d = await mounted({ a: "workspace", b: "workspace" }, ["workspace"]);
+    await d.show(["a", "b"], "b");
+    d.asked.length = 0;
+    await d.show(["a"], "a");
+    expect(d.layersNow()).toEqual([["workspace", "in front"]]);
+    expect(d.asked).not.toContain("b");
   });
 });

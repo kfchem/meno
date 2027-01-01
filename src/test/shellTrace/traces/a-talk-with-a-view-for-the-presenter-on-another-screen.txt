@@ -1,0 +1,14 @@
+# begun, as the talk begins it (Workspace/presenting/Presenter): the title bar out of the way, the window over the screen, the other window heard
+present_window {"on":true}
+# given {"made":true,"top":32,"presenter":true}
+plugin:event|listen {"event":"talk:asked","target":{"kind":"Any"},"handler":1}
+# told where the talk is, and asked to go on
+plugin:event|emit_to {"target":{"kind":"AnyLabel","label":"presenter"},"event":"talk:told","payload":{"is":"image","talk":"t","name":"held:1","url":"data:,"}}
+# asked {"is":"here"}
+# asked {"is":"act","talk":"t","n":1,"act":{"go":"next"}}
+# the screens changed over
+present_swap {}
+# given {"made":true,"top":0,"presenter":true}
+# ended: nothing said or heard after
+present_window {"on":false}
+plugin:event|unlisten {"event":"talk:asked","eventId":1}

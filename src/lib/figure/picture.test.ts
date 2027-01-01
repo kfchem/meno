@@ -111,15 +111,20 @@ describe("a picture read by a plugin", () => {
   });
 
   it("where the picture does not say which end is narrow, draws it narrow at the end that can be a stereocentre", () => {
-    // (C1 has three bonds and a hydrogen: a stereocentre; a methyl cannot be one)
+    // (atoms 3 and 5 an O here, so that each CH has three groups unlike and a hydrogen: C1 with a methyl, an OH and the other carbon, a
+    //  stereocentre - its two first carbons alone, both methyls, would make it an isopropyl's CH, which is none; a CH2 cannot be one)
+    const ol = atoms.map((a, i) => (i === 3 || i === 5 ? { ...a, el: "O" } : a));
     const methyl = [...round.slice(0, 2), { a: 1, b: 4, order: 1 as const }];
-    const r = pictureFigure({ atoms, bonds: [...methyl, { a: 1, b: 0, order: 1, stereo: "down" }] })!;
+    const r = pictureFigure({ atoms: ol, bonds: [...methyl, { a: 1, b: 0, order: 1, stereo: "down" }] })!;
     expect(r.bonds[3]).toMatchObject({ a: 1, b: 0, stereo: "down", facing: true });
     // (b = C1 the stereocentre, a = the CH with two bonds: turned - C1 nearer than the CH, so the CH farther from C1)
     expect(structureOf(r, reads).bonds[3]).toMatchObject({ a: 0, b: 1, stereo: "up" });
-    // (both ends can be one: as given)
-    const both = pictureFigure({ atoms, bonds: [...round, { a: 1, b: 0, order: 1, stereo: "down" }] })!;
+    // (both ends can be one, a butane-2,3-diol: as given)
+    const both = pictureFigure({ atoms: ol, bonds: [...round, { a: 1, b: 0, order: 1, stereo: "down" }] })!;
     expect(structureOf(both, reads).bonds[4]).toMatchObject({ a: 1, b: 0, stereo: "down" });
+    // (and the same with its two methyls on C1: an isopropyl's CH, no stereocentre, nor the CH2 - as given)
+    const isopropyl = pictureFigure({ atoms, bonds: [...methyl, { a: 1, b: 0, order: 1, stereo: "down" }] })!;
+    expect(structureOf(isopropyl, reads).bonds[3]).toMatchObject({ a: 1, b: 0, stereo: "down" });
   });
 
   it("takes an element as given: its hydrogens not looked for in a label, as a figure's drawn labels are", () => {

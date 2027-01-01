@@ -4,13 +4,13 @@
  * the corners it turns at, half a label's letter round them for its head,
  * and each sign as wide and tall as a label's letter.
  */
-import { arrowPoints } from "../../../../lib/chem/reactionScheme";
+import { arrowReach } from "../../../../lib/chem/arrowBranches";
 
 type Box = { x0: number; y0: number; x1: number; y1: number };
 
-export function schemeExtent(arrows: readonly Parameters<typeof arrowPoints>[0][], pluses: readonly { x: number; y: number }[], fontSize: number): Box | null {
+export function schemeExtent(arrows: readonly Parameters<typeof arrowReach>[0][], pluses: readonly { x: number; y: number }[], fontSize: number): Box | null {
   const half = fontSize / 2;
-  const pts = [...arrows.flatMap((a) => arrowPoints(a)), ...pluses];
+  const pts = [...arrows.flatMap((a) => arrowReach(a)), ...pluses];
   if (!pts.length) return null;
   const xs = pts.map((p) => p.x);
   const ys = pts.map((p) => p.y);

@@ -3,16 +3,29 @@
  * each port gives, what may be wired to what, what comes into a step, and
  * what state a step is in.
  */
+import { amendedState, amendsOf } from "../../../../lib/doc/document";
+import type { PairsTaken } from "../../../../lib/fileForms";
 import type { WorkspaceDocument } from "../document";
-import type { DrawnModel, DrawnRecord, Molecule3D, Wire, WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
+import type { DrawnModel, DrawnRecord, Member, Model, Molecule3D, RanAnew, RanOn, StepRan, Wire, WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
+import { compoundHash } from "./compoundOf";
 import { recordsWithRoles } from "./schemeRoles";
+import { partOf } from "../chem/structuresIn";
+import { readAnew } from "../chem/readSince";
 import { LANDING, THIS_PASS } from "./repeat";
-import { conformersOfOne, drawnKey, entryOfSet, framesOf, hash, holdsOf, plainAmong, readingOrder, recordKey, setEntries, setMembers, setMolecules, type SetEntry } from "./entries";
-import type { Property } from "../../../../lib/entry";
+import { anewOf, compoundLetter, conformersOfOne, drawnHash, drawnKey, entryOfSet, framesOf, hash, holdsMolecules, holdsOf, plainAmong, readingOrder, recordKey, setEntries, setMembers, setMolecules, type SetEntry } from "./entries";
+import type { Property, ReadAnew } from "../../../../lib/entry";
+import type { OptionValues } from "../../../../lib/options";
+import type { HeldAnew } from "../utils/valuesReadAnew";
 import { moleculesAsTable, WHAT_COLUMN, type ConstitutionOf, type Table } from "../../../../lib/table";
 import { levelOf } from "../../../../lib/calc/output";
+import { orderSaid } from "../../../../lib/chem/perception/graph";
 import { comeTogether, exitOf, ONE_INPUT, readsAsTable, RESTRAINTS_INPUT, severalInputs, takenBy, takesNothing, type SetHolds, type SetKind, type ValueKind, isSetKind } from "./kinds";
-import { byOf, doerStamp, inputsFor, presetsStamp, setName, stepValues, takesBy, takesNothingBy } from "./doers";
+import { beyondReach, byOf, doerStamp, inputsFor, optionsFor, presetsStamp, setName, stepValues, takesBy, takesNothingBy, windowMenos } from "./doers";
+import { motionsKey } from "../utils/motions";
+import { holdsCompounds, rowCheck } from "../utils/rowCheck";
+import { answersStamp, ASK, SEVERAL, type RowIn } from "./asked";
+import { CARRIER, UNSAID } from "./checkOptions";
+import { entryDrawn, entryRow, type EntryIn } from "./entryRows";
 
 export type Flow = Pick<WorkspaceDocument, "model" | "molecules3d" | "sets" | "steps" | "wires" | "pictures"> & Partial<Pick<WorkspaceDocument, "arrows" | "pluses">>;
 
@@ -61,14 +74,71 @@ export function emptyNow(doc: Flow, set: WorkflowSet): boolean {
   return !m.structures.length && !m.molecules.length && !set.collection?.length && !set.drawnCollection?.length;
 }
 
+/** The exit of a set of a PDF's compounds that gives the rows to check (`WireEnd`), and the name its port goes by on the page. */
+export const TO_CHECK = "check" as const;
+export const TO_CHECK_NAME = "To check";
+
+/**
+ * Whether a set gives from two ports - its own, and *To check*: a
+ * chemist's set of a PDF's compounds (utils/rowCheck `holdsCompounds`), as
+ * a step gives from an exit for each way its entries go. A step's exits
+ * are each one already.
+ */
+export const setsAside = (set: WorkflowSet): boolean => !set.made && holdsCompounds(set);
+
+/**
+ * What a wire from `end` gives of the set `set`: its members (entries
+ * `setMembers`) - of a set of a PDF's compounds (`setsAside`), from its own
+ * port only the rows that need no check, and from *To check* only those
+ * that do, by the rule its table's sign goes by (utils/rowCheck
+ * `rowCheck`), each in the set's order. A row answered - edited, a
+ * conversation's change kept, or said checked against the figure - goes
+ * from the one to the other at once, as the sign goes. From *To check* of
+ * any other set: nothing.
+ */
+export function wiredMembers(doc: Flow, end: WireEnd, set: WorkflowSet): ReturnType<typeof setMembers> {
+  const check = end.exit === TO_CHECK;
+  if (!setsAside(set)) return check ? { structures: [], records: [], molecules: [], pictures: [] } : setMembers(doc, set);
+  const all = setMembers(doc, set);
+  const keep = all.structures.map((ids, k) => (rowCheck(doc.model, ids, all.records[k]?.sources ?? []) != null) === check);
+  return {
+    structures: all.structures.filter((_, k) => keep[k]),
+    records: all.records.filter((_, k) => keep[k]),
+    // (anything else put in the set - a molecule in 3D - goes with what needs no check)
+    molecules: check ? [] : all.molecules,
+    pictures: check ? [] : all.pictures,
+  };
+}
+
+/**
+ * Whether what a wire from `end` gives holds no entries now (`emptyNow`): of
+ * a set of a PDF's compounds, the rows its port gives (`wiredMembers`) -
+ * *To check* with every row answered is empty, as is its own port with
+ * every row to check.
+ */
+export function emptyAt(doc: Flow, end: WireEnd): boolean {
+  const set = findSet(doc, end.set);
+  if (!set) return false;
+  if (!end.exit && !setsAside(set)) return emptyNow(doc, set);
+  const m = wiredMembers(doc, end, set);
+  return !m.structures.length && !m.molecules.length;
+}
+
+/** Whether two wires start at one port: the same set, and the same exit of it. */
+export const sameEnd = (a: WireEnd, b: WireEnd): boolean => a.set === b.set && (a.exit ?? null) === (b.exit ?? null);
+
 /** The property each entry that comes into an input of several wires carries: the set it came from, by name (`inputOf`). */
 export const CAME_FROM = "came from";
 
-/** The sets wired into one of a step's inputs (`wiresInto`), in order, each with the name it goes by on the page (doers `setName`). */
+/**
+ * The sets wired into one of a step's inputs (`wiresInto`), in order, each
+ * with the name it goes by on the page (doers `setName`) - from a set's *To
+ * check*, that port's name, as a step's later exits go by theirs.
+ */
 export function sourcesInto(doc: Flow, step: number, port?: string): { wire: Wire; set: WorkflowSet; name: string }[] {
   return wiresInto(doc, step, port).flatMap((wire) => {
     const set = findSet(doc, wire.from.set);
-    return set ? [{ wire, set, name: setName(set, doc.steps ?? []) }] : [];
+    return set ? [{ wire, set, name: wire.from.exit === TO_CHECK ? TO_CHECK_NAME : setName(set, doc.steps ?? []) }] : [];
   });
 }
 
@@ -95,6 +165,23 @@ export function givesOf(doc: Flow, end: WireEnd, seen: ReadonlySet<number> = new
   return into ? givesOf(doc, into.from, new Set([...seen, step.id])) : null;
 }
 
+/**
+ * Whether a *Conformers* step searches molecules in 3D: what comes into it, as soon as anything does, is that and no structure drawn. It
+ * runs them as jobs, each asked once (store/slices/stepRuns), so that its card asks nothing of rounds (lib/chem/conformersSought
+ * `askedOnce`). Nothing wired in, or a set that holds nothing yet: not known, so not.
+ */
+export function searchesSolids(doc: Flow, step: Pick<WorkflowStep, "id" | "kind">): boolean {
+  if (step.kind !== "conformers") return false;
+  const into = wiresInto(doc, step.id);
+  return (
+    into.length > 0 &&
+    into.every(({ from }) => {
+      const set = findSet(doc, from.set);
+      const gives = givesOf(doc, from);
+      return !!set && (gives === "molecules" || gives === "conformers") && (!!set.made || holdsMolecules(doc, set));
+    })
+  );
+}
 
 /**
  * Whether a wire lands inside a Repeat's frame - into its *Again* or *Done* (workflow/repeat `LANDING`): what its steps give, read by it
@@ -229,8 +316,8 @@ export function wireRefusal(doc: Flow, from: WireEnd, to: number, port: string =
   }
   // (several wires into one input: what they give one kind, as one set's entries are - molecules and conformer sets together where it
   //  reads them as a table - and a number, one alone; an empty set adds nothing, of no kind)
-  const others = wiresInto(doc, to, port).filter((w) => w.from.set !== from.set && !emptyNow(doc, findSet(doc, w.from.set)!));
-  if (!others.length || emptyNow(doc, set)) return null;
+  const others = wiresInto(doc, to, port).filter((w) => !sameEnd(w.from, from) && !emptyAt(doc, w.from));
+  if (!others.length || emptyAt(doc, from)) return null;
   if (holds === "number") return "It takes one number: one is wired into it already";
   const there = others.map((w) => givesOf(doc, w.from)).find((g): g is ValueKind => g != null && !comeTogether(step.kind, port, g, holds) && g in SET_WORDS);
   return there ? `It gives ${SET_WORDS[holds]}, and what is wired into it already ${SET_WORDS[there]}: an input takes one kind` : null;
@@ -262,24 +349,72 @@ export function inputOf(
   // (a table, a number, a chart - no entries to give a step that works on them)
   if (!isSetKind(holds)) return null;
   if (sources.length === 1) {
-    const set = sources[0].set;
-    const { structures, records } = setMembers(doc, set);
+    const { set, wire } = sources[0];
+    const { structures, records } = wiredMembers(doc, wire.from, set);
     // (a drawn reaction in its frame: each structure's role and reaction, worked out as it is drawn now)
-    return { holds, molecules: setMolecules(doc, set), structures, records: recordsWithRoles(doc, set, structures, records), ...(set.drawnCollection ? { held: set.drawnCollection } : {}) };
+    return { holds, molecules: wiredMolecules(doc, wire.from, set), structures, records: recordsWithRoles(doc, set, structures, records), ...(set.drawnCollection && !wire.from.exit ? { held: set.drawnCollection } : {}) };
   }
   const molecules: Molecule3D[] = [];
   const structures: number[][] = [];
   const records: (DrawnRecord | undefined)[] = [];
   const held: DrawnModel[] = [];
-  for (const { set, name } of sources) {
+  for (const { set, name, wire } of sources) {
     const came = cameFrom(name);
-    const members = setMembers(doc, set);
-    molecules.push(...setMolecules(doc, set).map((m) => moleculeFrom(m, name)));
+    const members = wiredMembers(doc, wire.from, set);
+    molecules.push(...wiredMolecules(doc, wire.from, set).map((m) => moleculeFrom(m, name)));
     structures.push(...members.structures);
     records.push(...recordsWithRoles(doc, set, members.structures, members.records).map((r) => ({ ...r, properties: { ...r?.properties, [CAME_FROM]: came } })));
-    held.push(...(set.drawnCollection ?? []).map((m) => ({ ...m, record: { ...m.record, properties: { ...m.record?.properties, [CAME_FROM]: came } } })));
+    if (!wire.from.exit) held.push(...(set.drawnCollection ?? []).map((m) => ({ ...m, record: { ...m.record, properties: { ...m.record?.properties, [CAME_FROM]: came } } })));
   }
   return { holds, molecules, structures, records, ...(held.length ? { held } : {}) };
+}
+
+/** The molecules in 3D a wire from `end` gives of `set` (entries `setMolecules`): none from a set's *To check*, which gives rows drawn alone. */
+const wiredMolecules = (doc: Flow, end: WireEnd, set: WorkflowSet): Molecule3D[] => (end.exit === TO_CHECK ? [] : setMolecules(doc, set));
+
+/** The rows of a molecule in 3D, each frame's, worked out once for each molecule: a molecule changed is a new one. */
+const rowsOf3d = new WeakMap<Molecule3D, RowIn[]>();
+function rowsIn3d(m: Molecule3D): RowIn[] {
+  let rows = rowsOf3d.get(m);
+  if (!rows) {
+    rows = setEntries([m], "molecules").map((e) => {
+      let drawn: DrawnModel | undefined;
+      return { id: entryRow(e), drawn: () => (drawn ??= entryDrawn(e)) };
+    });
+    rowsOf3d.set(m, rows);
+  }
+  return rows;
+}
+
+/** What comes into a step, in the order it runs on it (run `inputEntries`): the structures drawn, or each entry in 3D, each drawn only where it is asked for. */
+export function cameIn(doc: Flow, step: number): RowIn[] {
+  const input = inputOf(doc, step);
+  if (!input) return [];
+  if (input.holds !== "structures") return input.molecules.flatMap(rowsIn3d);
+  const row = (record: DrawnRecord | undefined) => (record ? { record, ...(record.id ? { id: record.id } : {}) } : {});
+  return [
+    ...input.structures.map((ids, i): RowIn => ({ ids, drawn: () => partOf(doc.model, new Set(ids)), ...row(input.records[i]) })),
+    ...(input.held ?? []).map(({ record, ...drawn }): RowIn => ({ drawn: () => drawn, ...row(record) })),
+  ];
+}
+
+/** Each entry in 3D that comes into a step, by what it is known by (workflow/entryRows `entryRow`), as its set names it: by the step's first input, and by all its others. */
+export function entriesIn(doc: Flow, step: number): [mine: Map<string, EntryIn>, others: Map<string, EntryIn>] {
+  const s = stepOf(doc, step);
+  const [first, ...rest] = s ? inputsFor(s.kind, byOf(s)) : [];
+  const by = (ports: readonly { id: string }[]) => {
+    const out = new Map<string, EntryIn>();
+    for (const { id } of ports) {
+      const input = inputOf(doc, step, id);
+      if (!input || input.holds === "structures") continue;
+      const all = setEntries(input.molecules, input.holds);
+      input.molecules.flatMap(rowsIn3d).forEach((r, i) => {
+        if (all[i] && !out.has(r.id!)) out.set(r.id!, { entry: all[i], name: `${compoundLetter(all[i].compound)} #${all[i].number}`, drawn: r.drawn as EntryIn["drawn"] });
+      });
+    }
+    return out;
+  };
+  return [by(first ? [first] : []), by(rest)];
 }
 
 /** An entry's `CAME_FROM`: the name of the set it came from, a label that rides any change to it. */
@@ -412,7 +547,11 @@ function tableText(t: Table): string {
 /**
  * What a molecule in 3D adds to a step's key, as text: worked out once for
  * each molecule - a molecule changed is a new one - since every step's key
- * is asked on every edit, and a trajectory's frames are many.
+ * is asked on every edit, and a trajectory's frames are many. What Meno
+ * measures of its frames is no part of it: that copies of one conformer may
+ * be in it (`mayHoldCopies`), in how many ways each lies on itself
+ * (`symmetryNumbers`) - the same frames have the same answers, whenever they
+ * come.
  */
 const keyed = new WeakMap<Molecule3D, readonly string[]>();
 function keyTexts(m: Molecule3D): readonly string[] {
@@ -421,40 +560,157 @@ function keyTexts(m: Molecule3D): readonly string[] {
     texts = [
       // (an atom's charge, radical and isotope too: a step run on the neutral molecule has not run on its anion)
       m.atoms.map((a) => `${a.el}${a.charge ? `(${a.charge})` : ""}${a.radical ? `[${a.radical}]` : ""}${a.isotope ? `{${a.isotope}}` : ""}${a.x.toFixed(5)},${a.y.toFixed(5)},${a.z.toFixed(5)}`).join(";"),
-      `${m.bonds.map((b) => `${b.a1}-${b.a2}:${b.order}`).join(";")}|${(m.frames ?? []).map((f) => f.map((v) => v.toFixed(5)).join(",")).join(";")}`,
+      `${m.bonds.map((b) => `${b.a1}-${b.a2}:${orderSaid(b)}`).join(";")}|${(m.frames ?? []).map((f) => f.map((v) => v.toFixed(5)).join(",")).join(";")}`,
       `${(m.energies ?? []).join(",")}|${(m.numbers ?? []).join(",")}|${(m.shares ?? []).join(",")}|${(m.degeneracies ?? []).join(",")}${m.partOf ? "|part" : ""}${m.partsAlone ? "|alone" : ""}`,
-      JSON.stringify(m.properties ?? null),
+      // (its vibrations' displacements by a short sum of them: they are large, and this text is kept for each molecule an undo goes back to)
+      JSON.stringify(m.properties ?? null, (k, v: unknown) => (k === "modes" && Array.isArray(v) ? motionsKey(v as number[][]) : v)),
     ];
     keyed.set(m, texts);
   }
   return texts;
 }
 
-/** A key for what a step would run on: what comes into it, its options, and who does it - so that its card can say it has changed since its run. */
-export function inputKey(doc: Flow, step: WorkflowStep, by: string): string {
-  const values = stepValues(step, by);
+/**
+ * `doc`'s steps, opened from a file of an earlier form: the key of what each ran on, or is running on, as this Meno makes it, where that is
+ * what comes into it still. Such a file's keys say nothing of which face of a ring a metal is on (entries `drawnKey`). Nor did a run keep
+ * what its structures drawn were (`StepRan.on`): where what comes in is what it ran on, they are what comes in now, and are kept, so
+ * that it is done still where they are only drawn another way, as Clean up draws them. None kept with a run that failed (model `setRan`).
+ * `readBefore`: version 0.1.37 or one before it wrote the file: a run that was handed a structure this Meno reads otherwise, or a value of
+ * one, says which (`StepRan.anew`), and has changed (`stateOf`); it gives those its sets hold off the page.
+ * `electrons`: the atoms of the page whose unpaired electron was taken off as the file was read, which its keys were made with; `pairs`: its
+ * bonds made pairs lent to a metal then, which were plain in them.
+ */
+export function keysOfEarlierForm(doc: Flow, by: (step: WorkflowStep) => string, electrons: readonly number[] = [], pairs?: PairsTaken, readBefore?: HeldAnew): Flow["steps"] {
+  // (its keys were made with nothing said of its values)
+  const page = readBefore ? valuesUnsaid(doc) : doc;
+  const then = electrons.length || pairs ? asFiled(page, new Set(electrons), pairs) : page;
+  // (those held off the page by their atoms, which no list of what comes in makes anew: a set with one left out as it was read tells none)
+  const held = new Map((doc.sets ?? []).flatMap((s) => (readBefore?.get(s.id)?.length === s.drawnCollection?.length ? (s.drawnCollection ?? []).flatMap((m, i) => (readBefore?.get(s.id)?.[i] ? [[m.atoms, readBefore.get(s.id)![i]!] as const] : [])) : [])));
+  return doc.steps?.map((step) => {
+    const { ran, running } = step;
+    if (!ran && !running) return step;
+    const [was, now] = [inputKey(then, step, by(step), false), inputKey(page, step, by(step))];
+    const anew = readBefore ? ranAnew(doc, then, step, by(step), held) : [];
+    if (anew.length) return withAnew(step, anew, [was, now]);
+    const on = ran?.ok && !ran.on && (ran.input === was || ran.input === now) ? ranOn(doc, step, by(step)) : undefined;
+    if (was === now && !on) return step;
+    return { ...step, ...(ran && (on || ran.input === was) ? { ran: { ...ran, input: now, ...(on ? { on } : {}) } } : {}), ...(running?.input === was ? { running: { ...running, input: now } } : {}) };
+  });
+}
+
+/** `doc` with nothing said of how the structures its values were worked out of are read (lib/entry `Property.anew`); `doc` itself where nothing is. */
+function valuesUnsaid(doc: Flow): Flow {
+  let any = false;
+  const unsaid = <T extends { record?: DrawnRecord }>(of: T): T => {
+    if (!of.record?.properties || !anewOf(of.record)) return of;
+    any = true;
+    return { ...of, record: { ...of.record, properties: Object.fromEntries(Object.entries(of.record.properties).map(([name, { anew: _anew, ...p }]) => [name, p])) } };
+  };
+  const sets = doc.sets?.map((s) => ({
+    ...s,
+    ...(s.members ? { members: s.members.map((m) => ("structure" in m ? unsaid(m) : m)) } : {}),
+    ...(s.drawnCollection ? { drawnCollection: s.drawnCollection.map(unsaid) } : {}),
+  }));
+  return any ? { ...doc, sets } : doc;
+}
+
+/** The steps of Meno's own that are of a structure's hydrogens and bonds, as a plugin's are: the rest compare structures, or pass them on. */
+const READS_DRAWN: ReadonlySet<WorkflowStep["kind"]> = new Set(["check-structures", "stereoisomers"]);
+
+/** Which of the structures that come into a step it had read otherwise than they are now - `then`, the page as its file had it - or have a value of such a reading on them, by their places among them. */
+function ranAnew(doc: Flow, then: Flow, step: WorkflowStep, by: string, heldAnew: ReadonlyMap<Model["atoms"], ReadAnew>): RanAnew[] {
+  const reads = by !== "meno" || READS_DRAWN.has(step.kind);
+  const ports = inputsFor(step.kind, by);
+  const inputs = (ports.length > 1 ? ports.map((p) => inputOf(doc, step.id, p.id)) : [inputOf(doc, step.id)]).flatMap((x) => x ?? []);
+  const came = inputs.flatMap(({ structures, records, held = [] }) => [
+    ...structures.map((ids, i) => ({ record: records[i], read: () => readAnew(partOf(doc.model, new Set(ids)), partOf(then.model, new Set(ids))) })),
+    ...held.map((m) => ({ record: m.record, read: () => heldAnew.get(m.atoms) })),
+  ]);
+  return came.flatMap(({ record, read }, i) => {
+    const anew = (reads ? read() : null) ?? anewOf(record);
+    return anew ? [{ structure: i + 1, ...anew }] : [];
+  });
+}
+
+/** `step` with each of its runs that is of what comes into it still - its key one of `keys` - and did what it was asked said to be of structures read otherwise now. */
+function withAnew(step: WorkflowStep, anew: RanAnew[], keys: readonly string[]): WorkflowStep {
+  const said = <R extends StepRan>(ran: R): R => (ran.ok && keys.includes(ran.input) ? { ...ran, anew } : ran);
+  return { ...step, ...(step.ran ? { ran: said(step.ran) } : {}), ...(step.runs ? { runs: step.runs.map(said) } : {}) };
+}
+
+/** `doc` with an unpaired electron marked on each atom of `electrons` and the bonds of `pairs` plain ones, the record of a structure with one of them of it as it is so. */
+function asFiled(doc: Flow, electrons: ReadonlySet<number>, pairs: PairsTaken = { bonds: [], donors: [] }): Flow {
+  const [plain, donors] = [new Set(pairs.bonds), new Map(pairs.donors)];
+  const model = {
+    ...doc.model,
+    atoms: doc.model.atoms.map((a) => (electrons.has(a.id) || donors.has(a.id) ? { ...a, ...donors.get(a.id), ...(electrons.has(a.id) ? { radical: "doublet" as const } : {}) } : a)),
+    bonds: plain.size ? doc.model.bonds.map((b) => (plain.has(b.id) ? { ...b, coordination: undefined } : b)) : doc.model.bonds,
+  };
+  const atoms = new Set([...electrons, ...doc.model.bonds.flatMap((b) => (plain.has(b.id) ? [b.a, b.b] : []))]);
+  const member = (m: Member): Member =>
+    "structure" in m && m.record?.of && m.structure.some((id) => atoms.has(id)) && m.record.of === drawnHash(doc.model, m.structure) ? { ...m, record: { ...m.record, of: drawnHash(model, m.structure) ?? m.record.of } } : m;
+  return { ...doc, model, sets: doc.sets?.map((s) => (s.members ? { ...s, members: s.members.map(member) } : s)) };
+}
+
+/**
+ * Whether a run keeps every option its key was made of (store `stepRuns`): one that says who did it, and one whose jobs were read. One in a
+ * file of before may keep the step's own values alone, and which others there were nothing here says.
+ */
+const keepsAll = (ran: StepRan): boolean => !!(ran.doer || ran.jobs?.length);
+
+/**
+ * The options of a step whose plugin cannot be had here, as far as its run tells: those the run had, with the step's own over them. One of
+ * its own that a run which keeps them all does not have is one its plugin no longer takes, and no part of a key.
+ */
+function valuesAsRan({ options: own = {}, ran }: WorkflowStep): OptionValues {
+  const had = ran?.options ?? {};
+  return { ...had, ...(ran && keepsAll(ran) ? Object.fromEntries(Object.entries(own).filter(([o]) => o in had)) : own) };
+}
+
+/**
+ * Whether the key of a step's run can be made here to be compared: not where its plugin cannot be had and the key is of what is not known
+ * then - the options its run does not keep (`keepsAll`), and the version of the plugin, of a step made from it alone or from seeds.
+ */
+const keyTells = (step: WorkflowStep, by: string, ran: StepRan): boolean => !beyondReach(by) || (keepsAll(ran) && !takesNothing(step.kind));
+
+/**
+ * A key for what a step would run on: what comes into it, its options, and who does it - so that its card can say it has changed since its
+ * run. `faces` false: as Meno made it before it read a ring's faces (`keysOfEarlierForm`). `apart`: the key of all but the structures
+ * drawn, which are put there instead (`ranOn`), with what no key says: the map numbers of the molecules in 3D.
+ */
+export function inputKey(doc: Flow, step: WorkflowStep, by: string, faces = true, apart?: Apart): string {
+  const values = beyondReach(by) ? valuesAsRan(step) : stepValues(step, by);
   // (and, a Render's, the plugins its look and studio are of, by version)
+  const looks = beyondReach(by) ? (step.ran?.doer?.looks ?? []).map((l) => `|${l}`).join("") : presetsStamp(step.kind, by, values);
   // (and the options taken from a property, each by the property's name: what each entry takes is in its properties, keyed below)
-  const options = JSON.stringify(values) + presetsStamp(step.kind, by, values) + (step.bound && Object.keys(step.bound).length ? `|bound${JSON.stringify(Object.entries(step.bound).sort())}` : "");
+  // (nor where several match on a property, or electrons in no bond may be paired or not, or a file does not place an H, done with as they are unless it is to ask: a run made before that could be chosen is one of the same)
+  const said = Object.fromEntries(Object.entries(values).filter(([o, v]) => v === ASK || (o !== SEVERAL && o !== UNSAID && o !== CARRIER)));
+  // (the window for new conformers said as none where it is only the one Meno starts from, as when it had none: why, and what it costs, at doers `windowMenos`)
+  if (windowMenos(step, by, values)) said.within = Number.NaN;
+  const options = JSON.stringify(said) + looks + (step.bound && Object.keys(step.bound).length ? `|bound${JSON.stringify(Object.entries(step.bound).sort())}` : "") + answersStamp(step, values);
   // (a step that takes nothing in runs on its options alone, and who does it)
   // (and what of its plugin the results hang on: its version, the files it was set up with - another prior is another run)
-  if (takesNothingBy(step.kind, by)) return hash(`${step.kind}|${by}|${doerStamp(by)}|${options}`).toString(36);
+  // (one with something wired into it does take it in, whether or not its plugin is here to say so)
+  if (takesNothingBy(step.kind, by) && !(beyondReach(by) && allWiresInto(doc, step.id).length)) return hash(`${step.kind}|${by}|${doerStamp(by)}|${options}`).toString(36);
   // (a Restraints input with nothing wired into it: no input of its - a step that never had one keeps its key)
   // (a Repeat's Again and Done its own passes fill, never what it was run on: its key is what comes into In - a run of it never
   //  reads as changed by what it made)
   const ports = inputsFor(step.kind, by).filter((p) => (p.id !== RESTRAINTS_INPUT.id || wiresInto(doc, step.id, p.id).length > 0) && !(step.kind === "repeat" && (LANDING as readonly string[]).includes(p.id)));
   // (a kind of several inputs: each one's own, in turn - none where its first has nothing coming in; the names its molecules go by too, which an energy diagram's levels are)
   if (ports.length > 1) {
-    const keys = ports.map((p) => portKey(doc, step.id, p.id, true));
+    const keys = ports.map((p) => portKey(doc, step.id, p.id, true, "", faces, apart));
     if (keys[0] == null) return "";
     return hash(keys.map((k) => k ?? "-").join("|"), hash(`${step.kind}|${by}|${options}`)).toString(36);
   }
   // (made from seeds by a plugin's model or database - a kind that takes nothing in otherwise: what of its plugin the results hang on too)
-  return portKey(doc, step.id, undefined, false, `${step.kind}|${by}|${takesNothing(step.kind) ? `${doerStamp(by)}|` : ""}${options}`) ?? "";
+  return portKey(doc, step.id, undefined, false, `${step.kind}|${by}|${takesNothing(step.kind) ? `${doerStamp(by)}|` : ""}${options}`, faces, apart) ?? "";
 }
 
+/** What of a step's input is told apart from its key (`inputKey`), in the order it comes in: each structure drawn, by its atoms, and each molecule in 3D's map numbers (`numbersSaid`). */
+type Apart = { drawn: number[][]; numbers: string[] };
+
 /** A key for what comes into one of a step's inputs - a table's columns and rows, molecules' atoms, places and energies, structures as drawn - and `named`, the names its molecules go by; none where nothing does. */
-function portKey(doc: Flow, step: number, port: string | undefined, named: boolean, prefix = ""): string | null {
+function portKey(doc: Flow, step: number, port: string | undefined, named: boolean, prefix = "", faces = true, apart?: Apart): string | null {
   // (a table: its columns and rows, as they are)
   const table = tableWired(doc, step, port);
   if (table) return hash(tableText(table), hash(`table|${prefix}`)).toString(36);
@@ -463,29 +719,209 @@ function portKey(doc: Flow, step: number, port: string | undefined, named: boole
   let h = hash(`${input.holds}|${prefix}`);
   for (const m of input.molecules) {
     for (const text of keyTexts(m)) h = hash(text, h);
+    apart?.numbers.push(numbersSaid(m));
     if (named) h = hash(`${m.title ?? ""}|${m.name ?? ""}`, h);
   }
   input.structures.forEach((s, i) => {
-    h = hash(drawnKey(doc.model, s), h);
     // (and its record: the same structure with another value from the step before has not been run on)
     const record = input.records[i];
+    if (apart) {
+      apart.drawn.push(s);
+      // (without the lasting id of one the chemist drew, made of its drawing: entries `memberRecord`)
+      const { id, ...said } = record ?? {};
+      h = hash(`drawn|${recordKey(said.of && id ? { ...said, id } : said)}`, h);
+      return;
+    }
+    h = hash(drawnKey(doc.model, s, faces), h);
     if (record) h = hash(recordKey(record), h);
   });
   // (and each a large result set holds, with its record)
   for (const m of input.held ?? []) {
-    h = hash(drawnKey(m, m.atoms.map((a) => a.id)), h);
+    h = hash(drawnKey(m, m.atoms.map((a) => a.id), faces), h);
     if (m.record) h = hash(recordKey(m.record), h);
   }
   return h.toString(36);
 }
 
+/** Whether any atom of a drawing carries a map number of its own: looked for once for each drawing. */
+const mappedKept = new WeakMap<Model, boolean>();
+function anyMapped(model: Model): boolean {
+  let mapped = mappedKept.get(model);
+  if (mapped == null) mappedKept.set(model, (mapped = model.atoms.some((a) => a.map)));
+  return mapped;
+}
+
+/** The map numbers a structure's atoms carry, as text: none, empty. */
+function mapsSaid(model: Model, ids: readonly number[]): string {
+  if (!anyMapped(model)) return "";
+  const of = new Set(ids);
+  return model.atoms.flatMap((a) => (a.map && of.has(a.id) ? [`${a.id}:${a.map}`] : [])).join(",");
+}
+
+/**
+ * The atom-map numbers a molecule in 3D's atoms carry, as text, empty where none does: worked out once for each. Its first frame's, which
+ * are those a step reads - its results carry them on, and a file written for a program holds them (lib/chem/molWriter `writeMolfile3d`).
+ */
+const numbered = new WeakMap<Molecule3D, string>();
+function numbersSaid(m: Molecule3D): string {
+  let text = numbered.get(m);
+  if (text == null) numbered.set(m, (text = m.atoms.some((a) => a.map) ? m.atoms.map((a) => a.map || "").join(",") : ""));
+  return text;
+}
+
+/** The map numbers of the molecules in 3D that come into a step, as a run keeps them (`RanOn.maps`): "0" where none has any. */
+const numbersMark = (numbers: readonly string[]): string => (numbers.some(Boolean) ? hash(numbers.join(";")).toString(36) : "0");
+
+/** A structure's drawing as a run keeps it (`RanOn`): the key its step's is made of, and its map numbers. */
+const drawingMark = (model: Model, ids: readonly number[]): string => hash(`${drawnKey(model, ids)}|${mapsSaid(model, ids)}`).toString(36);
+
+/** A structure as a run keeps it (`RanOn`): its drawing, and which compound it is where that is known and says all of it. */
+function structureMark(model: Model, ids: readonly number[]): string {
+  const is = mapsSaid(model, ids) ? undefined : compoundHash(model, ids);
+  return `${drawingMark(model, ids)}${is ? `:${is}` : ""}`;
+}
+
+/** The structures drawn on the page that come into a step, by all its inputs, in the order its key reads them. */
+export function drawnInto(doc: Flow, step: WorkflowStep, by: string): number[][] {
+  const apart: Apart = { drawn: [], numbers: [] };
+  inputKey(doc, step, by, true, apart);
+  return apart.drawn;
+}
+
+/** What the structures drawn that come into a step are, and the map numbers of the molecules in 3D, kept with its run (`StepRan.on`): none where neither do. */
+export function ranOn(doc: Flow, step: WorkflowStep, by: string): RanOn | undefined {
+  const { drawn, numbers }: Apart = { drawn: [], numbers: [] };
+  const rest = inputKey(doc, step, by, true, { drawn, numbers });
+  if (!drawn.length && !numbers.length) return undefined;
+  return {
+    rest,
+    structures: drawn.map((ids) => structureMark(doc.model, ids)),
+    ...(drawn.some((ids) => mapsSaid(doc.model, ids)) ? { mapped: true as const } : {}),
+    ...(numbers.length ? { maps: numbersMark(numbers) } : {}),
+  };
+}
+
+/**
+ * Whether a step reads more of a drawing than which compound it is, so that one drawn another way is another to it:
+ * - *Check structures*, which looks at how each is drawn;
+ * - one that names atoms: by its options (Enumerate's positions), by the restraints wired in, or by what it asked and was answered;
+ * - *3D results onto structures*, and one before it: it finds a structure's results by its lasting id, which its drawing makes
+ *   (entries `memberRecord`), and those worked out before would no longer be found.
+ */
+function readsAsDrawn(doc: Flow, step: WorkflowStep, by: string): boolean {
+  const byId = (kind: string | undefined) => kind === "onto-structures";
+  if (step.kind === "check-structures" || byId(step.kind)) return true;
+  if (step.ran?.asked?.length || Object.keys(step.answers ?? {}).length) return true;
+  if (wiresInto(doc, step.id, RESTRAINTS_INPUT.id).length) return true;
+  const values = stepValues(step, by);
+  if (optionsFor(step.kind, by).some((o) => o.type === "atoms" && String(values[o.id] ?? "").trim())) return true;
+  return stepsAfter(doc, step.id).some((id) => byId(stepOf(doc, id)?.kind));
+}
+
+/**
+ * The structures that come into a step drawn otherwise than those its run kept (`RanOn`), each with the compound of the one it ran on:
+ * none, where each is drawn as it was. Null where what comes in is known without them to be another - anything else of it differs, a map
+ * number of a molecule in 3D among it, or the step reads how they are drawn - or the run kept none.
+ * Where the run's key cannot be made here (`keyTells`), what the run kept is all there is to go by, and nothing is said to be another
+ * without it: of one that failed, which keeps no structures, and of one that takes nothing in, unless something is wired into it that its
+ * run would have kept.
+ */
+function redrawnInto(doc: Flow, step: WorkflowStep, by: string, ran: StepRan): [ids: number[], was: string][] | null {
+  const on = ran.on;
+  const tells = keyTells(step, by, ran);
+  if (!on && tells) return null;
+  const { drawn, numbers }: Apart = { drawn: [], numbers: [] };
+  const rest = inputKey(doc, step, by, true, { drawn, numbers });
+  if (!on) return !ran.ok || (takesNothing(step.kind) && !(ran.doer && drawn.length)) ? [] : null;
+  // (nor is a molecule in 3D that came in told by anything but the key)
+  if ((tells ? rest !== on.rest : on.maps != null || !on.structures.length) || drawn.length !== on.structures.length) return null;
+  if (on.maps != null && on.maps !== numbersMark(numbers)) return null;
+  const out: [number[], string][] = [];
+  for (const [i, ids] of drawn.entries()) {
+    const [drawing, was] = on.structures[i].split(":");
+    if (drawing === drawingMark(doc.model, ids)) continue;
+    if (!was || mapsSaid(doc.model, ids)) return null;
+    out.push([ids, was]);
+  }
+  return out.length && readsAsDrawn(doc, step, by) ? null : out;
+}
+
+/** Those of a step's structures redrawn since its run whose identity is not known yet: whether it has changed hangs on them alone. */
+export function redrawnUnknown(doc: Flow, step: WorkflowStep, by: string): number[][] {
+  if (step.running || !step.ran || inputKey(doc, step, by) === step.ran.input) return [];
+  return (redrawnInto(doc, step, by, step.ran) ?? []).flatMap(([ids]) => (compoundHash(doc.model, ids) === undefined ? [ids] : []));
+}
+
+/** The drawings some step's state waits on an identity of (`ranOnStill`), and whether `model` is one: its states are asked again once it lands. */
+const waitedOn = new WeakSet<Model>();
+export const identityWaited = (model: Model): boolean => waitedOn.has(model);
+
+/** Whether a step is set as a run of it was, as far as the run tells: each option it holds a value of its own for, as that run had it. One the run does not have its plugin did not take, or a file of before did not keep. */
+export const setAsRan = (step: Pick<WorkflowStep, "options">, { options: had = {} }: Pick<StepRan, "options">): boolean => Object.entries(step.options ?? {}).every(([o, v]) => !(o in had) || had[o] === v);
+
+/**
+ * Whether what comes into a step is still what its run ran on: by its key (`inputKey`) - or, that being another, by the structures drawn
+ * its run kept, each the same compound (compoundOf `compoundHash`) however it is drawn now. Only one drawn otherwise has its identity worked
+ * out, once, and until that is known it is not said to be the same. By those too where atoms carry map numbers, which the key does not say.
+ */
+function ranOnStill(doc: Flow, step: WorkflowStep, by: string, ran: StepRan): boolean {
+  if (!keyTells(step, by, ran) && !setAsRan(step, ran)) return false;
+  const mapped = ran.on && (ran.on.mapped || anyMapped(doc.model) || (ran.on.maps != null && (ran.on.maps !== "0" || !!doc.molecules3d?.some(numbersSaid))));
+  if (inputKey(doc, step, by) === ran.input && !mapped) return true;
+  return !!redrawnInto(doc, step, by, ran)?.every(([ids, was]) => {
+    const now = compoundHash(doc.model, ids);
+    if (now === undefined) waitedOn.add(doc.model);
+    return now === was;
+  });
+}
+
 /** The jobs a page's steps have waiting or running, by id (docs/WORKFLOWS.md, *When Meno closes*). */
 export const jobsUnderWay = (doc: Pick<Flow, "steps">): string[] => (doc.steps ?? []).flatMap((s) => s.running?.jobs.map((j) => j.id) ?? []);
+
+/** What the jobs a page's steps run change of it as they go on: the steps, and the texts their logs are shown in. */
+const JOBS_CHANGE: ReadonlySet<string> = new Set(["steps", "texts"]);
+
+/**
+ * Whether what came of a page since it was saved, `saved` its state then and `now` its state now, is only how the jobs its file names
+ * went on: that is had again as the file is opened, for it says they run. Not where anything was edited since, anything but its steps
+ * and their logs is another - a conversation that said more, a PDF's compounds come -, or another job was begun, which the file does
+ * not name. What is no change to be saved - a conversation scrolled - is none here either.
+ */
+export function onlyJobsSince(saved: WorkspaceDocument, now: WorkspaceDocument): boolean {
+  const named = new Set(jobsUnderWay(saved));
+  if (!named.size || amendedState(saved) !== now || !jobsUnderWay(now).every((j) => named.has(j))) return false;
+  return (amendsOf(saved) as unknown as Record<string, unknown>[][]).every(([was, is]) => Object.keys({ ...was, ...is }).every((k) => JOBS_CHANGE.has(k) || Object.is(was[k], is[k])));
+}
+
+/** What a run's end changes of its step, and a job's log of the text it is shown in. */
+const RUN_CHANGES: ReadonlySet<string> = new Set(["running", "ran", "runs"]);
+const LOG_CHANGES: ReadonlySet<string> = new Set(["text"]);
+
+/** Whether each of `now` is what stands in its place in `was`, but for the ones `may` be changed so, changed in nothing but `keys`. */
+function sameBut<T extends object>(was: readonly T[] = [], now: readonly T[] = [], keys: ReadonlySet<string>, may: (was: T) => boolean): boolean {
+  if (was.length !== now.length) return false;
+  return now.every((x, i) => x === was[i] || (may(was[i]) && Object.keys({ ...was[i], ...x }).every((k) => keys.has(k) || Object.is(was[i][k as keyof T], x[k as keyof T]))));
+}
+
+/**
+ * Whether what came of a page between `then` and `now` is only that the jobs it ran then were stopped, or went on till they were: the
+ * steps they were of, and the logs shown. Not where anything else was drawn, moved, set or begun.
+ */
+export function onlyStoppedSince(then: WorkspaceDocument, now: WorkspaceDocument): boolean {
+  const [was, is] = [then, now] as unknown as Record<string, unknown>[];
+  const named = new Set(jobsUnderWay(then));
+  return (
+    Object.keys({ ...was, ...is }).every((k) => JOBS_CHANGE.has(k) || Object.is(was[k], is[k])) &&
+    jobsUnderWay(now).every((j) => named.has(j)) &&
+    sameBut(then.steps, now.steps, RUN_CHANGES, (s) => !!s.running) &&
+    sameBut(then.texts, now.texts, LOG_CHANGES, (t) => !!t.of)
+  );
+}
 
 /**
  * What a step's card says it is: nothing coming in; ready to run; its jobs
  * waiting or running; done, failed or stopped - or changed since, in what
- * comes in, its options or who does it.
+ * comes in, its options or who does it, or in how Meno reads what came in.
  */
 export type StepState = "no-input" | "ready" | "waiting" | "running" | "done" | "failed" | "stopped" | "changed";
 
@@ -497,8 +933,9 @@ export function stateOf(doc: Flow, step: WorkflowStep, by: string): StepState {
   if (!step.ran) return into ? "ready" : "no-input";
   // (what comes from a step not run yet, or run since, has changed)
   if (!into) return "changed";
-  const key = inputKey(doc, step, by);
-  if (key !== step.ran.input) return "changed";
+  if (!ranOnStill(doc, step, by, step.ran)) return "changed";
+  // (what came in is as it was, but an earlier version, which ran it, read some of it otherwise)
+  if (step.ran.anew) return "changed";
   return step.ran.ok ? "done" : step.ran.stopped ? "stopped" : "failed";
 }
 

@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { ensurePyEnv, pyEnvReady } from "../pyEnv";
 import { pluginById, pluginsFilling, type PythonPlugin } from "../calc/catalog";
-import { ROLES, type RoleId } from "../plugins/roles";
+import { MENO_FILLS, ROLES, type RoleId } from "../plugins/roles";
 import { useAppSettings } from "../settings/appSettings";
 import { onWorkerStopped, workerOf, workerRunning } from "../plugins/process";
 import { useReaders } from "../calc/workers";
@@ -58,6 +58,12 @@ export function rolePlugin(role: RoleId): PythonPlugin | undefined {
   return picked ?? (added.length ? (added.length === 1 ? added[0] : undefined) : can.length === 1 ? can[0] : undefined);
 }
 
+/** Whether Meno itself does what a role is for: one it can fill (lib/plugins/roles `MENO_FILLS`), and nobody chose a plugin that is here to. */
+export function filledByMeno(role: RoleId): boolean {
+  const { roles, removed } = useAppSettings.getState().plugins;
+  return MENO_FILLS.includes(role) && !pluginsFilling(role).some((p) => p.id === roles[role] && !removed.includes(p.id));
+}
+
 /**
  * The plugin the chemist chose for a role, or added that fills it: one they
  * took a step for - never one that only could, from the catalogue. What a
@@ -110,7 +116,7 @@ onWorkerStopped((id) => {
 export const firstSetUpWait: { now: () => Promise<void> | null } = { now: () => null };
 
 /** The worker of the plugin that fills `role`, started the first time it is asked for. */
-export function chemWorker(role: RoleId = "checks"): Promise<ChemClient> {
+export function chemWorker(role: RoleId): Promise<ChemClient> {
   const plugin = rolePlugin(role);
   const undecided = plugin ? [] : roleUndecided(role);
   if (undecided.length) return Promise.reject(new Error(`${undecided.map((p) => p.name).join(" and ")} each do this: ${ROLES[role].name} - choose which in Settings.`));
@@ -148,31 +154,14 @@ export function pluginWorker(plugin: PythonPlugin): Promise<ChemClient> {
 
 /**
  * Whether what fills `role` can be had without asking anything: running, or
- * set up and only to be started. What runs by itself - the checks on a
- * structure - runs only then; setting a plugin up is always something the
- * user asked for.
+ * set up and only to be started. What runs by itself - a file's bond
+ * orders worked out - runs only then; setting a plugin up is always
+ * something the user asked for.
  */
-export async function chemAtHand(role: RoleId = "checks"): Promise<boolean> {
+export async function chemAtHand(role: RoleId): Promise<boolean> {
   const plugin = rolePlugin(role);
   if (!plugin) return false;
   return workerRunning(plugin.id) || (await pyEnvReady(plugin.profile));
-}
-
-/**
- * The worker of what fills `role` started before it is asked anything, where
- * a question of it may soon come: Quick Add opened, where a SMILES may be
- * typed, so that the first one read waits for no start. Only where it can be
- * had without asking anything (`chemAtHand`) and was not taken away: nothing
- * is set up, offered or chosen from here. A start that fails is said as any
- * start's failure is, and met again by the question itself.
- */
-export async function startAhead(role: RoleId): Promise<void> {
-  const plugin = rolePlugin(role);
-  if (!plugin || takenAway(plugin) || !(await chemAtHand(role).catch(() => false))) return;
-  await pluginWorker(plugin).then(
-    () => undefined,
-    () => undefined,
-  );
 }
 
 async function start(plugin: PythonPlugin): Promise<ChemClient> {

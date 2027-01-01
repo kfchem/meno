@@ -5,7 +5,8 @@
  * its own; that one does, the window's.
  */
 import { create } from "zustand";
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { platform } from "../lib/platform";
+import type { Presented } from "../lib/platform/types";
 
 /**
  * Whether a talk is being given in the window, and since when - or when
@@ -22,36 +23,29 @@ export function setPresentingWindow(on: boolean): void {
   usePresentingWindow.setState((s) => (on ? { on: true, since: now, ended: undefined } : { on: false, since: s.since, ended: now }));
 }
 
-/**
- * What a window given over to a talk was given: whether it was made full
- * screen - so that only one the talk made full screen is put back - and
- * how far down from the screen's top a slide keeps clear of what the
- * screen holds there, a Mac's notch, in pixels of the page.
- */
-export type Presented = { made: boolean; top: number };
+const NONE: Presented = { made: false, top: 0, presenter: false };
+
+/** The talk and the presenter's view each on the other's screen, at once, and so again the next time these screens are there; none, where there are no two of Meno's own to swap. */
+export async function screensSwapped(): Promise<Presented | null> {
+  return platform().window.swapScreens?.().catch(() => null) ?? null;
+}
+
+/** `heard` told when the full screen of a talk is left by a way of the shell's own - a browser's Escape, which reaches no page -, until what it gives is called. */
+export function fullScreenLeft(heard: () => void): () => void {
+  return platform().window.onFullScreenLeft?.(heard) ?? (() => undefined);
+}
 
 /**
  * The window full screen for a talk, or back as it was: `on`, made full
- * screen where it was not. On a Mac, the page given over to a window of the
- * talk's own over the whole of the screen where it is - borderless, the
- * menu bar and Dock hidden - as slides software plays a talk, not in a
- * space of its own, which the system slides to and away from; elsewhere,
- * the system's full screen (src-tauri present.rs). Outside the app (a page
- * in a browser), the page's own full screen.
+ * screen where it was not. With two screens, the talk is on the audience's,
+ * and the presenter's view in a window of its own on the other, which goes
+ * as the talk does. How, is the shell's (lib/platform `window`).
  */
 export async function windowFullScreen(on: boolean): Promise<Presented> {
   try {
-    if (isTauri()) return await invoke<Presented>("present_window", { on });
-    if (typeof document === "undefined") return { made: false, top: 0 };
-    if (on) {
-      if (document.fullscreenElement || !document.documentElement.requestFullscreen) return { made: false, top: 0 };
-      await document.documentElement.requestFullscreen();
-      return { made: true, top: 0 };
-    }
-    if (document.fullscreenElement) await document.exitFullscreen();
-    return { made: true, top: 0 };
+    return await platform().window.fullScreen(on);
   } catch {
     // (a window that cannot be made full screen gives the talk what it has)
-    return { made: false, top: 0 };
+    return NONE;
   }
 }

@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { heardAt, usePage } from "../../page";
 import { withRules } from "../Workspace/menuRules";
+import { useHost } from "../../../lib/page/host";
 
 /** An item of a card's menu: what it is called, what it does, whether it can be done, and a line above it. */
 export type CardMenuItem = { name: string; run: () => void; disabled?: boolean; divider?: boolean };
@@ -22,7 +24,9 @@ export default function CardMenu({
   items: CardMenuItem[];
   onClose: () => void;
 }) {
+  const host = useHost();
   const ref = useRef<HTMLDivElement>(null);
+  const page = usePage();
   const [place, setPlace] = useState({ left: at.x, top: at.y });
   useLayoutEffect(() => {
     const b = ref.current?.getBoundingClientRect();
@@ -40,23 +44,23 @@ export default function CardMenu({
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
       e.preventDefault();
       const buttons = [...(ref.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
-      const now = buttons.indexOf(document.activeElement as HTMLButtonElement);
+      const now = buttons.indexOf(host.active() as HTMLButtonElement);
       const step = e.key === "ArrowDown" ? 1 : -1;
       const next = now < 0 ? (step > 0 ? 0 : buttons.length - 1) : (now + step + buttons.length) % buttons.length;
       buttons[next]?.focus();
     };
     const onPress = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) onClose();
+      if (!ref.current?.contains(heardAt(e) as Node)) onClose();
     };
-    window.addEventListener("keydown", onKey);
+    host.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onPress, true);
-    window.addEventListener("wheel", onClose, true);
+    host.addEventListener("wheel", onClose, true);
     return () => {
-      window.removeEventListener("keydown", onKey);
+      host.removeEventListener("keydown", onKey);
       window.removeEventListener("pointerdown", onPress, true);
-      window.removeEventListener("wheel", onClose, true);
+      host.removeEventListener("wheel", onClose, true);
     };
-  }, [onClose]);
+  }, [onClose, host]);
   return createPortal(
     <div
       ref={ref}
@@ -84,6 +88,6 @@ export default function CardMenu({
         </div>
       ))}
     </div>,
-    document.body,
+    page.layer,
   );
 }

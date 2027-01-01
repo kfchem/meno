@@ -1,18 +1,5 @@
 @import "tailwindcss";
 
-/* The page itself never scrolls - not by the wheel, nor by an element
-   scrolled into view - and does not bounce: only what is inside it does.
-   Nor is it zoomed by two fingers on a touch screen: what is inside it may
-   be moved by a finger, but no pinch is the page's (the canvas takes its
-   own, components/PanZoom2D). */
-html,
-body {
-  height: 100%;
-  overflow: hidden;
-  overscroll-behavior: none;
-  touch-action: pan-x pan-y;
-}
-
 /*
  * IBM Plex Sans, Meno's typeface, with Plex Sans JP for Japanese and Plex
  * Mono for code, from Meno's own files - nothing is fetched - under the SIL
@@ -137,13 +124,17 @@ body {
    or words in flight - stands off the page by this shadow, as
    `filter: drop-shadow(var(--meno-lift))` (docs/LOOK.md, *Sizes, room and
    corners*). Set here rather than in @theme so that it is always there for
-   an inline style to name. */
-:root {
+   an inline style to name - on the root Meno is in, as @theme sets its own:
+   the page's, or an element's (docs/ARCHITECTURE.md, *The two style sheets*). */
+:root,
+:host {
   --meno-lift: 0 6px 10px rgb(0 0 0 / 0.18);
 }
 
 /* Coming into view: a tab's body as the tab is chosen, a settings section,
-   a view taking a tab's place (src/ui/theme/motion.ts, DURATION.quick). */
+   a view taking a tab's place: the same share of it in every frame, over
+   DURATION.base, so that no half of it is there at once
+   (src/ui/theme/motion.ts, `evenly`). */
 @keyframes meno-fade-in {
   from {
     opacity: 0;
@@ -153,7 +144,7 @@ body {
   }
 }
 .meno-fade-in {
-  animation: meno-fade-in 120ms var(--ease-meno) both;
+  animation: meno-fade-in 160ms linear both;
 }
 /* Going out of view, kept in it while it does (src/ui/theme/presence.ts). */
 @keyframes meno-fade-out {
@@ -201,8 +192,9 @@ body {
 
 /* A file dropped being read: its mark comes after a moment - a quick one shows none - and fades in as the page is
    held by a large one's reading, the browser's own animation going on (Workspace's drop mark). */
-.meno-drop-mark {
-  animation: meno-fade-in 160ms var(--ease-meno) 220ms both;
+.meno-drop-mark,
+.meno-in-a-moment {
+  animation: meno-fade-in 160ms linear 220ms both;
 }
 
 /* The layer the page's HTML goes in (Workspace/components/coverLayer): clipped, so that it is no box that can be
@@ -211,6 +203,11 @@ body {
 .meno-page-html-layer {
   overflow: hidden;
   overflow: clip;
+}
+/* The canvas's own box likewise, over the hidden it is given in its style, which a WebView without clip keeps: the
+   field a label is typed through goes past the edge with its caret, and a browser scrolls a hidden box to it. */
+.meno-page-canvas {
+  overflow: clip !important;
 }
 
 /* A workflow's port, however small it is drawn - zoomed out, with the page (workflow/look `portSize`) - taken hold of over at least 12 px about its middle (it is laid out in the screen's pixels). */
@@ -255,6 +252,18 @@ input[type="range"]::-moz-range-thumb {
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
 }
 
+/* What is chosen of several, or turned on, goes over evenly (docs/LOOK.md, *Motion*): a segment, a radio's dot, a switch and its knob, a
+   row of a list, a colour's ring - whatever says to a reader that it is, or `data-chosen` where nothing is said of it, and the mark in it.
+   One under the pointer and not chosen, and one pressed, answer the hand on Meno's own curve. */
+:is([aria-checked], [aria-pressed], [aria-selected], [data-chosen]),
+:is([role="radio"], [role="switch"], [role="checkbox"]) :is(span, svg, rect, circle, path) {
+  transition-timing-function: var(--ease-meno-leave);
+}
+:is([aria-checked="false"], [aria-pressed="false"], [aria-selected="false"]):not([role="switch"], [role="checkbox"]):hover,
+:is([aria-checked], [aria-pressed], [aria-selected]):active {
+  transition-timing-function: var(--ease-meno);
+}
+
 /* A button of icons - a right-click menu's, Quick Add's - gives under the press: darker than it is hovered, a little smaller,
    eased in as it is pressed and out as it is let go. Not one that cannot be pressed. */
 .meno-press {
@@ -284,5 +293,9 @@ input[type="range"]::-moz-range-thumb {
   [contenteditable="true"] {
     -webkit-user-select: text;
     user-select: text;
+    /* The text caret is the highlight's blue wherever the system draws it
+       (CARET, src/ui/theme/colors.ts, is the one drawn in code); a system
+       caret's width is the system's. */
+    caret-color: var(--color-highlight);
   }
 }

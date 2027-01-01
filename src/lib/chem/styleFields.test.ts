@@ -31,6 +31,8 @@ const EVERY_SETTING: (keyof DrawingStyle)[] = [
   "hashStartOffset",
   "labelBaseline",
   "reactionArrowThickness",
+  "labelWeight",
+  "linkArrowColor",
 ];
 
 describe("the settings list", () => {
@@ -55,10 +57,13 @@ describe("the settings list", () => {
     expect(optional.sort()).toEqual([
       "hashStartOffset",
       "labelBaseline",
+      "linkArrowColor",
       "reactionArrowThickness",
       "tripleGap",
       "wedgeBroadEnd",
     ]);
+    // (an arrow between atoms in the bonds' ink, unless the style gives them their own)
+    expect(automaticValue("linkArrowColor", ACS_1996)).toBe(ACS_1996.bondColor);
     expect(automaticValue("tripleGap", ACS_1996)).toEqual(ACS_1996.doubleGap);
     expect(automaticValue("hashStartOffset", ACS_1996)).toEqual(ACS_1996.hashInterval);
     expect(automaticValue("reactionArrowThickness", ACS_1996)).toEqual(ACS_1996.lineThickness);
@@ -147,6 +152,17 @@ describe("reading a style choice back", () => {
   });
 });
 
+describe("a style saved with how sugars are laid out", () => {
+  it("opens without it, all else kept: how sugars are drawn is asked of each Clean-up (Clean up with options), not of the style", () => {
+    const choice = acceptStyleChoice({ preset: "meno", changes: { sugars: "flat", lineThickness: pt(0.8) } });
+    expect(choice).toEqual({ preset: "meno", changes: { lineThickness: pt(0.8) } });
+    const own = acceptDrawingStyle({ ...STYLE_PRESETS[0].style, sugars: "chairs", lineThickness: pt(0.8) });
+    expect("sugars" in own).toBe(false);
+    expect(own).toEqual({ ...STYLE_PRESETS[0].style, lineThickness: pt(0.8) });
+    expect(STYLE_FIELDS.some((f) => (f.key as string) === "sugars")).toBe(false);
+  });
+});
+
 describe("changing one setting", () => {
   it("records a change, and drops it again once it is the preset's own value", () => {
     const acs = { preset: "acs1996", changes: {} };
@@ -167,7 +183,7 @@ describe("changing one setting", () => {
 describe("the shortest hashed bond, a style's own setting", () => {
   it("is three hashes at least in Meno's own style, and at the spacing in every journal's - as their specifications have it", () => {
     const fewest = Object.fromEntries(STYLE_PRESETS.map((p) => [p.id, layoutOptionsFor(p.style, 1).fewestHashes]));
-    expect(fewest).toEqual({ meno: 3, acs1996: undefined, rsc: undefined, wiley: undefined, nature: undefined });
+    expect(fewest).toEqual({ meno: 3, acs1996: undefined, rsc: undefined, wiley: undefined, nature: undefined, slides: 3 });
     expect(automaticValue("shortHashes", ACS_1996)).toBe("spaced");
   });
 
@@ -191,9 +207,9 @@ describe("the shortest hashed bond, a style's own setting", () => {
 describe("a hashed wedge's widest hash, a style's own setting", () => {
   it("stops short of the atom in every style, Meno's own and every journal's", () => {
     const short = Object.fromEntries(STYLE_PRESETS.map((p) => [p.id, layoutOptionsFor(p.style, 1).hashedWedgeShort]));
-    expect(short).toEqual({ meno: true, acs1996: true, rsc: true, wiley: true, nature: true });
+    expect(short).toEqual({ meno: true, acs1996: true, rsc: true, wiley: true, nature: true, slides: true });
     const end = Object.fromEntries(STYLE_PRESETS.map((p) => [p.id, p.style.hashedWedgeEnd]));
-    expect(end).toEqual({ meno: "short", acs1996: "short", rsc: "short", wiley: "short", nature: "short" });
+    expect(end).toEqual({ meno: "short", acs1996: "short", rsc: "short", wiley: "short", nature: "short", slides: "short" });
     expect(automaticValue("hashedWedgeEnd", ACS_1996)).toBe("short");
   });
 

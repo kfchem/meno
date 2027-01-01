@@ -3,9 +3,11 @@ import type { Property } from "../../../../lib/entry";
 import { emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
 import type { DrawnModel, Model } from "../store/types";
 import { BEFORE_THE_EDIT, LARGE_SET, setMembers } from "./entries";
+import { filterAsks } from "./filterAsks";
 import { canWire, inputKey, resultOf } from "./flow";
 import { addSet, addStep, connect, setRan } from "./model";
 import { placeResults, runStep, type RunResults, type RunWith } from "./run";
+import "../../../../testing/runsThere";
 
 const W: RunWith = { extentOf: () => ({ x0: -1, x1: 1, y0: -1, y1: 1 }), byOf: () => "meno", now: 1000 };
 
@@ -88,6 +90,16 @@ describe("a Filter step on structures drawn", () => {
     // (the rest's records say why each was set aside)
     const rest = setMembers(doc, resultOf(doc, FILTER(doc), "rest")!).records;
     expect(rest.map((r) => r?.status)).toEqual([{ aside: "not mw < 500 g/mol (612.4 g/mol)" }, { aside: "not tpsa < 90 Å² (120 Å²)" }, { aside: "it has no nll" }]);
+  });
+
+  it("says on its card its conditions by what the structures carry, before it runs - nothing of names where the step before is to run again", () => {
+    const doc = filtering([chloroethane({ mw: mw(64.51), tpsa: tpsa(0) })], "MW <= 500 and TPSA < 90");
+    expect(filterAsks(doc, doc.steps![1], W.byOf)).toEqual({ how: "MW \u2264 500 g/mol and TPSA < 90 \u00c5\u00b2" });
+    expect(ran(runStep(doc, FILTER(doc), W))).toMatchObject({ ok: true, said: "1 of 1 entry kept" });
+    const none = filtering([chloroethane({ mw: mw(64.51), tpsa: tpsa(0) })], "logD < 2");
+    expect(filterAsks(none, none.steps![1], W.byOf).needs).toBe('No entry has "logD". They have MW, TPSA, state');
+    const again = { ...none, steps: none.steps!.map((s) => (s.kind === "descriptors" ? { ...s, ran: { ...s.ran!, input: "another" } } : s)) };
+    expect(filterAsks(again, again.steps[1], W.byOf)).toEqual({ how: "logD < 2" });
   });
 
   it("keeps where any is met, saying a condition not asked of one kept - its property not there", () => {

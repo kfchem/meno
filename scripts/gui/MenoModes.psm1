@@ -39,11 +39,14 @@ function Test-MenoWorker {
     <#
       .SYNOPSIS
       Whether a running process named Meno is one of those: its command line
-      read from the system (`ps` on a Mac, the process's own on Windows).
+      read from the system (`ps` on a Mac, WMI on Windows); one whose line
+      cannot be read is taken for the app.
     #>
     param([Parameter(Mandatory)] $Process)
-    $line = if ($IsWindows) { $Process.CommandLine } else { (& /bin/ps -o command= -p $Process.Id) -join " " }
-    return Test-MenoWorkerLine $line
+    # (the variable, which Windows sets for every program: Windows PowerShell has no $IsWindows, nor a process's CommandLine)
+    if ($env:OS -ne "Windows_NT") { return Test-MenoWorkerLine ((& /bin/ps -o command= -p $Process.Id) -join " ") }
+    $asked = Get-CimInstance Win32_Process -Filter "ProcessId = $([int]$Process.Id)" -Property CommandLine -ErrorAction SilentlyContinue
+    return Test-MenoWorkerLine $(if ($asked) { $asked.CommandLine })
 }
 
 Export-ModuleMember -Function Get-MenoWorkerFlags, Test-MenoWorkerLine, Test-MenoWorker

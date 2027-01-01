@@ -1,8 +1,10 @@
 import "./fonts";
 import { allylCurve } from "./allylArc";
 import { ARIAL } from "./arial";
-import { labelFont, type LabelFont } from "./labelFonts";
-import { ringSidesOf } from "./aromaticSides";
+import { bracketLine, END_CLEAR, groupBrackets, lastBracket, UNIT_HALF, UNIT_HALF_MOST } from "./brackets";
+import { segmentsCross } from "../layout/geometry";
+import { isHeavy, labelFont, letterPlaces, runWeight, THICKENED, weightSet, type Cut as LetterCut, type LabelFont } from "./labelFonts";
+import { doubleBondSides } from "./doubleSides";
 import {
   chargeText,
   implicitHydrogens,
@@ -13,19 +15,33 @@ import {
   type SgroupMark,
   type StereoGroup,
 } from "./molecule";
-import { italicUnits, labelRuns, labelUnits, namesRingFirst, readsAsNothing, reversedUnits, unitRuns } from "./abbreviations";
+import { abbreviationOf, chargeCircled, circledRuns, italicUnits, labelRuns, labelUnits, namesRingFirst, raisedCharge, readsAsNothing, readsAsResidue, reversedUnits, unitRuns, wholeLetters } from "./abbreviations";
+import { chargeWritten, ionsSpaced } from "./chargeWritten";
+import { chargedEnd, ionsFromBond, minusBeyond, pieceBetween, readsFromFirst } from "./labelOnBonds";
 import { unitsAtBond } from "./ligandsNotStated";
 import { ELEMENTS } from "./elements";
 import { NOMINAL_BOND_LENGTH } from "./acs";
+import { countNearer } from "./countGap";
+import { insidePolygon } from "../layout/geometry";
 import { metal, notMetal } from "./perception/elements";
+import { faceOnValence } from "./perception/faceOn";
+import { chargedBrackets } from "./formula";
+import { lentMore } from "./perception/hydrogens";
+import { plainPairs } from "./perception/plainPair";
 import { readUnits } from "./abbreviations";
+import { hydrogensAfter, raisedRuns, rNumbersIn, writtenWay } from "./rNumbers";
+import { symbolsAsGroups } from "./labelVariables";
 import { factsOf } from "./perception/facts";
 import { runsOf } from "./perception/stereo/runs";
 import { groupsAlike, identity, type IdentityInput } from "./identity";
 import { greatest, least, pushAll } from "./lists";
+import { bondingPairs, isQuadruple, ofTheStructure } from "./perception/graph";
 import { groupDepths, readStereo, type DrawnAtom, type DrawnBond } from "../layout/drawn";
-import { clearRowSide, namesLaid, rowClearer, type LabelSide } from "../layout/names";
+import { clearRowSide, isName, LABEL_SIDE_CLEAR_DEG, LABEL_SIDES, namesLaid, rowClearer, type LabelSide } from "../layout/names";
 import { embeddedFonts, noteText, type TextUse } from "./svgFonts";
+import { outlinedRun } from "./svgOutlines";
+import { losesSpaces, svgPieces } from "./svgPieces";
+import * as ownMath from "../ownMath";
 
 export { implicitHydrogens };
 
@@ -53,23 +69,41 @@ export type Atom = AtomChem & {
    */
   chargeAt?: Vec2;
   /**
+   * Its charge written elsewhere - at the upper right of the brackets round its structure (the page's *Brackets*) - and so not at
+   * the atom: counted as ever, its hydrogens by it, but not drawn.
+   */
+  chargeAside?: true;
+  /**
    * Which way its label reads from it where its one bond is upright, so that it could be read either way: leftward (HO, HOH2C) or
    * rightward (OH, CH2OH) - put so where the other way would run into the drawing (a Haworth ring's labels: the editor's
-   * projections/haworthLabels). Unset, or its bond not upright, its bonds decide.
+   * projections/haworthLabels). An element's label with H, put so by the layout where a bond would run through it as its bonds
+   * set its H, or another label into it (lib/layout/engine `readClear`): its H on the row on that side - NH, or HN; OH, or HO - or over or
+   * under it. Drawn where that side is free
+   * (`labelSidesFree`), as a side set by hand is, under it; unset, or not free, its bonds decide.
    */
-  reads?: "left" | "right";
+  reads?: LabelSide;
   /**
    * The side its label runs to, where the chemist set it: to the left (HO, MeO, HOH2C) or the right (OH, OMe, CH2OH) - an
-   * element's H before or after its symbol, a name read outward to the left or set as typed - or, an element's H, on a line above
-   * or below its symbol. Over the bonds and over `reads`. Unset, they decide.
+   * element's H before or after its symbol, a name read outward to the left or set as typed - or, an element's H and the group of
+   * an atom written with what it carries between its bonds (NMOM, NBoc: `groupSides`), on a line above or below its symbol. Over the
+   * bonds and over `reads`. Unset, they decide.
    */
   labelSide?: LabelSide;
+  /**
+   * How the label of an atom written with what it carries is set meanwhile, in place of what the bonds beside it say: on its way from one
+   * drawing to another, over which it changes once (components/DrawnLayout). A side set by hand stands over it. Unset, they decide.
+   */
+  rows?: LabelRows;
   /** The colour its label is drawn in - its charge with it - where it is given one (as CSS: "#d55e00"). */
   color?: string;
   /** The colour it is highlighted in, behind the drawing, where it is: drawn in it exactly. */
   highlight?: string;
+  /** Its label - its charge with it - set bold, for emphasis, or regular: a look, no chemistry. Unset, as the style sets labels (`LayoutOptions.labelWeight`). */
+  weight?: LabelWeight;
   /** How large its structure is shown: laid out in the style so many times over (layoutStructures `magnifiedOptions`). Unset, 1. */
   magnified?: number;
+  /** Laid out apart from what is near it, with those of the same number alone (layoutStructures): its structure drawn by a strength of its own for now, coming into view or leaving. */
+  apart?: number;
   /**
    * A label being written over it, or just kept or let go (the canvas's
    * LabelTyping2D): what its bonds stop short of, on its way there.
@@ -77,6 +111,8 @@ export type Atom = AtomChem & {
    */
   writing?: Writing;
 };
+/** How the label of an atom written with what it carries - CHPh, NBoc - is set: on a row, or the rest of it on a line over or under its symbol. */
+export type LabelRows = "row" | "above" | "below";
 /**
  * What an atom's bonds stop short of while a label is written over it:
  * `items`, the letters as they are written there, about the atom - or,
@@ -113,8 +149,8 @@ export type Bond = BondChem & {
   /** Its id in the drawing, where the drawing gives one: what another bond's `behind` names it by. */
   id?: number;
   /**
-   * The bonds (by `id`) it passes behind where they cross, said by the chemist: it is drawn broken there where the four atoms of the two do not
-   * all carry a depth (`brokenBehind`). A look.
+   * The bonds (by `id`) it passes behind where they cross, said by the chemist or laid by Clean-up: it is drawn broken there where the four
+   * atoms of the two do not all carry a depth (`brokenBehind`). A look.
    */
   behind?: number[];
   /**
@@ -196,6 +232,8 @@ export type LayoutOptions = {
   /** How long a point is, in the same units: what words on the page given a size of their own in points are set at (lib/chem/captions `wordsFontPx`). */
   pointPx?: number;
   fontPx: number;
+  /** The weight labels are set in, and words on the page with no typeface of their own, as CSS numbers weights: see `LabelSet.labelWeight`. */
+  labelWeight?: number;
   /**
    * How far a bond stops short of a label's letters. Left unset, it is 16%
    * of the font size - ACS 1996's 1.6 pt at 10 pt.
@@ -203,6 +241,13 @@ export type LayoutOptions = {
   labelMarginPx?: number;
   /** The typeface labels are set in; Arial when unset. */
   fontFamily?: string;
+  /**
+   * Runs set bold or italic measured by the typeface's own bold and italic,
+   * once their files have been read (./labelFonts `registerCut`): as the
+   * page and a picture set them. Unset, by its upright letters, whatever has
+   * been read: what a clean-up goes by, the same every time.
+   */
+  ownCuts?: boolean;
   /** How a label is set, as fractions of its font size; ACS 1996's when unset. */
   labelSet?: LabelSet;
   /** The colours bonds and labels are drawn in, as CSS; black when unset. */
@@ -326,17 +371,21 @@ export type TextRun = {
   sup?: boolean;
   mark?: "charge" | "radical";
   /**
-   * A superscript that is part of the label itself - an Rgroup's number -
-   * which bonds stop short of as of the rest, where a charge is moved clear
+   * A superscript that is part of the label itself - an Rgroup's number,
+   * the 2- of SO42- - which bonds stop short of as of the rest, where a charge is moved clear
    * of them instead.
    */
   part?: boolean;
   /** Set in italics: the t of t-Bu, the p of p-Ts (IUPAC's Table II). */
   italic?: boolean;
-  /** Set bold, as words on the page are marked (lib/chem/captions `WordsMark`). */
+  /** Set bold, as words on the page are marked (lib/chem/captions `WordsMark`), or a label to stand out: in which of its typeface's weights, lib/chem/labelFonts `runWeight` says. */
   bold?: boolean;
+  /** The weight it is drawn in, whatever the style's and `bold` say. */
+  weight?: number;
   /** Its colour, where it is not the text's (as #rrggbb): words on the page marked so. */
   color?: string;
+  /** Set in a typeface of its own, by its name, where it is not the label's: words on the page marked so. */
+  family?: string;
 };
 
 /**
@@ -369,11 +418,11 @@ export const STACK_SPACING = 0.857;
  */
 export const SUP_RISE = 0.42;
 /** How wide a mark - a charge in its circle, a radical's dot - is set, in the superscript's ems. */
-const MARK_WIDTH = 0.82;
+export const MARK_WIDTH = 0.82;
 /** The circle round a charge of one, as a share of the superscript's em. */
-const MARK_RADIUS = 0.34;
+export const MARK_RADIUS = 0.34;
 /** How far above its baseline a mark's middle is, in the superscript's ems: where a plus sign's is. */
-const MARK_MIDDLE = 0.36;
+export const MARK_MIDDLE = 0.36;
 
 /** How a label is set, as fractions of its font size, and in what. */
 export type LabelSet = {
@@ -385,6 +434,10 @@ export type LabelSet = {
   superscriptRise?: number;
   stackSpacing: number;
   fontFamily?: string;
+  /** The weight its letters are set in, as CSS numbers weights, regular (400) when unset: of its typeface's the nearest to it, and heavier for what is set bold (lib/chem/labelFonts `weightSet`). Not of words in a typeface of their own (`inTypeface`). */
+  labelWeight?: number;
+  /** Its bold and italic runs measured by the typeface's own bold and italic: see `LayoutOptions`. */
+  ownCuts?: boolean;
 };
 
 /** ACS 1996's way of setting a label. */
@@ -397,10 +450,12 @@ export const ACS_LABEL_SET: LabelSet = {
 };
 
 /** How labels are set under these options. */
-export function labelSetOf(opts: Pick<LayoutOptions, "labelSet" | "fontFamily">): LabelSet {
+export function labelSetOf(opts: Pick<LayoutOptions, "labelSet" | "fontFamily" | "labelWeight" | "ownCuts">): LabelSet {
   return {
     ...(opts.labelSet ?? ACS_LABEL_SET),
     fontFamily: opts.labelSet?.fontFamily ?? opts.fontFamily ?? "Arial",
+    ...(opts.labelWeight ? { labelWeight: opts.labelWeight } : {}),
+    ...(opts.ownCuts ? { ownCuts: true } : {}),
   };
 }
 
@@ -409,6 +464,7 @@ export type TextItem = {
   y: number;
   /** The whole label as plain text (subscripts inline), for simple consumers. */
   text: string;
+  /** Its size, on the page and in every picture of it (`textSize`): the labels', or its own - a note's beside an atom, that of words given one. */
   fontPx: number;
   /** The label split into runs, so subscripts can be drawn smaller. */
   runs?: TextRun[];
@@ -422,6 +478,8 @@ export type TextItem = {
    * it: CH2 between two bonds rising either side has its H2 underneath.
    */
   stack?: "below" | "above";
+  /** A row that lies on a bond beside it and stays one, as an atom written with its own H is never set on two lines (CHOH: `carriedPastH`). */
+  overBond?: true;
   /**
    * The whole symbol centred on the atom rather than its first letter: an Si
    * between bonds leaving straight out to either side sits square between
@@ -438,6 +496,14 @@ export type TextItem = {
   beside?: boolean;
   /** Set beside: the atom, by index, whose charge it is. */
   markOf?: number;
+  /** Written of a group of atoms (an S-group), no label of one - what stands at its bracket, n or ht, or its data: the group, by its id, and the first made of its atoms, by index. */
+  by?: { group: number; atom: number };
+  /**
+   * What is said of an atom, a bond or a whole structure, beside it - a number, inv, and1, a bond's topology, and enantiomer -: of which of
+   * them, by index the atom, the bond's two, or the structure's first made. What draws it knows it again by that in the next layout,
+   * whatever place it has in the list.
+   */
+  about?: { what: "atom" | "bond" | "structure"; atom: number; to?: number };
   /**
    * Two electrons of its atom's own, and where they go round its symbol: a triplet's two unpaired electrons on two opposite sides, well
    * apart - above and below, or left and right where a bond or its H are in the way (Brecher 2008, GR-5.3: two dots next to each other stand
@@ -447,11 +513,10 @@ export type TextItem = {
   twoElectrons?: { kind: "triplet" | "singlet"; sides: readonly ("up" | "down" | "left" | "right")[] };
   /** Its colour, where it is not the labels' (as CSS). */
   color?: string;
-  /**
-   * Set at its own size - `fontPx` - in pictures too, not at the labels':
-   * words on the page given a size of their own (docs/EDITOR-2D.md, *Text*).
-   */
-  ownSize?: boolean;
+  /** How strongly it is drawn on the page while it comes or goes there by itself, a word gone to an arrow's other side: none, whole. In no picture. */
+  opacity?: number;
+  /** Of its runs, by their places among them, those drawn: its letters come and go by themselves on the page as it becomes another label (workspace utils/labelRuns). In no picture. */
+  only?: readonly number[];
   /**
    * Set in a typeface of its own, by name, in pictures too, not the
    * labels': words on the page given one (docs/EDITOR-2D.md, *Text*).
@@ -462,6 +527,14 @@ export type TextItem = {
    * a molecule in 3D against the balls under them (StereoInk3D's halo).
    */
   halo?: string;
+  /**
+   * What it is a part of, where words on the page are set as several texts -
+   * a line each, or a spread line's words: the whole of them, and where in
+   * them it begins, in code units. A metafile tells by it the typeface of
+   * letters its own has not, the same from line to line (./emf). Set only
+   * for words that may have such letters.
+   */
+  among?: { text: string; at: number };
 };
 
 /** Whether two sets of texts are drawn alike: the same letters, set the same way, in the same places. */
@@ -485,9 +558,12 @@ export type PlacedRun = {
   sub: boolean;
   /** In italics: see `TextRun`. */
   italic?: boolean;
-  /** Bold, and in a colour of its own: see `TextRun`. */
+  /** Bold, in a colour and in a typeface of its own: see `TextRun`. */
   bold?: boolean;
+  /** The weight its letters are drawn in, where it is neither the typeface's regular one nor the bold `bold` says. */
+  weight?: number;
   color?: string;
+  family?: string;
   /** Drawn, not set in type: see `TextRun`. */
   mark?: "charge" | "radical";
   x: number;
@@ -497,20 +573,105 @@ export type PlacedRun = {
 /**
  * A ring's circle: round, or - a ring seen in perspective - an ellipse,
  * `r` its long half-axis along `angle` and `squash` its short one's share
- * of that.
+ * of that. `arc`: the part of it drawn, where a label is in its way
+ * (`clearOfLetters`), from one angle to a larger, as `circlePoints` counts
+ * them - from the long half-axis on, on the circle the ellipse is a squashed
+ * one of. `times`: how many times over its structure is drawn magnified (`Atom.magnified`), and so how much wider than the style's its
+ * line is, as its bonds' are; unset, once.
  */
-export type Circle = { c: Vec2; r: number; key?: string; squash?: number; angle?: number; color?: string };
+export type Circle = { c: Vec2; r: number; key?: string; squash?: number; angle?: number; color?: string; arc?: readonly [number, number]; times?: number };
 
-/** The points round a circle or an ellipse, `n` of them, closed. */
+/** The points round a circle or an ellipse, `n` of them, closed - or along the part of it drawn, from its one end to its other. */
 export function circlePoints(c: Circle, n = 64): Vec2[] {
   const out: Vec2[] = [];
-  const cos = Math.cos(c.angle ?? 0);
-  const sin = Math.sin(c.angle ?? 0);
-  for (let k = 0; k <= n; k++) {
-    const t = (k / n) * Math.PI * 2;
-    const u = Math.cos(t) * c.r;
-    const v = Math.sin(t) * c.r * (c.squash ?? 1);
-    out.push({ x: c.c.x + u * cos - v * sin, y: c.c.y + u * sin + v * cos });
+  const on = circleAt(c);
+  const [from, to] = c.arc ?? [0, Math.PI * 2];
+  for (let k = 0; k <= n; k++) out.push(on(from + (k / n) * (to - from)));
+  return out;
+}
+
+/** The point of a circle or an ellipse at each angle, as `Circle.arc` counts them. */
+export function circleAt(c: Circle): (t: number) => Vec2 {
+  const cos = ownMath.cos(c.angle ?? 0);
+  const sin = ownMath.sin(c.angle ?? 0);
+  return (t) => {
+    const u = ownMath.cos(t) * c.r;
+    const v = ownMath.sin(t) * c.r * (c.squash ?? 1);
+    return { x: c.c.x + u * cos - v * sin, y: c.c.y + u * sin + v * cos };
+  };
+}
+
+/** A circle of the structure `a` is of, its line as wide as that structure's bonds are drawn. */
+const magnifiedLine = (c: Circle, a: Atom | undefined): Circle => ((a?.magnified ?? 1) === 1 ? c : { ...c, times: a!.magnified });
+
+/** The part of a circle or an ellipse drawn, as cubic Bezier segments end to end (`Curve.points`), none more than an eighth of the way round. */
+function arcCurve(c: Circle): Vec2[] {
+  const [from, to] = c.arc ?? [0, Math.PI * 2];
+  const n = Math.max(1, Math.ceil((to - from) / (Math.PI / 4) - 1e-9));
+  const step = (to - from) / n;
+  const k = (4 / 3) * (ownMath.sin(step / 4) / ownMath.cos(step / 4));
+  const on = circleAt(c);
+  const out = [on(from)];
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [from + i * step, from + (i + 1) * step];
+    // (a control lies along the line's way at its end: the way at an angle is the place a quarter round from it, from the middle)
+    const way = (t: number) => vsub(on(t + Math.PI / 2), c.c);
+    const [p, q] = [on(a), on(b)];
+    out.push({ x: p.x + k * way(a).x, y: p.y + k * way(a).y }, { x: q.x - k * way(b).x, y: q.y - k * way(b).y }, q);
+  }
+  return out;
+}
+
+/** How far `p` is from a letter's convex outline `hull`, in order round: 0 within it. */
+function offLetter(p: Vec2, hull: readonly Vec2[]): number {
+  if (aroundOrigin(hull.map((q) => vsub(q, p)))) return 0;
+  let least = Infinity;
+  hull.forEach((q, i) => {
+    const e = vsub(hull[(i + 1) % hull.length], q);
+    const d = vsub(p, q);
+    const t = Math.min(1, Math.max(0, vdot(d, e) / (vdot(e, e) || 1)));
+    least = Math.min(least, ownMath.hypot(d.x - t * e.x, d.y - t * e.y));
+  });
+  return least;
+}
+
+/** How many places round a ring's circle are looked at for a letter in its way. */
+const ROUND_LOOKS = 180;
+
+/**
+ * A ring's circle stopped short of the letters in its way, as a bond is:
+ * what of it lies `room` or more from each of `letters` (their outlines) -
+ * itself where all of it does, a part for each stretch that does where not,
+ * none shorter than `room`.
+ */
+export function clearOfLetters(c: Circle, letters: readonly (readonly Vec2[])[], room: number): Circle[] {
+  const on = circleAt(c);
+  const free = (t: number) => letters.every((h) => offLetter(on(t), h) >= room);
+  const step = (2 * Math.PI) / ROUND_LOOKS;
+  const looks = Array.from({ length: ROUND_LOOKS }, (_, k) => free(k * step));
+  const stopped = looks.indexOf(false);
+  if (stopped < 0) return [c];
+  /** The angle at which the line is free no longer, or first is, between a look and the next. */
+  const edge = (k: number) => {
+    let [lo, hi] = [k * step, (k + 1) * step];
+    const was = free(lo);
+    for (let i = 0; i < 30; i++) {
+      const mid = (lo + hi) / 2;
+      if (free(mid) === was) lo = mid;
+      else hi = mid;
+    }
+    return was ? lo : hi;
+  };
+  const out: Circle[] = [];
+  let from: number | null = null;
+  for (let k = stopped; k < stopped + ROUND_LOOKS; k++) {
+    const [here, next] = [looks[k % ROUND_LOOKS], looks[(k + 1) % ROUND_LOOKS]];
+    if (!here && next) from = edge(k);
+    if (here && !next && from != null) {
+      const part: Circle = { ...c, arc: [from, edge(k)] };
+      const pts = circlePoints(part, 16);
+      if (pts.slice(1).reduce((l, p, i) => l + ownMath.hypot(p.x - pts[i].x, p.y - pts[i].y), 0) >= room) out.push(part);
+    }
   }
   return out;
 }
@@ -529,7 +690,7 @@ export function hapticRings(atoms: readonly Atom[], bonds: readonly Bond[]): num
     if ((b.endpoints?.length ?? 0) < 3 || b.attach === "any") continue;
     const ring = b.endpoints!.map((id) => indexOf.get(id)).filter((i): i is number => i != null);
     const inside = new Set(ring);
-    const own = bonds.filter((e) => !e.endpoints?.length && inside.has(e.a1) && inside.has(e.a2));
+    const own = bonds.filter((e) => !e.endpoints?.length && ofTheStructure(e) && inside.has(e.a1) && inside.has(e.a2));
     const degree = new Map<number, number>();
     for (const e of own) for (const i of [e.a1, e.a2]) degree.set(i, (degree.get(i) ?? 0) + 1);
     if (ring.length === inside.size && own.length === ring.length && ring.every((i) => degree.get(i) === 2)) {
@@ -546,7 +707,9 @@ export function hapticRings(atoms: readonly Atom[], bonds: readonly Bond[]): num
  * metal it is bound to is shown with that much less, so that ferrocene,
  * Fe²⁺ and two Cp⁻ as written, is drawn as it is written by chemists, with
  * none. So is an unpaired electron of the ring's (Cp* as a neutral ligand),
- * or of any pi system bound so (an η³-allyl's).
+ * or of any pi system bound so (an η³-allyl's). A valence that states the
+ * hydrogens of a carbon bound so (the odd one of a five-ring: two bonds, one
+ * hydrogen) writes no CH there, where nothing else has its symbol drawn.
  */
 /**
  * The atoms, a carbon between two double bonds with its symbol drawn: the
@@ -557,25 +720,34 @@ export function hapticRings(atoms: readonly Atom[], bonds: readonly Bond[]): num
  * reads as the CO, CN or CNR it is, its atoms atoms still. (A carbon
  * bonded to no metal - an acylium's, a nitrile's - and one with a third
  * bond - a bridging carbonyl's - as ever.)
+ *
+ * So is a carbon with a charge at a triple bond's end - carbon monoxide's,
+ * an isocyanide's, a cyanide ion's -: three lines' bare ends with a minus
+ * over them are not read as an atom.
  */
 export function cumulatedShown(atoms: Atom[], bonds: readonly Bond[]): Atom[] {
   const doubles = atoms.map(() => 0);
   const all = atoms.map(() => 0);
+  const triple = atoms.map(() => false);
   const tripleToON = atoms.map(() => false);
   const toMetal = atoms.map(() => false);
   const metal = (el: string | undefined) => !!el && ELEMENTS.some((e) => e.symbol === el) && !notMetal.has(el);
   for (const b of bonds) {
+    if (!ofTheStructure(b)) continue;
     for (const [e, o] of [[b.a1, b.a2], [b.a2, b.a1]]) {
       all[e]++;
       if (b.order === 2) doubles[e]++;
+      if (b.order === 3) triple[e] = true;
       if (b.order === 3 && (atoms[o]?.el === "O" || atoms[o]?.el === "N")) tripleToON[e] = true;
       if (metal(atoms[o]?.el)) toMetal[e] = true;
     }
   }
-  return atoms.map((a, i) => (a.el === "C" && all[i] === 2 && (doubles[i] === 2 || (tripleToON[i] && toMetal[i])) ? { ...a, shown: true } : a));
+  const straight = (i: number) => all[i] === 2 && (doubles[i] === 2 || (tripleToON[i] && toMetal[i]));
+  const chargedEnd = (i: number) => all[i] === 1 && triple[i] && !!atoms[i].charge;
+  return atoms.map((a, i) => (a.el === "C" && (straight(i) || chargedEnd(i)) ? { ...a, shown: true } : a));
 }
 
-function chargesAsDrawn(atoms: Atom[], bonds: readonly Bond[]): Atom[] {
+function chargesAsDrawn(atoms: Atom[], bonds: readonly Bond[], opts: Pick<LayoutOptions, "showCarbonLabels" | "showChargedCarbons">): Atom[] {
   // (most drawings have no bond with more ends than two, and nothing to change)
   if (!bonds.some((b) => b.endpoints?.length)) return atoms;
   const rings = hapticRings(atoms, bonds);
@@ -583,7 +755,7 @@ function chargesAsDrawn(atoms: Atom[], bonds: readonly Bond[]): Atom[] {
   // (an unpaired electron of any pi system bound so - an allyl's - is its
   // bond's, not drawn)
   const pi = new Set(bonds.flatMap((b) => (b.attach === "any" ? [] : (b.endpoints ?? []).map((id) => indexOf.get(id)!))));
-  if (!rings.length && ![...pi].some((i) => atoms[i]?.radical && atoms[i].el === "C")) return atoms;
+  if (!rings.length && ![...pi].some((i) => atoms[i]?.el === "C" && (atoms[i].radical || atoms[i].valence != null))) return atoms;
   const out = atoms.map((a, i) => (pi.has(i) && a.el === "C" && a.radical ? { ...a, radical: undefined } : { ...a }));
   for (const b of bonds) {
     const ring = rings.find((r) => r.length === b.endpoints?.length && b.endpoints.every((id) => r.includes(indexOf.get(id)!)));
@@ -599,7 +771,7 @@ function chargesAsDrawn(atoms: Atom[], bonds: readonly Bond[]): Atom[] {
     }
     if (moved && out[metal]) out[metal].charge = (out[metal].charge ?? 0) + moved;
   }
-  return out;
+  return out.map((a, i) => (pi.has(i) && a.el === "C" && a.valence != null && !showsLabel({ ...a, valence: undefined }, opts) ? { ...a, valence: undefined } : a));
 }
 
 /**
@@ -616,7 +788,9 @@ export type SolidMark =
  * molecules, in `color`: its lines, each `width` wide (a distance's already
  * cut into dashes); a fan, as triangles, `fanOpacity` strong; and its
  * value, `text`, `size` high, centred on `label` on a white ground
- * (`measureLabelBox`).
+ * (`measureLabelBox`). A value that is a `chip` - a measurement's, `w` by `h`
+ * about `label` - is drawn in the molecules' image, as the canvas draws it,
+ * and not written over it.
  */
 export type MeasureMark = {
   lines: [Vec2, Vec2][];
@@ -627,16 +801,22 @@ export type MeasureMark = {
   text: string;
   size: number;
   color: string;
+  chip?: { w: number; h: number };
 };
 
 /**
  * Where a measurement's value is written, in a typeface: the white ground
- * round it, and the start of its baseline - centred on its point.
+ * round it, and the start of its baseline - centred on its point; a chip,
+ * its box about its point.
  */
 export function measureLabelBox(
-  m: Pick<MeasureMark, "label" | "text" | "size">,
+  m: Pick<MeasureMark, "label" | "text" | "size" | "chip">,
   family: string | undefined,
 ): { min: Vec2; max: Vec2; baseline: Vec2 } {
+  if (m.chip) {
+    const { w, h } = m.chip;
+    return { min: { x: m.label.x - w / 2, y: m.label.y - h / 2 }, max: { x: m.label.x + w / 2, y: m.label.y + h / 2 }, baseline: { x: m.label.x - w / 2, y: m.label.y } };
+  }
   const font = labelFont(family);
   const width = [...m.text].reduce((w, ch) => w + font.advance(ch) * m.size, 0);
   const padX = 0.3 * m.size;
@@ -649,8 +829,13 @@ export function measureLabelBox(
   };
 }
 
+/** A picture on the page, as an SVG of it holds it: the image (a data URL), its middle, width and height in the page's units, and its turn, anticlockwise, in radians. */
+export type PictureOnPage = { href: string; x: number; y: number; w: number; h: number; turn?: number };
+
 export type Layout = {
-  /** Shapes on the page, under all of it, from the back. */
+  /** The pictures on the page, under all of it, from the back: in an SVG alone. */
+  pictures?: PictureOnPage[];
+  /** Shapes on the page, under the drawing, from the back. */
   shapes?: ShapeMark[];
   /** Writing by hand: a marker's over the shapes and under the drawing, a pen's over everything. */
   inks?: InkMark[];
@@ -693,7 +878,28 @@ export type Layout = {
    * (Workspace/chem/engineLayout).
    */
   crowded?: Crowded[];
+  /**
+   * Where each structure's part of the lists ends, in the order they were laid out (lib/chem/layoutStructures `layoutByStructure`):
+   * the first atom of it, by its place in the drawing, and the length of `lines`, `polys`, `fills`, `under`, `circles` and `texts`
+   * once its own are in - so that what draws the drawing can tell which structure each line, shape and filled circle is of. None
+   * where the drawing was laid out whole.
+   */
+  parts?: LayoutPart[];
+  /** How strong each of these is drawn, 0 to 1, by its place in its list, where some are fainter than whole: of a drawing on its way from one shape to another, what only one of the two has (Workspace/utils/layoutOnWay). */
+  faint?: Partial<Record<"lines" | "polys" | "fills" | "circles" | "under", Float32Array>>;
 };
+
+/** A structure's part of a layout: its first atom - and all its atoms and bonds (`its`), where it is one of a drawing's, and whose of these each line and shape is (`whose`, by their places in `its`) -, by their places in the drawing, and where its lines, shapes, filled circles, what lies behind it (`under`), rings' circles and texts end. */
+export type LayoutPart = { atom: number; its?: { atoms: readonly number[]; bonds: readonly number[] }; whose?: Readonly<Whose>; lines: number; polys: number; fills: number; under: number; circles: number; texts: number };
+
+/**
+ * Whose each line, shape and filled circle of a structure's layout is, in their order: a bond's, by its place `k`; an atom's - a join
+ * there -, by `-1 - i`; past the end of the list, or `NOBODY`'s, one that is told of none (a bracket's); past `NOBODY`, a sign beside an
+ * atom's label or its corner - a charge's, a radical's dots -, by `NOBODY + 1 + i`. What a drawing
+ * on its way from one shape to another finds each of them again by (Workspace/utils/layoutOnWay).
+ */
+export type Whose = { lines: number[]; polys: number[]; fills: number[] };
+export const NOBODY = 0x40000000;
 
 /** A bond between two labels too short for them: its atoms' ids, and the length they fit in. */
 export type Crowded = { atoms: [number, number]; need: number };
@@ -750,7 +956,7 @@ export function bondReach(
         : (toWorld(opts.wedgeWidthPx, zoom, units) * 2) / 3) / 2;
     return even(Math.max(line, bold));
   }
-  if (bond.order === 3) return even(toWorld(opts.tripleOffsetPx, zoom, units) + line);
+  if (bond.order === 3) return even(outermost(bond) * toWorld(opts.tripleOffsetPx, zoom, units) + line);
   if (bond.order === 2) {
     const offsets = doubleOffsets(bond, toWorld(opts.doubleOffsetPx, zoom, units), doubleSides);
     // (a double bond with one line off its axis has its other line on it)
@@ -788,18 +994,31 @@ export function pxToWorld(px: number, zoom: number): number {
 }
 
 function runWidth(font: LabelFont, text: string, size: number): number {
-  let w = 0;
-  for (const ch of text) w += font.advance(ch) * size;
-  return w;
+  const places = letterPlaces(font, text);
+  return places[places.length - 1] * size;
 }
 
-/** How wide `runs` come to set side by side at `fontSize`, as `placeLabel` sets them: each at its own size, a mark at its own width. */
+/** The letters a run is set in: of its own typeface (`TextRun.family`), or the label's - bold or italic, the typeface's own, where it is set so (`LayoutOptions.ownCuts`). */
+export function runFont(run: LetterCut & { family?: string }, set: Pick<LabelSet, "fontFamily" | "labelWeight" | "ownCuts">): LabelFont {
+  const font = labelFont(run.family ?? set.fontFamily);
+  return set.ownCuts ? font.cut({ ...run, ...runWeight(run, set) }) : font;
+}
+
+/** The set of words given a typeface of their own: in its regular weight, whatever the style's labels are set in. */
+export const inTypeface = (set: LabelSet, family: string): LabelSet => ({ ...set, fontFamily: family, labelWeight: undefined });
+
+/** How much nearer to the run before it than that one's width has it run `i` is set, in ems of the label: a count after its bracket (./countGap), both in one typeface. */
+function nearerBy(runs: readonly TextRun[], i: number, set: LabelSet): number {
+  return runs[i]?.sub && runs[i].family === runs[i - 1]?.family ? countNearer(runFont(runs[i], set), runs[i - 1], runs[i], set) : 0;
+}
+
+/** How wide `runs` come to set side by side at `fontSize`, as `placeLabel` sets them: each at its own size, a mark at its own width, a count nearer to its bracket (`nearerBy`). */
 export function runsWidth(runs: readonly TextRun[], fontSize: number, set: LabelSet = ACS_LABEL_SET): number {
-  const font = labelFont(set.fontFamily);
   let w = 0;
-  for (const r of runs) {
+  for (const [i, r] of runs.entries()) {
     const size = fontSize * (r.sub || r.sup || r.mark ? set.subscriptSize : 1);
-    w += r.mark ? size * MARK_WIDTH : runWidth(font, r.text, size);
+    w -= nearerBy(runs, i, set) * fontSize;
+    w += r.mark ? size * MARK_WIDTH : runWidth(runFont(r, set), r.text, size);
   }
   return w;
 }
@@ -811,25 +1030,27 @@ export function runsWidth(runs: readonly TextRun[], fontSize: number, set: Label
  * each place.
  */
 export function runsPlaces(runs: readonly TextRun[], fontSize: number, set: LabelSet = ACS_LABEL_SET): number[] {
-  const font = labelFont(set.fontFamily);
   const out = [0];
   // (the runs before, added up as runsWidth adds them, and the one cut, as runWidth adds its letters: the same sums, so the same numbers)
   let done = 0;
-  for (const r of runs) {
+  for (const [i, r] of runs.entries()) {
+    done -= nearerBy(runs, i, set) * fontSize;
     const size = fontSize * (r.sub || r.sup || r.mark ? set.subscriptSize : 1);
     let w = 0;
     if (r.mark) {
       w = size * MARK_WIDTH;
       for (let k = 1; k < r.text.length; k++) out.push(done + w);
     } else {
+      const face = runFont(r, set);
+      const places = letterPlaces(face, r.text);
       let k = 0;
       for (const ch of r.text) {
-        if (k > 0) out.push(done + w);
+        if (k > 0) out.push(done + places[k] * size);
         // (cut between the halves of a letter of two code units: the first half, as runWidth reads it)
-        if (ch.length === 2) out.push(done + (w + font.advance(ch[0]) * size));
-        w += font.advance(ch) * size;
-        k += ch.length;
+        if (ch.length === 2) out.push(done + (places[k] + face.advance(ch[0])) * size);
+        k++;
       }
+      w = places[places.length - 1] * size;
     }
     done += w;
     if (r.text.length) out.push(done);
@@ -869,10 +1090,11 @@ export function placeLabel(
   const anchor = Math.min(t.anchorRun ?? 0, runs.length - 1);
   const small = (r: TextRun) => r.sub || r.sup || r.mark;
   const sizes = runs.map((r) => fontSize * (small(r) ? set.subscriptSize : 1));
-  const widths = runs.map((r, i) => (r.mark ? sizes[i] * MARK_WIDTH : runWidth(font, r.text, sizes[i])));
+  // (how far on from each the next one starts)
+  const widths = runs.map((r, i) => (r.mark ? sizes[i] * MARK_WIDTH : runWidth(runFont(r, set), r.text, sizes[i])) - nearerBy(runs, i + 1, set) * fontSize);
   /** Where a run starts so that its first letter (or its mark) is centred on the atom. */
   const centredOn = (i: number) =>
-    t.x - (runs[i].mark ? widths[i] : font.advance([...runs[i].text][0] ?? " ") * sizes[i]) / 2;
+    t.x - (runs[i].mark ? widths[i] : runFont(runs[i], set).advance([...runs[i].text][0] ?? " ") * sizes[i]) / 2;
   /** Where the symbol starts: its first letter on the atom, or all of it. */
   const symbolAt = () =>
     t.centreSymbol ? t.x - widths[anchor] / 2 : centredOn(anchor);
@@ -884,7 +1106,9 @@ export function placeLabel(
     sub: !!runs[i].sub,
     ...(runs[i].italic ? { italic: true } : {}),
     ...(runs[i].bold ? { bold: true } : {}),
+    ...(runs[i].mark && !set.labelWeight ? {} : runWeight(runs[i], set)),
     ...(runs[i].color ? { color: runs[i].color } : {}),
+    ...(runs[i].family ? { family: runs[i].family } : {}),
     ...(runs[i].mark ? { mark: runs[i].mark } : {}),
     x,
     y: runs[i].sub ? line - fontSize * set.subscriptDrop : runs[i].sup || runs[i].mark ? line + rise : line,
@@ -938,9 +1162,8 @@ export function placeLabel(
  * either way. A charge put beside an atom is centred so (`beside`).
  */
 export function markExtent(runs: readonly PlacedRun[], set: LabelSet = ACS_LABEL_SET): { x: number; y: number; halfW: number; halfH: number } {
-  const font = labelFont(set.fontFamily);
   const x0 = Math.min(...runs.map((r) => r.x));
-  const x1 = Math.max(...runs.map((r) => r.x + (r.mark ? r.size * MARK_WIDTH : runWidth(font, r.text, r.size))));
+  const x1 = Math.max(...runs.map((r) => r.x + (r.mark ? r.size * MARK_WIDTH : runWidth(runFont(r, set), r.text, r.size))));
   const first = runs[0];
   return {
     x: (x0 + x1) / 2,
@@ -968,16 +1191,16 @@ export function unpairedDots(t: TextItem, fontSize: number, set: LabelSet, lineW
   if (!two) return [];
   const run = placeLabel(t, fontSize, set)[t.anchorRun ?? 0];
   if (!run || run.mark) return [];
-  const font = labelFont(set.fontFamily);
-  let pen = run.x;
+  const font = runFont(run, set);
+  const places = letterPlaces(font, run.text);
   const xs: number[] = [];
   const ys: number[] = [];
-  for (const ch of run.text) {
+  for (const [k, ch] of [...run.text].entries()) {
+    const pen = run.x + places[k] * run.size;
     for (const p of font.hull(ch)) {
       xs.push(pen + p.x * run.size);
       ys.push(run.y + p.y * run.size);
     }
-    pen += font.advance(ch) * run.size;
   }
   if (!xs.length) return [];
   const r = Math.max(lineWorld * 1.25, fontSize * set.subscriptSize * 0.075);
@@ -995,11 +1218,14 @@ export function unpairedDots(t: TextItem, fontSize: number, set: LabelSet, lineW
   return dots;
 }
 
+/** The heaviest a charge's circle and its sign are drawn, of the circle's radius: a style of heavy lines would fill it. */
+const MARK_LINE_MOST = 0.4;
+
 /**
  * The marks of the labels, drawn: a charge of one as its sign in a circle,
  * a radical as a dot, or two for a carbene's pair - in lines, shapes and
  * filled circles, as the rest of the drawing is, a little lighter than a
- * bond's line.
+ * bond's line - a bold label's as heavy as it.
  */
 function labelMarks(
   texts: readonly TextItem[],
@@ -1007,17 +1233,28 @@ function labelMarks(
   set: LabelSet,
   lineWorld: number,
   lwPx: number,
-): { lines: LineSeg[]; polys: Poly[]; fills: Circle[] } {
+): { lines: LineSeg[]; polys: Poly[]; fills: Circle[]; whose: Whose } {
   const lines: LineSeg[] = [];
   const polys: Poly[] = [];
   const fills: Circle[] = [];
-  const w = lineWorld * 0.8;
+  const whose: Whose = { lines: [], polys: [], fills: [] };
+  const drawn = { lines, polys, fills };
+  // (whose what is drawn since is: the atom's of the label `t`)
+  const said = (t: TextItem) => {
+    const i = t.atom ?? t.markOf;
+    for (const kind of ["lines", "polys", "fills"] as const) while (whose[kind].length < drawn[kind].length) whose[kind].push(i == null ? NOBODY : NOBODY + 1 + i);
+  };
   for (const t of texts) {
+    // (most labels have neither)
+    if (!t.twoElectrons && !t.runs?.some((r) => r.mark)) continue;
     // (two electrons of the atom's own: a triplet's apart, a singlet's pair together)
     for (const dot of unpairedDots(t, fontSize, set, lineWorld)) fills.push({ ...dot, ...(t.color ? { color: t.color } : {}) });
     for (const run of placeLabel(t, fontSize, set)) {
       if (!run.mark) continue;
       const { c, r } = markCircle(run);
+      // (a bold label's as heavy as a bond's line - never so heavy that the circle closes on its sign)
+      const light = Math.min(isHeavy(run) ? 1 : 0.8, (MARK_LINE_MOST * r) / lineWorld);
+      const w = lineWorld * light;
       // (in its label's colour, where it has one)
       const color = t.color ? { color: t.color } : {};
       if (run.mark === "radical") {
@@ -1031,15 +1268,16 @@ function labelMarks(
       for (let k = 0; k < n; k++) {
         const a0 = (k * 2 * Math.PI) / n;
         const a1 = ((k + 1) * 2 * Math.PI) / n;
-        const at = (a: number, rr: number) => ({ x: c.x + rr * Math.cos(a), y: c.y + rr * Math.sin(a) });
+        const at = (a: number, rr: number) => ({ x: c.x + rr * ownMath.cos(a), y: c.y + rr * ownMath.sin(a) });
         polys.push({ points: [at(a0, r - w / 2), at(a0, r + w / 2), at(a1, r + w / 2), at(a1, r - w / 2)], ...color });
       }
       const arm = r * 0.58;
-      lines.push({ x1: c.x - arm, y1: c.y, x2: c.x + arm, y2: c.y, widthPx: lwPx * 0.8, ...color });
-      if (run.text === "+") lines.push({ x1: c.x, y1: c.y - arm, x2: c.x, y2: c.y + arm, widthPx: lwPx * 0.8, ...color });
+      lines.push({ x1: c.x - arm, y1: c.y, x2: c.x + arm, y2: c.y, widthPx: lwPx * light, ...color });
+      if (run.text === "+") lines.push({ x1: c.x, y1: c.y - arm, x2: c.x, y2: c.y + arm, widthPx: lwPx * light, ...color });
     }
+    said(t);
   }
-  return { lines, polys, fills };
+  return { lines, polys, fills, whose };
 }
 
 /** Whether a label's run `k` is its atom's charge or its radical's dots: set after its symbol, above the line. */
@@ -1057,7 +1295,6 @@ export function labelHulls(
   set: LabelSet = ACS_LABEL_SET,
   tail = true,
 ): Vec2[][] {
-  const font = labelFont(set.fontFamily);
   const out: Vec2[][] = [];
   const anchor = t.anchorRun ?? 0;
   const runs = t.runs ?? [{ text: t.text }];
@@ -1065,30 +1302,31 @@ export function labelHulls(
     // (its charge and a radical's dots, which a bond is kept clear of by
     // where they are put, not by stopping short of them)
     if (!tail && isTail(runs, k, anchor)) continue;
-    let pen = run.x - t.x;
     if (run.mark) {
       const { c, r } = markCircle(run);
       out.push(
         Array.from({ length: 12 }, (_, k) => ({
-          x: c.x - t.x + r * Math.cos((k * Math.PI) / 6),
-          y: c.y - t.y + r * Math.sin((k * Math.PI) / 6),
+          x: c.x - t.x + r * ownMath.cos((k * Math.PI) / 6),
+          y: c.y - t.y + r * ownMath.sin((k * Math.PI) / 6),
         })),
       );
       continue;
     }
-    for (const ch of run.text) {
-      const hull = font.hull(ch).map((p) => ({
+    const face = runFont(run, set);
+    const places = letterPlaces(face, run.text);
+    for (const [i, ch] of [...run.text].entries()) {
+      const pen = run.x - t.x + places[i] * run.size;
+      const hull = face.hull(ch).map((p) => ({
         x: pen + p.x * run.size,
         y: run.y - t.y + p.y * run.size,
       }));
       if (hull.length > 0) out.push(hull);
-      pen += font.advance(ch) * run.size;
     }
   }
   // (two electrons of the atom's own round its symbol, as a charge's circle is: a bond is kept clear of them by where they are put)
   if (tail) {
     for (const { c, r } of unpairedDots(t, fontSize, set, 0)) {
-      out.push(Array.from({ length: 12 }, (_, k) => ({ x: c.x - t.x + r * Math.cos((k * Math.PI) / 6), y: c.y - t.y + r * Math.sin((k * Math.PI) / 6) })));
+      out.push(Array.from({ length: 12 }, (_, k) => ({ x: c.x - t.x + r * ownMath.cos((k * Math.PI) / 6), y: c.y - t.y + r * ownMath.sin((k * Math.PI) / 6) })));
     }
   }
   return out;
@@ -1099,9 +1337,11 @@ export function labelBox(
   t: TextItem,
   fontSize: number,
   set: LabelSet = ACS_LABEL_SET,
+  /** Its letters' outlines (`labelHulls`), where the caller has them. */
+  hulls: readonly Vec2[][] = labelHulls(t, fontSize, set),
 ): LabelBox {
   const box = { left: 0, right: 0, top: 0, bottom: 0 };
-  for (const hull of labelHulls(t, fontSize, set)) {
+  for (const hull of hulls) {
     for (const p of hull) {
       box.left = Math.max(box.left, -p.x);
       box.right = Math.max(box.right, p.x);
@@ -1112,19 +1352,42 @@ export function labelBox(
   return box;
 }
 
+/** Each label's letters' outlines (`labelHulls`), worked out once for a layout: what cuts the bonds at it and what makes room for it both go by them. */
+type LabelHulls = { get(t: TextItem): Vec2[][] };
+
+/** `alike`: those of a drawing turned, by what each label writes and how (`labelWritten`) - a few of them, the same from one place of the turn to the next. */
+function hullsOf(fontSize: number, set: LabelSet, alike?: Map<string, Vec2[][]>): LabelHulls {
+  const found = new Map<TextItem, Vec2[][]>();
+  return {
+    get(t) {
+      let hulls = found.get(t);
+      if (hulls) return hulls;
+      const key = alike && labelWritten(t);
+      hulls = (key && alike.get(key)) || labelHulls(t, fontSize, set);
+      if (key) alike.set(key, hulls);
+      found.set(t, hulls);
+      return hulls;
+    },
+  };
+}
+
+/** What a label writes and how it is set about its atom, wherever that is: two labels of which it is the same reach alike from their atoms, at one size in one label set. */
+export const labelWritten = (t: TextItem): string => JSON.stringify([t.runs ?? t.text, t.anchorRun, t.stack, t.centreSymbol, t.beside, t.twoElectrons]);
+
 /** The box a label takes up, so the drawing's bounds can make room for it. */
 function expandBoundsForLabels(
   bounds: { min: Vec2; max: Vec2 },
   texts: TextItem[],
   fontSize: number,
   set: LabelSet,
+  hulls: LabelHulls,
 ): { min: Vec2; max: Vec2 } {
   const out = {
     min: { x: bounds.min.x, y: bounds.min.y },
     max: { x: bounds.max.x, y: bounds.max.y },
   };
   for (const t of texts) {
-    const { left, right, top, bottom } = labelBox(t, fontSize, set);
+    const { left, right, top, bottom } = labelBox(t, fontSize, set, hulls.get(t));
     out.min.x = Math.min(out.min.x, t.x - left);
     out.max.x = Math.max(out.max.x, t.x + right);
     out.min.y = Math.min(out.min.y, t.y - bottom);
@@ -1139,6 +1402,11 @@ function toWorld(
   units: "px" | "world" | undefined
 ): number {
   return units === "world" ? n : pxToWorld(n, zoom);
+}
+
+/** How large a text is set, in the drawing's coordinates: as the page sets it, for every picture. */
+export function textSize(t: Pick<TextItem, "fontPx">, opts: LayoutOptions, zoom: number): number {
+  return toWorld(t.fontPx, zoom, opts.units);
 }
 
 /**
@@ -1182,7 +1450,7 @@ function vscale(a: Vec2, s: number): Vec2 {
   return { x: a.x * s, y: a.y * s };
 }
 function vlen(a: Vec2): number {
-  return Math.hypot(a.x, a.y);
+  return ownMath.hypot(a.x, a.y);
 }
 function vnorm(a: Vec2): Vec2 {
   const L = vlen(a);
@@ -1321,31 +1589,18 @@ function aroundOrigin(hull: readonly Vec2[]): boolean {
   }
   return sign !== 0;
 }
-function buildTripleLines(
-  p1: Vec2,
-  p2: Vec2,
-  offsetWorld: number
-): [LineSeg, LineSeg, LineSeg] {
-  const dir = vsub(p2, p1);
-  const n = vnorm(vperp(dir));
-  const o = vscale(n, offsetWorld);
-  return [
-    {
-      x1: p1.x + o.x,
-      y1: p1.y + o.y,
-      x2: p2.x + o.x,
-      y2: p2.y + o.y,
-      widthPx: 0,
-    },
-    { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, widthPx: 0 },
-    {
-      x1: p1.x - o.x,
-      y1: p1.y - o.y,
-      x2: p2.x - o.x,
-      y2: p2.y - o.y,
-      widthPx: 0,
-    },
-  ];
+/**
+ * Where the lines of a bond of order 3 lie either side of its axis, in steps of the room between two of them: a triple bond's, one on the
+ * axis and one either side; a quadruple bond's, two either side and none on it.
+ */
+const multipleLines = (b: { order: number; quadruple?: boolean }): readonly number[] => (isQuadruple(b) ? [1.5, 0.5, -0.5, -1.5] : [1, 0, -1]);
+/** How far from its axis the outermost of them lies, in the same steps. */
+const outermost = (b: { order: number; quadruple?: boolean }): number => multipleLines(b)[0];
+
+/** The lines of a bond of order 3 from `p1` to `p2`, each `steps` of `offsetWorld` beside its axis (`multipleLines`). */
+function buildParallelLines(p1: Vec2, p2: Vec2, offsetWorld: number, steps: readonly number[], widthPx: number): LineSeg[] {
+  const o = vscale(vnorm(vperp(vsub(p2, p1))), offsetWorld);
+  return steps.map((k) => (k ? { x1: p1.x + k * o.x, y1: p1.y + k * o.y, x2: p2.x + k * o.x, y2: p2.y + k * o.y, widthPx } : { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, widthPx }));
 }
 
 /**
@@ -1380,6 +1635,12 @@ type Neighbour = {
   len: number;
   /** Where its lines lie off its own line, the `plus` side positive. */
   lines: number[];
+  /**
+   * How far out from the atom its ink runs on in one straight piece along the
+   * edge a cut follows: without end for a line, a dash's length for dashes,
+   * and nothing for hashes, dots, a wave or a wedge narrowing away from here.
+   */
+  run: number;
 };
 
 /**
@@ -1405,7 +1666,7 @@ type CutRule = { minSin: number; reach: number };
 function cutRuleOf(opts: LayoutOptions): CutRule {
   const maxDeg = opts.wedgeCutMaxDeg ?? WEDGE_CUT_MAX_DEG;
   return {
-    minSin: Math.sin(((180 - maxDeg) * Math.PI) / 180),
+    minSin: ownMath.sin(((180 - maxDeg) * Math.PI) / 180),
     reach: opts.wedgeCornerReach ?? WEDGE_MITRE_REACH,
   };
 }
@@ -1580,9 +1841,9 @@ function sideLineBack(
     if (vlen(d) < 1e-9) continue;
     const u = vnorm(d);
     if (vdot(u, side) <= 1e-9) continue;
-    const theta = Math.acos(Math.max(-1, Math.min(1, vdot(u, outward))));
+    const theta = ownMath.acos(Math.max(-1, Math.min(1, vdot(u, outward))));
     if (theta < 1e-6) continue;
-    back = Math.max(back, offset / Math.tan(theta / 2));
+    back = Math.max(back, offset / ownMath.tan(theta / 2));
   }
   return back;
 }
@@ -1721,7 +1982,7 @@ function centredPair(
         // nowhere: past 20 degrees off straight on the line meets it, closer
         // than that it stops at the atom like any line with nothing to meet.
         const behind = -vdot(vsub(pt, { x: atom.x, y: atom.y }), outward);
-        if (behind > half / Math.tan((joinMinDeg * Math.PI) / 180)) continue;
+        if (behind > half / ownMath.tan((joinMinDeg * Math.PI) / 180)) continue;
         // the first plain bond the line reaches, coming in from the bond
         const t = vdot(vsub(pt, { x: atom.x, y: atom.y }), outward);
         if (t > bestT) {
@@ -1756,6 +2017,17 @@ function centredPair(
     });
   }
   return { lines: out, meets, ends };
+}
+
+/**
+ * Whether the bond a corner's cut follows carries on from that corner, so that
+ * the wedge's outline goes over into the bond's there. A cut runs through the
+ * atom and out the other side of it, where there is no bond: the corner there
+ * sticks out free, as at a CH2OH drawn on a wedge, the one away from the OH.
+ */
+function runsOnFrom(corner: Vec2, atom: Vec2, bond: Neighbour): boolean {
+  const out = vdot(vsub(corner, atom), bond.dir);
+  return out > 0 && out < bond.run;
 }
 
 /** Where two cuts cross: the point both bonds' outlines meet at. */
@@ -1838,7 +2110,7 @@ export function roundPolyCorners(
     const u1 = vscale(v1, 1 / l1);
     const u2 = vscale(v2, 1 / l2);
     const cosA = Math.max(-1, Math.min(1, u1.x * u2.x + u1.y * u2.y));
-    const angle = Math.acos(cosA);
+    const angle = ownMath.acos(cosA);
     // straight or folded back on itself: nothing to round
     if (angle < 1e-3 || Math.PI - angle < 1e-3) {
       out.push(b);
@@ -1846,14 +2118,14 @@ export function roundPolyCorners(
     }
     const half = angle / 2;
     // keep the arc inside both edges, sharing each with the next corner
-    const dist = Math.min(radius / Math.tan(half), l1 / 2, l2 / 2);
-    const r = dist * Math.tan(half);
+    const dist = Math.min(radius / ownMath.tan(half), l1 / 2, l2 / 2);
+    const r = dist * ownMath.tan(half);
     const t1 = vadd(b, vscale(u1, dist));
     const t2 = vadd(b, vscale(u2, dist));
     const bis = vnorm(vadd(u1, u2));
-    const centre = vadd(b, vscale(bis, r / Math.sin(half)));
-    const a1 = Math.atan2(t1.y - centre.y, t1.x - centre.x);
-    const a2 = Math.atan2(t2.y - centre.y, t2.x - centre.x);
+    const centre = vadd(b, vscale(bis, r / ownMath.sin(half)));
+    const a1 = ownMath.atan2(t1.y - centre.y, t1.x - centre.x);
+    const a2 = ownMath.atan2(t2.y - centre.y, t2.x - centre.x);
     let sweep = a2 - a1;
     while (sweep > Math.PI) sweep -= 2 * Math.PI;
     while (sweep < -Math.PI) sweep += 2 * Math.PI;
@@ -1862,8 +2134,8 @@ export function roundPolyCorners(
     for (let k = 0; k <= count; k++) {
       const ang = a1 + (sweep * k) / count;
       out.push({
-        x: centre.x + r * Math.cos(ang),
-        y: centre.y + r * Math.sin(ang),
+        x: centre.x + r * ownMath.cos(ang),
+        y: centre.y + r * ownMath.sin(ang),
       });
     }
   }
@@ -1883,7 +2155,7 @@ export function mitreJoinPolys(
 ): Poly[] {
   if (dirs.length < 2 || halfWidth <= 0) return [];
   const round = [...dirs].sort(
-    (a, b) => Math.atan2(a.y, a.x) - Math.atan2(b.y, b.x),
+    (a, b) => ownMath.atan2(a.y, a.x) - ownMath.atan2(b.y, b.x),
   );
   const out: Poly[] = [];
   for (let i = 0; i < round.length; i++) {
@@ -1953,10 +2225,12 @@ function broadEnd(
   const baseL = mitredL ?? vadd(squareL, back);
   const baseR = mitredR ?? vadd(squareR, back);
   const points = [baseL];
-  // A corner cut along a bond carries on into that bond, so it is not a free
-  // corner and must stay as it is; the rest may be softened - a corner on a
-  // cut straight across the end, for a bond running straight on, as well.
-  const soften = [!mitredL || !!cutL?.square];
+  // A corner the bond it is cut along carries on from is not a free corner
+  // and must stay as it is; the rest may be softened - one on the other side
+  // of the atom from that bond, and one on a cut straight across the end, for
+  // a bond running straight on, as well.
+  const free = (mitred: Vec2 | null, cut: Cut | null) => !mitred || !cut || !!cut.square || !runsOnFrom(mitred, p, neighbours[cut.key]);
+  const soften = [free(mitredL, cutL)];
   const close =
     mitredL && mitredR && cutL && cutR && cutL.key !== cutR.key
       ? centredClose(p, neighbours, cutL.key, cutR.key)
@@ -1991,7 +2265,7 @@ function broadEnd(
     }
   }
   points.push(baseR);
-  soften.push(!mitredR || !!cutR?.square);
+  soften.push(free(mitredR, cutR));
   return { points, soften };
 }
 
@@ -2367,12 +2641,12 @@ function buildWavySegments(
   // k half-waves out to k + 1, as an angle from 0 to pi about its middle.
   const at = (u: number): Vec2 => {
     const k = Math.min(Math.floor(u / half), Math.max(0, Math.ceil(last / half) - 1));
-    const phi = Math.acos(Math.max(-1, Math.min(1, 1 - (2 * (u - k * half)) / half)));
+    const phi = ownMath.acos(Math.max(-1, Math.min(1, 1 - (2 * (u - k * half)) / half)));
     return waveAt(k, phi);
   };
   const waveAt = (k: number, phi: number): Vec2 => {
-    const along = k * half + (half / 2) * (1 - Math.cos(phi));
-    const side = (k % 2 === 0 ? 1 : -1) * amp * Math.sin(phi);
+    const along = k * half + (half / 2) * (1 - ownMath.cos(phi));
+    const side = (k % 2 === 0 ? 1 : -1) * amp * ownMath.sin(phi);
     return vadd(from, vadd(vscale(dir, along), vscale(right, side)));
   };
   const perTurn = waveSteps(amp, half, zoom);
@@ -2381,7 +2655,7 @@ function buildWavySegments(
   for (let k = firstTurn; k * half < last; k++) {
     for (let i = 1; i <= perTurn; i++) {
       const phi = (Math.PI * i) / perTurn;
-      const along = k * half + (half / 2) * (1 - Math.cos(phi));
+      const along = k * half + (half / 2) * (1 - ownMath.cos(phi));
       if (along <= start + 1e-12) continue;
       if (along >= last - 1e-12) break;
       points.push(waveAt(k, phi));
@@ -2427,20 +2701,37 @@ const ELEMENT_SYMBOLS = new Set(ELEMENTS.map((e) => e.symbol));
 
 /**
  * Each atom's bond orders summed as its label's H are counted from them (`labelHydrogens`): toward its own valence (a dative bond
- * as perception/hydrogens `valenceOrder` counts it, at either end), toward a valence a file sets (molecule `setValenceOrder`), and
- * its bonds to metals.
+ * as perception/hydrogens `valenceOrder` counts it, at either end; a line to a metal that binds its ligand face-on what the metal takes,
+ * perception/faceOn; a plain line that holds a donor's pair what an arrow takes, perception/plainPair), toward a valence a file sets
+ * (molecule `setValenceOrder`), and its bonds to metals.
  */
 export function bondValenceSums(atoms: readonly Atom[], bonds: readonly Bond[]): { orderSum: Map<number, number>; setSum: Map<number, number>; toMetals: Map<number, number> } {
   const orderSum = new Map<number, number>();
   const setSum = new Map<number, number>();
   const toMetals = new Map<number, number>();
-  for (const b of bonds) {
-    const kind = { ...b, dative: bondKind(b) === "dative" };
-    for (const [i, j] of [[b.a1, b.a2], [b.a2, b.a1]] as const) {
-      orderSum.set(i, (orderSum.get(i) ?? 0) + valenceOrder(kind, atoms[i]?.el, i === b.a2 ? atoms[j]?.el : undefined));
-      if (metal.has(atoms[j]?.el ?? "")) toMetals.set(i, (toMetals.get(i) ?? 0) + valenceOrder(kind, atoms[i]?.el, i === b.a2 ? atoms[j]?.el : undefined));
-      setSum.set(i, (setSum.get(i) ?? 0) + setValenceOrder(kind, atoms[i]?.el));
+  const add = (to: Map<number, number>, i: number, order: number) => void to.set(i, (to.get(i) ?? 0) + order);
+  // (a bond to a ring's centre names the ring's atoms by id, and is counted by their places; a wedge's narrow end is a place already)
+  const placeOf = bonds.some((b) => b.endpoints?.length) ? new Map(atoms.map((a, i) => [a.id, i])) : null;
+  const bound = (b: Bond) => (placeOf && b.endpoints?.length ? { endpoints: b.endpoints.flatMap((id) => placeOf.get(id) ?? []) } : {});
+  const [lines, orders] = [bonds.map((b) => ({ ...b, a: b.a1, b: b.a2, dative: bondKind(b) === "dative", ...bound(b), ...(b.stereo === "up" || b.stereo === "down" ? { wedgeAt: b.narrow ?? b.a1 } : {}) })), bonds.map((b) => b.order)];
+  for (const b of lines) for (const i of [b.a, b.b]) add(setSum, i, setValenceOrder(b, atoms[i]?.el));
+  // (its hydrogens told of an atom a file sets the valence of: a BH3's count with its boron's bonds, an alkene's with its carbon's)
+  const told = atoms.map((a, i) => (a.valence != null ? { ...a, hs: Math.max(0, a.valence - (setSum.get(i) ?? 0)) } : a));
+  const faceOn = faceOnValence(told, lines, orders);
+  lines.forEach((b, k) => {
+    for (const [i, j] of [[b.a, b.b], [b.b, b.a]] as const) {
+      const order = faceOn?.lines.get(k) ?? valenceOrder(b, atoms[i]?.el, i === b.b ? atoms[j]?.el : undefined);
+      add(orderSum, i, order);
+      if (metal.has(atoms[j]?.el ?? "")) add(toMetals, i, order);
     }
+  });
+  faceOn?.held.forEach((order, i) => [orderSum, toMetals].forEach((sum) => add(sum, i, order)));
+  for (const pair of plainPairs(told, lines, orders, atoms.map((_, i) => orderSum.get(i) ?? 0), faceOn?.lines)) {
+    if (!pair.told) continue;
+    const more = lentMore(atoms[pair.donor].el);
+    add(orderSum, pair.donor, more);
+    if (metal.has(atoms[pair.taker].el)) add(toMetals, pair.donor, more);
+    add(orderSum, pair.taker, -1);
   }
   return { orderSum, setSum, toMetals };
 }
@@ -2458,14 +2749,48 @@ export function labelHydrogens(
     : implicitHydrogens(a.el, sums.orderSum.get(i) ?? 0, a.charge ?? 0, a.radical, sums.toMetals.get(i) ?? 0);
 }
 
-/** How near a bond may come to the way a label's side runs, in degrees, and leave it free: nearer, the label would sit on it. */
-export const LABEL_SIDE_CLEAR_DEG = 45;
+export { LABEL_SIDE_CLEAR_DEG };
 const SIDE_WAYS: Record<LabelSide, Vec2> = { left: { x: -1, y: 0 }, right: { x: 1, y: 0 }, above: { x: 0, y: 1 }, below: { x: 0, y: -1 } };
 
 /**
+ * The atom a group's label is written from, where what it carries can stand on a line of its own over or under it - the N of NMOM and
+ * NBoc, the C of CHPh -, else null: on two bonds or more (`bonds`: each one's order, and the atom it leads to), the label no piece of a
+ * chain, whose other end has a bond too (OCH2O), and more to it than the symbol and a charge. The one rule of a group's two lines: set
+ * by the drawing where the row would lie on a bond (`buildTextLabels`), and by hand (`groupSides`).
+ */
+function overOrUnder(a: Atom, bonds: readonly { order: number; to: Atom }[]): string | null {
+  if (bonds.length < 2) return null;
+  const symbol = symbolFirst(a.el);
+  return symbol && chargeWritten(a.el)?.body !== symbol && !pieceBetween(a, bonds) ? symbol : null;
+}
+
+/**
+ * The sides the label of each atom of `only`, by index, takes where it is a group's, however its bonds lie: left and right for one of
+ * more than one letter (OMe, CO2Et, PPh3), and above and below too for an atom written with what it carries between its bonds (NMOM,
+ * NBoc, NMe: `overOrUnder`); none for a lone letter. An element's label is not in it.
+ */
+export function groupSides(atoms: readonly Atom[], bonds: readonly Bond[], only: readonly number[]): Map<number, LabelSide[]> {
+  const out = new Map<number, LabelSide[]>();
+  const on = new Map<number, { order: number; to: Atom }[]>();
+  for (const i of only) if (atoms[i] && (!ELEMENT_SYMBOLS.has(atoms[i].el) || atoms[i].abbrev)) on.set(i, []);
+  if (!on.size) return out;
+  for (const b of bonds) {
+    for (const [i, j] of [[b.a1, b.a2], [b.a2, b.a1]] as const) if (atoms[j]) on.get(i)?.push({ order: orderAsWritten(b), to: atoms[j] });
+  }
+  for (const [i, ways] of on) {
+    const letters = labelRuns(atoms[i].el).filter((r) => !r.mark).reduce((n, r) => n + [...r.text].length, 0);
+    out.set(i, letters <= 1 ? [] : overOrUnder(atoms[i], ways) ? [...LABEL_SIDES] : ["left", "right"]);
+  }
+  return out;
+}
+
+/** A bond's order as the labels at its ends are read by it. */
+const orderAsWritten = (b: Bond): number => valenceOrder({ ...b, dative: bondKind(b) === "dative" });
+
+/**
  * The sides each atom's label (of those `only` names, by index; all, unset) can be set to run to and drawn so: of the sides its
- * label takes - left and right, and above and below, for an element's label with H to place (OH, NH, NH2); left and right for a
- * group's of more than one letter (OMe, CO2Et, PPh3) - those no bond of it leaves toward: each bond more than
+ * label takes - left and right, and above and below, for an element's label with H to place (OH, NH, NH2); a group's as `groupSides`
+ * has them - those no bond of it leaves toward: each bond more than
  * `LABEL_SIDE_CLEAR_DEG` from the side's way, so that the H or the group never sits on a bond, nor a bond comes out of them. None
  * for an atom drawn with no label, a label with nothing to place (Cl, a lone letter, an Rgroup, an atom list) or a haptic bond's
  * centre. One pass over the bonds, however many atoms are asked.
@@ -2489,25 +2814,52 @@ export function labelSidesFree(
       if (vlen(d) > 1e-9) here.push(vnorm(d));
     }
   }
-  const clear = Math.cos((LABEL_SIDE_CLEAR_DEG * Math.PI) / 180) - 1e-9;
+  const clear = ownMath.cos((LABEL_SIDE_CLEAR_DEG * Math.PI) / 180) - 1e-9;
+  const groups = groupSides(atoms, bonds, asked);
   const out = new Map<number, LabelSide[]>();
   for (const i of asked) {
     const a = atoms[i];
     if (!a || haptic.has(i) || a.el === "*" || a.el === "R#" || a.rgroups?.length || a.list) continue;
     const bonded = ways.get(i)!.length > 0;
     if (!showsLabel(a, opts) && bonded) continue;
-    const element = ELEMENT_SYMBOLS.has(a.el) && !a.abbrev;
-    const takes: LabelSide[] = element
-      ? labelHydrogens(a, i, sums, opts) > 0
-        ? ["left", "right", "above", "below"]
-        : []
-      : labelRuns(a.el).filter((r) => !r.mark).reduce((n, r) => n + [...r.text].length, 0) > 1
-        ? ["left", "right"]
-        : [];
+    const takes = groups.get(i) ?? (labelHydrogens(a, i, sums, opts) > 0 ? [...LABEL_SIDES] : []);
     const sides = takes.filter((side) => ways.get(i)!.every((w) => w.x * SIDE_WAYS[side].x + w.y * SIDE_WAYS[side].y < clear));
     if (sides.length) out.set(i, sides);
   }
   return out;
+}
+
+/** A label's runs, and which of them is where (`specialLabel`). */
+type SpecialLabel = { runs: TextRun[]; anchor: number; chargeAt?: number; own?: [number, number] };
+
+/**
+ * An atom's label as `specialLabel` sets it, each number of an R atom behind it raised with its R (./rNumbers): R(2) of R2N one unit,
+ * whichever way the label is turned, and never two R's. Such a label Meno does not read is turned round where the atom its bond is at is known
+ * (./rNumbers `writtenWay`): NR(2) is R(2)N with its bond on the right, and R(2)N NR(2) with it on the left, the N at the bond. So is one
+ * with an R of no number, or another symbol for a kind of group (./labelVariables): R2N is NR2 with its bond on the left. `text`: the
+ * label as its charge is read from it.
+ */
+function groupLabel(a: Atom, fromRight: boolean, orders: number, held: (text: string) => TextRun[]): (SpecialLabel & { text: string }) | null {
+  const r = rNumbersIn(a.el, a.abbrev);
+  if (!r) {
+    // (one that holds an R, an Ar or a PG: drawn as it is with a methyl there, whose place in it is known, the symbol then put back)
+    const found = a.list || ELEMENT_SYMBOLS.has(a.el) ? null : symbolsAsGroups(a.el, orders, a.charge);
+    // (with a group behind it, only where the atom that group is bonded by is the one the letters say)
+    const by = a.abbrev?.atoms[a.abbrev.attach[0]]?.el;
+    const known = found && (!a.abbrev || labelUnits(found.outward)[0] === by) ? found : null;
+    const el = known ? (fromRight ? known.typed : known.outward) : a.el;
+    const set = specialLabel(known ? { ...a, el } : a, fromRight, orders, held);
+    if (!set || !known) return set && { ...set, text: el };
+    return { ...set, runs: set.runs.map((run) => ({ ...run, text: known.back(run.text) })), text: known.back(el) };
+  }
+  const body = chargeWritten(r.el)?.body ?? /^(.+)[+\u2212-]$/.exec(r.el)?.[1] ?? r.el;
+  const units = labelUnits(body);
+  const way = orders > 0 ? writtenWay(units, a.abbrev) : null;
+  const el = way === "toward" && !fromRight ? hydrogensAfter(reversedUnits(body), units).join("") + r.el.slice(body.length) : r.el;
+  const set = specialLabel({ ...a, el }, fromRight, orders, held, way === "from");
+  if (!set) return null;
+  const { runs, at } = raisedRuns(set.runs, r.numbers);
+  return { runs, anchor: at(set.anchor), ...(set.chargeAt != null ? { chargeAt: at(set.chargeAt) } : {}), ...(set.own ? { own: [at(set.own[0]), at(set.own[1])] } : {}), text: el };
 }
 
 /**
@@ -2516,9 +2868,13 @@ export function labelSidesFree(
  * R₁); an atom list in brackets (GR-9.1); any other label - an
  * abbreviation, a class such as Ar, a reserved atom type such as A or Q -
  * with its counts subscript, read outward from its bond where that comes in
- * from the right (GR-2.3.3, GR-2.1.6: TBSO). `anchor` is the run that sits on the atom.
+ * from the right (GR-2.3.3, GR-2.1.6: TBSO). `orders`, its bonds' orders in all. `anchor` is the run that sits on the atom; `chargeAt`,
+ * before which of the runs a charge set at the atom goes, where not after them all: at its acid, 0, before all else of the label; at its onium.
+ * `held` sets what its parentheses hold. `own`, of ions side by side, the runs from and to which the one at the bond has: its sign alone
+ * may stand beside the label. `fromFirst`: a label Meno does not read is known to be written from the atom at its bond, and is turned round as
+ * one it reads is.
  */
-function specialLabel(a: Atom, fromRight: boolean): { runs: TextRun[]; anchor: number } | null {
+function specialLabel(a: Atom, fromRight: boolean, orders: number, held: (text: string) => TextRun[], fromFirst = false): SpecialLabel | null {
   if (a.el === "R#" || (a.rgroups?.length && !ELEMENT_SYMBOLS.has(a.el))) {
     const n = a.rgroups?.join(",") ?? "";
     return { runs: n ? [{ text: "R" }, { text: n, sup: true, part: true }] : [{ text: "R" }], anchor: 0 };
@@ -2529,52 +2885,248 @@ function specialLabel(a: Atom, fromRight: boolean): { runs: TextRun[]; anchor: n
   }
   // (a group named as an element is - Ac, Pr, Ts - set as the group it holds)
   if (ELEMENT_SYMBOLS.has(a.el) && !a.abbrev) return null;
+  // (an ion in square brackets, its charge behind them - [Re2Cl8]2- -: the charge raised after the label, whichever way that is turned)
+  const ion = chargedBrackets(a.el);
+  if (ion) {
+    const within = specialLabel({ ...a, el: ion.body }, fromRight, orders, held);
+    return within && { ...within, runs: [...within.runs, { text: chargeText(ion.charge), sup: true }] };
+  }
+  // (ions side by side: the group at the bond first - NMe3+ Cl- -, or, read outward from a bond on its right, last: Cl- Me3N+ -, whichever
+  //  way they were typed)
+  const beside = ionsSpaced(a.el) && ionsSpaced((!a.charge && ionsFromBond(a.el, orders)) || a.el);
+  const outward = !!beside && fromRight && !a.charge && !!ionsFromBond(a.el, orders);
+  if (beside && (outward || !fromRight)) {
+    const [first, ...rest] = beside.map(({ ion, before }, k) => (k ? null : specialLabel({ ...a, el: before + ion }, fromRight, orders, held)) ?? { runs: labelRuns(before + ion, labelUnits, held), anchor: 0 });
+    const others = rest.map(({ runs }) => runs);
+    if (!outward) return { ...first, runs: [...first.runs, ...others.flatMap((runs) => [{ text: " " }, ...runs])], own: [0, first.runs.length] };
+    const before = others.flatMap((runs) => [...runs, { text: " " }]);
+    return { runs: [...before, ...first.runs], anchor: before.length + first.anchor, own: [before.length, before.length + first.runs.length] };
+  }
+  // (a charge behind its formula with more to it than a sign - SO42-, SO4 2-, PO3(2-) - is no unit of the label: raised after it, whichever
+  //  way that is turned, the bond under it)
+  const said = beside ? null : chargeWritten(a.el);
+  const signs = said && a.el.length > said.body.length + 1 ? a.el.slice(said.body.length) : "";
+  if (signs && said!.body.endsWith("]")) {
+    const within = specialLabel({ ...a, el: said!.body }, fromRight, orders, held);
+    return within && { ...within, runs: [...within.runs, ...raisedCharge(signs)] };
+  }
   // (a ring's substituents named before it - 2,6-diMeBz - are not read
   // outward: on the right of its bond, the label starts at the bond)
   // (a metal whose ligands are not stated - LnPd, MgX - drawn with the metal at its bond, whichever order it was typed in)
-  const metalAt = unitsAtBond(a.el, fromRight);
+  const metalAt = unitsAtBond(a.el.slice(0, a.el.length - signs.length), fromRight);
   if (metalAt) {
     const { units, at } = metalAt;
-    const before = unitRuns(units.slice(0, at));
-    return { runs: [...before, ...unitRuns([units[at]]), ...unitRuns(units.slice(at + 1))], anchor: before.length };
+    const before = unitRuns(units.slice(0, at), [], held);
+    return { runs: [...before, ...unitRuns([units[at]], [], held), ...unitRuns(units.slice(at + 1), [], held), ...(signs ? raisedCharge(signs) : [])], anchor: before.length };
   }
   const ringFirst = namesRingFirst(a.el);
   // (words Meno does not read - CH2CH2, xyz - are drawn in the order typed, never turned round: one piece, its last letter on the
-  // atom where its bond comes in from the right, its counts as they were typed - asked only where a label would be turned round)
-  const turned = fromRight && !ringFirst && !readsAsNothing(a.el);
+  // atom where its bond comes in from the right, its counts as they were typed - asked only where a label would be turned round. One
+  // that reads on its bonds though it is no name - CO2Ag, PPh3Br, SiMe2 between two - is turned as a name is: the C, the P at the bond)
+  const turned = fromRight && !ringFirst && (fromFirst || (!readsAsNothing(a.el) && !abbreviationOf(a.el)?.ions) || readsFromFirst(a.el, orders, a.charge));
   // (a label read as an atom with its H and groups is drawn in the units it is read in, the atom on the bond however typed: PtBu3,
   //  the phosphine, tBu3P at a left end; Ph3P as typed there, PPh3 at a right end)
-  const units =
-    fromRight && !ringFirst && !turned ? [a.el] : (readUnits(a.el, turned) ?? (turned ? reversedUnits(a.el) : labelUnits(a.el)));
+  const el = a.el.slice(0, a.el.length - signs.length);
+  const allUnits =
+    readsAsResidue(a.el) || (fromRight && !ringFirst && !turned) ? [a.el] : (readUnits(el, turned) ?? (turned ? reversedUnits(el) : labelUnits(el)));
+  // (a sign that ends the label is its charge, set raised after the label as `labelRuns` sets it - PF6-, whichever way the units
+  //  are turned - and no unit of the label: it never takes the atom)
+  const charge = allUnits.length > 1 && !signs ? trailingCharge(a.el) : null;
+  const units = charge ? withoutCharge(allUnits, charge) : allUnits;
   if (units.length < 2) {
-    const runs = labelRuns(a.el);
+    const runs = labelRuns(a.el, labelUnits, held);
     // one unit read outward from a bond coming in from the right - TMS on
     // a carbon to its right - is set before the bond, its last letter on
     // the atom
     const last = runs.map((r) => !r.sub && !r.sup && !r.mark).lastIndexOf(true);
-    if (!fromRight || last < 0 || [...runs[last].text].length + last < 2) return { runs, anchor: 0 };
-    const letters = [...runs[last].text];
+    const letters = last < 0 ? [] : wholeLetters(runs[last].text);
+    if (!fromRight || last < 0 || letters.length + last < 2) return { runs, anchor: 0 };
     const end = letters.pop()!;
     const split = [...(letters.length ? [{ ...runs[last], text: letters.join("") }] : []), { ...runs[last], text: end }];
     const out = [...runs.slice(0, last), ...split, ...runs.slice(last + 1)];
-    return { runs: out, anchor: last + split.length - 1 };
+    // (of ions side by side that read as nothing there, the sign at the atom is the last one's; each of the rest stays with its own)
+    const own: [number, number] | null = beside ? [out.map((r) => r.text).lastIndexOf(" ") + 1, out.length] : null;
+    return { runs: out, anchor: last + split.length - 1, ...(own ? { own } : {}) };
   }
   // the unit at the bond as runs of its own, so that it sits on the atom:
   // a formula's ring by its C6
   const ring = ringFirst ? units.lastIndexOf("C6") : -1;
   const at = fromRight ? (ring >= 0 ? ring : units.length - 1) : 0;
   const italic = italicUnits(units);
-  const before = unitRuns(units.slice(0, at), italic.slice(0, at));
-  const own = unitRuns([units[at]], [italic[at]]);
-  const after = unitRuns(units.slice(at + 1), italic.slice(at + 1));
-  const runs = [...(at > 0 ? before : []), ...own, ...(at < units.length - 1 ? after : [])];
-  return { runs, anchor: at > 0 ? before.length : 0 };
+  // (an onium's charge at the onium, where the label turned round goes on from it to the bond: CH2NMe3+ as Me3N+H2C, no charge on its C)
+  const onium = turned && at > 0 && (charge === "+" || (!charge && a.charge === 1)) ? oniumUnit(charge ? a.el.slice(0, -1) : a.el, units) : -1;
+  // (an acid's minus at the acid, whose end is the label's first there: CO2- as -O2C, CH2SO3- as -O3SH2C, no carbanions; OSO3- as -O3SO)
+  const chargeFirst = turned && at > 0 && minusBeyond(a.el, orders, a.charge);
+  const plus = onium >= 0 ? unitRuns(units.slice(0, onium + 1), italic.slice(0, onium + 1), held) : [];
+  const before = [...plus, ...(onium >= 0 && charge ? [chargeRun(charge)] : []), ...unitRuns(units.slice(onium + 1, at), italic.slice(onium + 1, at), held)];
+  const own = unitRuns([units[at]], [italic[at]], held);
+  const after = unitRuns(units.slice(at + 1), italic.slice(at + 1), held);
+  const last = [...(charge && onium < 0 ? [chargeRun(charge)] : []), ...(signs ? raisedCharge(signs) : [])];
+  const letters = [...(at > 0 ? before : []), ...own, ...(at < units.length - 1 ? after : [])];
+  const anchor = at > 0 ? before.length : 0;
+  if (chargeFirst) return { runs: [...last, ...letters], anchor: last.length + anchor, chargeAt: 0 };
+  return { runs: [...letters, ...last], anchor, ...(onium >= 0 && !charge ? { chargeAt: plus.length } : {}) };
+}
+
+/** Which of a label's units, turned round, is the atom its + is on where more of a chain stands before it: the N of CH2NMe3; -1 for none. */
+function oniumUnit(text: string, units: readonly string[]): number {
+  const end = chargedEnd(text, 1);
+  if (!end) return -1;
+  // (the group the label ends in is what it begins with turned round, letter for letter as long)
+  let long = 0;
+  return units.findIndex((u) => (long += u.length) === text.length - end.at);
+}
+
+/** The sign that ends a label, as its charge, else null (asked only of a label of two units or more). */
+function trailingCharge(text: string): string | null {
+  const m = /[+−-]$/.exec(text);
+  return m ? m[0] : null;
+}
+
+/** Units without the one that is the charge sign, wherever turning the label has put it. */
+function withoutCharge(units: readonly string[], sign: string): string[] {
+  const at = units[units.length - 1] === sign ? units.length - 1 : units[0] === sign ? 0 : -1;
+  return at < 0 ? [...units] : units.filter((_, k) => k !== at);
+}
+
+/** A charge as `labelRuns` sets it: the sign raised, a minus as the minus sign. */
+const chargeRun = (sign: string): TextRun => ({ text: sign.replace("-", "−"), sup: true });
+
+/** How far a bond's ink reaches from its middle line: half the line's width, a double or triple bond's other lines besides, a bold near edge's own width. */
+function lineReach(opts: LayoutOptions, w: { order: number; bold?: boolean }): number {
+  const more = w.order >= 3 ? outermost({ order: 3, quadruple: w.order > 3 }) * (opts.tripleOffsetPx ?? 0) : w.order === 2 ? (opts.doubleOffsetPx ?? 0) : 0;
+  return opts.lineWidthPx * 0.5 + more + (w.bold ? Math.max(0, (opts.boldWidthPx ?? (opts.wedgeWidthPx * 2) / 3) - opts.lineWidthPx) / 2 : 0);
+}
+
+/** How far from a bond's middle line a label's charge is kept: as far as its ink reaches (`lineReach`), and a little. */
+const chargeRoom = (opts: LayoutOptions, w: { order: number; bold?: boolean }): number => lineReach(opts, w) + (opts.labelMarginPx ?? opts.fontPx * 0.16) * 0.35;
+
+/** A bond near an atom that is none of its own - a ring's edge its label's charge would run into - from end to end. */
+type OtherBond = { p: Vec2; q: Vec2; order: number; bold: boolean };
+
+/** How far a point is from a line between two others. */
+function offLine(c: Vec2, p: Vec2, q: Vec2): number {
+  const d = { x: q.x - p.x, y: q.y - p.y };
+  const long = d.x * d.x + d.y * d.y;
+  const along = long > 0 ? Math.max(0, Math.min(1, ((c.x - p.x) * d.x + (c.y - p.y) * d.y) / long)) : 0;
+  return ownMath.hypot(c.x - p.x - along * d.x, c.y - p.y - along * d.y);
+}
+
+/**
+ * Each atom's bonds that are none of its own but pass within `reach` of it, asked for an atom with a charge: the bonds filed by where they
+ * lie, once, the first time one is asked for, so that an entry's thousand charges do not each go through all its bonds.
+ */
+function otherBondsOf(atoms: readonly Atom[], bonds: readonly Bond[], reach: number): (i: number) => OtherBond[] {
+  let cells: Map<string, number[]> | null = null;
+  const cell = Math.max(reach, 1e-6);
+  const at = (v: number) => Math.floor(v / cell);
+  const filed = () => {
+    const out = new Map<string, number[]>();
+    bonds.forEach((b, k) => {
+      const [p, q] = [atoms[b.a1], atoms[b.a2]];
+      if (!p || !q) return;
+      const [x0, x1, y0, y1] = [at(Math.min(p.x, q.x)), at(Math.max(p.x, q.x)), at(Math.min(p.y, q.y)), at(Math.max(p.y, q.y))];
+      // (a line across the whole page, a hand's: no ring's edge, and too many cells to file)
+      if (!((x1 - x0 + 1) * (y1 - y0 + 1) <= 256)) return;
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) out.set(`${x},${y}`, [...(out.get(`${x},${y}`) ?? []), k]);
+    });
+    return out;
+  };
+  return (i) => {
+    cells ??= filed();
+    const a = atoms[i];
+    const found = new Set<number>();
+    for (let x = at(a.x) - 1; x <= at(a.x) + 1; x++) for (let y = at(a.y) - 1; y <= at(a.y) + 1; y++) for (const k of cells.get(`${x},${y}`) ?? []) found.add(k);
+    return [...found].flatMap((k): OtherBond[] => {
+      const b = bonds[k];
+      if (b.a1 === i || b.a2 === i) return [];
+      const [p, q] = [atoms[b.a1], atoms[b.a2]];
+      return offLine(a, p, q) <= reach ? [{ p, q, order: b.order ?? 1, bold: b.display === "bold" || b.display === "wedge" }] : [];
+    });
+  };
+}
+
+/** Where a drawn sign is, and how far it reaches round there. */
+type Sign = { c: Vec2; r: number };
+
+/** The signs of `tail` - a charge, a radical's dots - as `item` has them. */
+function signsIn(item: TextItem, tail: readonly TextRun[], opts: LayoutOptions): Sign[] {
+  const runs = item.runs ?? [];
+  return placeLabel(item, opts.fontPx, labelSetOf(opts)).flatMap((run, k): Sign[] =>
+    !tail.includes(runs[k]) ? [] : [run.mark ? markCircle(run) : { c: { x: run.x + run.size * 0.5, y: run.y + run.size * MARK_MIDDLE }, r: run.size * 0.5 }],
+  );
+}
+
+/** What a sign may lie on that is no bond: the signs and the letters of the atoms about it. */
+type Taken = { signs: readonly Sign[]; letters: readonly (readonly Vec2[])[] };
+
+/** How much of it a sign at `c`, reaching `r`, lies on, `gap` round it: each sign as much as a bond's line would be, and letters less than the side of another metal charged alike (`toCharged`). */
+function covering({ signs, letters }: Taken, c: Vec2, r: number, gap: number): number {
+  const inside = (hull: readonly Vec2[]) => hull.length > 2 && new Set(hull.map((p, k) => Math.sign((hull[(k + 1) % hull.length].x - p.x) * (c.y - p.y) - (hull[(k + 1) % hull.length].y - p.y) * (c.x - p.x))).values()).size === 1;
+  return (
+    signs.filter((o) => ownMath.hypot(o.c.x - c.x, o.c.y - c.y) < o.r + r + gap).length +
+    (letters.some((hull) => inside(hull) || hull.some((p, k) => offLine(c, p, hull[(k + 1) % hull.length]) < r + gap)) ? 0.4 : 0)
+  );
+}
+
+/** An atom whose charge the drawing places (`buildTextLabels`): what is drawn of it, the first of them `at` its place among the labels, and the same with its charge kept off what is `taken`; none, one put by hand, which stays. */
+type Charged = { atom: Atom; of: number; at: number; tail: readonly TextRun[]; items: readonly TextItem[]; again: ((taken: Taken) => TextItem[]) | null };
+
+/**
+ * The atoms whose charge lies on another atom's charge or letters, by their place among the labels (`Charged.at`), each with what is drawn
+ * of it anew, its charge where it lies on none. Each charge is placed by its own atom's bonds and label, and two atoms may so send theirs
+ * to one place: the two N+'s of a cage drawn in space, one behind the other. They are gone through from left to right, whatever they are
+ * numbered, and once one is moved the other stays.
+ */
+function chargesApart(items: readonly TextItem[], charged: readonly Charged[], opts: LayoutOptions): Map<number, TextItem[]> {
+  const out = new Map<number, TextItem[]>();
+  if (opts.units !== "world" || !charged.length) return out;
+  // (each from left to right, with how far from its atom it may reach: only what is near a charge is looked at)
+  const byX = <T extends { x: number; y: number; reach: number }>(of: T[]) => {
+    const sorted = of.sort((p, q) => p.x - q.x || p.y - q.y);
+    const widest = sorted.reduce((far, o) => Math.max(far, o.reach), 0);
+    const near = (a: Atom, reach: number): T[] => {
+      let lo = 0;
+      for (let hi = sorted.length; lo < hi; ) {
+        const mid = (lo + hi) >> 1;
+        if (sorted[mid].x < a.x - reach - widest) lo = mid + 1;
+        else hi = mid;
+      }
+      const found: T[] = [];
+      for (; lo < sorted.length && sorted[lo].x <= a.x + reach + widest; lo++) if (Math.max(Math.abs(sorted[lo].x - a.x), Math.abs(sorted[lo].y - a.y)) <= reach + sorted[lo].reach) found.push(sorted[lo]);
+      return found;
+    };
+    return { sorted, near };
+  };
+  const reach = (text: string) => (text.length + 3) * opts.fontPx;
+  const labels = byX(items.flatMap((t) => (t.atom != null && t.text.trim() ? [{ x: t.x, y: t.y, reach: reach(t.text), t }] : [])));
+  const all = byX(charged.map((q) => ({ x: q.atom.x, y: q.atom.y, reach: reach(q.items[0].text), q, signs: q.items.flatMap((t) => signsIn(t, q.tail, opts)) })));
+  for (const own of all.sorted) {
+    const { q } = own;
+    if (!q.again) continue;
+    const taken: Taken = {
+      signs: all.near(q.atom, own.reach).flatMap((o) => (o === own ? [] : o.signs)),
+      letters: labels.near(q.atom, own.reach).flatMap(({ t }) => (t.atom === q.of ? [] : labelHulls(t, opts.fontPx, labelSetOf(opts), false).map((hull) => hull.map((p) => ({ x: t.x + p.x, y: t.y + p.y }))))),
+    };
+    // (on it where their ink meets: the circle's line and the other's)
+    const on = (signs: readonly Sign[]) => signs.reduce((sum, { c, r }) => sum + covering(taken, c, r, opts.lineWidthPx), 0);
+    if (!on(own.signs)) continue;
+    const anew = q.again(taken);
+    const there = anew.flatMap((t) => signsIn(t, q.tail, opts));
+    // (nowhere clearer: left as it is)
+    if (on(there) >= on(own.signs)) continue;
+    own.signs = there;
+    out.set(q.at, anew);
+  }
+  return out;
 }
 
 /**
  * Whether a label's charge, set after it above the line, would sit on one of
  * its atom's bonds (widened by a double bond's lines, and the labels'
- * clearance). Only where the drawing is in world units: elsewhere the size
+ * clearance), or on another bond beside it (`others`: the edge of the ring a
+ * phosphonium's P hangs from), or stand `toward` another metal charged as
+ * its own is. Only where the drawing is in world units: elsewhere the size
  * of a label is not known here.
  */
 function tailClashes(
@@ -2583,26 +3135,80 @@ function tailClashes(
   ways: readonly { dir: Vec2; len: number; order: number }[],
   a: Atom,
   opts: LayoutOptions,
+  others: readonly OtherBond[],
+  toward: readonly Vec2[] = [],
 ): boolean {
-  if (opts.units !== "world" || !ways.length) return false;
-  const set = labelSetOf(opts);
-  const runs = item.runs ?? [];
-  // (a line's half width and a little; a double or triple bond's other lines besides)
-  const gap = opts.lineWidthPx * 0.5 + (opts.labelMarginPx ?? opts.fontPx * 0.16) * 0.35;
-  const room = (w: { order: number }) =>
-    gap + (w.order >= 3 ? (opts.tripleOffsetPx ?? 0) : w.order === 2 ? (opts.doubleOffsetPx ?? 0) : 0);
-  return placeLabel(item, opts.fontPx, set).some((run, k) => {
-    if (!tail.includes(runs[k])) return false;
-    const { c, r } = run.mark
-      ? markCircle(run)
-      : { c: { x: run.x + run.size * 0.5, y: run.y + run.size * MARK_MIDDLE }, r: run.size * 0.5 };
+  return opts.units === "world" && signsClash(signsIn(item, tail, opts), ways, a, opts, others, toward);
+}
+
+/** The same of a charge's `signs`, wherever they are set. */
+function signsClash(
+  signs: readonly Sign[],
+  ways: readonly { dir: Vec2; len: number; order: number }[],
+  a: Atom,
+  opts: LayoutOptions,
+  others: readonly OtherBond[],
+  toward: readonly Vec2[] = [],
+): boolean {
+  if (!ways.length) return false;
+  return signs.some(({ c, r }) => {
+    if (toward.some((w) => w.x * (c.x - a.x) + w.y * (c.y - a.y) > 1e-6)) return true;
     return ways.some((w) => {
       const v = { x: c.x - a.x, y: c.y - a.y };
       const along = Math.max(0, Math.min(w.len, v.x * w.dir.x + v.y * w.dir.y));
-      const off = Math.hypot(v.x - along * w.dir.x, v.y - along * w.dir.y);
-      return off < r + room(w);
-    });
+      const off = ownMath.hypot(v.x - along * w.dir.x, v.y - along * w.dir.y);
+      return off < r + chargeRoom(opts, w);
+    }) || others.some((o) => offLine(c, o.p, o.q) < r + chargeRoom(opts, o));
   });
+}
+
+/**
+ * How far out along `dir` from an atom, at the origin, a point is first `room` clear of each of its label's letters (`hulls`, `labelHulls`):
+ * past the letter on the atom, and past those that close the way behind it - no farther for a letter elsewhere in the label.
+ */
+function outOfLetters(hulls: readonly (readonly Vec2[])[], dir: Vec2, room: number): number {
+  // (each letter shuts one stretch of the way: that within `room` of its outline - of its corners, and of its edges)
+  const shut = hulls.flatMap((hull): [number, number][] => {
+    let [from, to] = [Infinity, -Infinity];
+    const at = (t: number) => ([from, to] = [Math.min(from, t), Math.max(to, t)]);
+    hull.forEach((p, k) => {
+      const along = p.x * dir.x + p.y * dir.y;
+      const off = p.x * dir.y - p.y * dir.x;
+      const left = room * room - off * off;
+      if (left > 0) for (const s of [-1, 1]) at(along + s * Math.sqrt(left));
+      const q = hull[(k + 1) % hull.length];
+      const d = { x: q.x - p.x, y: q.y - p.y };
+      const long = ownMath.hypot(d.x, d.y);
+      const n = { x: -d.y / (long || 1), y: d.x / (long || 1) };
+      const over = n.x * dir.x + n.y * dir.y;
+      if (long < 1e-9 || Math.abs(over) < 1e-9) return;
+      for (const s of [-1, 1]) {
+        const t = (n.x * p.x + n.y * p.y + s * room) / over;
+        const foot = ((t * dir.x - p.x) * d.x + (t * dir.y - p.y) * d.y) / long;
+        if (foot >= 0 && foot <= long) at(t);
+      }
+    });
+    return to > 0 ? [[from, to]] : [];
+  });
+  let out = 0;
+  for (const [from, to] of shut.sort((p, q) => p[0] - q[0])) if (from <= out + 1e-9) out = Math.max(out, to);
+  return out;
+}
+
+/**
+ * Where a charge goes that a letter of its own label lies on - the 2 of an NH2+ with its H's over the N, set low, comes down on the sign
+ * after the N: from `at`, its place after the symbol, on along its line to the right until it is `room` clear of every letter (`hulls`);
+ * else as far to the symbol's left, clear of them there. Each only where it is `clear` of all else; none, where neither is. (Its atom at the
+ * origin, as `labelHulls` has it.)
+ */
+function pastItsLetters(at: Vec2, hulls: readonly (readonly Vec2[])[], room: number, clear: (c: Vec2) => boolean): Vec2 | null {
+  for (const side of [1, -1]) {
+    const from = side * at.x;
+    const on = outOfLetters(hulls.map((hull) => hull.map((p) => ({ x: p.x - from, y: p.y - at.y }))), { x: side, y: 0 }, room);
+    const c = { x: from + side * on, y: at.y };
+    if (clear(c)) return c;
+  }
+  return null;
 }
 
 /**
@@ -2623,37 +3229,51 @@ function besideVertex(
    * is not enough to tell: a way that covers fewer goes before any that covers more, whatever its angle.
    */
   covers?: (dir: Vec2, out: number) => number,
+  /** How much farther out it may go, nearest first, where close by it would cover something - as long as it is nearer this atom than those bonded to it: a clear place there goes before a covered one, after any clear one close by. */
+  farther: readonly number[] = [],
 ): TextItem {
   const deg = Math.PI / 180;
   let best = prefer * deg;
+  let bestMore = 0;
   let bestScore = -Infinity;
+  /** The angle between two ways, 0 to pi. */
+  const apart = (p: number, q: number) => Math.abs(p - q - 2 * Math.PI * Math.round((p - q) / (2 * Math.PI)));
+  const angles = ways.map((w) => ownMath.atan2(w.dir.y, w.dir.x));
+  const lens = ways.map((w) => w.len).sort((p, q) => p - q);
+  const half = 0.42 * (lens[lens.length >> 1] ?? 1);
   for (let k = 0; k < 24; k++) {
     const t = k * 15 * deg;
-    let room = 90 * deg;
-    for (const w of ways) {
-      const d = Math.abs(Math.atan2(Math.sin(t - Math.atan2(w.dir.y, w.dir.x)), Math.cos(t - Math.atan2(w.dir.y, w.dir.x))));
-      room = Math.min(room, d);
-    }
-    const off = Math.abs(Math.atan2(Math.sin(t - prefer * deg), Math.cos(t - prefer * deg)));
+    const room = angles.reduce((least, u) => Math.min(least, apart(t, u)), 90 * deg);
+    const off = apart(t, prefer * deg);
     // (each thing covered outweighs every angle: those score under 2)
     let covered = 0;
+    let more = 0;
     if (covers) {
-      const d = { x: Math.cos(t), y: Math.sin(t) };
-      covered = covers(d, reach ? reach(d) : 0);
+      const d = { x: ownMath.cos(t), y: ownMath.sin(t) };
+      const close = reach ? reach(d) : half;
+      covered = covers(d, close);
+      for (const m of covered >= 1 ? farther : []) {
+        // (nearer the atom at a bond's other end, it would read as that one's)
+        if (ways.some((w) => 2 * (close + m) * (d.x * w.dir.x + d.y * w.dir.y) > w.len)) break;
+        const c = covers(d, close + m);
+        if (c > covered - 1) continue;
+        covered = c;
+        more = m;
+      }
     }
-    const score = Math.min(room, 70 * deg) - 0.15 * off - 10 * covered;
+    const score = Math.min(room, 70 * deg) - 0.15 * off - 10 * covered - (more ? 2 : 0);
     if (score > bestScore + 1e-9) {
       bestScore = score;
       best = t;
+      bestMore = more;
     }
   }
-  const lens = ways.map((w) => w.len).sort((p, q) => p - q);
-  const dir = { x: Math.cos(best), y: Math.sin(best) };
+  const dir = { x: ownMath.cos(best), y: ownMath.sin(best) };
   // (beside a label, clear of its letters: `reach` says how far they go that way)
-  const out = reach ? reach(dir) : 0.42 * (lens[lens.length >> 1] ?? 1);
+  const out = reach ? reach(dir) + bestMore : half;
   return {
-    x: a.x + out * Math.cos(best),
-    y: a.y + out * Math.sin(best),
+    x: a.x + out * ownMath.cos(best),
+    y: a.y + out * ownMath.sin(best),
     text: runs.map((r) => r.text).join(""),
     fontPx: opts.fontPx,
     runs,
@@ -2693,7 +3313,7 @@ function twoElectronsAt(a: Atom, t: TextItem, ways: readonly number[]): TextItem
   // (a charge after the symbol, above its line: up and to the right)
   if (tailFrom >= 0) taken.push(Math.PI / 4);
   const angle = { up: Math.PI / 2, down: -Math.PI / 2, left: Math.PI, right: 0 } as const;
-  const clear = (side: keyof typeof angle) => Math.min(Math.PI, ...taken.map((u) => Math.abs(Math.atan2(Math.sin(u - angle[side]), Math.cos(u - angle[side])))));
+  const clear = (side: keyof typeof angle) => Math.min(Math.PI, ...taken.map((u) => Math.abs(ownMath.atan2(ownMath.sin(u - angle[side]), ownMath.cos(u - angle[side])))));
   if (a.radical === "triplet") {
     const upright = Math.min(clear("up"), clear("down"));
     const across = Math.min(clear("left"), clear("right"));
@@ -2706,7 +3326,7 @@ function twoElectronsAt(a: Atom, t: TextItem, ways: readonly number[]): TextItem
 /** What a label writes after its symbol, on the symbol's line: its charge, then its radical's dots. */
 function tailRuns(a: Atom, opts: Pick<LayoutOptions, "circleCharges">): TextRun[] {
   const out: TextRun[] = [];
-  const q = a.charge ?? 0;
+  const q = a.chargeAside ? 0 : (a.charge ?? 0);
   if (q) {
     out.push(
       Math.abs(q) === 1 && opts.circleCharges !== false
@@ -2720,8 +3340,56 @@ function tailRuns(a: Atom, opts: Pick<LayoutOptions, "circleCharges">): TextRun[
   return out;
 }
 
+/** The element a label is written from, where more follows it: the C of CHPh and CO2Me, the N of NiPr, the Si of SiMe2; null for a name of its own (Boc, Ph). */
+function symbolFirst(el: string): string | null {
+  if (readsAsResidue(el)) return null;
+  const first = (readUnits(el) ?? labelUnits(el))[0];
+  return first !== el && ELEMENT_SYMBOLS.has(first) ? first : null;
+}
+
+/**
+ * A label whose first atom is written with an H of its own and more after it - CHOH, CHPh, CH(OMe), SiHMe: `carried`, the letters of what it
+ * carries. Null for any other: CMe2 and NBoc have no H there, a CH2 nothing after it, and the He of CHex2 is a hexyl's.
+ */
+export function carriedPastH(el: string): string | null {
+  const symbol = symbolFirst(el);
+  if (!symbol) return null;
+  const h = (readUnits(el) ?? labelUnits(el))[1];
+  return /^H\d*$/.test(h ?? "") && el.startsWith(symbol + h) ? el.slice(symbol.length + h.length) || null : null;
+}
+
+/** Whether a line from `p` to `q` comes within `room` of a letter's convex outline `hull`, or runs over it. */
+function lineOnLetter(p: Vec2, q: Vec2, hull: readonly Vec2[], room: number): boolean {
+  if (offLetter(p, hull) < room || offLetter(q, hull) < room || hull.some((c) => offLine(c, p, q) < room)) return true;
+  const side = hull.map((c) => vcross(vsub(q, p), vsub(c, p)));
+  const along = hull.map((c) => vdot(vsub(q, p), vsub(c, p)));
+  // (across it from edge to edge, no corner near: its corners on both sides of the line, between the line's ends)
+  return side.some((v) => v > 0) && side.some((v) => v < 0) && along.some((v) => v > 0) && along.some((v) => v < vdot(vsub(q, p), vsub(q, p)));
+}
+
 /** The elements whose hydrides are written hydrogens first: groups 16 and 17. */
 const HYDROGENS_FIRST = new Set(["O", "S", "Se", "Te", "Po", "F", "Cl", "Br", "I", "At"]);
+
+/** How an atom's label is set beside the others (`Atom.weight`): "bold", to stand out from them, or - where the style sets labels in the heaviest weight there is - "regular". In which weight that is, lib/chem/labelFonts `weightSet` says. */
+export type LabelWeight = "regular" | "bold";
+
+/** The weight the label of `a` is drawn in, as `opts` sets labels. */
+export const labelWeightAt = (a: Pick<Atom, "weight"> | undefined, opts: Pick<LayoutOptions, "labelSet" | "fontFamily" | "labelWeight">): number =>
+  weightSet(labelSetOf(opts).fontFamily, opts.labelWeight, a?.weight);
+
+/** How far a bold letter's ink stands out past the regular one's, in ems: the outline the page draws a bold label with (the canvas's textBatch `BOLD`). */
+export const BOLD_GROWS = 0.035;
+
+/** A label set as its atom's own weight says: every run of it. */
+export const weightedLabel = (t: TextItem, weight: LabelWeight | undefined, opts: Pick<LayoutOptions, "labelSet" | "fontFamily" | "labelWeight">): TextItem =>
+  weight === "bold"
+    ? boldLabel(t)
+    : weight === "regular" && labelWeightAt({ weight }, opts) !== labelWeightAt(undefined, opts)
+      ? { ...t, runs: (t.runs ?? [{ text: t.text }]).map((r) => ({ ...r, weight: labelWeightAt({ weight }, opts) })) }
+      : t;
+
+/** A label set bold: each of its runs. */
+export const boldLabel = (t: TextItem): TextItem => ({ ...t, runs: (t.runs ?? [{ text: t.text }]).map((r) => ({ ...r, bold: true })) });
 
 /**
  * The labels of the atoms that have one, and where their hydrogens go.
@@ -2735,17 +3403,19 @@ const HYDROGENS_FIRST = new Set(["O", "S", "Se", "Te", "Po", "F", "Cl", "Br", "I
  * Bonds of a zigzag, 30 degrees off, leave the first letter on the atom.
  */
 export function buildTextLabels(
-  atoms: Atom[],
+  given: Atom[],
   opts: LayoutOptions,
-  bonds: Bond[] = []
+  bonds: Bond[] = [],
+  // (the bond orders each atom's H are counted from, where the caller has them)
+  sums: ReturnType<typeof bondValenceSums> = bondValenceSums(given, bonds),
 ): TextItem[] {
+  // (a sign typed as part of a label - BF4-, NMe3+ - taken off it where its charge is written elsewhere)
+  const atoms = given.some((a) => a.chargeAside) ? given.map((a) => (a.chargeAside && !ELEMENT_SYMBOLS.has(a.el) && trailingCharge(a.el) ? { ...a, el: a.el.slice(0, -1) } : a)) : given;
   // Bond orders and directions per atom: the first decides how many hydrogens
   // an atom carries, the second which side to write them on.
   // the bands that decide where the hydrogens and the symbol go
-  const band = Math.sin(((opts.hydrogenBandDeg ?? 10) * Math.PI) / 180);
-  const sideways = Math.cos(((opts.symbolCentringDeg ?? 25) * Math.PI) / 180);
-  // (the bond orders each atom's H are counted from: `bondValenceSums`)
-  const sums = bondValenceSums(atoms, bonds);
+  const band = ownMath.sin(((opts.hydrogenBandDeg ?? 10) * Math.PI) / 180);
+  const sideways = ownMath.cos(((opts.symbolCentringDeg ?? 25) * Math.PI) / 180);
   const away = new Map<number, Vec2>();
   const bonded = new Set<number>();
   // which sides of each atom its bonds leave from, outside the vertical band
@@ -2754,15 +3424,17 @@ export function buildTextLabels(
   // and which have a bond leaving close to straight out to the side
   const straightLeft = new Set<number>();
   const straightRight = new Set<number>();
-  // each bond out of each atom, as a direction and a length
-  const ways = new Map<number, { dir: Vec2; len: number; order: number }[]>();
+  // each bond out of each atom, as a direction and a length, and the atom it leads to
+  const ways = new Map<number, { dir: Vec2; len: number; order: number; to: number }[]>();
   const note = (i: number, j: number, order: number) => {
     bonded.add(i);
     const from = atoms[i];
     const to = atoms[j];
     if (!from || !to) return;
+    // (asked only of an atom something is written at: its label, or its charge or radical beside it)
+    if (!from.charge && !from.radical && !showsLabel(from, opts)) return;
     const d = vnorm(vsub({ x: to.x, y: to.y }, { x: from.x, y: from.y }));
-    const way = { dir: d, len: vlen(vsub({ x: to.x, y: to.y }, { x: from.x, y: from.y })), order };
+    const way = { dir: d, len: vlen(vsub({ x: to.x, y: to.y }, { x: from.x, y: from.y })), order, to: j };
     const here = ways.get(i);
     if (here) here.push(way);
     else ways.set(i, [way]);
@@ -2773,10 +3445,19 @@ export function buildTextLabels(
     if (d.x < -sideways) straightLeft.add(i);
     if (d.x > sideways) straightRight.add(i);
   };
+  /** The metals a bond of several lines to another metal leaves toward their symbol's second letter (`linesBetweenMetals`): within 60 degrees of level, where its lines meet that letter. */
+  const linesRight = new Set<number>();
+  /** Of a charged metal, the ways to the metals bonded to it with a charge of the same sign: its own charge goes on its own side, [Re2Cl8]2-'s. */
+  const toCharged = new Map<number, Vec2[]>();
   for (const b of bonds) {
-    const order = valenceOrder({ ...b, dative: bondKind(b) === "dative" });
+    const order = orderAsWritten(b);
     note(b.a1, b.a2, order);
     note(b.a2, b.a1, order);
+    const [p, q] = [atoms[b.a1], atoms[b.a2]];
+    if (p?.charge && q?.charge && p.charge > 0 === q.charge > 0 && metal.has(p.el) && metal.has(q.el))
+      for (const [i, from, to] of [[b.a1, p, q], [b.a2, q, p]] as const) toCharged.set(i, [...(toCharged.get(i) ?? []), vnorm(vsub(to, from))]);
+    if (!linesBetweenMetals(b, atoms)) continue;
+    for (const [i, j] of [[b.a1, b.a2], [b.a2, b.a1]]) if (vnorm(vsub(atoms[j], atoms[i])).x > 0.5 - 1e-9) linesRight.add(i);
   }
 
   const hapticCentres = new Set<number>();
@@ -2787,31 +3468,99 @@ export function buildTextLabels(
   // which way each name runs, as the layout reckons it (lib/layout/names):
   // read outward from its bond, or, on a bond near upright, the way with
   // more room
-  const lengths = bonds
-    .filter((b) => atoms[b.a1] && atoms[b.a2])
-    .map((b) => Math.hypot(atoms[b.a1].x - atoms[b.a2].x, atoms[b.a1].y - atoms[b.a2].y))
-    .filter((d) => d > 1e-9)
-    .sort((p, q) => p - q);
+  const lengthOfMost = () => {
+    const lengths = bonds
+      .filter((b) => atoms[b.a1] && atoms[b.a2])
+      .map((b) => ownMath.hypot(atoms[b.a1].x - atoms[b.a2].x, atoms[b.a1].y - atoms[b.a2].y))
+      .filter((d) => d > 1e-9)
+      .sort((p, q) => p - q);
+    return lengths.length ? lengths[lengths.length >> 1] : 1;
+  };
   // (each atom's H as its label writes it: `labelHydrogens`)
   const hydrogensAt = (a: Atom, i: number) => labelHydrogens(a, i, sums, opts);
   // (the side each label set to one runs to, where it is free: `labelSidesFree` - else as its bonds give it)
-  const setSides = atoms.flatMap((a, i) => (a.labelSide ? [i] : []));
+  const setSides = atoms.flatMap((a, i) => (a.labelSide || a.reads ? [i] : []));
   const free = setSides.length ? labelSidesFree(atoms, bonds, opts, setSides) : null;
   const sideOf = (a: Atom, i: number): LabelSide | undefined => (a.labelSide && free?.get(i)?.includes(a.labelSide) ? a.labelSide : undefined);
-  const names = namesLaid(
-    {
-      x: atoms.map((a) => a.x),
-      y: atoms.map((a) => a.y),
-      edges: bonds.filter((b) => atoms[b.a1] && atoms[b.a2]).map((b) => [b.a1, b.a2] as const),
-      elements: atoms.map((a) => a.el),
-      // (each label's H, counted as the label writes it below)
-      hydrogens: atoms.map(hydrogensAt),
-      reads: atoms.map((a) => a.reads),
-      sides: atoms.map(sideOf),
-    },
-    lengths.length ? lengths[lengths.length >> 1] : 1,
-  );
-  const out: TextItem[] = [];
+  // (and, no side set by hand drawn, the way the layout put it to read - HO or OH, NH or HN - where that side is free: `Atom.reads`)
+  const readOf = (a: Atom, i: number): LabelSide | undefined => (!sideOf(a, i) && a.reads && free?.get(i)?.includes(a.reads) ? a.reads : undefined);
+  // (most drawings have none)
+  const names = !atoms.some((a) => isName(a.el))
+    ? new Map<number, { left: boolean }>()
+    : namesLaid(
+        {
+          x: atoms.map((a) => a.x),
+          y: atoms.map((a) => a.y),
+          edges: bonds.filter((b) => atoms[b.a1] && atoms[b.a2]).map((b) => [b.a1, b.a2] as const),
+          elements: atoms.map((a) => a.el),
+          // (each label's H, counted as the label writes it below)
+          hydrogens: atoms.map(hydrogensAt),
+          reads: atoms.map((a) => a.reads),
+          sides: atoms.map(sideOf),
+        },
+        lengthOfMost(),
+      );
+  // (as far as a charge set beside a label of a few letters can reach)
+  const othersOf = otherBondsOf(atoms, bonds, 4 * opts.fontPx);
+  /** The line of its own a label between bonds on both sides of it has beside its symbol: over it or under it, on the side further from every bond; where neither is, as the bonds lean. */
+  const lineBetween = (i: number): "above" | "below" => {
+    const rise = Math.max(...(ways.get(i) ?? []).map((w) => w.dir.y));
+    const fall = Math.max(...(ways.get(i) ?? []).map((w) => -w.dir.y));
+    return rise < fall - 1e-6 ? "above" : fall < rise - 1e-6 ? "below" : (away.get(i)?.y ?? 0) >= 0 ? "below" : "above";
+  };
+  /** A group's label, `row`, on two lines: its atom's `symbol` where it is, the rest over or under it. */
+  const onTwoLines = (row: TextItem, symbol: string, stack: "above" | "below", centred: { centreSymbol?: boolean }): TextItem => {
+    const [runs, k] = [row.runs!, row.anchorRun!];
+    const rest = runs[k].text.slice(symbol.length);
+    return { ...row, runs: [...runs.slice(0, k), { ...runs[k], text: symbol }, ...(rest ? [{ ...runs[k], text: rest }] : []), ...runs.slice(k + 1)], stack, ...centred };
+  };
+  // (each atom's bonds, read the first time a label asks for them)
+  let bondsAt: Map<number, Bond[]> | null = null;
+  /**
+   * An atom written with what it carries - CHPh, CMe2, NBoc, CO2Me - on the line set for it by hand (`labelSidesFree`), over or under
+   * its symbol, or as it is set on its way (`Atom.rows`). None set, and between bonds on both sides of it: its row where that lies clear of
+   * the bonds beside it, else its symbol on the atom and the rest on a line of its own, as a CH's H is set there (`lineBetween`). A piece
+   * of a chain, OCH2O, has its other end's bond at the end of its row: always the row. So is an atom with an H of its own there, CHOH or
+   * CHPh, which reads wrong wherever it is parted (`carriedPastH`): its row is told to lie on a bond, and one typed is drawn out as a branch.
+   */
+  const offTheBonds = (row: TextItem, a: Atom, i: number, centred: { centreSymbol?: boolean }): TextItem => {
+    const here = ways.get(i) ?? [];
+    const side = sideOf(a, i) ?? a.rows;
+    if (side === "left" || side === "right" || side === "row") return row;
+    if (!side && (opts.units !== "world" || !leftward.has(i) || !rightward.has(i) || rowClearer(here.map((w) => w.dir)))) return row;
+    const symbol = overOrUnder(a, here.map((w) => ({ order: w.order, to: atoms[w.to] })));
+    if (!symbol || !row.runs![row.anchorRun!].text.startsWith(symbol)) return row;
+    if (side) return onTwoLines(row, symbol, side, centred);
+    bondsAt ??= bondsByAtom(bonds);
+    const at = bondsAt;
+    // (the bonds that go on from the atoms its own lead to; of its own, whose ends may touch its letters, the far part of what is always seen)
+    const lines = here.flatMap((w): OtherBond[] => {
+      const to = atoms[w.to];
+      const seen = w.len * BOND_SEEN_LEAST * 0.6;
+      const on = at.get(w.to)!.filter((b) => b.a1 !== i && b.a2 !== i && atoms[b.a1] && atoms[b.a2]);
+      return [
+        { p: { x: to.x - w.dir.x * seen, y: to.y - w.dir.y * seen }, q: to, order: w.order, bold: false },
+        ...on.map((b) => ({ p: atoms[b.a1], q: atoms[b.a2], order: b.order ?? 1, bold: b.display === "bold" || b.display === "wedge" })),
+      ];
+    });
+    const set = labelSetOf(opts);
+    const met = (t: TextItem) => {
+      const hulls = labelHulls(t, opts.fontPx, set, false);
+      // (a row alike at a peak and in a valley, though a count hangs lower than its letters rise: the CF2 of a chain)
+      const letters = (t.stack ? [1] : [1, -1]).flatMap((up) => hulls.map((hull) => hull.map((p) => ({ x: t.x + p.x, y: t.y + up * p.y }))));
+      return lines.filter((l) => letters.some((hull) => lineOnLetter(l.p, l.q, hull, chargeRoom(opts, l)))).length;
+    };
+    const onRow = met(row);
+    if (!onRow) return row;
+    if (carriedPastH(a.el)) return { ...row, overBond: true };
+    // (on the side its bonds lean from; on the other where only that one is clear, its letters going on to the right along a bond that rises there)
+    const leaning = lineBetween(i);
+    const [near, far] = [leaning, leaning === "above" ? "below" as const : "above" as const].map((stack) => onTwoLines(row, symbol, stack, centred));
+    const [onNear, onFar] = [met(near), met(far)];
+    return Math.min(onNear, onFar) >= onRow ? row : onFar < onNear ? far : near;
+  };
+  let out: TextItem[] = [];
+  const charged: Charged[] = [];
   for (let i = 0; i < atoms.length; i++) {
     const a = atoms[i];
     // A carbon with no bonds has nothing to stand for it but its label: ACS
@@ -2829,24 +3578,29 @@ export function buildTextLabels(
     // there (a nitro group's N=O); then beside the label, where its bonds
     // leave most room.
     // (put by hand: where it was put, whatever the drawing would do)
-    const nudged = tail.length > 0 && a.chargeAt ? a.chargeAt : null;
-    const push = (given: TextItem) => {
+    const nudged = a.chargeAt ?? null;
+    /** A label as it is drawn, its charge, `tail`, in it or beside it. */
+    const push = (given: TextItem, tail: readonly TextRun[]) => {
+      const items = labelled(given, tail);
+      if (tail.length) charged.push({ atom: a, of: i, at: out.length, tail, items, again: nudged ? null : (taken) => labelled(given, tail, taken) });
+      out.push(...items);
+    };
+    /** The same, its charge kept off what is `taken`, where some of that is where it would go. */
+    const labelled = (given: TextItem, tail: readonly TextRun[], taken?: Taken): TextItem[] => {
+      const others = tail.length > 0 && !nudged && opts.units === "world" ? othersOf(i) : [];
       // (its two electrons of its own, a triplet's or a singlet's pair: their sides chosen first, so that a charge set beside keeps clear of them)
-      const two = twoElectronsAt(a, given, (ways.get(i) ?? []).map((w) => Math.atan2(w.dir.y, w.dir.x)));
+      const two = twoElectronsAt(a, given, (ways.get(i) ?? []).map((w) => ownMath.atan2(w.dir.y, w.dir.x)));
       const item = two ? { ...given, twoElectrons: two } : given;
-      const clash = tail.length > 0 && (!!nudged || tailClashes(item, tail, ways.get(i) ?? [], a, opts));
-      if (!clash) {
-        out.push(item);
-        return;
-      }
+      if (!tail.length) return [item];
+      const set = labelSetOf(opts);
+      const onBond = !nudged && tailClashes(item, tail, ways.get(i) ?? [], a, opts, others, toCharged.get(i));
+      // (where its H's stand over the symbol, their count, set low, may lie where the charge is written)
+      const letters = !nudged && !onBond && item.stack === "above" && opts.units === "world" ? labelHulls(item, opts.fontPx, set, false) : [];
+      const onLetters = letters.length > 0 && signsIn(item, tail, opts).some(({ c, r }) => covering({ signs: [], letters }, { x: c.x - item.x, y: c.y - item.y }, r, opts.lineWidthPx) > 0);
+      if (!nudged && !taken && !onBond && !onLetters) return [item];
       const runs = (item.runs ?? []).filter((r) => !tail.includes(r));
       const bare = { ...item, runs, text: runs.map((r) => r.text).join("") };
-      out.push(bare);
-      if (nudged) {
-        out.push({ ...besideAt(a, nudged, tail, opts), markOf: i });
-        return;
-      }
-      const set = labelSetOf(opts);
+      if (nudged) return [bare, { ...besideAt(a, nudged, [...tail], opts), markOf: i }];
       const size = opts.fontPx * set.subscriptSize;
       // (the marks are set centred where they go, side by side: a charge and
       // a radical's dot are wider than one mark, and the first of them came
@@ -2856,23 +3610,60 @@ export function buildTextLabels(
       const more = Math.max(0, wide / 2 - (MARK_WIDTH / 2) * size);
       // (the sides its two electrons of its own take, as bonds would: the charge kept off them)
       const unit = { up: { x: 0, y: 1 }, down: { x: 0, y: -1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } } as const;
-      const occupied = [...(ways.get(i) ?? []), ...(two?.sides ?? []).map((side) => ({ dir: unit[side], len: ways.get(i)?.[0]?.len ?? 1 }))];
-      out.push({
-        ...besideVertex(a, occupied, tail, opts, (dir) => {
-          let far = 0;
-          for (const hull of labelHulls(bare, opts.fontPx, set, false)) {
-            for (const p of hull) far = Math.max(far, p.x * dir.x + p.y * dir.y);
-          }
-          return far + size * (MARK_RADIUS + 0.2) + more * Math.abs(dir.x);
-        }),
-        markOf: i,
+      const hulls = labelHulls(bare, opts.fontPx, set, false);
+      if (onLetters) {
+        const { x, y } = markExtent(placeLabel(item, opts.fontPx, set).filter((_, k) => tail.includes((item.runs ?? [])[k])), set);
+        const near = pastItsLetters({ x: x - a.x, y: y - a.y }, hulls, size * (MARK_RADIUS + 0.2) + more, (c) => {
+          const sign = { c: { x: a.x + c.x, y: a.y + c.y }, r: size * MARK_RADIUS + more };
+          return !signsClash([sign], ways.get(i) ?? [], a, opts, others, toCharged.get(i)) && !(taken && covering(taken, sign.c, sign.r, chargeRoom(opts, { order: 1 })));
+        });
+        if (near) return [bare, { ...besideAt(a, { x: near.x / opts.fontPx, y: near.y / opts.fontPx }, [...tail], opts), markOf: i }];
+      }
+      /** How far the letters reach along `dir`. */
+      const lettersTo = (dir: Vec2) => hulls.reduce((far, hull) => hull.reduce((most, p) => Math.max(most, p.x * dir.x + p.y * dir.y), far), 0);
+      // (its own bonds' lines, from where they leave the letters)
+      const own = (ways.get(i) ?? []).map((w) => {
+        const from = Math.min(w.len, lettersTo(w.dir));
+        return { p: { x: a.x + w.dir.x * from, y: a.y + w.dir.y * from }, q: { x: a.x + w.dir.x * w.len, y: a.y + w.dir.y * w.len }, order: w.order };
       });
+      const occupied = [...(ways.get(i) ?? []), ...(two?.sides ?? []).map((side) => ({ dir: unit[side], len: ways.get(i)?.[0]?.len ?? 1 }))];
+      const beside = {
+        ...besideVertex(
+          a,
+          occupied,
+          [...tail],
+          opts,
+          // (as near its atom as it is clear of the letters there, whatever else the label goes on to say that way: over the N of NH3+, of
+          //  NMe3+ and of NMe3+ Cl- alike)
+          (dir) => outOfLetters(hulls, dir, size * (MARK_RADIUS + 0.2) + more * Math.abs(dir.x)),
+          undefined,
+          // (and off the lines of its own bonds - one between two metals has up to four -, and off the bonds near it that are none of its own)
+          (dir, far) => {
+            const c = { x: a.x + dir.x * far, y: a.y + dir.y * far };
+            // (and on its own side of another metal charged as it is: a way toward that one after every clear way that is not, before one that covers a line)
+            const toward = toCharged.get(i)?.some((w) => w.x * dir.x + w.y * dir.y > 1e-6) ? 0.5 : 0;
+            const over = taken ? covering(taken, c, size * MARK_RADIUS + more, chargeRoom(opts, { order: 1 })) : 0;
+            return toward + over + [...own, ...others].filter((o) => offLine(c, o.p, o.q) < size * MARK_RADIUS + more + chargeRoom(opts, o)).length;
+          },
+        ),
+        markOf: i,
+      };
+      return [bare, beside];
     };
     if (!show) {
       // A carbon drawn as its bonds' meeting carries its charge beside it,
       // where its bonds leave most room - above and to the right, if that
       // is free.
-      if (tail.length) out.push({ ...(nudged ? besideAt(a, nudged, tail, opts) : besideVertex(a, ways.get(i) ?? [], tail, opts)), markOf: i });
+      if (!tail.length) continue;
+      const r = opts.fontPx * labelSetOf(opts).subscriptSize * MARK_RADIUS;
+      const covers = (taken: Taken) => (dir: Vec2, far: number) => {
+        const c = { x: a.x + dir.x * far, y: a.y + dir.y * far };
+        return covering(taken, c, r, chargeRoom(opts, { order: 1 })) + othersOf(i).filter((o) => offLine(c, o.p, o.q) < r + chargeRoom(opts, o)).length;
+      };
+      const beside = (taken?: Taken): TextItem => ({ ...besideVertex(a, ways.get(i) ?? [], tail, opts, undefined, undefined, taken && covers(taken)), markOf: i });
+      const item = nudged ? { ...besideAt(a, nudged, tail, opts), markOf: i } : beside();
+      charged.push({ atom: a, of: i, at: out.length, tail, items: [item], again: nudged ? null : (taken) => [beside(taken)] });
+      out.push(item);
       continue;
     }
     // A label that is not an element: an Rgroup, an atom list, an
@@ -2880,27 +3671,38 @@ export function buildTextLabels(
     // (read outward from its bonds where they come in from the right, all of them together and none leaving to the left - a
     // ring's atom on its left side, an NFmoc at a ring's lower left reading FmocN, as one bond so does)
     const towardAll = away.get(i) ?? { x: 0, y: 0 };
-    // (the side the chemist set: read outward to the left - MeO, Ph3P - or set as typed to the right)
+    // (the side the chemist set: read outward to the left - MeO, Ph3P - or set as typed to the right, and where the rest is over or under its atom)
+    const side = sideOf(a, i);
     const fromRight =
-      (sideOf(a, i) === "left" ? true : sideOf(a, i) === "right" ? false : undefined) ??
-      names.get(i)?.left ?? ((ways.get(i)?.length ?? 0) >= 1 && !leftward.has(i) && towardAll.x > Math.hypot(towardAll.x, towardAll.y) * band);
-    const special = specialLabel(a, fromRight);
+      (side && side === "left") ??
+      names.get(i)?.left ?? ((ways.get(i)?.length ?? 0) >= 1 && !leftward.has(i) && towardAll.x > ownMath.hypot(towardAll.x, towardAll.y) * band);
+    const circles = opts.circleCharges !== false;
+    const centreSymbol =
+      (straightLeft.has(i) && straightRight.has(i)) || linesRight.has(i) ? { centreSymbol: true } : {};
+    const special = groupLabel(a, fromRight, (ways.get(i) ?? []).reduce((sum, w) => sum + Math.max(1, Math.floor(w.order)), 0), circles ? circledRuns : labelRuns);
     if (special) {
-      const runs = [...head, ...special.runs, ...tail];
-      push({
+      // (a charge of one written in the label - NMe3+, BF4- - is drawn as one set at its atom: in its circle, or plain where the style has none,
+      //  and beside the label where a bond runs through it or a hand put it. Any other raised with it - SO42-'s, the chloride's of NMe3+ Cl- -
+      //  is of the label's letters: a bond stops short of it, and no hand moves it)
+      const circled = chargeCircled(special.runs, special.text);
+      const ofAtom = (k: number) => circled[k] !== special.runs[k] && (!special.own || (k >= special.own[0] && k < special.own[1]));
+      const written = (circles ? circled : special.runs).map((r, k) => ((r.sup || r.mark) && !r.part && !ofAtom(k) ? { ...r, part: true } : r));
+      const own = written.filter((_, k) => ofAtom(k));
+      const at = special.chargeAt ?? written.length;
+      const runs = [...(at ? [] : tail), ...head, ...written.slice(0, at), ...(at ? tail : []), ...written.slice(at)];
+      const row: TextItem = {
         x: a.x,
         y: a.y,
         text: runs.map((r) => r.text).join(""),
         fontPx: opts.fontPx,
         runs,
-        anchorRun: head.length + special.anchor,
+        anchorRun: head.length + special.anchor + (at <= special.anchor ? tail.length : 0),
         atom: i,
-      });
+      };
+      push(offTheBonds(row, a, i, centreSymbol), [...tail, ...own]);
       continue;
     }
     const h = hydrogensAt(a, i);
-    const centreSymbol =
-      straightLeft.has(i) && straightRight.has(i) ? { centreSymbol: true } : {};
     if (h <= 0) {
       const runs = [...head, { text: a.el }, ...tail];
       push({
@@ -2912,7 +3714,7 @@ export function buildTextLabels(
         anchorRun: head.length,
         ...centreSymbol,
         atom: i,
-      });
+      }, tail);
       continue;
     }
     const hydrogens: TextRun[] =
@@ -2935,14 +3737,13 @@ export function buildTextLabels(
     // (lib/layout/names `rowClearer`, as the engine reckons where the H goes)
     const dirs = (ways.get(i) ?? []).map((w) => w.dir);
     const onRow = leftward.has(i) && rightward.has(i) && rowClearer(dirs);
-    // (the side the chemist set: above or below on a line of their own, whatever the bonds; left or right on the row)
-    const side = sideOf(a, i);
-    const setStack = side === "above" || side === "below" ? side : undefined;
-    const setRow = side === "left" || side === "right";
+    // (the side the chemist set: above or below on a line of their own, whatever the bonds; left or right on the row - else the
+    // way the layout put it to read, on the row)
+    const put = side ?? readOf(a, i);
+    const setStack = put === "above" || put === "below" ? put : undefined;
+    const setRow = put === "left" || put === "right";
     if (setStack || (leftward.has(i) && rightward.has(i) && !onRow && !setRow)) {
-      const rise = Math.max(...(ways.get(i) ?? []).map((w) => w.dir.y));
-      const fall = Math.max(...(ways.get(i) ?? []).map((w) => -w.dir.y));
-      const stack = setStack ?? (rise < fall - 1e-6 ? "above" : fall < rise - 1e-6 ? "below" : toward.y >= 0 ? "below" : "above");
+      const stack = setStack ?? lineBetween(i);
       const runs = [...head, { text: a.el }, ...tail, ...hydrogens];
       push({
         x: a.x,
@@ -2954,7 +3755,7 @@ export function buildTextLabels(
         stack,
         ...centreSymbol,
         atom: i,
-      });
+      }, tail);
       continue;
     }
     // An atom on its own has no bonds to keep the hydrogens clear of: they
@@ -2962,15 +3763,13 @@ export function buildTextLabels(
     // halogens and their groups, H2O, H2S, HCl, H3O+; after the symbol for
     // the rest, NH3, CH4, PH3.
     let neighboursRight = bonded.has(i)
-      ? toward.x > Math.hypot(toward.x, toward.y) * band
+      ? toward.x > ownMath.hypot(toward.x, toward.y) * band
       : HYDROGENS_FIRST.has(a.el);
     // (on the row because it is clearer than the line above or below: on its
     // clearer side - NH, or HN - and, the two alike, after the symbol)
     if (onRow) neighboursRight = clearRowSide(dirs) === "before";
-    // (its one bond upright, where either way reads: the way it is put to read - HO, or OH)
-    if (a.reads && dirs.length === 1 && !leftward.has(i) && !rightward.has(i)) neighboursRight = a.reads === "left";
-    // (the side the chemist set: HO to the left, OH to the right, whatever the bonds and over the way it is put to read)
-    if (setRow) neighboursRight = side === "left";
+    // (the side the chemist set, or the way it is put to read: HO to the left, OH to the right)
+    if (setRow) neighboursRight = put === "left";
     // (the charge after all of it where the H follow the symbol: NH3+; after
     // the symbol where they come first: H3N+)
     const runs = neighboursRight
@@ -2984,9 +3783,18 @@ export function buildTextLabels(
       runs,
       anchorRun: neighboursRight ? hydrogens.length + head.length : head.length,
       atom: i,
-    });
+    }, tail);
   }
-  return out;
+  // (and a charge that came to lie on another atom's, or on its letters, set where it lies on none)
+  const anew = chargesApart(out, charged, opts);
+  if (anew.size) {
+    const items = new Map(charged.map((q) => [q.at, q.items.length]));
+    const parts: TextItem[] = [];
+    for (let k = 0; k < out.length; k += items.get(k) ?? 1) parts.push(...(anew.get(k) ?? out.slice(k, k + (items.get(k) ?? 1))));
+    out = parts;
+  }
+  // (a label set bold: every run of it, its charge or numbers beside it with it - a drawn mark's own strokes: `labelMarks`)
+  return atoms.some((a) => a.weight) ? out.map((t) => weightedLabel(t, atoms[t.atom ?? t.markOf ?? -1]?.weight, opts)) : out;
 }
 
 /**
@@ -3012,9 +3820,11 @@ export function wedgeNarrowAtom(
   return degA >= degB ? bond.a1 : bond.a2; // tie: thin end at a1
 }
 
+/** How many bonds of the structure (perception/graph `ofTheStructure`) each atom has. */
 function degreeMap(bonds: Bond[]): Map<number, number> {
   const m = new Map<number, number>();
   for (const b of bonds) {
+    if (!ofTheStructure(b)) continue;
     m.set(b.a1, (m.get(b.a1) || 0) + 1);
     m.set(b.a2, (m.get(b.a2) || 0) + 1);
   }
@@ -3058,14 +3868,16 @@ export function labelTrims(
   const margin = (opts.labelMarginPx != null ? toWorld(opts.labelMarginPx, zoom, units) : fontWorld * 0.16) * (bond.close ? LABEL_MARGIN_CLOSE : 1);
   const p = atoms[bond.a1];
   const q = atoms[bond.a2];
-  const L0 = Math.hypot(q.x - p.x, q.y - p.y);
+  const L0 = ownMath.hypot(q.x - p.x, q.y - p.y);
   const dir = L0 > 1e-9 ? { x: (q.x - p.x) / L0, y: (q.y - p.y) / L0 } : { x: 1, y: 0 };
   const n = vperp(dir);
   const across = bondReach(bond, opts, zoom, deg, doubleSides);
   // (how far a round end reaches back past where the line stops: none for a flat one)
   const cap = (opts.joinStyle ?? "round") === "round" ? lineHalfOf(opts, zoom) : 0;
+  // (a bold label's letters stand out past the outlines measured, the same all round: kept clear of by as much more)
+  const heavier = (at: Atom) => (isHeavy({ weight: labelWeightAt(at, opts) }) ? BOLD_GROWS * fontWorld : 0);
   /** Where a bond stops, leaving the atom along `towards`, its ink from `lo` to `hi` along `n`. */
-  const reach = (idx: number, at: Atom, towards: Vec2, lo: number, hi: number, margined = margin) => {
+  const reach = (idx: number, at: Atom, towards: Vec2, lo: number, hi: number, margined: number) => {
     // (a label being written: on its way from what its bonds stopped short of before, `k` of the way)
     if (at.writing) {
       const band = { n, lo, hi };
@@ -3092,8 +3904,8 @@ export function labelTrims(
   // (and how far each label's letters reach where the line itself runs, with no margin - the letter on the atom measured there too, not
   // whole: what the line's end would run into, `seenTrims`)
   return {
-    a: reach(bond.a1, p, dir, -across.right1, across.left1),
-    b: reach(bond.a2, q, vscale(dir, -1), -across.right2, across.left2),
+    a: reach(bond.a1, p, dir, -across.right1, across.left1, margin + heavier(p)),
+    b: reach(bond.a2, q, vscale(dir, -1), -across.right2, across.left2, margin + heavier(q)),
     room: L0 * (opts.labelShareMax ?? 0.9),
     inkA: reach(bond.a1, p, dir, -across.right1, across.left1, 0),
     inkB: reach(bond.a2, q, vscale(dir, -1), -across.right2, across.left2, 0),
@@ -3173,6 +3985,67 @@ export function seenTrims(trims: readonly [number, number], ink: readonly [numbe
   return [base[0] - d0, base[1] - d1];
 }
 
+/** The least share seen of a bond of several lines between two metals, where the letters leave less than a third of it (`trimsDrawn`). */
+export const LINES_SEEN_LEAST = 0.15;
+
+/**
+ * A bond of several lines between two metals: Mo to Mo in dimolybdenum tetraacetate. None where a charge or a radical is written at the end
+ * of either's symbol (`Atom.chargeAt` unset): it stands beside the lines, and a symbol moved would put a minus on one of them.
+ */
+const linesBetweenMetals = (b: Bond, atoms: readonly Atom[]): boolean =>
+  b.order >= 2 && b.order <= 3 && b.a1 !== b.a2 && [atoms[b.a1], atoms[b.a2]].every((a) => a && metal.has(a.el) && (a.chargeAt || !(a.charge || a.radical)));
+
+/**
+ * How far a bond `length` long is drawn short of the labels at its ends, of what they ask (`labelTrims`): labels at both ends may not take
+ * more than nine tenths of it between them - if they would, each gives up its share - and whatever the labels, a bond is seen for a third of
+ * its length at least (BOND_SEEN_LEAST): its end may touch a label's letters or digits - 13C's - and a wedge shows its width (the
+ * maintainer, 2026-10-14). How the two ends give way: `seenTrims`. The two to four `lines` between two metals end at the letters, half a
+ * line's width clear of them, rather than run over them - a third of them seen where the letters leave that much, else what they leave,
+ * a seventh or so (LINES_SEEN_LEAST) at the least.
+ */
+function trimsDrawn(asked: ReturnType<typeof labelTrims>, length: number, lineHalf: number, lines = false): [number, number] {
+  let { a, b } = asked;
+  if (a + b > asked.room) {
+    const k = asked.room / (a + b);
+    a *= k;
+    b *= k;
+  }
+  const left = lines ? Math.max(length * LINES_SEEN_LEAST, length - asked.inkA - asked.inkB - 4 * lineHalf) : Infinity;
+  const seen = Math.min(length * BOND_SEEN_LEAST, left);
+  return a + b > 0 && length - a - b < seen ? seenTrims([a, b], [asked.inkA, asked.inkB], Math.max(0, length - seen), lineHalf) : [a, b];
+}
+
+/**
+ * A ring in perspective's tapered edge whose broad end a label has taken - an azaferrocene's N in its ring's front edge - keeps its breadth
+ * at the label where at least four times that breadth is seen of it. Shorter, it would read as a wedge of its own, a stereobond's, or as a
+ * speck: from there down to three times it is narrowed to the line's own width, a little at a time, so that nothing jumps while a label is
+ * written or an atom dragged, and under that it is the plain line it stands for (`taperAsLine`). By eye, a matter of look: what a label
+ * leaves of the edge of a ring bound to a metal is 0.7 to 2.1 breadths, of a Haworth ring's 5.9 to 7.5 (measured in this layout, at the
+ * default style and ACS 1996's).
+ */
+const TAPER_LEAST = 3;
+
+/** How much of its breadth past the line's own such an edge keeps, 0 to 1, with `seen` of it seen and `broad` its whole breadth. */
+const taperKept = (seen: number, broad: number): number => (broad > 0 ? Math.min(1, Math.max(0, seen / broad - TAPER_LEAST)) : 0);
+
+/** Whether a bond is a ring in perspective's tapered edge drawn as a plain line, so little of it a label at its broad end leaves (`TAPER_LEAST`). */
+function taperAsLine(atoms: Atom[], b: Bond, opts: LayoutOptions, zoom: number, deg: Map<number, number>, labelShapes: Map<number, Vec2[][]>, doubleSides: Map<Bond, number | undefined>): boolean {
+  if (b.display !== "wedge" || !inPerspective(b)) return false;
+  if (!labelStands(atoms[wedgeBaseAtom(b, deg)], opts)) return false;
+  const length = ownMath.hypot(atoms[b.a2].x - atoms[b.a1].x, atoms[b.a2].y - atoms[b.a1].y);
+  const [a, c] = trimsDrawn(labelTrims(atoms, b, opts, zoom, deg, labelShapes, doubleSides), length, lineHalfOf(opts, zoom));
+  return taperKept(length - a - c, 2 * boldHalfOf(opts, zoom)) === 0;
+}
+
+/** Whether an atom's bonds stop at a label: its own, or one being written over it. */
+const labelStands = (at: Atom, opts: LayoutOptions): boolean => (writingShare(at, opts) ?? (showsLabel(at, opts) ? 1 : 0)) > 0;
+
+/** Half a bold bond's width, in the drawing's coordinates. */
+function boldHalfOf(opts: LayoutOptions, zoom: number): number {
+  const units = opts.units ?? "px";
+  return (opts.boldWidthPx != null ? toWorld(opts.boldWidthPx, zoom, units) : (toWorld(opts.wedgeWidthPx, zoom, units) * 2) / 3) / 2;
+}
+
 export function buildBondPrimitives(
   atoms: Atom[],
   bond: Bond,
@@ -3203,33 +4076,12 @@ export function buildBondPrimitives(
   const hasLabel = (at: Atom) => showsLabel(at, opts) || (!!at.writing && writtenAs);
   const lineHalf = pxToWorld(lwPx * 0.5, zoom);
   // how wide a bold bond is, and a wedge at its broad end, either side of its line
-  const boldHalf =
-    (opts.boldWidthPx != null
-      ? toWorld(opts.boldWidthPx, zoom, units)
-      : (toWorld(opts.wedgeWidthPx, zoom, units) * 2) / 3) / 2;
+  const boldHalf = boldHalfOf(opts, zoom);
   const broadHalf = toWorld(opts.wedgeWidthPx * 0.5, zoom, units);
   const dir0 = vsub(p2o, p1o);
   const L0 = vlen(dir0);
   const dir = L0 > 1e-9 ? vscale(dir0, 1 / L0) : { x: 1, y: 0 };
-  // Labels at both ends may not take more than nine tenths of the bond
-  // between them; if they would, each gives up its share.
-  const trims = labelTrims(atoms, bond, opts, zoom, deg, labelShapes, doubleSides);
-  let trimA = trims.a;
-  let trimB = trims.b;
-  const room = trims.room;
-  if (trimA + trimB > room) {
-    const k = room / (trimA + trimB);
-    trimA *= k;
-    trimB *= k;
-  }
-  // And whatever the labels, a bond is seen for a third of its length at
-  // least (BOND_SEEN_LEAST): its end may touch a label's letters or digits
-  // - 13C's - and a wedge shows its width (the maintainer, 2026-10-14). How
-  // the two ends give way: `seenTrims`.
-  const seen = L0 * BOND_SEEN_LEAST;
-  if (trimA + trimB > 0 && L0 - trimA - trimB < seen) {
-    [trimA, trimB] = seenTrims([trimA, trimB], [trims.inkA, trims.inkB], Math.max(0, L0 - seen), lineHalf);
-  }
+  const [trimA, trimB] = trimsDrawn(labelTrims(atoms, bond, opts, zoom, deg, labelShapes, doubleSides), L0, lineHalf, linesBetweenMetals(bond, atoms));
   const p1 = vadd(p1o, vscale(dir, trimA));
   const p2 = vadd(p2o, vscale(dir, -trimB));
   // Where a label has taken the bond's end, the line simply stops there, and
@@ -3238,6 +4090,10 @@ export function buildBondPrimitives(
   if (hasLabel(a) && trimA > 0) labelEnds.push(p1);
   if (hasLabel(c) && trimB > 0) labelEnds.push(p2);
   const round = (opts.joinStyle ?? "round") === "round";
+  // how broad a ring in perspective's tapered edge is at its broad end, either side of its line: as the bold front edge it runs into - less
+  // where a label there leaves little of it (`TAPER_LEAST`)
+  const taperHalf = (at: number) =>
+    hasLabel(atoms[at]) ? lineHalf + Math.max(0, boldHalf - lineHalf) * taperKept(L0 - trimA - trimB, 2 * boldHalf) : boldHalf;
   /** Whether `b` is broad at `at`: a bold bond at either end, a solid wedge at its wide end. */
   const broadAt = (b: Bond, at: number): boolean => {
     const k = bondKind(b);
@@ -3258,6 +4114,7 @@ export function buildBondPrimitives(
     if (!atom || hasLabel(atom)) return out;
     const doubleOff = toWorld(opts.doubleOffsetPx, zoom, units);
     const tripleOff = toWorld(opts.tripleOffsetPx, zoom, units);
+    const dashLength = opts.dashLengthPx != null ? toWorld(opts.dashLengthPx, zoom, units) : toWorld(opts.hashSpacingPx, zoom, units) * 0.6;
     const here = adjBonds?.get(at) ?? [];
     const thickCorner = broadAt(bond, at) && here.some((b) => b !== bond && broadAt(b, at));
     for (const b of here) {
@@ -3277,7 +4134,7 @@ export function buildBondPrimitives(
       const turn = b.a1 === at ? 1 : -1;
       const offsets =
         b.order === 3
-          ? [0, tripleOff, -tripleOff]
+          ? multipleLines(b).map((k) => k * tripleOff)
           : b.order === 2
             ? doubleOffsets(b, doubleOff, doubleSides)
             : [0];
@@ -3291,8 +4148,10 @@ export function buildBondPrimitives(
       const kind = bondKind(b);
       const shape = kind === "bold" || (b.order === 2 && b.display === "bold") ? "bold" : kind === "wedge" || (b.order === 2 && b.display === "wedge") ? "wedge" : null;
       const broad = b.display === "wedge" && b.stereo !== "up" ? boldHalf : broadHalf;
-      const own = shape === "bold" ? boldHalf : shape === "wedge" && wedgeBaseAtom(b, deg) === at ? broad : lineHalf;
+      const broadHere = shape === "wedge" && wedgeBaseAtom(b, deg) === at;
+      const own = shape === "bold" ? boldHalf : broadHere ? broad : lineHalf;
       const halfOf = (v: number) => (Math.abs(v) < 1e-12 ? own : lineHalf);
+      const broken = kind === "hashedWedge" || kind === "hashed" || kind === "dotted" || kind === "wavy";
       out.push({
         dir: vnorm(d),
         plus: Math.max(own, ...lines.map((v) => v + halfOf(v))),
@@ -3301,6 +4160,7 @@ export function buildBondPrimitives(
         centred: !lines.includes(0),
         len: vlen(d),
         lines,
+        run: broken || broadHere ? 0 : kind === "dashed" ? dashLength : Infinity,
       });
     }
     return out;
@@ -3416,9 +4276,7 @@ export function buildBondPrimitives(
   }
   if (kind === "wedge" || kind === "hashedWedge") {
     const baseAtP1 = wedgeBaseAtom(bond, deg) === bond.a1;
-    // (a ring in perspective's bond toward the viewer as broad as its bold
-    // front edge, which it runs into)
-    const baseHalf = bond.display === "wedge" && bond.stereo !== "up" && bond.stereo !== "down" ? boldHalf : broadHalf;
+    const baseHalf = bond.display === "wedge" && bond.stereo !== "up" && bond.stereo !== "down" ? taperHalf(baseAtP1 ? bond.a1 : bond.a2) : broadHalf;
     // The narrow end is a bond's width, matching the join caps at atoms.
     const tipHalf = pxToWorld(lwPx * 0.5, zoom);
     const wideO = baseAtP1 ? p1o : p2o;
@@ -3665,7 +4523,7 @@ export function buildBondPrimitives(
         buildWedgeTriangle(
           baseAtP1 ? p1 : p2,
           baseAtP1 ? p2 : p1,
-          boldHalf,
+          taperHalf(baseIdx),
           pxToWorld(lwPx * 0.5, zoom),
           neighboursAt(baseIdx, tipIdx),
           round,
@@ -3695,20 +4553,13 @@ export function buildBondPrimitives(
     // Triple bond outer offset matches the double-bond offset
     const off = toWorld(opts.doubleOffsetPx, zoom, units);
     // The outer lines run the bond's whole length, square to the atoms at
-    // either end, as ACS 1996 draws them.
-    const [o1, , o3] = buildTripleLines(p1, p2, off);
-    lines.push(
-      { x1: o1.x1, y1: o1.y1, x2: o1.x2, y2: o1.y2, widthPx: lwPx },
-      { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, widthPx: lwPx },
-      { x1: o3.x1, y1: o3.y1, x2: o3.x2, y2: o3.y2, widthPx: lwPx }
-    );
-    const ends = [
-      ...labelEnds,
-      { x: o1.x1, y: o1.y1 },
-      { x: o1.x2, y: o1.y2 },
-      { x: o3.x1, y: o3.y1 },
-      { x: o3.x2, y: o3.y2 },
-    ];
+    // either end, as ACS 1996 draws them; a quadruple bond's four as far
+    // apart as a triple bond's three.
+    const steps = multipleLines(bond);
+    const drawn = buildParallelLines(p1, p2, off, steps, lwPx);
+    lines.push(...drawn);
+    // (the bond's own ends, on its axis, are a line's ends only where a line lies there: rounded off beside a label else, a dot in mid air)
+    const ends = [...(steps.includes(0) ? labelEnds : []), ...drawn.flatMap((l, k) => (steps[k] ? [{ x: l.x1, y: l.y1 }, { x: l.x2, y: l.y2 }] : []))];
     return { lines, polys, ends };
   }
   lines.push({ x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, widthPx: lwPx });
@@ -3737,13 +4588,15 @@ export function joinsAtAtoms(
   // of it reaches the atom for a cap to round off: a cap there is a dot in
   // mid air between the two lines. Which way an automatic one went is known
   // once the sides are worked out; without them, it is taken as centred.
+  // Nor has a quadruple bond a line there, two of its four either side.
   const onAxis = (b: Bond) =>
-    b.order !== 2 ||
-    (doubleSides
-      ? doubleOffsets(b, 1, doubleSides).length === 1
-      : b.doubleMode !== undefined &&
-        b.doubleMode !== "auto" &&
-        b.doubleMode !== "center");
+    !isQuadruple(b) &&
+    (b.order !== 2 ||
+      (doubleSides
+        ? doubleOffsets(b, 1, doubleSides).length === 1
+        : b.doubleMode !== undefined &&
+          b.doubleMode !== "auto" &&
+          b.doubleMode !== "center"));
   // A wavy bond starts on the line at its stereocentre but stops short of
   // the other atom - at the top of a turn, if that is where it falls - and
   // its own end is finished where it stops. Nothing of it reaches that atom,
@@ -3845,14 +4698,17 @@ export function ringCircles(
   bonds: Bond[],
   opts: LayoutOptions,
   adjBonds: Map<number, Bond[]> = bondsByAtom(bonds),
-): { circles: Circle[]; edges: Set<string> } {
+): { circles: Circle[]; edges: Set<string>; faceOn: Map<Circle, readonly number[]> } {
   const circles: Circle[] = [];
+  // (the atoms of each ring bound face-on, by its circle)
+  const faceOn = new Map<Circle, readonly number[]>();
   // Every six-membered cycle, as found walking out from each atom in turn
   // (each once from each of its atoms, either way round), its atoms in
   // order: a path of six led back to where it started.
   const sixCycles = (found: (cycle: number[]) => void) => {
     const adj = new Map<number, number[]>();
     for (const b of bonds) {
+      if (!ofTheStructure(b)) continue;
       for (const [k, v] of [[b.a1, b.a2], [b.a2, b.a1]]) {
         const here = adj.get(k);
         if (here) here.push(v);
@@ -3926,8 +4782,8 @@ export function ringCircles(
     let yy = 0;
     let xy = 0;
     for (const p of pts) {
-      xx += (p.x - c.x) ** 2;
-      yy += (p.y - c.y) ** 2;
+      xx += ownMath.sq(p.x - c.x);
+      yy += ownMath.sq(p.y - c.y);
       xy += (p.x - c.x) * (p.y - c.y);
     }
     xx /= pts.length;
@@ -3936,11 +4792,13 @@ export function ringCircles(
     // (a regular ring's corners spread as an ellipse's points do: its
     // half-axes the root of twice the spread along each)
     const mid = (xx + yy) / 2;
-    const span = Math.sqrt(((xx - yy) / 2) ** 2 + xy * xy);
+    const span = Math.sqrt(ownMath.sq((xx - yy) / 2) + xy * xy);
     const long = Math.sqrt(2 * (mid + span));
     const short = Math.sqrt(2 * Math.max(0, mid - span));
-    const angle = 0.5 * Math.atan2(2 * xy, xx - yy);
-    circles.push({ c, r: long * (opts.aromaticCircleSize ?? 0.5), squash: long ? short / long : 1, angle });
+    const angle = 0.5 * ownMath.atan2(2 * xy, xx - yy);
+    const circle: Circle = { c, r: long * (opts.aromaticCircleSize ?? 0.5), squash: long ? short / long : 1, angle };
+    circles.push(circle);
+    faceOn.set(circle, ring);
     for (const e of bonds) {
       if (e.endpoints?.length || !ring.includes(e.a1) || !ring.includes(e.a2)) continue;
       const u = atoms[e.a1].id;
@@ -3988,7 +4846,7 @@ export function ringCircles(
         c.x /= 6;
         c.y /= 6;
         let r = 0;
-        for (const p of pts) r += Math.hypot(p.x - c.x, p.y - c.y);
+        for (const p of pts) r += ownMath.hypot(p.x - c.x, p.y - c.y);
         r /= 6;
         circles.push({ c, r: r * (opts.aromaticCircleSize ?? 0.5), key: ringKey });
         // Demote these 6 edges (belonging to this ring)
@@ -4003,7 +4861,7 @@ export function ringCircles(
       }
     });
   }
-  return { circles, edges: aromaticEdges };
+  return { circles, edges: aromaticEdges, faceOn };
 }
 
 /**
@@ -4079,7 +4937,7 @@ export const NEWMAN_CIRCLE = 0.5;
  * drawn length and no direction. The one place that says so; the atom with the greater depth is the front atom.
  */
 export function isEndOn(a: { x: number; y: number; z?: number }, b: { x: number; y: number; z?: number }): boolean {
-  return a.z != null && b.z != null && a.z !== b.z && Math.hypot(a.x - b.x, a.y - b.y) < 1e-6;
+  return a.z != null && b.z != null && a.z !== b.z && ownMath.hypot(a.x - b.x, a.y - b.y) < 1e-6;
 }
 
 /** The Newman pairs of a drawing: each single bond seen end-on (`isEndOn`), by its place among the bonds, with its front atom and its back atom's indices. */
@@ -4104,9 +4962,13 @@ export function buildAllPrimitives(
   opts: LayoutOptions,
   zoom: number,
   labels: TextItem[] = buildTextLabels(atoms, opts, bonds),
+  hulls?: LabelHulls,
+  turned?: TurnedBonds,
+  /** Filled with whose each of it is - not told of a Newman projection, some of whose bonds are drawn between points of its own. */
+  whose?: Whose,
 ): ReturnType<typeof primitivesOf> {
   const pairs = newmanPairs(atoms, bonds);
-  if (!pairs.length) return primitivesOf(atoms, bonds, opts, zoom, labels);
+  if (!pairs.length) return primitivesOf(atoms, bonds, opts, zoom, labels, hulls, turned, whose);
   const ends = new Set(pairs.map((p) => p.bond));
   const backOf = new Map(pairs.map((p) => [p.back, p]));
   const drawnAtoms = [...atoms];
@@ -4121,7 +4983,7 @@ export function buildAllPrimitives(
       if (!pair) continue;
       const [back, other] = [atoms[pair.back], atoms[end === "a1" ? b.a2 : b.a1]];
       const rim = NEWMAN_CIRCLE * NOMINAL_BOND_LENGTH * (back.magnified ?? 1);
-      const d = Math.hypot(other.x - back.x, other.y - back.y);
+      const d = ownMath.hypot(other.x - back.x, other.y - back.y);
       if (d <= rim) continue;
       // (the bond starts at the rim: a bare vertex of its own there, the back atom's other bonds each its own)
       drawnAtoms.push({ id: nextId++, x: back.x + ((other.x - back.x) / d) * rim, y: back.y + ((other.y - back.y) / d) * rim, el: "C" } as Atom);
@@ -4130,11 +4992,11 @@ export function buildAllPrimitives(
     drawnBonds.push(c);
     kept.push(k);
   });
-  const prim = primitivesOf(drawnAtoms, drawnBonds, opts, zoom, labels);
+  const prim = primitivesOf(drawnAtoms, drawnBonds, opts, zoom, labels, hulls, turned);
   // (the reach of the bonds drawn, each at its own place among the drawing's bonds; the central bond reaches nowhere)
   const reach: BondReach[] = bonds.map(() => ({ left1: 0, right1: 0, left2: 0, right2: 0 }));
   kept.forEach((k, i) => (reach[k] = prim.reach[i]));
-  const circles = pairs.map((p) => ({ c: { x: atoms[p.front].x, y: atoms[p.front].y }, r: NEWMAN_CIRCLE * NOMINAL_BOND_LENGTH * (atoms[p.front].magnified ?? 1), key: `newman-${atoms[p.front].id}-${atoms[p.back].id}` }));
+  const circles = pairs.map((p) => magnifiedLine({ c: { x: atoms[p.front].x, y: atoms[p.front].y }, r: NEWMAN_CIRCLE * NOMINAL_BOND_LENGTH * (atoms[p.front].magnified ?? 1), key: `newman-${atoms[p.front].id}-${atoms[p.back].id}` }, atoms[p.front]));
   return { ...prim, circles: [...prim.circles, ...circles], reach };
 }
 
@@ -4143,8 +5005,12 @@ function primitivesOf(
   bonds: Bond[],
   opts: LayoutOptions,
   zoom: number,
-  // (the labels, where the caller has them already)
+  // (the labels, where the caller has them already, and their letters' outlines)
   labels: TextItem[] = buildTextLabels(atoms, opts, bonds),
+  hulls: LabelHulls = hullsOf(toWorld(opts.fontPx, zoom, opts.units), labelSetOf(opts)),
+  // (the drawing turned whole: its bonds as they were drawn before the turn, or where to note them)
+  turned?: TurnedBonds,
+  whose?: Whose,
 ): {
   lines: LineSeg[];
   polys: Poly[];
@@ -4160,117 +5026,35 @@ function primitivesOf(
   const polys: Poly[] = [];
   const circles: Circle[] = [];
   const fills: Circle[] = [];
+  // (what was drawn since the last said to be `who`'s)
+  const said = (who: number) => {
+    if (!whose) return;
+    while (whose.lines.length < lines.length) whose.lines.push(who);
+    while (whose.polys.length < polys.length) whose.polys.push(who);
+    while (whose.fills.length < fills.length) whose.fills.push(who);
+  };
   const deg = degreeMap(bonds);
   // adjacency by index
   // Which side the second line of each double bond takes. Worked out for all
   // of them before any is drawn, so that a bond can meet its neighbour's line
-  // where they share an atom instead of stopping short of it.
+  // where they share an atom instead of stopping short of it - by the one rule
+  // the editor reads them by too (doubleSides, IUPAC 2008 GR-1.10).
   const doubleSides = new Map<Bond, number | undefined>();
-  // A ring's double bond goes inside the ring - an aromatic ring's into the
-  // ring that shows as aromatic by it, since fused rings share a bond and it
-  // can go into only one of them (see aromaticSides).
-  const ringSide = ringSidesOf(
-    atoms.length,
-    bonds,
-    atoms.map((a) => a.el),
-    atoms.map((a) => a.charge ?? 0),
-  );
-  // each atom's bonds, in their order, each once: what a bond's neighbours
-  // are read from, rather than from every bond in the drawing
-  const bondsAtAtom = new Map<number, Bond[]>();
-  for (const b of bonds) {
-    for (const e of b.a1 === b.a2 ? [b.a1] : [b.a1, b.a2]) {
-      const here = bondsAtAtom.get(e);
-      if (here) here.push(b);
-      else bondsAtAtom.set(e, [b]);
-    }
-  }
-  bonds.forEach((b, i) => {
-    if (b.order !== 2) return;
-    if (b.doubleMode !== undefined && b.doubleMode !== "auto") return;
-    const p1 = { x: atoms[b.a1].x, y: atoms[b.a1].y };
-    const p2 = { x: atoms[b.a2].x, y: atoms[b.a2].y };
-    const axis = vsub(p2, p1);
-    const L0 = vlen(axis);
-    const dir = L0 > 1e-9 ? vscale(axis, 1 / L0) : { x: 1, y: 0 };
-    const n = vperp(dir); // Treat +n as "left"
-    const ring = ringSide.get(i);
-    if (ring) {
-      const c = ring.reduce(
-        (acc, k) => ({ x: acc.x + atoms[k].x / ring.length, y: acc.y + atoms[k].y / ring.length }),
-        { x: 0, y: 0 },
-      );
-      const toward = vdot(vsub(c, vscale(vadd(p1, p2), 0.5)), n);
-      if (Math.abs(toward) > 1e-9) {
-        doubleSides.set(b, toward > 0 ? 1 : -1);
-        return;
-      }
-    }
-    const neigh1 = (bondsAtAtom.get(b.a1) ?? [])
-      .filter((o) => o !== b)
-      .map((o) => (o.a1 === b.a1 ? o.a2 : o.a1));
-    const neigh2 = (bondsAtAtom.get(b.a2) ?? [])
-      .filter((o) => o !== b)
-      .map((o) => (o.a1 === b.a2 ? o.a2 : o.a1));
-    // Ignore neighbours near the axis, so a small nudge does not flip the side
-    const EPS = Math.max(1e-4, L0 * (opts.doubleSideThreshold ?? 0.06));
-    let plus = 0;
-    let minus = 0;
-    for (const [from, list] of [
-      [p1, neigh1],
-      [p2, neigh2],
-    ] as [Vec2, number[]][]) {
-      for (const o of list) {
-        const v = { x: atoms[o].x - from.x, y: atoms[o].y - from.y };
-        const s = v.x * n.x + v.y * n.y;
-        if (s > EPS) plus++;
-        else if (s < -EPS) minus++;
-      }
-    }
-    let sgn: number | undefined = plus === minus ? undefined : plus > minus ? 1 : -1;
-    // A double bond into an atom it runs straight through - an allene's,
-    // a ketene's or a carbodiimide's middle - has its lines either side of
-    // the line they make, as the next one does: not one to a side, which
-    // reads as a bend.
-    const straightOn = (end: number, others: number[], along: Vec2) =>
-      others.length === 1 &&
-      vdot(vnorm({ x: atoms[others[0]].x - atoms[end].x, y: atoms[others[0]].y - atoms[end].y }), along) > Math.cos((2 * Math.PI) / 180);
-    if (straightOn(b.a1, neigh1, vscale(dir, -1)) || straightOn(b.a2, neigh2, dir)) sgn = undefined;
-    if (sgn != null) {
-      // A bond leaning in along the double bond, close beside where the
-      // second line would run, leaves no room for it. Only one leaning along
-      // it: a bond leaving backwards, however close to straight on, is
-      // nowhere near the second line.
-      const clearance = (side: number) => {
-        let worst = Math.PI;
-        for (const [from, list, along] of [
-          [p1, neigh1, dir],
-          [p2, neigh2, vscale(dir, -1)],
-        ] as [Vec2, number[], Vec2][]) {
-          for (const o of list) {
-            const v = vnorm({ x: atoms[o].x - from.x, y: atoms[o].y - from.y });
-            if ((v.x * n.x + v.y * n.y) * side <= 0) continue;
-            const cos = Math.max(-1, Math.min(1, vdot(v, along)));
-            worst = Math.min(worst, Math.acos(cos));
-          }
-        }
-        return worst;
-      };
-      const CROWDED = ((opts.doubleCrowdingDeg ?? 45) * Math.PI) / 180;
-      const here = clearance(sgn);
-      const there = clearance(-sgn);
-      if (here < CROWDED && there > here) sgn = -sgn;
-    }
-    doubleSides.set(b, sgn);
-  });
+  const sidesOf = (of: Bond[]) => {
+    for (const [i, sgn] of doubleBondSides(atoms, of, opts)) doubleSides.set(of[i], sgn);
+  };
+  sidesOf(bonds);
 
   // measure the labels once: the bonds are trimmed to them
-  const fontWorld = toWorld(opts.fontPx, zoom, opts.units);
   const labelShapes = new Map<number, Vec2[][]>();
   for (const tx of labels) {
-    if (tx.atom != null) {
-      labelShapes.set(tx.atom, labelHulls(tx, fontWorld, labelSetOf(opts)));
-    }
+    if (tx.atom != null) labelShapes.set(tx.atom, hulls.get(tx));
+  }
+  // (a ring in perspective's tapered edge that a label leaves too little of: the plain line it stands for, to all that is drawn with it)
+  const asLines = bonds.map((b) => (taperAsLine(atoms, b, opts, zoom, deg, labelShapes, doubleSides) ? { ...b, display: undefined } : b));
+  if (asLines.some((b, i) => b !== bonds[i])) {
+    bonds = asLines;
+    sidesOf(bonds);
   }
   // bonds at each atom
   const adjBonds = bondsByAtom(bonds);
@@ -4289,9 +5073,14 @@ function primitivesOf(
     }
     return out;
   };
-  for (const c of ringed.circles) {
+  // (a ring's in perspective, its short way no more than a label's height, stopped short of its own atoms' labels as a bond is: the N of an azaferrocene)
+  const roomAtLabel = (opts.labelMarginPx != null ? toWorld(opts.labelMarginPx, zoom, opts.units) : toWorld(opts.fontPx, zoom, opts.units) * 0.16) + lineHalfOf(opts, zoom);
+  for (const found of ringed.circles) {
+    const its = found.key ? indexOfId!.get(Number(found.key.split("-")[0])) : ringed.faceOn.get(found)?.[0];
+    const c = magnifiedLine(found, its == null ? undefined : atoms[its]);
     const color = c.key ? sameColor(ringBonds(c.key)) : undefined;
-    circles.push(color ? { ...c, color } : c);
+    const letters = (ringed.faceOn.get(found) ?? []).flatMap((i) => (labelShapes.get(i) ?? []).map((h) => h.map((p) => ({ x: atoms[i].x + p.x, y: atoms[i].y + p.y }))));
+    for (const part of letters.length ? clearOfLetters(c, letters, roomAtLabel) : [c]) circles.push(color ? { ...part, color } : part);
   }
   const aromaticEdges = ringed.edges;
   // join fill caps for degree==2 to avoid wedge gaps at ~120°
@@ -4314,8 +5103,10 @@ function primitivesOf(
       polys.push(
         ...mitreJoinPolys({ x: atoms[i].x, y: atoms[i].y }, dirs, rWorld).map((p) => (color ? { ...p, color } : p)),
       );
+      said(-1 - i);
     }
   }
+  said(NOBODY);
   // build lines/polys - each in its bond's colour, where it has one, the
   // ends and corners it leaves to be finished too
   const meets: (Meet & { color?: string })[] = [];
@@ -4324,7 +5115,15 @@ function primitivesOf(
   const reach: BondReach[] = [];
   const crowded: Crowded[] = [];
   const drawn = new Map<Bond, ReturnType<typeof buildBondPrimitives>>();
-  for (const b of bonds) {
+  const carries = turned?.motion ? carriedBonds(atoms, bonds, doubleSides, labelShapes, turned.kept) : null;
+  if (turned) turned.anew = 0;
+  for (const [k, b] of bonds.entries()) {
+    if (carries?.(b, k)) {
+      drawn.set(b, carriedBuilt(turned!.kept[k].built, turned!.motion!));
+      reach.push(turned!.kept[k].reach);
+      continue;
+    }
+    if (turned) turned.anew++;
     const u = atoms[b.a1].id,
       v = atoms[b.a2].id;
     const key = u < v ? `${u}-${v}` : `${v}-${u}`;
@@ -4345,7 +5144,7 @@ function primitivesOf(
     if (b.a1 !== b.a2 && showsLabel(atoms[b.a1], opts) && showsLabel(atoms[b.a2], opts)) {
       const t = labelTrims(atoms, beff, opts, zoom, deg, labelShapes, doubleSides);
       if (t.room > 0 && t.a + t.b > t.room) {
-        const L = Math.hypot(atoms[b.a2].x - atoms[b.a1].x, atoms[b.a2].y - atoms[b.a1].y);
+        const L = ownMath.hypot(atoms[b.a2].x - atoms[b.a1].x, atoms[b.a2].y - atoms[b.a1].y);
         crowded.push({ atoms: [atoms[b.a1].id, atoms[b.a2].id], need: ((t.a + t.b) / t.room) * L });
       }
     }
@@ -4355,9 +5154,9 @@ function primitivesOf(
     if (arc) {
       const metal = atoms[b.a1].el === "*" ? atoms[b.a2] : atoms[b.a1];
       const main = r.lines[0];
-      const near = Math.hypot(main.x1 - metal.x, main.y1 - metal.y) <= Math.hypot(main.x2 - metal.x, main.y2 - metal.y) ? { x: main.x1, y: main.y1 } : { x: main.x2, y: main.y2 };
-      const trim = Math.hypot(near.x - metal.x, near.y - metal.y);
-      const L = Math.hypot(arc.middle.x - metal.x, arc.middle.y - metal.y);
+      const near = ownMath.hypot(main.x1 - metal.x, main.y1 - metal.y) <= ownMath.hypot(main.x2 - metal.x, main.y2 - metal.y) ? { x: main.x1, y: main.y1 } : { x: main.x2, y: main.y2 };
+      const trim = ownMath.hypot(near.x - metal.x, near.y - metal.y);
+      const L = ownMath.hypot(arc.middle.x - metal.x, arc.middle.y - metal.y);
       const units = opts.units ?? "px";
       const margin = opts.labelMarginPx != null ? toWorld(opts.labelMarginPx, zoom, units) : toWorld(opts.fontPx, zoom, units) * 0.16;
       if (L > trim + margin) {
@@ -4373,15 +5172,36 @@ function primitivesOf(
       r.bends = [...(r.bends ?? []), ...arc.bends];
     }
     drawn.set(b, r);
+    if (turned && !turned.motion) turned.kept.push({ built: r, reach: reach[k], side: doubleSides.get(b) });
   }
   // (every bond is built before any is broken: a bond behind is cut by the width of what is drawn in front of it)
   // (a drawing whose lines thin out with the zoom, the page's, keeps no least clear space either: its gap scales with it - leastLinePx)
   const breakWith = { zoom, round: roundJoins, raster: !opts.thinDrawn && (opts.minLinePx ?? 1) > 0 };
   // (of a bond broken behind another, the pieces kept: what its ends, meets and bends - and a join at its atom - are kept by)
   const brokenInk = new Map<Bond, { lines: LineSeg[]; polys: Poly[] }>();
-  for (const b of bonds) {
+  // (whose bond each meet, end and bend is: finished off below, once every bond is drawn)
+  const [meetOf, endOf, bendOf]: number[][] = [[], [], []];
+  const bondSaid = (k: number) => {
+    if (!whose || k < 0) return;
+    said(k);
+    while (meetOf.length < meets.length) meetOf.push(k);
+    while (endOf.length < freeEnds.length) endOf.push(k);
+    while (bendOf.length < bends.length) bendOf.push(k);
+  };
+  for (const [k, b] of bonds.entries()) {
+    bondSaid(k - 1);
     const r = drawn.get(b)!;
     const behind = brokenBehind(atoms, bonds, b, r, drawn, rWorld, breakWith, depthOf);
+    if (!b.color && behind.lines === r.lines && behind.polys === r.polys) {
+      // (whole, and in the drawing's own colour, as most are: as it was built)
+      pushAll(lines, r.lines);
+      pushAll(polys, r.polys);
+      if (r.meets) pushAll(meets, r.meets);
+      if (r.ends) pushAll(freeEnds, r.ends);
+      pushAll(freeEnds, behind.ends);
+      if (r.bends) pushAll(bends, r.bends);
+      continue;
+    }
     const tint = <T extends object>(x: T): T & { color?: string } => (b.color ? { ...x, color: b.color } : x);
     lines.push(...behind.lines.map(tint));
     polys.push(...behind.polys.map(tint));
@@ -4393,6 +5213,7 @@ function primitivesOf(
     freeEnds.push(...[...(r.ends ?? []).filter(kept((e: Vec2) => e)), ...behind.ends].map(tint));
     bends.push(...(r.bends ?? []).filter(kept((e: Bend) => e.at)).map(tint));
   }
+  bondSaid(bonds.length - 1);
   // a join at an atom, round: kept where a bond there is drawn to it - not where every bond reaching it is broken and its piece there not drawn
   for (const i of roundJoins ? joins.caps : []) {
     const at = { x: atoms[i].x, y: atoms[i].y };
@@ -4400,10 +5221,12 @@ function primitivesOf(
     if (here.some((b) => brokenInk.has(b)) && !here.some((b) => inkHolds(brokenInk.get(b) ?? drawn.get(b)!, at, zoom))) continue;
     const color = joinColor(i);
     fills.push({ c: at, r: rWorld, ...(color ? { color } : {}) });
+    said(-1 - i);
   }
   // a ring in perspective: where its bold edges and wedges meet, the outer
   // corner filled to a point
   pushAll(polys, perspectiveCorners(atoms, bonds, opts, zoom, deg, rWorld));
+  said(NOBODY);
   // Every end and corner the joins at atoms have not already seen to:
   // rounded all, or squared all. Two lines of neighbouring double bonds run
   // on to the same point, but a point is all they share, so the corner they
@@ -4414,6 +5237,7 @@ function primitivesOf(
     for (const m of meets) fills.push({ c: m.at, r: rWorld, ...colored(m.color) });
     for (const e of freeEnds) fills.push({ c: { x: e.x, y: e.y }, r: rWorld * ((e as FreeEnd).share ?? 1), ...colored(e.color) });
     for (const b of bends) fills.push({ c: b.at, r: rWorld, ...colored(b.color) });
+    if (whose) for (const of of [meetOf, endOf, bendOf]) pushAll(whose.fills, of);
   } else {
     const byPoint = new Map<string, { at: Vec2; dirs: Vec2[]; color?: string }>();
     for (const m of meets) {
@@ -4427,6 +5251,73 @@ function primitivesOf(
     }
   }
   return { lines, polys, circles, fills, reach, crowded };
+}
+
+/** A turn by an angle (its cosine and sine) about the origin, then a shift. */
+export type Motion = { cos: number; sin: number; dx: number; dy: number };
+
+/** A place taken where `m` takes it. */
+export const movedBy = (m: Motion, p: Vec2): Vec2 => ({ x: p.x * m.cos - p.y * m.sin + m.dx, y: p.x * m.sin + p.y * m.cos + m.dy });
+
+/** The bonds of a drawing turned whole: as each was drawn where the turn was first laid out (`kept`, by its place among the bonds), and how the drawing stands to that now - unset while they are being noted. */
+type TurnedBonds = {
+  kept: { built: BondPrimitives; reach: BondReach; side: number | undefined }[];
+  motion?: Motion;
+  /** How many bonds were drawn anew the last time. */
+  anew: number;
+};
+
+/**
+ * What a turn of a whole drawing leaves as it is, for `layoutMolecule` to lay the drawing out at one place of the turn after another: noted the
+ * first time (`kept` empty then), taken from there after. A turn changes no length, no angle, no count of H, no configuration; it does change
+ * how the labels stand to the bonds, since they stay upright.
+ */
+export type Turning = {
+  kept?: {
+    /** The atoms where it was noted, and the bonds, as they are drawn (charges, unspecified double bonds, an allene's middle). */
+    atoms: Atom[];
+    bonds: Bond[];
+    sums: ReturnType<typeof bondValenceSums>;
+    groups: ReturnType<typeof centresLabelled>;
+    drawn: TurnedBonds["kept"];
+    hulls: Map<string, Vec2[][]>;
+  };
+  /** How the drawing stands to how it stood where that was noted. */
+  motion?: Motion;
+  /** How many of its bonds were drawn anew the last time it was laid out. */
+  anew?: number;
+};
+
+/**
+ * Which bonds of a drawing turned whole are as they were drawn before, only turned: those with no label at either end - a bond stops at a label
+ * by the label's letters, which stay upright - and at no atom of a double bond whose second line goes over to its other side (doubleSides: of
+ * two sides alike, the lower on the page).
+ */
+function carriedBonds(atoms: Atom[], bonds: Bond[], doubleSides: Map<Bond, number | undefined>, labelShapes: Map<number, unknown>, kept: TurnedBonds["kept"]): ((b: Bond, k: number) => boolean) | null {
+  if (kept.length !== bonds.length) return null;
+  const over = new Set<number>();
+  bonds.forEach((b, k) => {
+    if (doubleSides.get(b) !== kept[k].side) over.add(b.a1).add(b.a2);
+  });
+  const free = (i: number) => !labelShapes.has(i) && !over.has(i) && !atoms[i].writing;
+  return (b) => free(b.a1) && free(b.a2);
+}
+
+/** A bond's primitives turned with it. */
+function carriedBuilt(r: BondPrimitives, m: Motion): BondPrimitives {
+  const at = (p: Vec2) => movedBy(m, p);
+  const way = (d: Vec2) => ({ x: d.x * m.cos - d.y * m.sin, y: d.x * m.sin + d.y * m.cos });
+  return {
+    lines: r.lines.map((l) => {
+      const a = at({ x: l.x1, y: l.y1 });
+      const b = at({ x: l.x2, y: l.y2 });
+      return { ...l, x1: a.x, y1: a.y, x2: b.x, y2: b.y };
+    }),
+    polys: r.polys.map((p) => ({ ...p, points: p.points.map(at) })),
+    ...(r.meets ? { meets: r.meets.map((x) => ({ ...x, at: at(x.at), dir: way(x.dir) })) } : {}),
+    ...(r.ends ? { ends: r.ends.map((e) => ({ ...e, ...at(e) })) } : {}),
+    ...(r.bends ? { bends: r.bends.map((x) => ({ ...x, at: at(x.at), dirs: x.dirs.map(way) })) } : {}),
+  };
 }
 
 /** The colour every one of `bonds` is drawn in, where they all have the same; none, else. */
@@ -4445,12 +5336,10 @@ function inPerspective(b: Bond): boolean {
  * atom - or another bold edge - each cut square: the notch between their
  * outer edges filled to the point where those edges meet (a mitre, as a
  * pen drawing them as one stroke would), or across, where they meet too far
- * out.
+ * out. None at an atom with a label, which both stop short of.
  */
 function perspectiveCorners(atoms: Atom[], bonds: Bond[], opts: LayoutOptions, zoom: number, deg: Map<number, number>, lineHalf: number): Poly[] {
-  const units = opts.units ?? "px";
-  const half =
-    (opts.boldWidthPx != null ? toWorld(opts.boldWidthPx, zoom, units) : (toWorld(opts.wedgeWidthPx, zoom, units) * 2) / 3) / 2;
+  const half = boldHalfOf(opts, zoom);
   const out: Poly[] = [];
   const broadAt = new Map<number, Bond[]>();
   for (const b of bonds) {
@@ -4463,7 +5352,8 @@ function perspectiveCorners(atoms: Atom[], bonds: Bond[], opts: LayoutOptions, z
     }
   }
   for (const [at, here] of broadAt) {
-    if (here.length < 2) continue;
+    // (at a label there is no corner: each of the two stops short of it, and what filled one would lie between its letters' strokes)
+    if (here.length < 2 || labelStands(atoms[at], opts)) continue;
     const v = { x: atoms[at].x, y: atoms[at].y };
     // each shape's way out of the atom, and the line of its edge on a side
     const shapes = here.map((b) => {
@@ -4517,10 +5407,10 @@ function depthsOf(atoms: Atom[], bonds: Bond[]): (i: number) => number | undefin
   return (i) => atoms[i]?.z ?? worked.get(i);
 }
 
-/** The drawing's atoms and `drawn` bonds as the one reader takes them (lib/layout/drawn): each atom's H as its bonds leave them, each wedge by its narrow end. */
+/** The drawing's atoms and `drawn` bonds as the one reader takes them (lib/layout/drawn): each atom's H as its bonds leave them, each wedge by its narrow end, a hydrogen bond said to be one - no bond of the structure, counted at neither end. */
 function drawnOf(atoms: Atom[], drawn: Bond[]): { atoms: DrawnAtom[]; bonds: DrawnBond[] } {
   const orderSum = new Map<number, number>();
-  for (const b of drawn) for (const i of [b.a1, b.a2]) orderSum.set(i, (orderSum.get(i) ?? 0) + (b.dative ? 0 : b.order));
+  for (const b of drawn) for (const i of [b.a1, b.a2]) orderSum.set(i, (orderSum.get(i) ?? 0) + (b.dative || b.hydrogen ? 0 : bondingPairs(b)));
   // (each atom's bonds to metals, of that sum: as the page counts its H)
   const toMetals = new Map<number, number>();
   for (const b of drawn)
@@ -4528,7 +5418,7 @@ function drawnOf(atoms: Atom[], drawn: Bond[]): { atoms: DrawnAtom[]; bonds: Dra
       [b.a1, b.a2],
       [b.a2, b.a1],
     ])
-      if (metal.has(atoms[j]?.el ?? "")) toMetals.set(i, (toMetals.get(i) ?? 0) + (b.dative ? 0 : b.order));
+      if (metal.has(atoms[j]?.el ?? "")) toMetals.set(i, (toMetals.get(i) ?? 0) + (b.dative || b.hydrogen ? 0 : bondingPairs(b)));
   const deg = degreeMap(drawn);
   return {
     atoms: atoms.map((a, i) => ({
@@ -4545,6 +5435,7 @@ function drawnOf(atoms: Atom[], drawn: Bond[]): { atoms: DrawnAtom[]; bonds: Dra
       order: b.order,
       ...(b.stereo === "up" || b.stereo === "down" ? { wedge: { narrow: wedgeNarrowAtom(b, deg), stereo: b.stereo } } : {}),
       ...(b.stereo === "wavy" ? { either: true } : {}),
+      ...(b.hydrogen ? { hydrogen: true } : {}),
     })),
   };
 }
@@ -4575,6 +5466,15 @@ export const CROSSING_CLEAR_FLOOR_PX = 3;
  * front: a gap as wide as a line is seen as one. Narrower, the break would be a nick, and none is made: the bond behind is drawn whole.
  */
 export const CROSSING_LEAST_GAP = 1;
+/**
+ * How many line widths long a bond crossed twice must be for both its breaks, as narrow as they come, to leave it what `brokenBehind` asks of
+ * any bond: at each end the clear space from the atom and as much again that is seen, and between the breaks as long as a break is then. 17
+ * widths. A style whose bond of the usual length is shorter than that, in widths of its own line, has heavy lines: its bonds can never
+ * keep so much, and shorter pieces do there (`CROSSING_SHORTEST_PIECE`).
+ */
+export const CROSSING_ROOM = 4 * CROSSING_CLEAR + 3 * (1 + 2 * CROSSING_LEAST_GAP);
+/** In heavy lines (`CROSSING_ROOM`), the least length of a piece between two breaks, along the bond's middle, in line widths: still plainly longer than wide, no dot. By eye, a matter of look. */
+export const CROSSING_SHORTEST_PIECE = 1.5;
 
 type Built = ReturnType<typeof buildBondPrimitives>;
 
@@ -4699,8 +5599,8 @@ function inkHolds(ink: { lines: readonly LineSeg[]; polys: readonly Poly[] }, at
 /**
  * Whether `bond` passes behind `o` where they cross, at `t` along the one and `u` along the other - in one place, three sources in turn:
  * where all four atoms have a depth (`depths`: `bond`'s two ends, then `o`'s - each atom's own `z`, or a group's out of a ring in
- * perspective, `depthsOf`), the depth says it (a ring drawn in perspective, a cage as Clean-up draws it); else the chemist's mark,
- * where `bond` names `o` among those it is behind (`Bond.behind`); else neither is behind - a crossing drawn by hand is drawn whole until
+ * perspective, `depthsOf`), the depth says it (a ring drawn in perspective, a cage as Clean-up draws it); else the mark, the chemist's or
+ * Clean-up's, where `bond` names `o` among those it is behind (`Bond.behind`); else neither is behind - a crossing drawn by hand is drawn whole until
  * it is said.
  */
 export function passesBehind(bond: Bond, o: Bond, depths: readonly (number | undefined)[], t: number, u: number): boolean {
@@ -4723,10 +5623,12 @@ export function passesBehind(bond: Bond, o: Bond, depths: readonly (number | und
  * PARALLEL to the bond in front, flat, with no cap; ends away from a cut keep the style's. A line that is cut is drawn as the shape it fills.
  * The break is a true gap - the pieces with nothing between - for every writer. A piece left shorter than the clear space is not drawn, nor
  * one between two breaks shorter than a break (twice the clear space and a line width): what is left of a short bond behind two others is
- * never a dot or a dash between its gaps, which are then one; a piece at an end of the bond, its own end there, keeps the bond's end. And
+ * never a dot or a dash between its gaps, which are then one; a piece at an end of the bond, its own end there, keeps the bond's end. Where one
+ * so made leaves less than half of the bond, the breaks are narrowed instead, each still a gap seen, and the piece between them drawn. And
  * what is left always reads as the bond: where the breaks would leave too little of it, they are narrowed while each still leaves a gap
  * seen (`CROSSING_LEAST_GAP`), and past that none is made - the bond drawn whole, a stroke the front lies on left out where two others
- * are left; bonds
+ * are left. In heavy lines (`CROSSING_ROOM`), where a bond of the usual length is too short for all that, the narrowest breaks are made all
+ * the same where half of the bond is left and no piece is a dot (`CROSSING_SHORTEST_PIECE`); bonds
  * all but along each other (`CROSSING_LEAST_ANGLE_DEG`) are not cut. The band runs the whole line of the bond in front, past its atoms: where
  * a back bond crosses near the front bond's end, it is cut there as it would be at the middle. Returns the lines and shapes, and the ends the
  * breaks make (none: a cut end is finished flat by the cut).
@@ -4759,7 +5661,7 @@ function brokenBehind(
   const length = vlen(d);
   if (length < 1e-9) return { lines, polys, ends: [] };
   const dir = { x: d.x / length, y: d.y / length };
-  const sinLeast = Math.sin((CROSSING_LEAST_ANGLE_DEG * Math.PI) / 180);
+  const sinLeast = ownMath.sin((CROSSING_LEAST_ANGLE_DEG * Math.PI) / 180);
   // where the bond crosses the ones in front of it: a band along each, to leave clear
   const bands: Band[] = [];
   // (for each band, how far the front's own ink reaches either side of its middle: what a narrowed band leaves seen past it)
@@ -4784,7 +5686,7 @@ function brokenBehind(
     // (the angle between the two bonds: all but along each other, nothing is cut)
     if (Math.abs(vcross(fd, dir)) < sinLeast) continue;
     const span = acrossSpan(drawn.get(o)!, q, fd, u * frontLength, halfWidthOf) ?? { lo: -halfWidth, hi: halfWidth };
-    // (a gap said by the chemist on its way open or closed: as wide as it has come, about its middle)
+    // (a gap said, not a depth's, on its way open or closed: as wide as it has come, about its middle)
     const deep = a.z != null && c.z != null && e.z != null && f.z != null;
     const share = deep || o.id == null ? 1 : Math.min(1, Math.max(0, bond.behindShare?.[o.id] ?? 1));
     if (share <= 0) continue;
@@ -4803,9 +5705,10 @@ function brokenBehind(
   /**
    * The bond with every band, `share` of its width about its middle, taken out of each of its lines and shapes: the pieces left either side
    * of each band, cut along its edges; crumbs left out - a piece shorter than the clear space, and one between two breaks shorter than a
-   * break (`leastBetween`), the two breaks then one. Each line or shape with the pieces kept of it.
+   * break (`least`), the two breaks then one (`joined`). Each line or shape with the pieces kept of it.
    */
-  const broken = (share: number) => {
+  const broken = (share: number, least = leastBetween) => {
+    let joined = false;
     const narrowed = bands.map((band) => {
       const [middle, half] = [(band.lo + band.hi) / 2, ((band.hi - band.lo) / 2) * share];
       return { ...band, lo: middle - half, hi: middle + half };
@@ -4830,12 +5733,14 @@ function brokenBehind(
         const along = piece.map(alongOf);
         const [lo, hi] = [Math.min(...along), Math.max(...along)];
         const atAnEnd = lo <= from + 1e-9 || hi >= to - 1e-9;
-        return hi - lo >= (atAnEnd ? clear : leastBetween);
+        const kept = hi - lo >= (atAnEnd ? clear : least);
+        if (!kept && !atAnEnd) joined = true;
+        return kept;
       });
     };
     const out = { lines: [] as LineSeg[], polys: [] as Poly[], kept: [] as { span: [number, number]; pieces: Vec2[][] }[] };
     for (const l of lines) {
-      const ll = Math.hypot(l.x2 - l.x1, l.y2 - l.y1);
+      const ll = ownMath.hypot(l.x2 - l.x1, l.y2 - l.y1);
       const ends = [alongOf({ x: l.x1, y: l.y1 }), alongOf({ x: l.x2, y: l.y2 })];
       const span: [number, number] = [Math.min(...ends), Math.max(...ends)];
       if (ll < 1e-9) {
@@ -4862,7 +5767,7 @@ function brokenBehind(
       for (const piece of pieces) out.polys.push(reached.length ? { ...poly, points: piece } : poly);
       out.kept.push({ span, pieces });
     }
-    return out;
+    return { ...out, joined };
   };
   // A break is the bond in front's, and never costs the bond behind its being seen: what is left must read as that bond. A bond of strokes
   // (hashed, a hashed wedge, dashed, dotted) keeps two strokes, or as many as it has; any other keeps, of each of its own lines and shapes
@@ -4882,15 +5787,50 @@ function brokenBehind(
     if (own.length) return own.every((k) => k.pieces.some((piece) => seenOf(piece) >= clear - 1e-9));
     return out.kept.reduce((sum, k) => sum + k.pieces.reduce((t, piece) => t + seenOf(piece), 0), 0) >= clear - 1e-9;
   };
+  /** Whether half of the bond or more is left, of each of its own lines and shapes. */
+  const halfLeft = (out: ReturnType<typeof broken>) =>
+    out.kept.every(({ span, pieces }) => {
+      const left = pieces.map((piece) => piece.map(alongOf)).reduce((sum, along) => sum + Math.max(...along) - Math.min(...along), 0);
+      return span[1] - span[0] < length / 2 || left >= length / 2;
+    });
   // (a break is seen or absent: narrowed only while the gap it leaves each side of the front's ink is a gap to the eye -
   // `CROSSING_LEAST_GAP` line widths - and below that, none)
   const leastGap = CROSSING_LEAST_GAP * lineWidth;
   const seenGap = (share: number) => Math.min(...bands.map((band, k) => ((band.hi - band.lo) / 2) * share - inkHalves[k]));
-  for (const share of [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1]) {
-    if (share < 1 && seenGap(share) < leastGap - 1e-9) break;
+  const shares = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1].filter((share) => share === 1 || seenGap(share) >= leastGap - 1e-9);
+  /**
+   * In heavy lines, the bond with its narrowest breaks where they leave it short pieces, yet all of them: at each end the clear space or more,
+   * between two breaks `CROSSING_SHORTEST_PIECE` or more, measured along the bond's middle (a slanting cut makes one side of a piece longer),
+   * and half of the bond in all. Undefined where the lines are not heavy, the bond is one of strokes or a wave, or a piece would be less.
+   */
+  const inShortPieces = () => {
+    if (strokes || NOMINAL_BOND_LENGTH >= CROSSING_ROOM * lineWidth) return undefined;
+    const share = shares[shares.length - 1];
+    const cuts = bands
+      .map((band) => {
+        const [from, by] = [acrossOf(band, p), vdot(dir, band.normal)];
+        const [middle, half] = [(band.lo + band.hi) / 2, ((band.hi - band.lo) / 2) * share];
+        return { at: (middle - from) / by, reach: half / Math.abs(by) };
+      })
+      .sort((x, y) => x.at - y.at);
+    const last = cuts[cuts.length - 1];
+    const shortest = CROSSING_SHORTEST_PIECE * lineWidth;
+    if (cuts[0].at - cuts[0].reach < clear || length - last.at - last.reach < clear) return undefined;
+    if (cuts.some((cut, k) => k > 0 && cut.at - cut.reach - cuts[k - 1].at - cuts[k - 1].reach < shortest)) return undefined;
+    const out = broken(share, shortest);
+    return !out.joined && out.kept.some((k) => k.span[1] - k.span[0] >= length / 2) && halfLeft(out) ? out : undefined;
+  };
+  for (const share of shares) {
     const out = broken(share);
-    if (reads(out)) return { lines: out.lines, polys: out.polys, ends: [] };
+    if (!reads(out)) continue;
+    // (two breaks made one that leave less than half of the bond: its two ends alone, far apart, are not seen for one bond - camphor laid
+    // flat, a ring bond behind both methyls of its bridge. Narrowed on until the piece between them is as long as a break is then, and
+    // so is drawn; where it never is, the two stay one - but for heavy lines' shorter pieces)
+    const parted = out.joined && !halfLeft(out) ? (shares.filter((s) => s < share).map((s) => broken(s, leastBetween * s)).find((o) => !o.joined && reads(o)) ?? inShortPieces()) : undefined;
+    return { lines: (parted ?? out).lines, polys: (parted ?? out).polys, ends: [] };
   }
+  const short = inShortPieces();
+  if (short) return { lines: short.lines, polys: short.polys, ends: [] };
   // (drawn whole, which is in front no longer shown; a bond of strokes leaves out a stroke the front's line lies on - no small cross of
   // the two - where two others are left)
   if (strokes) {
@@ -4922,7 +5862,7 @@ export function buildDots(p: Vec2, q: Vec2, r: number, gap: number): Poly[] {
     const points: Vec2[] = [];
     for (let j = 0; j < 12; j++) {
       const t = (j / 12) * Math.PI * 2;
-      points.push({ x: c.x + r * Math.cos(t), y: c.y + r * Math.sin(t) });
+      points.push({ x: c.x + r * ownMath.cos(t), y: c.y + r * ownMath.sin(t) });
     }
     out.push({ points });
   }
@@ -4947,9 +5887,10 @@ export function unspecifiedDoubles(atoms: Atom[], bonds: Bond[], centres: () => 
   const deg = degreeMap(bonds);
   const wedged = new Set(bonds.filter((b) => b.stereo === "up" || b.stereo === "down").map((b) => wedgeNarrowAtom(b, deg)));
   const out = bonds.map((b) => (b.order === 2 && b.stereo === "either" ? { ...b, stereo: "none" as const } : b));
-  // each atom's bonds, by index, in their order
+  // each atom's bonds of the structure, by index, in their order
   const at = new Map<number, number[]>();
   bonds.forEach((b, k) => {
+    if (!ofTheStructure(b)) return;
     for (const e of b.a1 === b.a2 ? [b.a1] : [b.a1, b.a2]) {
       const here = at.get(e);
       if (here) here.push(k);
@@ -4967,7 +5908,7 @@ export function unspecifiedDoubles(atoms: Atom[], bonds: Bond[], centres: () => 
   const otherEnd = (k: number, x: number) => (bonds[k].a1 === x ? bonds[k].a2 : bonds[k].a1);
   // (its runs of cumulated double bonds, as the reader takes them: perception/stereo/runs - a carbon, or an N+, between two double bonds
   //  and bonded to nothing else, a run goes on through; a sulfur's C=S=C is bent, no run)
-  const runs = runsOf({ atoms, bonds: bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })) });
+  const runs = runsOf({ atoms, bonds: bonds.filter(ofTheStructure).map((b) => ({ a: b.a1, b: b.a2, order: b.order })) });
   /** The run of cumulated double bonds from `from` on through `to`, to its end: that end, the atom before it, and the double bonds walked past `from`-`to`. */
   const runEnd = (from: number, to: number): [number, number, number] => {
     const run = runs.from(from, to);
@@ -4994,7 +5935,7 @@ export function unspecifiedDoubles(atoms: Atom[], bonds: Bond[], centres: () => 
           const w = vsub({ x: atoms[far(subs[0])].x, y: atoms[far(subs[0])].y }, { x: atoms[end].x, y: atoms[end].y });
           const lu = vlen(u);
           const lw = vlen(w);
-          return lu > 1e-9 && lw > 1e-9 && vdot(u, w) / (lu * lw) > Math.cos((10 * Math.PI) / 180);
+          return lu > 1e-9 && lw > 1e-9 && vdot(u, w) / (lu * lw) > ownMath.cos((10 * Math.PI) / 180);
         })();
       const free = (k: number) => plain(bonds[k]) && !(wedged.has(far(k)) && centres().has(far(k)));
       return { subs, straight, free };
@@ -5133,7 +6074,7 @@ function structureRead(d: { atoms: DrawnAtom[]; bonds: DrawnBond[] }, either: Re
       ...(a.isotope ? { isotope: a.isotope } : {}),
       ...(read.tetra.has(i) ? { tetra: read.tetra.get(i)! } : {}),
     })),
-    bonds: d.bonds.map((x, k) => ({ a: x.a, b: x.b, order: x.order, ...(read.cisTrans.has(k) && !either.has(k) ? { stereo: read.cisTrans.get(k)! } : {}) })),
+    bonds: d.bonds.flatMap((x, k) => (ofTheStructure(x) ? [{ a: x.a, b: x.b, order: x.order, ...(read.cisTrans.has(k) && !either.has(k) ? { stereo: read.cisTrans.get(k)! } : {}) }] : [])),
     ...(read.axes.length ? { axes: read.axes.map((x) => ({ atoms: x.atoms, refs: x.refs, sense: x.sense })) } : {}),
     ...(read.cumulated.length ? { cumulated: read.cumulated.map((x) => ({ atoms: x.atoms, refs: x.refs, cis: x.cis })) } : {}),
   };
@@ -5181,7 +6122,7 @@ const mirrorsKnown = new Map<string, boolean>();
 /** How many answers `mirrorsKnown` keeps before it starts again. */
 const MIRRORS_KEPT = 256;
 
-/** The drawing's connected parts, as atom indices. */
+/** The drawing's connected parts, by the bonds of the structure (perception/graph `ofTheStructure`), as atom indices. */
 function components(n: number, bonds: Bond[]): number[][] {
   const parent = Array.from({ length: n }, (_, i) => i);
   // (without recursion: a long chain would overflow the stack)
@@ -5191,7 +6132,7 @@ function components(n: number, bonds: Bond[]): number[][] {
     while (parent[i] !== root) [parent[i], i] = [root, parent[i]];
     return root;
   };
-  for (const b of bonds) parent[find(b.a1)] = find(b.a2);
+  for (const b of bonds) if (ofTheStructure(b)) parent[find(b.a1)] = find(b.a2);
   const parts = new Map<number, number[]>();
   for (let i = 0; i < n; i++) {
     const r = find(i);
@@ -5240,7 +6181,7 @@ function bondNotes(atoms: Atom[], bonds: Bond[], groupsAt: Set<number>, opts: La
     const sides = [1, -1].map((s) => vadd(mid, vscale(n, off * s)));
     const at = room(sides[0]) >= room(sides[1]) - 1e-9 ? sides[0] : sides[1];
     taken.push(at);
-    out.push({ x: at.x, y: at.y, text, fontPx, runs: [{ text, sup: true }], anchorRun: 0, beside: true });
+    out.push({ x: at.x, y: at.y, text, fontPx, runs: [{ text, sup: true }], anchorRun: 0, beside: true, about: { what: "bond", atom: b.a1, to: b.a2 } });
   });
   return out;
 }
@@ -5294,6 +6235,8 @@ function textBox(t: TextItem, halfW: number, halfH: number): Box2 {
 
 /** Whether the line from `p` to `q` meets the box `b` (Liang-Barsky clipping). */
 export function segmentMeetsBox(p: Vec2, q: Vec2, b: Box2): boolean {
+  // (most lie wholly to one side of it)
+  if (Math.max(p.x, q.x) < b.minX || Math.min(p.x, q.x) > b.maxX || Math.max(p.y, q.y) < b.minY || Math.min(p.y, q.y) > b.maxY) return false;
   const dx = q.x - p.x;
   const dy = q.y - p.y;
   let t0 = 0;
@@ -5318,7 +6261,7 @@ export function segmentMeetsBox(p: Vec2, q: Vec2, b: Box2): boolean {
 
 /**
  * What is said about an atom, set small in the most open space beside it:
- * its atom-atom mapping number, its configuration inverted or retained, the
+ * its atom number shown (`numberText`: of whatever kind), its configuration inverted or retained, the
  * change on it exact, its enhanced stereo group where that is labelled at
  * its centre (IUPAC GR-11.1: close to the atom, about half a capital's
  * height clear of it, smaller than its label).
@@ -5334,6 +6277,8 @@ function atomNotes(
   drawn: readonly LineSeg[] = [],
 ): TextItem[] {
   const out: TextItem[] = [];
+  // (most drawings have none: nothing is filed for them)
+  if (!atoms.some((a, i) => a.numberText || a.invRet || a.exactChange || (a.stereoGroup && groupsAt.has(i)))) return out;
   const fontPx = opts.fontPx * ANNOTATION_SIZE;
   const font = toWorld(opts.fontPx, zoom, opts.units);
   const set = labelSetOf(opts);
@@ -5356,16 +6301,17 @@ function atomNotes(
   // what a note is kept off: the bonds as lines, every line drawn, the labels' boxes, and the notes put before it
   const segments: [Vec2, Vec2][] = [];
   for (const b of bonds) if (b.a1 !== b.a2 && atoms[b.a1] && atoms[b.a2]) segments.push([atoms[b.a1], atoms[b.a2]]);
-  // (its own atom's label is kept clear of already, by how far out it goes)
+  // (its own atom's label is kept clear of already, by how far out it goes; a charge or a radical's dots set beside that atom are not: an
+  //  iminium's 4 stood on the circle of its N+)
   const taken: (Box2 & { of?: number })[] = labels.map((t) => {
     const box = labelBox(t, font, set);
-    return { minX: t.x - box.left, maxX: t.x + box.right, minY: t.y - box.bottom, maxY: t.y + box.top, of: t.atom ?? t.markOf };
+    return { minX: t.x - box.left, maxX: t.x + box.right, minY: t.y - box.bottom, maxY: t.y + box.top, of: t.atom };
   });
   // (a little room either side of its letters: touching is not clear)
   const pad = font * 0.08;
   // (what a note is kept off, filed by cells about a bond long: each note looks only at what lies near its atom, so placing every note of
   //  a large mapped drawing takes time as its notes do, not as their number times the drawing's size)
-  const lengths = segments.map(([p, q]) => Math.hypot(q.x - p.x, q.y - p.y)).filter((d) => d > 1e-9).sort((p, q) => p - q);
+  const lengths = segments.map(([p, q]) => ownMath.hypot(q.x - p.x, q.y - p.y)).filter((d) => d > 1e-9).sort((p, q) => p - q);
   const cell = Math.max(lengths[lengths.length >> 1] ?? 0, font * 2);
   const grid = new Map<string, { segs: number[]; boxes: number[] }>();
   const cellsOf = (b: Box2, visit: (key: string) => void) => {
@@ -5384,7 +6330,7 @@ function atomNotes(
   const along = ([a, b]: [Vec2, Vec2], q: Vec2) => {
     const dx = b.x - a.x;
     const dy = b.y - a.y;
-    const d = Math.hypot(dx, dy);
+    const d = ownMath.hypot(dx, dy);
     if (d < 1e-9) return false;
     const t = ((q.x - a.x) * dx + (q.y - a.y) * dy) / (d * d);
     return t > -1e-6 && t < 1 + 1e-6 && Math.abs((q.x - a.x) * dy - (q.y - a.y) * dx) / d < 1e-6 * d;
@@ -5413,35 +6359,20 @@ function atomNotes(
     });
     return { segs: [...segs], boxes: [...boxes] };
   };
-  // (the rings an atom is on, as the way to each ring's middle and how near to it the ring's own bonds point: a way nearer is inside)
+  // (the rings an atom is on, by the outlines they are drawn with)
   let facts: ReturnType<typeof factsOf> | null = null;
-  const ringsInward = (i: number): { x: number; y: number; least: number }[] => {
+  const ringsRound = (i: number): Vec2[][] => {
     facts ??= factsOf({ atoms: atoms.map((x) => ({ el: x.el })), bonds: bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })) });
-    return facts.ringsAt[i].flatMap((k) => {
-      const ring = facts!.rings[k];
-      const mx = ring.reduce((t, j) => t + atoms[j].x, 0) / ring.length - atoms[i].x;
-      const my = ring.reduce((t, j) => t + atoms[j].y, 0) / ring.length - atoms[i].y;
-      const len = Math.hypot(mx, my);
-      if (len < 1e-9) return [];
-      const c = { x: mx / len, y: my / len };
-      const at = ring.indexOf(i);
-      const near = [ring[(at + 1) % ring.length], ring[(at - 1 + ring.length) % ring.length]].map((j) => {
-        const dx = atoms[j].x - atoms[i].x;
-        const dy = atoms[j].y - atoms[i].y;
-        const d = Math.hypot(dx, dy) || 1;
-        return (dx * c.x + dy * c.y) / d;
-      });
-      return [{ ...c, least: Math.min(...near) }];
-    });
+    return facts.ringsAt[i].map((k) => facts!.rings[k].map((j) => atoms[j]));
   };
   // (each atom's own label, found once)
   const labelOf = new Map<number, TextItem>();
   for (const t of labels) if (t.atom != null && !t.beside && !labelOf.has(t.atom)) labelOf.set(t.atom, t);
   atoms.forEach((a, i) => {
-    // (a mapping number shown as its IUPAC locant, where it has one: 4a, 1' - a superscript after it, smaller and higher, where it has one)
-    const supOf = a.map ? a.mapText?.sup : undefined;
+    // (its atom number, of whatever kind its structure shows - a locant with a superscript after it, smaller and higher, where it has one)
+    const supOf = a.numberText?.sup;
     const parts = [
-      a.map ? (a.mapText?.base ?? String(a.map)) : "",
+      a.numberText?.base ?? "",
       a.invRet === "invert" ? "inv" : a.invRet === "retain" ? "ret" : "",
       a.exactChange ? "exact" : "",
       groupsAt.has(i) && a.stereoGroup ? groupText(a.stereoGroup) : "",
@@ -5451,20 +6382,21 @@ function atomNotes(
     const label = labelOf.get(i);
     // (its own letters' half width and half height, near enough to place it by)
     const size = font * ANNOTATION_SIZE * set.subscriptSize;
-    const halfW = size * 0.3 * text.length;
+    const halfW = size * 0.3 * (text.length + (supOf?.length ?? 0) * set.subscriptSize);
     const halfH = size * 0.4;
     // (as far as its box can reach from its atom, whichever way it goes: its label's letters, the gap, and its own letters twice over)
+    const letters = label ? labelHulls(label, font, set, true).flat() : [];
     const lb = label ? labelBox(label, font, set) : null;
-    const reachMost = (lb ? Math.hypot(Math.max(lb.left, lb.right), Math.max(lb.top, lb.bottom)) : 0) + font * 0.35 + 2 * (halfW + halfH + pad);
+    const reachMost = (lb ? ownMath.hypot(Math.max(lb.left, lb.right), Math.max(lb.top, lb.bottom)) : 0) + font * 0.65 + 2 * (halfW + halfH + pad);
     const around = near(a, reachMost);
-    // (a group's label - and1, or1 - reads as the ring's where it stands inside the ring its centre is on, beside another centre's R
-    //  or S: a way pointing into such a ring costs half a thing covered, so that it goes inside only where nothing outside is clear -
-    //  the maintainer's call, 2026-11-17)
     // (with a superscript: the rest set at the size a note's letters have, the superscript after the locant's own letters)
     const runs: TextRun[] = supOf
       ? [{ text: parts[0] }, { text: supOf, sup: true }, ...(parts.length > 1 ? [{ text: ` ${parts.slice(1).join(" ")}` }] : [])]
       : [{ text, sup: true }];
-    const insideRings = groupsAt.has(i) && a.stereoGroup ? ringsInward(i) : [];
+    // (what stands inside a ring its atom is on reads as the ring's, or as that of the atom across from it: a place in there costs half
+    //  a thing covered, so that a number, and1 or inv goes inside only where nothing outside is clear - the maintainer's call for a
+    //  group's label, 2026-11-17; a ring's numbers go round it the same way)
+    const rings = ringsRound(i);
     const item = besideVertex(
       a,
       ways.get(i) ?? [],
@@ -5473,9 +6405,7 @@ function atomNotes(
       (dir) => {
         // clear of its label's letters, or of the bare vertex, by half a capital
         let far = 0;
-        if (label) {
-          for (const hull of labelHulls(label, font, set, true)) for (const p of hull) far = Math.max(far, p.x * dir.x + p.y * dir.y);
-        }
+        for (const p of letters) far = Math.max(far, p.x * dir.x + p.y * dir.y);
         // and of its own letters: half their extent that way
         return far + font * 0.25 + Math.abs(dir.x) * halfW + Math.abs(dir.y) * halfH;
       },
@@ -5489,17 +6419,19 @@ function atomNotes(
         const box = { minX: c.x - halfW - pad, maxX: c.x + halfW + pad, minY: c.y - halfH - pad, maxY: c.y + halfH + pad };
         let n = 0;
         for (const k of around.segs) if (segmentMeetsBox(segments[k][0], segments[k][1], box)) n++;
-        if (insideRings.some((r) => dir.x * r.x + dir.y * r.y > r.least)) n += 0.5;
+        if (rings.some((r) => insidePolygon(c, r))) n += 0.5;
         for (const k of around.boxes) {
           const r = taken[k];
           if (r.of !== i && r.minX < box.maxX && box.minX < r.maxX && r.minY < box.maxY && box.minY < r.maxY) n++;
         }
         return n;
       },
+      // (between two bonds of rings that share one, 4a needs a little more room than close by)
+      [font * 0.15, font * 0.3],
     );
     taken.push(textBox(item, halfW, halfH));
     fileBox(taken.length - 1);
-    out.push(item);
+    out.push({ ...item, about: { what: "atom", atom: i } });
   });
   return out;
 }
@@ -5524,9 +6456,13 @@ function structureNotes(atoms: Atom[], notes: { atoms: number[]; text: string }[
       runs: [{ text: n.text }],
       anchorRun: 0,
       beside: true,
+      about: { what: "structure", atom: firstMade(atoms, n.atoms) },
     };
   });
 }
+
+/** Of some atoms, by index, the first made, whatever the order they are given in. */
+const firstMade = (atoms: readonly Atom[], of: Iterable<number>) => [...of].reduce((p, q) => ((atoms[q].id ?? q) < (atoms[p].id ?? p) ? q : p));
 
 /** About how long a structure's bonds are: from how far its atoms lie from their nearest. */
 function typicalBond(atoms: Atom[], part: number[]): number {
@@ -5534,7 +6470,7 @@ function typicalBond(atoms: Atom[], part: number[]): number {
   let n = 0;
   for (const i of part) {
     let near = Infinity;
-    for (const j of part) if (j !== i) near = Math.min(near, Math.hypot(atoms[i].x - atoms[j].x, atoms[i].y - atoms[j].y));
+    for (const j of part) if (j !== i) near = Math.min(near, ownMath.hypot(atoms[i].x - atoms[j].x, atoms[i].y - atoms[j].y));
     if (Number.isFinite(near)) {
       sum += near;
       n++;
@@ -5573,20 +6509,34 @@ function bracketLabel(g: SgroupMark): string {
   }
 }
 
-/**
- * The brackets of a file's polymer and other bracketed Sgroups (CTfile
- * Formats' SRU, COP, MON, MER, CRO, MOD, GRA, COM, MIX, FOR, ANY, GEN),
- * worked out from where their atoms are: one across each bond out of the
- * group, at its middle, its ends turned in towards the group - or, for a
- * group with no bond out, one either side of it - in square brackets or
- * parentheses as the file has them, with what the group is set small at the
- * lower outside end of its last bracket (an SRU's n), and its connectivity
- * (hh, ht) at the upper. A data Sgroup's data is set small beneath its atoms.
- * A multiple group and an abbreviation shown expanded are their atoms alone.
- */
-function sgroupDrawing(atoms: Atom[], bonds: Bond[], opts: LayoutOptions, zoom: number): { lines: LineSeg[]; texts: TextItem[] } {
-  const lines: LineSeg[] = [];
-  const texts: TextItem[] = [];
+/** What `make` gives, made once, as it is first asked for. */
+function lazily<T>(make: () => T): () => T {
+  let made: { it: T } | undefined;
+  return () => (made ??= { it: make() }).it;
+}
+
+/** The boxes the labels' ink takes on the page, a letter's or a sign's each. */
+const inkBoxes = (labels: readonly TextItem[], font: number, set: LabelSet): Box2[] =>
+  labels.flatMap((t) =>
+    labelHulls(t, font, set).map((hull) => {
+      const [xs, ys] = [hull.map((p) => t.x + p.x), hull.map((p) => t.y + p.y)];
+      return { minX: least(xs), maxX: greatest(xs), minY: least(ys), maxY: greatest(ys) };
+    }),
+  );
+
+/** The box what is written by a bracket takes, with the room it keeps from what is beside it (`bracketWords`). */
+function wordsBox(t: TextItem, opts: LayoutOptions, zoom: number): Box2 {
+  const size = toWorld(t.fontPx, zoom, opts.units);
+  const b = labelBox(t, size, labelSetOf(opts));
+  const room = WORDS_CLEAR * size;
+  return { minX: t.x - b.left - room, maxX: t.x + b.right + room, minY: t.y - b.bottom - room, maxY: t.y + b.top + room };
+}
+
+/** One bracketed group as it is drawn: the line of each of its brackets, what it is by its last bracket's lower outside end, its connectivity by the upper. */
+export type BracketedGroup = { id: number; mark: SgroupMark; round: boolean; lines: Vec2[][]; text: TextItem | null; connect: TextItem | null };
+
+/** The groups the atoms are marked with, each with its atoms by their places in `atoms`. */
+function groupsOf(atoms: readonly Atom[]): Map<number, { mark: SgroupMark; members: Set<number> }> {
   const groups = new Map<number, { mark: SgroupMark; members: Set<number> }>();
   atoms.forEach((a, i) => {
     for (const g of a.sgroups ?? []) {
@@ -5594,74 +6544,155 @@ function sgroupDrawing(atoms: Atom[], bonds: Bond[], opts: LayoutOptions, zoom: 
       groups.get(g.id)!.members.add(i);
     }
   });
+  return groups;
+}
+
+/** A bond's length in the drawing: the middle one of them all; `font * 3` where there is none. */
+function bondLengthOf(atoms: readonly Atom[], bonds: readonly Bond[], font: number): number {
+  const lens = bonds.map((b) => ownMath.hypot(atoms[b.a1].x - atoms[b.a2].x, atoms[b.a1].y - atoms[b.a2].y)).filter((l) => l > 1e-9).sort((p, q) => p - q);
+  return lens[lens.length >> 1] ?? font * 3;
+}
+
+/**
+ * The bracketed groups of a drawing as they are drawn, worked out from where
+ * their atoms are (`sgroupDrawing`). A repeat unit's brackets are a bond
+ * tall; where its count, or its connectivity, would stand on a label or a
+ * bond beside it, both are as much taller as takes it clear, still by the
+ * bracket's end - so it reads as the bracket's, not as the label's. `labels`:
+ * the drawing's, where the caller has them.
+ */
+export function bracketedGroups(atoms: readonly Atom[], bonds: readonly Bond[], opts: LayoutOptions, zoom: number, groups = groupsOf(atoms), labels?: readonly TextItem[]): BracketedGroup[] {
+  if (!groups.size) return [];
+  const labelled = lazily(() => labels ?? buildTextLabels([...atoms], opts, [...bonds]));
+  const font = toWorld(opts.fontPx, zoom, opts.units);
+  const boxes = lazily(() => inkBoxes(labelled(), font, labelSetOf(opts)));
+  // (as large as every note beside an atom or a bond is)
+  const small = opts.fontPx * ANNOTATION_SIZE * labelSetOf(opts).subscriptSize;
+  const L = bondLengthOf(atoms, bonds, font);
+  return [...groups].flatMap(([id, { mark, members }]): BracketedGroup[] => {
+    if (mark.type === "DAT" || mark.type === "MUL" || mark.type === "SUP") return [];
+    const at = [...members].map((i) => ({ x: atoms[i].x, y: atoms[i].y }));
+    const round = mark.bracketStyle === "paren";
+    const out = bonds.flatMap((b) => {
+      const within = members.has(b.a1);
+      if (b.endpoints?.length || within === members.has(b.a2)) return [];
+      return [{ inside: atoms[within ? b.a1 : b.a2], outside: atoms[within ? b.a2 : b.a1] }];
+    });
+    // (left by one bond: what its own labels take, which the bracket past its far end stands clear of)
+    const taken =
+      out.length === 1
+        ? inkBoxes(labelled().filter((t) => members.has(t.atom ?? t.markOf ?? -1)), font, labelSetOf(opts)).flatMap((b) => [b.minX, b.maxX].flatMap((x) => [b.minY, b.maxY].map((y) => ({ x, y }))))
+        : [];
+    const reaching = (half?: number) => {
+      const brackets = groupBrackets(out, at, L, L * END_CLEAR + font * 0.5, round, half, taken);
+      const last = lastBracket(brackets);
+      const words = (text: string, end: "lower" | "upper") => (last && text ? bracketWords(text, last[end], { x: -last.inward.x, y: -last.inward.y }, small, opts, zoom) : null);
+      return {
+        lines: brackets.map((k) => bracketLine(k, round)),
+        text: words(bracketLabel(mark), "lower"),
+        connect: mark.connect === "HH" || mark.connect === "HT" ? words(mark.connect.toLowerCase(), "upper") : null,
+      };
+    };
+    // (how many labels and bonds stand where a bracket of these, or what is written by it, is drawn: none in the way of most)
+    const others = lazily(() => bonds.filter((b) => !b.endpoints?.length && members.has(b.a1) === members.has(b.a2)).map((b) => [atoms[b.a1], atoms[b.a2]] as const));
+    const met = (g: ReturnType<typeof reaching>) => {
+      const written = [g.text, g.connect].flatMap((t) => (t ? [wordsBox(t, opts, zoom)] : []));
+      const strokes = g.lines.flatMap((l) => l.slice(1).map((q, j) => [l[j], q] as const));
+      return (
+        written.reduce((n, w) => n + boxes().filter((b) => b.minX < w.maxX && b.maxX > w.minX && b.minY < w.maxY && b.maxY > w.minY).length + others().filter(([p, q]) => segmentMeetsBox(p, q, w)).length, 0) +
+        boxes().filter((b) => strokes.some(([p, q]) => segmentMeetsBox(p, q, b))).length +
+        others().filter(([p, q]) => strokes.some(([r, s]) => segmentsCross(p, q, r, s))).length
+      );
+    };
+    let drawn = reaching();
+    if (out.length && (drawn.text || drawn.connect)) {
+      let least = met(drawn);
+      for (let half = UNIT_HALF + 0.05; least && half <= UNIT_HALF_MOST + 1e-9; half += 0.05) {
+        const taller = reaching(half);
+        const n = met(taller);
+        if (n < least) [drawn, least] = [taller, n];
+      }
+    }
+    return [{ id, mark, round, ...drawn }];
+  });
+}
+
+/**
+ * The brackets of a file's polymer and other bracketed Sgroups (CTfile
+ * Formats' SRU, COP, MON, MER, CRO, MOD, GRA, COM, MIX, FOR, ANY, GEN),
+ * worked out from where their atoms are: one across each bond out of the
+ * group, at its middle, its ends turned in towards the group - a second past
+ * its far end where that is one bond alone, or, for a group with no bond out,
+ * one either side of it - in square brackets or
+ * parentheses as the file has them, with what the group is set small at the
+ * lower outside end of its last bracket (an SRU's n), and its connectivity
+ * (hh, ht) at the upper. A data Sgroup's data is set small beneath its atoms.
+ * A multiple group and an abbreviation shown expanded are their atoms alone.
+ */
+function sgroupDrawing(atoms: Atom[], bonds: Bond[], opts: LayoutOptions, zoom: number, labels: readonly TextItem[]): { lines: LineSeg[]; texts: TextItem[] } {
+  const lines: LineSeg[] = [];
+  const texts: TextItem[] = [];
+  const groups = groupsOf(atoms);
   if (!groups.size) return { lines, texts };
   const units = opts.units ?? "px";
   const lwPx = Math.max(units === "world" ? opts.lineWidthPx * zoom : opts.lineWidthPx, leastLinePx(opts));
   const fontPx = opts.fontPx * ANNOTATION_SIZE;
   const font = toWorld(opts.fontPx, zoom, opts.units);
-  const lens = bonds.map((b) => Math.hypot(atoms[b.a1].x - atoms[b.a2].x, atoms[b.a1].y - atoms[b.a2].y)).filter((l) => l > 1e-9).sort((p, q) => p - q);
-  const L = lens[lens.length >> 1] ?? font * 3;
-  const seg = (p: Vec2, q: Vec2) => lines.push({ x1: p.x, y1: p.y, x2: q.x, y2: q.y, widthPx: lwPx });
-  const note = (at: Vec2, text: string) =>
-    texts.push({ x: at.x, y: at.y, text, fontPx, runs: [{ text, sup: true }], anchorRun: 0, beside: true });
+  const L = bondLengthOf(atoms, bonds, font);
+  const line = pxToWorld(lwPx, zoom);
+  const note = (at: Vec2, text: string, by: TextItem["by"]) =>
+    texts.push({ x: at.x, y: at.y, text, fontPx, runs: [{ text, sup: true }], anchorRun: 0, beside: true, by });
+  // (the first made, whatever the order they are given in: the same as its structure is drawn on, leaving the page)
+  const byOf = (group: number, members: ReadonlySet<number>) => ({ group, atom: firstMade(atoms, members) });
   let dataRow = 0;
   for (const { mark, members } of groups.values()) {
-    const xs = [...members].map((i) => atoms[i].x);
-    const ys = [...members].map((i) => atoms[i].y);
     if (mark.type === "DAT") {
+      const at = [...members].map((i) => ({ x: atoms[i].x, y: atoms[i].y }));
+      const xs = at.map((p) => p.x);
+      const ys = at.map((p) => p.y);
       const text = [...(mark.field?.data ?? []), mark.field?.units ?? ""].filter(Boolean).join(" ");
-      if (text) note({ x: (least(xs) + greatest(xs)) / 2, y: least(ys) - L * (0.6 + 0.35 * dataRow++) - font * 0.5 }, text);
-      continue;
+      if (text) note({ x: (least(xs) + greatest(xs)) / 2, y: least(ys) - L * (0.6 + 0.35 * dataRow++) - font * 0.5 }, text, byOf(mark.id, members));
     }
-    if (mark.type === "MUL" || mark.type === "SUP") continue;
-    // a bracket: from its centre `c`, `half` either way along `n`, its ends turned in along `inward`
-    const brackets: { c: Vec2; n: Vec2; inward: Vec2; half: number }[] = [];
-    for (const b of bonds) {
-      if (b.endpoints?.length) continue;
-      const in1 = members.has(b.a1);
-      if (in1 === members.has(b.a2)) continue;
-      const inside = in1 ? atoms[b.a1] : atoms[b.a2];
-      const outside = in1 ? atoms[b.a2] : atoms[b.a1];
-      const d = vsub({ x: inside.x, y: inside.y }, { x: outside.x, y: outside.y });
-      const len = vlen(d);
-      if (len < 1e-9) continue;
-      const inward = vscale(d, 1 / len);
-      brackets.push({ c: vscale(vadd(inside, outside), 0.5), n: vperp(inward), inward, half: L * 0.35 });
-    }
-    if (!brackets.length) {
-      const pad = L * 0.4 + font * 0.5;
-      const cy = (least(ys) + greatest(ys)) / 2;
-      const half = (greatest(ys) - least(ys)) / 2 + pad;
-      brackets.push({ c: { x: least(xs) - pad, y: cy }, n: { x: 0, y: 1 }, inward: { x: 1, y: 0 }, half });
-      brackets.push({ c: { x: greatest(xs) + pad, y: cy }, n: { x: 0, y: 1 }, inward: { x: -1, y: 0 }, half });
-    }
-    const tick = L * 0.1;
-    for (const k of brackets) {
-      const a = vsub(k.c, vscale(k.n, k.half));
-      const b = vadd(k.c, vscale(k.n, k.half));
-      if (mark.bracketStyle === "paren") {
-        // a parenthesis: bowed out from the group, its ends at the bracket's
-        const pts: Vec2[] = [];
-        for (let j = 0; j <= 8; j++) {
-          const t = -1 + j / 4;
-          pts.push(vadd(vadd(k.c, vscale(k.n, t * k.half)), vscale(k.inward, -tick * (1 - t * t) + tick)));
-        }
-        for (let j = 0; j < pts.length - 1; j++) seg(pts[j], pts[j + 1]);
-      } else {
-        seg(a, b);
-        seg(a, vadd(a, vscale(k.inward, tick)));
-        seg(b, vadd(b, vscale(k.inward, tick)));
+  }
+  for (const { id, round, lines: drawn, text, connect } of bracketedGroups(atoms, bonds, opts, zoom, groups, labels)) {
+    for (const p of drawn)
+      for (let j = 0; j + 1 < p.length; j++) {
+        // (its line between two corners drawn on by half its width, so that its ends meet it square; a round one's pieces, each on into the next)
+        const on = round || j === 1 ? line / 2 : 0;
+        const d = vsub(p[j + 1], p[j]);
+        const u = vscale(d, on / Math.max(vlen(d), 1e-9));
+        const [q, r] = [round && j === 0 ? p[j] : vsub(p[j], u), round && j + 2 === p.length ? p[j + 1] : vadd(p[j + 1], u)];
+        lines.push({ x1: q.x, y1: q.y, x2: r.x, y2: r.y, widthPx: lwPx });
       }
-    }
     // what it is, by its last bracket's lower outside end; its connectivity by the upper
-    const last = brackets.reduce((p, q) => (q.c.x > p.c.x + 1e-9 ? q : p));
-    const ends = [vsub(last.c, vscale(last.n, last.half)), vadd(last.c, vscale(last.n, last.half))].sort((p, q) => p.y - q.y);
-    const out = vscale(last.inward, -font * 0.45);
-    const text = bracketLabel(mark);
-    if (text) note(vadd(ends[0], out), text);
-    if (mark.connect === "HH" || mark.connect === "HT") note(vadd(ends[1], out), mark.connect.toLowerCase());
+    const by = byOf(id, groups.get(id)!.members);
+    texts.push(...[text, connect].flatMap((t) => (t ? { ...t, by } : [])));
   }
   return { lines, texts };
+}
+
+/** How far what is set by a bracket stands from the end of it, in its own ems. */
+const WORDS_CLEAR = 0.25;
+
+/** What is written by a bracket, as it is set: a letter alone - n, a number not said - in italics, a sign at the end of a charge a minus sign. */
+export function bracketRuns(text: string): TextRun[] {
+  const said = text.replace(/^(\d*)-$/, "$1\u2212");
+  const out: TextRun[] = [];
+  for (const m of said.matchAll(/[a-z]+|[^a-z]+/gi)) out.push(/^[a-z]$/i.test(m[0]) ? { text: m[0], italic: true } : { text: m[0] });
+  return out;
+}
+
+/** What is written by an end of a bracket, `away` the way out from what the bracket is round: its middle level with the end, its near side clear of the line. `set in` given runs, or as `bracketRuns` has the text. */
+export function bracketWords(text: string, end: Vec2, away: Vec2, fontPx: number, opts: LayoutOptions, zoom: number, runs: TextRun[] = bracketRuns(text)): TextItem {
+  const set = labelSetOf(opts);
+  const size = toWorld(fontPx, zoom, opts.units);
+  const w = runsWidth(runs, size, set);
+  const first = runWidth(runFont(runs[0], set), [...runs[0].text][0], size);
+  const h = labelFont(set.fontFamily).capHeight * size;
+  // (as far out as its box, met on the way out from the end, is from its middle)
+  const reach = Math.min(w / 2 / Math.max(Math.abs(away.x), 1e-9), h / 2 / Math.max(Math.abs(away.y), 1e-9)) + WORDS_CLEAR * size;
+  const c = vadd(end, vscale(away, reach));
+  return { x: c.x - w / 2 + first / 2, y: c.y, text: runs.map((r) => r.text).join(""), fontPx, runs, anchorRun: 0 };
 }
 
 export function layoutMolecule(
@@ -5671,29 +6702,43 @@ export function layoutMolecule(
   zoom: number,
   /** A gesture under way on the drawing (a drag): what is read of its configuration kept as last read, read again once it ends (`centresLabelled`). */
   held = false,
+  /** The drawing turned whole, laid out at one place of the turn after another: the same layout, what the turn does not change taken as noted the first time. */
+  turning?: Turning,
+  /** Filled with whose each line, shape and filled circle of it is. */
+  whose?: Whose,
 ): Layout {
   // (the page's stereocentres among the wedges' narrow ends, read once for the layout and only where asked: the wavy bond's side, the
   //  groups' labels)
-  const charged = chargesAsDrawn(drawn, given);
+  const charged = turning?.motion ? drawn : chargesAsDrawn(drawn, given, opts);
   let read: ReadonlySet<number> | undefined;
   const centres = () => (read ??= wedgedCentres(charged, given, held));
-  const bonds = unspecifiedDoubles(drawn, given, centres);
-  const atoms = cumulatedShown(charged, bonds);
+  const noted = turning?.motion ? turning.kept : undefined;
+  const bonds = noted?.bonds ?? unspecifiedDoubles(drawn, given, centres);
+  const atoms = noted ? noted.atoms.map((a, i) => ({ ...a, x: drawn[i].x, y: drawn[i].y })) : cumulatedShown(charged, bonds);
+  const sums = noted?.sums ?? bondValenceSums(atoms, bonds);
   // (each label in its atom's colour, where it has one - a charge set
   // beside a bare vertex too)
-  const labels = buildTextLabels(atoms, opts, bonds).map((t) => {
+  const labels = buildTextLabels(atoms, opts, bonds, sums).map((t) => {
     const color = atoms[t.atom ?? t.markOf ?? -1]?.color;
     return color ? { ...t, color } : t;
   });
-  const prim = buildAllPrimitives(atoms, bonds, opts, zoom, labels);
+  const hulls = hullsOf(toWorld(opts.fontPx, zoom, opts.units), labelSetOf(opts), noted?.hulls);
+  const bondsDrawn: TurnedBonds | undefined = turning && { kept: noted?.drawn ?? [], anew: 0, ...(noted ? { motion: turning.motion } : {}) };
+  const prim = buildAllPrimitives(atoms, bonds, opts, zoom, labels, hulls, bondsDrawn, whose);
   // what is said about bonds, atoms and whole structures (IUPAC GR-11)
-  const groups = centresLabelled(atoms, bonds, centres, (group, part) => {
-    centres();
-    return groupTurnedIsMirror(group, part);
-  });
+  const groups =
+    noted?.groups ??
+    centresLabelled(atoms, bonds, centres, (group, part) => {
+      centres();
+      return groupTurnedIsMirror(group, part);
+    });
+  if (turning) {
+    turning.anew = bondsDrawn!.anew;
+    if (!noted) turning.kept = { atoms, bonds, sums, groups, drawn: bondsDrawn!.kept, hulls: new Map() };
+  }
   // (each list put on as it is, not spread into one call: one may be as long as the drawing's atoms - lib/chem/lists)
   pushAll(prim.lines, centreStrokes(atoms, bonds, opts, zoom));
-  const sgroups = sgroupDrawing(atoms, bonds, opts, zoom);
+  const sgroups = sgroupDrawing(atoms, bonds, opts, zoom, labels);
   pushAll(prim.lines, sgroups.lines);
   const texts = [
     ...sgroups.texts,
@@ -5707,9 +6752,13 @@ export function layoutMolecule(
   const units = opts.units ?? "px";
   const lwPx = Math.max(units === "world" ? opts.lineWidthPx * zoom : opts.lineWidthPx, leastLinePx(opts));
   const marks = labelMarks(texts, toWorld(opts.fontPx, zoom, opts.units), labelSetOf(opts), pxToWorld(lwPx, zoom), lwPx);
-  pushAll(prim.lines, marks.lines);
-  pushAll(prim.polys, marks.polys);
-  pushAll(prim.fills, marks.fills);
+  for (const kind of ["lines", "polys", "fills"] as const) {
+    if (whose && marks[kind].length) {
+      while (whose[kind].length < prim[kind].length) whose[kind].push(NOBODY);
+      pushAll(whose[kind], marks.whose[kind]);
+    }
+    pushAll<LineSeg | Poly | Circle>(prim[kind], marks[kind]);
+  }
   // behind it all, the rings' fills and the parts' highlights
   const under = underOf(atoms, bonds, labels, opts, zoom);
   // A label hangs off its atom, so the drawing is wider than the atoms are:
@@ -5722,6 +6771,7 @@ export function layoutMolecule(
         texts,
         toWorld(opts.fontPx, zoom, opts.units),
         labelSetOf(opts),
+        hulls,
       ),
       prim,
       zoom,
@@ -5789,20 +6839,20 @@ export function ringOfKey(atoms: readonly Atom[], bonds: readonly Bond[], key: s
 
 /** Points round `c` at radius `r`. */
 function roundOf(c: Vec2, r: number, n = 32): Vec2[] {
-  return Array.from({ length: n }, (_, k) => ({ x: c.x + r * Math.cos((2 * Math.PI * k) / n), y: c.y + r * Math.sin((2 * Math.PI * k) / n) }));
+  return Array.from({ length: n }, (_, k) => ({ x: c.x + r * ownMath.cos((2 * Math.PI * k) / n), y: c.y + r * ownMath.sin((2 * Math.PI * k) / n) }));
 }
 
 /** A band from `p` to `q`, `h` either side of its line, its ends round. */
 function bandOf(p: Vec2, q: Vec2, h: number, n = 12): Vec2[] {
-  const a = Math.atan2(q.y - p.y, q.x - p.x);
+  const a = ownMath.atan2(q.y - p.y, q.x - p.x);
   const out: Vec2[] = [];
   for (let k = 0; k <= n; k++) {
     const t = a - Math.PI / 2 - (Math.PI * k) / n;
-    out.push({ x: p.x + h * Math.cos(t), y: p.y + h * Math.sin(t) });
+    out.push({ x: p.x + h * ownMath.cos(t), y: p.y + h * ownMath.sin(t) });
   }
   for (let k = 0; k <= n; k++) {
     const t = a + Math.PI / 2 - (Math.PI * k) / n;
-    out.push({ x: q.x + h * Math.cos(t), y: q.y + h * Math.sin(t) });
+    out.push({ x: q.x + h * ownMath.cos(t), y: q.y + h * ownMath.sin(t) });
   }
   return out;
 }
@@ -5817,7 +6867,7 @@ function roundedBox(left: number, bottom: number, right: number, top: number, r:
     [right - rr, bottom + rr, (3 * Math.PI) / 2],
   ];
   return corners.flatMap(([cx, cy, from]) =>
-    Array.from({ length: n + 1 }, (_, k) => ({ x: cx + rr * Math.cos(from + (Math.PI / 2) * (k / n)), y: cy + rr * Math.sin(from + (Math.PI / 2) * (k / n)) })),
+    Array.from({ length: n + 1 }, (_, k) => ({ x: cx + rr * ownMath.cos(from + (Math.PI / 2) * (k / n)), y: cy + rr * ownMath.sin(from + (Math.PI / 2) * (k / n)) })),
   );
 }
 
@@ -5959,30 +7009,78 @@ export function fontStack(family: string): string {
     .join(", ");
 }
 
-/** A label as the canvas draws it: set by `placeLabel`, run by run. */
+/**
+ * How a picture holds its letters: as text in typefaces it names (false), as
+ * text whose letters it carries too (true; ./svgFonts), or "drawn", as shapes
+ * (./svgOutlines) - for a picture that is made a bitmap, which is then whole
+ * at its first drawing.
+ */
+export type SvgLetters = boolean | "drawn";
+
+/** A run as an SVG writes it: where its baseline starts, y down, its size, what it is set in - as attributes say it, and the letters it is placed by - and its colour; `halo`, the ground round its letters in place of them. */
+type SvgRun = { x: number; y: number; size: number; text: string; font: LabelFont; typeface: string; as?: LetterCut; color: string; halo?: boolean };
+
+/** The paint of a run's letters, `thicker` ems further out all round where they are upright ones standing in for bold. */
+function paintOf({ color, halo, size }: SvgRun, thicker = 0): string {
+  const line = (ems: number) => `stroke="${xmlAttr(color)}" stroke-width="${ems * 2 * size}" stroke-linejoin="round"`;
+  if (halo) return `fill="none" ${line(HALO_EMS + thicker)}`;
+  return `fill="${xmlAttr(color)}" ${thicker ? line(thicker) : 'stroke="none"'}`;
+}
+
+/** A run as an SVG's `<text>`: its spaces kept, and its letters where the canvas draws them (./svgPieces) - a reader told not to kern them again by itself, where Meno knows how they are kerned. */
+function svgText(run: SvgRun): string {
+  const { x, y, size, text, font, as } = run;
+  const [first, ...rest] = svgPieces(font, text, !!(as?.bold || as?.italic || as?.weight));
+  return (
+    `<text x="${x}" y="${y}"${losesSpaces(text) ? ' xml:space="preserve"' : ""}${font.places ? ' style="font-kerning:none"' : ""} ${run.typeface} ${paintOf(run)} text-anchor="start">${escapeXml(first.text)}` +
+    rest.map((p) => `<tspan x="${x + p.at * size}">${escapeXml(p.text)}</tspan>`).join("") +
+    `</text>`
+  );
+}
+
+/** A run with its letters drawn, as the canvas draws them (./svgOutlines); one with a letter no file has, still text. */
+function svgOutlined(run: SvgRun): string {
+  const drawn = outlinedRun(run.font, xmlChars(run.text), run.x, run.y, run.size, run.as);
+  if (!drawn) return svgText(run);
+  const { d, thickened } = drawn;
+  return (d ? `<path d="${d}" ${paintOf(run)} />` : "") + (thickened ? `<path d="${thickened}" ${paintOf(run, THICKENED)} />` : "");
+}
+
 /** How far a text's halo reaches out round its letters, in ems of them: as the canvas's (StereoInk3D, its outline's width). */
 export const HALO_EMS = 0.12;
 
+/** The weight a run is set in, as an SVG says it: "bold", or a weight between by its number; nothing for the typeface's regular one. */
+const fontWeight = (run: PlacedRun): string => {
+  const w = run.weight ?? (run.bold ? 700 : undefined);
+  return w === undefined ? "" : ` font-weight="${w === 700 ? "bold" : w}"`;
+};
+
+/** A label as the canvas draws it: set by `placeLabel`, run by run. */
 function svgLabel(
   t: TextItem,
   fontSize: number,
   set: LabelSet,
   fill: string,
+  letters: SvgLetters,
   use?: TextUse,
 ): string {
-  const fontFamily = xmlAttr(fontStack(set.fontFamily ?? "Arial"));
+  const family = set.fontFamily ?? "Arial";
+  const fontFamily = xmlAttr(fontStack(family));
   let out = "";
   const runs = placeLabel(t, fontSize, set).filter((run) => !run.mark);
-  if (use) for (const run of runs) noteText(use, set.fontFamily ?? "Arial", !!run.bold, !!run.italic, xmlChars(run.text));
-  const text = (run: (typeof runs)[number], paint: string) =>
-    `<text x="${run.x}" y="${-run.y}" font-family="${fontFamily}"` +
-    ` font-size="${run.size}"${run.italic ? ' font-style="italic"' : ""}${run.bold ? ' font-weight="bold"' : ""} ${paint}` +
-    ` text-anchor="start">${escapeXml(run.text)}</text>`;
+  // (each run in its typeface: its own, where it has one - letters of words marked so - or the label's)
+  if (use) for (const run of runs) noteText(use, run.family ?? family, run, xmlChars(run.text));
+  const written = (run: (typeof runs)[number], color: string, halo = false) =>
+    (letters === "drawn" ? svgOutlined : svgText)({
+      x: run.x, y: -run.y, size: run.size, text: run.text, font: runFont(run, set), as: { bold: isHeavy(run), italic: run.italic, weight: run.weight }, color, halo,
+      typeface: `font-family="${run.family ? xmlAttr(fontStack(run.family)) : fontFamily}"` +
+        ` font-size="${run.size}"${run.italic ? ' font-style="italic"' : ""}${fontWeight(run)}`,
+    });
   // (a halo: a stroke round the letters, as far out round them as the canvas's outline - HALO_EMS of their size - every run's
   // first, then every run's letters, so that no halo lies over the letters of the run before it: one outline, as the canvas sets it)
-  if (t.halo) for (const run of runs) out += text(run, `fill="none" stroke="${xmlAttr(svgColor(t.halo, "white"))}" stroke-width="${HALO_EMS * 2 * run.size}" stroke-linejoin="round"`);
+  if (t.halo) for (const run of runs) out += written(run, svgColor(t.halo, "white"), true);
   // (a mark is drawn with the lines and shapes)
-  for (const run of runs) out += text(run, `fill="${xmlAttr(svgColor(run.color, fill))}" stroke="none"`);
+  for (const run of runs) out += written(run, svgColor(run.color, fill));
   return out;
 }
 
@@ -5999,9 +7097,22 @@ export class SolidsNotDrawn extends Error {
   }
 }
 
-/** Whether `layout` holds molecules in 3D - their balls and sticks, or a measurement's lines on them - which a picture shows only as their image. */
+/** Whether `layout` holds molecules in 3D - their balls and sticks, or a measurement's lines or value's chip on them - which a picture shows only as their image. */
 export function solidsHeld(layout: Pick<Layout, "solids" | "measures">): boolean {
-  return !!layout.solids?.length || !!layout.measures?.some((m) => m.lines.length > 0 || m.fan.length > 0);
+  return !!layout.solids?.length || !!layout.measures?.some((m) => m.lines.length > 0 || m.fan.length > 0 || !!m.chip);
+}
+
+/** What `createSVG` shows of a layout: its bounds with the margin round them, in the layout's units, and the pixels to one. */
+function svgView(layout: Layout, opts: LayoutOptions) {
+  const zoom = layout.zoom > 0 ? layout.zoom : 1;
+  const b = expandBounds(layout.bounds, opts.paddingPx / zoom);
+  return { zoom, b, width: b.max.x - b.min.x, height: b.max.y - b.min.y };
+}
+
+/** The size `createSVG` says a layout's picture is, in CSS pixels, and the box of the page it shows, in the layout's units. */
+export function svgSize(layout: Layout, opts: LayoutOptions): { width: number; height: number; box: { x0: number; x1: number; y0: number; y1: number } } {
+  const { zoom, b, width, height } = svgView(layout, opts);
+  return { width: width * zoom, height: height * zoom, box: { x0: b.min.x, x1: b.max.x, y0: b.min.y, y1: b.max.y } };
 }
 
 /**
@@ -6009,28 +7120,30 @@ export function solidsHeld(layout: Pick<Layout, "solids" | "measures">): boolean
  * coordinates the layout is in: a line's width and a label's font size are
  * converted out of pixels with the zoom the layout was built for, so the
  * drawing keeps its proportions at any size it is shown at. The px size the
- * layout was built for is kept as the SVG's own width and height.
+ * layout was built for is kept as the SVG's own width and height. Its letters
+ * are text, named only, unless asked for otherwise (`SvgLetters`).
  */
-export function createSVG(layout: Layout, opts: LayoutOptions, embedFonts = false): string {
+export function createSVG(layout: Layout, opts: LayoutOptions, letters: SvgLetters = false): string {
   if (solidsHeld(layout) && !layout.solidsImage) throw new SolidsNotDrawn();
-  const zoom = layout.zoom > 0 ? layout.zoom : 1;
+  const { zoom, b, width, height } = svgView(layout, opts);
   const toCoord = (px: number) => px / zoom;
-  const b = expandBounds(layout.bounds, toCoord(opts.paddingPx));
-  const width = b.max.x - b.min.x;
-  const height = b.max.y - b.min.y;
   const vb = `${b.min.x} ${-b.max.y} ${width} ${height}`;
   const stroke = opts.bondColor ?? "black";
   const fill = opts.labelColor ?? "black";
   const set = labelSetOf(opts);
   const strokeWidth = toWorld(opts.lineWidthPx, zoom, opts.units);
-  const fontSize = toWorld(opts.fontPx, zoom, opts.units);
-  // (with `embedFonts`: the characters of the text, by typeface, for the letters the picture carries - ./svgFonts)
-  const use: TextUse | undefined = embedFonts ? new Map() : undefined;
+  // (the characters of the text, by typeface, for the letters the picture carries - ./svgFonts)
+  const use: TextUse | undefined = letters === true ? new Map() : undefined;
   let s = "";
   s += `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}"` +
     ` width="${width * zoom}" height="${height * zoom}" fill="none">`;
   const rootEnd = s.length;
-  // under it all: the shapes on the page, each filled, its line over its fill
+  // under it all: the pictures on the page, each turned about its middle
+  for (const p of layout.pictures ?? []) {
+    s += `<image href="${xmlAttr(p.href)}" x="${p.x - p.w / 2}" y="${-p.y - p.h / 2}" width="${p.w}" height="${p.h}" preserveAspectRatio="none"` +
+      (p.turn ? ` transform="rotate(${(-p.turn * 180) / Math.PI} ${p.x} ${-p.y})"` : "") + " />";
+  }
+  // over them, the shapes on the page, each filled, its line over its fill
   const curvePath = (pts: readonly Vec2[]) => {
     let d = `M${pts[0].x} ${-pts[0].y}`;
     for (let i = 1; i + 2 < pts.length; i += 3) d += `C${pts[i].x} ${-pts[i].y} ${pts[i + 1].x} ${-pts[i + 1].y} ${pts[i + 2].x} ${-pts[i + 2].y}`;
@@ -6092,12 +7205,18 @@ export function createSVG(layout: Layout, opts: LayoutOptions, embedFonts = fals
       ` stroke-linecap="${c.round ? "round" : "butt"}" stroke-linejoin="round" />`;
   }
   for (const c of layout.circles || []) {
+    const width = strokeWidth * (c.times ?? 1);
+    if (c.arc) {
+      const [start, ...on] = arcCurve(c).map((p) => `${p.x} ${-p.y}`);
+      s += `<path d="M${start}${on.map((p, i) => `${i % 3 ? " " : "C"}${p}`).join("")}" fill="none" stroke="${xmlAttr(svgColor(c.color, stroke))}" stroke-width="${width}" />`;
+      continue;
+    }
     s +=
       c.squash != null && c.squash < 1
         ? `<ellipse cx="${c.c.x}" cy="${-c.c.y}" rx="${c.r}" ry="${c.r * c.squash}"` +
           ` transform="rotate(${(-(c.angle ?? 0) * 180) / Math.PI} ${c.c.x} ${-c.c.y})"` +
-          ` fill="none" stroke="${xmlAttr(svgColor(c.color, stroke))}" stroke-width="${strokeWidth}" />`
-        : `<circle cx="${c.c.x}" cy="${-c.c.y}" r="${c.r}" fill="none" stroke="${xmlAttr(svgColor(c.color, stroke))}" stroke-width="${strokeWidth}" />`;
+          ` fill="none" stroke="${xmlAttr(svgColor(c.color, stroke))}" stroke-width="${width}" />`
+        : `<circle cx="${c.c.x}" cy="${-c.c.y}" r="${c.r}" fill="none" stroke="${xmlAttr(svgColor(c.color, stroke))}" stroke-width="${width}" />`;
   }
   layout.lines.forEach((l, i) => {
     const w = toCoord(l.widthPx > 0 ? l.widthPx : 1);
@@ -6106,7 +7225,7 @@ export function createSVG(layout: Layout, opts: LayoutOptions, embedFonts = fals
       ` stroke-linejoin="miter" stroke-miterlimit="2" />`;
   });
   for (const t of layout.texts) {
-    s += svgLabel(t, t.ownSize ? toWorld(t.fontPx, zoom, opts.units) : fontSize, t.family ? { ...set, fontFamily: t.family } : set, svgColor(t.color, fill), use);
+    s += svgLabel(t, textSize(t, opts, zoom), t.family ? inTypeface(set, t.family) : set, svgColor(t.color, fill), letters, use);
   }
   const img = layout.solidsImage;
   // (an image with no href: the molecules are drawn under the SVG, not in it - a copy's picture lays what is over them on its own canvas)
@@ -6116,11 +7235,12 @@ export function createSVG(layout: Layout, opts: LayoutOptions, embedFonts = fals
   }
   // (R, S, E and Z on them, over them)
   for (const t of layout.solidsTexts ?? []) {
-    s += svgLabel(t, t.ownSize ? toWorld(t.fontPx, zoom, opts.units) : fontSize, t.family ? { ...set, fontFamily: t.family } : set, svgColor(t.color, fill), use);
+    s += svgLabel(t, textSize(t, opts, zoom), t.family ? inTypeface(set, t.family) : set, svgColor(t.color, fill), letters, use);
   }
   // (their measurements' lines and fans are in the molecules' image, in
-  // depth among the atoms: only the values are written over it)
-  for (const m of layout.measures ?? []) s += svgMeasure(m, set.fontFamily, use);
+  // depth among the atoms, and their values' chips over them: only what is
+  // said over a molecule is written over it)
+  for (const m of layout.measures ?? []) if (!m.chip) s += svgMeasure(m, set.fontFamily, letters, use);
   // a pen's writing, over everything
   for (const k of layout.inks ?? []) if (k.over) s += svgInk(k);
   s += `</svg>`;
@@ -6139,14 +7259,16 @@ function svgColor(css: string | undefined, otherwise = "black"): string {
 }
 
 /** A measurement's value as an SVG writes it, on its white ground. */
-function svgMeasure(m: MeasureMark, family: string | undefined, use?: TextUse): string {
+function svgMeasure(m: MeasureMark, family: string | undefined, letters: SvgLetters, use?: TextUse): string {
   const box = measureLabelBox(m, family);
-  if (use) noteText(use, family ?? "Arial", false, false, xmlChars(m.text));
+  if (use) noteText(use, family ?? "Arial", {}, xmlChars(m.text));
   return (
     `<rect x="${box.min.x}" y="${-box.max.y}" width="${box.max.x - box.min.x}" height="${box.max.y - box.min.y}"` +
     ` rx="${(box.max.y - box.min.y) / 2}" fill="white" fill-opacity="0.9" stroke="none" />` +
-    `<text x="${box.baseline.x}" y="${-box.baseline.y}" font-family="${xmlAttr(fontStack(family ?? "Arial"))}"` +
-    ` font-size="${m.size}" fill="${xmlAttr(m.color)}" stroke="none" text-anchor="start">${escapeXml(m.text)}</text>`
+    (letters === "drawn" ? svgOutlined : svgText)({
+      x: box.baseline.x, y: -box.baseline.y, size: m.size, text: m.text, font: labelFont(family), color: m.color,
+      typeface: `font-family="${xmlAttr(fontStack(family ?? "Arial"))}" font-size="${m.size}"`,
+    })
   );
 }
 

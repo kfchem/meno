@@ -7,9 +7,15 @@ import { MENO } from "../../../lib/chem/style";
 // across at the atom, and the bond's lines start there: the wedge never runs on into a triple bond, a spike between its outer lines
 // (lib/chem/layout2d `baseCut`). Each case is efavirenz's skeleton with another group on C4.
 
-/** How far, in bonds along it, the ink of the wedge on C4's bond to the group (atoms 11 and 12, as written) reaches: its solid's, or its hashes'. */
-function reachOf(smiles: string) {
-  const m = drawnFromSmiles(smiles);
+/**
+ * How far, in bonds along it, the ink of the wedge on C4's bond to the group (atoms 11 and 12, as written) reaches: its solid's, or
+ * its hashes'. `centred`: the group's double bond at atom 12 with its two lines picked centred.
+ */
+function reachOf(smiles: string, centred = false) {
+  const drawn = drawnFromSmiles(smiles);
+  const m = centred
+    ? { ...drawn, bonds: drawn.bonds.map((b) => (b.order === 2 && (b.a === 12 || b.b === 12) ? { ...b, doubleMode: "center" as const } : b)) }
+    : drawn;
   const { layout } = drawingLayout(m, { aromaticEnabled: false, aromaticRings: {} }, MENO);
   const at = new Map(m.atoms.map((a) => [a.id, a]));
   const bond = m.bonds.find((b) => (b.a === 11 && b.b === 12) || (b.a === 12 && b.b === 11))!;
@@ -45,9 +51,13 @@ describe("a wedge's broad end where it meets a bond", () => {
     }
   });
 
-  it("is cut along the next bond as before where that bond turns off: a trans alkene, an ethyl", { timeout: 60000 }, () => {
-    // (the cut follows the bond that carries on: a little past the atom, by where its edge crosses the wedge's)
-    expect(reachOf("O=C1Nc2ccc(Cl)cc2[C@](/C=C/C2CC2)(C(F)(F)F)O1").solid).toBeCloseTo(1.197, 2);
+  it("is cut along the next bond as before where that bond turns off: a trans alkene, centred and on its side, an ethyl", { timeout: 60000 }, () => {
+    // (the cut follows the bond that carries on: a little past the atom, by where its edge crosses the wedge's - a centred pair's
+    //  outer line's edge further on than a single line's)
+    expect(reachOf("O=C1Nc2ccc(Cl)cc2[C@](/C=C/C2CC2)(C(F)(F)F)O1", true).solid).toBeCloseTo(1.197, 2);
+    // (the trans alkene's second line to one side, toward its larger group, as Meno draws it - docs/LAYOUT-2D.md, *A double bond's
+    //  second line*: its own line runs along the bond as the ethyl's does, and the cut with it)
+    expect(reachOf("O=C1Nc2ccc(Cl)cc2[C@](/C=C/C2CC2)(C(F)(F)F)O1").solid).toBeCloseTo(1.088, 2);
     expect(reachOf("O=C1Nc2ccc(Cl)cc2[C@](CC)(C(F)(F)F)O1").solid).toBeCloseTo(1.088, 2);
   });
 });

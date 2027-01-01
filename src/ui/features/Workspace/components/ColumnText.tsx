@@ -12,17 +12,19 @@
 import * as THREE from "three";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync, useFrame, useThree } from "@react-three/fiber";
-import { COLORS } from "../../../theme/colors";
-import { TAU, follow } from "../../../theme/motion";
+import { CARET, COLORS } from "../../../theme/colors";
+import { TAU, follow, frameStep } from "../../../theme/motion";
 import { selFrom, selTo } from "../../../../lib/text/editing";
 import { lineComposing } from "../../../../lib/text/field";
 import { colouringFor } from "../../../../lib/text/colouring";
 import { useKinds } from "../../../../lib/io/kinds";
-import { useEditorStore } from "../store";
+import { useEditor, useEditorStore } from "../store";
 import type { WorkspaceText } from "../store/types";
 import { columnText } from "../../TextEditor/columnText";
+import { findInText, firstFrom } from "../../../../lib/text/find";
+import { FOUND, FOUND_COLOR, FOUND_NOW } from "./pdfMarks";
 import { BAR_EDGE, BAR_PX, NUMBER_PAD, PAD_PX } from "../../TextEditor/editor";
-import { BAND_PX, INK, LINE_PX, linePicture, PAPER, typeReady, xAt } from "../../TextEditor/linePictures";
+import { BAND_PX, INK, LINE_PX, linePicture, PAPER, typeHad, typeReady, xAt } from "../../TextEditor/linePictures";
 
 /** The column of line numbers: its colour, and its numbers'. */
 const GUTTER = "rgb(246, 248, 250)";
@@ -34,8 +36,7 @@ const SELECTED = 0.3;
 const SELECTED_AWAY = 0.15;
 /** How wide what is missing is marked, in px: a letter's width, about. */
 const WRONG_LEAST_PX = 8;
-/** The caret: how wide, and how long it shows and hides - steadily, a moment after a key. */
-const CARET_PX = 2;
+/** How long the caret shows and hides - steadily, a moment after a key. */
 const BLINK_MS = 530;
 
 /** `hidden`, its sheet only: its lines are on their way into the column, or back to the page (TextFlight). */
@@ -48,9 +49,13 @@ export default function ColumnText({ text, hidden = false }: { text: WorkspaceTe
   // (a box's middle, from its top left - its edges on the screen's pixels)
   const at = (x: number, top: number, w: number, h: number): [number, number, number] => [Math.round(x * dpr) / dpr + w / 2, -(Math.round(top * dpr) / dpr + h / 2), 0];
   const [, setTick] = useState(0);
-  const [typeIn, setTypeIn] = useState(false);
+  // (there from its first frame, once the type has come for any text)
+  const [typeIn, setTypeIn] = useState(typeHad);
   useEffect(() => {
-    void typeReady().then(() => setTypeIn(true));
+    void typeReady().then(() => {
+      setTypeIn(true);
+      setTick((t) => t + 1);
+    });
   }, []);
   useEffect(() => {
     // (drawn again before the next frame, once for all a task changed: an update made in an event React
@@ -85,7 +90,7 @@ export default function ColumnText({ text, hidden = false }: { text: WorkspaceTe
     const t = ed.thumbs;
     for (const k of ["v", "h"] as const) {
       const to = t[k] ? 1 : 0;
-      const n = follow(bars.current[k], to, Math.min(dt, 1 / 20), TAU.quick);
+      const n = follow(bars.current[k], to, frameStep(dt), TAU.quick);
       bars.current[k] = Math.abs(n - to) < 0.01 ? to : n;
       const m = barMats.current[k];
       if (m) m.opacity = BAR_SEEN * bars.current[k];
@@ -97,6 +102,8 @@ export default function ColumnText({ text, hidden = false }: { text: WorkspaceTe
     if (caretRef.current) caretRef.current.visible = ed.focused && (since < BLINK_MS || Math.floor(since / BLINK_MS) % 2 === 0);
   });
 
+  // (looked for in it: each place marked, the one gone to more strongly)
+  const find = useEditor((s) => s.textFind);
   // (coloured as what it is told to be by its name, or by what it held as it came - again as plugins are added or taken away)
   const told = useKinds();
   // (drawn again once a plugin's grammar has been made into a parser)
@@ -119,6 +126,8 @@ export default function ColumnText({ text, hidden = false }: { text: WorkspaceTe
     );
   const from = selFrom(ed.sel);
   const to = selTo(ed.sel);
+  const found = find && !comp ? findInText(ed.text, find.q) : [];
+  const gone = find ? Math.max(0, Math.min(find.now, found.length - 1)) : 0;
   for (let i = first; i <= last; i++) {
     const top = ed.topOf(i);
     const start = ed.lines.start(i);
@@ -144,6 +153,11 @@ export default function ColumnText({ text, hidden = false }: { text: WorkspaceTe
         const x1 = Math.max(ed.xOf(start + w.to), x0 + WRONG_LEAST_PX);
         box(`w${i}:${k}`, x0, top + LINE_PX - 3, x1 - x0, 2, COLORS.attention, 1, 2);
       });
+    }
+    for (let k = firstFrom(found, start); k < found.length && found[k][0] <= end; k++) {
+      const x0 = ed.xOf(Math.max(found[k][0], start));
+      const x1 = ed.xOf(Math.min(found[k][1], end));
+      if (x1 > x0) box(`f${i}:${k}`, x0, top, x1 - x0, LINE_PX, FOUND_COLOR, k === gone ? FOUND_NOW : FOUND, 1);
     }
     // (what is selected on the line - and past its end, where it goes on to the next)
     if (!comp && from !== to && from <= end && to > start) {
@@ -173,8 +187,8 @@ export default function ColumnText({ text, hidden = false }: { text: WorkspaceTe
     const start = ed.lines.start(caretLine);
     const x = comp ? left + xAt(ed.lines.line(caretLine).slice(0, comp.from - start) + comp.text, comp.from - start + comp.sel[0]) : ed.xOf(ed.sel.head);
     out.push(
-      <mesh key="caret" ref={caretRef} geometry={plane} position={at(x - CARET_PX / 2, ed.topOf(caretLine) + 1, CARET_PX, LINE_PX - 2)} scale={[CARET_PX, LINE_PX - 2, 1]} renderOrder={3}>
-        <meshBasicMaterial color={INK} depthTest={false} depthWrite={false} toneMapped={false} />
+      <mesh key="caret" ref={caretRef} geometry={plane} position={at(x - CARET.widthPx / 2, ed.topOf(caretLine) + 1, CARET.widthPx, LINE_PX - 2)} scale={[CARET.widthPx, LINE_PX - 2, 1]} renderOrder={3}>
+        <meshBasicMaterial color={CARET.color} depthTest={false} depthWrite={false} toneMapped={false} />
       </mesh>,
     );
   }

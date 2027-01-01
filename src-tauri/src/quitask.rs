@@ -4,9 +4,9 @@
 //! the system's `terminate:`, which ends the process at once: Tauri hears of
 //! none of them (no exit request, no close request), so the page never
 //! gets to ask about work not yet saved. Meno answers the system's
-//! `applicationShouldTerminate:` itself: with nothing unsaved (the page says
-//! so whenever it changes; not told, it counts as unsaved) it lets the quit
-//! go, as ever; with work unsaved and the main window open it
+//! `applicationShouldTerminate:` itself: with nothing unsaved and no file
+//! being written (the page says so whenever it changes; not told, it counts
+//! as unsaved) it lets the quit go, as ever; else, the main window open, it
 //! says "not now" and closes that window instead - the page then asks, or
 //! lets it go, exactly as for the close button - and the app ends as the
 //! window is gone (Tauri's own exit, the same as after the close button, so
@@ -37,10 +37,20 @@ pub fn decide(main_window_open: bool, unsaved: bool) -> Quit {
     }
 }
 
-/// Whether any tab has work not saved, as the page last said. Until it says, it is not known, which counts as unsaved.
+/// The answer to a request to quit: whether the process ends now. `close` closes the main window, and gives whether it could: a window that cannot be closed asks nothing, and lets the quit go. Before the process ends, by either way, `leave` sees to the files still being written (underway.rs) - nothing after it does.
+#[cfg(any(target_os = "macos", test))]
+pub fn goes_now(quit: Quit, close: impl FnOnce() -> bool, leave: impl FnOnce()) -> bool {
+    if quit == Quit::AskViaWindow && close() {
+        return false;
+    }
+    leave();
+    true
+}
+
+/// Whether any tab has work not saved, or a file is being written, as the page last said. Until it says, it is not known, which counts as unsaved.
 static UNSAVED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 
-/// The page telling whether any tab has unsaved work, whenever that changes.
+/// The page telling whether any tab has unsaved work, or a file is being written, whenever that changes.
 #[tauri::command]
 pub fn unsaved_state(unsaved: bool) {
     UNSAVED.store(unsaved, std::sync::atomic::Ordering::Relaxed);
@@ -48,7 +58,7 @@ pub fn unsaved_state(unsaved: bool) {
 
 #[cfg(target_os = "macos")]
 mod mac {
-    use super::{decide, Quit, UNSAVED};
+    use super::{decide, goes_now, UNSAVED};
     use objc2::rc::Retained;
     use objc2::runtime::{AnyClass, AnyObject, Sel};
     use objc2::{ffi, msg_send, sel};
@@ -63,17 +73,13 @@ mod mac {
 
     extern "C-unwind" fn should_terminate(_this: *mut AnyObject, _sel: Sel, _sender: *mut AnyObject) -> usize {
         let Some(app) = APP.get() else { return TERMINATE_NOW };
-        match decide(app.get_webview_window("main").is_some(), UNSAVED.load(std::sync::atomic::Ordering::Relaxed)) {
-            Quit::Go => TERMINATE_NOW,
-            Quit::AskViaWindow => {
-                if let Some(window) = app.get_webview_window("main") {
-                    // (the close request the page listens for, as for the close button; a window that cannot be closed lets the quit go)
-                    if window.close().is_err() {
-                        return TERMINATE_NOW;
-                    }
-                }
-                TERMINATE_CANCEL
-            }
+        let window = app.get_webview_window("main");
+        let quit = decide(window.is_some(), UNSAVED.load(std::sync::atomic::Ordering::Relaxed));
+        // (the close request the page listens for, as for the close button)
+        if goes_now(quit, || window.is_none_or(|w| w.close().is_ok()), crate::underway::leave) {
+            TERMINATE_NOW
+        } else {
+            TERMINATE_CANCEL
         }
     }
 
@@ -118,5 +124,25 @@ mod tests {
     fn a_quit_with_no_window_goes_at_once() {
         assert_eq!(decide(false, true), Quit::Go);
         assert_eq!(decide(false, false), Quit::Go);
+    }
+
+    /// What a quit does, in its order: the window asked to close, `closes` saying whether it can; the files being written seen to; the process ended.
+    fn done(quit: Quit, closes: bool) -> Vec<&'static str> {
+        let did = std::cell::RefCell::new(Vec::new());
+        let close = || {
+            did.borrow_mut().push("close");
+            closes
+        };
+        if goes_now(quit, close, || did.borrow_mut().push("leave")) {
+            did.borrow_mut().push("end");
+        }
+        did.into_inner()
+    }
+
+    #[test]
+    fn a_file_being_written_is_seen_to_before_the_process_ends_by_every_way_a_quit_goes() {
+        assert_eq!(done(Quit::Go, true), ["leave", "end"]);
+        assert_eq!(done(Quit::AskViaWindow, false), ["close", "leave", "end"], "the window cannot be closed");
+        assert_eq!(done(Quit::AskViaWindow, true), ["close"], "the window asks, and Meno goes on");
     }
 }

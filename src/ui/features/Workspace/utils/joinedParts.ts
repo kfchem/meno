@@ -3,12 +3,11 @@
  * several parts*): the atoms that share a number (`Atom.joined`) are one
  * structure, bonded or not - a salt, a complex, a map's side. The number is
  * all there is to it: every reader of bonds reads the bonds as they are, and
- * only what asks for a structure (chem/cleanUp `fragmentOf`,
- * `fragmentsHolding`; workflow/entries `structuresOf`) joins its parts.
+ * only what asks for a structure (chem/pieces `fragmentOf`,
+ * `fragmentsHolding`, `structuresOf`) joins its parts.
  */
-import { fragmentOf, fragmentsHolding } from "../chem/cleanUp";
+import { fragmentOf, fragmentsHolding, structuresOf } from "../chem/pieces";
 import type { Atom, Model } from "../store/types";
-import { structuresOf } from "../workflow/entries";
 
 /** A number no atom of `atoms` has: one past the highest. */
 export function freshJoined(atoms: readonly Pick<Atom, "joined">[]): number {
@@ -67,10 +66,10 @@ export function joinsSettled(model: Model): Model {
   return { ...model, atoms: model.atoms.map((a) => (a.joined != null && lone.has(a.joined) ? withoutJoined(a) : a)) };
 }
 
-/** Atoms brought in - a paste, a record added - with their numbers made fresh past those already here (`here`), so that what comes joins nothing on the page. */
-export function joinedAdded<A extends Pick<Atom, "joined">>(atoms: readonly A[], here: readonly Pick<Atom, "joined">[]): A[] {
+/** Atoms brought in - a paste, a record added - with their numbers made fresh from `first` (`freshJoined` of those already here), so that what comes joins nothing on the page. */
+export function joinedAdded<A extends Pick<Atom, "joined">>(atoms: readonly A[], first: number): A[] {
   if (!atoms.some((a) => a.joined != null)) return [...atoms];
-  let next = freshJoined(here);
+  let next = first;
   const fresh = new Map<number, number>();
   return atoms.map((a) => {
     if (a.joined == null) return a;

@@ -202,6 +202,25 @@ describe("an H at a ring fusion", () => {
   });
 });
 
+describe("a centre whose bonds all lie in rings", () => {
+  // three five-membered rings round a quaternary carbon (6): its bonds to N2 and to C5 each lie in two of the rings, its bonds to
+  // C7 and to N8 in one ring only
+  const tricycle = (hand: "@" | "@@") => fromSmiles(`C1CN2CN[C@@H]3[C${hand}]2(C1)NCN3`);
+  const ringsOn = (input: LayoutInput, p: number, q: number) =>
+    perceive(input).rings.filter((r) => r.some((v, k) => [v, r[(k + 1) % r.length]].sort().join() === [p, q].sort().join())).length;
+
+  it("is marked on a bond of one ring, never on a bond two rings share", () => {
+    for (const hand of ["@", "@@"] as const) {
+      const input = tricycle(hand);
+      expect([[6, 2], [6, 5], [6, 7], [6, 8]].map(([p, q]) => ringsOn(input, p, q))).toEqual([2, 2, 1, 1]);
+      const marks = layout2D(input).wedges.filter((w) => w.from === 6 || w.to === 6);
+      expect(marks).toHaveLength(1);
+      expect([7, 8]).toContain(marks[0].from === 6 ? marks[0].to : marks[0].from);
+      expect(readBack(input, 6)).toBe(input.atoms[6].tetra!.volume);
+    }
+  });
+});
+
 describe("a wedge that says nothing for sure", () => {
   // a centre with an H and three bonds in the page, two of them in a line:
   // a wedge on the third says the configuration only by luck

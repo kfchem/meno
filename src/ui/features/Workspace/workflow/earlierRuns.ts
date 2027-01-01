@@ -4,11 +4,13 @@
  * run the chemist keeps; a run drops the others, and the menu that starts
  * it says which, and what they gave, before it is pressed.
  */
-import type { StepRunKept, WorkflowStep } from "../store/types";
-import { entriesIn } from "./entries";
-import { allToRun, stepsAfter, stepsRun } from "./flow";
+import { finished } from "../../../../lib/jobs";
+import type { JobSeen, StepRunKept, WorkflowSet, WorkflowStep } from "../store/types";
+import { passSaid, type PassUnderWay } from "./cardState";
+import { allToRun, resultsOf, stepsAfter, stepsRun, type Flow } from "./flow";
 import { kindInfo } from "./kinds";
-import { dropsOnRun } from "./run";
+import { dropsOnRun, standing } from "./setsLaid";
+import { countedIn } from "./runGave";
 
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 const TIME = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -29,19 +31,35 @@ export function namesOf(ats: readonly number[], now = Date.now()): string[] {
 
 const counted = (n: number, one: string, many: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
-/** What an earlier run gave, in words: as many as both its exits held, of what they held - or none. */
+/** What an earlier run gave, in words: how many of each kind of thing its exits held (runGave `countedIn`) - "118 molecules", "4 molecules and 1 table" - or none. */
 export function gaveOf(run: StepRunKept): string {
-  const r = run.results;
-  if (!r) return "no results";
-  // (structures drawn, as a step of Meno's own gives them: as many as both exits held)
-  if (r.holds === "structures") {
-    const n = (r.drawn?.made.length ?? 0) + (r.drawn?.rest.length ?? 0);
-    return n ? counted(n, "structure", "structures") : "no results";
-  }
-  const all = [...r.molecules, ...r.rest];
-  if (!all.length) return "no results";
-  if (r.holds === "conformers") return counted(all.reduce((n, m) => n + entriesIn(m), 0), "conformer", "conformers");
-  return counted(all.length, "molecule", "molecules");
+  return countedIn(run).map(({ n, name }) => `${n.toLocaleString("en-US")} ${name}`).join(" and ") || "no results";
+}
+
+/** Whether anything stands in a step's set: on the page, or held in the set. */
+const holdsAny = (b: WorkflowSet) => !!(b.members?.length || b.collection?.length || b.drawnCollection?.length || b.table || b.number || b.chart || b.unread || b.notKept);
+
+/**
+ * Whose results stand under a step whose last run brought nothing in (`nothing`), in few words - "results from 14:02", as the card's row
+ * names that run - for its card to say with *Stopped* or *Failed*. None where nothing stands there. *Earlier results*, where a file of
+ * before runs said so kept them with a run that was itself stopped.
+ */
+export function resultsFrom(doc: Flow, step: WorkflowStep, now = Date.now()): string | undefined {
+  const of = step.ran?.nothing ? standing(step) : undefined;
+  if (!of || !resultsOf(doc, step.id).some(holdsAny)) return undefined;
+  if (of.stopped && of.kind !== "repeat") return "earlier results";
+  return `results from ${namesOf([step.ran!, ...step.runs!].map((r) => r.at), now)[1 + step.runs!.indexOf(of)]}`;
+}
+
+/**
+ * What the head of a Repeat's *Out* says while the Repeat goes round: the pass it is in - and, where it `holds` anything, whose that is: the
+ * run's before, till the passes under way have ended and what they gave takes its place.
+ */
+export function outGoingRound(step: WorkflowStep, pass: PassUnderWay, holds: boolean, now = Date.now()): string {
+  const { ran } = step;
+  const of = !holds ? undefined : ran && !ran.nothing && (ran.ok || ran.took != null) ? ran : standing(step);
+  const at = of && namesOf([...(ran ? [ran.at] : []), ...(step.runs ?? []).map((r) => r.at)], now)[of === ran ? 0 : (ran ? 1 : 0) + step.runs!.indexOf(of as StepRunKept)];
+  return [passSaid({ ...pass, stopping: undefined }), ...(at ? [`results from ${at}`] : [])].join(" \u00b7 ");
 }
 
 /** The most runs named one by one; the rest are counted. */
@@ -88,4 +106,14 @@ export function runNote(doc: Parameters<typeof stepsRun>[0], id: number, now = D
 export function runAllNote(doc: Parameters<typeof allToRun>[0], now = Date.now()): string | undefined {
   const all = droppedBy(doc, allToRun(doc), now);
   return all ? `Drops ${all} from this workspace` : undefined;
+}
+
+/**
+ * What *Stop all* says before it is pressed: how many of the running steps' jobs are done, which a step stopped does not bring in - its next
+ * run takes them up again (docs/WORKFLOWS.md, *Stop*). None where none is done yet.
+ */
+export function stopAllNote(steps: readonly Pick<WorkflowStep, "running">[], jobsSeen: Readonly<Record<string, Pick<JobSeen, "state"> | undefined>>): string | undefined {
+  const jobs = steps.flatMap((s) => s.running?.jobs ?? []);
+  const done = jobs.filter((j) => finished(jobsSeen[j.id]?.state ?? "waiting")).length;
+  return done ? `${done} of ${jobs.length} done ${done === 1 ? "is" : "are"} not brought in, but taken up by the next run` : undefined;
 }

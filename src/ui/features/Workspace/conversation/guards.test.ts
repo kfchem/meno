@@ -34,7 +34,7 @@ describe("what a conversation may do, it may do only within its frame and its ri
     const { ids, turn, doc } = page();
     const wires = () => JSON.stringify(doc.getState().wires ?? []);
     const before = wires();
-    const said = await turn(once({ tool: "wire", args: { from: `set:${ids.setOut}`, to: `step:${ids.stepIn}` } }, { tool: "wire", args: { from: `set:${ids.setIn}`, to: `step:${ids.stepOut}` } }));
+    const said = await turn(once({ tool: "put", args: { what: "wire", from: `set:${ids.setOut}`, to: `step:${ids.stepIn}` } }, { tool: "put", args: { what: "wire", from: `set:${ids.setIn}`, to: `step:${ids.stepOut}` } }));
     expect(answers(said)).toEqual([NO_SUCH, NO_SUCH]);
     expect(wires()).toBe(before);
   });
@@ -43,7 +43,7 @@ describe("what a conversation may do, it may do only within its frame and its ri
     const { ids, turn, doc } = page();
     const options = () => JSON.stringify(doc.getState().steps!.find((s) => s.id === ids.stepOut)!.options ?? {});
     const before = options();
-    const said = await turn(once({ tool: "set_options", args: { step: `step:${ids.stepOut}`, options: { window: 7 } } }));
+    const said = await turn(once({ tool: "change", args: { command: "set", id: `step:${ids.stepOut}`, options: { window: 7 } } }));
     expect(answers(said)).toEqual([NO_SUCH]);
     expect(options()).toBe(before);
   });
@@ -51,7 +51,7 @@ describe("what a conversation may do, it may do only within its frame and its ri
   it("adds a step only of a kind its doer does", async () => {
     const { turn, doc } = page();
     const steps = doc.getState().steps!.length;
-    const said = await turn(once({ tool: "add_step", args: { kind: "energy-window", by: "no-such-doer" } }));
+    const said = await turn(once({ tool: "put", args: { what: "step", kind: "energy-window", by: "no-such-doer" } }));
     expect(String(answers(said)[0])).toMatch(/does not do/);
     expect(doc.getState().steps!.length).toBe(steps);
   });

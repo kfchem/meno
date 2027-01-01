@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { layout2D } from "../../../../lib/layout/engine";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
 import { cleanUp } from "../chem/cleanUp";
-import { sameStereo } from "../chem/engineLayout";
+import { DRAWN_FLAT } from "../chem/cleanUpSaid";
+import { sameStereo } from "../chem/sameStereo";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
@@ -102,7 +103,7 @@ describe("Clean-up of a sugar drawn flat", () => {
   it("Draw flat draws it flat for that once; the next Clean-up draws the chair again", async () => {
     const { doc, store } = page();
     await cleanUp(store);
-    await cleanUp(store, null, true);
+    await cleanUp(store, null, DRAWN_FLAT);
     const flat = doc.getState().model;
     expect(flat.atoms.filter((a) => a.z != null)).toEqual([]);
     expect(flat.bonds.some((b) => b.stereo === "up" || b.stereo === "down")).toBe(true);

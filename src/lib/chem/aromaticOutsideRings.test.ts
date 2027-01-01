@@ -37,7 +37,7 @@ describe("a structure typed with bonds marked aromatic outside a ring", () => {
   });
 
   it("refuses a nitro written with no charges, in words, on the drawing's route and as a label's structure", () => {
-    expect(() => smilesInput("CN(:O):O")).toThrow("This SMILES could not be read: its bonds marked aromatic outside a ring (atoms 2, 3 and 4) have no form with single and double bonds: is a charge missing?");
+    expect(() => smilesInput("CN(:O):O")).toThrow("its bonds marked aromatic outside a ring (atoms 2, 3 and 4) have no form with single and double bonds: is a charge missing?");
     expect(structureProblem("*N(:O):O")).toBe("The SMILES cannot be read: its bonds marked aromatic outside a ring (atoms 2, 3 and 4) have no form with single and double bonds: is a charge missing?");
     expect(structureProblem("*C(:O):O")).toBeNull();
   });

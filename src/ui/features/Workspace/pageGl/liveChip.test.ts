@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { COPIES_WHY } from "../workflow/copies";
 import { colourHex, COLORS } from "../../../theme/colors";
 import type { ChipFacts } from "../utils/chipSaid";
 import { FRAMES_CHIP_GAP } from "../utils/molecule3d";
 import { CHIP, CHIP_SHUT } from "./chips";
-import { barsLaid, barTone, chipHeights, chipMeasures, chipPressed, frameAtBars, frameAtSlider, liveChip, LIVE, toneColour, type ChipState } from "./liveChip";
+import { barsLaid, barsName, barTone, chipHeights, chipMeasures, chipPressed, chipRise, frameAtBars, frameAtSlider, liveChip, LIVE, thumbMiddle, toneColour, type ChipState } from "./liveChip";
 import type { Box } from "./shapes";
 import { textWidth, wrapRuns, wrapText } from "./texts";
 import { pagePx } from "./units";
@@ -99,6 +100,14 @@ describe("a frames chip opened", () => {
       }
     expect(words(liveChip(opened({ count: 4, frame: 0, energies: [0, 1e-3, 2e-3, 3e-3] }), { x: 0, y: 0 }, VIEW))).toContain("Energy above the lowest, each frame");
     expect(words(liveChip(opened({ count: 2, frame: 0, energies: [0, 1e-3], conformers: true }), { x: 0, y: 0 }, VIEW))).toContain("each conformer");
+    // (told from a conformer that is none of these: which, in no more than the bars' width - its number of four figures too)
+    const rest = { count: 2, frame: 0, energies: [0.0017, 0.003], conformers: true, zero: { energy: 0, number: 10, by: "" } };
+    expect(words(liveChip(opened(rest), { x: 0, y: 0 }, VIEW))).toContain("Above the lowest, #10, not among these");
+    expect(textWidth(barsName({ zero: { number: 1000, energy: 0, by: "" } }), LIVE.groupSize)).toBeLessThanOrEqual(LIVE.width);
+    // (and each bar as tall as that: 4 px at the lowest, and the rest by its energy above it - 17 parts of 30 here, none at the foot)
+    const tall = boxes(liveChip(opened(rest), { x: 0, y: 0 }, VIEW), ":bar:").map((b) => b.y1 - b.y0);
+    expect(tall[1]).toBeCloseTo(pagePx(LIVE.bars), 1);
+    expect(tall[0]).toBeCloseTo(pagePx(4 + ((LIVE.bars - 4) * 17) / 30), 1);
   });
 
   it("colours the frame shown in Meno's colour and the one pointed at a shade of it, and puts the slider's thumb at the frame shown", () => {
@@ -110,11 +119,33 @@ describe("a frames chip opened", () => {
     expect(bars[4].fill).toBe(colourHex(140, 172, 184));
     expect(bars[0].fill).toBe(colourHex(207, 222, 229));
     const thumb = d.shapes.find((s) => s.key.endsWith(":thumb"))!;
-    const track = boxes(d, ":track")[0];
     if (thumb.kind !== "ring") throw new Error("a ring");
-    expect(thumb.x).toBeCloseTo((track.x0 + track.x1) / 2, 9);
+    expect(thumb.x).toBeCloseTo((bars[2].x0 + bars[2].x1) / 2, 9);
     // (the frame pointed at is the one it says)
     expect(words(d)).toContain("5 / 5");
+  });
+
+  it("keeps the slider's thumb under the bar of the frame shown, the first and the last too, and all of it can be pressed", () => {
+    for (const [count, over] of [[2, ":bar:"], [3, ":bar:"], [40, ":bar:"], [60, ":bar:"], [200, ":shownLine"]] as const) {
+      for (const frame of [0, 1, count >> 1, count - 1]) {
+        const d = liveChip(opened({ count, frame, energies: Array.from({ length: count }, (_, i) => kcal(i * 0.1)) }), { x: 3, y: 0 }, VIEW);
+        const thumb = d.shapes.find((s) => s.key.endsWith(":thumb"))!;
+        if (thumb.kind !== "ring") throw new Error("a ring");
+        const shown = boxes(d, over)[over === ":bar:" ? frame : 0];
+        expect(thumb.x, `${frame} of ${count}`).toBeCloseTo((shown.x0 + shown.x1) / 2, 9);
+        const pressed = d.regions!.find((r) => r.part === "slider")!;
+        if (!("rect" in pressed)) throw new Error("a box");
+        expect(thumb.x - pagePx(LIVE.thumb / 2)).toBeGreaterThanOrEqual(pressed.rect.x0);
+        expect(thumb.x + pagePx(LIVE.thumb / 2)).toBeLessThanOrEqual(pressed.rect.x1);
+        const { left, width, bars } = d.slider!;
+        expect(frameAtSlider(count, width, (thumb.x - left) / pagePx(1), bars), `${frame} of ${count}`).toBe(frame);
+      }
+    }
+    // (with no energies there is no bar to lie under: from end to end within its track)
+    const bare = liveChip(opened({ count: 3, frame: 0 }), { x: 0, y: 0 }, VIEW);
+    const [thumb, track] = [bare.shapes.find((s) => s.key.endsWith(":thumb"))!, boxes(bare, ":track")[0]];
+    if (thumb.kind !== "ring") throw new Error("a ring");
+    expect(thumb.x).toBeCloseTo(track.x0 + pagePx(LIVE.thumb / 2), 9);
   });
 
   it("draws a long run of frames as one profile, broken at one that did not finish - never drawn at the foot, as if the lowest", () => {
@@ -195,14 +226,14 @@ describe("a frames chip opened", () => {
     for (let i = 0; i < 5; i++) expect(frameAtBars(b, (b.fromD + i * b.stepD + b.barD / 2) / b.k)).toBe(i);
     expect(frameAtBars(b, -10)).toBe(0);
     expect(frameAtBars(b, 1000)).toBe(4);
-    expect(frameAtSlider(5, LIVE.width, LIVE.thumb / 2)).toBe(0);
-    expect(frameAtSlider(5, LIVE.width, LIVE.width - LIVE.thumb / 2)).toBe(4);
-    expect(frameAtSlider(5, LIVE.width, LIVE.width / 2)).toBe(2);
-    // (from the thumb's middle at either end: the first frame and the last, however many, and the middle between)
+    for (let i = 0; i < 5; i++) expect(frameAtSlider(5, LIVE.width, thumbMiddle(i, 5, LIVE.width, b), b)).toBe(i);
+    expect(frameAtSlider(5, LIVE.width, -10, b)).toBe(0);
+    expect(frameAtSlider(5, LIVE.width, 1000, b)).toBe(4);
+    // (no bars over it: from the thumb's middle at either end the first frame and the last, however many, and the middle between)
     for (const n of [2, 5, 40]) {
-      expect(frameAtSlider(n, LIVE.width, LIVE.thumb / 2), `${n}`).toBe(0);
-      expect(frameAtSlider(n, LIVE.width, LIVE.width - LIVE.thumb / 2), `${n}`).toBe(n - 1);
-      expect(frameAtSlider(n, LIVE.width, LIVE.width / 2), `${n}`).toBe(Math.round((n - 1) / 2));
+      expect(frameAtSlider(n, LIVE.width, LIVE.thumb / 2, null), `${n}`).toBe(0);
+      expect(frameAtSlider(n, LIVE.width, LIVE.width - LIVE.thumb / 2, null), `${n}`).toBe(n - 1);
+      expect(frameAtSlider(n, LIVE.width, LIVE.width / 2, null), `${n}`).toBe(Math.round((n - 1) / 2));
     }
   });
 });
@@ -231,6 +262,32 @@ describe("a single geometry's chip", () => {
     expect(lines[0].runs[0]).toMatchObject({ text: "A very long title indeed for a chip", color: "a" });
     expect(lines.length).toBeGreaterThan(2);
     expect(lines.slice(1).every((l) => l.width <= 120 + 1e-6)).toBe(true);
+  });
+});
+
+describe("rows told apart by a colour", () => {
+  const rows = [
+    { label: "first", text: "The one the others are on", dot: "#112233" },
+    { label: "Structure 2", text: "0.31 Å over 24 atoms", dot: "#445566" },
+    { label: "", text: "The same structure" },
+  ];
+  const c: ChipFacts = { count: 1, frame: 0, title: "RMSD 0.31 Å", groups: [{ group: "RMSD after superposing", rows }] };
+  const dots = (d: ReturnType<typeof liveChip>) => d.shapes.filter((s) => s.kind === "ring");
+
+  it("have it as a dot before their names, the names one room further in - and one without it has none", () => {
+    const d = liveChip(opened(c), { x: 0, y: 0 }, VIEW);
+    expect(dots(d).map((s) => (s as { fill: string }).fill)).toEqual(["#112233", "#445566"]);
+    const names = ["first", "Structure 2"].map((t) => d.texts.find((x) => x.text === t)!);
+    dots(d).forEach((s, i) => expect(names[i].x - (s as { x: number }).x).toBeCloseTo(pagePx(LIVE.dot / 2 + LIVE.dotGap), 6));
+    // (its room is counted: a row is that much wider than without it)
+    const plain: ChipFacts = { ...c, groups: [{ ...c.groups![0], rows: rows.map(({ dot: _, ...r }) => r) }] };
+    expect(chipMeasures(c, 0).details.width - chipMeasures(plain, 0).details.width).toBeCloseTo(LIVE.dot + LIVE.dotGap, 6);
+  });
+
+  it("shut, show none of it; opening, it comes in with the words", () => {
+    expect(dots(liveChip(state(c), { x: 0, y: 0 }, VIEW))).toEqual([]);
+    const half = liveChip(opened(c, { read: { grown: 1, shown: 0.5 } }), { x: 0, y: 0 }, VIEW);
+    expect(dots(half).map((s) => (s as { opacity: number }).opacity)).toEqual([0.5, 0.5]);
   });
 });
 
@@ -328,5 +385,52 @@ describe("a press on a chip", () => {
     expect(chipPressed({ ...at, single: true }, "chip")).toEqual({ expanded: false, pinned: false, fold: false });
     // (a press on its bars or its slider shows a frame, and neither pins it nor opens it)
     for (const part of ["bars", "slider"]) expect(chipPressed({ ...at, single: true, hasMore: true }, part), part).toEqual({ expanded: false, pinned: false, fold: false });
+  });
+});
+
+describe("a set whose copies of one conformer may be there", () => {
+  const at = { x: 0, y: 0 };
+  const c: ChipFacts = { count: 100, frame: 0, conformers: true, energies: Array.from({ length: 100 }, () => -1), noShares: COPIES_WHY };
+  it("says in the page's tip, shut and pointed at, that shares come after Remove duplicates - and nothing of the kind otherwise", () => {
+    expect(liveChip(state(c, { pointedAt: true }), at, VIEW).tip?.text).toBe("Copies of one conformer are among these: shares come after Remove duplicates");
+    expect(liveChip(state(c), at, VIEW).tip).toBeUndefined();
+    expect(liveChip(state({ ...c, noShares: undefined }, { pointedAt: true }), at, VIEW).tip).toBeUndefined();
+    // (its share, come after the rest, eases in alone)
+    const eased = liveChip(state({ ...c, noShares: undefined, populations: Array.from({ length: 100 }, () => 0.01) }, { sharesShown: 0.4 }), at, VIEW).texts;
+    const seen = (what: RegExp) => eased.find((t) => what.test(t.text))!.opacity!;
+    expect(seen(/%/) / seen(/kcal/)).toBeCloseTo(0.4, 10);
+    // (opened, its rows say it)
+    expect(liveChip(state(c, { pointedAt: true, read: { grown: 1, shown: 1 } }), at, VIEW).tip).toBeUndefined();
+  });
+});
+
+describe("a chip opened near the lower edge of what is in view", () => {
+  const c: ChipFacts = { count: 14, frame: 2, conformers: true, energies: Array.from({ length: 14 }, (_, i) => kcal(i * 0.3)), about: "Tight" };
+  const at = { x: 3, y: 2 };
+  const px = pagePx(1);
+  const whole = chipHeights(opened(c)).height;
+  /** Hung `under` page px over the lower edge, `over` under the upper one. */
+  const room = (under: number, over = 900) => ({ under: under * px, over: over * px });
+  const box = (d: ReturnType<typeof liveChip>) => d.box;
+
+  it("stands whole in view, its bars over its line, as much higher as it would run out - and where there is room, where it hangs", () => {
+    const low = liveChip(opened(c, { room: room(60) }), at, VIEW);
+    expect(box(low).y0).toBeGreaterThanOrEqual(at.y - 60 * px);
+    expect((box(low).y0 - (at.y - 60 * px)) / px).toBeCloseTo(8, 6);
+    expect((box(low).y1 - box(low).y0) / px).toBeCloseTo(whole, 6);
+    expect(low.bars!.foot).toBeGreaterThan(low.texts.find((t) => /kcal/.test(t.text) && !/above|Above/.test(t.text))!.y);
+    const free = liveChip(opened(c, { room: room(whole + FRAMES_CHIP_GAP + 9) }), at, VIEW);
+    expect(free.box).toEqual(liveChip(opened(c), at, VIEW).box);
+  });
+
+  it("goes there as it opens, from where it hangs, no step in it; shut, it hangs as ever", () => {
+    const rises = [0, 0.25, 0.5, 0.75, 1].map((grown) => chipRise(opened(c, { read: { grown, shown: 1 }, room: room(60) })));
+    const all = whole + FRAMES_CHIP_GAP + 8 - 60;
+    rises.forEach((r, i) => expect(r).toBeCloseTo((all * i) / 4, 6));
+  });
+
+  it("never runs out above for it: in a view too low for all of it, its top is what is seen", () => {
+    const d = liveChip(opened(c, { room: room(60, 20) }), at, VIEW);
+    expect((at.y + 20 * px - d.box.y1) / px).toBeCloseTo(8, 6);
   });
 });

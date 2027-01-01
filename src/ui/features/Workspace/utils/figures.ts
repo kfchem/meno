@@ -15,31 +15,30 @@ import { shapesOf, uprightOf, type FigureDrawn } from "../../../../lib/figure/dr
 import { figureBond, type FigureRead } from "../../../../lib/figure/read";
 import { readScheme, schemeBox, type SchemeRead } from "../../../../lib/figure/scheme";
 import { cornerAt } from "../../../../lib/chem/reactionArrow";
-import { arrowPoints } from "../../../../lib/chem/reactionScheme";
 import type { ImportedScheme } from "../document";
 import { setAtomLabel } from "../../../../lib/pdf/figures";
-import { drawingModelOf, drawnBond, readDrawnLabel, saysChargeTooMuch, structureOf, type LabelReader } from "../../../../lib/figure/structure";
+import { inFormsDrawn } from "../../../../lib/figure/fourBonds";
+import { drawingModelOf, drawnBond, heavyLabel, readDrawnLabel, saysChargeTooMuch, structureOf, WHOLE_MOLECULE, type LabelReader } from "../../../../lib/figure/structure";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { abbreviationOf } from "../../../../lib/chem/abbreviations";
 import { placedAbbreviation } from "../../../../lib/chem/abbreviationPlace";
 import { HELD_NAME, heldName } from "../../../../lib/layout/names";
 import { regularised } from "../../../../lib/layout/regularise";
-import { sameStereo } from "../chem/engineLayout";
+import { sameStereo } from "../chem/sameStereo";
+import { keptAsWords, wordsSaid } from "../chem/keptAsWords";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { implicitHydrogens } from "../../../../lib/chem/molecule";
 import { atomAs } from "./atomAs";
-import { ARRANGED, arrangementAs } from "./arrangement";
+import { bondAs } from "./readMarks";
+import { renumbered } from "./renumbered";
 import { overBondedDrawn } from "../../../../lib/chem/molWriter";
 import { structuresOf } from "../../../../lib/chem/magnified2d";
 import { ELEMENTS } from "../../../../lib/chem/elements";
-import { labelReading, readLabel } from "./labelTyping";
+import { labelReading, labelTextOf, readLabel } from "./labelTyping";
 import { systemGlyphs } from "./glyphShapes";
 import { shapeLetters, sureEnough, type GlyphShape } from "../../../../lib/figure/glyphs";
 import type { Atom, Bond, FigureSpot, Model } from "../store/types";
-import { labelBoxes, labelledPart } from "./freePlace";
-import { captionBox } from "./extent";
-import { editorLayoutOptions } from "../layoutOptions";
-import type { DrawingStyle } from "../../../../lib/chem/style";
+import type { FigureResult, Unread } from "./figurePlaces";
 
 /** A label as drawn read as one typed is: an element with its charge and its mass number (13C), or a group's name - or nothing. */
 /**
@@ -48,12 +47,12 @@ import type { DrawingStyle } from "../../../../lib/chem/style";
  * charge leave it nothing to bond (I-, Na+, OH-, NH3).
  */
 export function wholeLabel(label: string): boolean {
-  const r = labelReading(label);
+  const r = labelReading(label, true);
   if (!r) return false;
   if (r.whole) return true;
   const m = /^(?:H(\d*))?([A-Z][a-z]?)(?:H(\d*))?([+-]*\d*[+-]*)$/.exec(label);
   if (!r.element || !m || m[2] !== r.element) return false;
-  const read = readLabel(label, isElementSymbol);
+  const read = readLabel(label, isElementSymbol, true);
   const hs = (s: string | undefined) => (s == null ? 0 : s === "" ? 1 : Number.parseInt(s));
   return read.kind === "element" && implicitHydrogens(read.el, 0, read.charge ?? 0) === hs(m[1]) + hs(m[3]);
 }
@@ -61,8 +60,15 @@ export function wholeLabel(label: string): boolean {
 export const figureLabels: LabelReader = (label) => {
   // (a metal with its ligands not stated - LnPd, MgX - read as written: the metal, in that state - lib/chem/ligandsNotStated)
   if (metalNotStated(label)) return { el: label };
-  if (!labelReading(label)) return null;
-  const r = readLabel(label, isElementSymbol);
+  const reading = labelReading(label, true);
+  // (a label of one atom that writes a D on it and takes two bonds or more, CD2, or its mass number after its H, or a D alone: its atoms, as drawn out)
+  const heavy = !reading || reading.carrying ? heavyLabel(label) : null;
+  if (!reading && !heavy) return null;
+  if (heavy) {
+    const { el, charge, isotope, deuterium } = heavy;
+    return { el, ...(charge ? { charge } : {}), ...(isotope ? { isotope } : {}), ...(deuterium ? { deuterium } : {}) };
+  }
+  const r = readLabel(label, isElementSymbol, true);
   // (a group's label that is also an element's symbol - Pr, Ac, Ts, Fm, At - is the group, as it is typed: read on as its name, never
   //  as the element, and held as the group where the structure is made, `modelOf` - foundation part 3, B2)
   if (r.kind === "element" && r.el === label && abbreviationOf(label)) return { el: heldName(label) };
@@ -75,25 +81,7 @@ export const figureLabels: LabelReader = (label) => {
 setAtomLabel((text) => !/^[+\-−]*$/.test(text) && readDrawnLabel(text, figureLabels).read);
 
 export { atomAs } from "./atomAs";
-export function bondAs(b: Pick<Bond, "a" | "b" | "order" | "stereo" | "narrow" | "display">): string {
-  // (its narrow end by which end it is, not by id: a bond pasted is still as it was read)
-  const narrow = b.narrow === b.a ? "a" : b.narrow === b.b ? "b" : "";
-  return `${b.order}|${b.stereo ?? "none"}|${narrow}|${b.display ?? ""}`;
-}
-
-/** What Meno said is unsure of the parts read from figures that are still as they were read: by atom id and bond id, what to say. */
-export function readMarks(model: Model): { atoms: Map<number, string>; bonds: Map<number, string> } {
-  const atoms = new Map<number, string>();
-  const bonds = new Map<number, string>();
-  // (an arrangement's mark - a square-planar centre's, "which donors are next to each other is not given" - while its neighbours lie as they did)
-  for (const a of model.atoms) {
-    if (!a.unsure) continue;
-    const now = a.unsure.as.startsWith(ARRANGED) ? arrangementAs(a, model.atoms, model.bonds) : atomAs(a, model.bonds);
-    if (a.unsure.as === now) atoms.set(a.id, a.unsure.said.join(" "));
-  }
-  for (const b of model.bonds) if (b.unsure && b.unsure.as === bondAs(b)) bonds.set(b.id, b.unsure.said.join(" "));
-  return { atoms, bonds };
-}
+export { bondAs, readMarks } from "./readMarks";
 
 /**
  * The quarter a figure is turned by, its words all outlines: a quarter
@@ -121,14 +109,10 @@ export function lettersAsShapes(drawn: FigureDrawn): boolean {
   return drawn.paths.some((p) => p.fill && (p.d.filter((s) => s[0] === "M").length > 1 || p.d.some((s) => s[0] === "C") || p.d.filter((s) => s[0] === "L").length >= 6));
 }
 
-/** Why a figure gave no structure: what to say - and, a picture Meno read nothing from, the plugin chosen to read pictures, by name, to offer. */
-export type Unread = { none: string; plugin?: string };
-
 /** What is said where marks drawn over a figure's pictures were left out. */
 export const MARKS_OVER = "Marks drawn over a picture: not read.";
-
-/** What a figure gives: its structure, and - a scheme - its arrows, "+" signs and words, in Meno's units, where they stand to it as the figure has them. */
-export type FigureResult = { model: Model; scheme?: ImportedScheme; /** Where structures of the figure were left out - an atom with more bonds than it takes, a line alone - what to say of them. */ left?: string };
+/** What is said of a chart's lines in a figure: its axes and what is drawn between them, left out. */
+export const CHART_OUT = "A chart is drawn there: its lines are read as no bonds.";
 
 /** What is said of a single line alone, a bond long, in a figure: it is not read as ethane. */
 export const LONE_LINE = "A line standing alone was not read as ethane.";
@@ -211,6 +195,7 @@ export function figureFrom(given: FigureDrawn, sha256: string, page: number, kno
     if (loneSaid) return { none: loneSaid };
     // (all of it marks over its picture: said so, not that it holds no lines)
     if (read.figure.left.marks) return { none: `This figure is a picture with marks drawn over it, no structure. ${MARKS_OVER}` };
+    if (read.figure.left.charts) return { none: CHART_OUT };
     return { none: drawn.pictures.length ? "This figure is a picture, not a drawing: there are no lines to read." : "No structure is drawn there." };
   }
   // (one middle and one scale for all of it)
@@ -223,7 +208,7 @@ export function figureFrom(given: FigureDrawn, sha256: string, page: number, kno
   const scheme = schemeOf(read, about);
   const over = left ? `${left === 1 ? "A structure of this figure was" : `${left} structures of this figure were`} left out: as read, ${left === 1 ? "an atom has" : "atoms have"} more bonds than ${left === 1 ? "it takes" : "they take"}.` : null;
   // (what is drawn over its pictures - a 3D model's distances, its numbers - left out: said)
-  const said = [over, read.figure.left.marks ? MARKS_OVER : null, loneSaid].filter((x) => x).join(" ") || null;
+  const said = [over, read.figure.left.marks ? MARKS_OVER : null, read.figure.left.charts ? CHART_OUT : null, loneSaid].filter((x) => x).join(" ") || null;
   return { model: kept, ...(scheme ? { scheme } : {}), ...(said ? { left: said } : {}) };
 }
 
@@ -275,6 +260,9 @@ export function modelOf(read: FigureRead, spot: (x: number, y: number) => Figure
     ...(a.charge ? { charge: a.charge } : {}),
     ...(a.isotope ? { isotope: a.isotope } : {}),
     ...(a.radical ? { radical: a.radical } : {}),
+    // (a cage in perspective: its depth, and which atoms the drawing itself shows as centres, as a cage Meno draws holds them)
+    ...(a.z != null ? { z: a.z } : {}),
+    ...(a.centre ? { stereoCentre: true } : {}),
     // (a repeat unit's copy where the figure draws the unit it copies)
     seen: spot(read.atoms[a.of ?? i].x, read.atoms[a.of ?? i].y),
   }));
@@ -291,14 +279,23 @@ export function modelOf(read: FigureRead, spot: (x: number, y: number) => Figure
   // (made regular, its arrangement kept - its rings and chains where and as they go, at the style's bond and angles: lib/layout/
   // regularise - where that shows the stereochemistry it is drawn with, and moves nothing far; else as drawn)
   const drawn = { atoms: atoms.map((a) => ({ ...a })), bonds };
+  const lines = s.bonds.map((b) => ({ a: b.a, b: b.b, order: b.order, ...(b.stereo === "up" || b.stereo === "down" ? { stereo: true } : {}) }));
   const regular = regularised(
     s.atoms.map((a) => ({ x: a.x, y: a.y, el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.unsure ? { unsure: true } : {}) })),
-    s.bonds.map((b) => ({ a: b.a, b: b.b, order: b.order, ...(b.stereo === "up" || b.stereo === "down" ? { stereo: true } : {}) })),
+    lines,
     NOMINAL_BOND_LENGTH,
   );
-  if (regular) {
-    const made = { atoms: atoms.map((a, i) => ({ ...a, x: regular[i].x, y: regular[i].y })), bonds };
-    if (sameStereo(drawn, made)) made.atoms.forEach((a, i) => (atoms[i] = a));
+  // (a molecule with a ring in perspective, its near edge marked - a Haworth ring - is kept as drawn, as one with a chair is: made a regular
+  //  hexagon, its groups would be up and down of nothing)
+  const inView = new Set(bonds.filter((b) => b.display === "wedge").map((b) => b.a));
+  for (const i of inView) for (const b of bonds) if (b.a === i || b.b === i) inView.add(b.a === i ? b.b : b.a);
+  regular?.forEach((_, i) => inView.has(i + 1) && (regular[i] = { x: s.atoms[i].x, y: s.atoms[i].y }));
+  // (its atoms of four bonds in the form each is drawn in - a fan is never made a cross: lib/figure/fourBonds)
+  for (const places of regular ? [inFormsDrawn(regular, s.atoms, lines, NOMINAL_BOND_LENGTH), regular] : []) {
+    const made = { atoms: atoms.map((a, i) => ({ ...a, x: places[i].x, y: places[i].y })), bonds };
+    if (!sameStereo(drawn, made)) continue;
+    made.atoms.forEach((a, i) => (atoms[i] = a));
+    break;
   }
   // (a group's label read as its name - Pr, propyl's - made the group it is, held as a typed one is: document `groupHeldAt`)
   atoms.forEach((a, i) => {
@@ -311,7 +308,13 @@ export function modelOf(read: FigureRead, spot: (x: number, y: number) => Figure
     atoms[i] = { ...a, el: label, ...(held ? { abbrev: { ...held, ...(toward ? { toward } : {}) } } : {}) };
   });
   s.atoms.forEach((a, i) => {
-    if (a.unsure) atoms[i].unsure = { said: a.unsure, as: atomAs(atoms[i], bonds) };
+    // (a compound's label - MeOH - is no part of a structure, and CHOH is one only between two bonds: lib/chem/labelOnBonds)
+    const words = keptAsWords({ atoms, bonds }, atoms[i].id);
+    // (said once: of a compound as the reader of figures says it, of any other as the page does)
+    const whole = (t: string) => t.endsWith(WHOLE_MOLECULE);
+    const said = a.unsure ?? [];
+    const all = !words || words === "nothing" || (words === "compound" && said.some(whole)) ? said : [...said.filter((t) => !whole(t)), wordsSaid(labelTextOf(atoms[i]), words)];
+    if (all.length) atoms[i].unsure = { said: all, as: atomAs(atoms[i], bonds) };
   });
   s.bonds.forEach((b, i) => {
     if (b.unsure) bonds[i].unsure = { said: b.unsure, as: bondAs(bonds[i]) };
@@ -356,112 +359,7 @@ export function withoutOverBonded(model: Model): { kept: Model; left: number } {
   const drop = new Set(bad.flat().map((i) => model.atoms[i].id));
   const atoms = model.atoms.filter((a) => !drop.has(a.id));
   const bonds = model.bonds.filter((b) => !drop.has(b.a) && !drop.has(b.b));
-  // (numbered again, from 1: atoms, then bonds, then the multiple groups' ids, as `modelOf` numbers them)
-  const to = new Map(atoms.map((a, i) => [a.id, i + 1]));
-  const groupIds = [...new Set(atoms.flatMap((a) => (a.sgroups ?? []).map((g) => g.id)))].sort((p, q) => p - q);
-  const groupId = (id: number) => atoms.length + bonds.length + groupIds.indexOf(id) + 1;
-  const kept: Model = {
-    ...model,
-    atoms: atoms.map((a, i) => ({ ...a, id: i + 1, ...(a.sgroups ? { sgroups: a.sgroups.map((g) => ({ ...g, id: groupId(g.id), ...(g.parent != null && groupIds.includes(g.parent) ? { parent: groupId(g.parent) } : {}) })) } : {}) })),
-    bonds: bonds.map((b, i) => ({
-      ...b,
-      id: atoms.length + i + 1,
-      a: to.get(b.a)!,
-      b: to.get(b.b)!,
-      ...(b.narrow ? { narrow: to.get(b.narrow) } : {}),
-      // (a haptic bond's atoms, by id)
-      ...(b.endpoints ? { endpoints: b.endpoints.flatMap((e) => (to.has(e) ? [to.get(e)!] : [])) } : {}),
-    })),
-  };
+  // (numbered again, from 1)
+  const kept: Model = { ...model, ...renumbered({ atoms, bonds }, { id: 1, joined: 1, stack: 1 }).model };
   return { kept, left: bad.length };
-}
-
-type Region = { x0: number; y0: number; x1: number; y1: number };
-const overlaps = (a: Region, b: Region) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
-
-/** The points a figure read stands on: its atoms, its arrows' ends and corners, its "+" signs, and its words' middles - each word taken half a bond wider all round. */
-function pointsOf(read: FigureResult): { x: number; y: number }[] {
-  const pad = NOMINAL_BOND_LENGTH / 2;
-  return [
-    ...read.model.atoms,
-    ...(read.scheme?.arrows ?? []).flatMap((a) => arrowPoints(a)),
-    ...(read.scheme?.pluses ?? []),
-    ...(read.scheme?.captions ?? []).flatMap((c) => [
-      { x: c.x - pad, y: c.y - pad },
-      { x: c.x + pad, y: c.y + pad },
-    ]),
-  ];
-}
-
-/**
- * A figure read moved to lie beside what it was read from - its left edge
- * two bonds past the region's right, its top level with the region's -
- * and on to the right until it is clear of what is `taken`: its structure
- * and its scheme together, as they stand to each other, measured as
- * `regionOf` measures it.
- */
-export function placedBeside(read: FigureResult, region: Region, taken: readonly Region[], style?: DrawingStyle): FigureResult {
-  const room = regionOf(read, style);
-  if (!room) return read;
-  const pad = 0.5 * NOMINAL_BOND_LENGTH;
-  const w = room.x1 - room.x0;
-  const h = room.y1 - room.y0;
-  const gap = 2 * NOMINAL_BOND_LENGTH;
-  let x0 = region.x1 + gap;
-  const top = region.y1;
-  for (let n = 0; n < 200; n++) {
-    const here = { x0: x0 - pad, x1: x0 + w + pad, y0: top - h - pad, y1: top + pad };
-    const hit = taken.filter((t) => overlaps(here, t));
-    if (!hit.length) break;
-    x0 = Math.max(...hit.map((t) => t.x1)) + gap;
-  }
-  const dx = x0 - room.x0;
-  const dy = top - room.y1;
-  const by = <T extends { x: number; y: number }>(p: T): T => ({ ...p, x: p.x + dx, y: p.y + dy });
-  const scheme = read.scheme && {
-    ...read.scheme,
-    arrows: (read.scheme.arrows ?? []).map(by),
-    pluses: (read.scheme.pluses ?? []).map(by),
-    captions: (read.scheme.captions ?? []).map(by),
-  };
-  return { model: { ...read.model, atoms: read.model.atoms.map(by) }, ...(scheme ? { scheme } : {}) };
-}
-
-/**
- * Where on the page a figure read stands: the box round all of it, half a
- * bond wider all round - and, given the drawing's style, its labels as far
- * as the layout sets them and its words as far as they are set, as the page
- * measures what lies on it (./freePlace `labelBoxes`, ./extent `captionBox`).
- */
-export function regionOf(read: FigureResult, style?: DrawingStyle): Region | null {
-  const pts = pointsOf(read);
-  if (!pts.length) return null;
-  const boxes = style
-    ? [...labelBoxes(labelledPart(read.model), style), ...(read.scheme?.captions ?? []).map((c) => captionBox(c, editorLayoutOptions(style)))]
-    : [];
-  const xs = [...pts.map((a) => a.x), ...boxes.flatMap((b) => [b.x0, b.x1])];
-  const ys = [...pts.map((a) => a.y), ...boxes.flatMap((b) => [b.y0, b.y1])];
-  return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
-}
-
-/** Where an atom was drawn in a figure, if it was read from one. */
-export function spotOf(model: Model, id: number | null): FigureSpot | null {
-  if (id == null) return null;
-  return model.atoms.find((a) => a.id === id)?.seen ?? null;
-}
-
-/** The atom read from a figure whose place there is nearest a point of a PDF's page - in points from its top left - or of a picture, in its pixels (`page` none), near enough to be it: within a third of the figure's bond. */
-export function atomAtSpot(model: Model, sha256: string, page: number | undefined, x: number, y: number): number | null {
-  let best: number | null = null;
-  let bestD = Infinity;
-  for (const a of model.atoms) {
-    const s = a.seen;
-    if (!s || s.sha256 !== sha256 || s.page !== page) continue;
-    const d = Math.hypot(s.x - x, s.y - y);
-    if (d < bestD && d < s.bond / 3) {
-      best = a.id;
-      bestD = d;
-    }
-  }
-  return best;
 }

@@ -1,8 +1,8 @@
 /**
  * The chair tool's drawing (docs/EDITOR-2D.md, *Projections*): a chair of the solids (lib/chem/perception/projection) drawn
  * as the textbook draws one (`drawn`: its bonds on four directions, each one bond long, with the depth of its true view), as ordinary atoms and
- * bonds that carry their depth (`z`, nearer larger), the flag that their configuration is the drawing's (`stereoCentre`) and R and S shown where a
- * group makes a centre (`stereoShown`). Every bond plain: a ring in perspective is drawn with plain bonds (Brecher 2006, ST-3.3). Pure: nothing
+ * bonds that carry their depth (`z`, nearer larger) and the flag that their configuration is the drawing's (`stereoCentre`); no R or S shown,
+ * as on any drawing, until the chemist asks (`stereoShown`). Every bond plain: a ring in perspective is drawn with plain bonds (Brecher 2006, ST-3.3). Pure: nothing
  * here knows a page or a store; the tool puts what it makes where the pointer was.
  * After it is made it is a drawing like any other: nothing remembers that a tool made it.
  */
@@ -42,8 +42,6 @@ export function chairDrawing(opts: { at: { x: number; y: number }; form?: 0 | 1;
     y: opts.at.y + p.y * scale,
     z: p.z * scale,
     stereoCentre: true,
-    // (R and S shown at once on a centre a group makes: the chemist's check that the drawing says what is meant; none where there is none)
-    stereoShown: true,
   }));
   const bonds: Bond[] = solid.bonds.map(([a, b], k) => ({ id: opts.firstBondId + k, a: opts.firstId + a, b: opts.firstId + b, order: 1 }));
   return { atoms, bonds, ring: atoms.map((a) => a.id), solid, drawing, scale };

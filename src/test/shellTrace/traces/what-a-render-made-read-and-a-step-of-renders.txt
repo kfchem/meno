@@ -1,0 +1,21 @@
+# a film on a transparent background, and its film with transparency
+job_state {"id":"job-1"}
+job_log {"id":"job-1","from":0}
+job_folder {"id":"job-1"}
+plugin:path|join {"paths":["/jobs/job-1","film.mp4"]}
+plugin:fs|read_file {"path":"/jobs/job-1/film.mp4"}
+job_folder {"id":"job-1"}
+plugin:path|join {"paths":["/jobs/job-1","clear-film.mov"]}
+plugin:fs|read_file {"path":"/jobs/job-1/clear-film.mov"}
+job_remove {"id":"job-1"}
+# on the page: Render.mp4 video/mp4, another for slides
+# a step's picture
+jobs_list {}
+job_state {"id":"job-2"}
+job_digest {"id":"job-2"}
+job_log {"id":"job-2","from":0}
+job_folder {"id":"job-2"}
+plugin:path|join {"paths":["/jobs/job-2","picture.png"]}
+plugin:fs|read_file {"path":"/jobs/job-2/picture.png"}
+# done: true 0:00 · 1 picture
+# on the page: Render.mp4 video/mp4, another for slides; Render 2.1.png image/png

@@ -89,7 +89,7 @@ describe("charges, R and S put by hand", () => {
     expect(state().model.atoms.find((a) => a.id === n)!.chargeAt).toEqual({ x: -1, y: 0 });
     // (cleaned up: back where the drawing puts it - the structure laid anew, they were put for it as it was)
     state().putMark({ atom: n, kind: "stereo" }, { x: 2, y: 2 });
-    state().relayout({ atoms: state().model.atoms.map((a) => ({ id: a.id, x: a.x, y: a.y })), bonds: [] });
+    state().relayout({ change: { atoms: state().model.atoms.map((a) => ({ id: a.id, x: a.x, y: a.y })), bonds: [] }, labels: [], drawnOut: [] });
     const after = state().model.atoms.find((a) => a.id === n)!;
     expect(after.chargeAt).toBeUndefined();
     expect(after.stereoAt).toBeUndefined();

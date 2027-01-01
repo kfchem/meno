@@ -18,7 +18,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { captionWords } from "../../../../lib/chem/captions";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, follow, frameStep } from "../../../theme/motion";
 import { useEditorStore } from "../store";
 import type { WordsFlight as Flight } from "../store/types";
 import { useDrawnLayout } from "./drawnLayoutContext";
@@ -99,6 +99,7 @@ export default function WordsFlight({ w }: { w: Flight }) {
     let move = inOut((t - MOVE_AFTER_MS) / MORPH_MS);
     let rises = later.map((l) => out((t - l) / RISE_MS));
     let high = 1;
+    let onward = { x: 0, y: 0 };
     let seen = 1;
     if (end && !m.end) m.end = { k: m.k, at: end.to === "page" ? Math.max(end.start, w.start + Math.max(MOVE_AFTER_MS + MORPH_MS, LATEST_MS + RISE_MS)) : end.start, move, rises };
     if (end?.to === "back" && m.end) {
@@ -113,11 +114,13 @@ export default function WordsFlight({ w }: { w: Flight }) {
       }
     } else if (end?.to === "page" && m.end) {
       // let go on the canvas: once all have come, settling onto it, as large as it shows the page
-      if (now < m.end.at) m.end.k = m.k = follow(m.k, zoom, Math.min(dt, 1 / 20), TAU.move);
+      if (now < m.end.at) m.end.k = m.k = follow(m.k, zoom, frameStep(dt), TAU.move);
       else {
         const s = inOut((now - m.end.at) / SETTLE_MS);
         m.k = m.end.k + (zoom - m.end.k) * s;
         high = 1 - s;
+        // (going on to where they go, where a conversation's frame has them go elsewhere)
+        if (end.by) onward = { x: end.by.x * m.k * s, y: end.by.y * m.k * s };
         if (s >= 1) {
           // settled: the words on the page drawn, these over them a moment, fading
           if (m.handed == null) {
@@ -133,10 +136,10 @@ export default function WordsFlight({ w }: { w: Flight }) {
       }
     } else {
       const to = w.now.over ? zoom : w.from.k;
-      m.k = Math.abs(m.k - to) < to * 1e-4 ? to : follow(m.k, to, Math.min(dt, 1 / 20), TAU.move);
+      m.k = Math.abs(m.k - to) < to * 1e-4 ? to : follow(m.k, to, frameStep(dt), TAU.move);
     }
     const k = m.k;
-    const P = { x: fx(w.now.x), y: fy(w.now.y) };
+    const P = { x: fx(w.now.x) + onward.x, y: fy(w.now.y) + onward.y };
     // (where they will be: their box's middle, held under the pointer)
     const mid = { x: P.x - held.x * k, y: P.y - held.y * k };
     const tall = opts.fontPx * LINE_EMS;

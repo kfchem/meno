@@ -108,3 +108,35 @@ describe("a chair drawn steep and the textbook chair, the same compound", () => 
     expect(identityOfDrawn(modelOf(hexagon, [])).text).not.toBe(a.text);
   });
 });
+
+describe("a centre of a ring drawn in space, shown by its place alone, nothing asked", () => {
+  /** The drawing as the page has it, its ring atoms with their depth and shown by their places. */
+  const inSpace = (d: { atoms: DrawnAtom[]; bonds: DrawnBond[] }): Model => {
+    const m = modelOf(d, []);
+    return { ...m, atoms: m.atoms.map((a, i) => ({ ...a, ...(d.atoms[i].z != null ? { z: d.atoms[i].z } : {}), ...(d.atoms[i].centre ? { stereoCentre: true as const } : {}) })) };
+  };
+  /** The methyl on ring atom 0 led half way between its axial and its equatorial place. */
+  const halfWay = (others: Record<number, "axial" | "equatorial">) => {
+    const [ax, eq] = [chair({ 0: "axial", ...others }), chair({ 0: "equatorial", ...others })];
+    const [at, a, e] = [ax.atoms[0], ax.atoms[6], eq.atoms[6]];
+    const way = (g: DrawnAtom) => ({ x: (g.x - at.x) / Math.hypot(g.x - at.x, g.y - at.y), y: (g.y - at.y) / Math.hypot(g.x - at.x, g.y - at.y) });
+    const mid = { x: way(a).x + way(e).x, y: way(a).y + way(e).y };
+    const long = Math.hypot(mid.x, mid.y) / 1.5;
+    return { atoms: ax.atoms.map((p, i) => (i === 6 ? { ...p, x: at.x + mid.x / long, y: at.y + mid.y / long } : p)), bonds: ax.bonds };
+  };
+
+  it("is marked where its place says neither way, with why, no wedge and no double bond in the drawing", () => {
+    const { atoms, said } = unsureOf(inSpace(halfWay({ 1: "equatorial" })));
+    expect([...atoms]).toEqual([1]);
+    expect(said.get(1)).toBe("No R or S: its bond is drawn between its two free positions.");
+  });
+
+  it("has no mark where it is read, where a wavy bond says either, and where the atom is no stereocentre", () => {
+    expect(unsureOf(inSpace(chair({ 0: "axial", 1: "equatorial" }))).atoms.size).toBe(0);
+    const wavy = inSpace(halfWay({ 1: "equatorial" }));
+    wavy.bonds = wavy.bonds.map((b) => ([b.a, b.b].includes(1) && [b.a, b.b].includes(7) ? { ...b, stereo: "wavy" as const } : b));
+    expect(unsureOf(wavy).atoms.size).toBe(0);
+    // (methylcyclohexane)
+    expect(unsureOf(inSpace(halfWay({}))).atoms.size).toBe(0);
+  });
+});

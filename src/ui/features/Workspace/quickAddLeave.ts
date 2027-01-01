@@ -1,6 +1,8 @@
 /** What closes Quick Add (./QuickAdd), plain, to be tested without a page. */
 import { questionAsked } from "../../layouts/asking";
+import { heardAt } from "../../page";
 import { swallowPress } from "./utils/press";
+import { typesInto } from "../../../lib/page/typesInto";
 
 /**
  * What Quick Add hears from outside it: a press elsewhere only closes it
@@ -13,12 +15,14 @@ import { swallowPress } from "./utils/press";
  * it and the SMILES typed lost. `close` is told which: Escape lets a
  * look-up Quick Add waits for go; a press elsewhere or the wheel only
  * closes it, the look-up going on (./quickAddSmiles `sendLookUp`).
+ * `onPage`: whether a press is on Meno's page at all - on a site's own
+ * thing beside it, it closes Quick Add and is that thing's all the same.
  */
-export function quickAddLeaves(inside: (target: EventTarget | null) => boolean, close: (by: "escape" | "elsewhere") => void, asked: () => boolean = questionAsked) {
+export function quickAddLeaves(inside: (target: EventTarget | null) => boolean, close: (by: "escape" | "elsewhere") => void, asked: () => boolean = questionAsked, onPage: (e: Event) => boolean = () => true) {
   return {
     outside: (e: Event) => {
-      if (inside(e.target) || asked()) return;
-      if (e.type === "pointerdown") swallowPress(e);
+      if (inside(heardAt(e)) || asked()) return;
+      if (e.type === "pointerdown" && onPage(e)) swallowPress(e);
       close("elsewhere");
     },
     key: (e: KeyboardEvent) => {
@@ -41,8 +45,22 @@ export function typedIntoQuickAdd(
   panelOpen: boolean,
 ): { seed: string } | { focus: true } | null {
   if (panelOpen || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return null;
-  const t = e.target as HTMLElement | null;
-  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return null;
+  if (typesInto(e.target)) return null;
   if (e.isComposing || e.key === "Process" || e.keyCode === 229) return { focus: true };
   return e.key.length === 1 && e.key.trim() ? { seed: e.key } : null;
+}
+
+const openings = new WeakMap<object, number>();
+let opened = 0;
+
+/**
+ * Which opening of Quick Add `asked` is (the store's `quickAdd`, a new one at each asking): what Quick Add on the page
+ * goes by. One asked for again where the last still fades is then a new one, its field empty and the keys its own -
+ * not the last one brought back with what was typed in it, as going by the place alone did.
+ */
+export function openingOf(asked: object): number {
+  const known = openings.get(asked);
+  if (known !== undefined) return known;
+  openings.set(asked, ++opened);
+  return opened;
 }

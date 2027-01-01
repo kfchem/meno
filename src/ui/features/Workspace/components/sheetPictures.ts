@@ -10,6 +10,7 @@ import * as THREE from "three";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { whenIdle } from "../../../../lib/core/idle";
+import { useRenewals } from "../utils/sharedRenderer";
 import { makesNow, pictureQueue, pictureSize } from "../utils/sheetPicture";
 
 /** When the view last moved, and whether a press is held: pictures are made only while it is still. */
@@ -123,12 +124,13 @@ export function useSheetPicture(
   type: number,
 ): { texture: THREE.Texture | null; made: boolean } {
   const { gl, invalidate } = useThree();
-  const [picture, setPicture] = useState<{ rt: THREE.WebGLRenderTarget; key: string } | null>(null);
+  const [picture, setPicture] = useState<{ rt: THREE.WebGLRenderTarget; key: string; round: number } | null>(null);
   const size = useRef({ w, h, type });
   size.current = { w, h, type };
   const dpr = gl.getPixelRatio();
-  // (made again on a screen of other pixels, too)
-  const of = `${key}|${dpr}`;
+  // (made again on a screen of other pixels, too - and where the graphics card has let go of what was drawn on it)
+  const round = useRenewals(gl);
+  const of = `${key}|${dpr}|${round}`;
   const made = picture?.key === of;
   useEffect(() => {
     if (!wanted || made) return;
@@ -141,13 +143,13 @@ export function useSheetPicture(
       held.set(id, bytes);
       setPicture((was) => {
         was?.rt.dispose();
-        return { rt, key: of };
+        return { rt, key: of, round };
       });
       invalidate();
       return true;
     });
     return () => queue.drop(id);
-  }, [id, of, wanted, made, sheet, gl, dpr, invalidate]);
+  }, [id, of, wanted, made, sheet, gl, dpr, round, invalidate]);
   // (let go of with the sheet, or the page)
   const now = useRef(picture);
   now.current = picture;
@@ -158,7 +160,7 @@ export function useSheetPicture(
     },
     [id],
   );
-  return { texture: picture?.rt.texture ?? null, made };
+  return { texture: picture?.round === round ? picture.rt.texture : null, made };
 }
 
 /** What a sheet's picture is drawn with: as it was written, the canvas's encoding, as much as `opacity`. */

@@ -13,6 +13,7 @@
  * taken. This file keeps the layout's own: the walk through the molecule
  * in rank order, and the input put in that order and the drawing back.
  */
+import { senseInOrder } from "../chem/perception/faceHands";
 import type { LayoutInput } from "./perceive";
 import type { Layout2D } from "./engine";
 import { parity } from "../chem/perception/stereo/geometry";
@@ -103,7 +104,18 @@ export function reordered(input: LayoutInput, to: readonly number[]): LayoutInpu
   const axes = input.axes?.map((x) => ({ ...x, atoms: [to[x.atoms[0]], to[x.atoms[1]]] as const, refs: [to[x.refs[0]], to[x.refs[1]]] as const }));
   const cumulated = input.cumulated?.map((x) => ({ ...x, atoms: [to[x.atoms[0]], to[x.atoms[1]]] as const, refs: [to[x.refs[0]], to[x.refs[1]]] as const }));
   const arrangements = input.arrangements?.map((x) => ({ metal: to[x.metal], pairs: x.pairs.map(([p, q]) => [to[p], to[q]] as const) }));
-  return { atoms, bonds, ...(axes ? { axes } : {}), ...(cumulated ? { cumulated } : {}), ...(arrangements ? { arrangements } : {}), ...(input.sugarsFlat ? { sugarsFlat: true as const } : {}) };
+  // (each ring from its first atom on toward the lower of the two beside it, so that one face is told one way)
+  const faces = input.faces
+    ?.map((f) => ({ ...f, metal: to[f.metal], ring: f.ring.map((a) => to[a]) }))
+    .map((f) => {
+      const n = f.ring.length;
+      const k = f.ring.indexOf(Math.min(...f.ring));
+      const on = f.ring[(k + 1) % n] < f.ring[(k + n - 1) % n] ? 1 : n - 1;
+      const ring = f.ring.map((_, i) => f.ring[(k + i * on) % n]);
+      return { metal: f.metal, ring, sense: senseInOrder(f, ring) };
+    })
+    .sort((p, q) => p.ring[0] - q.ring[0] || p.metal - q.metal);
+  return { atoms, bonds, ...(axes ? { axes } : {}), ...(cumulated ? { cumulated } : {}), ...(arrangements ? { arrangements } : {}), ...(faces ? { faces } : {}), ...(input.sugarsFlat ? { sugarsFlat: true as const } : {}), ...(input.ringsFlat ? { ringsFlat: true as const } : {}), ...(input.largeRingGives ? { largeRingGives: true as const } : {}), ...(input.cageAsAlone ? { cageAsAlone: true as const } : {}), ...(input.cagesAsSolids ? { cagesAsSolids: true as const } : {}), ...(input.stereoHydrogens ? { stereoHydrogens: input.stereoHydrogens } : {}) };
 }
 
 /** A drawing of the reordered input handed back in the order of the input itself (`to`: old index to new). */
@@ -118,10 +130,12 @@ export function restored(out: Layout2D, to: readonly number[]): Layout2D {
     y: to.map((t) => out.y[t]),
     depth: to.map((t) => out.depth[t]),
     solid: to.map((t) => out.solid[t]),
+    ...(out.marked ? { marked: to.map((t) => out.marked![t]) } : {}),
     bold: out.bold.map(pair),
     toward: out.toward.map(pair),
     dashed: out.dashed.map(pair),
     ...(out.wavy ? { wavy: out.wavy.map(pair) } : {}),
+    ...(out.reads ? { reads: to.map((t) => out.reads![t]) } : {}),
     wedges: out.wedges.map((w) => ({ ...w, from: atom(w.from), to: atom(w.to) })),
     // (each place its own: a drawing kept by layout2D is handed out again)
     hydrogens: out.hydrogens.map((h) => ({ ...h, at: { ...h.at }, on: atom(h.on) })),

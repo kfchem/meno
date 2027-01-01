@@ -15,18 +15,20 @@
 import { longPressMs } from "../longPress";
 import * as THREE from "three";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Text } from "@react-three/drei";
+import Text from "./PageText";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEditor, useEditorStore } from "../store";
 import type { WorkspaceText } from "../store/types";
-import { COLORS } from "../../../theme/colors";
+import { colourMix, COLORS } from "../../../theme/colors";
 import { ICON_NAME_WIDTH, pointOf, scaleOf } from "../../../../lib/pdf/layout";
 import { pressWithKeys } from "../utils/dragCopy";
 import { waitsToSee } from "../utils/pressKeys";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { iconScaleOf, restWords, SHEET_LINE_PT, SHEET_PAD_PT, SHEET_TYPE_PT, sheetBoxAt, sheetNameRoom, sheetOfText } from "../utils/textSheets";
 import { dragSelection } from "../utils/dragSelection";
-import { follow, TAU } from "../../../theme/motion";
+import { DURATION, follow, TAU, frameStep } from "../../../theme/motion";
+import { levelStep, restingAt } from "./ringTiming";
+import { lookShaped, useEasedValues } from "../pageGl/faded";
 import { needsFallback, useLabelFontUrl } from "../../../fonts/typefaces";
 import { DEFAULT_LABEL_FAMILY, labelFont } from "../../../../lib/chem/labelFonts";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
@@ -38,10 +40,12 @@ import { heldShows, type Held } from "./held";
 import { GRAY } from "./pdfPictures";
 import { ease } from "./Pdfs2D";
 import { MarkdownRows } from "./MarkdownRows";
-import { useMarkdownType } from "../../TextEditor/markdownType";
+import { useMarkdownType } from "../../TextEditor/useMarkdownType";
 import { pictureKey, sheetDrawing } from "../utils/sheetPicture";
 import { pictureMaterial, useSheetPicture, useViewStill } from "./sheetPictures";
 import plexMono from "../../../../assets/fonts/IBMPlexMono-Regular.ttf?url";
+import { ThingGroup } from "../presenting/AwayGroup";
+import { AS_ITS_OWN, atLevel, OVER_ALL } from "../pageGl/levels";
 
 /** Over the PDFs, under the pictures and the drawing; each put there later a step over the one before. */
 const Z = -0.35;
@@ -54,7 +58,7 @@ const LIT = 0.16;
 const LIT_PAD_PX = 5;
 /** The sheet's colours: its paper, its edge and its words. */
 const PAPER = "#ffffff";
-const EDGE = "rgb(209, 217, 224)";
+const EDGE = COLORS.hairline;
 const INK = "rgb(31, 35, 40)";
 /** How long it takes to be made an icon, or full size again, in ms - as a PDF. */
 const ICON_MS = 380;
@@ -80,7 +84,9 @@ export default function TextSheets2D() {
   return (
     <group>
       {sheets.map((t, i) => (
-        <Sheet key={t.id} t={t} z={Z + i * Z_STEP} selected={selTexts.has(t.id)} hovered={hovered === t.id} nameFont={nameFont ?? undefined} nameFamily={opts.fontFamily ?? "Arial"} nameSize={opts.fontPx} toWorld={toWorld} />
+        <ThingGroup key={t.id} thing={`text:${t.id}`}>
+          <Sheet t={t} z={Z + i * Z_STEP} selected={selTexts.has(t.id)} hovered={hovered === t.id} nameFont={nameFont ?? undefined} nameFamily={opts.fontFamily ?? "Arial"} nameSize={opts.fontPx} toWorld={toWorld} />
+        </ThingGroup>
       ))}
     </group>
   );
@@ -108,7 +114,7 @@ function Sheet({
   const store = useEditorStore();
   const { invalidate, gl } = useThree();
   // (being edited: shown in the column, open, its words typed there)
-  const editing = useEditor((st) => st.textsOpen && st.textShown === t.id) && t.reading !== false;
+  const editing = useEditor((st) => st.textsOpen && !st.stepListShown && st.textShown === t.id) && t.reading !== false;
   // (the view's zoom as the drawing takes it up: drawn again as it changes - drawnLayoutContext `useDrawnZoom`)
   const zoom = useDrawnZoom();
   // (kept by its text - a Markdown text's laid out again once its type has come)
@@ -161,7 +167,7 @@ function Sheet({
       invalidate();
       return;
     }
-    pictureIn.current = follow(pictureIn.current, inTo, Math.min(dt, 1 / 20), TAU.move);
+    pictureIn.current = follow(pictureIn.current, inTo, frameStep(dt), TAU.move);
     setTick((n) => n + 1);
     invalidate();
   });
@@ -175,14 +181,10 @@ function Sheet({
   // the light round it while the pointer is on it, coming and going
   const lightMaterial = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }), []);
   useEffect(() => () => lightMaterial.dispose(), [lightMaterial]);
+  const light = useRef(restingAt(0));
   useFrame((_, dt) => {
-    const m = lightMaterial;
-    const to = hovered ? LIT : 0;
-    if (Math.abs(m.opacity - to) < 1e-3) {
-      m.opacity = to;
-      return;
-    }
-    m.opacity = follow(m.opacity, to, Math.min(dt, 1 / 20), TAU.quick);
+    if (!levelStep(light.current, hovered ? LIT : 0, dt)) return;
+    lightMaterial.opacity = light.current.at;
     invalidate();
   });
   // taken hold of by a press held on it: where on the page, lit from there
@@ -275,6 +277,9 @@ function Sheet({
   // (its edge a page pixel - thinner than a device pixel, a device pixel wide and as much fainter: pageGl/units `thinLine`)
   const edgeLine = thinLine(pg, devicePx(zoom, gl.getPixelRatio()));
   const edge = edgeLine.width;
+  // (its edge takes the selection's light, and gives it back, as a frame does: its colour and its weight eased between)
+  const litness = useEasedValues(new Map([["chosen", selected ? 1 : 0]]), DURATION.quick * 1000).get("chosen")!;
+  const chosen = lookShaped(litness, selected ? 1 : 0);
   const w = b.x1 - b.x0;
   const h = b.y1 - b.y0;
   // its name under it, in the drawing's type: at its left as a sheet, at a size on the page; under its middle as an icon, at the size of the drawing's labels, as a file's under its icon - and on
@@ -286,7 +291,7 @@ function Sheet({
   const nameGap = full.gap * (1 - iconness) + 0.4 * nameSize * iconness;
   const nameWidth = full.width * (1 - iconness) + ICON_NAME_WIDTH * scaleOf(t) * iconness;
   return (
-    <group position={[0, 0, z]}>
+    <group position={[0, 0, z]} userData={atLevel(t.level)}>
       {/* (round it, not under it, as a picture's) */}
       {[
         [mid.x, b.y1 + lit / 2, w + 2 * lit, lit],
@@ -368,9 +373,9 @@ function Sheet({
         [b.x0, mid.y, edge, h],
         [b.x1, mid.y, edge, h],
       ].map(([x, y, ww, hh], i) => (
-        <mesh key={`edge${i}`} position={[x, y, Z_STEP / 3]} scale={[selected ? ww + edge : ww, selected ? hh + edge : hh, 1]} raycast={noRaycast}>
+        <mesh key={`edge${i}`} position={[x, y, Z_STEP / 3]} scale={[ww + edge * chosen, hh + edge * chosen, 1]} userData={selected ? OVER_ALL : AS_ITS_OWN} raycast={noRaycast}>
           <planeGeometry args={[1, 1]} />
-          <meshBasicMaterial color={selected ? COLORS.highlight : EDGE} transparent opacity={edgeLine.ink} toneMapped={false} />
+          <meshBasicMaterial color={colourMix(EDGE, COLORS.highlight, chosen)} transparent opacity={edgeLine.ink} toneMapped={false} />
         </mesh>
       ))}
       <group position={[nameX, b.y0 - nameGap, Z_STEP / 4]}>

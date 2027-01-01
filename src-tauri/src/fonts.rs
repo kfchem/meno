@@ -1,7 +1,7 @@
 //! The system's fonts, for atom labels set in whatever typeface the user
-//! picks: the names of the families installed, and one family's regular face
-//! as a font file the canvas can read. Nothing is fetched; fonts are read
-//! from where the system keeps them.
+//! picks: the names of the families installed, and one family's regular face,
+//! or its own bold, italic or bold italic, as a font file the canvas can
+//! read. Nothing is fetched; fonts are read from where the system keeps them.
 
 use fontdb::{Database, Family, Query, Stretch, Style, Weight};
 use std::sync::OnceLock;
@@ -38,27 +38,95 @@ fn families(db: &Database) -> Vec<String> {
     names
 }
 
-/// The regular face of `family`, as a font file of its own.
+/// The weights `family` comes in, lightest first, as CSS numbers them: of its
+/// upright faces as wide as its regular one. A font file whose weight can be
+/// varied counts once, as the weight it gives without being varied.
 #[tauri::command]
-pub async fn font_file(family: String) -> Result<tauri::ipc::Response, String> {
-    tauri::async_runtime::spawn_blocking(move || regular_face(system(), &family))
+pub async fn font_weights(family: String) -> Result<Vec<u16>, String> {
+    tauri::async_runtime::spawn_blocking(move || weights(system(), &family))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+fn weights(db: &Database, family: &str) -> Vec<u16> {
+    let regular = db.query(&Query {
+        families: &[Family::Name(family)],
+        ..Query::default()
+    });
+    let Some(regular) = regular.and_then(|id| db.face(id)) else {
+        return Vec::new();
+    };
+    let mut all: Vec<u16> = db
+        .faces()
+        .filter(|face| {
+            face.style == Style::Normal
+                && face.stretch == regular.stretch
+                && face.families.iter().any(|(name, _)| name == family)
+        })
+        .map(|face| face.weight.0)
+        .collect();
+    all.sort_unstable();
+    all.dedup();
+    all
+}
+
+/// The regular face of `family`, as a font file of its own - or the one of
+/// another `weight`, italic or upright, where it has it: never another in
+/// its place.
+#[tauri::command]
+pub async fn font_file(
+    family: String,
+    weight: Option<u16>,
+    italic: Option<bool>,
+) -> Result<tauri::ipc::Response, String> {
+    let italic = italic.unwrap_or(false);
+    tauri::async_runtime::spawn_blocking(move || face_file(system(), &family, weight, italic))
         .await
         .map_err(|e| e.to_string())?
         .map(tauri::ipc::Response::new)
 }
 
-fn regular_face(db: &Database, family: &str) -> Result<Vec<u8>, String> {
-    let id = db
-        .query(&Query {
+fn face_file(
+    db: &Database,
+    family: &str,
+    weight: Option<u16>,
+    italic: bool,
+) -> Result<Vec<u8>, String> {
+    let nearest = |weight, style| {
+        db.query(&Query {
             families: &[Family::Name(family)],
-            weight: Weight::NORMAL,
+            weight,
             stretch: Stretch::Normal,
-            style: Style::Normal,
+            style,
         })
+    };
+    let mut id = nearest(Weight::NORMAL, Style::Normal)
         .ok_or_else(|| format!("there is no font named {family} on this system"))?;
-    db.with_face_data(id, |data, index| single_face(data, index).map(with_plain_cmap))
-        .flatten()
-        .ok_or_else(|| format!("the font {family} could not be read"))
+    if weight.is_some() || italic {
+        let stretch = db.face(id).map(|face| face.stretch);
+        // (400 asks for the regular face, whatever weight the family has it in)
+        let regular = db.face(id).map_or(Weight::NORMAL, |face| face.weight);
+        let wanted = match weight {
+            Some(w) if Weight(w) != Weight::NORMAL => Weight(w),
+            _ => regular,
+        };
+        // (the nearest it has: taken only where it is what was asked for - of
+        // that weight, leaning or upright, and as wide as the regular face)
+        id = nearest(wanted, if italic { Style::Italic } else { Style::Normal })
+            .filter(|&id| {
+                db.face(id).is_some_and(|face| {
+                    face.weight == wanted
+                        && (face.style != Style::Normal) == italic
+                        && Some(face.stretch) == stretch
+                })
+            })
+            .ok_or_else(|| format!("the font {family} has no such face"))?;
+    }
+    db.with_face_data(id, |data, index| {
+        single_face(data, index).map(with_plain_cmap)
+    })
+    .flatten()
+    .ok_or_else(|| format!("the font {family} could not be read"))
 }
 
 /// One face's tables as they stand in `data`: tag, checksum and contents.
@@ -197,19 +265,81 @@ fn cmap_format12(map: &std::collections::BTreeMap<u32, u32>) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
-    use super::{cmap_format12, single_face, with_plain_cmap};
+    use super::{cmap_format12, face_file, single_face, weights, with_plain_cmap};
+    use fontdb::{Database, Style, Weight};
     use std::collections::BTreeMap;
+
+    /// A typeface with the faces named, of the files Meno ships.
+    fn plex(faces: &[&str]) -> Database {
+        let mut db = Database::new();
+        for face in faces {
+            db.load_font_file(format!(
+                "{}/resources/fonts/IBMPlexSans-{face}.ttf",
+                env!("CARGO_MANIFEST_DIR")
+            ))
+            .unwrap();
+        }
+        db
+    }
+
+    /// The weight and the slant of the face a font file holds.
+    fn cut_of(font: Vec<u8>) -> (Weight, Style) {
+        let mut db = Database::new();
+        db.load_font_data(font);
+        let face = db.faces().next().unwrap();
+        (face.weight, face.style)
+    }
+
+    #[test]
+    fn gives_the_typefaces_own_bold_and_italic() {
+        let db = plex(&[
+            "Regular",
+            "Medium",
+            "SemiBold",
+            "Bold",
+            "Italic",
+            "MediumItalic",
+            "BoldItalic",
+        ]);
+        for (weight, italic, cut) in [
+            (None, false, (Weight::NORMAL, Style::Normal)),
+            (Some(500), false, (Weight::MEDIUM, Style::Normal)),
+            (Some(600), false, (Weight::SEMIBOLD, Style::Normal)),
+            (Some(700), false, (Weight::BOLD, Style::Normal)),
+            (Some(400), true, (Weight::NORMAL, Style::Italic)),
+            (Some(500), true, (Weight::MEDIUM, Style::Italic)),
+            (Some(700), true, (Weight::BOLD, Style::Italic)),
+        ] {
+            let file = face_file(&db, "IBM Plex Sans", weight, italic).unwrap();
+            assert_eq!(cut_of(file), cut);
+        }
+    }
+
+    #[test]
+    fn gives_no_other_face_for_one_a_typeface_lacks() {
+        let db = plex(&["Regular", "Bold"]);
+        assert!(face_file(&db, "IBM Plex Sans", Some(700), false).is_ok());
+        assert!(face_file(&db, "IBM Plex Sans", Some(500), false).is_err());
+        assert!(face_file(&db, "IBM Plex Sans", None, true).is_err());
+        assert!(face_file(&db, "IBM Plex Sans", Some(700), true).is_err());
+        // (the regular face is still the nearest there is, as it was)
+        let db = plex(&["Bold"]);
+        assert!(face_file(&db, "IBM Plex Sans", None, false).is_ok());
+        assert!(face_file(&db, "No Such Typeface", Some(700), false).is_err());
+    }
+
+    #[test]
+    fn lists_the_weights_of_the_upright_faces() {
+        let db = plex(&["Bold", "Medium", "Regular", "SemiBoldItalic"]);
+        assert_eq!(weights(&db, "IBM Plex Sans"), [400, 500, 700]);
+        assert_eq!(weights(&plex(&["Regular"]), "IBM Plex Sans"), [400]);
+        assert!(weights(&db, "No Such Typeface").is_empty());
+    }
 
     #[test]
     fn writes_a_character_map_a_reader_follows_in_runs() {
         // A-C on glyphs 5-7 run on; E starts a run of its own; so does 化
-        let map = BTreeMap::from([
-            (0x41, 5),
-            (0x42, 6),
-            (0x43, 7),
-            (0x45, 9),
-            (0x5316, 1341),
-        ]);
+        let map = BTreeMap::from([(0x41, 5), (0x42, 6), (0x43, 7), (0x45, 9), (0x5316, 1341)]);
         let bytes = cmap_format12(&map);
         let table = ttf_parser::cmap::Table::parse(&bytes).unwrap();
         // listed for Unicode and for Windows, both Unicode tables

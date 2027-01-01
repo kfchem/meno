@@ -1,5 +1,7 @@
 /** Plane geometry for the layout engine: points, turns and mirrors. */
 
+import * as ownMath from "../ownMath";
+
 export type Point = { x: number; y: number };
 
 // (the sign of a volume as drawn is the core's: lib/chem/perception/stereo/senses)
@@ -11,11 +13,17 @@ export const sub = (a: Point, b: Point): Point => ({ x: a.x - b.x, y: a.y - b.y 
 export const scale = (a: Point, k: number): Point => ({ x: a.x * k, y: a.y * k });
 export const dot = (a: Point, b: Point): number => a.x * b.x + a.y * b.y;
 export const cross = (a: Point, b: Point): number => a.x * b.y - a.y * b.x;
-export const len = (a: Point): number => Math.hypot(a.x, a.y);
-export const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
-export const angleOf = (a: Point): number => Math.atan2(a.y, a.x);
+export const len = (a: Point): number => ownMath.hypot(a.x, a.y);
+export const dist = (a: Point, b: Point): number => ownMath.hypot(a.x - b.x, a.y - b.y);
+export const angleOf = (a: Point): number => ownMath.atan2(a.y, a.x);
+/**
+ * How near two measures of a drawing - two strains, an angle and its limit - may come and still be one, a tie that exact arithmetic
+ * would make and a stated rule breaks, not the last bits of how each was worked out: far above a last bit, far below anything seen
+ * (docs/LAYOUT-2D.md, *The same drawing in every engine*).
+ */
+export const TIE = 1e-9;
 /** The unit vector at `angle` radians. */
-export const dir = (angle: number): Point => ({ x: Math.cos(angle), y: Math.sin(angle) });
+export const dir = (angle: number): Point => ({ x: ownMath.cos(angle), y: ownMath.sin(angle) });
 export const rad = (deg: number): number => (deg * Math.PI) / 180;
 export const deg = (r: number): number => (r * 180) / Math.PI;
 
@@ -25,8 +33,8 @@ export function norm(a: Point): Point {
 }
 
 export function rotate(a: Point, angle: number): Point {
-  const c = Math.cos(angle);
-  const s = Math.sin(angle);
+  const c = ownMath.cos(angle);
+  const s = ownMath.sin(angle);
   return { x: a.x * c - a.y * s, y: a.x * s + a.y * c };
 }
 
@@ -133,20 +141,32 @@ export function insidePolygon(p: Point, polygon: readonly Point[]): boolean {
 
 /** Whether segments ab and cd cross (not merely touch at an end). */
 export function segmentsCross(a: Point, b: Point, c: Point, d: Point): boolean {
-  const o = (p: Point, q: Point, r: Point) => Math.sign(cross(sub(q, p), sub(r, p)));
-  return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
+  // (written out, nothing made: asked for each step of each run of a macrocycle against every bond placed)
+  const abx = b.x - a.x;
+  const aby = b.y - a.y;
+  const c1 = abx * (c.y - a.y) - aby * (c.x - a.x);
+  const d1 = abx * (d.y - a.y) - aby * (d.x - a.x);
+  if (!((c1 > 0 && d1 < 0) || (c1 < 0 && d1 > 0))) return false;
+  const cdx = d.x - c.x;
+  const cdy = d.y - c.y;
+  const a1 = cdx * (a.y - c.y) - cdy * (a.x - c.x);
+  const b1 = cdx * (b.y - c.y) - cdy * (b.x - c.x);
+  return (a1 > 0 && b1 < 0) || (a1 < 0 && b1 > 0);
 }
 
 /**
  * The directions free round a ring atom: `count` of them splitting evenly the
  * widest gap between its bonds that no ring lies in (a ring lies in the gap
  * its centre is seen in). At a fusion of three rings every gap is 120
- * degrees, and only one of them is outside.
+ * degrees, and only one of them is outside. Two of them - a pair on one
+ * ring atom - `pairHalf` either side of straight out (`TIP_PAIR_HALF` on
+ * the tip of a three-membered ring fused on another).
  */
 export function splitOutside(
   taken: readonly number[],
   ringCentres: readonly number[],
   count: number,
+  pairHalf = Math.PI / 6,
 ): number[] {
   if (count <= 0) return [];
   const sorted = [...taken].sort((p, q) => p - q);
@@ -168,15 +188,25 @@ export function splitOutside(
   });
   if (gap < 0) return splitWidestGap(taken, count);
   // two on one ring atom - a gem-dimethyl - close together, 60 degrees
-  // apart either side of straight out, as they are always drawn; not
-  // spread evenly over the room
+  // apart either side of straight out, as they are always drawn (IUPAC 2008
+  // GR-4.2.3); not spread evenly over the room. (On a three-membered ring's
+  // tip, 90 degrees apart: `TIP_PAIR_HALF`)
   if (count === 2 && gap > Math.PI / 2) {
     const mid = from + gap / 2;
-    const half = Math.min(Math.PI / 6, gap / 4);
+    const half = Math.min(pairHalf, gap / 4);
     return [mid - half, mid + half];
   }
   return Array.from({ length: count }, (_, i) => from + (gap * (i + 1)) / (count + 1));
 }
+
+/**
+ * How far either side of straight out a pair of groups on the tip of a three-membered ring fused on another ring is drawn: 45
+ * degrees, the two 90 apart. At 30, IUPAC 2008 GR-4.2.3's 60 degrees apart, each carries on one of the triangle's sides, and
+ * with the larger ring's bond through the fusion atom in line too (a six-membered ring's), one straight line runs on through
+ * ring bond, side and group, the other group crossing it: the triangle is hard to see. GR-4.2.3 allows 90 on four-membered rings;
+ * on a three-membered ring's tip it is the maintainer's ruling.
+ */
+export const TIP_PAIR_HALF = Math.PI / 4;
 
 /**
  * The directions free around a point, given the directions already taken:

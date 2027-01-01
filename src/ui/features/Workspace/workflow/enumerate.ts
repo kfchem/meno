@@ -13,16 +13,16 @@
  * Meno's identity (lib/chem/identity `identity`), the first by number is
  * made and each later one set aside, saying which it is the same as.
  */
-import { isNotStatedText, notComparedSaid } from "../../../../lib/chem/ligandsNotStated";
+import { notComparedSaid, stateOfText } from "../../../../lib/chem/ligandsNotStated";
 import { identity } from "../../../../lib/chem/identity";
 import type { StyleChoice } from "../../../../lib/chem/style";
-import type { LineRead } from "../../../../lib/options";
 import { emptyWorkspaceDocument, expandAbbreviation, setAtomChemistry } from "../document";
-import { identityInputOf, withGroups } from "../chem/identityOf";
+import { identityInputOf, statedInput, withGroups } from "../chem/identityOf";
 import { degrees, narrowEnd, wedgesHeld } from "../chem/drawing";
 import type { Model, SeriesCore } from "../store/types";
-import { resolve, type Reading } from "../chem/resolve";
+import type { Reading } from "../chem/resolve";
 import { changedOf, changesFrom, plainWhereAlike, unitName } from "./stereoKept";
+import { readOption, HEAD, optionsOn, sameAs } from "./enumerateRead";
 
 /** The most combinations Enumerate makes in one run (the specification's limit, *What stops the step before it runs*). */
 export const MOST_COMBINATIONS = 10_000;
@@ -32,44 +32,6 @@ export type OptionRead = Reading;
 
 /** A line that could not be read, or reads as something an R group cannot be: why, in words. */
 export type OptionProblem = { typed: string; problem: string };
-
-/**
- * A line of a list, read as an R group is wherever one is typed
- * (chem/resolve, `"group"`): its one reading, or why it cannot be an R
- * group.
- */
-export function readOption(typed: string): OptionRead | OptionProblem {
-  const { readings, problem } = resolve(typed, "group");
-  return readings[0] ?? { typed, problem: problem! };
-}
-
-/** A line that starts an R number's list - R1:, r1: - and what follows on it. */
-const HEAD = /^R(\d+)\s*:\s*(.*)$/iu;
-
-/**
- * The options a line holds: one, or several apart by commas or semicolons
- * ("Me, Et; Cl"), each as typed, trimmed - a comma between two digits, a
- * locant's, kept within its option (2,4-(MeO)2C6H3). An option empty
- * between two of them is one, "" (said, not passed over); one after the
- * last, ending the line, is none.
- */
-export function optionsOn(line: string): string[] {
-  const out: string[] = [];
-  let from = 0;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (ch === ";" || (ch === "," && !(/[\d'\u2032]/u.test(line[i - 1] ?? "") && /\d/u.test(line[i + 1] ?? "")))) {
-      out.push(line.slice(from, i).trim());
-      from = i + 1;
-    }
-  }
-  const last = line.slice(from).trim();
-  if (last || !out.length) out.push(last);
-  return out.length === 1 && !out[0] ? [] : out;
-}
-
-/** What makes two options of a list the same option, as typed and read: a label's, an element's or a SMILES's reading. */
-const sameAs = (o: OptionRead) => (o.as === "element" ? o.formula : o.label);
 
 /**
  * The step's text read as lists, by R number: a line `R1:` - or `r1:`,
@@ -114,40 +76,6 @@ export function readLists(text: string): Lists {
     });
   }
   return { lists, problems };
-}
-
-/**
- * What each line of the step's text was read as, line for line, as the
- * step shows it beside the lines (`LinesOption.readAs`), as `readLists`
- * reads them: an R number's start, each option's reading and formula
- * ("OTBS · C6H15OSi"; several apart by commas), or why one cannot be read
- * or is not wanted there - blank for a blank line.
- */
-export function listsReadAs(text: string): LineRead[] {
-  const seen = new Map<number, string[]>();
-  let at: number | null = null;
-  return text.split(/\r?\n/).map((raw): LineRead => {
-    const line = raw.normalize("NFKC").trim();
-    if (!line) return { said: "" };
-    const head = HEAD.exec(line);
-    if (head) at = Number.parseInt(head[1], 10);
-    else if (at == null) return { said: "Start with an R number, as R1: Me, Et", problem: true };
-    const options = optionsOn(head ? head[2] : line);
-    if (!options.length) return { said: `R${at}` };
-    const had = seen.get(at!) ?? [];
-    seen.set(at!, had);
-    const said: string[] = [];
-    for (const typed of options) {
-      if (!typed) return { said: "An empty option between two commas", problem: true };
-      const read = readOption(typed);
-      if ("problem" in read) return { said: read.problem, problem: true };
-      if (had.includes(sameAs(read))) return { said: `${sameAs(read)} is in R${at}'s list already`, problem: true };
-      had.push(sameAs(read));
-      // (the group's formula; and its label, where it reads as other than typed: otbs as OTBS)
-      said.push(read.as === "label" && read.label !== typed ? `${read.label} \u00b7 ${read.formula}` : read.formula);
-    }
-    return { said: said.join(", ") };
-  });
 }
 
 /** The lists typed on the step, by R number, each line read - and what could not be, by its R number and line. */
@@ -240,7 +168,7 @@ export function enumerated(template: Model, text: string, style?: StyleChoice): 
   const aside: (Made & { why: string })[] = [];
   const seen = new Map<string, number>();
   let missed = 0;
-  let unstated = 0;
+  const unstated = new Map<string, number>();
   const choice = options.map(() => 0);
   const refused: string[] = [];
   for (let number = 1; number <= count; number++) {
@@ -253,8 +181,9 @@ export function enumerated(template: Model, text: string, style?: StyleChoice): 
     else {
       // (a centre no longer one, two of its groups now alike: drawn plain)
       const drawnNow = plainWhereAlike(held, differences);
-      const found = identity(withGroups(identityInputOf(drawnNow).input, drawnNow));
-      if (isNotStatedText(found.text)) unstated++;
+      const found = identity(statedInput(withGroups(identityInputOf(drawnNow).input, drawnNow), drawnNow));
+      const state = stateOfText(found.text);
+      if (state) unstated.set(state, (unstated.get(state) ?? 0) + 1);
       else if (!found.complete) missed++;
       const first = seen.get(found.text);
       if (first != null) aside.push({ number, drawn: drawnNow, how, why: `Same as ${first}` });
@@ -291,7 +220,7 @@ export function enumerated(template: Model, text: string, style?: StyleChoice): 
     said: [
       `${made.length} made${aside.length ? ` · ${aside.length} aside` : ""}`,
       ...(missed ? [`Duplicates may be missed among ${missed}: the canonical search ran out of steps`] : []),
-      ...(unstated ? [notComparedSaid(unstated)] : []),
+      ...(unstated.size ? [notComparedSaid(unstated)] : []),
       "Duplicates judged by Meno's identity: constitution and configurations as drawn, aromatic rings as one form",
     ],
   };

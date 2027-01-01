@@ -84,13 +84,13 @@ describe("Optimise to a saddle point, paired each with each", () => {
     const step = doc.steps![0].id;
     const out = programEntries(doc, step, "saddle-point", { pairs: "each" });
     expect(out && "entries" in out ? [out.entries.length, out.refused.length] : out).toEqual([11 * 10 * 10, 0]);
-    expect(kindInfo("saddle-point").own?.map((o) => o.id)).toEqual(["pairs", "property"]);
+    expect(kindInfo("saddle-point").own?.map((o) => o.id)).toEqual(["pairs", "property", "several"]);
   });
 
   it("while Path search still refuses more pairs than its At most", () => {
     const doc = page("path-search");
     const step = doc.steps![0].id;
     expect(programEntries(doc, step, "path-search", { pairs: "each" })).toEqual({ why: `Start holds 11 and End 10: each with each makes 110 pairs, and it makes at most ${MOST_PAIRS} - match them on a property instead, or raise At most` });
-    expect(kindInfo("path-search").own?.map((o) => o.id)).toEqual(["pairs", "property", "most"]);
+    expect(kindInfo("path-search").own?.map((o) => o.id)).toEqual(["pairs", "property", "several", "most"]);
   });
 });

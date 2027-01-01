@@ -6,7 +6,8 @@ import { layout2D } from "../../../../lib/layout/engine";
 import { torsionSense } from "../../../../lib/layout/stereo";
 import { emptyWorkspaceDocument, expandAbbreviation, relayout } from "../document";
 import type { Model } from "../store/types";
-import { layoutJob, relayoutFrom, sameStereo } from "./engineLayout";
+import { layoutJob, relayoutFrom } from "./engineLayout";
+import { sameStereo } from "./sameStereo";
 import { measured } from "../../../../testing/timeouts";
 
 const alone = (el: string): Model => ({ atoms: [{ id: 1, x: 0, y: 0, r: 0.9, el }], bonds: [] });

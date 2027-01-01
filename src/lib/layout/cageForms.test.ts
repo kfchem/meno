@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { layout2D, layout2DWithoutForms, type Layout2D } from "./engine";
-import { groupDepths, readStereo, sameConfiguration, wedgesForFlat, type DrawnAtom, type DrawnBond } from "./drawn";
+import { forgetLaidOut, laidOutWithoutForms, layout2D, layout2DAfterForms, layout2DFirst, layout2DWithoutForms, type Layout2D } from "./engine";
+import { groupDepths, readStereo, sameConfiguration, type DrawnAtom, type DrawnBond } from "./drawn";
+import { wedgesForFlat } from "./wedgesForFlat";
 import { misreadCentres } from "./readBack";
 import { fromSmiles } from "./testdata/fromSmiles";
 import { asSeen, shuffled } from "./testdata/shuffled";
@@ -9,6 +10,7 @@ import { markFaults } from "./marksRead";
 import { smilesWritten } from "../chem/smiles";
 import heldOut from "../../../scripts/layout/heldout.json";
 import molecules from "../../../scripts/layout/molecules.json";
+import { measured } from "../../testing/timeouts";
 
 // A bridged ring system with a chair in it drawn ring by ring in clean forms (cageForms): aconitine and mesaconitine as a chemist
 // draws them - ring A a lying chair, the rings on it each in a form a reader knows - and a molecule the rule does not take as before.
@@ -78,7 +80,7 @@ for (const [name, smiles, a, g] of [
     const input = fromSmiles(smiles);
     const out = layout2D(input);
 
-    it("is drawn ring by ring in its forms: ring A a lying chair, an envelope from the side, an upright chair, two flat six-rings, an envelope from the front", { timeout: 60_000 }, () => {
+    it("is drawn ring by ring in its forms: ring A a lying chair, an envelope from the side, an upright chair, two flat six-rings, an envelope from the front", { timeout: measured(12_000) }, () => {
       const forms = Object.fromEntries(Object.entries(RINGS(a)).map(([k, ring]) => [k, formOf(out, ring)]));
       expect(forms).toEqual({
         "ring A": "lying chair",
@@ -126,7 +128,8 @@ for (const [name, smiles, a, g] of [
       expect(out.wedges.filter((w) => inSys.has(w.to))).toEqual([]);
       expect(out.bold).toEqual([]);
       expect(out.toward).toEqual([]);
-      expect(systemAtoms(a).every((i) => out.solid[i])).toBe(true);
+      // (each atom in depth a centre the drawing itself shows, but those that take a mark)
+      expect(systemAtoms(a).filter((i) => !out.solid[i]).sort()).toEqual([...new Set(out.wedges.flatMap((w) => (inSys.has(w.from) ? [w.from] : [])))].sort());
       // (C1's OMe and C3's OH on the chair's own directions: vertical, or parallel to a ring bond of the chair)
       const chair = RINGS(a)["ring A"];
       const ringLines = chair.map((p, k) => Math.round(deg(out, p, chair[(k + 1) % 6]) % 180));
@@ -219,6 +222,40 @@ describe("a bridged ring system the forms do not draw, or draw with a fault", ()
   }
 });
 
+describe("the three layouts layout2D may take, made apart", () => {
+  // (as the app's workers make them at once (chem/layOut.ts): with the forms; and without them, by the rules and by today's choices - each
+  //  with nothing kept from the others - put together, the drawing layout2D makes alone. Tetrodotoxin has a fault by its forms;
+  //  aconitine as given none; aconitine with nothing given of its configuration is drawn flat, never by its forms (openSolid.ts);
+  //  camphor is a lone cage, which the forms never draw)
+  const cases = [
+    ["Tetrodotoxin", named("Tetrodotoxin"), true],
+    ["Aconitine, nothing given", ACONITINE.replace(/@+/g, ""), false],
+    ["Aconitine", ACONITINE, false],
+    ["Camphor", named("Camphor"), false],
+  ] as const;
+  for (const [name, smiles, faulted] of cases) {
+    it(name, { timeout: 120_000 }, () => {
+      const input = fromSmiles(smiles);
+      const apart = <T>(f: () => T): T => {
+        forgetLaidOut();
+        return f();
+      };
+      const whole = apart(() => layout2D(input));
+      const first = apart(() => layout2DFirst(input));
+      expect(first === null).toBe(faulted);
+      if (!faulted) {
+        expect(first).toEqual(whole);
+        return;
+      }
+      const fresh = apart(() => laidOutWithoutForms(input, true));
+      const today = apart(() => laidOutWithoutForms(input, false)).laid;
+      expect(apart(() => layout2DAfterForms(input, fresh, fresh.engaged ? today : null))).toEqual(whole);
+      // (and with today's given whether or not the rules took part: used only where they did)
+      expect(apart(() => layout2DAfterForms(input, fresh, today))).toEqual(whole);
+    });
+  }
+});
+
 describe("aconitine the same whatever order its atoms come in", () => {
   it("in three other orders of its atoms, and from SMILES written from two other atoms", { timeout: 120_000 }, () => {
     const g = fromSmiles(ACONITINE);
@@ -241,7 +278,7 @@ describe("aconitine's kin", () => {
     ["hypaconitine", HYPACONITINE],
     ["jesaconitine", JESACONITINE],
   ] as const) {
-    it(`draws ${name} by its forms, every centre read back as given`, { timeout: 60_000 }, () => {
+    it(`draws ${name} by its forms, every centre read back as given`, { timeout: measured(11_000) }, () => {
       const input = fromSmiles(smiles);
       const out = layout2D(input);
       expect(out).not.toEqual(layout2DWithoutForms(input));
@@ -250,7 +287,7 @@ describe("aconitine's kin", () => {
     });
   }
 
-  it("draws aconitine with an acetate for its benzoate by its forms too: the system's solid is the same whatever hangs from it", { timeout: 60_000 }, () => {
+  it("draws aconitine with an acetate for its benzoate by its forms too: the system's solid is the same whatever hangs from it", { timeout: measured(14_000) }, () => {
     const input = fromSmiles(ACONITINE.replace("OC(=O)C7=CC=CC=C7", "OC(=O)C"));
     const out = layout2D(input);
     expect(out).not.toEqual(layout2DWithoutForms(input));
@@ -286,11 +323,12 @@ describe("a wedge or hashes added by hand to a drawing in perspective", () => {
     ["methyl beta-D-glucopyranoside", "CO[C@@H]1O[C@H](CO)[C@@H](O)[C@H](O)[C@H]1O", 5, true],
     // (cocaine: C2's ester and C3's benzoate on the tropane's ring)
     ["cocaine", "CN1[C@H]2CC[C@@H]1[C@H]([C@H](C2)OC(=O)C3=CC=CC=C3)C(=O)OC", 2, false],
-    // (aconitine: its centres in the solid that carry a group and no mark of the layout's own - how many, the drawing says)
-    ["aconitine", ACONITINE, null, true],
+    // (aconitine: its centres in the solid that carry a group and no mark of the layout's own - how many, the drawing says; those on its
+    //  ring that looks flat have the layout's)
+    ["aconitine", ACONITINE, null, false],
   ] as const;
   for (const [name, smiles, marked, hashed] of cases) {
-    it(`reads as given: ${name}`, { timeout: 60_000 }, () => {
+    it(`reads as given: ${name}`, { timeout: measured(9_000) }, () => {
       const input = fromSmiles(smiles);
       const out = layout2DWithoutForms(input);
       const atoms: DrawnAtom[] = input.atoms.map((at, i) => ({ x: out.x[i], y: out.y[i], el: at.el, hs: at.hs ?? 0, ...(out.depth[i] != null && out.solid[i] ? { z: out.depth[i]! } : {}), ...(out.solid[i] && at.tetra ? { centre: true } : {}) }));

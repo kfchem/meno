@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openable, openedAs, openedTexts, sayNoneTold, textsOf, unreadWorkspaceSaid, workspaceOfFile } from "./openFile";
 import { useNotices } from "../notices";
-import { useOnline } from "../../lib/plugins/online";
+import { useOnline } from "../../lib/plugins/listed";
+import { saidOn } from "../features/Workspace/parts/asked";
+import { give, giveLater } from "../features/Workspace/parts/registry";
 import type { CatalogueEntry } from "../../lib/plugins/catalogue";
 import { kindOf, MENO_KINDS, registerKinds } from "../../lib/io/kinds";
 import { connectStoreToDocument, createEditorStore } from "../features/Workspace/store";
@@ -66,7 +68,7 @@ describe("openedAs", () => {
 
   it("offers chemical files, calculations' output - of the plugins added, and those only plugins not added read - and text to Open, and no kind nothing reads", () => {
     registerKinds([]);
-    for (const ext of [".meno", ".mol", ".sdf", ".rxn", ".xyz", ".pdb", ".cube", ".log", ".txt", ".py"]) expect(openable()).toContain(ext);
+    for (const ext of [".meno", ".mol", ".sdf", ".rxn", ".xyz", ".pdb", ".cube", ".log", ".txt", ".py", ".sh", ".bash", ".slurm", ".pbs", ".sge"]) expect(openable()).toContain(ext);
     // (nothing added or offered that reads or writes them: no calculation's files)
     expect(openable()).not.toContain(".out");
     expect(openable()).not.toContain(".orb");
@@ -106,6 +108,29 @@ describe("texts nothing told, opened while the plugins online are not listed", (
     vi.restoreAllMocks();
   });
   const none = async () => null;
+  /** What lists the plugins online, as each test has it (Workspace/parts/plugins): not there at first, as in an element. */
+  const listing = vi.fn(async (_again?: boolean) => {});
+
+  it("say so by their page's mark where what lists them cannot be had, once, the button there again - and the next press asks anew", async () => {
+    let fetched = 0;
+    giveLater("plugins", () => (fetched++, Promise.reject(new Error("offline"))));
+    const [page, marked] = [{}, [] as string[]];
+    const over = saidOn(page, (said) => marked.push(said));
+    sayNoneTold(["water.out"], () => {}, none, undefined, page);
+    expect([fetched, marked]).toEqual([0, []]);
+    useNotices.getState().notices[0].action!.run();
+    expect(useNotices.getState().notices[0].text).toBe("Listing the plugins online…");
+    await vi.waitFor(() => expect(marked).toEqual([expect.stringMatching(/^Plugins online: a part of Meno could not be loaded/)]));
+    await vi.waitFor(() => expect([useNotices.getState().notices[0].text, useNotices.getState().notices[0].action?.label]).toEqual(["No plugin added reads water.out.", "List the plugins online"]));
+    expect(fetched).toBe(1);
+    listing.mockImplementation(async () => void useOnline.setState({ state: "failed", problem: "Listing them needs the network." }));
+    giveLater("plugins", async () => (fetched++, { listOnline: listing }));
+    useNotices.getState().notices[0].action!.run();
+    await vi.waitFor(() => expect(useNotices.getState().notices[0].text).toBe("Listing them needs the network."));
+    expect([fetched, marked.length]).toEqual([2, 1]);
+    expect(listing).toHaveBeenCalledWith(true);
+    over();
+  });
 
   it("are said once, with the button that lists them - a plain text not - and nothing at all once they are listed", () => {
     sayNoneTold(["water.out", "notes.txt", "run.log"], () => {}, none);
@@ -119,11 +144,44 @@ describe("texts nothing told, opened while the plugins online are not listed", (
     expect(useNotices.getState().notices).toEqual([]);
   });
 
+  it("are not said of a file shown as what it is: a plain text, and any text Meno colours - a log or an output still is", () => {
+    const bash = "#!/bin/bash\n#SBATCH -n 4\n";
+    const known: [string, string, boolean][] = [
+      ["job.sh", "", false],
+      ["setup.bash", "", false],
+      ["run.slurm", "", false],
+      ["run.pbs", "#PBS -N water\n", false],
+      ["run.sge", "#$ -cwd\n", false],
+      ["submit", bash, false],
+      ["fit", "#!/usr/bin/env python3\n", false],
+      ["notes.md", "", false],
+      ["notes.markdown", "", false],
+      ["notes.txt", "", false],
+      ["TABLE.CSV", "", false],
+      ["set.json", "", false],
+      ["set.xml", "", false],
+      ["fit.py", "", false],
+      ["water.log", "", true],
+      ["water.out", "", true],
+      ["run.OUT", bash, true],
+      ["run.log", bash, true],
+      ["water.gjf", "", true],
+      ["water.inp", "", true],
+      ["README", "plain words\n", true],
+      ["submit", "#!/usr/bin/perl\n", true],
+    ];
+    for (const [name, head, said] of known) {
+      useNotices.setState({ notices: [] });
+      sayNoneTold([name], () => {}, none, () => head);
+      expect([name, head, useNotices.getState().notices.length === 1]).toEqual([name, head, said]);
+    }
+  });
+
   it("listed, say in the notice's place what each is and the plugin that reads it, with Add - added, the file read again", async () => {
-    const online = await import("../../lib/plugins/online");
+    give("plugins", { listOnline: listing });
     const workers = await import("../../lib/calc/addOnline");
     const far = { id: "far", name: "Far" } as CatalogueEntry;
-    vi.spyOn(online, "listOnline").mockImplementation(async () => void useOnline.setState({ state: "listed", catalogue: { schema: 1, issued: "", plugins: [far] } }));
+    listing.mockImplementation(async () => void useOnline.setState({ state: "listed", catalogue: { schema: 1, issued: "", plugins: [far] } }));
     const added = vi.spyOn(workers, "addOnline").mockResolvedValue();
     const again = vi.fn();
     const kind = { id: "far-out", name: "Far output", extensions: [".far"], suggest: ["far"] };
@@ -143,8 +201,8 @@ describe("texts nothing told, opened while the plugins online are not listed", (
   });
 
   it("listed, say so where none of them is read by a plugin online - or why the list is not here", async () => {
-    const online = await import("../../lib/plugins/online");
-    const listing = vi.spyOn(online, "listOnline").mockImplementation(async () => void useOnline.setState({ state: "listed", catalogue: { schema: 1, issued: "", plugins: [] } }));
+    give("plugins", { listOnline: listing });
+    listing.mockImplementation(async () => void useOnline.setState({ state: "listed", catalogue: { schema: 1, issued: "", plugins: [] } }));
     sayNoneTold(["water.out"], () => {}, none);
     useNotices.getState().notices[0].action!.run();
     await vi.waitFor(() => expect(useNotices.getState().notices[0].text).toBe("No plugin online reads water.out."));

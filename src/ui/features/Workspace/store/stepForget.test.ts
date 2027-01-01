@@ -17,6 +17,7 @@ vi.mock("../../../../lib/jobs", async (actual) => ({
 
 import { connectStoreToDocument, createEditorStore } from ".";
 import { createWorkspaceDocument } from "../document";
+import "../../../../testing/runsThere";
 
 describe("a step deleted", () => {
   it("takes away the folder of none of its runs' jobs, and back by an undo, offers their logs still", async () => {

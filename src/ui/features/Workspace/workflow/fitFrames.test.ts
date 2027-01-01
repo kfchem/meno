@@ -10,7 +10,8 @@ import { setMembers, type Frame } from "./entries";
 import { easedOut, frameAround, framesFitted, framesSettled, holdsToFit, memberBoxes, pushedOut, setSized, sizedByHand, structureBox } from "./fitFrames";
 import { BETWEEN, CARD_H, CARD_W, CHIP, PX, SET_PAD, SET_TOP } from "./look";
 import { addSet, markMade, moveSet } from "./model";
-import { LEAST_W, NUMBER_ROOM, roomOf, type RunWith } from "./run";
+import { LEAST_W, type RunWith } from "./run";
+import { NUMBER_ROOM, roomOf } from "./setsLaid";
 
 /** Each molecule reaching R about its middle, as a look draws it: 2.4 across, less than a name's room (LEAST_W). */
 const R = 1.2;
@@ -92,6 +93,32 @@ describe("a set's frame", () => {
     expect(frameOf(doc.getState()).y1).toBeCloseTo(frameOf(plain.getState()).y1, 9);
   });
 
+  it("reaches as far below a stack's molecule, or a stack's drawing, as the stack's chip does - none where it is laid out as a grid, or is one alone", () => {
+    const plain = frameOf(fitted().getState()).y0;
+    const lowOf = (stack: object, count = 2) => {
+      const doc = workspace();
+      for (let k = 0; k < count; k++) doc.edit("place", (d) => addMolecule3d(d, { ...mol(0, 0), stack: stack as never }));
+      doc.edit("set", (d) => addSet(d, { x0: -3, y0: -3, x1: 3, y1: 3 }));
+      doc.edit("fit", (d) => framesSettled(d, d, reach));
+      return frameOf(doc.getState()).y0;
+    };
+    expect(lowOf({ id: 1 })).toBeCloseTo(plain - CHIP, 9);
+    expect(lowOf({ id: 1, spread: true })).toBeCloseTo(plain, 9);
+    expect(lowOf({ id: 1 }, 1)).toBeCloseTo(plain, 9);
+    // (drawn flat: two records of a file, standing in one place)
+    const drawnLow = (stack?: object) => {
+      const doc = workspace();
+      const record = (n: number) => (stack ? { stack: { id: 1, record: n, ...stack } } : {});
+      const atoms = [0, 1].flatMap((n) => [{ id: 2 * n + 1, x: -0.65, y: 0, r: 0.9, el: "C", ...record(n) }, { id: 2 * n + 2, x: 0.65, y: 0, r: 0.9, el: "C", ...record(n) }]);
+      doc.edit("place", (d) => ({ ...d, model: { atoms, bonds: [{ id: 1, a: 1, b: 2, order: 1 }, { id: 2, a: 3, b: 4, order: 1 }] }, nextId: 9 }) as never);
+      doc.edit("set", (d) => addSet(d, { x0: -3, y0: -3, x1: 3, y1: 3 }));
+      doc.edit("fit", (d) => framesSettled(d, d, reach));
+      return frameOf(doc.getState()).y0;
+    };
+    expect(drawnLow({})).toBeCloseTo(drawnLow() - CHIP, 9);
+    expect(drawnLow({ spread: true })).toBeCloseTo(drawnLow(), 9);
+  });
+
   it("keeps room for each of a number of members, pictures and structures among them", () => {
     let d = workspace().getState();
     d = addMolecule3d(d, mol(0, 0));
@@ -105,6 +132,23 @@ describe("a set's frame", () => {
     const m = d.model;
     close(frame, frameAround([structureBox(m, new Map(m.atoms.map((a) => [a.id, a])), [1, 2]), { x0: 5, x1: 7, y0: -1.5, y1: -0.5 }, { x0: -R, x1: R, y0: -R, y1: R }]));
     expect(frame.x1).toBeGreaterThan(11.3 + SET_PAD - 1e-9);
+  });
+
+  it("stands off a structure read from a figure on the right, for its mark, in a chemist's set; a step's results as its run framed them", () => {
+    const at = (seen: boolean, made: boolean) => {
+      let d = workspace().getState();
+      const atom = (id: number, x: number) => ({ id, x, y: 0, r: 0.9, el: "C", ...(seen ? { seen: { sha256: "00", page: 0, x, y: 0, bond: 14 } } : {}) });
+      d = { ...d, model: { atoms: Array.from({ length: 12 }, (_, i) => atom(i + 1, 1.3 * i)), bonds: Array.from({ length: 11 }, (_, i) => ({ id: i + 1, a: i + 1, b: i + 2, order: 1 as const })) }, nextId: 13 };
+      d = addSet(d, { x0: -3, y0: -3, x1: 18, y1: 5 });
+      if (made) d = { ...d, sets: d.sets!.map((b) => ({ ...b, made: { step: 9, exit: "out" }, members: [{ structure: d.model.atoms.map((a) => a.id) }] })) };
+      expect(setMembers(d, d.sets![0]).structures).toHaveLength(1);
+      return frameAround(memberBoxes(d, d.sets![0], reach)!);
+    };
+    const plain = at(false, false);
+    // (known answer: the mark 6 out and 15 wide, 12 more to the frame, against the 24 any ink has)
+    expect(at(true, false).x1 - plain.x1).toBeCloseTo(9 * PX, 9);
+    expect({ ...at(true, false), x1: 0 }).toEqual({ ...plain, x1: 0 });
+    close(at(true, true), plain);
   });
 
   it("is left as it is where it holds nothing a frame fits: no member, a table, a number, a large set's own molecules", () => {
@@ -235,28 +279,27 @@ describe("what is let go over a frame", () => {
     expect(at(doc.getState(), 2)).toEqual({ x: 8.3, y: 0 });
   });
 
-  it("moves with all its atoms and the marks put by hand on them: a structure eased out keeps its shape", () => {
+  it("moves with all its atoms, the marks put by hand on them as they are: a structure eased out keeps its shape", () => {
     const doc = fitted();
     doc.edit("draw", (d) => ({
       ...d,
-      model: { atoms: [{ id: 1, x: 8, y: 0, r: 0.9, el: "O", charge: -1, chargeAt: { x: 8.3, y: 0.4 } }, { id: 2, x: 9.3, y: 0, r: 0.9, el: "C" }], bonds: [{ id: 1, a: 1, b: 2, order: 1 as const, stereoAt: { x: 8.6, y: 0.4 } }] },
+      model: { atoms: [{ id: 1, x: 8, y: 0, r: 0.9, el: "O", charge: -1, chargeAt: { x: 0.8, y: 0.6 } }, { id: 2, x: 9.3, y: 0, r: 0.9, el: "C" }], bonds: [{ id: 1, a: 1, b: 2, order: 1 as const, stereoAt: { x: 0, y: 0.9 } }] },
       nextId: 3,
     }));
     const down = doc.getState();
     // (dragged half over the frame: its middle past the frame's right edge)
-    doc.edit("drag", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => ({ ...a, x: a.x - 4.5, ...(a.chargeAt ? { chargeAt: { x: a.chargeAt.x - 4.5, y: a.chargeAt.y } } : {}) })) } }), gestureStep("g"));
+    doc.edit("drag", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => ({ ...a, x: a.x - 4.5 })) } }), gestureStep("g"));
     const dragged = doc.getState();
     doc.edit("fit frames", (d) => framesSettled(d, down, reach), { joinTop: true });
     const now = doc.getState();
     const dx = now.model.atoms[0].x - dragged.model.atoms[0].x;
     expect(dx).toBeGreaterThan(0);
-    // (every atom by the same amount, and its charge's mark with it)
+    // (every atom by the same amount; its charge's mark, kept from the atom, as far from it as it was put)
     expect(now.model.atoms[1].x - dragged.model.atoms[1].x).toBeCloseTo(dx, 12);
-    expect(now.model.atoms[0].chargeAt!.x - dragged.model.atoms[0].chargeAt!.x).toBeCloseTo(dx, 12);
+    expect(now.model.atoms[0].chargeAt).toEqual({ x: 0.8, y: 0.6 });
     expect(now.model.atoms[0].y).toBe(0);
     // (and the mark put by hand on its bond)
-    expect(now.model.bonds[0].stereoAt!.x - dragged.model.bonds[0].stereoAt!.x).toBeCloseTo(dx, 12);
-    expect(now.model.bonds[0].stereoAt!.y).toBe(dragged.model.bonds[0].stereoAt!.y);
+    expect(now.model.bonds[0].stereoAt).toEqual({ x: 0, y: 0.9 });
     // (its box now clear of the frame by the padding)
     const m = now.model;
     const box = structureBox(m, new Map(m.atoms.map((a) => [a.id, a])), [1, 2]);

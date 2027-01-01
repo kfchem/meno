@@ -30,13 +30,14 @@ export default function NameDialog({
   const inputRef = useRef<HTMLInputElement>(null);
   const boxRef = useRef<HTMLFormElement>(null);
   // (going, it does nothing more as it fades - theme/leaving)
-  const { held } = useLeaving();
+  const { leaving, held } = useLeaving();
   useEffect(() => {
     inputRef.current?.focus();
     inputRef.current?.select();
   }, []);
   // (the keys its own while it asks: Escape cancels, and nothing behind it acts on one)
-  useAskedKeys(boxRef, onCancel);
+  // (going, the keys are the page's again)
+  useAskedKeys(boxRef, onCancel, !leaving);
   const ready = name.trim().length > 0;
   return (
     <motion.div

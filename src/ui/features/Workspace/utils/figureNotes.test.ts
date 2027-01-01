@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Bond, Model } from "../store/types";
 import { emptyWorkspaceDocument, setFigureChecked } from "../document";
-import { figureNotePlaces, figureNoteShown, readMarksShown, figureNotesKey, figureNoteSource, figureNotesOf, figureNoteText, figureNoteTitle, type NotePlaces } from "./figureNotes";
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { magnifiedTo } from "../../../../lib/chem/magnified2d";
+import { drawnBox } from "../../../../utils/importers";
+import { figureNoteLines, figureNotePlaces, figureNoteSays, figureNoteShown, figureNotesKey, figureNoteSource, figureNotesOf, type NotePlaces } from "./figureNotes";
 import { atomAs, bondAs, readMarks } from "./figures";
+import { readMarksShown } from "./readMarks";
+import { INFO_SIGN, NOTES_MARK_GAP_PX, NOTES_MARK_PX, NOTES_SIGN, noticeOf, notesTip } from "./molecule3d";
+import { pageLength } from "./pageScale";
 
 const SHA = "a".repeat(64);
 /** Two structures: an ethanol read from page 3 of a PDF, its O marked unsure, and a methane drawn by hand. */
@@ -28,10 +34,22 @@ describe("the note over a structure read from a figure", () => {
     expect(notes.map((n) => [[...n.atoms], n.sha256, n.page, n.unsure])).toEqual([[[1, 2, 3], SHA, 2, 1]]);
   });
 
-  it("says to check it, and how many parts are unsure; where the pointer is on it, where it was read from and how to say it was checked", () => {
-    expect([figureNoteText(0), figureNoteText(1), figureNoteText(2)]).toEqual(["Read from a figure: check it", "Read from a figure: check it · 1 part unsure", "Read from a figure: check it · 2 parts unsure"]);
+  it("says in its mark's tip to check it, and how many parts are unsure, a line each; where it was read from, quietly and in its menu", () => {
+    expect([figureNoteLines(0), figureNoteLines(1), figureNoteLines(2)]).toEqual([["Read from a figure: check it"], ["Read from a figure: check it", "1 part unsure"], ["Read from a figure: check it", "2 parts unsure"]]);
+    // (the tip's words, as a molecule's in 3D are: a line to a note)
+    expect(notesTip(figureNoteLines(1))).toBe("Read from a figure: check it\n1 part unsure");
     expect([figureNoteSource("paper.pdf", 2), figureNoteSource("figure.png")]).toEqual(["From paper.pdf, p. 3", "From figure.png"]);
-    expect(figureNoteTitle("paper.pdf", 2)).toBe("From paper.pdf, p. 3, read as drawn there. Check it against the figure; right-click it to say it was checked.");
+  });
+
+  it("is one mark: the warning sign while parts are unsure, its tip saying so and then where it came from; checked, the grey ring, saying only where it came from", () => {
+    const m = model();
+    const unsure = figureNoteSays(figureNotesOf(m)[0], "paper.pdf");
+    expect(unsure).toEqual({ warnings: ["Read from a figure: check it", "1 part unsure"], info: ["From paper.pdf, p. 3"] });
+    expect(noticeOf(unsure.warnings, unsure.info)).toEqual({ sign: NOTES_SIGN, words: "Read from a figure: check it\n1 part unsure\nFrom paper.pdf, p. 3" });
+    const checked = figureNotesOf(setFigureChecked({ ...emptyWorkspaceDocument(), model: m }, [1, 2, 3], true).model)[0];
+    const says = figureNoteSays(checked, "paper.pdf");
+    expect(says).toEqual({ warnings: [], info: ["From paper.pdf, p. 3"] });
+    expect(noticeOf(says.warnings, says.info)).toEqual({ sign: INFO_SIGN, words: "From paper.pdf, p. 3" });
   });
 
   it("is shown over it only while parts of it are unsure: put right, or it said to be checked, one step, it goes - where it came from kept", () => {
@@ -140,5 +158,75 @@ describe("the note over a structure read from a figure", () => {
     // (a bond with an end not checked: drawn still, as it is counted)
     const half = { ...both, atoms: both.atoms.map((a) => (a.id === 2 && a.seen ? { ...a, seen: { ...a.seen, checked: true as const } } : a)) };
     expect(shown(half)).toEqual([[3], [5]]);
+  });
+
+  it("stands by the ink that is at the top right, where the corner of its box is empty: not out over a label lower down", () => {
+    // (R at the top left of a six-membered ring, CHO at its lower right)
+    const ring = [90, 30, -30, -90, -150, 150].map((d, i) => ({ id: i + 1, x: 1.5 * Math.cos((d * Math.PI) / 180), y: 1.5 * Math.sin((d * Math.PI) / 180), r: 0.9, el: "C" }));
+    const atoms: Model["atoms"] = [
+      ...ring,
+      { id: 7, x: 1.5 * Math.cos((150 * Math.PI) / 180) * 2, y: 1.5, r: 0.9, el: "R" },
+      { id: 8, x: 1.5 * Math.cos((-30 * Math.PI) / 180) * 2, y: -1.5, r: 0.9, el: "CHO" },
+    ];
+    const bond = (id: number, a: number, b: number, order: 1 | 2 = 1) => ({ id, a, b, order });
+    const read: Model = { atoms: atoms.map((a) => ({ ...a, seen: { sha256: SHA, page: 0, x: 0, y: 0, bond: 14.4 } })), bonds: [1, 2, 3, 4, 5, 6].map((k) => bond(10 + k, k, (k % 6) + 1, k % 2 ? 2 : 1)).concat([bond(20, 6, 7), bond(21, 3, 8)]) };
+    const ink = drawnBox(read);
+    const mark = pageLength(NOTES_MARK_PX);
+    const at = figureNotePlaces(read, figureNotesOf(read), new Map()).get(1)!;
+    expect(at.y).toBeCloseTo(ink.maxY, 9);
+    // (the CHO reaches far past the ring's right side: the mark stands over the ring's, clear of what is beside it)
+    expect(ink.maxX).toBeGreaterThan(3);
+    expect(at.x).toBeLessThan(1.4);
+    expect(at.x).toBeGreaterThan(0);
+    const beside = ring.slice(0, 2);
+    const y = at.y - mark;
+    const onBond = beside[0].x + ((beside[0].y - y) / (beside[0].y - beside[1].y)) * (beside[1].x - beside[0].x);
+    expect(at.x).toBeGreaterThanOrEqual(onBond - 1e-9);
+    // (drawn magnified, by its ink still, over the ring's right side: not out over the CHO)
+    const large: Model = { ...read, atoms: magnifiedTo(read.atoms, read.bonds, new Set(read.atoms.map((a) => a.id)), 1.5) };
+    const box = drawnBox(large);
+    const there = figureNotePlaces(large, figureNotesOf(large), new Map()).get(1)!;
+    expect(there.y).toBeCloseTo(box.maxY, 9);
+    expect(box.maxX - ink.maxX).toBeGreaterThan(1);
+    expect(box.maxX - there.x).toBeGreaterThan(ink.maxX - at.x);
+  });
+
+  it("stands at its structure's ink's top right corner, its labels and all - its mark beside it", () => {
+    const m = model();
+    const read: Model = { atoms: m.atoms.filter((a) => a.id < 10), bonds: m.bonds };
+    const ink = drawnBox(read);
+    // (the O's label reaches past the O itself: the corner is the ink's, not the atoms')
+    expect(ink.maxX).toBeGreaterThan(3);
+    const at = figureNotePlaces(read, figureNotesOf(read), new Map()).get(1)!;
+    expect(at).toEqual({ x: ink.maxX, y: ink.maxY });
+  });
+
+  it("has its sign clear of a label at that corner: a nitrile's N, its top right atom - the sign beside the N's letter, its gap right of it, at its full size", () => {
+    const L = NOMINAL_BOND_LENGTH;
+    const seen = (x: number) => ({ sha256: SHA, page: 0, x, y: 0, bond: 14.4 });
+    const atoms: Model["atoms"] = [
+      { id: 1, x: 0, y: 0, r: 0.9, el: "C", seen: seen(0) },
+      { id: 2, x: L * Math.cos(Math.PI / 6), y: L / 2, r: 0.9, el: "C", seen: seen(14) },
+      { id: 3, x: 2 * L * Math.cos(Math.PI / 6), y: L, r: 0.9, el: "N", seen: seen(28) },
+    ];
+    const bonds: Model["bonds"] = [
+      { id: 4, a: 1, b: 2, order: 1 },
+      { id: 5, a: 2, b: 3, order: 3 },
+    ];
+    atoms[2] = { ...atoms[2], unsure: { said: ["Drawn as N"], as: atomAs(atoms[2], bonds) } };
+    const read: Model = { atoms, bonds };
+    const n = atoms[2];
+    const ink = drawnBox(read);
+    // (the corner is the N's letter's: it reaches past the N, right and up)
+    expect(ink.maxX).toBeGreaterThan(n.x);
+    expect(ink.maxY).toBeGreaterThan(n.y);
+    const at = figureNotePlaces(read, figureNotesOf(read), new Map()).get(1)!;
+    const sign = { x0: at.x + pageLength(NOTES_MARK_GAP_PX), x1: at.x + pageLength(NOTES_MARK_GAP_PX + NOTES_MARK_PX), y0: at.y - pageLength(NOTES_MARK_PX), y1: at.y };
+    // (beside the letter, not over it: the two side by side, the sign's top level with the letter's, a gap between)
+    expect(sign.y1).toBeCloseTo(ink.maxY, 9);
+    expect(sign.y0).toBeLessThan(n.y);
+    expect(sign.x0 - ink.maxX).toBeCloseTo(pageLength(NOTES_MARK_GAP_PX), 9);
+    expect(sign.x0).toBeGreaterThan(ink.maxX);
+    expect(sign.x1 - sign.x0).toBeCloseTo(pageLength(15), 9);
   });
 });

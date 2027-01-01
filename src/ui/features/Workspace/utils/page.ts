@@ -13,10 +13,11 @@ export const EYE_HEIGHT = 1000;
  * the camera moved first, then the molecules let go while turning turned on
  * (utils/coast), then the molecules in 3D turned and placed, so that a
  * molecule is drawn as it is turned this frame and a label is put where its
- * atom is drawn this frame, not the one before. (Below 0, so that the canvas
- * still renders itself.)
+ * atom is drawn this frame, not the one before - and after them all, the
+ * measurements' values they placed, drawn together (components/ValueChips3D).
+ * (Below 0, so that the canvas still renders itself.)
  */
-export const FRAME_ORDER = { camera: -2, turning: -1.5, molecules: -1 } as const;
+export const FRAME_ORDER = { camera: -2, turning: -1.5, molecules: -1, values: -0.5 } as const;
 
 /**
  * How far a camera that sees in perspective stands from the page, where a
@@ -57,6 +58,19 @@ export function pageAt(ndcX: number, ndcY: number, camera: THREE.Camera): THREE.
   const near = new THREE.Vector3(ndcX, ndcY, -1).unproject(camera);
   const far = new THREE.Vector3(ndcX, ndcY, 1).unproject(camera);
   return near.lerp(far, near.z / (near.z - far.z));
+}
+
+/**
+ * How the page is seen for `box` on it (world units) to fit in a room of the
+ * screen `across` by `down` pixels: the zoom - screen pixels to a world unit,
+ * never more than `most` - and the box's middle, where the camera's goes. The
+ * page's fit (components/FitToContent2D), and a molecule's shown outside it
+ * (components/Shown3D).
+ */
+export function boxFitted(box: { x0: number; y0: number; x1: number; y1: number }, room: { across: number; down: number }, most: number): { zoom: number; cx: number; cy: number } {
+  const zx = room.across / Math.max(box.x1 - box.x0, 1e-3);
+  const zy = room.down / Math.max(box.y1 - box.y0, 1e-3);
+  return { zoom: Math.max(0.01, Math.min(zx, zy, most)), cx: (box.x0 + box.x1) / 2, cy: (box.y0 + box.y1) / 2 };
 }
 
 /**

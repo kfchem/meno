@@ -307,7 +307,7 @@ describe("buildTextLabels", () => {
     }
   });
 
-  it("reads a label the way it is put to where its one bond is upright - HO or OH, HOH2C or CH2OH - and as its bond decides elsewhere", () => {
+  it("reads a label the way it is put to where its one bond is upright - HO or OH, HOH2C or CH2OH - and off the upright where that side is free, as its bond decides elsewhere", () => {
     const at = (deg: number, el: string, reads?: "left" | "right"): Atom[] => {
       const t = (deg * Math.PI) / 180;
       return [
@@ -321,9 +321,13 @@ describe("buildTextLabels", () => {
     expect(text(at(9.9, "O", "left"))).toBe("HO");
     expect(text(at(0, "CH2OH", "left"))).toBe("HOH2C");
     expect(text(at(0, "CH2OH", "right"))).toBe("CH2OH");
-    // (its bond off the upright: as its bond decides, whatever it was put to)
-    expect(text(at(30, "O", "right"))).toBe("HO");
-    expect(text(at(-30, "O", "left"))).toBe("OH");
+    // (its bond 30 degrees off the upright: the side put to is 60 degrees from it, free, as a side set by hand would be - so the
+    // layout puts it only where the other way a bond runs through it)
+    expect(text(at(30, "O", "right"))).toBe("OH");
+    expect(text(at(-30, "O", "left"))).toBe("HO");
+    // (60 degrees off: the side put to is within 45 degrees of its bond, not free - as its bond decides, whatever it was put to)
+    expect(text(at(60, "O", "right"))).toBe("HO");
+    expect(text(at(-60, "O", "left"))).toBe("OH");
     expect(text(at(-60, "CH2OH", "left"))).toBe("CH2OH");
   });
 
@@ -960,6 +964,11 @@ describe("how far a bond reaches off its own line", () => {
   it("reaches a triple bond's outer lines and a wavy bond's swing", () => {
     expect(reachOf({ a1: 0, a2: 1, order: 3 }).left1).toBeCloseTo(line + o.tripleOffsetPx, 9);
     expect(reachOf({ a1: 0, a2: 1, order: 1, stereo: "wavy" }).right2).toBeCloseTo(line + o.wavyAmpPx, 9);
+  });
+
+  it("reaches a quadruple bond's outer lines, a step and a half out where a triple bond's are a step", () => {
+    const r = reachOf({ a1: 0, a2: 1, order: 3, quadruple: true });
+    for (const side of [r.left1, r.right1, r.left2, r.right2]) expect(side).toBeCloseTo(line + 1.5 * o.tripleOffsetPx, 9);
   });
 
   it("gives every bond one, in the bonds' order", () => {
@@ -2208,6 +2217,96 @@ describe("a ring's bonds in perspective", () => {
   });
 });
 
+describe("a label in the front edge of a ring in perspective", () => {
+  const L = NOMINAL_BOND_LENGTH;
+  // a ring of five bound to a metal, as Clean-up draws one: the back, the left, the front left, the front right and the right atom, in bonds
+  const PLACES = [[0, 0.347], [-0.838, 0.098], [-0.549, -0.289], [0.549, -0.289], [0.838, 0.098]];
+  const ring = (els: readonly string[], size = 1, over: (b: Bond, i: number) => Bond = (b) => b) => {
+    const atoms: Atom[] = PLACES.map(([x, y], i) => ({ id: i + 1, x: x * size * L, y: y * size * L, el: els[i] ?? "C" }));
+    const bonds: Bond[] = [
+      { a1: 0, a2: 1, order: 1 },
+      { a1: 1, a2: 2, order: 1, display: "wedge", narrow: 1 },
+      { a1: 2, a2: 3, order: 1, display: "bold" },
+      { a1: 3, a2: 4, order: 1, display: "wedge", narrow: 4 },
+      { a1: 4, a2: 0, order: 1 },
+    ];
+    return { atoms, made: layoutMolecule(atoms, bonds.map(over), opts(), 40) };
+  };
+  const bold = opts().boldWidthPx!;
+  const asLine = (k: number) => (b: Bond, i: number): Bond => (i === k ? { ...b, display: undefined } : b);
+  /** How broad the shape drawn along a bond is, across it; none where it is a line. */
+  const breadthAt = ({ atoms, made }: ReturnType<typeof ring>, from: number, at: number) => {
+    const [p, q] = [atoms[from], atoms[at]];
+    const len = Math.hypot(q.x - p.x, q.y - p.y);
+    const u = { x: (q.x - p.x) / len, y: (q.y - p.y) / len };
+    const across = made.polys.map((poly) => {
+      const on = poly.points.map((v) => ({ t: ((v.x - p.x) * u.x + (v.y - p.y) * u.y) / len, d: (v.x - p.x) * -u.y + (v.y - p.y) * u.x }));
+      // (what runs along the bond, not what fills a corner)
+      const ts = on.map((v) => v.t);
+      if (Math.max(...ts) - Math.min(...ts) < 0.2 || !on.every((v) => v.t > -0.2 && v.t < 1.05 && Math.abs(v.d) < bold)) return 0;
+      return Math.max(...on.map((v) => v.d)) - Math.min(...on.map((v) => v.d));
+    });
+    return Math.max(0, ...across);
+  };
+
+  it("is clear of anything drawn between its letters' strokes, at each end of the edge, of any element", () => {
+    for (const el of ["N", "P", "B", "O"])
+      for (const at of [2, 3]) {
+        const { atoms, made } = ring(PLACES.map((_, i) => (i === at ? el : "C")));
+        const v = atoms[at];
+        const nearest = Math.min(...made.polys.flatMap((p) => p.points).map((p) => Math.hypot(p.x - v.x, p.y - v.y)));
+        // (a capital is some 0.24 of a bond either side of its middle, and none of it is nearer than its strokes)
+        expect(nearest, `${el} at ${at}`).toBeGreaterThan(0.15 * L);
+      }
+    // (and a carbon there has its corner filled, as before)
+    const { atoms, made } = ring([]);
+    expect(Math.min(...made.polys.flatMap((p) => p.points).map((p) => Math.hypot(p.x - atoms[2].x, p.y - atoms[2].y)))).toBeLessThan(1e-9);
+  });
+
+  it("leaves the plain line of a tapered edge it takes nearly all of, as if that were drawn plain, and the thick edge cut straight across", () => {
+    for (const el of ["N", "P", "B"])
+      for (const [at, k] of [[2, 1], [3, 3]]) {
+        const els = PLACES.map((_, i) => (i === at ? el : "C"));
+        const { made } = ring(els);
+        expect(made, `${el} at ${at}`).toEqual(ring(els, 1, asLine(k)).made);
+        // (the thick edge: its two corners by the label one above the other, the whole breadth apart)
+        const side = at === 2 ? -1 : 1;
+        const bar = made.polys.find((p) => p.points.some((q) => q.x * side < -0.4 * L) && p.points.every((q) => Math.abs(q.y + 0.289 * L) < 0.51 * bold))!;
+        const end = Math.max(...bar.points.map((q) => q.x * side));
+        const corners = bar.points.filter((q) => Math.abs(q.x * side - end) < 1e-9);
+        expect(corners).toHaveLength(2);
+        expect(Math.abs(corners[0].y - corners[1].y)).toBeCloseTo(bold, 9);
+        expect(end).toBeLessThan(0.549 * L - 0.15 * L);
+      }
+  });
+
+  it("leaves a tapered edge as it is where enough of it is seen, as a Haworth ring's with its O in front; and one narrow at the label", () => {
+    // (a ring as large as a Haworth ring's: its bonds 1.8 of the style's)
+    const large = ring(["C", "C", "O"], 2.9);
+    expect(breadthAt(large, 1, 2)).toBeCloseTo(bold, 6);
+    expect(large.made.polys.length).toBe(ring([], 2.9).made.polys.length - 1);
+    // (at the ring's side the taper runs on into the thick edge, and reads as its turn)
+    const side = ring(["C", "N"]);
+    expect(breadthAt(side, 1, 2)).toBeCloseTo(breadthAt(ring([]), 1, 2), 6);
+    expect(side.made).not.toEqual(ring(["C", "N"], 1, asLine(1)).made);
+  });
+
+  it("narrows such an edge little by little as less of it is seen, never at once", () => {
+    const widths = Array.from({ length: 181 }, (_, i) => breadthAt(ring(["C", "C", "N"], 1 + i / 100), 1, 2) || opts().lineWidthPx);
+    expect(widths[0]).toBeCloseTo(opts().lineWidthPx, 9);
+    expect(widths[180]).toBeCloseTo(bold, 6);
+    const steps = widths.slice(1).map((w, i) => w - widths[i]);
+    expect(Math.min(...steps)).toBeGreaterThan(-1e-6);
+    expect(Math.max(...steps)).toBeLessThan(0.1 * bold);
+  });
+
+  it("is so for a double bond's tapered line too: the plain double bond it is", () => {
+    const els = ["C", "C", "N"];
+    const twice = (b: Bond, i: number): Bond => (i === 1 ? { ...b, order: 2 } : b);
+    expect(ring(els, 1, twice).made).toEqual(ring(els, 1, (b, i) => asLine(1)(twice(b, i), i)).made);
+  });
+});
+
 describe("two thick bonds meeting at a bare atom", () => {
   // A bold bond 0-1 and a wedge 2-0 broad at 0 - a ring in perspective's, or
   // one drawn as a wedge by hand - and whatever thin bonds atom 0 also has:
@@ -2372,6 +2471,28 @@ describe("a carbon between two double bonds", () => {
     expect(shown[23], "Fe-CH=O").toBe(false);
     expect(shown.filter(Boolean)).toHaveLength(2);
   });
+
+  it("the C with a charge at a triple bond's end is written, its charge with it: carbon monoxide, an isocyanide, a cyanide ion", () => {
+    const L = 1.5;
+    /** Atoms in a line, each bonded to the next: the labels drawn, from the left. */
+    const written = (els: [el: string, charge?: number][], orders: number[]) => {
+      const atoms: Atom[] = els.map(([el, charge], i) => ({ id: i + 1, x: i * L, y: 0, el, ...(charge ? { charge } : {}) }));
+      const bonds: Bond[] = orders.map((order, i) => ({ a1: i, a2: i + 1, order, stereo: "none" }) as Bond);
+      return layoutMolecule(atoms, bonds, opts(), 40).texts.sort((a, b) => a.x - b.x).map((t) => t.text);
+    };
+    // (its charge over it, the bond to its right)
+    expect(written([["C", -1], ["O", 1]], [3])).toEqual(["C", "\u2212", "O+"]);
+    expect(written([["C", -1], ["N"]], [3])).toEqual(["C", "\u2212", "N"]);
+    expect(written([["C", -1], ["N", 1], ["C"]], [3, 1]).slice(0, 2)).toEqual(["C", "\u2212"]);
+    // (no charge on it, a second neighbour, or no triple bond: bare, as ever)
+    expect(written([["C"], ["N"]], [3])).toEqual(["N"]);
+    expect(written([["C"], ["C"], ["C"]], [3, 1])).toEqual([]);
+    expect(written([["C"], ["C"], ["O", 1]], [1, 3])).toEqual(["O+"]);
+    expect(written([["C", -1], ["C"], ["N"]], [1, 3])).toEqual(["\u2212", "N"]);
+    // (a bridging carbonyl's, its charges stated: three bonds)
+    const bridge: Atom[] = [{ id: 1, x: 0, y: 0, el: "Fe" }, { id: 2, x: L, y: 0.75, el: "C", charge: -1 }, { id: 3, x: 2 * L, y: 0, el: "Fe" }, { id: 4, x: L, y: 2.25, el: "O", charge: 1 }];
+    expect(cumulatedShown(bridge, [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 1 }, { a1: 1, a2: 3, order: 3 }]).some((a) => a.shown)).toBe(false);
+  });
 });
 
 describe("where bonds crowd each other", () => {
@@ -2396,6 +2517,40 @@ describe("where bonds crowd each other", () => {
       expect(l.x1).toBeCloseTo(middle.x1, 9);
       expect(l.x2).toBeCloseTo(middle.x2, 9);
     }
+  });
+
+  it("draws a quadruple bond as four lines, as far apart as a triple bond's three, none on the bond's axis and no cap there", () => {
+    const o = opts({ joinStyle: "round" });
+    const atoms: Atom[] = [
+      { id: 1, x: 0, y: 0, el: "C" },
+      { id: 2, x: 1.5, y: 0, el: "C" },
+    ];
+    const at = (bond: Partial<Bond>) => {
+      const { lines } = buildAllPrimitives(atoms, [{ a1: 0, a2: 1, order: 3, stereo: "none", ...bond }], o, 40);
+      for (const l of lines) expect([l.x1, l.x2, l.y2 - l.y1]).toEqual([0, 1.5, 0]);
+      return lines.map((l) => l.y1).sort((p, q) => p - q);
+    };
+    const three = at({});
+    const four = at({ quadruple: true });
+    expect([three.length, four.length]).toEqual([3, 4]);
+    const step = three[1] - three[0];
+    [-1.5, -0.5, 0.5, 1.5].forEach((k, i) => expect(four[i]).toBeCloseTo(k * step, 9));
+    // (the word on a bond of another order draws nothing else)
+    expect(at({ order: 1, quadruple: true })).toHaveLength(1);
+    const caps = (bond: Partial<Bond>) => joinsAtAtoms(atoms, [{ a1: 0, a2: 1, order: 3, ...bond }], o, new Map([[0, 1], [1, 1]])).caps.size;
+    expect([caps({}), caps({ quadruple: true })]).toEqual([2, 0]);
+  });
+
+  it("rounds off a quadruple bond's four lines beside its atoms' labels, and nothing on the axis between them", () => {
+    const o = opts({ joinStyle: "round" });
+    const atoms: Atom[] = [
+      { id: 1, x: 0, y: 0, el: "Re" },
+      { id: 2, x: 3, y: 0, el: "Re" },
+    ];
+    const rounded = (bond: Partial<Bond>) => buildAllPrimitives(atoms, [{ a1: 0, a2: 1, order: 3, stereo: "none", ...bond }], o, 40).fills.map((f) => f.c.y);
+    expect(rounded({}).filter((y) => Math.abs(y) < 1e-9)).toHaveLength(2);
+    expect(rounded({ quadruple: true })).toHaveLength(8);
+    expect(rounded({ quadruple: true }).filter((y) => Math.abs(y) < 1e-9)).toEqual([]);
   });
 
   it("keeps a wedge's join filled where only wedges meet", () => {
@@ -2979,6 +3134,26 @@ describe("a cage in perspective", () => {
       expect(lines(false)).toBe(5);
     }
   });
+
+  it("draws ethanol whole over a chair one of whose groups it is hydrogen bonded to: a hydrogen bond gives no depth on", () => {
+    const { atoms: chairs, bonds: joined } = axialChair(true);
+    // (the methyl on its farthest ring atom an O; ethanol's C-C across the ring bond of the nearest)
+    const [p, q] = [chairs[3], chairs[4]];
+    const long = Math.hypot(p.x - q.x, p.y - q.y);
+    const across = (way: number) => ({ x: (p.x + q.x) / 2 + (way * (p.y - q.y)) / long, y: (p.y + q.y) / 2 + (way * (q.x - p.x)) / long });
+    const [near, far] = [across(0.45), across(-0.65)];
+    const atoms: Atom[] = [
+      ...chairs.map((a, i) => (i === 7 ? { ...a, el: "O" } : a)),
+      { id: 12, ...near, el: "C" },
+      { id: 13, ...far, el: "C" },
+      { id: 14, x: far.x, y: far.y - 1, el: "O" },
+    ];
+    const bonds: Bond[] = [...joined, { a1: 12, a2: 13, order: 1 }, { a1: 13, a2: 14, order: 1 }];
+    const whole = buildAllPrimitives(atoms, bonds, opts(), 40).lines;
+    // (ten whole in the chair, as above, and ethanol's two)
+    expect(whole).toHaveLength(12);
+    expect(buildAllPrimitives(atoms, [...bonds, { a1: 7, a2: 14, order: 1, hydrogen: true }], opts(), 40).lines).toEqual(whole);
+  });
 });
 
 describe("charges, radicals and isotopes", () => {
@@ -3321,6 +3496,38 @@ describe("charges, radicals and isotopes", () => {
     // and a charge where nothing is in its way stays after the label
     const up = nitro.map((a) => (a.id === 2 ? { ...a, x: 0, y: L } : a));
     expect(buildTextLabels(up, opts(), bonds).find((t) => t.atom === 1)!.runs!.map((r) => r.text)).toEqual(["N", "+"]);
+  });
+
+  it("moves a label's charge off the edge of a ring beside it, which is no bond of its own", () => {
+    // a P just under the front corner of a ring drawn lying, the ring's edges going up from the corner at 20 degrees either way
+    const edge = 20 * (Math.PI / 180);
+    const corner = L * 0.45;
+    const lying = (bond: Partial<Bond>) => {
+      const atoms = [
+        atom(0, 0, 0, "P", { charge: 1 }),
+        atom(1, 0, corner, "C"),
+        atom(2, L * Math.cos(edge), corner + L * Math.sin(edge), "C"),
+        atom(3, -L * Math.cos(edge), corner + L * Math.sin(edge), "C"),
+        atom(4, -L, 0, "C"),
+        atom(5, L, 0, "C"),
+        atom(6, 0, -L, "C"),
+      ];
+      const bonds: Bond[] = [single(0, 1), { ...single(1, 2), ...bond }, { ...single(1, 3), ...bond }, single(0, 4), single(0, 5), single(0, 6)];
+      return { atoms, bonds, texts: buildTextLabels(atoms, opts(), bonds) };
+    };
+    for (const bond of [{}, { display: "bold" as const }]) {
+      const { texts } = lying(bond);
+      expect(texts.find((t) => t.atom === 0)!.runs).toEqual([{ text: "P" }]);
+      const beside = texts.find((t) => t.markOf === 0)!;
+      expect(beside.runs).toEqual([{ text: "+", mark: "charge" }]);
+      // (below its level bonds, the ring above them)
+      expect(beside.y).toBeLessThan(-L * 0.1);
+    }
+    // (the ring farther off, it is above and to the right, as beside any label)
+    const { atoms, bonds } = lying({});
+    const far = atoms.map((a, i) => ([1, 2, 3].includes(i) ? { ...a, y: a.y + L } : a));
+    const mark = buildTextLabels(far, opts(), bonds).find((t) => t.markOf === 0)!;
+    expect(mark.x > 0 && mark.y > 0).toBe(true);
   });
 });
 

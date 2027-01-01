@@ -7,11 +7,13 @@ import { readMolfile } from "../../../../lib/chem/ctfile";
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { isSkeleton, withPartOrders } from "../utils/completeness";
 import { knownOfMolecules, writtenOf } from "../utils/written";
-import { entryOfSet, setEntries, skeletonsRefused } from "./entries";
+import { entryOfSet, setEntries } from "./entries";
+import { skeletonsRefused } from "./entriesMade";
 import { addMolecule3d, emptyWorkspaceDocument } from "../document";
 import { addSet, addStep, connect } from "./model";
 import { resultOf, inputOf } from "./flow";
 import { runStep, type RunWith } from "./run";
+import "../../../../testing/runsThere";
 
 // Skeletons: molecules in 3D whose hydrogens are not there (lib/chem/skeleton). The maintainer,
 // 2026-10-21: "treating a structure without hydrogens as a molecule is itself wrong" - no charge
@@ -61,7 +63,7 @@ describe("a molecule in 3D whose hydrogens are not there", () => {
     const entries = setEntries([methylamine, ethane, benzene, carbonDioxide], "molecules");
     for (const kind of ["conformers", "optimise", "energy", "frequencies", "nci", "duplicates"] as const) {
       expect(skeletonsRefused(kind, entries)).toBe(
-        "3 of these molecules have no hydrogens, so their charge and spin are not known. Add their hydrogens, choosing how each is protonated - or, where one has none, mark it complete without hydrogens.",
+        "3 of these molecules have no hydrogens, or lack some, so their charge and spin are not known. Add their hydrogens, choosing how each is protonated - a PDB entry's waters can be taken off instead - or, where one has none, mark it complete without hydrogens.",
       );
     }
     expect(skeletonsRefused("optimise", setEntries([ethane], "molecules"))).toMatch(/^This molecule has no hydrogens/);

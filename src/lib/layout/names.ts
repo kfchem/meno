@@ -12,6 +12,7 @@
  */
 import { ELEMENTS } from "../chem/elements";
 import type { Edge } from "./rings";
+import * as ownMath from "../ownMath";
 
 export type Box = { x0: number; x1: number; y0: number; y1: number };
 
@@ -33,22 +34,57 @@ export const HELD_NAME = "\u2060";
 export const heldName = (label: string) => (ELEMENT_SYMBOLS.has(label) ? label + HELD_NAME : label);
 
 /** A bond within this of straight up or down (its sine) is read rightward, the usual way; within */
-const BAND = Math.sin((10 * Math.PI) / 180);
+export const BAND = ownMath.sin((10 * Math.PI) / 180);
 /** this, either way, as there is room. */
-const UPRIGHT = Math.sin((35 * Math.PI) / 180);
+const UPRIGHT = ownMath.sin((35 * Math.PI) / 180);
+
+/** How far the line over or under a label's symbol is from it, in bond lengths: its H's, and a group's (NMOM on two lines). */
+const LINE_APART = 0.6;
+
+/**
+ * Where the letters of a name on two lines lie from its atom, in bond lengths: its atom's symbol on the atom - the N of NMOM - and the
+ * rest on the line `above` or `below` it, its first letter over or under the symbol's.
+ */
+export function twoLineBoxes(el: string, line: "above" | "below"): { symbol: Box; rest: Box } {
+  const symbol = ELEMENT_SYMBOLS.has(el.slice(0, 2)) ? 2 : 1;
+  const y = line === "above" ? LINE_APART : -LINE_APART;
+  return {
+    symbol: { x0: -0.25, x1: 0.25 + 0.42 * (symbol - 1), y0: -0.3, y1: 0.3 },
+    // (its letters after the first two of the row's, or the first of them: half a letter of it before the atom)
+    rest: { x0: -0.25, x1: Math.max(0.25, lettersAfter(el) - 0.42 * (symbol - 1) - 0.17), y0: y - 0.3, y1: y + 0.3 },
+  };
+}
 
 /**
  * Where a name's letters lie from its atom, in bond lengths, running
  * `left` or right: its first unit on the atom, the rest after it; a letter
  * about 0.42 of a bond across, a count's digit 0.28, its line 0.6 high.
+ * With a `line` set by hand, the box round both its lines (`twoLineBoxes`).
  */
-export function nameBox(el: string, left: boolean): Box {
-  const rest = [...el.slice(1)].reduce((t, ch) => t + (ch === HELD_NAME ? 0 : /[0-9]/.test(ch) ? 0.28 : 0.42), 0);
+export function nameBox(el: string, left: boolean, line?: "above" | "below"): Box {
+  if (line) {
+    const { symbol, rest: over } = twoLineBoxes(el, line);
+    return { x0: symbol.x0, x1: Math.max(symbol.x1, over.x1), y0: Math.min(symbol.y0, over.y0), y1: Math.max(symbol.y1, over.y1) };
+  }
+  const rest = lettersAfter(el);
   return left ? { x0: -0.25 - rest, x1: 0.25, y0: -0.3, y1: 0.3 } : { x0: -0.25, x1: 0.25 + rest, y0: -0.3, y1: 0.3 };
 }
 
+/** How far a name's letters after its first reach, in bond lengths: each name's kept, read of every drawing it is in. */
+function lettersAfter(el: string): number {
+  let rest = afterFirst.get(el);
+  if (rest === undefined) afterFirst.set(el, (rest = [...el.slice(1)].reduce((t, ch) => t + (ch === HELD_NAME ? 0 : /[0-9]/.test(ch) ? 0.28 : 0.42), 0)));
+  return rest;
+}
+const afterFirst = new Map<string, number>();
+
+/** How far past a box's side a segment lies clear of it without more ado: above what rounding makes of one that touches it. */
+const CLEAR = 1e-9;
+
 /** Whether the segment from `p` to `q` passes through a box. */
 export function segmentMeetsBox(p: { x: number; y: number }, q: { x: number; y: number }, b: Box): boolean {
+  // (clear of it on one side: most are)
+  if (Math.max(p.x, q.x) < b.x0 - CLEAR || Math.min(p.x, q.x) > b.x1 + CLEAR || Math.max(p.y, q.y) < b.y0 - CLEAR || Math.min(p.y, q.y) > b.y1 + CLEAR) return false;
   let t0 = 0;
   let t1 = 1;
   const dx = q.x - p.x;
@@ -101,19 +137,34 @@ export type NameGeometry = {
   /** Each atom's H not drawn as atoms: a label's, written beside or under its symbol (OH), in a name's way as much as the symbol is. */
   hydrogens?: readonly number[];
   /** Which way each atom's label reads where its one bond is upright, where it is put to (lib/chem/layout2d `Atom.reads`): HO or OH. */
-  reads?: readonly ("left" | "right" | undefined)[];
+  reads?: readonly (LabelSide | undefined)[];
   /** The side each atom's label runs to where the chemist set it (lib/chem/layout2d `Atom.labelSide`): over the bonds, and over `reads`. */
   sides?: readonly (LabelSide | undefined)[];
 };
 
 /**
  * The side a label runs to from its atom, set by the chemist: to the left (HO, MeO, HOH2C), to the right (OH, OMe,
- * CH2OH), or - a label's H - on a line above or below its symbol. Unset, the bonds decide.
+ * CH2OH), or - a label's H, or the group of an atom written with what it carries, NMOM - on a line above or below its symbol.
+ * Unset, the bonds decide.
  */
 export type LabelSide = "left" | "right" | "above" | "below";
 
 /** Every side a label can be set to run to, left and right first. */
 export const LABEL_SIDES: readonly LabelSide[] = ["left", "right", "above", "below"];
+
+/** How near a bond may come to the way a label's side runs, in degrees, and leave it free: nearer, the label would sit on it. */
+export const LABEL_SIDE_CLEAR_DEG = 45;
+
+/**
+ * Whether the side of a label's symbol a label may run to - its row beside it, or over or under it - is free of its bonds (`ways`, unit vectors): none of them leaves within
+ * `LABEL_SIDE_CLEAR_DEG` of that way. The test of a side set by hand (lib/chem/layout2d `labelSidesFree`), and of the way the
+ * layout puts a label to read (`Atom.reads`): its H on that side where it is free, else as its bonds give it (`hydrogenSpot`).
+ */
+export function rowSideFree(ways: readonly { x: number; y: number }[], side: LabelSide): boolean {
+  const clear = ownMath.cos((LABEL_SIDE_CLEAR_DEG * Math.PI) / 180) - 1e-9;
+  const s = side === "left" || side === "below" ? -1 : 1;
+  return ways.every((w) => (side === "left" || side === "right" ? w.x : w.y) * s < clear);
+}
 
 /**
  * Where the drawing sets a labelled atom's H, from the atom, in bond
@@ -126,8 +177,8 @@ export const LABEL_SIDES: readonly LabelSide[] = ["left", "right", "above", "bel
  */
 export function hydrogenSpot(ways: readonly { x: number; y: number }[], side?: LabelSide): { x: number; y: number } {
   // (the side the chemist set: there, whatever the bonds)
-  if (side) return side === "left" ? { x: -0.5, y: 0 } : side === "right" ? { x: 0.5, y: 0 } : { x: 0, y: side === "above" ? 0.6 : -0.6 };
-  const band = Math.sin((10 * Math.PI) / 180);
+  if (side) return side === "left" ? { x: -0.5, y: 0 } : side === "right" ? { x: 0.5, y: 0 } : { x: 0, y: side === "above" ? LINE_APART : -LINE_APART };
+  const band = ownMath.sin((10 * Math.PI) / 180);
   const sx = ways.reduce((sum, w) => sum + w.x, 0);
   const sy = ways.reduce((sum, w) => sum + w.y, 0);
   if (ways.some((w) => w.x < -band) && ways.some((w) => w.x > band)) {
@@ -136,12 +187,12 @@ export function hydrogenSpot(ways: readonly { x: number; y: number }[], side?: L
     if (!rowClearer(ways)) return { x: 0, y: sy >= 0 ? -0.6 : 0.6 };
     return { x: clearRowSide(ways) === "before" ? -0.5 : 0.5, y: 0 };
   }
-  return { x: sx > Math.hypot(sx, sy) * band ? -0.5 : 0.5, y: 0 };
+  return { x: sx > ownMath.hypot(sx, sy) * band ? -0.5 : 0.5, y: 0 };
 }
 
 /** How far, in radians, an atom's bonds leave the way `v` (a unit vector) clear: the angle to the nearest. */
 function clearOf(ways: readonly { x: number; y: number }[], vx: number, vy: number): number {
-  return Math.min(...ways.map((w) => Math.acos(Math.max(-1, Math.min(1, w.x * vx + w.y * vy)))));
+  return Math.min(...ways.map((w) => ownMath.acos(Math.max(-1, Math.min(1, w.x * vx + w.y * vy)))));
 }
 
 /**
@@ -155,11 +206,11 @@ function clearOf(ways: readonly { x: number; y: number }[], vx: number, vy: numb
  */
 export function bondsFromRight(ways: readonly { x: number; y: number }[]): boolean {
   const unit = ways.map((w) => {
-    const l = Math.hypot(w.x, w.y) || 1;
+    const l = ownMath.hypot(w.x, w.y) || 1;
     return { x: w.x / l, y: w.y / l };
   });
   const sum = unit.reduce((t, w) => ({ x: t.x + w.x, y: t.y + w.y }), { x: 0, y: 0 });
-  return unit.length > 0 && !unit.some((w) => w.x < -BAND) && sum.x > Math.hypot(sum.x, sum.y) * BAND;
+  return unit.length > 0 && !unit.some((w) => w.x < -BAND) && sum.x > ownMath.hypot(sum.x, sum.y) * BAND;
 }
 
 /**
@@ -214,8 +265,8 @@ export function namesLaid(g: NameGeometry, L: number): Map<number, { left: boole
     next[b].push(a);
   }
   const labelled = (a: number) => g.elements[a] !== "C" && g.elements[a] !== "*";
-  const place = (a: number, left: boolean) => {
-    const b = nameBox(g.elements[a], left);
+  const place = (a: number, left: boolean, line?: "above" | "below") => {
+    const b = nameBox(g.elements[a], left, line);
     return { left, box: { x0: g.x[a] + b.x0 * L, x1: g.x[a] + b.x1 * L, y0: g.y[a] + b.y0 * L, y1: g.y[a] + b.y1 * L } };
   };
   const either: number[] = [];
@@ -223,18 +274,18 @@ export function namesLaid(g: NameGeometry, L: number): Map<number, { left: boole
     if (!isName(g.elements[a])) continue;
     const one = next[a].length === 1 ? next[a][0] : -1;
     const d = one >= 0 ? { x: g.x[one] - g.x[a], y: g.y[one] - g.y[a] } : null;
-    const len = d ? Math.hypot(d.x, d.y) || 1 : 1;
+    const len = d ? ownMath.hypot(d.x, d.y) || 1 : 1;
     // (read outward from its bonds where they come in from the right - all of them together, none leaving to the left: one
     // bond, or a ring's atom on its left side)
     const ways = next[a].map((b) => {
       const w = { x: g.x[b] - g.x[a], y: g.y[b] - g.y[a] };
-      const l = Math.hypot(w.x, w.y) || 1;
+      const l = ownMath.hypot(w.x, w.y) || 1;
       return { x: w.x / l, y: w.y / l };
     });
-    // (the side the chemist set: left or right, whatever the bonds - a name has no line above or below)
+    // (the side the chemist set, whatever the bonds: left or right, or the group of an atom on a line above or below it)
     const side = g.sides?.[a];
-    if (side === "left" || side === "right") {
-      out.set(a, place(a, side === "left"));
+    if (side) {
+      out.set(a, place(a, side === "left", side === "above" || side === "below" ? side : undefined));
       continue;
     }
     const fromRight = bondsFromRight(ways);
@@ -251,14 +302,14 @@ export function namesLaid(g: NameGeometry, L: number): Map<number, { left: boole
   for (let b = 0; b < n; b++) {
     if (!labelled(b) || isName(g.elements[b]) || !((g.hydrogens?.[b] ?? 0) > 0) || !next[b].length) continue;
     const ways = next[b].map((c) => {
-      const d = Math.hypot(g.x[c] - g.x[b], g.y[c] - g.y[b]) || 1;
+      const d = ownMath.hypot(g.x[c] - g.x[b], g.y[c] - g.y[b]) || 1;
       return { x: (g.x[c] - g.x[b]) / d, y: (g.y[c] - g.y[b]) / d };
     });
     const side = g.sides?.[b];
     const spot = hydrogenSpot(ways, side);
-    // (a label put to read one way where its one bond is upright: HO, or OH)
+    // (a label put to read one way, its H on the row on that side where that is free of its bonds: HO, or OH; NH, or HN)
     const put = g.reads?.[b];
-    const h = !side && put && ways.length === 1 && Math.abs(ways[0].x) <= Math.sin((10 * Math.PI) / 180) ? { x: put === "left" ? -0.5 : 0.5, y: 0 } : spot;
+    const h = !side && put && rowSideFree(ways, put) ? hydrogenSpot(ways, put) : spot;
     spots.push({ x: g.x[b] + h.x * L, y: g.y[b] + h.y * L });
   }
   const runsInto = (a: number, box: Box) => {

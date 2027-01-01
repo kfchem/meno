@@ -6,7 +6,8 @@ import { takesLentPair } from "./perception/elements";
 /**
  * A ligand's label (PPh3, PtBu3 - a neutral donor of the dictionary) lends its pair only to an atom that takes one: a metal a donor's
  * bond to is a coordination, or boron, aluminium, gallium, indium. Its bond to any other atom is written as it is drawn - a single
- * bond to a chain's carbon, a double one to an ylide's carbon or an oxide's oxygen - so that the carbon is not counted with five bonds.
+ * bond to a chain's carbon with the + of a phosphonium, a double one to an ylide's carbon or an oxide's oxygen - so that the carbon is
+ * not counted with five bonds. With no charge on a chain it is a compound's name there: words (./labelOnBonds).
  */
 type Spec = [id: number, el: string, charge?: number];
 const model = (atoms: Spec[], bonds: [number, number, 1 | 2 | 3][]): WriterModel => ({
@@ -20,26 +21,32 @@ const bondLines = (m: WriterModel) => {
 };
 
 describe("a ligand label's bond", () => {
-  it("to a chain's carbon is a single bond: Ph3P-CH2-CH3, nothing over-bonded", () => {
-    const m = model([[1, "PPh3"], [2, "C"], [3, "C"]], [[1, 2, 1], [2, 3, 1]]);
+  it("to a chain's carbon is a single bond: Ph3P+-CH2-CH3, nothing over-bonded", () => {
+    const m = model([[1, "PPh3", 1], [2, "C"], [3, "C"]], [[1, 2, 1], [2, 3, 1]]);
     expect(bondLines(m)[0]).toBe("1 1 1 2");
     expect(bondLines(m).some((l) => l.includes("DISP=COORD"))).toBe(false);
     expect([...overBondedDrawn(m).keys()]).toEqual([]);
   });
 
-  it("to the carbon between two is a single bond each: tBu3P-CH2-PtBu3", () => {
-    const m = model([[1, "PtBu3"], [2, "C"], [3, "PtBu3"]], [[1, 2, 1], [2, 3, 1]]);
+  it("to the carbon between two is a single bond each: tBu3P+-CH2-PtBu3+", () => {
+    const m = model([[1, "PtBu3", 1], [2, "C"], [3, "PtBu3", 1]], [[1, 2, 1], [2, 3, 1]]);
     expect(bondLines(m).slice(0, 2)).toEqual(["1 1 1 2", "2 1 2 3"]);
     expect(bondLines(m).some((l) => l.includes("DISP=COORD"))).toBe(false);
     expect([...overBondedDrawn(m).keys()]).toEqual([]);
   });
 
   it("is written as the same atoms drawn out are: P bonded to the carbon by a single bond", () => {
-    const label = bondLines(model([[1, "PPh3"], [2, "C"], [3, "C"]], [[1, 2, 1], [2, 3, 1]]));
+    const label = bondLines(model([[1, "PPh3", 1], [2, "C"], [3, "C"]], [[1, 2, 1], [2, 3, 1]]));
     expect(label.slice(0, 2)).toEqual(["1 1 1 2", "2 1 2 3"]);
     // (the phenyls written after, each bonded to the P by a single bond: four single bonds at the P, as drawn out)
     const atP = label.map((l) => l.split(" ")).filter(([, , a1, a2]) => a1 === "1" || a2 === "1");
     expect(atP.map(([, type]) => type)).toEqual(["1", "1", "1", "1"]);
+  });
+
+  it("with no charge on a chain's carbon, is a name beside it: written as the label, no P of four bonds", () => {
+    const block = chemMolblock(model([[1, "PPh3"], [2, "C"], [3, "C"]], [[1, 2, 1], [2, 3, 1]]));
+    expect(block).not.toMatch(/V30 \d+ P /);
+    expect(block.match(/V30 \d+ \* /g)).toHaveLength(1);
   });
 
   it("to a label is as to the atom it is attached by: a single bond to Et's carbon, a coordination bond to a metal's place M", () => {
@@ -49,13 +56,15 @@ describe("a ligand label's bond", () => {
     expect(takesLabelPair({ el: "Et" })).toBe(false);
   });
 
-  it("to a metal is a coordination bond still: Pd-PPh3", () => {
-    expect(bondLines(model([[1, "Pd"], [2, "PPh3"]], [[1, 2, 1]]))[0]).toBe("1 9 1 2 DISP=COORD");
+  it("to a metal is a coordination bond still, written from the P that lends its pair, whichever way it was drawn: Pd-PPh3", () => {
+    expect(bondLines(model([[1, "Pd"], [2, "PPh3"]], [[1, 2, 1]]))[0]).toBe("1 9 2 1 DISP=COORD");
+    expect(bondLines(model([[1, "PPh3"], [2, "Pd"]], [[1, 2, 1]]))[0]).toBe("1 9 1 2 DISP=COORD");
+    expect(bondLines(model([[1, "Pd"], [2, "py"]], [[1, 2, 1]]))[0]).toBe("1 9 2 1 DISP=COORD");
   });
 
-  it("to boron is a coordination bond still: Ph3P->BH3 drawn without charges", () => {
+  it("to boron is a coordination bond still, from the P: Ph3P->BH3 drawn without charges", () => {
     const m = model([[1, "B"], [2, "PPh3"]], [[1, 2, 1]]);
-    expect(bondLines(m)[0]).toBe("1 9 1 2 DISP=COORD");
+    expect(bondLines(m)[0]).toBe("1 9 2 1 DISP=COORD");
     expect([...overBondedDrawn(m).keys()]).toEqual([]);
   });
 
@@ -70,6 +79,28 @@ describe("a ligand label's bond", () => {
     expect(block).toMatch(/V30 1 P [^\n]* CHG=1\n/);
     expect(bondLines(m)[0]).toBe("1 1 1 2");
     expect([...overBondedDrawn(m).keys()]).toEqual([]);
+  });
+});
+
+describe("a ligand label's charges, written out", () => {
+  /** Each atom of the block that has a charge or an unpaired electron, by its element and what its line says of them. */
+  const charged = (m: WriterModel) =>
+    chemMolblock(m)
+      .split("\n")
+      .filter((l) => /^M {2}V30 \d+ [A-Z*]/.test(l) && /CHG=|RAD=/.test(l))
+      .map((l) => [l.split(" ")[4], ...(l.match(/(?:CHG|RAD)=-?\d+/g) ?? [])].join(" "));
+
+  it("keeps those apart from where it binds: sSPhos on Pd, its sulfonate O- and its Na+, none of them a radical", () => {
+    for (const label of ["sSPhos", "SPhos-SO3Na"]) {
+      const m = model([[1, "Pd"], [2, label], [3, "Cl"], [4, "Cl"]], [[1, 2, 1], [1, 3, 1], [1, 4, 1]]);
+      expect(charged(m).sort(), label).toEqual(["Na CHG=1", "O CHG=-1"]);
+    }
+  });
+
+  it("leaves those where it binds to the bonds drawn: dppf's iron and rings, Cp*'s ring, acac's O", () => {
+    expect(charged(model([[1, "Pd"], [2, "dppf"]], [[1, 2, 1]])).filter((x) => x.includes("CHG"))).toEqual([]);
+    expect(charged(model([[1, "Rh"], [2, "Cp*"]], [[1, 2, 1]])).filter((x) => x.includes("CHG"))).toEqual([]);
+    expect(charged(model([[1, "Cu"], [2, "acac"]], [[1, 2, 1]]))).toEqual([]);
   });
 });
 

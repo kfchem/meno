@@ -7,7 +7,11 @@ import { entryOfSet, MARKS_UNREAD, setEntries } from "../workflow/entries";
 import { runMeno } from "../workflow/meno";
 import { sharesOf } from "./molecule3d";
 import { readRecord } from "./copyPaste";
-import { leftOutSaid, leftOutSavedSaid, noting, readEach } from "./readNotes";
+import { leftOutSaid, leftOutUnsaved, noting, readEach } from "./readNotes";
+import { savedSaid } from "./savedSaid";
+
+// (what a save says of this one thing alone)
+const leftOutSavedSaid = (...a: Parameters<typeof leftOutUnsaved>) => savedSaid([leftOutUnsaved(...a)]);
 
 const SHA = (c: string) => c.repeat(64);
 const atoms = [
@@ -63,6 +67,18 @@ describe("what a workspace's file holds that does not read", () => {
     expect(leftOutSavedSaid(null)).toBeNull();
   });
 
+  it("what could not be brought from an earlier version's form is said in words of its own, with what was left out", () => {
+    const part = "saved by an earlier version, could not be updated and is as it was: check what is drawn.";
+    expect(leftOutSaid({ earlier: 2 })).toBe(`Part of the file, ${part}`);
+    expect(leftOutSaid({ earlier: 1, arrow: 1 }, "copy")).toBe(`1 arrow in the copy could not be read and was left out. Part of the copy, ${part}`);
+    expect(leftOutSavedSaid({ earlier: 1 }, "a.meno.bak")).toBe(
+      "Saved, but part of it, saved by an earlier version, could not be updated when it opened. The file as it was is kept beside it as a.meno.bak.",
+    );
+    expect(leftOutSavedSaid({ earlier: 1, arrow: 1 })).toBe(
+      "Saved, but 1 arrow that could not be read when it opened is not in the file, and part of it, saved by an earlier version, could not be updated when it opened.",
+    );
+  });
+
   it("counts reads apart, one inside another", () => {
     const { value, left } = noting(() => {
       const inner = noting(() => readEach([1, null], (v) => v, "arrow"));
@@ -81,6 +97,7 @@ describe("a conformer that does not read", () => {
     numbers: [1, 2, 3, 4],
     shares: [0.4, 0.3, 0.2, 0.1],
     degeneracies: [1, 2, 1, 2],
+    symmetryNumbers: [2, 1, 3, 1],
     failed: [null, null, { kind: "program", why: "it stopped" }, { kind: "program", why: "it did not converge" }],
     imaginary: [null, [-42], [-310], null],
     calc: {
@@ -101,6 +118,18 @@ describe("a conformer that does not read", () => {
     expect(m.numbers).toEqual([1, 2, 4]);
     expect(m.shares).toEqual([0.4, 0.3, 0.1]);
     expect(m.degeneracies).toEqual([1, 2, 2]);
+    expect(m.symmetryNumbers).toEqual([2, 1, 1]);
+  });
+
+  it("keeps whose count it is; symmetry numbers that do not read, or say they could not be told, are none, to be measured again, and nothing is said", () => {
+    const whole = (more: object) => readWorkspace(workspace({ molecules3d: [molecule(0, { frames: [frame(0.01)], energies: [-1, -2], conformerSet: true, ...more })] }))!;
+    const of = (more: object) => whole(more).drawn.molecules3d![0];
+    expect(of({ degeneracies: [1, 2], countsFrom: "search" }).countsFrom).toBe("search");
+    expect(of({ countsFrom: "elsewhere" }).countsFrom).toBeUndefined();
+    for (const symmetryNumbers of ["unknown", [1], [1, 0], [1, 1.5], "many", 2]) {
+      expect(of({ symmetryNumbers }).symmetryNumbers).toBeUndefined();
+      expect(whole({ symmetryNumbers }).leftOut ?? {}).toEqual({});
+    }
   });
 
   it("takes why it failed and its imaginary frequencies with it", () => {
@@ -130,14 +159,14 @@ describe("a conformer that does not read", () => {
   });
 
   it("whose marks did not read is saved so and opened again whole - its frames still not taken for minima by any step or its chip", () => {
-    const opened = readWorkspace(workspace({ molecules3d: [molecule(0, { frames: [frame(0.01)], energies: [-1, -2], conformerSet: true, failed: [null] })] }))!;
+    const opened = readWorkspace(workspace({ molecules3d: [molecule(0, { frames: [frame(0.1)], energies: [-1, -2], conformerSet: true, failed: [null] })] }))!;
     const doc = createWorkspaceDocument();
     const store = createEditorStore(doc);
     connectStoreToDocument(store, doc);
     store.getState().pasteModel({ atoms: [], bonds: [], molecules3d: opened.drawn.molecules3d! });
     const again = readWorkspace(workspaceText(store.getState()))!;
     const [m2] = again.drawn.molecules3d!;
-    expect(m2).toMatchObject({ atoms, frames: [frame(0.01)], energies: [-1, -2], conformerSet: true, marksUnread: true });
+    expect(m2).toMatchObject({ atoms, frames: [frame(0.1)], energies: [-1, -2], conformerSet: true, marksUnread: true });
     // (said once, as it was first read: saved, it reads as kept)
     expect(again.leftOut ?? {}).toEqual({});
     const entries = setEntries([{ ...m2, id: 1 } as Molecule3D], "conformers");
@@ -148,7 +177,11 @@ describe("a conformer that does not read", () => {
       expect(out.said, kind).toContain(MARKS_UNREAD);
     }
     expect(sharesOf(m2)).toBeUndefined();
-    expect(sharesOf({ ...m2, marksUnread: undefined })).toHaveLength(2);
+    // (nor, a file being read, before copies are looked for among them)
+    expect(sharesOf({ ...m2, marksUnread: undefined })).toBeUndefined();
+    // (nor before in how many ways each lies on itself is known)
+    expect(sharesOf({ ...m2, marksUnread: undefined, mayHoldCopies: undefined })).toBeUndefined();
+    expect(sharesOf({ ...m2, marksUnread: undefined, mayHoldCopies: undefined, symmetryNumbers: [1, 1] })).toHaveLength(2);
   });
 
   it("is counted with the frames its file left out, and said", () => {

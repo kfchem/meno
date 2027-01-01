@@ -22,8 +22,7 @@
  */
 import { huckelForm } from "../../../../lib/chem/huckel";
 import { symmetryClasses } from "../../../../lib/layout/canonical";
-import { eigenvalues } from "../workflow/rmsd";
-import { bestTurn } from "../workflow/sameConformer";
+import { bestTurn, eigenvalues } from "../../../../lib/chem/rigidFit";
 import { HANDED } from "../../../../lib/chem/perception/stereo/geometry";
 import { senseAt } from "../../../../lib/chem/perception/stereo/from3d";
 

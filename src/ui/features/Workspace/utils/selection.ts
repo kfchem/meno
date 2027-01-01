@@ -8,22 +8,207 @@
  * - where the selected atoms go when the selection is turned about its
  *   middle, or turned over.
  */
-import { turnedOverCrossings } from "../chem/crossings";
-import { wedgesExchanged, type WedgeChange } from "../chem/drawing";
-import type { Bond, MarkAt, Model, Sel } from "../store/types";
+import { frontEdgesOver } from "../chem/facesDrawn";
+import { turnedOverCrossings, type TurnedMarks } from "../chem/crossings";
+import { isWedge, wedgesExchanged, type WedgeChange } from "../chem/drawing";
+import { pickedSidesTurnedOver } from "../chem/pickedSides";
+import type { MarkAt, Model, Sel } from "../store/types";
 import type { MarksAt } from "../document";
-import { ELEMENTS } from "../../../../lib/chem/elements";
 import { LABEL_SIDE_CLEAR_DEG } from "../../../../lib/chem/layout2d";
 import { LABEL_SIDES, type LabelSide } from "../../../../lib/layout/names";
-import { arrowPoints } from "../../../../lib/chem/reactionScheme";
+import { groupSidesIn } from "./labelSide";
+import type { ArrowForm } from "../../../../lib/chem/reactionArrow";
+import { acrossBy, arrowReach } from "../../../../lib/chem/arrowBranches";
 import { middleOfPoints } from "../../../../lib/chem/lists";
+import { ofTheStructure } from "../../../../lib/chem/perception/graph";
+import { drawnRoundMetal } from "../../../../lib/chem/perception/elements";
+import { doubleEndsAmong, stereocentresAmong } from "../configuration/centres";
+import { readAs } from "../chem/drawing";
 import { withTheirStars } from "../chem/eta";
+import { cornersOf } from "./corners";
+
+export { cornersOf };
 
 type Pt = { x: number; y: number };
 
 /** The bonds whose two atoms are both among `atoms`. */
 export function bondsAmong(model: Pick<Model, "bonds">, atoms: ReadonlySet<number>): Set<number> {
   return new Set(model.bonds.filter((b) => atoms.has(b.a) && atoms.has(b.b)).map((b) => b.id));
+}
+
+type Drawing = Pick<Model, "atoms" | "bonds">;
+
+/**
+ * The atoms a move, a copy, a cut, a turn, a turn-over or a clean-up of the selection `sel` takes: its atoms and the two ends of each
+ * of its bonds. A bond is selected alone - its atoms are not selected with it, nor shaded (docs/EDITOR-2D.md, *Selecting*) - yet what
+ * is done to it in space is done to its two atoms. Delete, a colour and the bond's menu take the bond alone.
+ *
+ * And the H's drawn at those of them that are stereocentres or ends of a double bond drawn cis or trans, and those on a wedge
+ * (`withTheirHydrogens`), selected or not: without its H one would lose its configuration, or state another. One atom by itself is taken by itself: dragged, it moves in its structure, and
+ * none of the structure with it.
+ */
+export function atomsTaken(model: Drawing, sel: Pick<Sel, "atoms" | "bonds">): Set<number> {
+  const out = new Set(sel.atoms);
+  if (sel.bonds.size) for (const b of model.bonds) if (sel.bonds.has(b.id)) out.add(b.a).add(b.b);
+  return out.size > 1 ? withTheirHydrogens(model, { atoms: out, bonds: new Set() }).atoms : out;
+}
+
+/**
+ * The atoms and bonds selected, kept to those the drawing still has: an undo
+ * that takes back what was pasted, say, takes it out of the selection too -
+ * else nothing would be seen selected and the keys and the menu would still
+ * act on a selection. The same selection where nothing of it is gone, so that
+ * `selectionFollowed` knows it for the one that was picked.
+ */
+export function drawingHeld(sel: Sel, model: Drawing): Sel {
+  if (!sel.atoms.size && !sel.bonds.size) return sel;
+  // (counted, not gathered: this runs at every frame of a move of what is selected)
+  let heldAtoms = 0;
+  let heldBonds = 0;
+  for (const a of model.atoms) if (sel.atoms.has(a.id)) heldAtoms++;
+  for (const b of model.bonds) if (sel.bonds.has(b.id)) heldBonds++;
+  if (heldAtoms === sel.atoms.size && heldBonds === sel.bonds.size) return sel;
+  const atoms = new Set(model.atoms.map((a) => a.id));
+  const bonds = new Set(model.bonds.map((b) => b.id));
+  return { atoms: new Set([...sel.atoms].filter((id) => atoms.has(id))), bonds: new Set([...sel.bonds].filter((id) => bonds.has(id))) };
+}
+
+/**
+ * The selection through the changes of a drawing, called at each with the drawing before it, what was selected, and the drawing after
+ * it (docs/EDITOR-2D.md, *Selecting*): what is gone leaves it (`drawingHeld`), and a structure selected whole is selected whole still.
+ * The atoms new to the drawing that are joined to such structures alone - an H Clean-up draws to carry a wedge, a label drawn out,
+ * what a redo puts back - are selected with them, and so are the new bonds, where the structure's bonds were. So Copy, Cut, Delete, a
+ * move and a letter typed go on meaning all of it. Not where `drawn` is false: a file opened, say, draws nothing on what was there.
+ *
+ * What was picked as a part stays that part, whatever is drawn on it, and so does one atom - also where the rest of its structure was
+ * taken away meanwhile, which an undo brings back. So each atom's word is taken as it was picked, and kept until something else is.
+ */
+export function selectionFollowed(): (before: Drawing, sel: Sel, after: Drawing, drawn: boolean) => Sel {
+  let seen: Sel | null = null;
+  let picked: ReadonlySet<number> = new Set();
+  return (before, sel, after, drawn) => {
+    const same = sameThings(before.atoms, after.atoms) && sameThings(before.bonds, after.bonds);
+    if (same || !drawn || sel.atoms.size + sel.bonds.size < 2) return drawingHeld(sel, after);
+    const whole = selectedWhole(before, sel);
+    if (sel !== seen) picked = new Set(whole.keys());
+    const more = addedToWhole(before, whole, picked, after);
+    if (more.atoms.length) picked = new Set([...picked, ...more.atoms]);
+    seen = drawingHeld(more.atoms.length || more.bonds.length ? { atoms: new Set([...sel.atoms, ...more.atoms]), bonds: new Set([...sel.bonds, ...more.bonds]) } : sel, after);
+    return seen;
+  };
+}
+
+/** Whether two lists hold the same things in the same order, as at every frame of a move. */
+const sameThings = (a: readonly { id: number }[], b: readonly { id: number }[]): boolean => a === b || (a.length === b.length && a.every((x, i) => x.id === b[i].id));
+
+/**
+ * The atoms of the structures selected whole - by each of their atoms - each with its structure's word: whether its bonds are selected
+ * too. An atom by itself has none: it is so where no bond of the others is left out.
+ */
+function selectedWhole(model: Drawing, sel: Pick<Sel, "atoms" | "bonds">): Map<number, { bonds: boolean }> {
+  const whole = new Map<number, { bonds: boolean }>();
+  const alone: { bonds: boolean }[] = [];
+  const next = neighbours(model.bonds);
+  const seen = new Set<number>();
+  for (const start of sel.atoms) {
+    if (seen.has(start)) continue;
+    const ids = reachedFrom(start, next, seen);
+    const word = { bonds: true };
+    if (ids.length === 1) alone.push(word);
+    if (ids.every((id) => sel.atoms.has(id))) for (const id of ids) whole.set(id, word);
+  }
+  const left = model.bonds.filter((b) => sel.atoms.has(b.a) && sel.atoms.has(b.b) && !sel.bonds.has(b.id));
+  for (const b of left) if (whole.has(b.a)) whole.get(b.a)!.bonds = false;
+  if (left.length) for (const word of alone) word.bonds = false;
+  return whole;
+}
+
+/** What `after` has that `before` had not and that is joined to the structures `whole` alone, where they were picked so (`picked`). */
+function addedToWhole(before: Drawing, whole: ReadonlyMap<number, { bonds: boolean }>, picked: ReadonlySet<number>, after: Drawing): { atoms: number[]; bonds: number[] } {
+  const [hadAtoms, hadBonds] = [new Set(before.atoms.map((a) => a.id)), new Set(before.bonds.map((b) => b.id))];
+  const fresh = new Set(after.atoms.filter((a) => !hadAtoms.has(a.id)).map((a) => a.id));
+  const words = new Map([...whole].filter(([id]) => picked.has(id)));
+  const next = neighbours(after.bonds);
+  const seen = new Set<number>();
+  const atoms: number[] = [];
+  for (const start of fresh) {
+    if (seen.has(start)) continue;
+    // (the new atoms joined to one another go together, by the atoms they are on)
+    const group = reachedFrom(start, next, seen, fresh);
+    const on = group.flatMap((id) => (next.get(id) ?? []).filter((n) => !fresh.has(n)));
+    if (!on.length || !on.every((id) => words.has(id))) continue;
+    const word = { bonds: on.every((id) => words.get(id)!.bonds) };
+    for (const id of group) words.set(id, word);
+    atoms.push(...group);
+  }
+  return { atoms, bonds: after.bonds.filter((b) => !hadBonds.has(b.id) && words.get(b.a)?.bonds && words.get(b.b)?.bonds).map((b) => b.id) };
+}
+
+/**
+ * The selection with the H's that go where its atoms go, and their bonds - judged on the page as it stands, never in the part taken. An H
+ * here has one bond, to an atom selected (a bridging H, of two, is never one):
+ *
+ * - every H drawn at a stereocentre (configuration/centres), on a plain bond, a bold one, a hashed one, a wavy one or a wedge, and on
+ *   whichever side of the other bonds: any of them may be what the centre's configuration is read by, and so like centres are treated
+ *   alike. A deuterium, a tritium, an H with a map number and a charged one too: there each is one of the centre's four groups;
+ * - every H drawn at an end of a double bond drawn cis or trans (configuration/centres `doubleEndsAmong`), an imine's N-H among them, or of
+ *   an allene whose axis is drawn: which side it is on is part of what the drawing says there;
+ * - a plain H on a wedge, hashes, a wavy bond or a bold or hashed line at any other atom, as the two of a CH2 drawn so: they are never
+ *   left loose, and an atom whose marks together say nothing states nothing without them either.
+ *
+ * Any other H is an atom of its own, left out where it is.
+ */
+export function withTheirHydrogens(model: Pick<Model, "atoms" | "bonds">, sel: Pick<Sel, "atoms" | "bonds">): Sel {
+  if (!sel.atoms.size) return sel;
+  const beside = model.bonds.filter((b) => sel.atoms.has(b.a) !== sel.atoms.has(b.b) && ofTheStructure(b));
+  if (!beside.length) return sel;
+  const byId = new Map(model.atoms.map((a) => [a.id, a]));
+  const hs = beside.flatMap((bond) => {
+    const [on, h] = sel.atoms.has(bond.a) ? [byId.get(bond.a), byId.get(bond.b)] : [byId.get(bond.b), byId.get(bond.a)];
+    return on && h?.el === "H" ? [{ bond, on, h }] : [];
+  });
+  if (!hs.length) return sel;
+  const degree = new Map(hs.map(({ h }) => [h.id, 0]));
+  for (const b of model.bonds) if (ofTheStructure(b)) for (const id of [b.a, b.b]) if (degree.has(id)) degree.set(id, degree.get(id)! + 1);
+  const ends = hs.filter(({ h }) => degree.get(h.id) === 1);
+  const on = [...new Set(ends.map((x) => x.on.id))];
+  const centres = stereocentresAmong(model, new Set(on));
+  // (asked where an H is on a double bond alone)
+  const doubled = new Set(model.bonds.flatMap((b) => (b.order === 2 ? [b.a, b.b] : [])));
+  const cisTrans = doubleEndsAmong(model, on.filter((id) => doubled.has(id)));
+  const held: Sel = { atoms: new Set(sel.atoms), bonds: new Set(sel.bonds) };
+  for (const { bond, on, h } of ends) {
+    const marked = isWedge(bond) || bond.stereo === "wavy" || bond.display === "bold" || bond.display === "hashed";
+    const plain = !h.charge && !h.isotope && !h.radical && !h.map && on.el !== "H" && !drawnRoundMetal.has(readAs(on));
+    if (!centres.has(on.id) && !cisTrans.has(on.id) && !(marked && plain)) continue;
+    held.atoms.add(h.id);
+    held.bonds.add(bond.id);
+  }
+  return held;
+}
+
+/** The atoms each atom is bonded to. */
+function neighbours(bonds: readonly { a: number; b: number }[]): Map<number, number[]> {
+  const next = new Map<number, number[]>();
+  const add = (a: number, b: number) => void (next.get(a)?.push(b) ?? next.set(a, [b]));
+  for (const { a, b } of bonds) {
+    add(a, b);
+    add(b, a);
+  }
+  return next;
+}
+
+/** The atoms joined to `start`, itself first, put into `seen` - through those `among` alone, where given. */
+function reachedFrom(start: number, next: ReadonlyMap<number, readonly number[]>, seen: Set<number>, among?: ReadonlySet<number>): number[] {
+  const out = [start];
+  seen.add(start);
+  for (const id of out)
+    for (const n of next.get(id) ?? [])
+      if (!seen.has(n) && (!among || among.has(n))) {
+        seen.add(n);
+        out.push(n);
+      }
+  return out;
 }
 
 /** The atoms inside the box with corners `p` and `q`, and the bonds among them. */
@@ -85,24 +270,44 @@ export function inPlace(q: Pt, kind: "box" | "lasso", points: readonly Pt[]): bo
 }
 
 /** The arrows standing wholly in a box or a lasso - each end and each corner its line turns at - by id. */
-export function arrowsIn(arrows: readonly (Parameters<typeof arrowPoints>[0] & { id: number })[], kind: "box" | "lasso", points: readonly Pt[]): number[] {
-  return arrows.filter((a) => arrowPoints(a).every((q) => inPlace(q, kind, points))).map((a) => a.id);
+export function arrowsIn(arrows: readonly (Parameters<typeof arrowReach>[0] & { id: number })[], kind: "box" | "lasso", points: readonly Pt[]): number[] {
+  return arrows.filter((a) => arrowReach(a).every((q) => inPlace(q, kind, points))).map((a) => a.id);
 }
 
-/** A picture's corners on the page, as it is turned: lower left, lower right, upper right, upper left, before it is. */
-export function cornersOf(p: { x: number; y: number; w: number; h: number; turn?: number }): Pt[] {
-  const c = Math.cos(p.turn ?? 0);
-  const s = Math.sin(p.turn ?? 0);
-  return [
-    [-1, -1],
-    [1, -1],
-    [1, 1],
-    [-1, 1],
-  ].map(([i, j]) => {
-    const dx = (i * p.w) / 2;
-    const dy = (j * p.h) / 2;
-    return { x: p.x + dx * c - dy * s, y: p.y + dx * s + dy * c };
-  });
+/**
+ * The catalytic cycles a box or a lasso takes, by id: those whose whole circle is inside it - as an arrow is taken only standing
+ * wholly in one (docs/EDITOR-2D.md, *Catalytic cycles*). A box round its middle alone, or cutting across its line, takes none.
+ * In a lasso: its middle inside, and no stretch of the lasso nearer the middle than the circle's radius - so its line crosses
+ * none and lies all on the middle's side.
+ */
+export function cyclesIn(cycles: readonly { id: number; x: number; y: number; r: number }[], kind: "box" | "lasso", points: readonly Pt[]): number[] {
+  if (kind === "box") {
+    if (points.length < 2) return [];
+    const [p, q] = points;
+    const [x0, x1] = [Math.min(p.x, q.x), Math.max(p.x, q.x)];
+    const [y0, y1] = [Math.min(p.y, q.y), Math.max(p.y, q.y)];
+    return cycles.filter((c) => c.x - c.r >= x0 && c.x + c.r <= x1 && c.y - c.r >= y0 && c.y + c.r <= y1).map((c) => c.id);
+  }
+  if (points.length < 3) return [];
+  return cycles.filter((c) => insidePolygon(c, points) && points.every((a, i) => segmentDistance(c, a, points[(i + 1) % points.length]) >= c.r)).map((c) => c.id);
+}
+
+/**
+ * The slides a box or a lasso takes, by id: each by its middle; and of a print frame - a paper's or a journal's column's, laid round what
+ * is on the page already - only one that lies in it whole, by its corners, so that a box round a structure in it takes the structure alone.
+ */
+export function slidesIn(slides: readonly { id: number; x: number; y: number; w: number; h: number; paper?: unknown }[], kind: "box" | "lasso", points: readonly Pt[]): number[] {
+  const corners = ({ x, y, w, h }: (typeof slides)[number]): Pt[] => [-1, 1].flatMap((i) => [-1, 1].map((j) => ({ x: x + (i * w) / 2, y: y + (j * h) / 2 })));
+  return slides.filter((s) => (s.paper ? corners(s) : [s]).every((q) => inPlace(q, kind, points))).map((s) => s.id);
+}
+
+/** How far `p` is from the line from `a` to `b`, its ends included. */
+function segmentDistance(p: Pt, a: Pt, b: Pt): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2)) : 0;
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 }
 
 /**
@@ -162,13 +367,15 @@ export function marksAtOf(model: Model, atoms: ReadonlySet<number>, f: (p: MarkA
       }
     }
   }
+  // (the sides a group's label takes; an element's, its H's, any of the four)
+  const takes = groupSidesIn(model, ways.keys());
   for (const a of model.atoms) {
     if (!atoms.has(a.id) || (!a.chargeAt && !a.stereoAt && !a.labelSide)) continue;
     out.atoms.push({
       id: a.id,
       ...(a.chargeAt ? { chargeAt: f(a.chargeAt) } : {}),
       ...(a.stereoAt ? { stereoAt: f(a.stereoAt) } : {}),
-      ...(a.labelSide ? { labelSide: sideTurned(a.labelSide, SYMBOLS.has(a.el) && !a.abbrev, f, ways.get(a.id)) } : {}),
+      ...(a.labelSide ? { labelSide: sideTurned(a.labelSide, takes.get(a.id) ?? LABEL_SIDES, f, ways.get(a.id)) } : {}),
     });
   }
   for (const b of model.bonds) {
@@ -177,21 +384,20 @@ export function marksAtOf(model: Model, atoms: ReadonlySet<number>, f: (p: MarkA
   return out.atoms.length || out.bonds.length ? out : undefined;
 }
 
-const SYMBOLS = new Set(ELEMENTS.map((e) => e.symbol));
 const SIDE_WAY: Record<LabelSide, MarkAt> = { left: { x: -1, y: 0 }, right: { x: 1, y: 0 }, above: { x: 0, y: 1 }, below: { x: 0, y: -1 } };
 
 /**
  * The side a label set by hand runs to once its structure is turned or turned over by `f` (a mark's place from its atom, so turned):
  * the side nearest the way it ran, carried through `f` - an OH set right, turned over left to right, runs left (HO); turned a
- * quarter clockwise, its H below. Of the sides the label takes - an element's (its H) any of the four, a group's left or right -
- * and, its bonds' ways as turned given (`ways`), those clear of them (lib/chem/layout2d `labelSidesFree`), so that a turn never
- * leaves it on a bond. Where two are as near - a turn of exactly 45 degrees, a group's label a quarter turned - the side it had.
+ * quarter clockwise, its H below. Of the sides the label takes (`takes`) - an element's (its H) any of the four, a group's left or
+ * right, and the four for an atom written with what it carries, NMOM (lib/chem/layout2d `groupSides`) - and, its bonds' ways as turned given (`ways`), those clear of them (lib/chem/layout2d `labelSidesFree`), so that a turn never
+ * leaves it on a bond. Where two are as near - a turn of exactly 45 degrees, an OMe a quarter turned - the side it had.
  * None where no side it takes is clear.
  */
-export function sideTurned(side: LabelSide, element: boolean, f: (p: MarkAt) => MarkAt, ways: readonly MarkAt[] = []): LabelSide | undefined {
+export function sideTurned(side: LabelSide, takes: readonly LabelSide[], f: (p: MarkAt) => MarkAt, ways: readonly MarkAt[] = []): LabelSide | undefined {
   const w = f(SIDE_WAY[side]);
   const clear = Math.cos((LABEL_SIDE_CLEAR_DEG * Math.PI) / 180) - 1e-9;
-  const sides = (element ? LABEL_SIDES : LABEL_SIDES.slice(0, 2)).filter((s) => ways.every((v) => v.x * SIDE_WAY[s].x + v.y * SIDE_WAY[s].y < clear));
+  const sides = takes.filter((s) => ways.every((v) => v.x * SIDE_WAY[s].x + v.y * SIDE_WAY[s].y < clear));
   if (!sides.length) return undefined;
   const by = sides.map((s) => ({ s, dot: SIDE_WAY[s].x * w.x + SIDE_WAY[s].y * w.y })).sort((p, q) => q.dot - p.dot);
   // (the nearest; among as near, the side it had)
@@ -307,28 +513,32 @@ export function turnedArrows(
  * Arrows turned over with what they are among, about the line through
  * `mid` - upright (`vertical`: left for right) or level (`horizontal`: up
  * for down): each one's middle mirrored, pointing the mirrored way, and its
- * corners on its other side.
+ * corners and branches on its other side.
  */
 export function turnedOverArrows(
-  arrows: readonly { id: number; x: number; y: number; angle: number; corners?: readonly { along: number; across: number }[] }[],
+  arrows: readonly ({ id: number; x: number; y: number; angle: number } & Pick<ArrowForm, "corners" | "branches">)[],
   mid: Pt,
   axis: "vertical" | "horizontal",
-): { id: number; x: number; y: number; angle: number; corners?: { along: number; across: number }[] }[] {
+): ({ id: number; x: number; y: number; angle: number } & Pick<ArrowForm, "corners" | "branches">)[] {
   return arrows.map((a) => ({
     id: a.id,
     x: axis === "vertical" ? 2 * mid.x - a.x : a.x,
     y: axis === "horizontal" ? 2 * mid.y - a.y : a.y,
     angle: axis === "vertical" ? Math.PI - a.angle : -a.angle,
-    ...(a.corners ? { corners: a.corners.map((c) => ({ along: c.along, across: -c.across })) } : {}),
+    ...acrossBy(a, -1),
   }));
 }
+
+/** What a turn over changes of a bond: its wedge, the bonds it passes behind, and the side picked for a double bond's second line. */
+export type TurnedBond = WedgeChange & Partial<TurnedMarks> & { doubleMode?: "left" | "right" };
 
 /**
  * The selection turned over, left to right (about the upright line through
  * its middle) or top to bottom: what was in front of the page is now
  * behind it, so each wedge on it becomes hashes and each hashes a wedge, and
  * a depth changes sign - the same molecule, seen from its other side, not
- * its mirror image. About `about`, where given: the middle of all that is
+ * its mirror image. The second line of a double bond on a side the chemist
+ * picked stays beside the same groups. About `about`, where given: the middle of all that is
  * turned over with it.
  */
 export function turnedOver(
@@ -336,7 +546,7 @@ export function turnedOver(
   atoms: ReadonlySet<number>,
   axis: "vertical" | "horizontal",
   about?: Pt,
-): { atoms: { id: number; x: number; y: number; z?: number }[]; bonds: (WedgeChange & Partial<Pick<Bond, "behind">>)[] } {
+): { atoms: { id: number; x: number; y: number; z?: number }[]; bonds: TurnedBond[] } {
   const mid = about ?? middleOf(model, atoms);
   if (!mid) return { atoms: [], bonds: [] };
   const moved = model.atoms
@@ -349,9 +559,13 @@ export function turnedOver(
     }));
   // (each wedge on it that states a centre, stating the same centre with its group now on the other side: chem/drawing `wedgesExchanged`)
   const wedges = wedgesExchanged(model, new Set(model.bonds.filter((b) => atoms.has(b.a) && atoms.has(b.b)).map((b) => b.id)));
-  // (and where two of them cross, the one said to be behind is in front now, as a depth would turn: chem/crossings)
+  // (and where two of them cross, the one behind is in front now, as a depth would turn: chem/crossings)
   const exchanged = turnedOverCrossings(model, atoms);
-  const byId = new Map<number, WedgeChange & Partial<Pick<Bond, "behind">>>(wedges.map((b) => [b.id, b]));
-  for (const c of exchanged) byId.set(c.id, { ...(byId.get(c.id) ?? { id: c.id }), behind: c.behind });
+  const byId = new Map<number, TurnedBond>(wedges.map((b) => [b.id, b]));
+  for (const c of exchanged) byId.set(c.id, { ...byId.get(c.id), ...c });
+  // (and the side picked for a double bond's second line, beside the same groups: chem/pickedSides)
+  for (const c of pickedSidesTurnedOver(model, new Map(moved.map((a) => [a.id, a])))) byId.set(c.id, { ...byId.get(c.id), ...c });
+  // (and the edge in front of a ring bound face-on, now the one that was behind: chem/facesDrawn)
+  for (const c of frontEdgesOver(model, atoms)) byId.set(c.id, { ...byId.get(c.id), ...c });
   return { atoms: moved, bonds: [...byId.values()] };
 }

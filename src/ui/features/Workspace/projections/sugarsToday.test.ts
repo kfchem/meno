@@ -138,7 +138,9 @@ describe("what counts as a sugar: the chair tool, the measure and the engine, as
     // (erythromycin's cladinose and desosamine: sugars, C-1 atoms 20 and 33; the tool and the measure agree; the engine draws them as
     //  the ruling has sugars on a macrocycle, the anomeric carbon toward the ring, not the flat sugar's way)
     ["Erythromycin", 25, { tool: { end: 20, oBehind: true }, measure: { sugar: true, anomeric: [20] }, engine: { oTop: true, right: [] } }],
-    ["Erythromycin", 38, { tool: { end: 33, oBehind: true }, measure: { sugar: true, anomeric: [33] }, engine: { oTop: false, right: [] } }],
+    // (erythromycin's desosamine: turned over on its link, so that both roots of the link stand on their bisectors with no H drawn -
+    //  an orientation IUPAC 2-Carb-5.5 allows for showing a linkage - its ring O at the top)
+    ["Erythromycin", 38, { tool: { end: 33, oBehind: true }, measure: { sugar: true, anomeric: [33] }, engine: { oTop: true, right: [] } }],
     // (alpha-cyclodextrin's units, each a sugar, C-1 its carbon beside the ring O that carries the link - to a chemist, though the
     //  macrocycle's smallest ring runs through three bonds of each unit, which a test by shared atoms takes for a bridge: the measure
     //  agrees; the tool draws no ring that does not stand alone. The engine does not draw these rings the same way round on every

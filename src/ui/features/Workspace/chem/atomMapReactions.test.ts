@@ -1,12 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import type { Molecule } from "../../../../lib/chem/molecule";
 import { mapReaction } from "../../../../lib/chem/reactionMap";
 import { dielsAlder, molecule, place } from "../../../../lib/chem/reactionMap.fixtures";
 import * as ops from "../document";
-import { emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
-import type { Arrow, ArrowAtomMap, Atom, Bond, Model } from "../store/types";
-import { beforeNumbers, keptMap, mapMarks, reactionOf, reactionSelected, unpairedSaid, type Side3D } from "./atomMap";
+import { createWorkspaceDocument, emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
+import { connectStoreToDocument, createEditorStore } from "../store";
+import type { Arrow, ArrowAtomMap, Atom, Bond, Model, Molecule3D } from "../store/types";
+import { atomCardHead, atomNumbersOf } from "../utils/atomNumbers";
+import { linkOf, signatureOf } from "../utils/drawnLink";
+import { readWorkspace, WORKSPACE_VERSION, workspaceText } from "../utils/workspace";
+import { beforeNumbers, keptMap, mapMadeSaid, mapMarks, reactionOf, reactionSelected, renumbering, unpairedSaid, type Side3D } from "./atomMap";
 
 /**
  * Reactions drawn on the page and mapped as the page maps them (docs/ATOM-MAPPING.md, *On a drawn scheme*): each structure in 3D,
@@ -208,7 +214,7 @@ const side = (molecule: Molecule, ids: number[]): Side3D => ({ molecule, drawnFr
 
 /** The reaction mapped as the page maps an arrow's (chem/useAtomMaps `makeAtomMap`), its sides in 3D in the order the arrow takes them, and put on the drawing. */
 function mappedOn(d: WorkspaceDocument, in3d: Map<number, Side3D>): { doc: WorkspaceDocument; kept: ArrowAtomMap } {
-  const { reactants, products } = reactionOf(d.model, d.arrows[0], d.pluses);
+  const { reactants, products } = reactionOf(d.model, d.arrows[0], d.pluses, d.arrows);
   const of = (pieces: number[][]) => pieces.map((ids) => in3d.get(Math.min(...ids))!);
   const [rs, ps] = [of(reactants), of(products)];
   const result = mapReaction({ reactants: rs.map((s) => s.molecule), products: ps.map((s) => s.molecule) });
@@ -423,7 +429,449 @@ describe("maps between structures on the page, one Before and several Afters", (
       [11, 1],
     ]);
     expect(unpairedSaid(map, ["Before", "After"])).toBe("Not mapped: C, O of Before; I of After");
+    const said = (of: ArrowAtomMap) => mapMadeSaid({ atoms: [], bonds: [] }, { left: [], either: [], how: () => [] }, of);
+    expect(said(map)).toBe("The map is partial: C, O of the reactants and I of the products have no counterpart on the other side. The atoms that pair are numbered.");
+    // (an alcohol made a ketone: every atom drawn paired, two hydrogens the drawing does not show without a counterpart - nothing said as it is made, and the menu names them)
+    const H = [at("H"), at("H")];
+    const oxidised: ArrowAtomMap = { ...map, reactant: { atoms: [at("C"), at("O"), ...H], bonds: [], drawnFrom: [1, 2, null, null] }, product: { atoms: [at("C"), at("O")], bonds: [], drawnFrom: [11, 12] } };
+    expect([said(oxidised), unpairedSaid(oxidised, ["Before", "After"])]).toEqual([null, "Not mapped: 2 H of Before"]);
+    // (drawn as atoms, they are named)
+    expect(said({ ...oxidised, reactant: { ...oxidised.reactant, drawnFrom: [1, 2, 3, 4] } })).toBe("The map is partial: 2 H of the reactants have no counterpart on the other side. The atoms that pair are numbered.");
+    expect(said({ ...map, complete: true })).toBeNull();
     // another map of the same Before, pairing its second C: numbered as in the whole, 2, never 1 again
     expect(beforeNumbers({ ...map, maps: [[1, -1]] })).toEqual([0, 2, 0]);
+  });
+});
+
+/**
+ * The reaction's structures each with its molecule in 3D on the page, still its drawing's - as *3D structure* leaves them - and the
+ * molecules ids 1 to 4 in the order given: each the side in 3D it is mapped as, so that the map's sides are made of them.
+ */
+function withMolecules(d: WorkspaceDocument, sides: readonly Side3D[]): WorkspaceDocument {
+  const molecules3d = sides.map(
+    (s, k) =>
+      ({
+        id: k + 1,
+        atoms: s.molecule.atoms.map((a) => ({ ...a })),
+        bonds: s.molecule.bonds.map((b) => ({ ...b })),
+        at: { x: 10 * k, y: -10 },
+        drawnFrom: [...s.drawnFrom],
+        drawnAs: signatureOf(d.model, s.drawnFrom.filter((x): x is number => x != null)),
+      }) as Molecule3D,
+  );
+  return { ...d, molecules3d, nextMolecule3dId: sides.length + 1 };
+}
+
+/** The williamson drawn, mapped from its arrow: cyclohexanol (molecule 1), iodoethane (2), the ether (3) and HI (4) in 3D on the page. */
+function williamsonMapped() {
+  const { d, in3d } = williamsonDrawn();
+  const on = withMolecules(d, [...in3d.values()]);
+  return { on, ...mappedOn(on, in3d) };
+}
+
+/** A molecule in 3D's numbers on its balls, as the map numbers them, in a frame: by atom, 0 for none. */
+const balls = (doc: WorkspaceDocument, id: number, frame = 0) => Array.from(atomNumbersOf(doc.molecules3d!.find((m) => m.id === id)!, "map", frame));
+
+/**
+ * Each drawn atom's number on the drawing against the number on the ball made from it, in every molecule in 3D still its drawing's
+ * (0 for none): the pairs that differ, none where the drawing and 3D agree.
+ */
+function disagree(doc: WorkspaceDocument): string[] {
+  const drawn = new Map(doc.model.atoms.map((a) => [a.id, a.map ?? 0]));
+  const out: string[] = [];
+  for (const m of doc.molecules3d ?? []) {
+    if (linkOf(m, doc.model) !== "live") continue;
+    m.drawnFrom!.forEach((id, i) => {
+      if (id == null) return;
+      const ball = m.atoms[i].map ?? 0;
+      if (ball !== drawn.get(id)) out.push(`atom ${id}: drawing ${drawn.get(id)}, ball ${ball}`);
+    });
+  }
+  return out;
+}
+
+/** Each hydrogen's number, by the number of the heavy atom it is on: the numbers a molecule's hydrogens show, atom by atom. */
+function hydrogensOn(doc: WorkspaceDocument, ids: readonly number[]): Map<number, number[]> {
+  const out = new Map<number, number[]>();
+  for (const id of ids) {
+    const m = doc.molecules3d!.find((x) => x.id === id)!;
+    const n = balls(doc, id);
+    for (const b of m.bonds) {
+      for (const [h, on] of [[b.a1, b.a2], [b.a2, b.a1]]) {
+        if (m.atoms[h].el !== "H" || m.atoms[on].el === "H") continue;
+        out.set(n[on], [...(out.get(n[on]) ?? []), n[h]].sort((p, q) => p - q));
+      }
+    }
+  }
+  return out;
+}
+
+describe("a reaction mapped from its arrow, in 3D", () => {
+  it("cyclohexanol + iodoethane -> the ethyl ether + HI: the balls show the drawing's numbers, atom for atom, as soon as it is mapped", () => {
+    const { doc } = williamsonMapped();
+    // cyclohexanol: its ring's carbons and its O 1 to 7, as drawn first; iodoethane's CH3 8, CH2 9 and I 10
+    expect(balls(doc, 1).slice(0, 7)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(balls(doc, 2).slice(0, 3)).toEqual([8, 9, 10]);
+    // the ether: its ring C1 1, its O 7 - cyclohexanol's - its CH2 9 and its CH3 8, iodoethane's; HI's iodine 10
+    const ether = balls(doc, 3);
+    expect([ether[0], ether[6], ether[7], ether[8]]).toEqual([1, 7, 9, 8]);
+    expect(new Set(ether.slice(1, 6))).toEqual(new Set([2, 3, 4, 5, 6]));
+    expect(balls(doc, 4)[0]).toBe(10);
+    // (and every drawn atom's number on the drawing is the one on its ball)
+    expect(disagree(doc)).toEqual([]);
+    expect(doc.model.atoms.filter((a) => a.map).length).toBe(20);
+    // (shown at once, every atom's - the map's numbers: P16-Q1)
+    expect(doc.molecules3d!.map((m) => m.atomNumbers)).toEqual([{ kind: "map" }, { kind: "map" }, { kind: "map" }, { kind: "map" }]);
+  });
+
+  it("numbers every hydrogen after the heavy atoms, 11 to 27 once on each side, each on the atom it was on before", () => {
+    const { doc } = williamsonMapped();
+    const hs = (ids: number[]) =>
+      ids
+        .flatMap((id) => {
+          const m = doc.molecules3d!.find((x) => x.id === id)!;
+          return balls(doc, id).filter((_, i) => m.atoms[i].el === "H");
+        })
+        .sort((p, q) => p - q);
+    const all = Array.from({ length: 17 }, (_, i) => i + 11);
+    expect(hs([1, 2])).toEqual(all);
+    expect(hs([3, 4])).toEqual(all);
+    // HI's hydrogen is the alcohol's: the one on O 7
+    const before = hydrogensOn(doc, [1, 2]);
+    const after = hydrogensOn(doc, [3, 4]);
+    expect(after.get(10)).toEqual(before.get(7));
+    // each carbon keeps its hydrogens' numbers: the ether's ring, its CH2 and its CH3 alike
+    for (let k = 1; k <= 9; k++) if (k !== 7) expect(after.get(k), `carbon ${k}`).toEqual(before.get(k));
+    expect(after.get(7)).toBeUndefined();
+  });
+
+  it("is the same map in 3D whichever route made it: hidden, shown, another, renumbered - each one step, drawing and 3D together, undone alike", () => {
+    const { on, kept } = williamsonMapped();
+    expect(kept.maps.length).toBeGreaterThan(1);
+    const store = createWorkspaceDocument();
+    store.reset(on);
+    const depth = () => store.history().undoDepth;
+    const map = () => store.getState().arrows[0].atomMap!;
+    store.edit("map atoms", (d) => ops.setAtomMap(d, 1, kept));
+    const mapped = store.getState();
+    const steps: [string, (d: WorkspaceDocument) => WorkspaceDocument][] = [
+      ["hide atom map", (d) => ops.setAtomMap(d, 1, { ...map(), shown: false })],
+      ["show atom map", (d) => ops.setAtomMap(d, 1, { ...map(), shown: true })],
+      ["show another atom map", (d) => ops.setAtomMap(d, 1, { ...map(), chosen: (map().chosen + 1) % map().maps.length, shown: true })],
+      ["renumber atoms", (d) => ops.setAtomMap(d, 1, { ...map(), ...renumbering(map(), new Map(d.model.atoms.map((a, i) => [a.id, i]))), shown: true })],
+    ];
+    const seen: WorkspaceDocument[] = [mapped];
+    for (const [label, step] of steps) {
+      const was = depth();
+      store.edit(label, step);
+      expect(depth(), label).toBe(was + 1);
+      const now = store.getState();
+      expect(disagree(now), label).toEqual([]);
+      seen.push(now);
+    }
+    // (hidden: no number on the drawing nor on a ball; and each other step shows numbers on both)
+    expect(seen[1].model.atoms.some((a) => a.map) || seen[1].molecules3d!.some((m) => m.atoms.some((a) => a.map) || m.atomNumbers)).toBe(false);
+    for (const k of [2, 3, 4]) expect(seen[k].molecules3d!.every((m) => m.atoms.every((a) => (a.map ?? 0) > 0)), steps[k - 1][0]).toBe(true);
+    // (another map: other numbers on the ether's ring, the same on both)
+    expect(balls(seen[3], 3).join()).not.toBe(balls(seen[2], 3).join());
+    // (undone one step at a time: each state as it was, drawing and 3D together; then redone)
+    for (let k = steps.length - 1; k >= 0; k--) {
+      store.undo();
+      expect(store.getState().molecules3d).toEqual(seen[k].molecules3d);
+      expect(store.getState().model).toEqual(seen[k].model);
+    }
+    store.redo();
+    expect(store.getState().molecules3d).toEqual(seen[1].molecules3d);
+  });
+
+  it("fails closed: an edit takes the numbers off the drawing and the balls at once, the molecule's own showing none; undo gives both back", () => {
+    const { doc } = williamsonMapped();
+    const store = createWorkspaceDocument();
+    store.reset(doc);
+    const count = (d: WorkspaceDocument) => ({ drawn: d.model.atoms.filter((a) => a.map).length, balls: d.molecules3d!.map((m) => m.atoms.filter((a) => a.map).length), shown: d.molecules3d!.map((m) => m.atomNumbers ?? null) });
+    const before = count(store.getState());
+    expect(before).toEqual({ drawn: 20, balls: [19, 8, 25, 2], shown: [{ kind: "map" }, { kind: "map" }, { kind: "map" }, { kind: "map" }] });
+    const off = { drawn: 0, balls: [0, 0, 0, 0], shown: [null, null, null, null] };
+    // (iodoethane's I made a Br)
+    store.edit("element", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (a.id === 13 ? { ...a, el: "Br" } : a)) } }));
+    expect(count(store.getState())).toEqual(off);
+    store.undo();
+    expect(count(store.getState())).toEqual(before);
+    expect(disagree(store.getState())).toEqual([]);
+    // (an atom added to the ether's ring)
+    store.edit("atom", (d) => ({
+      ...d,
+      model: { atoms: [...d.model.atoms, { id: 50, el: "C", x: 5 * L, y: 2 * L, r: 0 } as Atom], bonds: [...d.model.bonds, { id: 1999, a: 22, b: 50, order: 1 } as Bond] },
+    }));
+    expect(count(store.getState())).toEqual(off);
+    store.undo();
+    expect(count(store.getState())).toEqual(before);
+    // (an edit elsewhere on the page leaves them)
+    store.edit("atom", (d) => ({ ...d, model: { ...d.model, atoms: [...d.model.atoms, { id: 51, el: "C", x: 0, y: 9 * L, r: 0 } as Atom] } }));
+    expect(count(store.getState())).toEqual(before);
+  });
+
+  it("shows nothing on drawing and balls while its arrow means no reaction, and shows it again when it does", () => {
+    const { doc } = williamsonMapped();
+    const crossed = ops.setArrowForm(doc, [1], { kind: "noReaction" });
+    expect(crossed.model.atoms.some((a) => a.map)).toBe(false);
+    expect(crossed.molecules3d!.some((m) => m.atoms.some((a) => a.map) || m.atomNumbers)).toBe(false);
+    const again = ops.setArrowForm(crossed, [1], { kind: null });
+    expect(again.molecules3d).toEqual(doc.molecules3d);
+    expect(disagree(again)).toEqual([]);
+  });
+
+  it("numbers a molecule in 3D made after the map in the step that makes it, its numbers shown", () => {
+    const { d, in3d } = williamsonDrawn();
+    // (mapped with no molecule in 3D on the page: on the conformers made for the map alone)
+    const { doc } = mappedOn(d, in3d);
+    expect(doc.molecules3d ?? []).toEqual([]);
+    const store = createWorkspaceDocument();
+    store.reset(doc);
+    // (*3D structure* on iodoethane)
+    const made = withMolecules(doc, [in3d.get(11)!]).molecules3d!;
+    store.edit("3d structure", (x) => ({ ...x, molecules3d: made, nextMolecule3dId: 2 }));
+    expect(balls(store.getState(), 1).slice(0, 3)).toEqual([8, 9, 10]);
+    expect(store.getState().molecules3d![0].atomNumbers).toEqual({ kind: "map" });
+    expect(disagree(store.getState())).toEqual([]);
+    // (undone: as it was, with no molecule)
+    store.undo();
+    expect(store.getState().molecules3d ?? []).toEqual([]);
+  });
+
+  it("keeps a molecule's numbers hidden by hand through another map and renumbering; shows none once the map is gone", () => {
+    const { doc, kept } = williamsonMapped();
+    // (iodoethane's numbers hidden by hand; cyclohexanol showing them)
+    const hidden = ops.setAtomNumbers(doc, [{ id: 2 }], false);
+    expect(hidden.molecules3d![1].atomNumbers).toBeUndefined();
+    const other = ops.setAtomMap(hidden, 1, { ...kept, chosen: 1 });
+    expect(other.molecules3d![1].atomNumbers).toBeUndefined();
+    expect(other.molecules3d![0].atomNumbers).toEqual({ kind: "map" });
+    const renumbered = ops.setAtomMap(other, 1, { ...kept, ...renumbering(kept, new Map(doc.model.atoms.map((a, i) => [a.id, i]))) });
+    expect(renumbered.molecules3d![1].atomNumbers).toBeUndefined();
+    expect(disagree(renumbered)).toEqual([]);
+    // (the map removed: no numbers on the drawing nor on the balls, none shown)
+    const gone = ops.setAtomMap(renumbered, 1, null);
+    expect(gone.arrows[0].atomMap).toBeUndefined();
+    expect(gone.model.atoms.some((a) => a.map)).toBe(false);
+    expect(gone.molecules3d!.some((m) => m.atoms.some((a) => a.map) || m.atomNumbers || m.mapFrames || m.locants)).toBe(false);
+  });
+
+  it("brings a workspace saved before its arrow's map numbered its molecules in 3D to the drawing's numbers as it opens - and opens it again unchanged", () => {
+    const { doc } = williamsonMapped();
+    const save = (d: WorkspaceDocument) => {
+      const store = createWorkspaceDocument();
+      const editor = createEditorStore(store);
+      connectStoreToDocument(editor, store);
+      store.reset(d);
+      return workspaceText(editor.getState());
+    };
+    const open = (text: string) => {
+      const store = createWorkspaceDocument();
+      const editor = createEditorStore(store);
+      connectStoreToDocument(editor, store);
+      editor.getState().openWorkspace(readWorkspace(text)!, true);
+      return store.getState();
+    };
+    // (the old shape: the drawing numbered, the arrow's map kept, its molecules in 3D bare)
+    const saved = JSON.parse(save(doc)) as { molecules3d: { atoms: { map?: number }[]; atomNumbers?: unknown }[] };
+    expect(saved.molecules3d.length).toBe(4);
+    for (const m of saved.molecules3d) {
+      for (const a of m.atoms) delete a.map;
+      delete m.atomNumbers;
+    }
+    const old = JSON.stringify(saved);
+    const opened = open(old);
+    expect(disagree(opened)).toEqual([]);
+    expect(opened.molecules3d!.map((m) => m.atoms.filter((a) => a.map).length)).toEqual([19, 8, 25, 2]);
+    expect(opened.molecules3d!.map((m) => m.atomNumbers)).toEqual([{ kind: "map" }, { kind: "map" }, { kind: "map" }, { kind: "map" }]);
+    // (saved as it opened, and opened again: the same file, the same page)
+    const once = save(opened);
+    expect(save(open(once))).toBe(once);
+    // (a file saved since, its numbers hidden by hand on one molecule: opened as it was)
+    const hiddenText = save(ops.setAtomNumbers(opened, [{ id: 2 }], false));
+    expect(open(hiddenText).molecules3d!.map((m) => m.atomNumbers ?? null)).toEqual([{ kind: "map" }, null, { kind: "map" }, { kind: "map" }]);
+  });
+});
+
+describe("atom numbers on a reaction's drawing and its molecules in 3D, one kind to a group (docs/WORKSPACE.md, *Atom numbers*)", () => {
+  /** The williamson on a page, each structure with its molecule in 3D, mapped from its arrow in one step - as *Atom map* maps it. */
+  function mappedPage() {
+    const { d, in3d } = williamsonDrawn();
+    const on = withMolecules(d, [...in3d.values()]);
+    const store = createWorkspaceDocument();
+    store.reset(on);
+    const { kept } = mappedOn(on, in3d);
+    store.edit("map atoms", (x) => ops.setAtomMap(x, 1, kept));
+    return { store, kept, on };
+  }
+  /** The number each drawn atom shows, as written beside it: "" for none. */
+  const written = (doc: WorkspaceDocument) => new Map(doc.model.atoms.map((a) => [a.id, a.numberText ? `${a.numberText.base}${a.numberText.sup ?? ""}` : ""]));
+  /** Each tied drawn atom's number against its ball's, of the kind each shows: the pairs that differ. */
+  function apart(doc: WorkspaceDocument): string[] {
+    const w = written(doc);
+    const out: string[] = [];
+    for (const m of doc.molecules3d ?? []) {
+      if (linkOf(m, doc.model) !== "live" || !m.atomNumbers) continue;
+      const n = atomNumbersOf(m, m.atomNumbers.kind, 0);
+      m.drawnFrom!.forEach((id, i) => {
+        if (id != null && w.get(id) !== (n[i] ? String(n[i]) : "")) out.push(`atom ${id}: drawing ${w.get(id)}, ball ${n[i]}`);
+      });
+    }
+    return out;
+  }
+  const kinds = (doc: WorkspaceDocument) => [...new Set([...doc.model.atoms.map((a) => a.numberShown ?? "-"), ...(doc.molecules3d ?? []).map((m) => m.atomNumbers?.kind ?? "-")])];
+
+  it("iodoethane alone shows its own order: 1, 2, 3 on C, C, I on the drawing, 1 to 8 on its balls - the same numbers", () => {
+    const { d, in3d } = williamsonDrawn();
+    const on = withMolecules(d, [...in3d.values()]);
+    const store = createWorkspaceDocument();
+    store.reset(on);
+    store.edit("show", (x) => ops.setAtomNumbers(x, [{ id: 2 }], true, [11, 12, 13]));
+    const st = store.getState();
+    expect([11, 12, 13].map((id) => written(st).get(id))).toEqual(["1", "2", "3"]);
+    expect(Array.from(atomNumbersOf(st.molecules3d![1], "order", 0))).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(st.molecules3d![1].atomNumbers).toEqual({ kind: "order" });
+    expect(apart(st)).toEqual([]);
+  });
+
+  it("shows the map's numbers at once on every structure - its 20 drawn atoms and its 4 molecules - the drawing's and the balls' the same", () => {
+    const { store } = mappedPage();
+    const st = store.getState();
+    expect(st.model.atoms.length).toBe(20);
+    expect(st.model.atoms.every((a) => a.numberShown === "map" && a.numberText?.base === String(a.map))).toBe(true);
+    expect(st.molecules3d!.map((m) => m.atomNumbers)).toEqual([{ kind: "map" }, { kind: "map" }, { kind: "map" }, { kind: "map" }]);
+    // (iodoethane's C, C, I: 8, 9, 10 - after cyclohexanol's seven - on the drawing and on the balls alike)
+    expect([11, 12, 13].map((id) => written(st).get(id))).toEqual(["8", "9", "10"]);
+    expect(balls(st, 2).slice(0, 3)).toEqual([8, 9, 10]);
+    // (the ether's O is the alcohol's: 7 on both)
+    expect([written(st).get(7), written(st).get(27)]).toEqual(["7", "7"]);
+    expect(apart(st)).toEqual([]);
+    // (and the map's numbers plain numbers: no element joined, no letters)
+    expect(st.model.atoms.every((a) => /^\d+$/.test(a.numberText!.base) && !a.numberText!.sup)).toBe(true);
+  });
+
+  it("switches the whole group with one pick on any member: Atom order on HI turns all four drawings and molecules, in one undo step", () => {
+    const { store } = mappedPage();
+    store.edit("change atom numbering", (x) => ops.setAtomNumberKind(x, [], "order", [31]));
+    const st = store.getState();
+    expect(kinds(st)).toEqual(["order"]);
+    // (each drawing its molecule's own numbers: the ether's C1 to C6, O, CH2, CH3 1 to 9; HI's I 1)
+    expect([21, 22, 23, 24, 25, 26, 27, 28, 29, 31].map((id) => written(st).get(id))).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "1"]);
+    expect(apart(st)).toEqual([]);
+    store.undo();
+    expect(kinds(store.getState())).toEqual(["map"]);
+    expect(apart(store.getState())).toEqual([]);
+  });
+
+  it("never holds two kinds in one group: hiding numbers on one member and showing them again takes the group's kind", () => {
+    const { store } = mappedPage();
+    store.edit("order", (x) => ops.setAtomNumberKind(x, [2], "order"));
+    store.edit("hide", (x) => ops.setAtomNumbers(x, [{ id: 4 }], false, [31]));
+    expect(store.getState().molecules3d![3].atomNumbers).toBeUndefined();
+    store.edit("show", (x) => ops.setAtomNumbers(x, [{ id: 4 }], true, [31]));
+    expect(kinds(store.getState())).toEqual(["order"]);
+  });
+
+  it("takes the numbers off every member when an edit breaks the map - none shows its order in their place until it is picked", () => {
+    const { store } = mappedPage();
+    // (iodoethane's I made a Br: the map no longer the drawing's)
+    store.edit("element", (x) => ({ ...x, model: { ...x.model, atoms: x.model.atoms.map((a) => (a.id === 13 ? { ...a, el: "Br" } : a)) } }));
+    const st = store.getState();
+    expect(st.model.atoms.some((a) => a.numberShown || a.numberText)).toBe(false);
+    expect(st.molecules3d!.some((m) => m.atomNumbers)).toBe(false);
+    // (undone: the map and its numbers back)
+    store.undo();
+    expect(kinds(store.getState())).toEqual(["map"]);
+    expect(apart(store.getState())).toEqual([]);
+  });
+
+  it("hides the map's numbers with Hide atom map, and shows them again with the map", () => {
+    const { store, kept } = mappedPage();
+    store.edit("hide atom map", (x) => ops.setAtomMap(x, 1, { ...x.arrows[0].atomMap!, shown: false }));
+    expect(store.getState().model.atoms.some((a) => a.numberShown || a.numberText)).toBe(false);
+    expect(store.getState().molecules3d!.some((m) => m.atomNumbers)).toBe(false);
+    store.edit("show atom map", (x) => ops.setAtomMap(x, 1, { ...kept, shown: true }));
+    expect(kinds(store.getState())).toEqual(["map"]);
+    expect(apart(store.getState())).toEqual([]);
+  });
+
+  it("opens a file of the form before kinds - its map's numbers shown, a locant in a number's place - with plain map numbers shown on every atom, and saves it so", () => {
+    const { store } = mappedPage();
+    const save = (d: WorkspaceDocument) => {
+      const s = createWorkspaceDocument();
+      const editor = createEditorStore(s);
+      connectStoreToDocument(editor, s);
+      s.reset(d);
+      return workspaceText(editor.getState());
+    };
+    const open = (text: string) => {
+      const s = createWorkspaceDocument();
+      const editor = createEditorStore(s);
+      connectStoreToDocument(editor, s);
+      editor.getState().openWorkspace(readWorkspace(text)!, true);
+      return s.getState();
+    };
+    // (the form before: no kind on an atom; the ring fusion's atom 4 shown as 4a by a renumbered map, on the drawing, its balls and the map)
+    type OldAtom = { id: number; map?: number; numberShown?: string; mapText?: { base: string } };
+    const saved = JSON.parse(save(store.getState())) as { version: number; atoms: OldAtom[]; molecules3d: { mapTexts?: unknown }[]; arrows: { atomMap?: { texts?: unknown; reactant: { atoms: unknown[] } } }[] };
+    saved.version = 4;
+    for (const a of saved.atoms) delete a.numberShown;
+    const four = saved.atoms.find((a) => a.id === 4)!;
+    four.mapText = { base: "4a" };
+    saved.molecules3d[0].mapTexts = [[four.map, { base: "4a" }]];
+    saved.arrows[0].atomMap!.texts = saved.arrows[0].atomMap!.reactant.atoms.map(() => null);
+    const opened = open(JSON.stringify(saved));
+    expect(opened.model.atoms.every((a) => a.numberShown === "map" && a.numberText?.base === String(a.map))).toBe(true);
+    expect(written(opened).get(4)).toBe(String(four.map));
+    expect(opened.molecules3d!.map((m) => m.atomNumbers)).toEqual([{ kind: "map" }, { kind: "map" }, { kind: "map" }, { kind: "map" }]);
+    expect(apart(opened)).toEqual([]);
+    // (saved again: the form written now - the kind kept, no number as written - and opened again unchanged)
+    const once = save(opened);
+    const back = JSON.parse(once);
+    expect(back.version).toBe(WORKSPACE_VERSION);
+    expect(back.atoms.every((a: OldAtom & { numberText?: unknown }) => a.numberShown === "map" && a.numberText === undefined && a.mapText === undefined)).toBe(true);
+    expect(back.molecules3d.some((m: { mapTexts?: unknown }) => m.mapTexts)).toBe(false);
+    expect(save(open(once))).toBe(once);
+  });
+});
+
+describe("the card of an atom pointed at in a reaction's molecules in 3D, mapped from its arrow", () => {
+  /** What the card of a molecule's atom, or bond, says above its results: its title, then each number under its kind's name. */
+  const card = (doc: WorkspaceDocument, id: number, atoms: number[]) => {
+    const h = atomCardHead(doc.molecules3d!.find((m) => m.id === id)!, atoms);
+    return [h.title, ...h.numbers.map((r) => `${r.label} ${r.text}`)].join(" | ");
+  };
+
+  it("says iodoethane's CH2 is a C, second in its molecule and 9 in the map - and the ether's CH2, the same atom after it, eighth and 9", () => {
+    const { doc } = williamsonMapped();
+    expect(card(doc, 2, [1])).toBe("C | Atom order 2 | Atom map 9");
+    expect(card(doc, 2, [2])).toBe("I | Atom order 3 | Atom map 10");
+    expect(card(doc, 2, [1, 2])).toBe("C\u2013I | Atom order 2\u20133 | Atom map 9\u201310");
+    expect(card(doc, 3, [7])).toBe("C | Atom order 8 | Atom map 9");
+    expect(card(doc, 3, [6])).toBe("O | Atom order 7 | Atom map 7");
+    // (HI's I: its first atom, iodoethane's I in the map)
+    expect(card(doc, 4, [0])).toBe("I | Atom order 1 | Atom map 10");
+    // (every atom of the four molecules: its place, and the number its ball shows as the map's)
+    for (const m of doc.molecules3d!) {
+      const map = atomNumbersOf(m, "map");
+      m.atoms.forEach((a, i) => expect(card(doc, m.id, [i]), `molecule ${m.id}, atom ${i + 1}`).toBe(`${a.el} | Atom order ${i + 1} | Atom map ${map[i]}`));
+    }
+  });
+
+  it("says the same with the balls on Atom order or showing none; its Atom order alone once an edit takes the map off - never in its place", () => {
+    const { doc } = williamsonMapped();
+    const onOrder = ops.setAtomNumberKind(doc, [2], "order");
+    expect(onOrder.molecules3d!.find((m) => m.id === 2)!.atomNumbers).toEqual({ kind: "order" });
+    expect(card(onOrder, 2, [1])).toBe("C | Atom order 2 | Atom map 9");
+    expect(card(ops.setAtomNumbers(doc, [{ id: 2 }], false), 2, [1])).toBe("C | Atom order 2 | Atom map 9");
+    // (iodoethane's I made a Br: the map no longer fits, and its numbers leave)
+    const store = createWorkspaceDocument();
+    store.reset(doc);
+    store.edit("element", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (a.id === 13 ? { ...a, el: "Br" } : a)) } }));
+    expect(card(store.getState(), 2, [1])).toBe("C | Atom order 2");
+    expect(card(store.getState(), 3, [7])).toBe("C | Atom order 8");
+    store.undo();
+    expect(card(store.getState(), 2, [1])).toBe("C | Atom order 2 | Atom map 9");
   });
 });

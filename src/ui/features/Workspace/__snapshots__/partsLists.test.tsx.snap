@@ -1,0 +1,460 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`with every part of the page given > Quick Add 1`] = `
+[
+  "Bond | Bond",
+  "Chain | Chain",
+  "SMILES | SMILES",
+  "Text | Text",
+  "Arrow | Arrow",
+  "Scheme | Scheme",
+  "Marks on the page | Marks on the page",
+  "Projections | Projections",
+  "Conversation | Conversation",
+  "--",
+  "Calculations | Calculations",
+  "Plus | Plus",
+  "Electron-pushing arrow | Electron-pushing arrow",
+  "Arrow between atoms | Arrow between atoms",
+  "Orbital | Orbital",
+  "Table | Table",
+  "Catalytic cycle | Catalytic cycle",
+  "Slide | Slide",
+  "Print frame | Print frame",
+  "Column print frame | Column print frame",
+  "s orbital | s orbital",
+  "p orbital | p orbital",
+  "sp orbital | sp orbital",
+  "sp² orbital | sp² orbital",
+  "sp³ orbital | sp³ orbital",
+  "σ orbital | σ orbital",
+  "π orbital | π orbital",
+  "Chair | Chair. Chosen again on the chair just put down: the view from the other side",
+  "Haworth ring | Haworth ring. Chosen again on the ring just put down: a ring of five",
+  "Newman projection | Newman projection",
+  "Rectangle | Rectangle",
+  "Ellipse | Ellipse",
+  "Line | Line",
+  "Brackets | Brackets",
+  "Pen | Pen",
+]
+`;
+
+exports[`with every part of the page given > a PDF 1`] = `
+[
+  "Read | Read",
+  "(off) Previous page",
+  "(off) Next page",
+  "Minimize to an icon | Minimize to an icon",
+  "Delete PDF | Delete PDF (⌫)",
+  "3D structures",
+  "Compounds as a set",
+  "--",
+  "Spread pages",
+  "Page numbers…",
+  "Pages…",
+  "--",
+  "Save as PDF…",
+  "Print…",
+  "Add a step",
+  "Add a step",
+]
+`;
+
+exports[`with every part of the page given > a bond 1`] = `
+[
+  "Colour… | Colour…",
+  "Delete bond | Delete bond (⌫)",
+  "Brackets around this",
+]
+`;
+
+exports[`with every part of the page given > a molecule in 3D 1`] = `
+[
+  "Space-filling | Space-filling",
+  "Turn once | Turn once",
+  "Cut | Cut (⌘X)",
+  "Copy | Copy (⌘C)",
+  "Delete molecule | Delete molecule (⌫)",
+  "Reset orientation",
+  "--",
+  "Draw as formula",
+  "--",
+  "Energies",
+  "Show output",
+  "--",
+  "Add text",
+  "Render…",
+  "Export…",
+  "Use as input",
+  "Add a step",
+  "Add a step",
+]
+`;
+
+exports[`with every part of the page given > a picture 1`] = `
+[
+  "Delete picture | Delete picture (⌫)",
+  "Save picture…",
+  "Read as structure",
+  "Show in the PDF",
+  "Add a step",
+  "Add a step",
+]
+`;
+
+exports[`with every part of the page given > a plus 1`] = `
+[
+  "Delete plus | Delete plus (⌫)",
+  "Add a step",
+  "Add a step",
+]
+`;
+
+exports[`with every part of the page given > a set 1`] = `
+[
+  "Delete set | Delete set (⌫)",
+  "Open as a table",
+  "Export…",
+  "Save as procedure…",
+]
+`;
+
+exports[`with every part of the page given > a step 1`] = `
+[
+  "Run | Run",
+  "Run from here | Run from here",
+  "Options… | Options…",
+  "Delete step | Delete step (⌫)",
+  "Show log",
+  "--",
+  "Adopt job 3",
+  "Show files",
+  "--",
+  "Don&#x27;t keep raw outputs",
+]
+`;
+
+exports[`with every part of the page given > a step running 1`] = `
+[
+  "Stop | Stop",
+  "Options… | Options…",
+  "Delete step | Delete step (⌫)",
+]
+`;
+
+exports[`with every part of the page given > a wire 1`] = `
+[
+  "Delete wire | Delete wire (⌫)",
+  "Show its results on the page",
+]
+`;
+
+exports[`with every part of the page given > an arrow 1`] = `
+[
+  "Colour… | Colour…",
+  "Cut | Cut (⌘X)",
+  "Copy | Copy (⌘C)",
+  "Delete arrow | Delete arrow (⌫)",
+  "Arrow style…",
+  "Add a step",
+  "Add a step",
+]
+`;
+
+exports[`with every part of the page given > an arrow alone 1`] = `
+[
+  "This arrow",
+  "Colour… | Colour…",
+  "Cut | Cut (⌘X)",
+  "Copy | Copy (⌘C)",
+  "Delete arrow | Delete arrow (⌫)",
+  "Arrow style…",
+  "Add a step",
+  "Add a step",
+  "Box around these",
+]
+`;
+
+exports[`with every part of the page given > an atom 1`] = `
+[
+  "Charge one up | Charge one up (+)",
+  "Charge one down | Charge one down (−)",
+  "Colour… | Colour…",
+  "Delete atom | Delete atom (⌫)",
+  "Unpaired electron",
+  "Brackets around this",
+]
+`;
+
+exports[`with every part of the page given > structures 1`] = `
+[
+  "These structures",
+  "Clean up these structures | Clean up these structures (⇧⌘K)",
+  "3D structures | 3D structures",
+  "Colour… | Colour…",
+  "Cut | Cut (⌘X)",
+  "Copy | Copy (⌘C)",
+  "Delete | Delete (⌫)",
+  "Hide atom map",
+  "Export reaction in 3D…",
+  "--",
+  "Copy as SMILES",
+  "Export…",
+  "Render…",
+  "--",
+  "Turn over left to right",
+  "Turn over top to bottom",
+  "--",
+  "Slide around these",
+  "Add a step",
+  "Add a step",
+  "Print frame around these",
+  "Box around these",
+  "Brackets around these",
+  "--",
+  "Use as input",
+  "Open as a table",
+  "Save as abbreviation…",
+  "Save as template…",
+]
+`;
+
+exports[`with every part of the page given > the empty page 1`] = `
+[
+  "Paste | Paste (⌘V)",
+  "Select all | Select all (⌘A)",
+]
+`;
+
+exports[`with every part of the page given > the page beside a selection 1`] = `
+[
+  "Paste | Paste (⌘V)",
+  "Select all | Select all (⌘A)",
+  "Cut | Cut (⌘X)",
+  "Copy | Copy (⌘C)",
+  "Clean up these structures | Clean up these structures (⇧⌘K)",
+  "3D structures | 3D structures",
+  "Colour… | Colour…",
+  "Delete selection | Delete selection (⌫)",
+  "Copy as SMILES",
+  "Export…",
+  "Render…",
+  "--",
+  "Turn over left to right",
+  "Turn over top to bottom",
+  "--",
+  "Slide around these",
+  "Add a step",
+  "Add a step",
+  "Print frame around these",
+  "Box around these",
+  "Brackets around these",
+  "--",
+  "Use as input",
+  "Open as a table",
+  "Save as abbreviation…",
+  "Save as template…",
+]
+`;
+
+exports[`with every part of the page given > the page beside one of no drawing 1`] = `
+[
+  "Paste | Paste (⌘V)",
+  "Select all | Select all (⌘A)",
+  "Cut | Cut (⌘X)",
+  "Copy | Copy (⌘C)",
+  "Colour… | Colour…",
+  "Delete selection | Delete selection (⌫)",
+  "Export…",
+  "Render…",
+  "--",
+  "Slide around these",
+  "Add a step",
+  "Add a step",
+  "Print frame around these",
+  "Box around these",
+  "Brackets around these",
+  "--",
+  "Use as input",
+  "Open as a table",
+]
+`;
+
+exports[`with every part of the page given > words 1`] = `
+[
+  "Edit text | Edit text",
+  "Colour… | Colour…",
+  "Cut | Cut (⌘X)",
+  "Copy | Copy (⌘C)",
+  "Delete text | Delete text (⌫)",
+  "Add a step",
+  "Add a step",
+]
+`;
+
+exports[`with every part of the page given > writing 1`] = `
+[
+  "Colour… | Colour…",
+  "Delete writing | Delete writing (⌫)",
+  "Add a step",
+  "Add a step",
+]
+`;
+
+exports[`with the drawing alone > Quick Add 1`] = `
+[
+  "Bond | Bond",
+  "Chain | Chain",
+  "SMILES | SMILES",
+  "Text | Text",
+  "Arrow | Arrow",
+  "Scheme | Scheme",
+  "Marks on the page | Marks on the page",
+  "Projections | Projections",
+  "Plus | Plus",
+  "Electron-pushing arrow | Electron-pushing arrow",
+  "Arrow between atoms | Arrow between atoms",
+  "Orbital | Orbital",
+  "Table | Table",
+  "Catalytic cycle | Catalytic cycle",
+  "s orbital | s orbital",
+  "p orbital | p orbital",
+  "sp orbital | sp orbital",
+  "sp² orbital | sp² orbital",
+  "sp³ orbital | sp³ orbital",
+  "σ orbital | σ orbital",
+  "π orbital | π orbital",
+  "Chair | Chair. Chosen again on the chair just put down: the view from the other side",
+  "Haworth ring | Haworth ring. Chosen again on the ring just put down: a ring of five",
+  "Newman projection | Newman projection",
+  "Rectangle | Rectangle",
+  "Ellipse | Ellipse",
+  "Line | Line",
+  "Brackets | Brackets",
+  "Pen | Pen",
+]
+`;
+
+exports[`with the drawing alone > a bond 1`] = `
+[
+  "Colour… | Colour…",
+  "Delete bond | Delete bond (⌫)",
+  "Brackets around this",
+]
+`;
+
+exports[`with the drawing alone > a plus 1`] = `
+[
+  "Delete plus | Delete plus (⌫)",
+]
+`;
+
+exports[`with the drawing alone > an arrow 1`] = `
+[
+  "Colour… | Colour…",
+  "Cut | Cut (⌘X)",
+  "Copy | Copy (⌘C)",
+  "Delete arrow | Delete arrow (⌫)",
+  "Arrow style…",
+]
+`;
+
+exports[`with the drawing alone > an arrow alone 1`] = `
+[
+  "This arrow",
+  "Colour… | Colour…",
+  "Cut | Cut (⌘X)",
+  "Copy | Copy (⌘C)",
+  "Delete arrow | Delete arrow (⌫)",
+  "Arrow style…",
+  "Box around these",
+]
+`;
+
+exports[`with the drawing alone > an atom 1`] = `
+[
+  "Charge one up | Charge one up (+)",
+  "Charge one down | Charge one down (−)",
+  "Colour… | Colour…",
+  "Delete atom | Delete atom (⌫)",
+  "Unpaired electron",
+  "Brackets around this",
+]
+`;
+
+exports[`with the drawing alone > structures 1`] = `
+[
+  "These structures",
+  "Clean up these structures | Clean up these structures (⇧⌘K)",
+  "Colour… | Colour…",
+  "Cut | Cut (⌘X)",
+  "Copy | Copy (⌘C)",
+  "Delete | Delete (⌫)",
+  "Hide atom map",
+  "--",
+  "Copy as SMILES",
+  "--",
+  "Turn over left to right",
+  "Turn over top to bottom",
+  "--",
+  "Box around these",
+  "Brackets around these",
+]
+`;
+
+exports[`with the drawing alone > the empty page 1`] = `
+[
+  "Paste | Paste (⌘V)",
+  "Select all | Select all (⌘A)",
+]
+`;
+
+exports[`with the drawing alone > the page beside a selection 1`] = `
+[
+  "Paste | Paste (⌘V)",
+  "Select all | Select all (⌘A)",
+  "Cut | Cut (⌘X)",
+  "Copy | Copy (⌘C)",
+  "Clean up these structures | Clean up these structures (⇧⌘K)",
+  "Colour… | Colour…",
+  "Delete selection | Delete selection (⌫)",
+  "Copy as SMILES",
+  "--",
+  "Turn over left to right",
+  "Turn over top to bottom",
+  "--",
+  "Box around these",
+  "Brackets around these",
+]
+`;
+
+exports[`with the drawing alone > the page beside one of no drawing 1`] = `
+[
+  "Paste | Paste (⌘V)",
+  "Select all | Select all (⌘A)",
+  "Cut | Cut (⌘X)",
+  "Copy | Copy (⌘C)",
+  "Colour… | Colour…",
+  "Delete selection | Delete selection (⌫)",
+  "Box around these",
+  "Brackets around these",
+]
+`;
+
+exports[`with the drawing alone > words 1`] = `
+[
+  "Edit text | Edit text",
+  "Colour… | Colour…",
+  "Cut | Cut (⌘X)",
+  "Copy | Copy (⌘C)",
+  "Delete text | Delete text (⌫)",
+]
+`;
+
+exports[`with the drawing alone > writing 1`] = `
+[
+  "Colour… | Colour…",
+  "Delete writing | Delete writing (⌫)",
+]
+`;

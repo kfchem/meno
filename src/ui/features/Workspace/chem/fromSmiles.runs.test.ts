@@ -6,14 +6,13 @@ import { drawnFromSmiles } from "../utils/smilesDrawn";
 import type { Model } from "../store/types";
 import { laidOut } from "./cleanUp";
 import { drawingOf } from "./drawing";
-import { givenRunsOf, specified } from "./fromSmiles";
 import { identityOfDrawn } from "./identityOf";
-import { stereoGraphOf } from "../../../../lib/chem/stereoOpen";
 import { measured } from "../../../../testing/timeouts";
 
 /**
- * A SMILES's allene axis and odd cumulene's cis or trans through the plugin's hop (a MOL block cannot say them): the drawing a plugin gives,
- * laid out with what the SMILES's own reading gives, says them as the SMILES does - SMILES, drawing, marks.
+ * A SMILES's allene axis and odd cumulene's cis or trans through a drawing that cannot say them (a MOL block's - the plugin's, where its
+ * drawing is taken - or any drawing laid out afresh): laid out with what the SMILES's own reading gives, it says them as the SMILES does -
+ * SMILES, drawing, marks.
  */
 
 /** The plugin's drawing of a structure as it cannot say its allene or cumulene: the atoms and bonds as they are, no wedge, the run drawn straight and trans. */
@@ -65,48 +64,15 @@ describe("a SMILES's butatriene, through a plugin's drawing", () => {
   });
 });
 
-/** A MOL block of the atoms and bonds given, with no coordinates of any use: what a plugin gives a SMILES whose allene it cannot say. */
-function molblock(elements: string[], bonds: [number, number, number][]): string {
-  const atoms = elements.map((el) => `    0.0000    0.0000    0.0000 ${el.padEnd(3)} 0  0  0  0  0  0  0  0  0  0  0  0`);
-  const bs = bonds.map(([a, b, o]) => `${String(a).padStart(3)}${String(b).padStart(3)}${String(o).padStart(3)}  0`);
-  return ["", "", "", `${String(elements.length).padStart(3)}${String(bonds.length).padStart(3)}  0  0  0  0  0  0  0  0999 V2000`, ...atoms, ...bs, "M  END"].join("\n");
-}
-
-describe("what the plugin leaves open of a run the SMILES gives", () => {
-  // OC(C)=[C@]=C(Cl)C: O1 C2 C3 C4 C5 Cl6 C7, C2=C4 and C4=C5 the allene
-  const block = molblock(["O", "C", "C", "C", "C", "Cl", "C"], [[1, 2, 1], [2, 3, 1], [2, 4, 2], [4, 5, 2], [5, 6, 1], [5, 7, 1]]);
-
-  it("are the double bonds of the allene the SMILES gives its axis: both, from one end to the other", () => {
-    const g = givenRunsOf("OC(C)=[C@]=C(Cl)C", block);
-    expect(g?.runs.axes).toHaveLength(1);
-    expect(g?.bonds.sort()).toEqual([2, 3]);
-  });
-
-  it("are none where the plugin's atoms are not the SMILES's, or the SMILES gives none", () => {
-    expect(givenRunsOf("OC(C)=[C@]=C(Cl)C", molblock(["O", "C", "C"], [[1, 2, 1]]))).toBeNull();
-    expect(givenRunsOf("OC(C)=[C@]=C(Cl)C", block.replace(" Cl", " Br"))).toBeNull();
-    expect(givenRunsOf("OC(C)=C=C(Cl)C", block)).toBeNull();
-  });
-
-  it("are none where the block's atoms are the SMILES's elements in order but its bonds are not: no hand is drawn that was not read", () => {
-    // (the same seven atoms, the allene's ends' groups joined otherwise: the Cl and the methyl on the other end's carbon)
-    const other = molblock(["O", "C", "C", "C", "C", "Cl", "C"], [[1, 2, 1], [2, 3, 1], [2, 4, 2], [4, 5, 2], [2, 6, 1], [5, 7, 1]]);
-    expect(givenRunsOf("OC(C)=[C@]=C(Cl)C", other)).toBeNull();
-    // (the SMILES's bonds and one more, between two atoms it does not join - the Cl and the last methyl: sorted last, so only the count says it)
-    const extra = molblock(["O", "C", "C", "C", "C", "Cl", "C"], [[1, 2, 1], [2, 3, 1], [2, 4, 2], [4, 5, 2], [5, 6, 1], [5, 7, 1], [6, 7, 1]]);
-    expect(givenRunsOf("OC(C)=[C@]=C(Cl)C", extra)).toBeNull();
-    // (the same bonds, one a Kekule form's other order: still the structure)
-    const kekule = molblock(["O", "C", "C", "C", "C", "Cl", "C"], [[1, 2, 1], [2, 3, 1], [2, 4, 2], [4, 5, 2], [5, 6, 1], [5, 7, 1]]);
-    expect(givenRunsOf("OC(C)=[C@]=C(Cl)C", kekule)).not.toBeNull();
-  });
-
-  it("are no longer open once given: the axis the plugin left open is not said not specified", () => {
-    const graph = stereoGraphOf([block])!;
-    const open = { atoms: [], bonds: [2, 3], cumulenes: [2, 3], cumulated: [[2, 3]], notEnumerated: [], said: null };
-    const left = specified(open, givenRunsOf("OC(C)=[C@]=C(Cl)C", block)!.bonds, block);
-    expect(left.bonds).toEqual([]);
-    expect(left.cumulated).toEqual([]);
-    expect(graph.bonds).toHaveLength(6);
+describe("a SMILES's allene axis and butatriene, typed: through structureFromSmiles itself", () => {
+  it("are drawn as the SMILES gives them, and not said left open", async () => {
+    const { structureFromSmiles } = await import("./fromSmiles");
+    for (const [smi, axes, cumulated] of [["OC(C)=[C@]=C(Cl)C", 1, 0], ["OC(C)=[C@@]=C(Cl)C", 1, 0], ["C/C=C=C=C/C", 0, 1], ["C/C=C=C=C\\C", 0, 1]] as const) {
+      const drawn = await structureFromSmiles(smi, MENO);
+      const d = drawingOf(drawn);
+      const read = readStereo(d.atoms, d.bonds);
+      expect([smi, read.axes.length, read.cumulated.length, drawn.stereoOpen?.bonds ?? []]).toEqual([smi, axes, cumulated, []]);
+    }
   });
 });
 

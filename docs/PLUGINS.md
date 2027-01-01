@@ -48,27 +48,32 @@ manifest, the guide and the catalogue were tidied and added on 2026-10-10
   layout. Meno's own parts are not plugins and are not listed as plugins.
 - **Assignment** - which plugin, or Meno, fills a role. It is the
   chemist's choice, made in Settings, with a default Meno ships.
-- **Core role** - a role Meno's everyday drawing rests on: parsing
-  SMILES, the chemical checks, R/S and E/Z, a structure in 3D.
+- **Core role** - a role Meno's everyday drawing rests on: a structure in
+  3D, say. What a drawing says is no role: its hydrogens, valence, aromatic
+  rings and electrons (EDITOR-2D.md; WORKFLOWS.md, *What Check structures
+  counts*), its R/S, E/Z and Ra/Sa (CIP.md) are read by Meno itself. A role an
+  earlier Meno had for them, `checks`, may still be named in a manifest and in
+  a catalogue: it is passed over, and the plugin taken for the rest it does
+  (`lib/plugins/roles` `isRoleOrWas`).
 
 ## Roles
 
 | Group | Role | Filled today by |
 | --- | --- | --- |
 | Files | read a kind; write a kind | Meno (MOL, SDF, RXN, XYZ, cube; MOL, SDF, RXN, SVG); each program's own plugin, for its program's outputs; cclib, as a reading of its own; PySCF - see FILE-IO.md |
-| Chemistry (core) | Structures from SMILES (Meno writes a structure's SMILES itself: *Copy as SMILES*, docs/FILE-IO.md) | RDKit (its worker's `from_smiles`) |
-| Chemistry (core) | the checks: what the toolkit makes of a structure, for *Check structures* (one role since 2026-10-10). Too many bonds is Meno's own rule (EDITOR-2D.md, *Too many bonds is one rule*), on the drawing, in *Check structures* and *Enumerate*: the valences the plugin sends are never read; R/S, E/Z and an axis's Ra/Sa are Meno's own too (docs/CIP.md), on the drawing and in 3D | RDKit (`analyse`, which Meno no longer asks; `structure_facts`) |
-| Chemistry (core) | stereoisomers: each of Meno's stereoisomers made in 3D, given whole (and a structure with AND or OR groups, its halves) | RDKit (`stereoisomers`; `stereo_elements`, which Meno no longer asks) |
-| Workflows | new structures from a generative model: the step *Generate* (WORKFLOWS.md) | REINVENT 4 (`run` with no entries; its prior trained on PubChem downloaded besides, `downloads`), sampling on the CPU with the seed set - a whole number from 1 (REINVENT 4 takes 0 as no seed given) - so that the same asking gives the same SMILES; each handed on as sampled, with its NLL and SMILES_state - every one it samples, those it marks a duplicate or could not read among them (its own filter left off, `unique_molecules = false`: which are the same and which are kept are Meno's *Duplicates* and *Filter*), nothing made of it, nothing refused. An option outside what it may be is refused in words, never run as another (2026-11-02) (*Generate*, below) |
+| Chemistry (core) | Structures from SMILES (Meno writes a structure's SMILES itself: *Copy as SMILES*, docs/FILE-IO.md) | Meno: every SMILES is read by its own reader and laid out by its engine (FILE-IO.md, item 13 of *What is unclear today*). Or the plugin chosen for it (*Several plugins, one role*, below): RDKit (its worker's `from_smiles`), whose drawing Meno's engine lays out |
+| Chemistry (core) | stereoisomers: those a drawing left open, or with AND or OR groups, stands for, each with its configuration, SMILES and drawing | Meno (WORKFLOWS.md, *Stereoisomers is Meno's*). RDKit (`stereoisomers`; `stereo_elements`, which Meno no longer asks) where it is chosen in Settings: then it does it first and alone, each tried in 3D |
+| Workflows | new structures from a generative model: the step *Generate* (WORKFLOWS.md) | REINVENT 4 (`run` with no entries; its prior trained on PubChem downloaded besides, `downloads`), sampling on the CPU with the seed set - a whole number from 1 (REINVENT 4 takes 0 as no seed given) - so that the same asking gives the same SMILES; each handed on as sampled, with its NLL and SMILES_state - every one it samples, those it marks a duplicate or could not read among them (its own filter left off, `unique_molecules = false`: which are the same and which are kept are Meno's *Remove duplicates* and *Filter*), nothing made of it, nothing refused. An option outside what it may be is refused in words, never run as another (2026-11-02) (*Generate*, below) |
 | Chemistry | structures read from pictures (PDF.md, *Stage 5*, part B) | MolScribe, MolNexTR - each standing alone, the chemist choosing which (`read_picture`; a model's trained weights downloaded besides, `downloads`) |
 | Molecules in 3D (core) | a structure in 3D, and its conformers | RDKit (`conformers`) |
-| Molecules in 3D | which stereoisomer each molecule in 3D is (*Configurations*, below) | RDKit (`configurations`) |
-| Molecules in 3D (core) | a drawing of a structure in 3D; its bond orders and hydrogens, where its file leaves them out (WORKSPACE.md, *Hydrogens and bond orders*) | RDKit (`drawing_of`, `orders_from_smiles`, `add_hydrogens`) |
+| Molecules in 3D | which stereoisomer each molecule in 3D is (*Configurations*, below): Meno's own reading, no plugin asked | RDKit (`configurations`), for an earlier Meno |
+| Molecules in 3D (core) | a formula drawn of a structure in 3D: Meno, or the plugin chosen for it (WORKSPACE.md, *A drawing of a molecule in 3D*). A file's bond orders, from its shape or from a SMILES, and its hydrogens, are Meno's own (WORKSPACE.md, *Hydrogens and bond orders*) | RDKit (`drawing_of`; `add_hydrogens` and `orders_from_smiles`, which Meno no longer asks) |
 | Molecules in 3D | pictures and films of them, rendered (RENDER.md) | Blender (a job: Blender, Meno's own copy, fetched as the plugin is set up) |
 | Drawing | 2D layout, Clean-up | Meno (its layout engine) |
 | Conversations | talking with a model, in a conversation on the page (`language-model`, with the hosts it talks to: [CONVERSATIONS.md](CONVERSATIONS.md), *Talking through a plugin*) | a plugin in the catalogue, added in Settings, *Plugins* |
-| Chemistry | a structure found by its name, in a database outside Meno (`names`, with the hosts it talks to): Quick Add's field looks a name up only when that row is chosen, the person asked the first time (EDITOR-2D.md, *Quick Add*) | a plugin in the catalogue, added in Settings, *Plugins* |
-| Later | a program outside Meno, connecting to a conversation on the page (*outside entrance*, CONVERSATIONS.md) | - |
+| Chemistry | a structure found by its name, in a database outside Meno (`names`, with the hosts it talks to, and what names it takes - `accepts`, *A name is looked up at every plugin that takes it*, below): Quick Add's field looks a name up only when that row is chosen, at every plugin that takes it, the person asked the first time for each (EDITOR-2D.md, *Quick Add*) | plugins in the catalogue, added in Settings, *Plugins* |
+| Chemistry | a structure found by its name, in a dictionary on this computer (`names-here`, with what names it takes - `accepts`, as above): the same field asks it first, offline too and with no question, and the databases outside Meno only where it has no compound by the name (*A name is looked up at every plugin that takes it*, below). A plugin that fills it names no hosts and fills nothing else, so its worker is given no way out | none yet |
+| Conversations | a program outside Meno, connecting to a conversation on the page (`outside-entrance`: [CONVERSATIONS.md](CONVERSATIONS.md), *Connections*): Meno's backend listens, only while a conversation waits with a code or holds a pair, and hands each call the program makes on to core, which answers it as it answers a model's; the plugin brings the bridge the program starts (CONVERSATIONS.md, *The outside entrance, as built*). A plugin that fills it names no hosts and fills nothing else | none yet |
 | Later | fingerprints, similarity | - |
 | Later | structure search in outside databases | - |
 | Later | running a calculation, an input written and an output read back | - |
@@ -76,6 +81,16 @@ manifest, the guide and the catalogue were tidied and added on 2026-10-10
 Meno defines the roles and their contracts. A plugin says, in its
 manifest, which roles it fills. A new kind of role comes with Meno, and a
 new plugin for an existing role needs no change to Meno.
+
+A conversation on the page asks a role only as the person's own menu does:
+its *3D structure* asks the plugin for a structure in 3D - and, where one is
+chosen to find stereoisomers, that one, only of a drawing that leaves a
+configuration open, which Meno reads itself (`chem/asked3d`) - with the options chosen in
+Settings, and its *structure from a figure* asks the one chosen to read
+pictures only where asked again for it, as the person's offer is clicked
+(CONVERSATIONS.md, *3D structures and figures read*). The same requests,
+the same workers: a plugin cannot tell whose they are, and needs nothing
+new for them.
 
 ### Configurations
 
@@ -85,6 +100,61 @@ over two stereoisomers, which do not interconvert, is wrong), and of every
 conformer on its own, so that a set holding two configurations is seen to
 hold two. A conformer search on a structure with a centre left open can
 embed both.
+
+Meno reads it itself (`src/lib/chem/stereoIn3d.ts`), in a worker
+(`workflow/stereoOff.ts`), and needs no plugin for it. It reads the
+molecule as a drawing of it is laid out from (docs/WORKSPACE.md, *A
+drawing of a molecule in 3D*): its centres, those of three bonds and a
+lone pair among them, its double bonds, allenes and longer cumulenes, and
+how the donors of a metal stand.
+
+**The axis of a single bond, a biaryl's or an anilide's, counts only
+where the drawing states it.** A 3D structure alone states no such axis:
+every biaryl is twisted, and whether its two hands keep apart is not
+worked out. Where the drawing a molecule was made from states one (its
+signature has it: `utils/drawnLink` `axesStated`), which way each
+conformer is turned there is read from where its atoms are, not taken
+from the drawing: BINOL's two hands are then two stereoisomers, a
+conformer that has gone over to the other hand is another, and one lying
+nearly flat there is left unspecified. Conformers made of BINOL drawn
+flat, or read from a file, are one compound, whichever way each is
+turned.
+
+And, which a drawing does not say:
+
+- **A helicene's hand**, of six rings or more, and that of **a trans
+  double bond in a ring of eight**. [5]Helicene and (E)-cyclononene turn
+  over too easily to be kept apart.
+- **The face of a ring or chain a metal is on**, where the two differ: a
+  ferrocene with two different groups on one ring.
+- Not read, so that two that differ there alone have one key: the plane of
+  a cyclophane, a knot or a catenane.
+
+**A key is one compound's, whichever conformer it is made of.** It holds
+the atoms and their hydrogens, how they are joined, the configuration and
+the charge in all - not the orders of the bonds, nor which atom has the
+charge, but at a double bond with sides and in an allene. A file with no
+bond orders has them read from each conformer's own lengths, and those of
+a guanidinium, an imidazolium or a tetrazolate are nearest one mesomer in
+one conformer and another in the next: they are one compound
+(`src/lib/chem/stereoIn3dConformers.test.ts`, over many conformers of each
+of its compounds). Where a double bond with sides is itself in one mesomer
+and not in the other - an enolate's, an amidate's - such a file can still
+give two. No key is saved with a page: what is compared is read by one
+Meno.
+
+A C=N that moves with its hydrogen, an amidine's, has no side of its own.
+A place too near flat to show one or the other is left unspecified, and
+the step that needs it says what its geometry does not clearly show - a
+stereocentre, a double bond, an axis, a cumulene, the groups round an atom
+(`src/lib/entry.ts` `notShown`) - and a
+molecule whose bond orders are not known, one of which may be a double bond
+with two sides, is not perceived, saying so. A molecule tied to no drawing
+has no axis stated: one made from a structure its step held off the page,
+or a conformer set gathered from several drawings.
+
+The role stays in the contract, for a Meno before this one, and is filled
+so:
 
 - **Given**: MOL blocks in 3D (`configurations`, `{ molblocks }`), in order.
 - **Gives**, for each: its elements that could be stereogenic - a centre
@@ -125,8 +195,8 @@ embed both.
   - one whose lone pair keeps no configuration - a plain N-alkyl
     aziridine's N - is no centre: it goes from the elements, and its two
     invertomers are one stereoisomer, as conformers are.
-- **Not perceived is not "no stereo".** Where nothing fills the role, or
-  the plugin fails, the entry says so and why; a step that needs it does
+- **Not perceived is not "no stereo".** Where a molecule could not be
+  read, the entry says so and why; a step that needs it does
   not go on as if there were none.
 
 RDKit fills it with `FindPotentialStereo`, after its own geometry has
@@ -152,6 +222,8 @@ Everything a plugin is lives in one folder, named by its id:
   manifest.json      what it is, and all it does, as data (*The manifest*)
   worker.py          its worker, spoken to in JSON lines under the contract -
                      where it runs anything
+  bridge.py          the outside entrance's alone, in place of a worker: the
+                     command a program outside Meno starts (*The contract*)
   requirements.lock  its environment, made by uv from PyPI - or, where it
   (or pixi.toml and  needs conda-forge, by pixi
    pixi.lock)
@@ -216,7 +288,7 @@ alone.
   puts them there (`src-tauri/src/installed.rs`): the page may not write
   in `plugins/`. It gives the page each plugin in place - its manifest and
   grammars - as Meno starts and again after one changes
-  (`plugins_installed`; `lib/plugins/known.ts`), and checks every path a
+  (`plugins_installed`; read by `lib/plugins/inPlace.ts`, kept in `known.ts`), and checks every path a
   job or a worker names against the version in use: a lock, a worker, a
   job's plugin. No code of Meno's names one.
 - **Meno carries none.** Each is got from the plugins online (*Plugins
@@ -270,22 +342,24 @@ them by the same rules (`src-tauri/src/jobs.rs`, `lib.rs`).
 | `name`, `version`, `description`, `licence`, `homepage` | text | What it is called; the plugin's own version (*Versions*, below); one line on what it is; the licence of what it brings, as its version is that one's - the program's or package's, or its own code's (*Licences*); its home. A result keeps the version its worker says it runs (*The contract*). |
 | `uses` | list of `{name, version}` | The programs and libraries it wraps, each with the version its lock or pin fixes (*Versions*): said beside its own version in Settings › Plugins. |
 | `setUpBytes` | number | About how much room its environment takes once set up, in bytes, as measured: asking to set it up says it beside the packages it fetches ("about 1.0 GB once set up"), for a plugin whose environment is large. Unsaid, where none was measured. |
-| `environment` | `"uv"` or `"pixi"` | What makes its environment, from its `requirements.lock` (uv, PyPI) or its `pixi.toml` and `pixi.lock` (pixi, conda-forge), into `plugin-<id>`; its worker is its `worker.py`. None, and it runs nothing: `reads`, `writes`, `roles` and `steps` are then left out. |
+| `packageBytes` | list of `{system, arch?, bytes}` | About how much its packages are to download on each system, in bytes: the sizes, added up, of the files its lock's set-up fetches there, at least 1, `arch` (`aarch64`, `x86_64`) where they differ by processor. Asking to set it up says it ("about 62 MB to download"), and while its packages come Meno says the share of it that has come; unsaid for a system, the question says no size and Meno says how much has come. One that is wrong is left out. Only for a plugin with an `environment`. |
+| `environment` | `"uv"` or `"pixi"` | What makes its environment, from its `requirements.lock` (uv, PyPI) or its `pixi.toml` and `pixi.lock` (pixi, conda-forge), into `plugin-<id>`; its worker is its `worker.py` - or, for the outside entrance, which runs no worker, the Python its `bridge.py` is started with. None, and it runs nothing: `reads`, `writes`, `roles` and `steps` are then left out. |
 | `systems` | `["macos", "windows", "linux"]`, some | The systems it can be added on; none said, every one. |
-| `kinds` | list of `{id, name, program?, writtenBy?, extensions, marks?, lines?, probe?, grammar?}` | Every kind of file it knows. A kind it reads is told by its `marks` - text a file's start holds, at least six letters, anywhere or at a line's start (`at: "line-start"`), in any case (`anyCase`) - each tried on Meno's own sample files as the kind is registered (`lib/io/kinds.ts`), and not taken where one holds it; or, where it says `probe`, by asking it, for files of its `extensions`. A kind it only colours - a program's input, written by hand - is told by its files' names, and among those that share them by what its lines begin with (`lines`, as short as a letter: they claim no file). `program` names the program that writes it, as a molecule read from it names it. `writtenBy` (2026-10-31) says which of the plugin's own programs writes it - one its `steps` or `roles` run, by that name, else it is left out: the kind is that program's output, and the plugin is its own reader, which reads it unless the chemist chooses another (*Several plugins, one role*). Its `grammar` colours the kind's texts, before another plugin's of the same kind. `grammar` is `{file, tones}`: a grammar in its folder, and the tone of each of its parts. |
+| `kinds` | list of `{id, name, program?, writtenBy?, extensions, marks?, lines?, probe?, gives?, bytes?, grammar?}` | Every kind of file it knows. A kind it reads is told by its `marks` - text a file's start holds, at least six letters, anywhere or at a line's start (`at: "line-start"`), in any case (`anyCase`) - each tried on Meno's own sample files as the kind is registered (`lib/io/kinds.ts`), and not taken where one holds it; or, where it says `probe`, by asking it, for files of its `extensions`. A kind it only colours - a program's input, written by hand - is told by its files' names, and among those that share them by what its lines begin with (`lines`, as short as a letter: they claim no file). `program` names the program that writes it, as a molecule read from it names it. `writtenBy` (2026-10-31) says which of the plugin's own programs writes it - one its `steps` or `roles` run, by that name, else it is left out: the kind is that program's output, and the plugin is its own reader, which reads it unless the chemist chooses another (*Several plugins, one role*). Its `grammar` colours the kind's texts, before another plugin's of the same kind. `gives: "drawing"` (contract 2) says the kind's reader gives a drawing, not a calculation's output (*A reader that gives a drawing*); in a manifest of contract 1 it says nothing. `bytes: true`, beside it, says the kind's files are bytes, not texts (*A kind that is bytes*); without `gives`, or in a manifest of contract 1, it says nothing. `grammar` is `{file, tones}`: a grammar in its folder, and the tone of each of its parts. |
 | `reads` | ids | The kinds it reads: its own, or Meno's; one that is neither is left out as the plugin is taken in (`lib/calc/catalog.ts`). |
 | `writes` | list of `{kind, options?}` | The kinds of its own it writes, each given one molecule - one system of molecules in 3D - and its options; its name and files' names are the kind's, the first the one Export gives. |
 | `xyzEnergies` | list of `{id, pattern, unit?}` | How the program writes a frame's energy on an XYZ file's comment line, from its documentation: `pattern` a regular expression (case-insensitive) with one capture group holding the number; `unit` its number's - `hartree` (the default), `eV`, `kcal/mol` or `kJ/mol` - which Meno converts to hartrees. Meno reads a frame's energy only by the patterns of the plugins added (docs/FILE-IO.md); where two find different numbers on a line, none. |
 | `quotedEnergies` | list of `{id, pattern, name, unit?}` | A line of the program's printout giving an electronic energy, as a paper's supporting information quotes it, from its documentation and its printout: `pattern` a regular expression (case-insensitive) with a named group `value` holding the number and, where the line names a method, one named `method`; `name` what the energy is called, given `name(method)` where the method is named; `unit` as `xyzEnergies`'. Meno reads such a line only by the patterns of the plugins added, before its own reading of notes (FILE-IO.md, *Coordinates in a text*; 2026-11-01). |
 | `quotedTables` | list of `{id, headings, heads?, columns}` | A table of atoms the program prints in a form of its own, as papers quote it: `headings` the lines that head it and `heads` the lines of its columns' heads (each the start of its line, without regard to case or how many spaces), and `columns` its columns in turn, from `centre`, `atomic-number` or `element` (one of the two), `type` (a number of the program's own, read as nothing) and `x`, `y`, `z`. Read only where the plugin is added; where only a plugin not added declares it, none of such a table is read, and Meno names the plugin (FILE-IO.md, *Coordinates in a text*; 2026-11-01). |
 | `xyzSteps` | list of `{id, file?, comment?}`, one or both | The XYZ files the program writes whose frames are an optimisation's steps, which of them converged not said in the file (its output says it): `file` the file's name as the program's documentation or its own output gives it, `*` any run of characters (`xtbopt.log`, `*_trj.xyz`), matched in any case; `comment` a regular expression every frame's comment line matches, so that the file is known renamed too (xtb's `energy: ... gnorm: ...`, ORCA's `Coordinates from ORCA-job <name> E ...`) - of a file of two frames or more, and never an ensemble's (a conformer search's, a relaxed scan's points). None of such a file's frames is an entry of a set, and the molecule says why (docs/WORKFLOWS.md, *Compound sets and conformer sets*). A file no plugin names is read as before, every frame an entry. |
-| `roles` | list of `{role, programs?, options?, looks?, motions?, unsure?, hosts?}` | The roles it fills (*Roles*), each one Meno defines, each once; the programs it runs for one as a job, by name, as a step's are (Render: Blender); options only for a role that takes them (*Structures in 3D, and their conformers*); for Render, the looks it makes (`looks`: each declared in full - *Looks*, below) and the motions it makes of a film (`motions` - *Motions*, below); and, for *Structures read from pictures*, the confidence its model reports below which Meno says a part of its reading is unsure, and on what that was set (`unsure: {below, basis}`: a number between 0 and 1, and its basis in words). Each model's confidence is its own, not on one scale with another's, so each plugin says its own; none, and nothing is said unsure for its confidence (PDF.md, *A picture read*). For *Talking with a model* and *A structure found by its name*, the hosts it talks to (`hosts`: each a public host's name exactly, 1 to 8 - its last label letters alone, no label `localhost`, so no pattern, address in any spelling, or port): the role is not its without them, and no other role names any (CONVERSATIONS.md, *Talking through a plugin*). A plugin that fills a role naming hosts fills nothing else - no other role, no step, no file read or written - or it is none: one worker serves all of a plugin's roles, so the one that goes out is handed nothing but that role's requests. The gate looks its hosts' names up itself and opens no tunnel to an address on the computer or its own network (loopback, private, link-local, unspecified). |
-| `steps` | list of `{kinds, programs?, options?, takes?, files?, seeds?, noLoneAtom?, solvation?, restraints?}` | The kinds of a workflow's step it fills - each one Meno defines (`lib/plugins/steps`), each once - several said in one where they share their programs and options. Only kinds that run a program (*Conformers*, *Optimise*, *Energy*, *Frequencies*, *Render* and the like): one of Meno's own - its judgements, which are the same, which kept, how many, how weighted (*Duplicates*, *Energy window*, *Filter*, *Rank*, *Choose*, *Populations*, *Ensemble*, *Barrier*, *Add*...), and its rules that run no program (`MENO_ONLY`), *Check structures* among them, which decides on the facts the plugin that does the checks gives (`structure_facts`, below), and *Stereoisomers*, on Meno's own count, each made by the plugin that makes stereoisomers (`stereoisomers`) - is left out, as a kind Meno does not define is (the plugin boundary, 2026-10-31). `programs` are the programs it runs, by name, from its environment or installed separately; none, and it does the step in its worker. A step of a kind that is also a role it fills and says no options takes the role's, starting from those chosen for the role in Settings (2026-10-13; before, from the manifest's defaults). `takes` is what it takes, where less than the kind does. `files` are the kinds of file it takes besides, by their ids: each entry is given the output its molecule was read from where it is of one of them (NCI.md, *How the plugins and Meno meet*). `seeds`: `true` on *Generate* where it makes from seeds: the step then takes *Seeds*, structures drawn (*Generate*, below). `noLoneAtom`: `true` on *Conformers* or *Optimise* where its program is given no lone atom (CREST's): such an entry is never sent, and passes through Meno's step as it came, with no energy and no calculation, said so on it and on the step's line (WORKFLOWS.md, *Kinds of step*; 2026-11-01). Said of another kind, it is left out: an entry it does not run is the plugin's to refuse, entry by entry (`refused`). `solvation`: `{says, none: {id, is}}`, how its options ask for a solvation, in the words its program says one it ran in: `says` those words, each option's value put in where its id stands in braces (xTB's and CREST's `ALPB({solvent})`), `none` the option and value that ask for none (`{"id": "solvent", "is": "none"}`). Each option named is a choice of the step's own; one that is not, and the whole is left out. Meno holds what each job's output says it ran in to that, refusing an entry where it is not, whatever program ran it (WORKFLOWS.md, *Solvation as asked*; 2026-11-04). `restraints`: on *Conformers*, *Minimise with restraints*, *Optimise*, *Path search* or *Optimise to a saddle point*, the kinds of restraint its program holds as it runs - `"fixed"`, atoms fixed where they stand; `"distance"`, `"dihedral"`, held by a strength (restrained); `"distance-exact"`, `"dihedral-exact"`, held exactly at their value (constrained) - the rows of a *Restraints* table wired into the step's *Restraints* input (WORKFLOWS.md, *Restraints wired in*; 2026-11-11). A row of a kind it does not name is refused before anything is sent, per entry, in words: never held another way, restrained for exact or exact for restrained. A *Minimise with restraints* step whose plugin names none holds `"fixed"`, `"distance"` and `"dihedral"`, what the kind is for. Where restraints are wired in and it names `"fixed"`, Meno gives the step its option `hold`, `"fixed"`, with the plugin's own, and each entry its `restraints`, their atoms from 0. Said of another kind, it is left out; a kind of restraint Meno does not know is left out too. |
+| `roles` | list of `{role, programs?, options?, looks?, motions?, unsure?, hosts?, pictures?, accepts?}` | The roles it fills (*Roles*), each one Meno defines, each once; the programs it runs for one as a job, by name, as a step's are (Render: Blender); options only for a role that takes them (*Structures in 3D, and their conformers*); for Render, the looks it makes (`looks`: each declared in full - *Looks*, below) and the motions it makes of a film (`motions` - *Motions*, below); and, for *Structures read from pictures*, the confidence its model reports below which Meno says a part of its reading is unsure, and on what that was set (`unsure: {below, basis}`: a number between 0 and 1, and its basis in words). Each model's confidence is its own, not on one scale with another's, so each plugin says its own; none, and nothing is said unsure for its confidence (PDF.md, *A picture read*). For *Talking with a model* and *A structure found by its name, in a database outside Meno*, the hosts it talks to (`hosts`: each a public host's name exactly, 1 to 8 - its last label letters alone, no label `localhost`, so no pattern, address in any spelling, or port): the role is not its without them, and no other role names any (CONVERSATIONS.md, *Talking through a plugin*). For *Talking with a model*, whether its model is given a picture as a picture (`pictures: true`): then a conversation through it may `look`, and a look's picture is sent to it with the answer (*converse*, below); not said, it is offered no `look` and sent no picture. For either role of *A structure found by its name*, what names it takes (`accepts: {characters?, alongside?, pattern?}`: *A name is looked up at every plugin that takes it*, below); not said, every name; amiss, the role is not its. A plugin that fills a role naming hosts fills nothing else - no other role, no step, no file read or written - or it is none: one worker serves all of a plugin's roles, so the one that goes out is handed nothing but that role's requests. The gate looks its hosts' names up itself and opens no tunnel to an address on the computer or its own network (loopback, private, link-local, unspecified). For *A structure found by its name, in a dictionary on this computer* (`names-here`), no hosts, not even an empty list, and nothing else filled, as for the next. For *A program outside Meno, connecting to a conversation* (`outside-entrance`), nothing besides: a plugin that fills it fills nothing else - no other role, no step, no file read or written - and names no hosts, not even an empty list, or it is none, never taken for the rest of what it says. It brings a bridge and runs no worker (*The contract*). |
+| `steps` | list of `{kinds, programs?, options?, takes?, files?, seeds?, noLoneAtom?, solvation?, restraints?}` | The kinds of a workflow's step it fills - each one Meno defines (`lib/plugins/steps`), each once - several said in one where they share their programs and options. Only kinds that run a program (*Conformers*, *Optimise*, *Energy*, *Frequencies*, *Render* and the like): one of Meno's own - its judgements, which are the same, which kept, how many, how weighted (*Remove duplicates*, *Energy window*, *Filter*, *Rank*, *Choose*, *Populations*, *Ensemble*, *Barrier*, *Add*...), and its rules that run no program (`MENO_ONLY`), *Check structures* among them, Meno's own reading of the drawing, and *Stereoisomers*, on Meno's own count, each made by the plugin that makes stereoisomers (`stereoisomers`) - is left out, as a kind Meno does not define is (the plugin boundary, 2026-10-31). `programs` are the programs it runs, by name, from its environment or installed separately; none, and it does the step in its worker. A step of a kind that is also a role it fills and says no options takes the role's, starting from those chosen for the role in Settings (2026-10-13; before, from the manifest's defaults). `takes` is what it takes, where less than the kind does. `files` are the kinds of file it takes besides, by their ids: each entry is given the output its molecule was read from where it is of one of them (NCI.md, *How the plugins and Meno meet*). `seeds`: `true` on *Generate* where it makes from seeds: the step then takes *Seeds*, structures drawn (*Generate*, below). `noLoneAtom`: `true` on *Conformers* or *Optimise* where its program is given no lone atom (CREST's): such an entry is never sent, and passes through Meno's step as it came, with no energy and no calculation, said so on it and on the step's line (WORKFLOWS.md, *Kinds of step*; 2026-11-01). Said of another kind, it is left out: an entry it does not run is the plugin's to refuse, entry by entry (`refused`). `solvation`: `{says, none: {id, is}}`, how its options ask for a solvation, in the words its program says one it ran in: `says` those words, each option's value put in where its id stands in braces (xTB's and CREST's `ALPB({solvent})`), `none` the option and value that ask for none (`{"id": "solvent", "is": "none"}`). Each option named is a choice of the step's own; one that is not, and the whole is left out. Meno holds what each job's output says it ran in to that, refusing an entry where it is not, whatever program ran it (WORKFLOWS.md, *Solvation as asked*; 2026-11-04). `restraints`: on *Conformers*, *Minimise with restraints*, *Optimise*, *Path search* or *Optimise to a saddle point*, the kinds of restraint its program holds as it runs - `"fixed"`, atoms fixed where they stand; `"distance"`, `"dihedral"`, held by a strength (restrained); `"distance-exact"`, `"dihedral-exact"`, held exactly at their value (constrained) - the rows of a *Restraints* table wired into the step's *Restraints* input (WORKFLOWS.md, *Restraints wired in*; 2026-11-11). A row of a kind it does not name is refused before anything is sent, per entry, in words: never held another way, restrained for exact or exact for restrained. A *Minimise with restraints* step whose plugin names none holds `"fixed"`, `"distance"` and `"dihedral"`, what the kind is for. Where restraints are wired in and it names `"fixed"`, Meno gives the step its option `hold`, `"fixed"`, with the plugin's own, and each entry its `restraints`, their atoms from 0. Said of another kind, it is left out; a kind of restraint Meno does not know is left out too. |
 | `installed` | list of `{name, label, files, path?, env?, places?, version?, beside?, parallel?}` | The programs installed separately its steps or roles run: its name as they name it; what it is called; its file's name on each system; the folders put first where programs are looked for, and the variables it is given - each `{folder}` (where its file is) or `{parent}` (the folder above), with a path inside it; and, on each system, the folders it is usually installed in, looked in after those the system finds programs in - each from `/`, `{home}` or `{programs}` (Windows' Program Files), a `*` in a folder's name for any text, a version's, the newest first; and how it says its version, and the least Meno takes - `{args, after, least}`: run with `args`, options alone (never a file or a path), it prints a line beginning `after`, then its version, digits and dots. Then Meno asks each copy it finds - as it looks, as one is located and before each job - and takes the newest that is new enough, saying of an older one why it will not do ("Meno needs <program> 5.0 or later; this one is 4.1"). And the programs installed with it, in its folder, that a job may run after it (`beside`: a few, each by a name - as a job's `then` names it - and its file's name on each system: ORCA's `orca_2aim`). And how it runs in parallel (`parallel`): `"threads"`, or unsaid - told its job's cores as its threads - or `"processes"`, as under MPI (ORCA's `%pal`): its job's cores, never more than the computer's physical cores, are its processes, each told one thread, and the queue counts each process as a whole physical core (WORKFLOWS.md, *Several at once*). Never a shell or Python; never `PATH`, what loads code into a program (`LD_PRELOAD`, `LD_AUDIT`, `DYLD_INSERT_LIBRARIES`), the network's way out, or the threads Meno sets. Where its libraries are looked for (`LD_LIBRARY_PATH`, `DYLD_LIBRARY_PATH` and the like) it may be told, as any variable, only a place in its own installation - `{folder}` or `{parent}`, with a path inside it (`jobs.rs` `ENV_NEVER`, `place_ok`). Only one a step or a role runs. A macOS app picked where it is located stands for the program inside it. |
 | `downloads` | list of `{file, name, licence, url, sha256, bytes, system?, arch?, unpack?, program?, provides?, unpackedBytes?, cite?}` | Files it needs besides its environment - a model's trained weights - each fetched by Meno as the plugin is set up, under the same leave: asking to set it up says each one's name, licence and size, and where it comes from. `url` is HTTPS, pinned to a revision where its host has them; it is checked against `sha256` and `bytes` before it is kept, as `file` - a name, not a path - in `files` beside its environment (`uv/plugin-<id>/files`, or `pixi/plugin-<id>/files` for one pixi makes), taken away with it. A download cut short is taken up where it stopped: of itself, from where it stopped (a range asked for, taken as the rest only where the server's reply says it begins there; all of it again where the server sends all of it, another range, or says the part is past its file's end), up to four times, after 2, 5, 15 and 30 seconds - each stop written to Meno's log, with how much came - and only then said to have stopped, with how much came of how much and how often it was taken up, the task failed with that reason in the network's record (`fetch_resuming`, 2026-10-24); what came is kept, and *Add* goes on from there. What came is kept under the file's name and its SHA-256's first twelve digits (`model.pth.<digits>.part`), so that what came of a file an older manifest named is never taken up as the new one's: it is thrown away. Once kept, a file is read through for its SHA-256 again once a launch - and again where its size or the time it was last changed is not what it was then - as the plugin is first used in a launch - set up, started, or its worker given its files - never at launch itself, where Meno asks only whether each is there at its size (2026-10-27; `there`): one there that is not its size, or whose SHA-256 is not the manifest's - changed or damaged since - is said plainly ("model.pth is not the file Meno downloaded: its size or fingerprint (SHA-256) is not the one Meno carries - changed, or damaged, since.") and asked about again, even where setting the plugin up was allowed, before it is downloaded anew over it; no, and the plugin does not run, saying the same. One that could not be read through - held by another program, not allowed, a share gone - is neither: said, with why, the plugin not run, and read again the next time; never fetched over. While its files are read through, where that takes more than a moment, Settings' *Plugins* and the workspace say so ("Checking its files…"). An archive Meno unpacked is as the stamp it left says: what it unpacked to is not read through again. Meno keeps the files it downloaded as they were: weights of one's own belong in a plugin of one's own, never put in place of these. The worker is given that folder as its one argument. All as they must be, or the plugin is none; the backend reads them from the manifest itself (`src-tauri/src/plugfiles.rs`). Only those for this computer are fetched: its system, and processor, where a file says one (`system`, `arch`). One may be a program the plugin runs, Meno's own copy of it (`provides`: its name, as the plugin's steps and roles run it): *A program Meno fetches*, below. One may be data compressed with gzip (`unpack: "gz"`, never a program), which Meno unpacks itself into `files/<its name without .gz>/`; it must give `unpackedBytes`, said when asking to set the plugin up, and is never unpacked past it. `cite` is how its makers ask to be cited, said there too. A plugin that comes to need a file it did not as it was set up asks again, even where its setting up was allowed: the record of its set-up keeps the files the user was told of. |
 | `depends` | list of `{plugin, versions, optional?, programs?, interfaces?, kinds?}` | The other plugins it uses (2026-10-31; *Depends*, below): each by its id, with the versions of it it works with (`">=0.1.4 <0.2.0"`, always bounded above), whether only some of its work needs it (`optional: true`), the interfaces of it it uses, each `{id, versions}` (*Interfaces*, below), the kinds of file of it a step of its takes (`kinds`, by their ids - Multiwfn's: the Gaussian interface's `gaussian-fchk`), and the programs of it its jobs may run, each `{program, env}` - a program that plugin's manifest declares, by the name it gives it, and the variable a job is told where it is in. ORCA's: the xTB plugin, `>=0.1.4 <0.2.0`, optional, its `xtb` in `XTBEXE`, for the xTB methods ORCA runs through the xtb program (`XTB2`, `GFN2-XTB`, `GFN-FF` and the rest; ORCA's own `NATIVE-GFN2-XTB` needs none). A job uses a program of one only where its plugin's worker says so of that job (`prepare`, a job's `needs`: the ids). Meno finds the program as that plugin's own jobs would. On macOS and Linux it is linked into the job's work folder under its own name, and the variable names it there (`./xtb`): a path with a space in it, as Meno's data folder has, is never given, as a program may take one as two words. On Windows its path is given, and refused where it has a space; it is never quoted. The link is never listed among the job's files: neither kept as a raw output nor saved in a workspace. That plugin's version is part of each job's key. Never the plugin itself; never one twice, nor a variable twice; never a shell; never a variable that finds or loads programs (`ENV_NEVER`), the network's way out, or the threads Meno sets. All as they must be, or the plugin is none (`src-tauri/src/jobs.rs` `needs_declared`, `lib/plugins/manifest`). |
 | `interfaces` | list of `{id, version}`, at most 8 | The interfaces it declares, for other plugins to use it through (*Interfaces*, below): each by an id, with its version - three numbers. |
 | `presets` | `{interface, looks?, studios?, motions?, files?, options?}` | What it brings another plugin through that one's interface (*Presets*, below): a plugin that brings presets runs nothing, and needs no `environment`. |
+| `long` | list of request names, at most 40 | The requests of its worker that can take long (`"long": ["conformers", "stereoisomers"]`): asked of a second worker of its own, so that what is quick never waits behind them (*A second worker for what takes long*, below). Unsaid, Meno's own table holds: `conformers`, `stereoisomers` and `run` (`lib/plugins/long.ts`). Empty, none does, and the plugin keeps one worker for all it is asked. A list with anything in it that is not a request's name is left out. |
 
 A plugin that does nothing - reads, writes, fills, colours, guides and
 suggests nothing - is none. Options are in the general form (`lib/options`:
@@ -319,11 +393,11 @@ worked out from its geometry.
 
 ## A plugin to suggest for a file
 
-A plugin brings no guide, suggests no plugin and names no other plugin's kinds of file: it runs its program and converts what it wrote, and nothing else (the maintainer, 2026-10-31). The Getting started plugin, which brought Meno's first steps and a catalogue of plugins to suggest, is gone: the first steps are Meno's own (WORKSPACE.md, *First steps*), shown from Settings, *General*.
+A plugin brings no guide, suggests no plugin and names no other plugin's kinds of file: it runs its program and converts what it wrote, and nothing else (the maintainer, 2026-10-31). The Getting started plugin, which brought a first-run guide and a catalogue of plugins to suggest, is gone, and Meno has no first-run guide.
 
 Which plugins to suggest for a file no plugin added reads is worked out from what each plugin Meno knows of says it reads - its kinds, each told by its own marks, as a kind of a plugin added is (`lib/io/kinds` `offeredKinds`). Such a file is told as that kind, and Meno says which plugins would read it ("water.out (ORCA output): ORCA interface or cclib would read it."), each with Add, the file read again once one is added. The plugin whose program writes the kind (its `writtenBy`) is named first, the others in Meno's order. None of them is started or asked: only what its manifest says is looked at.
 
-The plugins on offer online that are not here count too (*Plugins online*), by the kinds their catalogue entries say they read (`fileKinds`) - only those made for this system and this Meno, the plugins here first. Add then gets one first, asking first, and adds it as any plugin is (`lib/calc/workers` `addOnline`). The list kept from before is read as Meno starts, nothing fetched, so these are told from the start. Where no list is here at all - the network never allowed for it - a file nothing tells opens as text, as it would; unless it is a plain text (a note, a table, code), Meno says in the corner that no plugin added reads it, with *List the plugins online*. Nothing is fetched until the chemist clicks it. Once the list is here, the same notice says, in its place, what the file is and which plugin reads it ("water.out is xTB output: the xTB plugin reads it."), with Add: the plugin got and added, and the file then read as what it is.
+The plugins on offer online that are not here count too (*Plugins online*), by the kinds their catalogue entries say they read (`fileKinds`) - only those made for this system and this Meno, the plugins here first. Add then gets one first, asking first, and adds it as any plugin is (`lib/calc/workers` `addOnline`). The list kept from before is read as Meno starts, nothing fetched, so these are told from the start. Where no list is here at all - the network never allowed for it - a file nothing tells opens as text, as it would; unless Meno shows it as what it is (a note, a table, code, a shell or job script: any text it colours - a log or an output is not one), Meno says in the corner that no plugin added reads it, with *List the plugins online*. Nothing is fetched until the chemist clicks it. Once the list is here, the same notice says, in its place, what the file is and which plugin reads it ("water.out is xTB output: the xTB plugin reads it."), with Add: the plugin got and added, and the file then read as what it is.
 
 The plugins Meno knows of are those in place - got from the signed list of plugins online - so their manifests are read whether added or not (the maintainer, 2026-10-31, when Meno carried them in its own folder); this replaces the rule of 2026-10-10 that only the catalogues of the plugins added were looked at.
 
@@ -449,6 +523,65 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   ("Choose which"), and asked for, the role says so ("MolNexTR and
   MolScribe each do this: Read pictures - choose which in Settings.") -
   never the first by its name (the maintainer, 2026-11-02).
+- **What Meno does itself, it does unless a plugin was chosen for it.** Some
+  roles need no plugin (`MENO_FILLS` in `lib/plugins/roles`: structures from
+  SMILES, and formulas drawn from molecules in 3D). There nobody's choosing is
+  Meno, whichever plugins are added, and no plugin is asked behind it:
+  what Meno cannot do, it says. *Meno* stands first in the role's list in
+  Settings, then each plugin that fills it. One chosen there does it on every
+  path of the role, first and alone (`filledByMeno` in `lib/roles/worker`,
+  `lib/roles/chosen`): what it cannot do is said by its name in its own
+  words, and Meno's answer is not put in its place. While it is taken away,
+  Meno does it, and the choice is kept for when it is back.
+- **A name is looked up at every plugin that takes it** (the maintainer,
+  2026-12-16), not at one assigned: a database of English names and one
+  of Japanese names each find what the other does not. Each plugin that
+  fills *A structure found by its name* may say in its manifest what
+  names it takes - `accepts`, with its role - and Quick Add asks each
+  whose declaration the text fits, all at once, every answer waited for -
+  but a dictionary on this computer first (`names-here`), and the
+  databases outside Meno (`names`) only where none has a compound by the
+  name, so that a name a dictionary has goes out nowhere. That order is
+  one line (`ASKED_IN_TURN`, Workspace/chem/nameLookup): which roles are
+  asked together, and in which turn. What the text itself reads as - an
+  abbreviation, a group - comes before both, as the look-up is the field's
+  last row.
+  Each compound found is shown with the plugin that found it
+  (EDITOR-2D.md, *Quick Add*). Settings, *Chemistry*, lists them under
+  the role, each with what it takes, none chosen. `accepts` holds:
+  - `characters`: the kinds of character its names are written in, from
+    `latin`, `greek`, `cyrillic`, `digits`, `kana` (hiragana and
+    katakana, the long-vowel mark among them), `kanji` (々 among them)
+    and `hangul`; and, if it likes, `alongside`, kinds a name may hold
+    besides, none of which alone makes a name its. A text fits where each
+    of its letters and digits is of a kind of either list and one at
+    least is of `characters`. Spaces, punctuation (hyphens, commas,
+    brackets, the Japanese middle dot) and symbols are of no kind: any
+    name may hold them. Each character is judged in its compatibility
+    form (NFKC): a full-width Ａ is a Latin letter, half-width ｱ kana. A
+    letter of a script that is no kind here fits no declaration. English
+    names: `{"characters": ["latin", "greek", "digits"]}` - aspirin,
+    2-butanol, α-tocopherol. Japanese names: `{"characters": ["kana",
+    "kanji"], "alongside": ["latin", "greek", "digits"]}` - アスピリン,
+    ビタミンC, 2-ブタノール, but not aspirin.
+  - `pattern`: the form of the whole text, in a small part of the syntax
+    of regular expressions - characters (`\-` for one of
+    `\[](){}.*+?|^$-/`), classes (`[A-Z0-9]`, `[^.]`), `\d`, `\s` and
+    `.`, each followed, if it likes, by `?`, `*`, `+`, `{n}`, `{n,}` or
+    `{n,m}` (at most 1000); no group, no choice (`|`), no anchor: it is
+    matched against the whole text. At most 200 characters. A CAS
+    registry number: `{"pattern": "\\d{2,7}-\\d{2}-\\d"}`. Meno
+    matches it itself, in time that grows only with the text: it is
+    tried as the text is typed, and a pattern that could take long would
+    hold the page up (`lib/plugins/accepts`).
+  Both given, a text fits where it fits both. A kind this Meno does not
+  know - a later Meno's - is left out, never taken as another; a
+  declaration none of whose `characters` it knows fits nothing. Any
+  other `accepts` - an empty list, `alongside` without `characters`, a
+  pattern Meno does not read - and the role is not the plugin's, as with
+  hosts amiss. A plugin that says nothing is asked every name, as before
+  plugins said what they take. Only the text is sent, as it was typed,
+  its ends' spaces aside: Meno changes nothing of it for a plugin.
 - **A program's output is read by that program's own plugin** (the
   maintainer, 2026-10-31): where none is chosen for a kind and Meno does
   not read it, the plugin added whose own program writes it (its kind's
@@ -489,7 +622,9 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   search's: the force field (MMFF94, MMFF94s, UFF), the steps an
   optimisation may take, the random seed - and its *Conformers* step takes
   the same, said once. It also says that its search takes a number of
-  tries (`tries: true`, on the conformers role), which Meno sends (below).
+  tries (`tries: true`, on the conformers role), which Meno sends, that it
+  takes a share of them free of its own rules for torsions (`free: true`),
+  and that it starts from geometries given (`starts: true`; all below).
   When two conformers are the same is no option (below).
 - **How many conformers are tried is Meno's to say** (the plugin
   boundary, 2026-10-31; `lib/chem/conformersSought`). A fixed number is
@@ -614,38 +749,110 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   where it lies within the chemist's window of the lowest found so far,
   by the search's own energies, and is none of those found before by
   Meno's one definition of the same conformer (WORKFLOWS.md, *The same
-  conformer*). It ends where a round brings none new, at the most it
+  conformer*; of a complex with a ring held over its metal, each piece by
+  itself: WORKSPACE.md, *The page's conformers*). It ends where a round brings none new, at the most it
   tries, or - on the page, where a search takes ten minutes at most, the
   maintainer's ruling of 2026-10-29 - where the next round would take it
   past its time; how it ended is said with how it was made (*Rounds*).
   - The window is the chemist's (*New conformers within*, in kcal/mol):
     in Settings, Chemistry, 3D, for the page, and among a *Conformers*
-    step's options, Settings' its default. On the page Meno's is 5
-    kcal/mol until the chemist gives one, so that a 3D structure is made
-    from fresh Settings with nothing asked first - the maintainer's choice
-    (2026-11-08), no measured basis claimed. A step has none until given,
-    and is not ready until it has one: put down with none, its card opens
-    with the field focused (WORKFLOWS.md, *The window is the chemist's*);
-    run without one on structures drawn, it is refused at once in its
-    card's words ("Give the window for new conformers, in kcal/mol"):
+    step's options, Settings' its default. Until the chemist gives one it
+    is Meno's, 5 kcal/mol (`WITHIN_3D`, lib/chem/conformersSought), on the
+    page and for a step alike, so that a 3D structure is made and a step
+    runs with nothing asked first - the maintainer's choice, first for the
+    page (2026-11-08), then for a step too, no measured basis claimed: the
+    field's guide says it is Meno's, the chemist's to change. A step
+    whose window is no number is refused at once on structures drawn, in
+    its card's words ("Give the window for new conformers, in kcal/mol"):
     nothing is asked of the plugin, and no structure is set aside for it -
     never said as not made in 3D. A step keeps the options it was put down
     with (WORKFLOWS.md, decided: 17): one put down before Settings asked for
-    a number keeps asking for as many as the molecule needs. As a guide,
+    a number keeps asking for as many as the molecule needs. One that
+    holds no window of its own, as one saved when there was none to start
+    from, starts from Meno's too. What its run is known by says none for
+    it, as then, so that such a step that was done - a number of the
+    chemist's own, or molecules in 3D, where the window plays no part -
+    is done still; should Meno's number ever be another, a step that
+    holds none and ran with the one before does not say it has changed
+    (workflow/doers `windowMenos`). As a guide,
     2.73 kcal/mol at 298.15 K is a conformer a hundredth as populated as
     the lowest (RT ln 100).
   - A search that takes no draws is asked once, as before. So is one
     whose conformers come back with no energies: there is nothing to
     tell a new low one by. A *Conformers* step on molecules in 3D, run
-    as jobs, asks each once with its own count, and says so.
+    as jobs, asks each once with its own count, and says so; its card
+    asks for no window, first round or most of it (`askedOnce`), and says
+    under *As many as the molecule needs* what that is before it runs.
+    What comes in decides, as soon as anything does (workflow/flow
+    `searchesSolids`): the values the step holds are kept for structures
+    drawn wired into it later.
   - Each stereoisomer is asked for alone, in rounds of its own.
+- **No rule of the plugin's leaves a conformer out.** A program that makes
+  conformers may hold some torsions one way as it makes them: RDKit's
+  ETKDG v3 holds an amide, an ester and an acid trans, does so across a
+  bond of a larger ring too, and prefers for the rest the torsions common
+  in crystals. A form it holds away from is then never made, however many
+  tries it is given - the cis amide of N-methylacetamide, the E form of
+  methyl acetate, butadiene's gauche form, the cis amide of a lactam of
+  nine, which is the lowest that one has. So where a plugin's conformers
+  role says `free` (with `tries`), Meno asks in every search for half its
+  tries free of such rules (`free: 0.5`, a share from 0 to 1, beside
+  `count`): on the page, for an atom map, for a conversation, and on a
+  *Conformers* step, with each molecule where it runs as jobs
+  (`lib/plugins/searchFree`: said once where the plugin's client is made,
+  and in the step's jobs). It is no option of the chemist's: each
+  form is then minimised with nothing held, and which are minima, and how
+  high each stands, the force field says. RDKit makes the free half by its
+  KDG, its amides let go and each double bond laid flat before it is
+  minimised (KDG alone leaves it twisted, by as much as 70 degrees), and its
+  rows say so (*Embedded*: "ETKDG v3; 50%
+  of the tries KDG, amides cis or trans"). A plugin that does not say it is
+  asked as it was, and its rows say what it embedded with: nothing more is
+  told of it.
+  Half, and not all: the rules also find what free tries seldom come to.
+  Measured over 43 small molecules (amides, esters, acids, dienes, biaryls,
+  chains, rings of 6 to 14, lactams and a cyclic tetrapeptide), by how
+  often a try of each kind met each conformer within 5 kcal/mol of the
+  lowest: tries held to the rules never came to a secondary amide's cis
+  form, nor to butadiene's gauche one; free ones never came to 25 of the 64
+  of a lactam of eleven, nor to the lowest one of the cyclic tetrapeptide.
+  Half of each, at as many tries in all, comes to both, and to as many as
+  the better kind alone does, or nearly.
+- **Each conformer is the stereoisomer asked for.** A force field can take
+  a try over to another: MMFF94 has no minimum for the Z form of
+  1-phenyl-3,3-dimethyltriazene, and turns every try to E. So the RDKit
+  plugin looks at each conformer once it is minimised, however it was
+  embedded - its centres, double bonds and axes, by its coordinates - and
+  leaves out those of another stereoisomer. How many is said: as `setAside`
+  in the answer, on the row that counts them (*Kept*: "27 of 50 embedded
+  (50 sought); 23 came out as another stereoisomer: set aside"), and in a
+  workflow among the job's results (*Set aside, another stereoisomer*).
+  Where none is left the search is refused, in words ("all 50 structures
+  made of it came out of MMFF94 as another stereoisomer than the one asked
+  for"): never an empty list, and never the other one. On the page the
+  refusal stands as it is where the drawing states that stereoisomer. Where
+  the drawing leaves several open, the others are made without it, and each
+  says that one cannot be made in 3D (chem/make3d `madeWithoutRefused`). A
+  double bond a restraint turns is not looked at.
+- **A search from geometries given** (`starts`, where the role says it):
+  in place of tries, Meno may send geometries of the molecule - each the
+  coordinates of all its atoms, in the order the role's `frames` come
+  back in - and each is minimised as a try is, nothing of its shape held,
+  and comes back in its place: one that is no minimum falls to the one it
+  leads to, and is then the same conformer as one found, by Meno's
+  measure. They are those of one stereoisomer, so of one at a time: one
+  that is another's, or comes out as another's, is refused, saying which. The
+  rows say *Started from* where they would say *Embedded*. Meno asks for
+  none yet.
 - **Which conformers are the same is Meno's** (the plugin boundary,
   2026-10-31; WORKFLOWS.md, *The same conformer*). RDKit's conformers come
   back every one, as RDKit made them (below): Meno's own page keeps each
   once (WORKSPACE.md, *The page's conformers*), and in a workflow a
-  *Duplicates* step does.
-- **Minimise with restraints, and a search that holds them.** The RDKit
-  plugin fills *Minimise with restraints*: each entry minimised in MMFF94
+  *Remove duplicates* step does.
+- **Minimise with restraints, and a search that holds them.** Meno does
+  *Minimise with restraints* itself (WORKFLOWS.md, *Minimise with restraints,
+  by Meno*), in the same three force fields under the same names, and a plugin
+  may fill it besides, a step being the one's it was put down as. The RDKit plugin fills it: each entry minimised in MMFF94
   (or MMFF94s, or UFF, as the step asks; where MMFF has no parameters,
   UFF in its place, or the entry refused, as the step's *Where MMFF has no
   parameters* says - UFF unless chosen otherwise; refused, said, where
@@ -664,8 +871,10 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   saying so. Its energy is the force field's own at the places reached,
   the restraints' not in it. How far it missed what its restraints hold -
   the largest distance miss, in Å, and the largest torsion miss, in
-  degrees - comes back as results on the molecule (*Restraints*), so a
-  strength set too weak shows rather than passing in silence. Each energy
+  degrees - comes back as results on the molecule (*Restraints*:
+  `restraint-distance-missed`, `restraint-torsion-missed`, the ids any doer of
+  the step gives them by, Meno too, so that a table has them in one column),
+  so a strength set too weak shows rather than passing in silence. Each energy
   law is tested against energies worked by hand, across ±180° for a
   dihedral (`meno-plugins/tests/test_plugin_rdkit.py`). Asked to start *where its restraints were
   first held*, it starts from the entry's `start`, which Meno writes on its
@@ -709,7 +918,7 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   drawn. Every op reads a drawn adduct so (`read`, `drawing_of_parts`):
   *Check structures* keeps it as drawn - Meno's own rule marks no atom
   of it as having too many bonds, an arrow or a plain line alike
-  (EDITOR-2D.md) - and *Descriptors* works it out. What
+  (EDITOR-2D.md) - and *Descriptors* works it out, drawn or in 3D. What
   the plugin writes of the molecule is of that form, the same molecule
   written as RDKit holds it: its SMILES and the keys made from it
   ([NH3+][BH3-] for H3N→BH3), the SMILES of its stereoisomers, and
@@ -727,7 +936,9 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   two such bonds onto one acceptor. From RDKit plugin 0.1.15.
 - **What a metal complex is held to is Meno's** (lib/chem/metalHolds; the
   plugin boundary, 2026-10-31): its metals' bonds at their covalent
-  lengths, an η ring's atoms 0.15 Å beyond theirs, its ligands kept apart,
+  lengths, an η ring's atoms 0.15 Å beyond theirs (0.5 Å at a metal of the
+  p block; a main-group metal is held where it has such a ring, and
+  otherwise not), its ligands kept apart,
   which four-coordinate metals are square planar, its bridging halides'
   angles and a square-planar metal's trans pairs held as embedded, a
   metal's hydrides, and which lighter metal stands in where the force
@@ -738,6 +949,22 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   by its own copy of these rules, which gives the same holds but at a d10
   metal and a metal's hydrides (below), and drops those under a floor
   itself. Its copy goes when it takes Meno's.
+- **Which axes are held in 3D is Meno's.** The axes a drawing states, as
+  Meno reads them from its wedges (perception/stereo/from2d) - a biaryl's -
+  go with `conformers` and `stereoisomers` as `axes`, beside the structure,
+  never in a stereoisomer's configuration: each by the block's atoms
+  (from 0), the two `atoms` it turns about, a neighbour of each (`refs`)
+  and its `sense`, the sign of the torsion refs[0]-atoms[0]-atoms[1]-refs[1]
+  (perception/stereo/configuration `ConfiguredAxis`); none is sent where the
+  drawing states none, and a mirror image or a part asked of alone goes
+  with its own (chem/make3d `axesBeside`). A plugin that fills the role
+  holds those as given, and no other axis its toolkit reads from the
+  block's wedges; given none - by a Meno that sends none - it holds none.
+  An allene's axis, its ends not bonded, is not held, and is chosen among
+  the embeddings by its sense, as before (WORKFLOWS.md, *Stereoisomers is
+  Meno's*). The RDKit plugin holds Meno's axes from its version after
+  0.1.26 (`axes_given`); before, it held each axis RDKit read from the
+  block's wedges.
 - **A metal's ligands are kept apart, where that is sound.** While a
   metal complex is embedded and optimised, two atoms bonded to its metal,
   of different ligands, are held at least a floor's angle apart, so that
@@ -798,7 +1025,8 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   its oxidation state - its charge and one for each anionic donor (a
   halide, an aryl, an amide's N), a dative bond's donor neutral whatever
   its charge says, a phosphine, an amine or a carbonyl's C drawn [C-]#[O+]
-  neutral. d8 (Pd(II), Pt(II), Ni(II), Au(III)) is held square planar, as
+  neutral, a halide between metals one anion shared by its plain lines
+  ([PdCl(PMe3)(μ-Cl)]2 is Pd(II)). d8 (Pd(II), Pt(II), Ni(II), Au(III)) is held square planar, as
   UFF types it; d10 (Pd(0), Pt(0), Ni(0), Zn(II)) is not: Pd(PPh3)4 and
   Ni(CO)4, which UFF types square planar for want of a tetrahedral type,
   are not held so in Meno's holds (2026-11-04). The RDKit plugin's own
@@ -847,7 +1075,7 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   taken for another, laid over another, renumbered or ranked - for Meno's
   own page and for a workflow's *Conformers* step alike. Which are the
   same, which comes first and how they lie over each other are Meno's
-  (WORKSPACE.md, *The page's conformers*; a workflow's *Duplicates* and
+  (WORKSPACE.md, *The page's conformers*; a workflow's *Remove duplicates* and
   *Rank*). Each stereoisomer is made as it is asked for. Of two
   enantiomers, which one Meno's own page makes and which it gives as that
   one's mirror image is Meno's (Workspace/chem/pageMirror): the one whose
@@ -858,7 +1086,7 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   ten embeddings sought, gives ten, its octahedron and eight relabellings
   of it, and one with two ligands under the floor, which Meno sets aside
   (lib/chem/metalHolds `keptMade`); the page keeps one, and a
-  *Duplicates* step after a workflow's *Conformers* keeps one. Where it
+  *Remove duplicates* step after a workflow's *Conformers* keeps one. Where it
   embedded from random coordinates (an η complex, or a crowded cage that
   would not embed otherwise), its *Embedded* row says so.
 
@@ -917,7 +1145,7 @@ A render plugin declares its looks in its role's `looks`, each as an object; Men
 |---|---|
 | `id` | The look's id: lowercase letters, digits and hyphens. `meno` is the canvas's look, and `glossy`, `matte`, `glass`, `metal`, `cartoon` and `lineart` are Meno's own looks made of its parts alone (docs/RENDER.md): no manifest declares them, and a declared look of one of those ids is not offered twice. A renderer's own looks are those it makes with materials and light of its own (`own`); a bundle of Meno's parts alone is Meno's to offer, not a plugin's (the boundary, 2026-10-31). |
 | `label` | What the Look choice calls it. |
-| `description` | A short sentence saying what it is. |
+| `description` | A short sentence saying what it is: one of more than 300 characters ends at its last whole word before that, with an ellipsis. |
 | `parts` | A bundle of Meno's own parts, each optional: `molecules` (`meno`, `glossy`, `metal`, `glass`, `matte`, `clay`, `white`) and `surfaces` (`meno`, `glass`, `glossy`, `matte`) - what the scene's file is written with; `shading` (`lit`, `toon`) and `band`; `outlines` (`none`, `thin`, `outer`, `mixed`), `outline` (width) and `outline_colour`; `sticks` (`shown`, `stopped`), where a look sees through. Those left out are the plain ones. |
 | `own` | `true` for a look the plugin makes with materials and light of its own: the molecules are left as the scene's file has them, and the plugin is sent the look's id. |
 | `seeThrough` | `true` where what is inside a ball shows: the card then offers where the sticks stop. |
@@ -930,12 +1158,21 @@ A render plugin declares the motions it makes of a film in its role's `motions`,
 
 | Field | Meaning |
 |---|---|
-| `id` | The motion's id: lowercase letters, digits and hyphens; none of Meno's own (`turn`, `frames`, `vibration`). |
+| `id` | The motion's id: lowercase letters, digits and hyphens; none of Meno's own (`turn`, `frames`, `vibration`, `several`). |
 | `label` | What the card's *Moving* calls it. |
-| `description` | A short sentence saying what it is. |
+| `description` | A short sentence saying what it is: one of more than 300 characters ends at its last whole word before that, with an ellipsis. |
 | `shortest` | How short a film of it can be and still be read, in seconds, from 0 to 600: `film`, a whole film's; `loop`, a Loop's, where that is longer; `change`, each change's, for a motion that changes one molecule into the next. Meno counts the changes - one fewer than the molecules, or as many in a Loop - and asks no film shorter (docs/RENDER.md, *How long a film can be*). |
 
 | `fixed` | The choices it is always made with, whatever was chosen: each `{id, value, why}` - an option of the role's, or Render's own, its value, and why, which the card says under it (`"This motion is made with light traced"`). The card offers that choice alone (docs/RENDER.md, *The card's parts*). |
+
+A motion that can be one of several in a film (docs/RENDER.md, *Several motions in one film*) says besides:
+
+| Field | Meaning |
+|---|---|
+| `starts` | What its film begins with: `whole`, the molecule as Meno wrote it, at rest; `empty`, none of it; or `dark`, the molecule out of the dark - then it can only be a film's first. |
+| `ends` | What its film ends with: `whole` or `empty`. |
+
+Both, or neither: with one left out, or one amiss, the motion is a whole film's alone, as every motion was before these fields. They are read of a preset's motions (*Presets*), which have a file for the renderer to run; and only where the interface they are brought through is of version 1.1.0 or later, from which a renderer takes the entry's `steps`: each `{from, motion: {id, file}, molecule, next?, frames}`, in order, their frames adding up to the film's. The entry's `presets` then holds every plugin a motion is `from`, and none of them says a `motion`. Each motion begins with what the one before it ended with.
 
 *Once or Loop* is Meno's, for every declared motion: the entry says it (`mode`: `once` or `loop`), and Meno counts a Loop's changes, and its `loop` length, by it.
 
@@ -961,19 +1198,19 @@ of its own (`meno-plugins/plugins/rdkit/`), its manifest saying the roles it
 fills.
 
 - **Setting it up.** Its environment (`plugin-rdkit`, from its lock, made
-  by uv) is set up the first time a role it fills is needed - SMILES, a
-  structure in 3D, R and S - asking first for the network. Once the
+  by uv) is set up the first time a role it fills is needed - a
+  structure in 3D, a step that asks it - asking first for the network. Once the
   chemist takes it away in *Plugins* it is not set up of itself again: a
   role it fills says to add it there (the maintainer, 2026-10-06).
 - **Starting it.** Once set up, the worker starts the first time it is
   asked for, not when Meno starts. In practice that is as soon as a
-  structure is drawn in 3D or a step asks for it; the drawing's own checks - too many
-  bonds, R and S - are Meno's and start no plugin. Quick Add, opened, starts
-  what reads a SMILES the same way, so that the first SMILES typed waits
-  for no start (`startAhead`): only a plugin set up and not taken away,
-  never set up or offered from there, and never when a wire's
-  calculations open it. Its first import may take a while; up to 90 s is
-  allowed.
+  structure is drawn in 3D or a step asks for it, and for a plugin that
+  looks names up as a name is typed, before it is sent, where the person
+  has allowed it before, or where it goes out nowhere - a dictionary on
+  this computer - in any case (EDITOR-2D.md, *A name looked up*); the drawing's own checks - too many
+  bonds, R and S - are Meno's and start no plugin, nor does a SMILES
+  typed, pasted or made by a step, which Meno reads itself. Its first
+  import may take a while; up to 90 s is allowed.
 - **Keeping it.** It is then kept while it is used. If it stops, the next
   request starts it again.
 - **Stopped when unused** (the maintainer, 2026-10-13;
@@ -989,7 +1226,7 @@ fills.
 
   The stop is no one's error: nothing waits on the worker, and nothing
   says it stopped. Settings, *Chemistry* says again that the plugin is
-  set up and starts when a structure is drawn, as before its first start.
+  set up and starts when something needs it, as before its first start.
   The next request waits for the worker to start, as a session's first
   request does: a role says "Starting RDKit…" meanwhile, and a file's
   reading or a step waits as on its first use.
@@ -1003,22 +1240,55 @@ fills.
   request holds nothing. Settings, *Calculations*, "Keep the computer awake while
   calculations run" holds for this too: off, nothing is held. The page loaded anew -
   reloaded while a worker held it - lets go of what the page before held.
-- **Held on a request.** A worker answers one request at a time, in the
-  order asked. If the request it is on is not answered in that request's
-  time, the worker is stopped, and the next request starts it afresh
-  (`lib/plugins/queue.ts`). A request asked after another that is still
-  within its own time stops nothing: the worker is busy with the one
-  before it, such as a picture plugin loading its model for its first
-  picture, which has five minutes. A picture after that, the model loaded,
+- **Held on a request.** A worker answers one request at a time. Its
+  requests wait on Meno's side, in the order asked, and each is handed to
+  the worker once the one before it is answered (`lib/plugins/queue.ts`);
+  a request's time runs from its hand-over, not from when it was asked. A
+  structure asked for in 3D while the worker makes conformers for a large
+  molecule waits its turn and is not given up on, however long the making
+  takes.
+  If the request the worker is on is not answered in its time, that
+  request fails and the worker is stopped; what waits is handed to a
+  worker started in its place. A picture plugin loading its model for its
+  first picture has five minutes; a picture after that, the model loaded,
   has a minute and a half: one is read in seconds, the slowest in about
-  half a minute. The part
-  that asked says *Reading the picture took too long, so nothing was read
-  from it*, and the next picture starts the worker afresh, with the five
-  minutes again for its model (`readByPlugin` in
-  `ui/features/Workspace/utils/figures.ts`). What else was waiting on the stopped
-  worker fails with *... was started again: it did not finish what it was
-  asked before in time*, which the part that asked shows as its own error
-  (the formula banner, a file's reading, a step's log).
+  half a minute. The part that asked says *Reading the picture took too
+  long, so nothing was read from it*, and the next picture starts the
+  worker afresh, with the five minutes again for its model (`readByPlugin`
+  in `ui/features/Workspace/utils/figures.ts`).
+- **A second worker for what takes long.** A plugin's requests that can
+  take long - conformers and stereoisomers searched, a step its worker
+  computes itself - are asked of a second worker, the same program, started
+  the first time one is asked; all else is asked of the first. A structure
+  made in 3D while conformers are made for a large molecule is answered at
+  once, by the first. Each worker answers its own requests in the order asked,
+  but for a search's rounds after its first: those give way to what
+  another 3D structure asks before its first picture - its stereoisomers,
+  its first look or first round - which goes before them. Where such a
+  round is on the worker, the worker is stopped and started again, and the
+  round is asked again after, the same request: the same draw, so the same
+  conformers (`lib/plugins/queue.ts`). It is asked again a moment after the
+  last of those is answered, so that the next of them - the first look after
+  the stereoisomers, the first round after the look - goes before it
+  without the worker stopped again. The plugin says
+  which of its requests take long in its manifest (`long`); one that does
+  not say is taken to be as Meno's own table has it (`lib/plugins/long.ts`).
+  A plugin whose requests are all of one kind - one that fills no role but
+  those that take long and reads and writes no file, or one whose requests
+  none take long - keeps one worker, so that what it loads is never loaded
+  twice. The second worker is stopped once unused for 5 minutes, sooner
+  than the first, as it holds more while it lives; its plugin's jobs do not
+  keep it. Nothing on the page says which worker is on what.
+- **Let go of.** A request can be let go of by what asked it: Stop on a 3D
+  structure being made, or on an atom map's 3D structures, lets go of what
+  that making asked and nothing else. A request let go of while it waits
+  is taken out of the queue; one let go of while the worker is on it stops
+  that worker, and what waits is handed to one started in its place - on
+  the network's record, where it was on the network, as stopped by the
+  person, not as failed (docs/ARCHITECTURE.md). A
+  worker that stops of itself fails the request it was on and those
+  waiting, each saying the plugin stopped; the next request starts it
+  afresh.
 - **In Settings.** *Plugins* lists it with the others, to add or take
   away. *Chemistry* says whether it is running, set up and to start when
   a structure is drawn, not set up, or taken away; it and *Molecules in
@@ -1037,7 +1307,12 @@ under other names are left where they were.
 whatever asks it first - a role it fills, a file it reads or writes, a
 step it does - starts its one process, and all of them ask that one, each
 through a client of its own that shares the process's question ids, so
-that each hears only its own answers. Before, RDKit could run twice: once
+that each hears only its own answers - and a second process for what
+takes long, where the plugin asks for both kinds (*A second worker for
+what takes long*, above). The clients are the plugin's, kept
+until it is taken away: a request asked of one waits in the worker's queue
+on Meno's side, so it outlives a worker stopped and started again under
+it. Before, RDKit could run twice: once
 for its roles, once for its steps. Meno's backend lets a plugin's
 `worker.py` run only in that plugin's own environment.
 
@@ -1055,9 +1330,9 @@ no plugin is kept running ahead of need):
   2026-10-13), when it is taken away, or when Meno quits.
 
 RDKit is an ordinary plugin. It is in use all day only because, by
-default, it fills the core roles, and so it is asked for as soon as a
-structure is drawn. A core role with no plugin installed says what to
-add, as reading an output with no reader does today.
+default, it fills the core roles, structures in 3D among them. A core role
+with no plugin installed says what to add, as reading an output with no
+reader does today.
 
 ## Two faces of a role
 
@@ -1094,13 +1369,33 @@ The same for every plugin and for Meno's own parts:
     lays no grid of its own - WORKSPACE.md, *Surfaces*), `write
     {kind, name, molecules, options}` (answered `{text}`) - the file
     roles - and `probe {kind, name, head}` (answered `{yes}`) - whether a
-    file is of a kind it registered (FILE-IO.md);
+    file is of a kind it registered (FILE-IO.md); of a kind that is
+    bytes, `read {kind, name, bytes}` and `probe {kind, name, bytes}`
+    (*A kind that is bytes*);
   - for *Talking with a model*, `converse {told, said, tools, options,
     stream, key}` (answered `{text, calls?, keep?}`: its words, plain text;
     the tools it calls, `{tool, args?}`; and what it keeps of the reply -
     its service's own record of it, opaque to Meno, given back with what
     was said and never saved), `key` added by the backend alone
-    (CONVERSATIONS.md, *Talking through a plugin*). With `stream: true`,
+    (CONVERSATIONS.md, *Talking through a plugin*). `tools` lists the
+    tools the conversation may call, each `{name, does, takes}`: its name;
+    what it does, when to use it and when another, naming every argument
+    it takes; and the form of its arguments, a JSON Schema of an object
+    (`type`, `properties`, `required`, `additionalProperties: false`;
+    each argument `string`, `integer`, `number`, `boolean`, `object` - a
+    place, `{x, y}`, as `move`'s `by` and words' `at` - or `array` - a
+    list, its members' form in `items`, as `change`'s `ids` - perhaps with
+    `enum`, `minimum`, `maximum`, `maxLength`, `minItems`, `maxItems` or
+    `description`). `put`'s `what` and `change`'s `command` list every
+    command in an `enum`: `put` an arrow between atoms, an electron arrow,
+    words, a 3D structure and a structure from a figure among them, `change`'s `number` and, in `set`, a colour, a
+    highlight, an arrow's `kind`, `heads`, `head`, `line` and `dash`, and
+    words' `text`, each with the words its menu offers as its `enum`. The plugin passes `takes` on to its service as the
+    tool's input form where the service takes one; one that does not still
+    works, `does` naming the arguments too. Meno checks every argument
+    against the form itself, whatever the plugin sent, and refuses in words
+    what is not of it (CONVERSATIONS.md, *Seven tools, one table of
+    commands*). With `stream: true`,
     its words may be sent as they come, before its answer, each part a
     line of its own - `{id, partial: "..."}`, the words that part says on
     from the last, plain text - and its answer then still holds them all.
@@ -1109,8 +1404,13 @@ The same for every plugin and for Meno's own parts:
     is no answer: a line with `ok` is - an error too, after which Meno
     keeps the words that came and says the reply broke off. Sending parts
     is the plugin's to do or not: a request without `stream`, or a plugin
-    that sends none, is answered whole, and the reply shown whole;
-  - for *A structure found by its name*, `find_name {name, most}` (answered
+    that sends none, is answered whole, and the reply shown whole.
+    A tool's row in `said` may carry a picture - `look`'s, `picture:
+    {type: "image/png", data, width, height}`, its PNG as base64 - only
+    to a plugin whose role says `pictures: true` (*Roles*, above): it
+    gives it to its model as an image, with that row's answer; a plugin
+    that does not say so is never offered `look`, and is sent no picture;
+  - for *A structure found by its name*, `find_name {name, most, unasked}` (answered
     `{found, more}` - at most `most` compounds the database holds under
     exactly that name, in its own order, each `{id, page, title, smiles,
     formula, charge, centres, doubleBonds, parts}`: its id as it writes it,
@@ -1118,17 +1418,70 @@ The same for every plugin and for Meno's own parts:
     its SMILES with configurations and isotopes, its formula and charge,
     its stereocentres and stereo double bonds, each `{defined, undefined}`,
     and its covalently bound parts; and how many more it has - or
-    `{none: true}`, or `{error}` in its words). Read strictly: a field
-    missing or of another kind, a page on another host, more than asked
-    for, a name over 300 characters sent, a title over 300 or a SMILES over
-    4000 taken back - refused whole. Its worker goes out under its own
-    purpose, `lookup:<plugin id>@<hosts>`, to those hosts alone, once the
-    person has allowed it; it is given no key and no `converse`. The plugin
-    does no chemistry: it maps the database's fields to these. Before
-    anything is drawn, Meno reads the SMILES and compares it with the
-    formula and charge given, as element counts (D and T as hydrogen):
-    unlike, or a formula it does not read, and it is not drawn, said in
-    words that put the fault on neither side;
+    `{none: true}`, or `{error}` in its words). `unasked`, always true, asks
+    the plugin to say beside `found` and `more` which entries under the name
+    it could not look up now - a service it needs for them did not answer,
+    say: `unasked: [{id, title}]`, empty where none was left out. Only an
+    answer known to be whole is kept by Meno, `{none: true}` or one whose
+    `unasked` is empty; one with some is offered in rows, never drawn at once,
+    and says how many ("1 more could not be looked up now"). A plugin that does
+    not know the field ignores it and answers without it, as before: what it
+    found is drawn or offered as ever, and never kept, as Meno cannot tell
+    whether any was left out. A plugin gives the field only where asked
+    for it: a Meno made before it refuses an answer that has it. With nothing
+    found and some not looked up, the answer is an `{error}`, never
+    `{none: true}`. In place of `smiles`, a
+    MOL block (`molblock`, at most 200 000 characters), where the
+    database gives a drawing; one of the two, never both. And a plugin
+    whose database gives the structure alone may give only `{id, page,
+    title, smiles}` or `{id, page, title, molblock}` - none of formula,
+    charge, centres, doubleBonds or parts: Meno works them out itself
+    from the structure, as it reads them to check a database's
+    (`chem/foundWorkedOut`): its formula and charge as Meno reads its
+    drawing, its parts, and its stereocentres and stereo double bonds by
+    Meno's own candidates, open only where the choice changes the
+    compound - a run of cumulated double bonds once, as InChI counts it:
+    an allene's axis with the stereocentres, an odd run's cis or trans
+    with the double bonds. A SMILES given alone is read for that by
+    Meno's own reader and drawn by its engine, as one pasted is
+    (`nameLookupRun` `MENO_WORK_OUT`): no plugin is asked; where Meno does
+    not read it, the compound's row says its title and id alone. Some of the five given and not all, and the record is refused.
+    A record of either form may say `configurationDiffers: true`, and
+    never false: the name's entries of this one compound contradict each
+    other's configuration, and nothing in the database tells which of
+    them is meant. Every entry of that compound under the name says it,
+    and its row then says "Entries differ on the configuration". Entries
+    of which one only leaves open what another says contradict nothing.
+    A Meno made before the field reads the record as it is without it.
+    Read strictly: a field missing or of another kind, a page on another
+    host, more than asked for, a name over 300 characters sent, a title
+    over 300 or a SMILES over 4000 taken back - refused whole. Its worker
+    goes out under its own purpose, `lookup:<plugin id>@<hosts>`, to
+    those hosts alone, once the person has allowed it; it is given no key
+    and no `converse`. The plugin does no chemistry: it maps the
+    database's fields to these. Before anything is drawn, Meno reads the
+    structure and compares it with the formula and charge given, as
+    element counts (D and T as hydrogen): unlike, or a formula it does
+    not read, and it is not drawn, said in words that put the fault on
+    neither side. A structure given alone has nothing of the database's
+    to compare, and is drawn as it reads. For a dictionary on this
+    computer (`names-here`) the request and the answer are the same,
+    without `page`: it has no hosts, and a record of its that gives one is
+    refused. Its worker is started with no way out
+    (`src-tauri/src/model.rs` `hosted_of`), so it is asked offline too and
+    nobody is asked first; it is given 20 s, as the databases wait behind
+    it;
+  - for *A program outside Meno, connecting to a conversation*
+    (`outside-entrance`), no request: its plugin runs no worker, and
+    nothing starts one of it (`lib/plugins/process` `workerOf`). Its
+    contract is its `bridge.py`, in its folder beside its lock. Meno's
+    backend copies it, as `entrance_command` asks, to
+    `<local data>/entrance/<plugin>/bridge.py`, with the tools the page
+    gives beside it; a program outside Meno starts it as the command for
+    its tools, in the Python of the plugin's own environment
+    (`ensurePyEnv`). The backend itself listens for that program, and
+    hands each call on to core, which answers it as it answers a model's
+    (CONVERSATIONS.md, *The outside entrance, as built*);
   - each role's own requests, by the role (*Roles*): `from_smiles
     {smiles}` (answered with `molblock`, and with `configuration` beside
     it: see below), `to_smiles {molblock}` and `rxn_to_smiles {rxnblock}` (a
@@ -1136,9 +1489,12 @@ The same for every plugin and for Meno's own parts:
     `smiles_read {smiles}` (what the toolkit makes of a SMILES, as facts:
     whether it reads, whether it parses at all, and the problems its own
     check finds, each with the atoms it names - `{reads, parsed,
-    problems}`) (SMILES). A SMILES that cannot be read is refused in
-    those words alone, "This SMILES could not be read.": why is Meno's to
-    say, from the SMILES itself and those facts (`lib/chem/smilesWhy`).
+    problems}`) (SMILES). Meno asks `from_smiles` only of a
+    plugin chosen for the role, and says a refusal of one line as the
+    plugin words it; it asks `smiles_read` nothing,
+    since its own reader says why a SMILES is not read, in its own words
+    and at its place (`lib/chem/smilesWhy`). Both stay in the contract,
+    for a plugin that fills the role.
     **A drawing's configuration beside it:** an answer that carries a
     drawing block - `from_smiles`, `drawing_of`, and each stereoisomer
     drawn by `stereoisomers` - carries `configuration` beside it: each
@@ -1151,16 +1507,7 @@ The same for every plugin and for Meno's own parts:
     the block's wedges: the block is only places for Meno's engine to lay
     out again (LAYOUT-2D.md, *A structure from a plugin*). A plugin that
     sends none is read as before, its block's wedges read as a file's;
-    `analyse {molblock}`
-    (the checks, R/S and E/Z among them: no longer asked - too many bonds
-    is Meno's own rule); `structure_facts {structures:
-    [{molblocks}]}` (what the toolkit makes of each structure drawn, its
-    parts read as one, as facts for Meno's *Check structures* to decide on
-    - each atom's `el`, atomic number `z`, `charge`, its unpaired electrons
-    `radicals` and its `part`, and the `valence` it gives it and the
-    `most` it could be, which Meno does not read; and `problem`, what it
-    could not make sense of, in its words - or `{"read": false}`, none of
-    it judged; workflow/checkStructures); `stereo_elements {molblocks}` (every element of a
+    `stereo_elements {molblocks}` (every element of a
     structure that could be stereogenic, as the toolkit perceives it - its
     `kind`, the atom or bond it is `at` and its `state`: `specified`,
     `unspecified`, or `unknown`, drawn as not known - none left out; what
@@ -1169,21 +1516,29 @@ The same for every plugin and for Meno's own parts:
     enumerated and which open double bonds are cumulated are Meno's:
     lib/chem/stereoOpen. Meno no longer asks it: what is open is read by
     Meno's candidates, chem/menoIsomers);
-    `stereoisomers {molblocks, open, configured?, notEnumerated, most,
-    whole?, withinMs?, inThreeD, drawings?}` (the stereoisomers of what is
+    `stereoisomers {molblocks, open, configured?, axes?, notEnumerated, most,
+    whole?, withinMs?, inThreeD, drawings?}` (asked only where the plugin is
+    chosen for the role, for all of a structure's at once: the stereoisomers of what is
     unassigned once `configured` is made - each tried in 3D, with
-    `inThreeD` - the C=N bonds `notEnumerated` held while the rest are
-    given and let go again; at most `most`, or, `whole`, `tooMany` past it
+    `inThreeD`, holding `axes` as `conformers` does - the C=N bonds `notEnumerated` held while the rest are
+    given and let go again, and what `configured` gives standing over what
+    a block marks as not known; an answer kept for the next request is kept
+    by all of what was asked, `configured` too, never by the block alone;
+    at most `most`, or, `whole`, `tooMany` past it
     with the toolkit's `bound`; `tooLong` past `withinMs`; else each its
     configuration of the `open` elements, its SMILES and, with `drawings`,
     a drawing of it - or why it cannot be one - and `free` where none
-    holds in 3D); `conformers {molblock, isomers?, count,
-    draw?, holds?, options}` (structures in 3D and their conformers - of
+    holds in 3D); `conformers {molblock, isomers?, axes?, count,
+    draw?, free?, starts?, holds?, options}` (structures in 3D and their conformers - of
     each configuration `isomers` gives, which Meno chose, or of the
-    structure as drawn; a metal complex held as `holds` says, lib/chem/
+    structure as drawn; its axes held as `axes` gives, and no others (below);
+    a metal complex held as `holds` says, lib/chem/
     metalHolds - `count`
     tried - Meno's number, where the role says `tries`; `draw`, which
-    set of tries, where it also says `draws` - with the role's
+    set of tries, where it also says `draws`; `free`, the share of them
+    free of the plugin's own rules for torsions, where it says `free`;
+    `starts`, geometries to minimise in place of any tries, where it says
+    `starts` - with the role's
     options, and `options.threads`, how many threads it may use: the
     cores Settings, *Calculations*, gives a job - for a search made on
     the page (a 3D structure made from a drawing, an atom map's), where
@@ -1195,13 +1550,15 @@ The same for every plugin and for Meno's own parts:
     where the molecule's are none, those of the model it was optimised in,
     `modelEnergies` - each stereoisomer made itself);
     `drawing_of {molblock, perceive?}` (a drawing of a molecule in 3D,
+    asked where Meno's own reading of it does not settle its bonds' orders,
     answered with whether it found the bond orders, `perceived`, and with
     `configuration` beside its block),
     `orders_from_smiles {molblock, smiles}` and `add_hydrogens
-    {molblock, hydrogens?}` (its bond orders from a SMILES, its hydrogens
+    {molblock, hydrogens?}` (its bond orders from a SMILES; its hydrogens
     added - as many on each atom as `hydrogens` says, by atom, where it is
     given, its valence not checked: whether a bond to a metal is in place
-    of a hydrogen is the chemist's to say);
+    of a hydrogen is the chemist's to say. Meno no longer asks either: a
+    plugin need not answer them);
     `read_picture {picture}` (structures read from pictures: a PNG or a
     JPEG in base64, answered with its model's reading as the model gives
     it - the structure's atoms where the model places them, across the
@@ -1306,8 +1663,41 @@ The same for every plugin and for Meno's own parts:
     once, in its worker, with no job: the entries it kept, by their
     place. `holds` says whether they came as a conformer set or a
     compound set, and an entry given carries its `degeneracy`, where it
-    has one. None of the bundled plugins does such a step, and none may
-    fill one of Meno's judgements (the manifest's `steps`);
+    has one: its count as it stands, a mirror image counted in or its
+    search's own. Of a conformer set each carries its `forms` besides: how
+    many equal forms of it there are beside the others of its compound that
+    came in, in the smallest whole numbers (*Alike* in the set's table) - its
+    count over its rotational symmetry number, or its search's own count,
+    which has the symmetry in it. So `forms` x exp(-E/RT) weighs a conformer
+    by an electronic energy, a force field's or an enthalpy; a free energy
+    that has a symmetry number in it already is weighed by `degeneracy`
+    (WORKFLOWS.md, *How much a conformer counts*). None may fill one of Meno's judgements (the manifest's
+    `steps`);
+  - **values worked out of each entry** (`run` with `holds` "molecules" or
+    "conformers", of a kind Meno marks so - `workflow/kinds`
+    `givesValues`: RDKit's *Descriptors*): each entry as any step's, its
+    molecule in Meno's plain data, and the answer is `{"entries": [...]}`,
+    one for each entry it was given, in their order: `{"properties":
+    {...}}`, each `{value, unit, method}` as a step on structures drawn
+    gives them - its unit from Meno's units table or "none" - kept among
+    the entry's own properties as `computed` by the plugin, its version,
+    the program and the method, which *Filter* and a set's table read by
+    name; or `{"aside": why, "kind": kind}`, set aside, why in a few plain
+    words and a short kind to count it by, out of the step's second exit
+    with its why on itself. An answer that is not one for each, or a value
+    of no unit Meno knows, is taken as none: nothing is taken in part. One
+    with no answer for each at all is taken for an older version's, made
+    before this was asked, and the step says to update the plugin (`doers.ts`
+    `olderSaid`) - to the version on offer, where the plugins online are
+    listed, and nothing of its age where none is newer. The
+    step gives back the kind of set that came in, every entry as it came -
+    the plugin changes no atom, bond or place of one. Meno does not send
+    an entry whose bond orders are not known or were estimated from where
+    its atoms stand, or whose hydrogens are not in its file (WORKFLOWS.md,
+    *Descriptors from a molecule in 3D*), and a plugin that works values
+    out of a molecule's bonds may count on their being stated. It reads
+    every mark an atom is given with - its isotope as its charge and its
+    radical - as they are what the molecule is;
   - **steps on structures drawn** (`run` with `holds` "structures":
     RDKit's *Descriptors*): each entry is a
     structure as `{molblocks}`, a MOL block for each of its parts - a
@@ -1329,7 +1719,8 @@ The same for every plugin and for Meno's own parts:
     alone, and why: WORKFLOWS.md, *C=N double bonds whose E/Z is none of
     their own*) -
     which Meno reads and lays out as it does a
-    SMILES's (`chem/fromSmiles` `drawingOf`), at most 64 of one - one it
+    plugin's drawing of a SMILES (`chem/fromSmiles` `drawingOf`), at most
+    64 of one - one it
     cannot draw sets the structure aside whole, *could not be drawn*; or
     `{"aside": why, "kind": kind}`, set aside, why in a few plain words
     and a short kind to count it by on the step's line (*3 set aside (2:
@@ -1467,6 +1858,272 @@ The same for every plugin and for Meno's own parts:
     *Response*). Meno's own writers run on the page: an SVG picture of
     molecules in 3D needs the page's WebGL.
 
+### A kind that is bytes
+
+A file's text is made of its bytes (FILE-IO.md, *Open, drop, paste*), and
+the bytes of a file that is no text cannot be had back from it. A kind whose
+reader gives a drawing (`gives: "drawing"`, below) may say `bytes: true`
+(contract 2). Then its reader is sent bytes, and no text:
+
+- `read {kind, name, bytes}`: the whole file, in base64 (RFC 4648, with
+  its padding, no line breaks);
+- `probe {kind, name, bytes}`: its first 64 KiB, the same way, in place
+  of `head`.
+
+Its `marks` are text as any kind's, at least six letters, tried on the
+file's first 64 KiB with each byte one letter (Latin-1), and on Meno's own
+samples as any mark is. A text pasted is never such a kind. Meno sets no
+limit to the size of the file, as it sets none for a text's. A
+calculation's output is kept, and asked about again, as a text, so a kind
+that does not say `gives` is never bytes.
+
+### A reader that gives a drawing
+
+**Contract 2** is contract 1 with this. A plugin needs it only for a kind
+that says `gives: "drawing"`; one written to contract 1 works as it did. A
+Meno that speaks only contract 1 lists a plugin of contract 2 as *for a
+newer Meno*, and never gets it.
+
+Asked to `read` a file of such a kind, the worker answers:
+
+- **`drawing`**: the drawing, in the form of Meno's own record -
+  `{format: "meno-structure", version, bondPt, labelPt?, atoms, bonds, captions?,
+  arrows?, pluses?, shapes?, inks?, relations?, curvedArrows?,
+  groups?, aromaticRings?, ringFills?, pictures?}`. `version` is the form of the record it is written in: Meno
+  converts an earlier one, and refuses a newer.
+- **`notCarried`**, where the file holds what the drawing does not: a list
+  of `{what, count, how, as?, on?}`.
+  - `what` is what it is, in words, written for its count ("2 spectra": `what`
+    is "spectra"), of 60 letters at most.
+  - `how` is `left-out`, `nearly` (drawn as something near it, `as` saying
+    what) or `damaged` (it could not be read, and is left out).
+  - `on`, of an entry that is `nearly`, may say which things of the
+    drawing it is of, by the ids they have there: `{atoms?, bonds?,
+    captions?, arrows?, shapes?, inks?}`, a list each. Besides the corner's
+    notice, the structure those atoms and bonds are of, the words, the
+    arrow, the shape or the handwriting (`inks`) then carries Meno's one small mark at its top right,
+    its tip saying *From <file>: <count> <what> as <as>.* - the count only
+    where all of the entry is on one thing. It goes when a thing named is
+    edited, or by *Checked against the file* in the thing's menu. An id
+    that is none of the drawing's is let go, and nothing said of it; what is
+    said of brackets Meno draws itself (`groups`, below) is said of the
+    atoms they are round; `on`
+    of an entry left out or damaged is not read. Meno names the bonds it
+    drew single itself (order 4, below) in the same way.
+  - The first 200 are read, and the others counted.
+
+**Every field, with its kind and its range, is in one table**:
+`DRAWING_FIELDS` in `lib/io/drawingGiven.ts`, written out as data in
+`src/lib/io/testdata/drawingContract.json` with the limits, and with the rules between
+fields in words. A test keeps the two the same. The plugins' repository
+holds a copy of that file for its own tests.
+
+A bond that stands for more than one order says so beside its `order`, by
+`query`: `single-or-double`, `single-or-aromatic`, `double-or-aromatic` or
+`any`. They are Meno's own words for a query bond, as it draws and writes
+one; a reader only names them.
+
+**Aromatic bonds.** A bond the file calls aromatic, not saying it single or
+double, has the `order` 4, as in a MOL file: a value of `order`, not a mark
+beside it, so that a bond never says two orders. The reader works nothing
+out. Meno gives each ring system its single and double bonds as it does a
+MOL file's (`lib/io/drawingSettled.ts`, by `lib/chem/perception/kekule`). A
+nitrogen whose H the file states, or writes in its label (NH), keeps it.
+Where the file does not say which of several nitrogens has the H, Meno puts
+it on one and says so on that atom. A ring system that cannot have single
+and double bonds in turn - five carbons alone - has all its aromatic bonds
+drawn single, and Meno says so in the corner with what the reader says.
+
+**Hydrogens the file states.** `hydrogens`, on an atom, is how many it
+carries that are no atoms of the drawing. (`hCount` is another thing: a
+query's least count.) Where Meno counts as many, nothing is kept of it.
+Where it does not, the atom carries what the file states: a carbon of two
+bonds with `hydrogens: 1` is a CH, of valence 3. It goes with an element's
+symbol alone: a group's label writes its own.
+
+Both hold for the atoms and bonds of an abbreviation's group too.
+
+**An R atom's number in a label.** A label that is an R atom and more in one
+- an amine's N with the substituent R² - is given as its letters, `el`
+"R2N", with the group in `abbrev`: an N and an atom `R#` with `rgroups` [2].
+Meno draws the number raised, R²N, because that atom is behind the label.
+Given without it the label is an N with two R's, R₂N, another compound; so a
+reader that knows which R atoms a label holds gives them. One that knows only
+that the figure is raised says that in the letters, `^` before it: `el`
+"R^2N", with or without `abbrev`. It is drawn the same. The label's words
+name every numbered R atom behind it, each as often as it is there
+((R1O)2CH: R¹ twice), or no number is raised.
+
+**Where words are.** A caption has a place, one of two: `x` and `y`, its
+middle, or `start`, `{x, y}`, where its words start - the left end of the
+first line's baseline. A file that says where its words begin gives that,
+since how far they run is known only in the typeface and size they are set
+in, which are the workspace's: Meno works the middle out as it puts them
+down (`lib/chem/captions` `wordsStart`). `start` is the same point however
+the lines are aligned: of words centred or to the right, the left end of
+the first line as it lies, not of the widest one - any spaces the line
+begins with before its first letter counted. The lines after it lie
+below. With both places the start is dropped and counted; with neither the
+caption is left out.
+
+**Pictures.** A picture the file holds as a PNG or a JPEG is handed over as
+it is, its bytes apart from the drawing, so that no line the page reads is
+long (`lib/io/picturesGiven.ts`).
+
+1. **Meno says what it takes.** The question `read`, of a kind that gives a
+   drawing, has `takes: {pictures: {one, all, part}}`: the most bytes of one
+   picture, the most of all of the file's, and the most letters of base64 on
+   one line. A reader keeps to the numbers it is told and holds none of its
+   own. Told nothing - by a Meno before this - it hands no picture over, and
+   says so in `notCarried`.
+2. **The bytes come first.** Before its answer the worker writes, for each
+   picture, lines `{"event": "part", "of": <the question's id>, "picture":
+   <the picture's id>, "at": <0, 1, 2 and so on>, "bytes": "<base64>"}`,
+   each part in base64 by itself. A picture whose parts are not in order
+   from 0, each once, is left out; so is one past `one`, or that would take
+   the pictures past `all`. The reader's time for a file, two minutes, is
+   for the parts and the answer together.
+3. **The drawing says what they are**: `pictures`, a list of
+   `{id, x, y, w, h, media, bytes, turn?}` - the id its parts have, its
+   middle and its size on the page in the drawing's units, `image/png` or
+   `image/jpeg`, how many bytes its parts come to, and how far it is turned,
+   anticlockwise, in radians. Parts no picture names are let go.
+4. **Meno checks each, and puts it on the page** as a copied picture is,
+   named by the file and its place in the list. One whose fields, length or
+   header is not as said is left out alone, and counted in the corner with
+   what was damaged; the drawing is never refused for it.
+
+The numbers are `PICTURE_LIMITS` in `lib/io/drawingGiven.ts`, there alone:
+
+| Limit | | Why |
+| --- | --- | --- |
+| `count` | 200 pictures | more than a page of drawings holds; the rest are left out |
+| `one` | 8 MiB | a full page at a printer's density |
+| `all` | 32 MiB | what is held at once while the answer is waited for |
+| `part` | 262,144 letters (196,608 bytes) | what the page reads in one go, let go on between two |
+| `side`, `pixels` | 16,384 along a side, 64 million in all | a small file can say it is vast, and is decoded at the size it says |
+
+The parts are read, put together and checked on the page's thread, one line
+at a time; a picture's SHA-256 is worked out by the browser off it, and it is
+decoded as it is drawn, as any picture is.
+
+**Curved arrows.** A file may draw a curved arrow as a line and no more,
+on nothing it names. A reader hands it over as that, in `curvedArrows`, at
+most 10,000, and says nothing of what it means:
+
+| Field | | What it is | Where it does not read |
+| --- | --- | --- | --- |
+| `id` | must | a whole number, once in the list | the arrow is left out, and counted |
+| `from`, `to` | must | `{x, y}`: the two ends of its line | left out |
+| `heads` | may | two booleans, whether there is a head at `from` and at `to`; unsaid, at `to` alone; not both false | left out |
+| `half` | may | `true`: half a head, a fishhook | the field is dropped |
+| `through` | may | `{x, y}`: a point its line passes about halfway | dropped |
+| `dash` | may | `true` | dropped |
+| `color` | may | its colour | dropped |
+
+Meno ties its ends to what lies under them, by the rule and the distances a
+person's pointer ties one by (`lib/chem/relationEnds`): the atom within 0.35
+of a bond, else the bond within a quarter of one, else, for a head, the gap
+between two atoms not bonded (`lib/io/curvesTied`).
+
+- **A head at one end**: an electron-pushing arrow, from an atom or a bond to
+  an atom, a bond or a gap, its head half where `half`, its curve through
+  `through` at its middle. It has no dashes.
+- **A head at both ends, each on an atom**: an arrow between those two atoms,
+  its heads filled, dashed where `dash`, on the side of them `through` is on.
+  It has no half heads, and how far it bows is Meno's.
+- **Anything else** - an end on nothing, both ends on one atom, two heads and
+  an end on a bond - is left out, and said in the corner.
+
+Each one tied is Meno's arrow near the file's, not the file's own: it
+carries the small mark (*From <file>: 1 curved arrow as an electron-pushing
+arrow tied to what lies under its ends.*), and what it could not keep - the
+dashes, the half heads - is said there. An end on the H's written in a label
+is tied to the label's atom, where that is within reach. `curvedArrows`
+itself is never kept: on the page and in its file they are relations.
+
+**What brackets say.** Where a file states what its brackets are round - a
+repeat unit, a part there three times, a component of a mixture - a reader
+hands that over in `groups`, at most 500 of them, holding at most 100,000
+atoms together, one in several counted in each. It says what the file
+states; what it means for the compound is Meno's.
+
+| Field | | What it is | Where it does not read |
+| --- | --- | --- | --- |
+| `id` | must | a whole number, once in the list | the group is left out, and counted; its brackets stay |
+| `atoms` | must | the ids of its atoms, each once, all of the drawing | left out |
+| `kind` | must | one of those below | left out |
+| `count` | may | with `unit` and `times`: what stands at its lower right as the file has it, "n", "3" or "1.5", up to 20 letters | the field is dropped |
+| `joined` | may | `head-to-head`, or `either` where the file says it may be both; unsaid, head to tail | dropped |
+| `order` | may | with `component`: its place, 1 to 999 | dropped |
+| `round` | may | `true`: round brackets | dropped |
+| `in` | may | the id of the group it lies in, not itself by any way round; at most 16 in one another | dropped |
+| `shapes` | may | the ids of the shapes of kind `brackets` it is drawn with, up to 8 | an id of no such shape is dropped alone |
+
+Meno makes each its own mark on those atoms (`lib/io/groupsMarked`), the one
+a MOL file's groups are, written to a MOL or an SD file and read back as it is:
+
+| `kind` | What it says | Meno's mark, as a MOL file names it |
+| --- | --- | --- |
+| `unit` | a repeat unit | SRU |
+| `times` | a part there a known number of times | SRU, with that count |
+| `monomer`, `mer` | a polymer by its monomer, or by its repeating part | MON, MER |
+| `copolymer`, `alternating`, `random`, `block` | a copolymer, and of which kind | COP, with ALT, RAN or BLO |
+| `crosslink`, `graft`, `modification` | those parts of a polymer | CRO, GRA, MOD |
+| `component` | a component, by its place (`order`) | COM |
+| `mixture`, `formulation` | components in no order, or in one | MIX, FOR |
+| `generic` | brackets that say no more | GEN |
+| `anyPolymer` | a polymer of any kind | ANY |
+
+- **The compound is the whole one.** A unit whose count is a whole number is
+  there so many times: the formula, the SMILES, the 3D structure, and what a
+  plugin is given to work a mass out of, are those of all of them
+  (EDITOR-2D.md, *Brackets round a repeat unit*). With any other count - "n",
+  "1.5", none - and for a polymer given by its monomers or its parts, the
+  structure is in the state *repeat count not stated*, and has none of them.
+- **A count is never made up.** Where the file gives none the reader gives
+  none; words near a bracket stay words.
+- **What cannot be repeated as it is drawn** - a unit that one bond leaves, or
+  three; two units with only some of their atoms in common - is taken as the
+  file has it, and Meno says why it has no formula, as of one drawn in Meno.
+  A unit that may be joined either way has its formula, which is the same
+  both ways, and no SMILES or 3D structure, with the reason said.
+- **A group in another** has its atoms in that one too, whether the reader
+  lists them there or not: so a unit there three times in one there twice is
+  there six times.
+- **A label** in a group stands in it with all it stands for. A group of some
+  of the atoms behind a label cannot be given: its brackets are given as
+  shapes, and the rest said in `notCarried`.
+- **The brackets are Meno's own**, drawn for every kind above, where the bonds
+  out of the group are: the shapes it names are taken away, so that none stands
+  twice. A shape with a word that is not the count stays, as the word would be
+  lost with it.
+
+`groups` itself is never kept: on the page and in its file they are marks on
+the atoms.
+
+**Where it goes.** What a drawing holds - its structures, words, arrows,
+shapes, handwriting, orbitals and pictures - is put down as one block, its parts as
+they lie to each other in the file, where the box round all of it is free.
+
+**Who checks what:**
+
+| Checked | By | What does not pass |
+| --- | --- | --- |
+| The file is of the kind | Meno, by the kind's marks, before the plugin is asked | another kind's file |
+| What the file says, and what Meno has no place for | the plugin | said in `notCarried` |
+| The answer is the record, of a form Meno reads; `bondPt`; every atom's `id`, `x`, `y`, `el` and every bond's `id`, `a`, `b`, `order`; the limits | Meno | the whole is refused, in words |
+| Every other field, and each arrow, plus sign, caption, shape, piece of handwriting, relation and curved arrow | Meno | dropped alone, and counted |
+| What a curved arrow's ends lie on | Meno, as for a person's pointer | left out alone, and counted |
+| Each group in brackets: its atoms, its kind | Meno | left out alone, and counted, its brackets kept as they are drawn |
+| What a group's count comes to, and whether it can be repeated as it is drawn | Meno, as of its own | the state it is in is said, and no formula stated |
+| Each picture: its fields, its parts, its length, its header, its pixels | Meno | left out alone, and counted as damaged |
+| A field no table lists; a list a drawing does not hold (molecules in 3D, a workflow) | Meno | dropped, and counted |
+| Whether the compound is the file's | the plugin's own tests | Meno cannot tell |
+
+What Meno drops of an answer is a fault of the plugin: it is said beside
+what the plugin itself says it left out.
+
 ### Path search
 
 A plugin filling *Path search* is sent pairs: each entry is the start, as
@@ -1565,9 +2222,11 @@ of odd valence - is for the general steps after it, and for
 - `by`: what made them all: the program and its version, the model, how.
 - `said`: the run in a line.
 
-Meno reads each SMILES itself, as one pasted is (the roles'
-`from_smiles`, laid out by Meno's engine from the configuration the
-answer carries: `chem/fromSmiles` `drawingOf`).
+Meno reads each SMILES itself, as one pasted is: its own reader, its
+engine laying it out (`chem/fromSmiles` `smilesMadeDrawn`), text after a
+space ignored. No plugin reads it. One Meno's reader refuses is not read,
+and the step names it with the reader's sentence; one its engine cannot
+lay out is not read either, "it could not be laid out".
 Each becomes a structure drawn of its own in the step's result set, in the
 order given. Its record (WORKFLOWS.md, *A structure drawn's record*) holds
 the SMILES as given (`smiles`), the model's values, each `computed` by
@@ -1640,6 +2299,9 @@ Each entry in `prepare`, `collect` and `run` is one molecule, as JSON:
   maps it to what its program has (the RDKit plugin: RDKit's dative bond)
   or refuses the entry in words; it never takes it as a covalent single.
   A program given only atoms and places has no bonds to map.
+- A quadruple bond between two metals is `order` 3, as a triple bond is: an
+  entry a plugin is given has no word for it (the entry record's `EntryBond`
+  says `quadruple: true` of one).
 - `charge` and `multiplicity` are by Meno's one rule
   (`src/lib/io/writers.ts`, `speciesOf`): what the calculation the
   molecule was read from said, where it said; else what its atoms say.
@@ -1714,8 +2376,8 @@ Each entry in `prepare`, `collect` and `run` is one molecule, as JSON:
   own parts show there as "Meno".
 - **The other roles are chosen where they are used:**
   - in *Chemistry* - what is done on a structure drawn, at once, and who
-    does it (the maintainer, 2026-10-17) - who parses SMILES, checks a
-    structure and assigns R/S, and, on a card of their own, *3D*, who
+    does it (the maintainer, 2026-10-17) - who parses SMILES, reads
+    pictures and looks names up, and, on a card of their own, *3D*, who
     makes a structure in 3D and its conformers, and by what method, its
     stereoisomers, a formula drawn from it, and its renders. (Settings'
     *3D* tab itself is how they look and turn; a workflow step's
@@ -1747,7 +2409,7 @@ comes in its own pull request.
   - its id, version (three numbers), name, licence, and - where its program asks - its terms and what to cite; a description and home page where it has them;
   - the plugin contract it is made for (`contract`): Meno lists one made for a contract it does not speak as *for a newer Meno*, and never gets it;
   - the systems it is made for, the roles it fills, the kinds of step it adds and the kinds of file it reads: what an offer of it is made for;
-  - the kinds of file it reads that marks tell (`fileKinds`), as its manifest says them - each one's id, name, file names and marks, and, where its own program writes it, that program (`writtenBy`) - so that a file only it would read is told before it is got (*A plugin to suggest for a file*). None said, none. Read as strictly as the rest: a mark with any key but its text, `at` (`line-start`) and `anyCase` (true), or one a manifest's mark could not be, refuses the whole;
+  - the kinds of file it reads that marks tell (`fileKinds`), as its manifest says them - each one's id, name, file names and marks, and, where its own program writes it, that program (`writtenBy`), and `gives` where its reader gives a drawing, with `bytes` where its files are bytes - so that a file only it would read is told before it is got (*A plugin to suggest for a file*). None said, none. Read as strictly as the rest: a mark with any key but its text, `at` (`line-start`) and `anyCase` (true), or one a manifest's mark could not be, refuses the whole;
   - the tables of atoms its program prints, as papers quote them (`quotedTables`), as its manifest keeps them - four at most, each one a manifest's could be, exactly - so that such a table is said to be its to read before it is got (FILE-IO.md, *Coordinates in a text*). None said, none;
   - its files: one archive, where it is - on https, at the hosts the plugins' releases are at, and nowhere else - its fingerprint (SHA-256) and size; and its manifest's fingerprint;
   - where it brings presets for another plugin, that one's id (`presetsFor`, its manifest's `presets.for`): offered with it where that one is added again (*Plugins used before*).
@@ -1837,23 +2499,26 @@ comes in its own pull request.
   the backend's one rule for where they are); then they are read again,
   and it is gone at once. It can be added again from the list.
 - **Offered where it is needed** (2026-11-05). Where a role is asked of -
-  a SMILES drawn, a structure made in 3D - and no plugin here fills it,
-  the line that says so ("Needs a plugin: Structures from SMILES, and
-  SMILES from structures.") offers the plugins online that fill it, each to
-  add: got, then set up as any plugin is, asking first. Where the list is
+  a structure made in 3D, a name looked up - and no plugin here fills it,
+  the line that says so ("Needs a plugin: Structures in 3D, and their
+  conformers.") offers the plugins online that fill it, each to
+  add: got, then set up as any plugin is, asking first. (No plugin is
+  needed for the stereoisomers of a drawing: Meno counts them, so a
+  structure in 3D needs the one that makes it alone, whatever is drawn.) Where the list is
   not here yet, it offers to list them, asking first too; offline, it says
   the list needs the network. The list is fetched only with the
   chemist's consent - asked first, or already given for the list, when it
   is fetched once a launch as Settings does - and no plugin is added of
-  itself. Added from Quick Add's SMILES field, what was typed there is
-  read again and drawn, not typed again. Each entry says the roles it fills
+  itself. Added from Quick Add's SMILES field, a compound found by its
+  name there is drawn, not looked up again. Each entry says the roles it fills
   (`roles`), which is what it is offered for (`offeredFor`).
 
 ### Plugins used before
 
 A Meno that carried its plugins set each up where it was asked for, and
 kept its environment's stamp (`uv/stamps/plugin-<id>.json`,
-`pixi/stamps/plugin-<id>.json`: `lib/pyEnv`). A Meno that carries none
+`pixi/stamps/plugin-<id>.json`; a later Meno keeps it in `env-stamps/uv/`
+and `env-stamps/pixi/`: `lib/pyEnv`). A Meno that carries none
 starts with none in place. As it first starts, it offers to get those again
 (`lib/plugins/usedBefore`):
 
@@ -1889,7 +2554,7 @@ starts with none in place. As it first starts, it offers to get those again
 
 ### First start
 
-Where no plugin here reads and writes SMILES, nothing was set up here
+Where no plugin here makes structures in 3D, nothing was set up here
 before (that is *Plugins used before*), the card was never answered and
 Meno is online, a card at the edge of the window asks once: *Set up
 chemistry?*, with *Set up* and *Not now* (`lib/plugins/firstSetUp`,
@@ -1913,8 +2578,8 @@ page works whether or not it is answered.
   plugin's packages, terms, or another plugin it uses first. Where the list
   offers more than one plugin for the role here, or none, the card shows
   each to add, or why not, as the line under the SMILES field does.
-- **A SMILES typed meanwhile waits** for the set-up, and is drawn when it
-  is ready, while Quick Add stays open.
+- **A SMILES typed meanwhile is drawn at once**: Meno reads it itself, and
+  waits for no set-up.
 - **Not now** is kept: never asked again of itself. Chemistry is then set
   up from the line under the SMILES field, or in Settings, *Plugins*.
 - **A failure** is said on the card, with *Try again* - on the card alone,
@@ -1927,9 +2592,17 @@ page works whether or not it is answered.
   shows what the list offers to add instead. A plugin the chemist took away
   in Settings counts as their answer: the card is not offered. While the
   card sets chemistry up, the line under the SMILES field says its step in
-  the card's words, with its share as the files download.
-  *Stop* ends it for good. A step under way (a download, uv building the
-  environment) runs to its end, as nothing can cut it short today.
+  the card's words, with how far the download has come: a share, where the
+  plugin says how much its packages are (`packageBytes`), else how much has
+  come.
+- **Stop** ends it for good. While the environment is set up - the most of
+  it - the set-up ends at once: a download is let go of, and uv or pixi is
+  ended with everything it started (`src-tauri/src/setupstop.rs`). The
+  list, and the plugin's own few files, come to their end first; an archive
+  being unpacked does too. Packages fetched whole are kept, and used where
+  the plugin is added later. An environment left half made is never taken
+  for a whole one: its record of being set up is taken back before it is
+  made (`lib/pyEnv`).
 
 ## Decided
 
@@ -1972,8 +2645,7 @@ By the maintainer, 2026-10-10:
    one worker for each plugin; the same checks in Meno and its backend.
    The plugins Meno carries were rewritten in it, and behave as before.
 10. **The first-run guide was a plugin**, Getting started, from
-    2026-10-10; since 2026-10-31 the first steps are Meno's own, shown
-    when asked from Settings, *General* (WORKSPACE.md, *First steps*).
+    2026-10-10, until 2026-10-31. Meno has no first-run guide.
 11. **The plugins to suggest are worked out from what each plugin says it
     reads** (2026-10-31; before, from Getting started's catalogue): what a
     file is, where no plugin added reads it, is told by the kinds the

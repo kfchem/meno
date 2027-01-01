@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readSmiles, smilesWritten, writeSmiles, type Smiles, type SmilesAtomOut } from "./smiles";
+import { markStating } from "./smilesStereo";
 import { implicitHydrogens } from "./molecule";
 import { identityText } from "./identity";
 import { cipInput, cipSaid } from "./cip/testdata/cipFrom";
@@ -53,7 +54,18 @@ describe("a tetrahedral centre written with its @ or @@ (OpenSMILES)", () => {
     expect(written("NC(C)C(=O)O")).toBe("NC(C)C(=O)O");
     const s = readSmiles("N[C@@H](C)C(=O)O");
     const atoms = out(s).map((a, i) => (i === 1 ? { ...a, tetra: { neighbours: [0, 2, 4, -1], volume: 1 as const } } : a));
-    expect(smilesWritten(atoms, s.bonds, 0)).toEqual({ text: "NC(C)C(=O)O", unwritten: { centres: [1], bonds: [] } });
+    expect(smilesWritten(atoms, s.bonds, 0)).toMatchObject({ text: "NC(C)C(=O)O", unwritten: { centres: [1], bonds: [] } });
+  });
+});
+
+describe("the atoms in the order the text writes them (smilesWritten `order`)", () => {
+  it("gives each atom once, by index, as the text comes to it: a branch's where the branch is written, a ring's last atom before its closing digit", () => {
+    // (L-alanine read N, C2, CH3, C, O, O - written from its methyl: CH3, C2, then the branch N, then the carboxyl)
+    const ala = readSmiles("N[C@@H](C)C(=O)O");
+    expect(smilesWritten(out(ala), ala.bonds, 2)).toMatchObject({ text: "C[C@H](N)C(=O)O", order: [2, 1, 0, 3, 4, 5] });
+    // (2-methyloxane read O1, C, C, C, C, C2, CH3 - written from its methyl, round the ring from C2 to the O that closes it)
+    const oxane = readSmiles("O1CCCC[C@@H]1C");
+    expect(smilesWritten(out(oxane), oxane.bonds, 6)).toMatchObject({ text: "C[C@H]1CCCCO1", order: [6, 5, 4, 3, 2, 1, 0] });
   });
 });
 
@@ -149,16 +161,56 @@ describe("centres drawn in an AND or OR group", () => {
   //  state neither, so it gets no mark and is said; a centre beside it drawn absolute is the same in every member, and keeps its)
   it("writes a grouped centre with no mark, and says so", () => {
     const s = readSmiles("N[C@@H](C)C(=O)O");
-    expect(smilesWritten(out(s), s.bonds, 0, { groups: [{ atoms: [1] }] })).toEqual({ text: "NC(C)C(=O)O", unwritten: { centres: [1], bonds: [] } });
+    expect(smilesWritten(out(s), s.bonds, 0, { groups: [{ atoms: [1] }] })).toMatchObject({ text: "NC(C)C(=O)O", unwritten: { centres: [1], bonds: [] } });
   });
   it("keeps an absolute centre's mark beside a grouped one, and leaves a group of two unmarked", () => {
     const s = readSmiles("C[C@@H](O)[C@H](F)CC");
-    expect(smilesWritten(out(s), s.bonds, 0, { groups: [{ atoms: [3] }] })).toEqual({ text: "C[C@@H](O)C(F)CC", unwritten: { centres: [3], bonds: [] } });
-    expect(smilesWritten(out(s), s.bonds, 0, { groups: [{ atoms: [1, 3] }] })).toEqual({ text: "CC(O)C(F)CC", unwritten: { centres: [1, 3], bonds: [] } });
+    expect(smilesWritten(out(s), s.bonds, 0, { groups: [{ atoms: [3] }] })).toMatchObject({ text: "C[C@@H](O)C(F)CC", unwritten: { centres: [3], bonds: [] } });
+    expect(smilesWritten(out(s), s.bonds, 0, { groups: [{ atoms: [1, 3] }] })).toMatchObject({ text: "CC(O)C(F)CC", unwritten: { centres: [1, 3], bonds: [] } });
   });
   it("leaves double bonds as they are: they are not grouped", () => {
     const s = readSmiles("C/C=C/[C@@H](O)CC");
     expect(smilesWritten(out(s), s.bonds, 0, { groups: [{ atoms: [3] }] }).text).toBe("C/C=C/C(O)CC");
+  });
+});
+
+describe("a centre written by how its donors stand", () => {
+  // (OpenSMILES's tables: the U round as written, the 4 its second and third side by side, the Z its first two; an octahedron's first and last across, the four between anticlockwise from the first)
+  it("has the number that puts its neighbours so, in the order they are written", () => {
+    const square = (pairs: [number, number][]) => markStating({ metal: 0, pairs }, [1, 2, 3, 4]);
+    expect([square([[1, 3], [2, 4]]), square([[1, 2], [3, 4]]), square([[4, 1], [2, 3]])]).toEqual(["@SP1", "@SP2", "@SP3"]);
+    const octahedron = (sites: number[], order = [1, 2, 3, 4, 5, 6]) => markStating({ metal: 0, shape: "OC-6", sites }, order);
+    expect([octahedron([1, 6, 2, 3, 4, 5]), octahedron([1, 6, 5, 4, 3, 2]), octahedron([6, 1, 5, 4, 3, 2]), octahedron([1, 6, 2, 3, 4, 5], [6, 2, 3, 4, 5, 1])]).toEqual(["@OH1", "@OH2", "@OH1", "@OH2"]);
+    const bipyramid = (sites: number[]) => markStating({ metal: 0, shape: "TBPY-5", sites }, [1, 2, 3, 4, 5]);
+    expect([bipyramid([1, 5, 2, 3, 4]), bipyramid([3, 5, 1, 2, 4]), bipyramid([3, 5, 4, 2, 1])]).toEqual(["@TB1", "@TB15", "@TB20"]);
+  });
+  it("has none for a square pyramid, nor for neighbours that are not its donors", () => {
+    expect(markStating({ metal: 0, shape: "SPY-5", sites: [1, 2, 3, 4, 5] }, [1, 2, 3, 4, 5])).toBeNull();
+    expect(markStating({ metal: 0, pairs: [[1, 2], [3, 4]] }, [1, 2, 3, 5])).toBeNull();
+    expect(markStating({ metal: 0, pairs: [[1, 2], [3, 4]] }, [1, 2, 3, 4, 5])).toBeNull();
+  });
+  it("is left without the mark the reader refuses, and said, every other mark kept: a chelate's two ends across", () => {
+    // (PtCl2(H2N-CHF-CH2-NH2), its two N across; the carbon a centre)
+    const s = readSmiles("Cl[Pt]1(Cl)[NH2][C@H](F)C[NH2]1");
+    const pt = s.atoms.findIndex((a) => a.el === "Pt");
+    const [cl, , n, , , , m] = [0, 1, 3, 4, 5, 6, 7];
+    const across = smilesWritten(out(s).map((a, i) => (i === pt ? { ...a, stands: { metal: pt, pairs: [[cl, 2], [n, m]] as const } } : a)), s.bonds);
+    expect(across).toMatchObject({ text: "Cl[Pt]1(Cl)[NH2][C@H](F)C[NH2]1", unwritten: { centres: [pt], bonds: [] } });
+    const beside = smilesWritten(out(s).map((a, i) => (i === pt ? { ...a, stands: { metal: pt, pairs: [[cl, n], [2, m]] as const } } : a)), s.bonds);
+    expect(beside.unwritten.centres).toEqual([]);
+    // (beside another platinum, whose mark is kept)
+    const both = readSmiles("Cl[Pt]1(Cl)[NH2]CC[NH2]1.F[Pt](Cl)(Br)I");
+    const [refused, kept] = both.atoms.flatMap((a, i) => (a.el === "Pt" ? [i] : []));
+    const two = out(both).map((a, i) => (i === refused ? { ...a, stands: { metal: i, pairs: [[0, 2], [3, 6]] as const } } : i === kept ? { ...a, stands: { metal: i, pairs: [[7, 10], [9, 11]] as const } } : a));
+    expect(smilesWritten(two, both.bonds)).toMatchObject({ text: "Cl[Pt]1(Cl)[NH2]CC[NH2]1.F[Pt@SP1](Cl)(Br)I", unwritten: { centres: [refused] } });
+    expect(beside.text).toMatch(/^Cl\[Pt@SP[1-3]\]1/);
+  });
+  it("is left without a mark that reads back otherwise, and said", () => {
+    const s = readSmiles("F[Pt](Cl)(Br)I");
+    const atoms = out(s).map((a, i) => (i === 1 ? { ...a, stands: { metal: 1, pairs: [[0, 3], [2, 4]] as const } } : a));
+    expect(smilesWritten(atoms, s.bonds).text).toBe("F[Pt@SP1](Cl)(Br)I");
+    const other = (text: string) => readSmiles(text.replace("@SP1", "@SP2"));
+    expect(smilesWritten(atoms, s.bonds, 0, { readBack: other })).toMatchObject({ text: "F[Pt](Cl)(Br)I", unwritten: { centres: [1] } });
   });
 });
 
@@ -175,11 +227,11 @@ describe("the read-back takes out a mark that does not read as given", () => {
   };
   it("writes a centre that reads back otherwise with no mark", () => {
     const s = readSmiles("N[C@@H](C)C(=O)O");
-    expect(smilesWritten(out(s), s.bonds, 0, { readBack: turned })).toEqual({ text: "NC(C)C(=O)O", unwritten: { centres: [1], bonds: [] } });
+    expect(smilesWritten(out(s), s.bonds, 0, { readBack: turned })).toMatchObject({ text: "NC(C)C(=O)O", unwritten: { centres: [1], bonds: [] } });
   });
   it("writes a double bond that reads back otherwise with no mark, and ends", () => {
     const s = readSmiles("F/C=C/[C@@H](O)C");
-    expect(smilesWritten(out(s), s.bonds, 0, { readBack: turned })).toEqual({ text: "FC=CC(O)C", unwritten: { centres: [3], bonds: [1] } });
+    expect(smilesWritten(out(s), s.bonds, 0, { readBack: turned })).toMatchObject({ text: "FC=CC(O)C", unwritten: { centres: [3], bonds: [1] } });
   });
 });
 

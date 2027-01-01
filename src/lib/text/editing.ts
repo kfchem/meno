@@ -180,3 +180,12 @@ export function typed(text: string, s: Sel, insert: string): { text: string; sel
 
 /** Text as it is kept: its line ends as "\n" alone. */
 export const plainLines = (text: string) => text.replace(/\r\n?/g, "\n");
+
+/** Whether a file's text ends its lines as Windows does, "\r\n": most of them, where it has both kinds. */
+export function endsAsWindows(text: string): boolean {
+  const windows = text.match(/\r\n/g)?.length ?? 0;
+  return windows * 2 > (text.match(/\n/g)?.length ?? 0);
+}
+
+/** A text as it is kept (`plainLines`) as its file is written: its line ends the file's own (`crlf`: `endsAsWindows`), what was typed since with them. */
+export const asFileHasIt = (t: { text: string; crlf?: true }): string => (t.crlf ? t.text.replace(/\n/g, "\r\n") : t.text);

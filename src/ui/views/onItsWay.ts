@@ -2,7 +2,7 @@
  * What is on its way to a page: a file opened into Meno being read, before the app knows where it goes (`to` null: every page waits
  * for it - the app's start, too, until it knows whether a file was opened with it), or files given to a tab, or a paste, being read for
  * it (`to` the tab). While anything is on its way to a page, the page is waiting, not empty: its empty page's line does not show
- * (components/EmptyPageLine; docs/WORKSPACE.md, *First steps*).
+ * (components/EmptyPageLine; docs/WORKSPACE.md, *An empty page*).
  */
 import { useSyncExternalStore } from "react";
 
@@ -46,6 +46,19 @@ const hear = (h: () => void) => {
   hearers.add(h);
   return () => void hearers.delete(h);
 };
+
+/** Settled once nothing is on its way to tab `to`'s page. */
+export function arrivedAt(to: string): Promise<void> {
+  return new Promise((go) => {
+    const ask = () => {
+      if (waitedFor(to)) return;
+      hearers.delete(ask);
+      go();
+    };
+    hearers.add(ask);
+    ask();
+  });
+}
 
 /** `waitedFor`, as it changes. */
 export function useWaitedFor(to: string): boolean {

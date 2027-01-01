@@ -3,9 +3,11 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const sent = vi.hoisted(() => [] as { cmd: string; body: unknown; headers: Record<string, string> }[]);
+const during = vi.hoisted(() => ({ look: () => {} }));
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: async (cmd: string, body: unknown, options?: { headers?: Record<string, string> }) => {
     sent.push({ cmd, body, headers: options?.headers ?? {} });
+    during.look();
     // (where the file there was kept, as the app gives it back: only where asked)
     // (and the file as it now is, in its place)
     if (cmd !== "write_document") return null;
@@ -13,7 +15,17 @@ vi.mock("@tauri-apps/api/core", () => ({
   },
 }));
 
-const { writeAppFile, writeDocument, writeDocumentNow } = await import("./writeDocument");
+const { appsDocuments, documentsBy } = await import("../../test/appsFiles");
+appsDocuments();
+(await import("../../test/appsPlugins")).appsPlugins();
+const { platform } = await import("../platform");
+const { storage } = await import("../platform/app/storage");
+const { desktop } = await import("../platform/app/transport");
+/** Meno's own files, as the app writes them: its settings, and a record of an environment. */
+const settings = (text: string) => storage(desktop)!.write("settings", text);
+const kept = (at: string, text: string) => platform().plugins!.keep(at, text);
+const { writeDocument, writeDocumentNow } = await import("./writeDocument");
+const { namesBeingWritten } = await import("../doc/beingWritten");
 
 describe("a document written where the chemist chose", () => {
   it("goes to Meno's writer as its bytes, text as UTF-8, the path named apart", async () => {
@@ -36,6 +48,16 @@ describe("a document written where the chemist chose", () => {
     expect(sent.map((s) => s.headers["keep-old"])).toEqual([undefined, "1"]);
   });
 
+  it("is known to be written while it is, by its name - a file of Meno's own is not", async () => {
+    const seen: (readonly string[])[] = [];
+    during.look = () => void seen.push(namesBeingWritten());
+    await writeDocument("C:\\w\\figure.png", new Uint8Array([1]));
+    await settings("{}");
+    during.look = () => {};
+    expect(seen).toEqual([["figure.png"], []]);
+    expect(namesBeingWritten()).toEqual([]);
+  });
+
   it("says the file as Meno found it in its place, once written", async () => {
     expect(await writeDocumentNow("/w/a.meno", new Uint8Array([0x50, 0x4b, 3, 4]))).toEqual({ kept: null, now: { size: 4, mtime: 7 } });
   });
@@ -49,7 +71,7 @@ describe("a workspace's save under way", () => {
     await whileSaving("/w/Route.meno", async () => {
       await writeDocument("/w/Route.meno", new Uint8Array([0x50, 0x4b]));
       await writeDocument("/w/Route.svg", "<svg/>");
-    }, to);
+    }, documentsBy({ call: to } as never));
     await writeDocument("/w/Route.meno", new Uint8Array([0x50, 0x4b]));
     expect(sent.filter((s) => s.cmd === "write_document").map((s) => s.headers.save)).toEqual(["41", undefined, undefined]);
   });
@@ -58,11 +80,11 @@ describe("a workspace's save under way", () => {
 describe("Meno's own files", () => {
   it("go to Meno's writer as their bytes, by a path inside the folder named", async () => {
     sent.length = 0;
-    await writeAppFile("settings.json", '{ "format": 1 }\n');
-    await writeAppFile("uv/stamps/plugin-\u03b1.json", "{}", "local");
+    await settings('{ "format": 1 }\n');
+    await kept("env-stamps/uv/plugin-\u03b1.json", "{}");
     expect(sent.map((s) => [s.cmd, decodeURIComponent(s.headers.rel), s.headers.base])).toEqual([
       ["write_app_file", "settings.json", "data"],
-      ["write_app_file", "uv/stamps/plugin-\u03b1.json", "local"],
+      ["write_app_file", "env-stamps/uv/plugin-\u03b1.json", "local"],
     ]);
     expect(new TextDecoder().decode(sent[0].body as Uint8Array)).toBe('{ "format": 1 }\n');
   });
@@ -89,7 +111,7 @@ describe("what writes files", () => {
       .filter((path) => imported(readFileSync(path, "utf8")).some((name) => name === "*" || writes.has(name)))
       .map((path) => relative(src, path).split("\\").join("/"))
       .sort();
-    // (Meno's settings, and its environments' notes, too: writeAppFile)
+    // (Meno's settings, and its environments' notes, too: lib/platform/app/appFile)
     expect(writing).toEqual([]);
   });
 });

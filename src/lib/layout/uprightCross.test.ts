@@ -70,8 +70,8 @@ describe("four like groups", () => {
     const X = [-135, -45, 45, 135];
     const cross = [-180, -90, 0, 90];
     // (tetrahedral, or not surely square planar: upright)
-    for (const smiles of ["Cl[Ti](Cl)(Cl)Cl", "Cl[Zn-2](Cl)(Cl)Cl", "Cl[Fe-](Cl)(Cl)Cl", "Cl[Ni-2](Cl)(Cl)Cl", "O#C[Ni](C#O)(C#O)C#O"]) {
-      expect(directions(smiles, smiles.startsWith("O#C") ? 2 : 1), smiles).toEqual(cross);
+    for (const smiles of ["Cl[Ti](Cl)(Cl)Cl", "Cl[Zn-2](Cl)(Cl)Cl", "Cl[Fe-](Cl)(Cl)Cl", "Cl[Ni-2](Cl)(Cl)Cl", "[Ni](<-[C]#O)(<-[C]#O)(<-[C]#O)<-[C]#O"]) {
+      expect(directions(smiles, smiles.startsWith("[Ni]") ? 0 : 1), smiles).toEqual(cross);
     }
     expect(directions(`[Pd](${P})(${P})(${P})${P}`, 0)).toEqual(cross);
     expect(directions(`Cl[Ni](Cl)(${P})${P}`, 1)).toEqual(cross);

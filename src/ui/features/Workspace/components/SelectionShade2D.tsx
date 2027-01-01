@@ -1,14 +1,19 @@
 import * as THREE from "three";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { TAU, follow } from "../../../theme/motion";
-import { BAND_OF_DISC, clickSpread, DISC_OF_BOND, DRAW_BACK_MS, SELECTION_SHADE, SPREAD_MS } from "./selectionShade";
+import { BAND_OF_DISC, clickSpread, DISC_OF_BOND, DRAW_BACK_MS, END_OF_DISC, SELECTION_DEPTH, SELECTION_SHADE, SPREAD_MS } from "./selectionShade";
 import type { Model } from "../store/types";
+import { FIRST_STRENGTH } from "../utils/appear";
+import type { Goes } from "./drawnLayoutContext";
 import { roomFor, selectedParts, type ShadedPart } from "./selectionParts";
+import { UNDER_INK } from "../pageGl/levels";
+import { useNoPaper } from "../pageParts";
+import { cutOut } from "./cutOut";
+import { levelStep, restingAt, type Level } from "./ringTiming";
 
 /** A part of the drawing shaded as selected, how far into view, and where it was last. */
-type Part = ShadedPart & { level: number };
+type Part = ShadedPart & { seen: Level; /** Of atoms deleted, drawn back into what is left: those it stands by, how strong it was as they went, and where. */ back?: { by: number[]; level: number } };
 
 const white = new THREE.Color("#ffffff");
 const shade = new THREE.Color(SELECTION_SHADE);
@@ -20,8 +25,9 @@ const spot = new THREE.Vector3();
 const upright = new THREE.Vector3(0, 0, 1);
 
 /** An instanced mesh of `room` shadings of `geometry`, each its own colour, none of them picked. */
-function shadings(geometry: THREE.BufferGeometry, room: number): THREE.InstancedMesh {
-  const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial({ depthWrite: false, toneMapped: false }), room);
+function shadings(geometry: THREE.BufferGeometry, room: number, cutTo: THREE.Color | null): THREE.InstancedMesh {
+  const solid = new THREE.MeshBasicMaterial({ depthWrite: false, toneMapped: false, ...UNDER_INK });
+  const mesh = new THREE.InstancedMesh(geometry, cutTo ? cutOut(solid, cutTo) : solid, room);
   // (each instance's colour there before the material is first made, which reads it only then)
   mesh.setColorAt(0, white);
   mesh.count = 0;
@@ -34,27 +40,52 @@ function shadings(geometry: THREE.BufferGeometry, room: number): THREE.Instanced
 
 /**
  * What is selected of the drawing, shaded under it: a disc under each atom,
- * a band under each bond. Each part comes into view and goes out of it
- * rather than appear and vanish (TAU.quick), the page's white going over
- * to the shade, so that where parts overlap it stays even. A drawing of
- * tens of thousands of atoms selected whole is two meshes, its parts
- * instances of them, coloured as they come and go without drawing the
- * canvas's components again.
+ * a band under each bond, ending round where its atom is not selected (a
+ * disc as wide as the band there, `END_OF_DISC`). Each part comes into
+ * view and goes out of it rather than appear and vanish (./ringTiming `levelStep`), the
+ * page's white going over to the shade, so that where parts overlap it
+ * stays even - and those of a structure put down selected, as it is drawn
+ * and no other way. A drawing of tens of thousands of atoms selected whole is
+ * two meshes, its parts instances of them, coloured as they come and go
+ * without drawing the canvas's components again.
  */
 export default function SelectionShade2D({
   shown,
   atoms,
+  color,
   bonds,
   click,
+  depth = SELECTION_DEPTH,
+  sizes,
+  gone,
+  held,
+  faded,
+  goes,
 }: {
   shown: Model;
   atoms: ReadonlySet<number>;
   bonds: ReadonlySet<number>;
+  /** Its shade, where it is not the selection's: a structure pointed at, at half its strength (`POINTED_SHADE`). */
+  color?: string;
   /** The atom a click selected last (the store's `clickShade`): its shade spreading, or drawing back. */
   click?: { atomId: number; at: number; fresh: boolean; back: boolean } | null;
+  /** Where its discs and bands lie, where it is another's: under the selection's (`SELECTION_DEPTH`), over a ring's fill (-0.05). */
+  depth?: { disc: number; band: number };
+  /** The size, as a share of its own, of each atom of a structure on its way into view or out of it, by id (`DrawnLayout`'s `growing`): its shade as small. */
+  sizes?: ReadonlyMap<number, number>;
+  /** The atoms of those on their way out (`DrawnLayout`'s `leaving`): their shade goes with them, not after. */
+  gone?: ReadonlySet<number>;
+  /** The atoms of those put down and held till their letters are drawn (`DrawnLayout`'s `held`): no shade yet. */
+  held?: ReadonlySet<number>;
+  /** The atoms of those coming or going at their size, by their strength alone (`DrawnLayout`'s `faded`): their shade at its size too. */
+  faded?: ReadonlySet<number>;
+  /** The atoms deleted that draw back into what is left (`DrawnLayout`'s `goes`): their shade goes with them, at their pace. */
+  goes?: Goes;
 }) {
   const clicked = useRef(click);
   clicked.current = click;
+  const noPaper = useNoPaper();
+  const own = useMemo(() => (color ? new THREE.Color(color) : shade), [color]);
   /** The key of the atom whose shade spreads or draws back now, and how far: none once it is there. */
   const spreading = (): { key: string; f: number; back: boolean } | null => {
     const c = clicked.current;
@@ -69,32 +100,57 @@ export default function SelectionShade2D({
   const r = DISC_OF_BOND * NOMINAL_BOND_LENGTH;
   const disc = useMemo(() => new THREE.CircleGeometry(r, 32), [r]);
   const band = useMemo(() => new THREE.PlaneGeometry(1, 1), []);
-  const meshes = useRef<{ discs: THREE.InstancedMesh; bands: THREE.InstancedMesh } | null>(null);
+  const meshes = useRef<{ discs: THREE.InstancedMesh; bands: THREE.InstancedMesh; cutTo: THREE.Color | null } | null>(null);
   const group = useRef<THREE.Group>(null!);
 
   // each part as it is now, and where it stands; those let go kept till they are out of view
-  const now = useMemo(() => selectedParts(shown, atoms, bonds), [shown, atoms, bonds]);
-  useEffect(() => {
-    for (const [k, p] of now) parts.current.set(k, { ...parts.current.get(k), level: parts.current.get(k)?.level ?? 0, ...p });
+  const now = useMemo(() => selectedParts(shown, atoms, bonds, sizes, gone, held, faded), [shown, atoms, bonds, sizes, gone, held, faded]);
+  const bondsWere = useRef(shown.bonds);
+  // (written in the same commit as the layout they stand by, as the drawing's lines are: a frame drawn between would show the
+  // shade where the structure was, and as large as it was)
+  useLayoutEffect(() => {
+    // (a part of a structure that has left the page is gone with it, at its last size, in the frame its lines go: not shown
+    // again as it fades, nor a frame on its own)
+    for (const [k, e] of parts.current) if (e.left && !now.has(k)) parts.current.delete(k);
+    // (there from the first of a structure coming into view: with it, not on a fade of its own)
+    const first = (p: ShadedPart) => (p.strength != null && p.strength <= FIRST_STRENGTH ? 1 : 0);
+    for (const [k, p] of now) parts.current.set(k, { ...parts.current.get(k), seen: parts.current.get(k)?.seen ?? restingAt(first(p)), k: undefined, left: undefined, back: undefined, ...p });
+    // (of atoms deleted, on their way into what is left: where they are drawn, as strong as there is way left - and gone as they are)
+    const were = bondsWere.current;
+    bondsWere.current = shown.bonds;
+    for (const [k, e] of parts.current) {
+      if (now.has(k)) continue;
+      const id = parseInt(k.slice(1), 10);
+      const bond = !e.back && goes && e.bond ? were.find((b) => b.id === id) : undefined;
+      const back = e.back ?? { by: bond ? [bond.a, bond.b] : [id], level: e.seen.at };
+      const its = goes ? back.by.map((a) => goes.at.get(a)) : [];
+      if (!its.some(Boolean)) {
+        if (e.back) parts.current.delete(k);
+        continue;
+      }
+      const on = e.bond ? { bond: { p: its[0] ?? e.bond.p, q: its[1] ?? e.bond.q } } : e.end ? { end: its[0] } : { atom: its[0] };
+      parts.current.set(k, { ...e, ...on, back, seen: restingAt(back.level * (1 - goes!.e)) });
+    }
     chosen.current = new Set(now.keys());
     paint();
     invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [now, invalidate]);
+  }, [now, goes, invalidate, noPaper]);
 
   /** The instances written from the parts: where each stands, and its colour as far as it is in view. */
   const paint = () => {
     let discs = 0;
     let bands = 0;
-    for (const e of parts.current.values()) e.atom ? discs++ : bands++;
+    for (const e of parts.current.values()) e.atom || e.end ? discs++ : bands++;
     let m = meshes.current;
-    if (!m || m.discs.instanceMatrix.count < discs || m.bands.instanceMatrix.count < bands) {
+    const cutTo = noPaper ? own : null;
+    if (!m || m.cutTo !== cutTo || m.discs.instanceMatrix.count < discs || m.bands.instanceMatrix.count < bands) {
       if (m) for (const mesh of [m.discs, m.bands]) {
         group.current?.remove(mesh);
         (mesh.material as THREE.Material).dispose();
         mesh.dispose();
       }
-      m = { discs: shadings(disc, roomFor(discs)), bands: shadings(band, roomFor(bands)) };
+      m = { discs: shadings(disc, roomFor(discs), cutTo), bands: shadings(band, roomFor(bands), cutTo), cutTo };
       meshes.current = m;
       group.current?.add(m.discs, m.bands);
     }
@@ -104,15 +160,21 @@ export default function SelectionShade2D({
     for (const [k, e] of parts.current) {
       // (a clicked atom's: whole in colour, spreading from it, or drawing back into it)
       const f = s && s.key === k ? s.f : null;
-      tint.copy(white).lerp(shade, f != null ? 1 : e.level);
+      const z = e.k ?? 1;
+      // (as strong as its structure is drawn, coming into view or leaving: the page's white over it as much - utils/appear `strengthOf`)
+      tint.copy(white).lerp(own, (f != null ? 1 : e.seen.at) * (e.strength ?? 1));
       if (e.atom) {
-        m.discs.setMatrixAt(i, f != null ? place.makeScale(f, f, 1).setPosition(e.atom.x, e.atom.y, -0.04) : place.makeTranslation(e.atom.x, e.atom.y, -0.04));
+        m.discs.setMatrixAt(i, f != null ? place.makeScale(f, f, 1).setPosition(e.atom.x, e.atom.y, depth.disc) : place.makeScale(z, z, 1).setPosition(e.atom.x, e.atom.y, depth.disc));
+        m.discs.setColorAt(i++, tint);
+      } else if (e.end) {
+        // (a bond's round end: as wide as its band, and as deep)
+        m.discs.setMatrixAt(i, place.makeScale(END_OF_DISC * z, END_OF_DISC * z, 1).setPosition(e.end.x, e.end.y, depth.band));
         m.discs.setColorAt(i++, tint);
       } else if (e.bond) {
         const { p, q } = e.bond;
         turn.setFromAxisAngle(upright, Math.atan2(q.y - p.y, q.x - p.x));
-        spot.set((p.x + q.x) / 2, (p.y + q.y) / 2, -0.045);
-        size.set(Math.hypot(q.x - p.x, q.y - p.y), r * BAND_OF_DISC, 1);
+        spot.set((p.x + q.x) / 2, (p.y + q.y) / 2, depth.band);
+        size.set(Math.hypot(q.x - p.x, q.y - p.y), r * BAND_OF_DISC * z, 1);
         m.bands.setMatrixAt(j, place.compose(spot, turn, size));
         m.bands.setColorAt(j++, tint);
       }
@@ -142,22 +204,18 @@ export default function SelectionShade2D({
   useEffect(() => () => band.dispose(), [band]);
 
   useFrame((_, dt) => {
-    const d = Math.min(dt, 1 / 20);
     const s = spreading();
     let moving = !!s;
     for (const [k, e] of parts.current) {
       // (spread, or drawn back: there at once)
       if (s?.key === k) {
-        e.level = s.back ? 0 : 1;
+        e.seen = restingAt(s.back ? 0 : 1);
         continue;
       }
+      if (e.back) continue;
       const to = chosen.current.has(k) ? 1 : 0;
-      if (e.level !== to) {
-        const n = follow(e.level, to, d, TAU.quick);
-        e.level = Math.abs(n - to) < 0.01 ? to : n;
-        moving = true;
-      }
-      if (e.level === 0 && to === 0) parts.current.delete(k);
+      if (levelStep(e.seen, to, dt)) moving = true;
+      if (e.seen.at === 0 && to === 0) parts.current.delete(k);
     }
     if (moving) {
       paint();

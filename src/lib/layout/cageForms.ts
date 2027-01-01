@@ -15,12 +15,14 @@
  * (D) an atom of an envelope seen from the side alone, its group's first bond leaving it the clearest way - that bond plain, read by the
  * drawing's depth as a chair's groups are, where that reading says the centre as it is; (B) every other centre with a group - its group
  * leaves the cage the clearest way, on a wedge or hashes chosen so that the mark, read flat as any wedge is read, says the centre as it
- * is. The layout (engine `layoutSystem`) chooses among the drawings offered by what hangs from them, and takes the result only where it
+ * is; (F), read more widely (`widerReading`), a bridgehead with none of these whose partner across the bridges has one - the rings can be
+ * joined one way only. The layout (engine `layoutSystem`) chooses among the drawings offered by what hangs from them, and takes the result only where it
  * has no fault (engine `ruleFaults`); anything else is drawn as before.
  */
-import { segmentsCross, type Point } from "./geometry";
+import { insidePolygon, segmentsCross, type Point } from "./geometry";
 import { markFaults } from "./marksRead";
-import { ringShape } from "./conformation";
+import { notConvex, sixRingDrawn } from "../chem/perception/projection/recognise";
+import { ringShape } from "../chem/perception/projection/ringShape";
 import type { Molecule, RingSystem } from "./perceive";
 import type { Configuration } from "../chem/smiles";
 import { readStereo as readDrawn, sameConfiguration, type DrawnAtom, type DrawnBond } from "./drawn";
@@ -42,9 +44,11 @@ import {
   type CageView,
   type Vec3,
 } from "./cage";
+import { SEEN_OFFERED, SEEN_TRIED, seenDrawings } from "./cageSeen";
+import * as ownMath from "../ownMath";
 
-/** How a stereocentre of a system drawn by forms is read (the module's comment): A, B, C, D, or none. */
-export type CentreMeans = "A" | "B" | "C" | "D" | "none";
+/** How a stereocentre of a system drawn by forms is read (the module's comment): A, B, C, D, E (its bonds in the system alone, `cageSeen`), F, or none. */
+export type CentreMeans = "A" | "B" | "C" | "D" | "E" | "F" | "none";
 
 /** How far apart, in degrees, a chair form's atom's two free positions must stand for its groups to be read by their positions. */
 const POSITIONS_APART_DEG = 24;
@@ -83,11 +87,11 @@ export function planarRingIn(mol: Molecule, sys: RingSystem): boolean {
 function chairDirections(): { x: number; y: number; len: number; name: string }[] {
   const out: { x: number; y: number; len: number; name: string }[] = [];
   const add = (x: number, y: number, len: number) => {
-    const l = Math.hypot(x, y);
+    const l = ownMath.hypot(x, y);
     for (const sg of [1, -1]) {
       const u = { x: (sg * x) / l, y: (sg * y) / l };
       if (out.some((d) => Math.abs(d.x - u.x) < 1e-6 && Math.abs(d.y - u.y) < 1e-6)) continue;
-      out.push({ ...u, len, name: `${Math.round((Math.atan2(u.y, u.x) * 180) / Math.PI)}` });
+      out.push({ ...u, len, name: `${Math.round((ownMath.atan2(u.y, u.x) * 180) / Math.PI)}` });
     }
   };
   for (const [top, bottom] of [[1, -1], [-1, 1]])
@@ -95,7 +99,7 @@ function chairDirections(): { x: number; y: number; len: number; name: string }[
       const t = ringTemplate(top, bottom, hand);
       t.forEach((p, k) => {
         const q = t[(k + 1) % 6];
-        const len = Math.hypot(q.x - p.x, q.y - p.y);
+        const len = ownMath.hypot(q.x - p.x, q.y - p.y);
         add(q.x - p.x, q.y - p.y, len);
         add(q.x - p.x, -(q.y - p.y), len); // its mirror image
       });
@@ -106,7 +110,7 @@ function chairDirections(): { x: number; y: number; len: number; name: string }[
 
 /** The directions of D nearest a vector, nearest first. */
 function nearestDirs(v: Point): { x: number; y: number; len: number; name: string }[] {
-  const l = Math.hypot(v.x, v.y) || 1;
+  const l = ownMath.hypot(v.x, v.y) || 1;
   return chairDirections().sort((p, q) => (q.x * v.x + q.y * v.y) / l - (p.x * v.x + p.y * v.y) / l);
 }
 
@@ -179,7 +183,7 @@ function segInBox(p: Point, q: Point, b: Box): number | null {
 }
 
 type Dir = { x: number; y: number; deg: number };
-const degOf = (v: Point) => (((Math.atan2(v.y, v.x) * 180) / Math.PI) % 360 + 360) % 360;
+const degOf = (v: Point) => (((ownMath.atan2(v.y, v.x) * 180) / Math.PI) % 360 + 360) % 360;
 /** The chair's directions (`chairDirections`) as unit vectors, both ways along each line. */
 function directions(): Dir[] {
   return chairDirections().map((d) => ({ x: d.x, y: d.y, deg: Math.round(degOf(d)) }));
@@ -229,30 +233,122 @@ export type FormsInfo = {
   exits: { from: number; to: number; deg: number; how: "axial" | "equatorial" | "snapped" | "free" | "marked" | "plain"; len?: number }[];
 };
 
+/** What two directions make with each other, for each two of `opts` (`p * opts.length + q`): whether they lie on one line, and how far a side on the second, within [0.7, 1.25], reaches least and most across the first and along it. */
+type Between = { opts: readonly Dir[]; inLine: Uint8Array; across: [Float64Array, Float64Array]; along: [Float64Array, Float64Array] };
+
+/** Whether two directions lie on one line. */
+const onOneLine = (p: Point, q: Point) => Math.abs(p.x * q.y - p.y * q.x) / (ownMath.hypot(p.x, p.y) * ownMath.hypot(q.x, q.y)) < 1e-6;
+
+function betweenEach(opts: readonly Dir[]): Between {
+  const m = opts.length;
+  const table = () => new Float64Array(m * m);
+  const between: Between = { opts, inLine: new Uint8Array(m * m), across: [table(), table()], along: [table(), table()] };
+  opts.forEach((g, p) =>
+    opts.forEach((h, q) => {
+      between.inLine[p * m + q] = onOneLine(g, h) ? 1 : 0;
+      for (const [[least, most], d] of [[between.across, -g.y * h.x + g.x * h.y], [between.along, g.x * h.x + g.y * h.y]] as const) {
+        least[p * m + q] = Math.min(0.7 * d, 1.25 * d);
+        most[p * m + q] = Math.max(0.7 * d, 1.25 * d);
+      }
+    }),
+  );
+  return between;
+}
+
+/**
+ * Whether a choice of directions for a five-ring's free sides (`choice`, one for each side of `free`, among `between`'s) can give no
+ * form, by its directions alone, its other sides as `specs` has them and its atoms where `places` does: two sides level; two in a row on
+ * one line - an atom's two ring bonds on one line; or a run of sides between two atoms placed that cannot reach from the one to the
+ * other with every free side within [0.7, 1.25] - the sum of such sides is a zonotope, tested on the normals of its sides, outside which
+ * the least squares cannot give a form in the band. Asked for each of the thousands of choices there are, so read from tables.
+ */
+function thrownOut(specs: readonly (Point | null)[], free: readonly number[], places: readonly (Point | null)[], between: Between): (choice: readonly number[]) => boolean {
+  const L = specs.length;
+  const { opts, inLine, across, along } = between;
+  const m = opts.length;
+  const levelOpts = opts.map((d) => Math.abs(d.y) < 1e-9);
+  const level = specs.filter((v) => v && Math.abs(v.y) < 1e-6 * ownMath.hypot(v.x, v.y) + 1e-9).length;
+  const always = level > 1 || specs.some((v, k) => v && specs[(k + 1) % L] && onOneLine(v, specs[(k + 1) % L]!));
+  // each free side against a given one next to it, and against the next where that is free too
+  const againstGiven = free.map((k) => opts.map((d) => [specs[(k + 1) % L], specs[(k + L - 1) % L]].some((v) => v && onOneLine(d, v))));
+  const nextFree = free.map((k) => free.indexOf((k + 1) % L));
+  // the runs of sides from each atom placed to the next round the ring: their free sides, and what these have to reach
+  const placed = places.flatMap((p, k) => (p ? [k] : []));
+  const runs = placed.flatMap((from, t) => {
+    const to = placed[(t + 1) % placed.length];
+    const sides = Array.from({ length: ((to - from + L - 1) % L) + 1 }, (_, d) => (from + d) % L);
+    const reach = { x: places[to]!.x - places[from]!.x, y: places[to]!.y - places[from]!.y };
+    for (const k of sides) {
+      if (!specs[k]) continue;
+      reach.x -= specs[k]!.x;
+      reach.y -= specs[k]!.y;
+    }
+    const of = sides.flatMap((k) => (specs[k] ? [] : [free.indexOf(k)]));
+    return of.length ? [{ of, across: opts.map((g) => -g.y * reach.x + g.x * reach.y), along: opts.map((g) => g.x * reach.x + g.y * reach.y) }] : [];
+  });
+  const outside = (of: readonly number[], choice: readonly number[], g: number, [least, most]: [Float64Array, Float64Array], reach: number) => {
+    let lo = 0;
+    let hi = 0;
+    for (const h of of) {
+      const at = g * m + choice[h];
+      lo += least[at];
+      hi += most[at];
+    }
+    return reach < lo - 2e-3 || reach > hi + 2e-3;
+  };
+  return (choice) => {
+    if (always) return true;
+    let levels = level;
+    for (let g = 0; g < free.length; g++) {
+      if (againstGiven[g][choice[g]]) return true;
+      if (levelOpts[choice[g]] && ++levels > 1) return true;
+      if (nextFree[g] >= 0 && inLine[choice[g] * m + choice[nextFree[g]]]) return true;
+    }
+    for (const run of runs) {
+      for (const h of run.of) {
+        const g = choice[h];
+        if (outside(run.of, choice, g, across, run.across[g]) || outside(run.of, choice, g, along, run.along[g])) return true;
+      }
+    }
+    return false;
+  };
+}
+
+/** One equation: the unknowns it holds (`at`) and by what (`by`), what they come to (`r`), and its weight. */
+type Row = { at: number[]; by: number[]; r: number; w: number };
+
 /** Weighted least squares by the normal equations (small systems). */
-function leastSquares(rows: { c: Map<number, number>; r: number; w: number }[], n: number): number[] | null {
-  const A = Array.from({ length: n }, () => new Array(n).fill(0));
-  const b = new Array(n).fill(0);
-  for (const row of rows) {
-    for (const [i, ci] of row.c) {
-      b[i] += row.w * ci * row.r;
-      for (const [j, cj] of row.c) A[i][j] += row.w * ci * cj;
+function leastSquares(rows: readonly Row[], n: number): Float64Array | null {
+  const A = Array.from({ length: n }, () => new Float64Array(n));
+  const b = new Float64Array(n);
+  for (const { at, by, r, w } of rows) {
+    for (let p = 0; p < at.length; p++) {
+      const weighed = w * by[p];
+      b[at[p]] += weighed * r;
+      for (let q = 0; q < at.length; q++) A[at[p]][at[q]] += weighed * by[q];
     }
   }
   for (let i = 0; i < n; i++) {
     let piv = i;
     for (let j = i + 1; j < n; j++) if (Math.abs(A[j][i]) > Math.abs(A[piv][i])) piv = j;
-    [A[i], A[piv]] = [A[piv], A[i]];
-    [b[i], b[piv]] = [b[piv], b[i]];
-    if (Math.abs(A[i][i]) < 1e-12) return null;
+    if (piv !== i) {
+      const [row, right] = [A[i], b[i]];
+      A[i] = A[piv];
+      b[i] = b[piv];
+      A[piv] = row;
+      b[piv] = right;
+    }
+    const from = A[i];
+    if (Math.abs(from[i]) < 1e-12) return null;
     for (let j = i + 1; j < n; j++) {
-      const f = A[j][i] / A[i][i];
+      const row = A[j];
+      const f = row[i] / from[i];
       if (!f) continue;
-      for (let k = i; k < n; k++) A[j][k] -= f * A[i][k];
+      for (let k = i; k < n; k++) row[k] -= f * from[k];
       b[j] -= f * b[i];
     }
   }
-  const x = new Array(n).fill(0);
+  const x = new Float64Array(n);
   for (let i = n - 1; i >= 0; i--) {
     let t = b[i];
     for (let k = i + 1; k < n; k++) t -= A[i][k] * x[k];
@@ -260,6 +356,12 @@ function leastSquares(rows: { c: Map<number, number>; r: number; w: number }[], 
   }
   return x;
 }
+
+/**
+ * Whether forms are read more widely than they were at first (engine `byWiderReading`): a bridgehead shown by its partner (F) counts as
+ * shown, and two labels one above the other as apart once they do not touch. `could`: whether a view was let go that this would have kept.
+ */
+export const widerReading = { on: false, could: false };
 
 /** The drawings found for the systems drawn last, by the molecule and the system's atoms: found once, however often the layout asks. */
 const viewsFound = new Map<string, CageView | null>();
@@ -271,11 +373,11 @@ const viewsFound = new Map<string, CageView | null>();
  */
 export function formsView(mol: Molecule, given: RingSystem): CageView | null {
   const key = `${contentOf(mol)}#${[...given.atoms].sort((p, q) => p - q).join(",")}`;
-  if (viewsFound.has(key)) return viewsFound.get(key)!;
-  const view = hopeful(findFormsView(mol, given));
+  if (viewsFound.has(key)) return hopeful(viewsFound.get(key)!);
+  const view = findFormsView(mol, given);
   viewsFound.set(key, view);
   if (viewsFound.size > KEPT_SOLIDS) viewsFound.delete(viewsFound.keys().next().value!);
-  return view;
+  return hopeful(view);
 }
 
 /**
@@ -286,29 +388,99 @@ export function formsView(mol: Molecule, given: RingSystem): CageView | null {
 function hopeful(found: CageView | null): CageView | null {
   if (!found) return null;
   const all = (found as CageView & { views?: CageView[] }).views ?? [found];
-  const left = all.filter((v) => v.rule && !v.rule.forms.some((f) => /other/.test(f.kind)) && !v.rule.read.some((r) => r.how === "none"));
+  const formed = all.filter((v) => v.rule && !v.rule.forms.some((f) => /other/.test(f.kind)) && !v.rule.read.some((r) => r.how === "none"));
+  const left = widerReading.on ? formed : formed.filter((v) => !v.rule!.read.some((r) => r.how === "F"));
+  if (left.length < formed.length) widerReading.could = true;
   if (!left.length) return null;
   if (left.length === all.length) return found;
   const first = left[0] as CageView & { views?: CageView[] };
   return { ...first, views: left } as CageView;
 }
 
+/** The most atoms round a bicycle's two larger bridges for its bridgeheads to be tied to each other: larger, one may point into the cage. */
+const TIED_ROUND = 8;
+
+/**
+ * The bridgeheads tied to atom `a`: two small rings of the system that share a path of three atoms or more are a bicycle, the path's ends
+ * its bridgeheads, and where the ring round the two is small as well (`TIED_ROUND`) only one of the two configurations of the one can be
+ * built with the other's.
+ */
+export function bridgeheadsWith(mol: Molecule, sys: RingSystem, a: number): number[] {
+  const rings = sys.rings.map((r) => mol.rings[r]).filter((r) => r.includes(a) && r.length <= TIED_ROUND);
+  const tied = new Set<number>();
+  rings.forEach((r, k) => {
+    for (const q of rings.slice(k + 1)) {
+      const shared = r.filter((x) => q.includes(x));
+      if (shared.length < 3 || r.length + q.length - 2 * shared.length + 2 > TIED_ROUND) continue;
+      // (an end of the shared path: one of its two neighbours in the ring shared, the other not)
+      const ends = shared.filter((x) => mol.neighbours[x].filter((y) => shared.includes(y)).length === 1);
+      if (ends.length === 2 && ends.includes(a)) tied.add(ends[0] === a ? ends[1] : ends[0]);
+    }
+  });
+  return [...tied];
+}
+
+/** The faults of a drawing that no setting of the rest of its groups takes away: a group's first bond across another bond, its first atom on an atom or on a bond. */
+const BARE_KINDS: ReadonlySet<string> = new Set(["group's bond across a ring bond, no break seen", "group's bond across another group's", "atom on a bond", "atom on an atom"]);
+
+/**
+ * Whether a drawing of a system as its solid is seen, bare - the system and each group's first atom where the drawing set it - could
+ * not be taken whatever is laid out from it: a group's first bond across a bond of the system where no break can be seen, or across
+ * another group's; or a group's first atom on an atom or on a bond, or inside a ring of the system as drawn. (The system's own faults
+ * - atoms on atoms or bonds, a crossing unclear, a centre read the other way - the search has left out already.)
+ */
+export function bareFaults(mol: Molecule, atoms: readonly number[], view: CageView): boolean {
+  const pos = new Map(view.pos);
+  const depth: (number | undefined)[] = [];
+  view.depth.forEach((z, a) => (depth[a] = z));
+  view.hints.forEach((m, a) =>
+    m.forEach((p, b) => {
+      pos.set(b, p);
+      depth[b] = view.depth.get(a);
+    }),
+  );
+  if (formFaults(mol, [...pos.keys()], pos, atoms, { wedges: view.rule?.wedges ?? [], depth }).faults.some((f) => BARE_KINDS.has(f.kind))) return true;
+  // (a group begun inside a ring of the drawing: it leaves across a bond, or stays where the ring's own bonds are read)
+  const inSys = new Set(atoms);
+  const rings = mol.rings.filter((r) => r.every((a) => inSys.has(a))).map((r) => r.map((a) => view.pos.get(a)!));
+  for (const m of view.hints.values()) for (const p of m.values()) if (rings.some((r) => insidePolygon(p, r))) return true;
+  return false;
+}
+
 /** How near the ring's axis the solid must have a bond for the bond to be drawn axial off a chair form, in degrees. */
 const AXIAL_WITHIN_DEG = 25;
 
-function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
+/**
+ * The same of a bridged ring system as its solid is seen (cageSeen.ts): where no chair grows into a drawing, or the system holds a planar
+ * ring - drawn in the plane the solid has it, its opposite sides parallel. Its groups set and its centres marked as the forms' are. Only
+ * with fewer crossings than `fewerThan`, those of the drawing it would replace.
+ */
+export function seenFormsView(mol: Molecule, given: RingSystem, fewerThan: number): CageView | null {
+  const key = `seen<${fewerThan}#${contentOf(mol)}#${[...given.atoms].sort((p, q) => p - q).join(",")}`;
+  if (viewsFound.has(key)) return hopeful(viewsFound.get(key)!);
+  const view = findFormsView(mol, given, true, fewerThan);
+  viewsFound.set(key, view);
+  if (viewsFound.size > KEPT_SOLIDS) viewsFound.delete(viewsFound.keys().next().value!);
+  return hopeful(view);
+}
+
+function findFormsView(mol: Molecule, given: RingSystem, asSeen = false, fewerThan = Infinity): CageView | null {
   // (the system in the order its own structure gives, as its solid is found: what hangs from it changes neither)
   const sys = { ...given, atoms: [...given.atoms].sort(bySystem(mol, given.atoms)) };
   const atoms = sys.atoms;
   const n = atoms.length;
   const index = new Map(atoms.map((a, i) => [a, i]));
   const bonds = bondsWithin(mol, index);
-  const X = embed(mol, atoms, true);
+  // (as seen: the solid the system's other drawings are found from)
+  const X = embed(mol, atoms, !asSeen);
   const at = (a: number) => X[index.get(a)!];
-  const bonded = new Set(bonds.map(([a, b]) => `${a},${b}`));
-  const isBond = (a: number, b: number) => bonded.has(a < b ? `${a},${b}` : `${b},${a}`);
+  const bonded = new Uint8Array(n * n);
+  for (const [a, b] of bonds) bonded[a * n + b] = 1;
+  const isBond = (a: number, b: number) => bonded[Math.min(a, b) * n + Math.max(a, b)] === 1;
   const D = directions();
   const lines = D.filter((d) => d.deg < 180);
+  // (what a five-ring's sides may lie on: the chair's directions, or level)
+  const fiveBetween = betweenEach([...D, ...LEVEL]);
   // the rings asked a form: the system's own rings of five and six, its smallest set (system indices, in order round) - not every five- or
   // six-cycle: a cycle round a fused three-ring is no ring
   const rings = sys.rings
@@ -321,13 +493,13 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
     if (!normalOf.has(k)) normalOf.set(k, planeNormal(ring.map((i) => X[i])));
     return normalOf.get(k)!;
   };
-  const meanBond3 = bonds.reduce((s, [a, b]) => s + Math.hypot(...subV(X[a], X[b])), 0) / bonds.length;
+  const meanBond3 = bonds.reduce((s, [a, b]) => s + ownMath.hypotOf(subV(X[a], X[b])), 0) / bonds.length;
   const name = (i: number) => atoms[i];
   const formsKept = new Map<string, { set: [number, Point][]; form: string; chair: boolean }[]>();
   type RootResult = { ring: number[]; ok: boolean; cost?: number; state?: Placement; rv?: Point[]; view?: Vec3; fit?: { x: number[]; y: number[] }; finals?: Placement[] };
   const results: RootResult[] = [];
   const ringKeys = new Set(rings.map((r) => r.map(name).sort((p, q) => p - q).join(",")));
-  const chairCycles = cyclesOf(mol, atoms, 6).filter((r) => ringShape(mol, r, at).kind === "chair" && ringKeys.has([...r].sort((p, q) => p - q).join(",")));
+  const chairCycles = (asSeen ? [] : cyclesOf(mol, atoms, 6)).filter((r) => ringShape(mol, r, at).kind === "chair" && ringKeys.has([...r].sort((p, q) => p - q).join(",")));
   const kinds = [[1, -1], [-1, 1]];
   const grownRoots: { order: number[]; place: Point[]; res: ReturnType<typeof growFrom> }[] = [];
   for (const cycle of chairCycles) {
@@ -410,11 +582,11 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
         if (!p || !q) return;
         const v = { x: q.x - p.x, y: q.y - p.y };
         const w = rv[k];
-        const lw = Math.hypot(w.x, w.y);
-        const lv = Math.hypot(v.x, v.y);
+        const lw = ownMath.hypot(w.x, w.y);
+        const lv = ownMath.hypot(v.x, v.y);
         if (!lw || !lv) return;
         const cosA = Math.max(-1, Math.min(1, (v.x * w.x + v.y * w.y) / (lv * lw)));
-        s += Math.acos(cosA) * lw;
+        s += ownMath.acos(cosA) * lw;
       });
       return s;
     };
@@ -441,13 +613,13 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
       const axial = dotV(u, ringN) * side > 0.5;
       // (a bond is held axial only where the solid has it within AXIAL_WITHIN_DEG of the ring's axis; otherwise it is free among the
       // chair's directions and the forms compete by how near they lie to the solid)
-      if (axial && Math.abs(dotV(u, ringN)) < Math.cos((AXIAL_WITHIN_DEG * Math.PI) / 180)) return null;
+      if (axial && Math.abs(dotV(u, ringN)) < ownMath.cos((AXIAL_WITHIN_DEG * Math.PI) / 180)) return null;
       const nb = { x: p[(k + 5) % 6].x - p[k].x + p[(k + 1) % 6].x - p[k].x, y: p[(k + 5) % 6].y - p[k].y + p[(k + 1) % 6].y - p[k].y };
       if (axial) {
         const e0 = e(0), e1 = e(1), e2 = e(2);
         const A = { x: e0.x - e1.x + e2.x, y: e0.y - e1.y + e2.y };
         const used = [e0, e1, e2].map((v) => {
-          const l = Math.hypot(v.x, v.y);
+          const l = ownMath.hypot(v.x, v.y);
           return { x: v.x / l, y: v.y / l };
         });
         const cand = [...lines, { x: 0, y: 1, deg: 90 }].filter((d) => used.every((v) => Math.abs(v.x * d.y - v.y * d.x) > 1e-3));
@@ -461,7 +633,7 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
         return sgn > 0 ? { x: -d.x, y: -d.y } : { x: d.x, y: d.y };
       }
       const q = e(k + 1);
-      const l = Math.hypot(q.x, q.y);
+      const l = ownMath.hypot(q.x, q.y);
       const d = { x: q.x / l, y: q.y / l };
       const cx = p.reduce((t, v) => t + v.x, 0) / 6;
       const cy = p.reduce((t, v) => t + v.y, 0) / 6;
@@ -469,24 +641,41 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
     };
     // the placement's own fault over the atoms placed, if any: an atom on an atom or a bond, two bonds of an atom on one line, a centre
     // that reads otherwise with the solid's depth
-    const faultIn = (pos: (Point | null)[]): string | null => {
-      const placed = [...Array(n).keys()].filter((i) => pos[i]);
+    // (`was`: the drawing it was grown from, its atoms' faults looked for already - only what is new in it is looked at)
+    const faultIn = (pos: (Point | null)[], was: (Point | null)[] | null): string | null => {
+      const placed: number[] = [];
+      for (let i = 0; i < n; i++) if (pos[i]) placed.push(i);
+      const fresh = (i: number) => !was?.[i];
       for (const i of placed)
-        for (const j of placed) if (i < j && !isBond(i, j) && Math.hypot(pos[i]!.x - pos[j]!.x, pos[i]!.y - pos[j]!.y) < RULE_NEAR) return "atom on atom";
-      const pb = bonds.filter(([a, b]) => pos[a] && pos[b]);
-      for (const i of placed)
-        for (const [a, b] of pb) {
-          if (a === i || b === i) continue;
-          const P = pos[a]!, Q = pos[b]!, S = pos[i]!;
-          const vx = Q.x - P.x, vy = Q.y - P.y;
-          const l2 = vx * vx + vy * vy;
-          const t = Math.max(0, Math.min(1, ((S.x - P.x) * vx + (S.y - P.y) * vy) / l2));
-          if (Math.hypot(S.x - (P.x + t * vx), S.y - (P.y + t * vy)) < RULE_ON_BOND) return "atom on bond";
+        for (const j of placed) {
+          if (i >= j || !(fresh(i) || fresh(j)) || isBond(i, j)) continue;
+          // (a length only where it may be short enough)
+          const dx = pos[i]!.x - pos[j]!.x;
+          const dy = pos[i]!.y - pos[j]!.y;
+          if (Math.abs(dx) < RULE_NEAR && Math.abs(dy) < RULE_NEAR && ownMath.hypot(dx, dy) < RULE_NEAR) return "atom on atom";
         }
-      for (const i of placed) {
+      const pb = bonds.filter(([a, b]) => pos[a] && pos[b]);
+      for (const [a, b] of pb) {
+        const P = pos[a]!;
+        const vx = pos[b]!.x - P.x;
+        const vy = pos[b]!.y - P.y;
+        const l2 = vx * vx + vy * vy;
+        const set = fresh(a) || fresh(b);
+        for (const i of placed) {
+          if (a === i || b === i || !(set || fresh(i))) continue;
+          const S = pos[i]!;
+          const t = Math.max(0, Math.min(1, ((S.x - P.x) * vx + (S.y - P.y) * vy) / l2));
+          const dx = S.x - (P.x + t * vx);
+          const dy = S.y - (P.y + t * vy);
+          if (Math.abs(dx) < RULE_ON_BOND && Math.abs(dy) < RULE_ON_BOND && ownMath.hypot(dx, dy) < RULE_ON_BOND) return "atom on bond";
+        }
+      }
+      const touched = new Set<number>();
+      for (const [a, b] of pb) if (fresh(a) || fresh(b)) touched.add(a).add(b);
+      for (const i of touched) {
         const vs = pb.flatMap(([a, b]) => (a === i ? [b] : b === i ? [a] : [])).map((j) => {
           const v = { x: pos[j]!.x - pos[i]!.x, y: pos[j]!.y - pos[i]!.y };
-          const l = Math.hypot(v.x, v.y);
+          const l = ownMath.hypot(v.x, v.y);
           return { x: v.x / l, y: v.y / l };
         });
         for (let p = 0; p < vs.length; p++) for (let q = p + 1; q < vs.length; q++) if (Math.abs(vs[p].x * vs[q].y - vs[p].y * vs[q].x) < 0.05) return "two bonds on one line";
@@ -504,6 +693,13 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
         if (!!s.pos[a] === !!s.pos[b]) return [];
         return (s.pos[a] ? forced(s, a, b) : forced(s, b, a)) ? [k] : [];
       });
+    };
+    // (an atom's place written out once: it stands in every drawing grown on from the one it was placed in)
+    const texts = new WeakMap<Point, string>();
+    const written = (p: Point) => {
+      let text = texts.get(p);
+      if (text === undefined) texts.set(p, (text = `${p.x.toFixed(9)},${p.y.toFixed(9)}`));
+      return text;
     };
     const formsOf = (s: Placement, r: number, relax: ReadonlySet<number> = new Set()): { pos: (Point | null)[]; form: string; chair: boolean }[] => {
       const ring = rings[r];
@@ -523,7 +719,7 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
       });
       // (the forms a ring takes depend only on its placed atoms and its sides' given directions: kept, not worked out again for the next
       // placement that has them alike)
-      const memoKey = `${r}|${[...relax].sort().join(",")}|${specs.map((v) => (v ? `${v.x.toFixed(9)},${v.y.toFixed(9)}` : "-")).join(";")}|${ring.map((a) => (s.pos[a] ? `${s.pos[a]!.x.toFixed(9)},${s.pos[a]!.y.toFixed(9)}` : "-")).join(";")}`;
+      const memoKey = `${r}|${[...relax].sort().join(",")}|${specs.map((v) => (v ? `${v.x.toFixed(9)},${v.y.toFixed(9)}` : "-")).join(";")}|${ring.map((a) => (s.pos[a] ? written(s.pos[a]!) : "-")).join(";")}`;
       const memo = formsKept.get(memoKey);
       if (memo) {
         return memo.map((m) => {
@@ -544,7 +740,7 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
         for (let k = 0; k < 3; k++) {
           const A = specs[k], B = specs[k + 3];
           if (A && B) {
-            if (Math.hypot(A.x + B.x, A.y + B.y) > 1e-3 * 0 + 0.02) {
+            if (ownMath.hypot(A.x + B.x, A.y + B.y) > 1e-3 * 0 + 0.02) {
               // a known pair that is not antiparallel and equal: the same direction with another length is allowed only if lengths can follow
               return [];
             }
@@ -561,112 +757,57 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
       const nv = 2 * unknown.length + groups.length;
       const choice = groups.map(() => 0);
       const total = groups.reduce((t) => t * opts.length, 1);
+      const outright = L === 5 ? thrownOut(specs, groups.map(([k]) => k), ring.map((a) => s.pos[a]), fiveBetween) : null;
       for (let combo = 0; combo < total; combo++) {
         let t = combo;
         for (let g = 0; g < groups.length; g++) {
           choice[g] = t % opts.length;
           t = Math.floor(t / opts.length);
         }
+        if (outright?.(choice)) continue;
         const edge: SideSpec[] = specs.map((v) => (v ? { fixed: v } : { dir: D[0], lam: -1 }));
         groups.forEach((g, gi) => {
           const d = opts[choice[gi]];
           edge[g[0]] = { dir: d, lam: 2 * unknown.length + gi };
           if (g.length === 2) edge[g[1]] = { dir: { x: -d.x, y: -d.y, deg: (d.deg + 180) % 360 }, lam: 2 * unknown.length + gi };
         });
-        if (L === 5) {
-          const hz = edge.filter((e) => ("dir" in e ? Math.abs(e.dir.y) < 1e-9 : Math.abs(e.fixed.y) < 1e-6 * Math.hypot(e.fixed.x, e.fixed.y) + 1e-9)).length;
-          if (hz > 1) continue;
-          // (two sides in a row on one line put an atom's two ring bonds on one line - thrown out in any case: not solved for)
-          {
-            const v = edge.map((e) => ("dir" in e ? e.dir : e.fixed));
-            let inLine = false;
-            for (let k = 0; k < 5 && !inLine; k++) {
-              const p = v[k], q = v[(k + 1) % 5];
-              if (Math.abs(p.x * q.y - p.y * q.x) / (Math.hypot(p.x, p.y) * Math.hypot(q.x, q.y)) < 1e-6) inLine = true;
-            }
-            if (inLine) continue;
-            // (and each run of sides between two placed atoms must be able to reach from the one to the other with every free side
-            // within [0.7, 1.25]: the sum of such sides is a zonotope, tested on the normals of its sides - outside it, the least squares
-            // below cannot give a form in the band)
-            const placedK = ring.map((a, k) => (s.pos[a] ? k : -1)).filter((k) => k >= 0);
-            let feasible = true;
-            for (let t = 0; t < placedK.length && feasible; t++) {
-              const k0 = placedK[t];
-              const k1 = placedK[(t + 1) % placedK.length];
-              const run: number[] = [];
-              let k = k0;
-              do {
-                run.push(k);
-                k = (k + 1) % 5;
-              } while (k !== k1);
-              const P0 = s.pos[ring[k0]]!;
-              const P1 = s.pos[ring[k1]]!;
-              const R = { x: P1.x - P0.x, y: P1.y - P0.y };
-              const gens: Point[] = [];
-              for (const e of run) {
-                const ed = edge[e];
-                if ("fixed" in ed) {
-                  R.x -= ed.fixed.x;
-                  R.y -= ed.fixed.y;
-                } else gens.push(ed.dir);
-              }
-              if (!gens.length) continue;
-              for (const g of gens)
-                for (const nv of [{ x: -g.y, y: g.x }, { x: g.x, y: g.y }]) {
-                  let lo = 0;
-                  let hi = 0;
-                  for (const h of gens) {
-                    const dd = nv.x * h.x + nv.y * h.y;
-                    lo += Math.min(0.7 * dd, 1.25 * dd);
-                    hi += Math.max(0.7 * dd, 1.25 * dd);
-                  }
-                  const vv = nv.x * R.x + nv.y * R.y;
-                  if (vv < lo - 2e-3 || vv > hi + 2e-3) feasible = false;
-                }
-            }
-            if (!feasible) continue;
-          }
-        } else {
+        if (L === 6) {
           // the three directions must be three lines
           const vs = [0, 1, 2].map((k) => ("dir" in edge[k] ? (edge[k] as { dir: Dir }).dir : (edge[k] as { fixed: Point }).fixed));
           let same = false;
           for (let p = 0; p < 3; p++) for (let q = p + 1; q < 3; q++) {
-            const lp = Math.hypot(vs[p].x, vs[p].y), lq = Math.hypot(vs[q].x, vs[q].y);
+            const lp = ownMath.hypot(vs[p].x, vs[p].y), lq = ownMath.hypot(vs[q].x, vs[q].y);
             if (Math.abs(vs[p].x * vs[q].y - vs[p].y * vs[q].x) / (lp * lq) < 0.05) same = true;
           }
           if (same) continue;
         }
-        const rows: { c: Map<number, number>; r: number; w: number }[] = [];
+        const rows: Row[] = [];
         for (let k = 0; k < L; k++) {
           const a = ring[k];
           const b = ring[(k + 1) % L];
+          const e = edge[k];
           for (const ax of ["x", "y"] as const) {
-            const c = new Map<number, number>();
-            let r = 0;
-            const add = (i: number, v: number) => c.set(i, (c.get(i) ?? 0) + v);
+            const row: Row = { at: [], by: [], r: 0, w: 1e4 };
+            const add = (i: number, v: number) => {
+              row.at.push(i);
+              row.by.push(v);
+            };
             const o = ax === "x" ? 0 : 1;
-            if (s.pos[b]) r -= s.pos[b]![ax];
+            if (s.pos[b]) row.r -= s.pos[b]![ax];
             else add(varOf.get(b)! + o, 1);
-            if (s.pos[a]) r += s.pos[a]![ax];
+            if (s.pos[a]) row.r += s.pos[a]![ax];
             else add(varOf.get(a)! + o, -1);
-            const e = edge[k];
-            if ("fixed" in e) r += e.fixed[ax];
+            if ("fixed" in e) row.r += e.fixed[ax];
             else add(e.lam, -e.dir[ax]);
-            if (c.size) rows.push({ c, r, w: 1e4 });
-            else if (Math.abs(r) > 1e-3) rows.push({ c, r: 1e9, w: 0 }); // marks an inconsistency
+            if (row.at.length || Math.abs(row.r) > 1e-3) rows.push(row);
           }
         }
-        if (rows.some((row) => row.w === 0)) continue;
-        for (let g = 0; g < groups.length; g++) rows.push({ c: new Map([[2 * unknown.length + g, 1]]), r: 1, w: 1 });
-        const sol = nv ? leastSquares(rows, nv) : [];
+        // (a side between two atoms placed that is not as given)
+        if (rows.some((row) => !row.at.length)) continue;
+        for (let g = 0; g < groups.length; g++) rows.push({ at: [2 * unknown.length + g], by: [1], r: 1, w: 1 });
+        const sol = nv ? leastSquares(rows, nv) : new Float64Array(0);
         if (!sol) continue;
-        let bad = false;
-        for (const row of rows) {
-          if (row.w !== 1e4) continue;
-          let v = 0;
-          for (const [i, ci] of row.c) v += ci * sol[i];
-          if (Math.abs(v - row.r) > 1e-3) bad = true;
-        }
+        const bad = rows.some(({ at, by, r, w }) => w === 1e4 && Math.abs(at.reduce((v, i, p) => v + by[p] * sol[i], 0) - r) > 1e-3);
         if (bad) continue;
         const lams = groups.map((_, g) => sol[2 * unknown.length + g]);
         if (lams.some((l) => l < 0.7 || l > 1.25)) continue;
@@ -684,24 +825,20 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
         const E = P.map((p, k) => ({ x: P[(k + 1) % L].x - p.x, y: P[(k + 1) % L].y - p.y }));
         // every side on D (a five-ring: or horizontal, once), every length within the band
         const onD = (e: Point) => {
-          const l = Math.hypot(e.x, e.y);
+          const l = ownMath.hypot(e.x, e.y);
           return [...D, ...(L === 5 ? LEVEL : [])].some((d) => Math.abs(d.x * e.y - d.y * e.x) / l < 1e-3 && d.x * e.x + d.y * e.y > 0);
         };
         if (!E.every(onD)) continue;
         if (E.filter((e) => Math.abs(e.y) < 1e-6).length > (L === 5 ? 1 : 0)) continue;
-        if (E.some((e) => Math.hypot(e.x, e.y) < 0.7 - 1e-6 || Math.hypot(e.x, e.y) > 1.25 + 1e-6)) continue;
-        const turns = E.map((e, k) => Math.sign(e.x * E[(k + 1) % L].y - e.y * E[(k + 1) % L].x));
-        const convex = turns.every((t) => t === turns[0]);
-        const dirs = E.map((e) => `${Math.round(degOf(e))}${Math.abs(Math.hypot(e.x, e.y) - 1) > 0.02 ? `:${Math.hypot(e.x, e.y).toFixed(2)}` : ""}`).join(",");
+        if (E.some((e) => ownMath.hypot(e.x, e.y) < 0.7 - 1e-6 || ownMath.hypot(e.x, e.y) > 1.25 + 1e-6)) continue;
+        const convex = !notConvex(P);
+        const dirs = E.map((e) => `${Math.round(degOf(e))}${Math.abs(ownMath.hypot(e.x, e.y) - 1) > 0.02 ? `:${ownMath.hypot(e.x, e.y).toFixed(2)}` : ""}`).join(",");
         let form: string;
         let chair = false;
         if (L === 6) {
-          const vertical = E.some((e) => Math.abs(e.x) < 1e-6);
-          if (convex) form = `flat six-ring (${dirs})`;
-          else {
-            chair = true;
-            form = `${vertical ? "upright" : "lying"} chair (${dirs})`;
-          }
+          // (a ring with its opposite sides parallel: flat, or a chair - lying or upright, told where the drawing is finished, `kindOf`)
+          chair = !convex;
+          form = `${chair ? "chair" : "flat six-ring"} (${dirs})`;
         } else form = `five-ring ${convex ? "convex" : "concave"} (${dirs})`;
         out.push({ pos, form, chair });
       }
@@ -733,7 +870,7 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
           for (const sub of subsets) {
           if (relaxedSize >= 0 && sub.length > relaxedSize) break;
           for (const f of formsOf(s, r, new Set(sub))) {
-            if (faultIn(f.pos)) continue;
+            if (faultIn(f.pos, level > 1 ? s.pos : null)) continue;
             const child: Placement = { pos: f.pos, chairs: f.chair ? [...s.chairs, rings[r]] : s.chairs, done: new Set([...s.done, r]), cost: 0, forms: new Map([...s.forms, [r, f.form]]) };
             // rings now closed by others: each must be a form as it stands
             let ok = true;
@@ -749,10 +886,10 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
               if (g[0].chair) child.chairs = [...child.chairs, rings[q]];
             }
             if (!ok) continue;
-            child.cost = costOf(child.pos);
             const key = child.pos.map((p) => (p ? `${p.x.toFixed(3)},${p.y.toFixed(3)}` : "-")).join(";");
             if (seen.has(key)) continue;
             seen.add(key);
+            child.cost = costOf(child.pos);
             next.push(child);
             relaxedSize = sub.length;
           }
@@ -832,6 +969,24 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
     first.views = views;
     return first;
   }
+  if (asSeen) {
+    const lines = [...new Set(D.map((d) => d.deg % 180))].sort((p, q) => p - q);
+    // (each drawing with its groups' first bonds set, judged bare before it is offered: one that could not be taken (`bareFaults`)
+    // is not laid out at all)
+    const views: CageView[] = [];
+    for (const d of seenDrawings(mol, sys, atoms, X, lines, SEEN_TRIED, fewerThan)) {
+      const fit = { x: [...d.sx, 0], y: [...d.sy, 0] };
+      const st: Placement = { pos: d.pts, chairs: [], done: new Set(rings.map((_, r) => r)), cost: d.cost, forms: new Map(rings.map((_, r) => [r, "as seen"])) };
+      const view = withGroups({ ring: [], ok: true, cost: d.cost, state: st, view: d.toViewer, fit }, st, views.length);
+      if (bareFaults(mol, atoms, view)) continue;
+      views.push(view);
+      if (views.length === SEEN_OFFERED) break;
+    }
+    if (!views.length) return null;
+    const first = views[0] as CageView & { views?: CageView[] };
+    first.views = views;
+    return first;
+  }
   function withGroups(o: RootResult, st: Placement, rank: number): CageView {
     let pts: Point[];
     // (a three-ring fused on one bond placed last, a regular triangle on its bond on the side the solid has it; asked no direction)
@@ -846,7 +1001,7 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
         const [p, q] = ix.filter((i) => withThrees[i]);
         const P = withThrees[p]!, Q = withThrees[q]!;
         const mid = { x: (P.x + Q.x) / 2, y: (P.y + Q.y) / 2 };
-        const len = Math.hypot(Q.x - P.x, Q.y - P.y);
+        const len = ownMath.hypot(Q.x - P.x, Q.y - P.y);
         const nrm = { x: -(Q.y - P.y) / len, y: (Q.x - P.x) / len };
         const s3 = proj0(subV(X[free[0]], X[p]));
         const e2 = { x: Q.x - P.x, y: Q.y - P.y };
@@ -869,10 +1024,10 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
     const view = o.view!;
     const proj = (d: Vec3): Point => ({ x: fit.x[0] * d[0] + fit.x[1] * d[1] + fit.x[2] * d[2], y: fit.y[0] * d[0] + fit.y[1] * d[1] + fit.y[2] * d[2] });
     const unit = (v: Point): Point => {
-      const l = Math.hypot(v.x, v.y) || 1;
+      const l = ownMath.hypot(v.x, v.y) || 1;
       return { x: v.x / l, y: v.y / l };
     };
-    const degBetween = (u: Point, v: Point) => (Math.acos(Math.max(-1, Math.min(1, unit(u).x * unit(v).x + unit(u).y * unit(v).y))) * 180) / Math.PI;
+    const degBetween = (u: Point, v: Point) => (ownMath.acos(Math.max(-1, Math.min(1, unit(u).x * unit(v).x + unit(u).y * unit(v).y))) * 180) / Math.PI;
     const posM = new Map<number, Point>();
     const depth = new Map<number, number>();
     atoms.forEach((a, i) => {
@@ -882,9 +1037,9 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
     // the kind of each ring's form, by name
     const kindOf = (r: number): string => {
       const f = st.forms.get(r) ?? "";
+      if (/^as seen/.test(f)) return "as the solid is seen";
       if (/flat six-ring/.test(f)) return "flat six-ring";
-      if (/upright chair/.test(f)) return "upright chair";
-      if (/lying chair/.test(f)) return "lying chair";
+      if (/chair/.test(f)) return sixRingDrawn(rings[r].map((i) => pts[i])) === "lying chair" ? "lying chair" : "upright chair";
       // (a five-ring by its sides: two vertical sides - an envelope seen from the side; a level side - one seen from the front)
       const m = f.match(/five-ring \w+ \(([^)]*)\)/);
       if (m) {
@@ -940,8 +1095,8 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
     const clashOf = (i: number, q: Point, label: boolean): number => {
       let f = 0;
       const P = pts[i];
-      for (let j = 0; j < n; j++) if (j !== i && Math.hypot(pts[j].x - q.x, pts[j].y - q.y) < (label ? 0.6 : RULE_NEAR)) f++;
-      for (const e of placedExits) if (Math.hypot(e.x - q.x, e.y - q.y) < (label ? 0.6 : RULE_NEAR)) f++;
+      for (let j = 0; j < n; j++) if (j !== i && ownMath.hypot(pts[j].x - q.x, pts[j].y - q.y) < (label ? 0.6 : RULE_NEAR)) f++;
+      for (const e of placedExits) if (ownMath.hypot(e.x - q.x, e.y - q.y) < (label ? 0.6 : RULE_NEAR)) f++;
       // (and inside a ring's outline)
       for (const r of rings) {
         if (r.includes(i)) {
@@ -964,7 +1119,7 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
         const vy = B.y - A.y;
         const l2 = vx * vx + vy * vy || 1;
         const t = Math.max(0, Math.min(1, ((q.x - A.x) * vx + (q.y - A.y) * vy) / l2));
-        if (Math.hypot(q.x - (A.x + t * vx), q.y - (A.y + t * vy)) < (label ? 0.35 : RULE_ON_BOND + 0.1)) f++;
+        if (ownMath.hypot(q.x - (A.x + t * vx), q.y - (A.y + t * vy)) < (label ? 0.35 : RULE_ON_BOND + 0.1)) f++;
       }
       return f;
     };
@@ -1012,6 +1167,8 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
         if (chair && inside.length === 2 && chair.angle >= POSITIONS_APART_DEG && !sp2) how = "A";
         else if (chair && inside.length >= 3) how = "C";
         else if (out.some((b) => singleOut(a, b))) how = "B";
+        // (E: a centre with three bonds or more in a system drawn as its solid is seen - shown by where its atoms are and which is behind)
+        else if (asSeen && inside.length >= 3) how = "E";
         else how = "none";
         if (how === "B") {
           deferred.push({ a, i, out, inside, pageBonds, dirs, forms: formsHere, sp2 });
@@ -1032,7 +1189,7 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
         let bis = { x: 0, y: 0 };
         for (const v of pageBonds) bis = { x: bis.x - v.x, y: bis.y - v.y };
         assigned = dirs.map((d, k) => {
-          const target = sp2 && Math.hypot(bis.x, bis.y) > 0.2 ? bis : proj(d);
+          const target = sp2 && ownMath.hypot(bis.x, bis.y) > 0.2 ? bis : proj(d);
           let s2 = snap(target, taken);
           // (of the directions within 60 degrees of the nearest, the one whose first atom and its label clear the ring system and the
           // groups set so far - the nearest first among equals)
@@ -1063,6 +1220,12 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
       if (mol.tetra.has(a)) read.push({ atom: a, ...means.get(a)! });
     });
     placeMarkedGroups();
+    // (F: a bridgehead no other way shown whose partner across the bridges is: the rings can be joined one way only, so the one says the
+    // other)
+    for (const r of read) {
+      if (r.how !== "none") continue;
+      if (bridgeheadsWith(mol, sys, r.atom).some((b) => read.some((q) => q.atom === b && q.how !== "none" && q.how !== "F"))) r.how = "F";
+    }
     // Each centre to be marked: its groups set free of the solid's directions, by the keys of `keysOf` in order; its mark, a wedge or
     // hashes, the one that reads as the centre is both flat and with the drawing's depth (`depthThatReads`)
     function placeMarkedGroups(): void {
@@ -1070,8 +1233,8 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
       const boxAt = (p: Point, el: string, hs: number, bondDirs: Point[]) => {
         if (el === "C") return null;
         const sx = bondDirs.reduce((t, v) => t + v.x, 0);
-        const h = hs > 0;
-        return { x0: p.x - 0.24 - (h && sx > 0 ? 0.42 : 0), x1: p.x + 0.24 + (h && sx <= 0 ? 0.42 : 0), y0: p.y - 0.27, y1: p.y + 0.27 };
+        const h = hydrogensWide(hs);
+        return { x0: p.x - 0.24 - (sx > 0 ? h : 0), x1: p.x + 0.24 + (sx <= 0 ? h : 0), y0: p.y - 0.27, y1: p.y + 0.27 };
       };
       const ringBoxes = atoms.flatMap((a, j) => {
         if (!sysLabel(j)) return [];
@@ -1085,7 +1248,7 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
         const vx = B.x - A.x, vy = B.y - A.y;
         const l2 = vx * vx + vy * vy || 1;
         const t = Math.max(0, Math.min(1, ((q.x - A.x) * vx + (q.y - A.y) * vy) / l2));
-        return Math.hypot(q.x - (A.x + t * vx), q.y - (A.y + t * vy));
+        return ownMath.hypot(q.x - (A.x + t * vx), q.y - (A.y + t * vy));
       };
       const insideRing = (q: Point) =>
         rings.some((r) => {
@@ -1098,7 +1261,7 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
         });
       const rot = (v: Point, deg: number) => {
         const t = (deg * Math.PI) / 180;
-        return { x: v.x * Math.cos(t) - v.y * Math.sin(t), y: v.x * Math.sin(t) + v.y * Math.cos(t) };
+        return { x: v.x * ownMath.cos(t) - v.y * ownMath.sin(t), y: v.x * ownMath.sin(t) + v.y * ownMath.cos(t) };
       };
       // the keys of a group's first bond in direction c off system atom i to atom b: (1) its label on no bond, label or atom; (2) the fewest
       // ring-system bonds crossed by its first two bonds, then the fewest other groups' first bonds; (3) its label outside every ring of five
@@ -1150,18 +1313,18 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
           const gb = groupBox(g);
           if (gb && segInBox(P, Q, gb) != null) k1++;
           if (gb && (box ? boxesMeet(box, gb) : inBox(Q, gb))) k1++;
-          else if (!gb && (box ? inBox(g.p, box) : Math.hypot(g.p.x - Q.x, g.p.y - Q.y) < RULE_NEAR)) k1++;
+          else if (!gb && (box ? inBox(g.p, box) : ownMath.hypot(g.p.x - Q.x, g.p.y - Q.y) < RULE_NEAR)) k1++;
         }
         for (const rb of ringBoxes) {
           if (rb.j === d.i) continue;
           if (segInBox(P, Q, rb.box) != null) k1++;
           if (box ? boxesMeet(box, rb.box) : inBox(Q, rb.box)) k1++;
         }
-        for (let j = 0; j < n; j++) if (j !== d.i && !sysLabel(j) && (box ? inBox(pts[j], box) : Math.hypot(pts[j].x - Q.x, pts[j].y - Q.y) < RULE_NEAR)) k1++;
+        for (let j = 0; j < n; j++) if (j !== d.i && !sysLabel(j) && (box ? inBox(pts[j], box) : ownMath.hypot(pts[j].x - Q.x, pts[j].y - Q.y) < RULE_NEAR)) k1++;
         const k3 = insideRing(Q) ? 1 : 0;
         let away = { x: 0, y: 0 };
         for (const v of d.pageBonds) away = { x: away.x - v.x, y: away.y - v.y };
-        const k4 = Math.hypot(away.x, away.y) > 1e-6 ? degBetween(c, away) : 0;
+        const k4 = ownMath.hypot(away.x, away.y) > 1e-6 ? degBetween(c, away) : 0;
         const k5 = degBetween(c, proj(d.dirs[d.out.indexOf(b)]));
         return { L, Q, k1, k2, k2b, k3, k4, k5 };
       };
@@ -1294,8 +1457,14 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
 /** A fault of a drawing by forms (`formFaults`): what it is, and the atoms it concerns. */
 export type FormFault = { kind: string; atoms: number[] };
 
+/** Two labels nearer than two are read apart, neither on the other: the one fault of a drawing with nothing lying on anything else in it. */
+export const LABELS_NEAR = "labels too near to read apart";
+
+/** How wide a label's hydrogens are written, in bond lengths: the H, and the number after it where there are two or more. */
+const hydrogensWide = (hs: number): number => (hs > 1 ? 0.66 : hs > 0 ? 0.42 : 0);
+
 /** The margin round a label's letters within which a bond or another label touches it, in bond lengths. */
-const LABEL_MARGIN = 0.06;
+export const LABEL_MARGIN = 0.06;
 /**
  * How far apart two labels' letters must stand, in bond lengths, not to be read as one word: a quarter of a bond. Two OH labels closer
  * than that read as "OHOH"; the nearest two labels of aconitine's drawing stand about a third of a bond apart.
@@ -1327,7 +1496,7 @@ function cleanCrossing(mol: Molecule, p: Point, q: Point, r: Point, s: Point, ab
     const trim = (e: number) => (mol.el[e] !== "C" ? LABEL_TRIM : 0);
     return f * len - trim(e0) - BREAK_GAP >= LEAST_SEEN && (1 - f) * len - trim(e1) - BREAK_GAP >= LEAST_SEEN;
   };
-  return shows(Math.hypot(d1x, d1y), t, ab) && shows(Math.hypot(d2x, d2y), u, cd);
+  return shows(ownMath.hypot(d1x, d1y), t, ab) && shows(ownMath.hypot(d2x, d2y), u, cd);
 }
 
 /**
@@ -1354,13 +1523,13 @@ export function formFaults(
     const p = P(a);
     let sx = 0;
     for (const b of mol.neighbours[a]) if (set.has(b)) sx += P(b).x - p.x;
-    const h = mol.hs[a] > 0;
+    const h = hydrogensWide(mol.hs[a]);
     // (a label is clear only with a margin round its letters: touching counts)
     const w = 0.24 + LABEL_MARGIN;
     const hy = 0.27 + LABEL_MARGIN;
     // the H to the side away from the bonds (left where they go right)
-    const x0 = p.x - w - (h && sx > 0 ? 0.42 : 0);
-    const x1 = p.x + w + (h && sx <= 0 ? 0.42 : 0);
+    const x0 = p.x - w - (sx > 0 ? h : 0);
+    const x1 = p.x + w + (sx <= 0 ? h : 0);
     return { x0, x1, y0: p.y - hy, y1: p.y + hy };
   };
   const labels = here.filter((a) => mol.el[a] !== "C");
@@ -1430,8 +1599,13 @@ export function formFaults(
       const B = boxes.get(labels[j])!;
       if (A.x0 < B.x1 && B.x0 < A.x1 && A.y0 < B.y1 && B.y0 < A.y1) faults.push({ kind: "label on a label", atoms: [labels[i], labels[j]] });
       // (and two labels whose letters stand nearer than LABELS_APART read as one word - two OH side by side as "OHOH")
-      else if (Math.max(A.x0 - B.x1, B.x0 - A.x1, A.y0 - B.y1, B.y0 - A.y1) + 2 * LABEL_MARGIN < LABELS_APART)
-        faults.push({ kind: "labels too near to read apart", atoms: [labels[i], labels[j]] });
+      // (side by side, that is: one above the other they are two lines, and only touching counts)
+      else if (
+        widerReading.on
+          ? A.y0 < B.y1 && B.y0 < A.y1 && Math.max(A.x0 - B.x1, B.x0 - A.x1) + 2 * LABEL_MARGIN < LABELS_APART
+          : Math.max(A.x0 - B.x1, B.x0 - A.x1, A.y0 - B.y1, B.y0 - A.y1) + 2 * LABEL_MARGIN < LABELS_APART
+      )
+        faults.push({ kind: LABELS_NEAR, atoms: [labels[i], labels[j]] });
     }
   let crossings = 0;
   for (let i = 0; i < bonds.length; i++)
@@ -1455,7 +1629,7 @@ export function formFaults(
       const a = here[i];
       const b = here[j];
       if (mol.neighbours[a].includes(b)) continue;
-      if (Math.hypot(P(a).x - P(b).x, P(a).y - P(b).y) < RULE_NEAR) faults.push({ kind: "atom on an atom", atoms: [a, b] });
+      if (ownMath.hypot(P(a).x - P(b).x, P(a).y - P(b).y) < RULE_NEAR) faults.push({ kind: "atom on an atom", atoms: [a, b] });
     }
   for (const i of here)
     for (const [a, b] of bonds) {
@@ -1467,7 +1641,7 @@ export function formFaults(
       const vy = q.y - p.y;
       const l2 = vx * vx + vy * vy || 1;
       const t = Math.max(0, Math.min(1, ((S.x - p.x) * vx + (S.y - p.y) * vy) / l2));
-      if (Math.hypot(S.x - (p.x + t * vx), S.y - (p.y + t * vy)) < RULE_ON_BOND) faults.push({ kind: "atom on a bond", atoms: [i, a, b] });
+      if (ownMath.hypot(S.x - (p.x + t * vx), S.y - (p.y + t * vy)) < RULE_ON_BOND) faults.push({ kind: "atom on a bond", atoms: [i, a, b] });
     }
   return { faults, crossings };
 }

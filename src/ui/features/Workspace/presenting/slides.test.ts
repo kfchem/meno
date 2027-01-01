@@ -94,6 +94,9 @@ describe("slides on the page", () => {
     expect(presentAct({ key: "." })).toEqual({ screen: "black" });
     expect(presentAct({ key: "W" })).toEqual({ screen: "white" });
     expect(presentAct({ key: "7" })).toEqual({ digit: 7 });
+    for (const key of ["s", "S"]) expect(presentAct({ key })).toEqual({ notes: true });
+    // (once, however long it is held)
+    for (const key of ["x", "X"]) expect([presentAct({ key }), presentAct({ key, repeat: true })]).toEqual([{ swap: true }, null]);
     expect(presentAct({ key: "ArrowRight", metaKey: true })).toBeNull();
     expect(presentAct({ key: "q" })).toBeNull();
   });

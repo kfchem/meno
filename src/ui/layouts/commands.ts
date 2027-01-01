@@ -1,18 +1,6 @@
 import { create } from "zustand";
 
 /**
- * Each time Open… was asked for from inside a view - the menu on empty
- * space - counted: Meno shows the system's file dialog (App), as Ctrl/Cmd+O
- * does.
- */
-export const useOpenAsked = create<{ asked: number }>(() => ({ asked: 0 }));
-
-/** Asks for Open…, from anywhere. */
-export function askToOpen(): void {
-  useOpenAsked.setState((s) => ({ asked: s.asked + 1 }));
-}
-
-/**
  * Files to be opened as Open opens them - each in a tab of its own (or in
  * place of the blank canvas in front) - asked for from inside a view: a
  * workspace file dropped onto a canvas, or copied in the Finder or

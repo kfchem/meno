@@ -52,6 +52,29 @@ describe("guides as what is selected is moved", () => {
     g.end();
   });
 
+  it("line an arrow moved by itself up with a structure selected, and with its own words: what is selected does not move with it", () => {
+    const { store, state } = editor();
+    // (a structure's middle at y 0, selected; the arrow's 0.03 below it: 3 pixels)
+    const a = state().addAtom(0, 0, "C");
+    const b = state().addAtom(1.5, 0, "C");
+    state().addBond(a, b, 1);
+    const arrow = state().addArrow(5, -0.03, 0, 3);
+    state().selectStructure(a);
+    expect(state().sel.atoms.size).toBe(2);
+    const g = guideMove(store, toWorld, { x: 0, y: 0 }, { arrow });
+    expect(g.step(0.4, 0, keys).y).toBeCloseTo(0.03);
+    expect(state().guides?.lines.length).toBeGreaterThan(0);
+    g.end();
+    // (the arrow selected with it, and the words over it: those words are something to line up with, as any)
+    const words = state().addCaption("heat", 5, 0.8, arrow);
+    state().selectArrows([arrow], true);
+    state().selectCaptions([words], true);
+    const h = guideMove(store, toWorld, { x: 0, y: 0 }, { arrow });
+    // (its middle 0.03 off its words' middle, across: it lines up under them)
+    expect(h.step(0.03, 5, keys).x).toBeCloseTo(0);
+    h.end();
+  });
+
   it("change nothing in the page's state at a step that lines up with nothing, as none was shown", () => {
     const { store, state } = editor();
     const a = state().addCaption("Alpha", 0, 0);

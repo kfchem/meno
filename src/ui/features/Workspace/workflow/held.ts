@@ -16,9 +16,11 @@
  */
 import { removeMolecules3d, withoutAtoms, type WorkspaceDocument } from "../document";
 import type { DrawnModel, Molecule3D, WorkflowSet } from "../store/types";
-import { setMembers, setMolecules, LARGE_SET } from "./entries";
+import { drawnEntries, setMembers, setMolecules, LARGE_SET } from "./entries";
 import { heldSets } from "./onPage";
-import { drawnEntries, laidOutAgain, type RunWith } from "./run";
+import type { RunWith } from "./run";
+import { laidOutAgain } from "./setsLaid";
+import { drawnModel } from "./runGave";
 
 /**
  * `doc` with set `id` held off the page: what it holds on the page - its
@@ -42,15 +44,16 @@ export function heldOff(doc: WorkspaceDocument, id: number): WorkspaceDocument {
   const otherMolecules = new Set(others.flatMap((m) => m.molecules));
   const otherAtoms = new Set(others.flatMap((m) => m.structures.flat()));
   const molecules: Molecule3D[] = own.molecules.length && !set.collection ? setMolecules(doc, set) : [];
-  const drawn: DrawnModel[] = drawnEntries(doc.model, own.structures, own.records).map((e) => ({ ...e.drawn, ...(e.record ? { record: e.record } : {}) }));
+  const drawn: DrawnModel[] = drawnEntries(doc.model, own.structures, own.records).map(drawnModel);
   let out = removeMolecules3d(doc, molecules.map((m) => m.id).filter((m) => !otherMolecules.has(m)));
   const atoms = own.structures.flat().filter((a) => !otherAtoms.has(a));
   if (atoms.length) out = withoutAtoms(out, atoms);
-  const { put: _put, heldIds: _ids, ...rest } = set;
+  // (nor how its molecules were turned: laid out again, they are turned as they come - docs/WORKFLOWS.md, *Held results*)
+  const { put: _put, heldIds: _ids, turned: _turned, turnSaid: _said, ...rest } = set;
   const held: WorkflowSet = {
     ...rest,
     members: [],
-    ...(molecules.length ? { collection: molecules.map(({ id: _i, at: _a, ...m }) => m), heldIds: molecules.map((m) => m.id) } : {}),
+    ...(molecules.length ? { collection: molecules.map(({ id: _i, at: _a, superposed: _with, ...m }) => m), heldIds: molecules.map((m) => m.id) } : {}),
     ...(drawn.length ? { drawnCollection: [...drawn, ...(set.drawnCollection ?? [])] } : {}),
   };
   return { ...out, sets: (out.sets ?? []).map((b) => (b.id === id ? held : b)) };

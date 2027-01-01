@@ -4,6 +4,7 @@ import { widenedMaterial } from "../components/instances";
 import { failShader, menoShader, shaderFailed, shaderName } from "./menoShader";
 import { occludedMaterial } from "./occlusionMaterial";
 import { outlineMaterial } from "./outlineMaterial";
+import { paleRibbonMaterial, paleUniforms, withPale } from "./paleMaterial";
 import { withStickBend } from "./stickBend";
 
 /**
@@ -46,6 +47,7 @@ function made(material: THREE.Material, lib: "standard" | "basic") {
   return shader;
 }
 
+const PALE = (faced: boolean) => ({ name: "pale", teach: (s: THREE.WebGLProgramParametersWithUniforms) => withPale(s, paleUniforms(), faced) });
 const VARIANTS: [string, () => THREE.Material, "standard" | "basic"][] = [
   ["the balls' (lines on them)", () => { const m = new THREE.MeshStandardMaterial(); occludedMaterial(m, "atoms"); return m; }, "standard"],
   ["the sticks'", () => { const m = new THREE.MeshStandardMaterial(); occludedMaterial(m, "bonds"); return m; }, "standard"],
@@ -53,6 +55,10 @@ const VARIANTS: [string, () => THREE.Material, "standard" | "basic"][] = [
   ["the line round the balls", () => outlineMaterial().material, "basic"],
   ["the line round the sticks (bent)", () => outlineMaterial(true).material, "basic"],
   ["a bent stick's highlight", () => menoShader(new THREE.MeshBasicMaterial(), "bent-hull-test", (s) => withStickBend(s)), "basic"],
+  ["the other conformers' balls", () => { const m = new THREE.MeshStandardMaterial(); occludedMaterial(m, "atoms", { also: PALE(true) }); return m; }, "standard"],
+  ["the other conformers' sticks that bend", () => { const m = new THREE.MeshStandardMaterial(); occludedMaterial(m, "bonds", { bend: true, also: PALE(false) }); return m; }, "standard"],
+  ["the line round the other conformers' sticks", () => outlineMaterial(true, PALE(false)).material, "basic"],
+  ["the other conformers' ribbons", () => paleRibbonMaterial(paleUniforms(), { fadeAmount: { value: 0 } } as never), "standard"],
   ["a widened line", () => widenedMaterial("xy", {}).material, "basic"],
 ];
 
@@ -85,6 +91,21 @@ describe("Meno's own shaders", () => {
     expect(balls.fragmentShader).toContain("ballLineLeast");
     const line = made(VARIANTS[4][1](), "basic");
     expect(line.vertexShader).toContain("stickSwept( transformed, normal");
+  });
+
+  it("the other conformers': each as pale as it is, all of them behind the molecule, the two passes' depths alike; their balls' domes facing the viewer, as the lines on them do", () => {
+    for (const [what, make, lib] of VARIANTS.filter(([what]) => what.includes("other conformers'"))) {
+      const s = made(make(), lib);
+      expect([what, s.fragmentShader.includes("diffuseColor.a *= vPale * paleLevel;\n#include <opaque_fragment>")]).toEqual([what, true]);
+      expect(s.uniforms).toHaveProperty("paleLevel");
+      expect(s.vertexShader).toContain("invariant gl_Position;");
+      // (0.3 behind and up to 0.6 more, the paler the further; one of no strength nowhere)
+      expect(s.vertexShader).toContain("gl_Position.z + ( 0.300 + 0.600 * ( 1.0 - paleStrength ) ) * gl_Position.w");
+      expect(s.vertexShader).toContain("if ( paleStrength <= 0.0 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );");
+      expect([what, s.vertexShader.includes("transformed = paleFaced( transformed )")]).toEqual([what, what.endsWith("balls")]);
+      expect([what, s.vertexShader.includes("objectNormal = paleFaced( objectNormal )")]).toEqual([what, what.endsWith("balls")]);
+      expect([what, s.vertexShader.includes("vBallN = paleFaced( normal );")]).toEqual([what, what.endsWith("balls")]);
+    }
   });
 
   it("once one fails to compile, draw its materials plain - nothing of Meno's put in, compiled again", () => {

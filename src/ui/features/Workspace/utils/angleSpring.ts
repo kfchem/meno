@@ -34,8 +34,29 @@ export function springAngle(angle: number, velocity: number, target: number, dt:
   return { angle: angle + v * dt, velocity: v };
 }
 
+/**
+ * The step a drag's spring takes in a frame that came `dt` seconds after the last: as long as it was, up to what a spring takes without
+ * going unstable. Not the page's own step (theme/motion `frameStep`): a drag's spring answers the hand, and after the hand paused it
+ * takes up the time that passed, never a frame's worth of it alone.
+ */
+export const springStep = (dt: number) => Math.min(Math.max(dt || 0.016, 0.001), 0.05);
+
 /** Whether the spring has come to rest on its target: no angle to go, no speed left (radians). */
 export const springSettled = (angle: number, velocity: number, target: number) => Math.abs(wrapPi(angle - target)) < 1e-4 && Math.abs(velocity) < 1e-3;
 
 /** The angle letting go of the steps shows `t` (0 to 1) of the way from `from`, the snapped angle, to `to`, the pointer's: eased out. */
 export const freedAngle = (from: number, to: number, t: number) => from + wrapPi(to - from) * easeOutCubic(Math.min(1, Math.max(0, t)));
+
+/** One frame of the spring for a point (where a dragged bond has got to): its place and speed after `dt` s, heading straight to `target`. */
+export function springPoint(
+  at: { x: number; y: number },
+  velocity: { x: number; y: number },
+  target: { x: number; y: number },
+  dt: number,
+  spring: Spring = MOVE_SPRING
+): { at: { x: number; y: number }; velocity: { x: number; y: number } } {
+  const c = 2 * Math.sqrt(spring.k) * spring.zeta;
+  const vx = velocity.x + (-spring.k * (at.x - target.x) - c * velocity.x) * dt;
+  const vy = velocity.y + (-spring.k * (at.y - target.y) - c * velocity.y) * dt;
+  return { at: { x: at.x + vx * dt, y: at.y + vy * dt }, velocity: { x: vx, y: vy } };
+}

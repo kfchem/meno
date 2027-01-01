@@ -5,9 +5,10 @@
 #
 # - Ctrl-drag (Cmd on a Mac) from empty space: a box selects the ethanol;
 #   dragging one of its atoms moves the whole of it; its handle turns it.
-# - Right-click an atom, Select this structure: the whole ibuprofen; its
-#   menu turns it over left to right - its hashed bond becomes a wedge, the
-#   same molecule seen from behind - and undo puts it back.
+# - Right-click an atom: its own menu. A long press on it: the whole
+#   ibuprofen; the menu of empty space beside it - the structure's, Paste
+#   first - turns it over left to right - its hashed bond becomes a wedge,
+#   the same molecule seen from behind - and undo puts it back.
 # - A long press on empty space that drags, with Alt (Option): a lasso
 #   round the isobutyl group.
 # - Ctrl-click one atom, Shift-click another: every atom and bond on the
@@ -44,19 +45,23 @@ Save-Step "turned"
 Send-MenoKey Escape
 Wait-MenoSettled | Out-Null
 
-# the ibuprofen, from an atom's menu
+# an atom's own menu; then the whole ibuprofen, held
 Invoke-MenoClick -X 806 -Y 596 -Right
 Wait-MenoSettled | Out-Null
 Save-Step "atom-menu"
-Invoke-MenoClick -X 1006 -Y 790     # Select this structure, the list's second, under the icons
+Send-MenoKey Escape
+Wait-MenoSettled | Out-Null
+Invoke-MenoDrag -FromX 806 -FromY 596 -ToX 806 -ToY 596 -PressMs 600
 Wait-MenoSettled | Out-Null
 Save-Step "structure"
 
-# the selection's menu, from empty space: turned over left to right
+# the structure's menu, from empty space beside it: turned over left to right
 Invoke-MenoClick -X 1280 -Y 250 -Right
 Wait-MenoSettled | Out-Null
-Save-Step "selection-menu"
-Invoke-MenoClick -X 1480 -Y 526     # Turn over left to right, after Copy as SMILES and Export, under the icons
+Save-Step "structure-menu"
+# (Turn over left to right: under the icons, Add text, Magnification and Show R/S, after Copy as SMILES and Export - its
+#  place measured in a browser on a structure with neither words nor a stereocentre, the Show R/S row added)
+Invoke-MenoClick -X 1586 -Y 790
 Wait-MenoSettled | Out-Null
 Save-Step "turned-over"
 Send-MenoShortcut Z

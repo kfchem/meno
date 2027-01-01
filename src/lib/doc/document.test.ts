@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { changeSet, goneOn, createDocument, DEFAULT_COALESCE_MS, DEFAULT_HISTORY_LIMIT, gestureStep } from "./document";
+import { amendedState, amendsOf, quietlyAmended, changeSet, goneOn, createDocument, DEFAULT_COALESCE_MS, DEFAULT_HISTORY_LIMIT, gestureStep } from "./document";
 
 type Doc = { atoms: string[]; title: string };
 
@@ -184,6 +184,17 @@ describe("createDocument", () => {
     expect(doc.edit("fit", (d) => d, { joinTop: true })).toBe(false);
     expect(doc.getState()).toBe(before);
     expect(doc.history().undoDepth).toBe(1);
+  });
+
+  it("an edit that says its state has settled already is not settled again, and is a step like any", () => {
+    const seen: string[] = [];
+    const doc = createDocument<Doc>(initial, { settle: (next) => (seen.push(next.title), { ...next, title: next.title.toUpperCase() }) });
+    const copy = doc.fork();
+    copy.edit("name", (d) => ({ ...d, title: "one" }));
+    expect(doc.edit("name", () => copy.getState(), { settled: true })).toBe(true);
+    expect([doc.getState().title, seen, doc.history().undoLabel]).toEqual(["ONE", ["one"], "name"]);
+    doc.undo();
+    expect(doc.getState()).toEqual(initial);
   });
 
   it("a joining edit is settled like any, and clears what was to redo", () => {
@@ -422,6 +433,40 @@ describe("createDocument", () => {
     expect(doc.getState().atoms).toEqual(["C"]);
   });
 
+  it("leaves nothing to redo of a step dropped, what was done after it and undone among it", () => {
+    const { doc } = withClock();
+    doc.edit("add C", addAtom("C"));
+    doc.actAs("conversation", changeSet("turn:1", "a conversation"), () => void doc.edit("add N", addAtom("N")));
+    doc.edit("add O", addAtom("O"));
+    doc.undo();
+    expect(doc.history().redoDepth).toBe(1);
+    expect(doc.drop("turn:1")).toBe(true);
+    // (the undone O was drawn on the page with the N: put back, it would bring the N with it)
+    expect(doc.history()).toMatchObject({ undoDepth: 1, redoDepth: 0, undoLabel: "add C" });
+    expect(doc.peek("redo")).toBeUndefined();
+    expect(doc.redo()).toBe(false);
+    expect(doc.getState().atoms).toEqual(["C"]);
+    // (what the person did before it, undone and redone as ever)
+    doc.undo();
+    expect(doc.getState().atoms).toEqual([]);
+    doc.redo();
+    expect(doc.getState().atoms).toEqual(["C"]);
+    expect(doc.redo()).toBe(false);
+  });
+
+  it("says whose gesture the step on top is, if any's", () => {
+    const { doc } = withClock();
+    expect(doc.gestureOnTop()).toBeUndefined();
+    doc.edit("drag", addAtom("C"), gestureStep("drag:1"));
+    expect(doc.gestureOnTop()).toBe("drag:1");
+    doc.edit("add O", addAtom("O"));
+    expect(doc.gestureOnTop()).toBeUndefined();
+    doc.undo();
+    expect(doc.gestureOnTop()).toBe("drag:1");
+    doc.undo();
+    expect(doc.gestureOnTop()).toBeUndefined();
+  });
+
   it("says what an undo or a redo would come to, without coming to it", () => {
     const { doc } = withClock();
     expect(doc.peek("undo")).toBeUndefined();
@@ -517,6 +562,26 @@ describe("createDocument", () => {
     expect(doc.history().dirty).toBe(false);
   });
 
+  it("is unsaved while another place that is to have it lacks something of it, whatever its file holds (`markBehind`)", () => {
+    const doc = createDocument(initial);
+    doc.edit("add C", addAtom("C"));
+    let told = 0;
+    doc.subscribe(() => told++);
+    doc.markBehind(true);
+    doc.markSaved();
+    expect([doc.history().dirty, doc.history().behind, told]).toEqual([true, true, 2]);
+    // (said again, nothing is told)
+    doc.markBehind(true);
+    expect(told).toBe(2);
+    // (the other place has it: saved - and what its file lacks is unsaved all the same)
+    doc.markBehind(false);
+    expect([doc.history().dirty, doc.history().behind, told]).toEqual([false, undefined, 3]);
+    doc.edit("add O", addAtom("O"));
+    expect(doc.history().dirty).toBe(true);
+    doc.undo();
+    expect(doc.history().dirty).toBe(false);
+  });
+
   it("marks saved the state that was written, where it changed while it was: what changed meanwhile is still unsaved", () => {
     const doc = createDocument(initial);
     doc.edit("add C", addAtom("C"));
@@ -532,6 +597,56 @@ describe("createDocument", () => {
     // (nothing changed meanwhile: saved as it is)
     doc.edit("add N", addAtom("N"));
     doc.markSaved(doc.getState());
+    expect(doc.history().dirty).toBe(false);
+  });
+
+  it("says what was saved, whatever came since: an edit, or a finding not saved yet, which it has become", () => {
+    const doc = createDocument(initial);
+    doc.edit("add C", addAtom("C"));
+    doc.markSaved();
+    const written = doc.getState();
+    expect(doc.saved()).toBe(written);
+    doc.amend(addAtom("found"), { unsaved: true });
+    expect(doc.saved()).toBe(written);
+    expect(amendedState(doc.saved())).toBe(doc.getState());
+    doc.edit("add O", addAtom("O"));
+    expect(doc.saved()).toBe(written);
+    expect(amendedState(doc.saved())).not.toBe(doc.getState());
+  });
+
+  it("takes what was written as saved still where all that came of it meanwhile is no change to be saved", () => {
+    const doc = createDocument(initial);
+    doc.edit("add C", addAtom("C"));
+    const written = doc.getState();
+    doc.amend(addAtom("scrolled"));
+    expect(quietlyAmended(written)).toBe(doc.getState());
+    expect(amendsOf(written)).toEqual([]);
+    doc.markSaved(written);
+    expect([doc.history().dirty, doc.saved() === doc.getState()]).toEqual([false, true]);
+    // (one that is a change, with one that is none before it and after)
+    const again = doc.getState();
+    doc.amend(addAtom("scrolled"));
+    const scrolled = doc.getState();
+    doc.amend(addAtom("found"), { unsaved: true });
+    const found = doc.getState();
+    doc.amend(addAtom("scrolled"));
+    doc.markSaved(again);
+    expect([doc.history().dirty, doc.saved() === scrolled, quietlyAmended(again) === scrolled, amendsOf(again)]).toEqual([true, true, true, [[scrolled, found]]]);
+    // (and once more: what was saved is still known to have become what is there)
+    doc.amend(addAtom("scrolled"));
+    expect(amendedState(doc.saved())).toBe(doc.getState());
+    expect(amendsOf(doc.saved())).toEqual([[scrolled, found]]);
+    expect(doc.history().dirty).toBe(true);
+  });
+
+  it("is as saved as it was, gone back to what was written, only the count put on", () => {
+    const doc = createDocument({ n: 0, next: 1 }, { onward: { of: (s) => s.next, to: (s, next) => ({ ...s, next }) } });
+    doc.edit("one", () => ({ n: 1, next: 2 }));
+    const written = doc.getState();
+    doc.edit("two", () => ({ n: 2, next: 3 }));
+    doc.undo();
+    expect(doc.getState()).toEqual({ n: 1, next: 3 });
+    doc.markSaved(written);
     expect(doc.history().dirty).toBe(false);
   });
 
@@ -626,6 +741,209 @@ describe("amending a document", () => {
   });
 });
 
+
+describe("a step that may turn out never to have been", () => {
+  type Kept = { items: string[]; off: boolean };
+  const start: Kept = { items: [], off: false };
+  const off = (d: Kept): Kept => (d.off ? d : { ...d, off: true });
+  const on = (d: Kept): Kept => (d.off ? { ...d, off: false } : d);
+  const add = (doc: ReturnType<typeof createDocument<Kept>>, item: string) => doc.edit(`add ${item}`, (d) => ({ ...d, items: [...d.items, item] }));
+
+  it("is one step to undo until then, and taken out leaves the state before it, saved as it was, and what was there to redo", () => {
+    const doc = createDocument(start);
+    add(doc, "a");
+    doc.markSaved();
+    add(doc, "b");
+    doc.undo();
+    const was = doc.getState();
+    const out = doc.trial("leave out", off, on);
+    expect([doc.getState(), doc.history()]).toEqual([{ items: ["a"], off: true }, { undoDepth: 2, redoDepth: 0, undoLabel: "leave out", dirty: true }]);
+    const heard = vi.fn();
+    doc.subscribe(heard);
+    out();
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(doc.getState()).toBe(was);
+    expect([doc.lastChange(), doc.travelled()]).toEqual(["travel", true]);
+    expect(doc.history()).toEqual({ undoDepth: 1, redoDepth: 1, undoLabel: "add a", redoLabel: "add b", dirty: false });
+    // (once only)
+    add(doc, "c");
+    out();
+    expect(heard).toHaveBeenCalledTimes(2);
+    expect(doc.getState().items).toEqual(["a", "c"]);
+    // (saved with it in, the document is not as saved without it)
+    const again = doc.trial("leave out", off, on);
+    add(doc, "d");
+    doc.markSaved();
+    again();
+    expect([doc.getState(), doc.history().dirty]).toEqual([{ items: ["a", "c", "d"], off: false }, true]);
+    // (and one that changes nothing makes no step, and takes out none)
+    doc.trial("leave out", (d) => d, on)();
+    expect(doc.history().undoDepth).toBe(3);
+  });
+
+  it("taken out from under what was done since, is in no state undo or redo comes to", () => {
+    const doc = createDocument(start);
+    add(doc, "a");
+    const out = doc.trial("leave out", off, on);
+    add(doc, "b");
+    add(doc, "c");
+    doc.undo();
+    out();
+    expect(doc.lastChange()).toBe("amend");
+    expect(doc.steps()).toEqual({ back: [{ label: "add b" }, { label: "add a" }], forward: [{ label: "add c" }] });
+    expect([doc.getState(), doc.peek("undo"), doc.peek("redo")]).toEqual([{ items: ["a", "b"], off: false }, { items: ["a"], off: false }, { items: ["a", "b", "c"], off: false }]);
+  });
+
+  it("taken out of a full history, gives back the step it put out of it", () => {
+    const doc = createDocument(start, { limit: 3 });
+    for (const item of ["a", "b", "c"]) add(doc, item);
+    const out = doc.trial("leave out", off, on);
+    expect(doc.steps().back.map((s) => s.label)).toEqual(["leave out", "add c", "add b"]);
+    // (and with it what was learnt of the document meanwhile)
+    doc.amend((d) => ({ ...d, items: ["read", ...d.items] }));
+    out();
+    expect(doc.steps().back.map((s) => s.label)).toEqual(["add c", "add b", "add a"]);
+    while (doc.undo());
+    expect(doc.getState()).toEqual({ items: ["read"], off: false });
+  });
+
+  it("the oldest step of a full history by then, leaves the steps since, from a state without it", () => {
+    for (const undone of [0, 1, 2]) {
+      const doc = createDocument(start, { limit: 2 });
+      const out = doc.trial("leave out", off, on);
+      add(doc, "a");
+      add(doc, "b");
+      doc.travel(-undone);
+      out();
+      doc.travel(undone);
+      expect(doc.steps()).toEqual({ back: [{ label: "add b" }, { label: "add a" }], forward: [] });
+      expect([doc.getState(), doc.peek(-1), doc.peek(-2)]).toEqual([{ items: ["a", "b"], off: false }, { items: ["a"], off: false }, start]);
+    }
+  });
+
+  it("made twice, one after the other, gives back what was there to redo and the step put out, once both are taken out, whichever first - unless an edit came between or since", () => {
+    for (const first of [0, 1])
+      for (const between of ["", "between", "since"]) {
+        const doc = createDocument(start, { limit: 3 });
+        for (const item of ["a", "b", "c", "d"]) add(doc, item);
+        doc.undo();
+        const [was, back] = [doc.getState(), doc.steps()];
+        const outs = [doc.trial("leave out", off, on)];
+        if (between === "between") add(doc, "e");
+        outs.push(doc.trial("leave out too", (d) => ({ ...d, items: [...d.items, "too"] }), (d) => ({ ...d, items: d.items.filter((x) => x !== "too") })));
+        if (between === "since") add(doc, "e");
+        outs[first]();
+        outs[1 - first]();
+        if (between) expect([doc.getState(), doc.steps().forward, doc.steps().back[0]]).toEqual([{ items: ["a", "b", "c", "e"], off: false }, [], { label: "add e" }]);
+        else expect([doc.getState(), doc.steps(), doc.peek("redo")]).toEqual([was, back, { items: ["a", "b", "c", "d"], off: false }]);
+      }
+  });
+
+  it("takes back no count that undo does not", () => {
+    const doc = createDocument({ off: false, next: 1 }, { onward: { of: (s) => s.next, to: (s, next) => ({ ...s, next }) } });
+    const out = doc.trial("leave out", (d) => ({ ...d, off: true }), (d) => ({ ...d, off: false }));
+    doc.edit("add", (d) => ({ ...d, next: 5 }));
+    doc.undo();
+    out();
+    expect(doc.getState()).toEqual({ off: false, next: 5 });
+  });
+
+  it("gone from a full history itself, is taken out of every state there is - but of none of a document opened since", () => {
+    const made = () => {
+      const doc = createDocument(start, { cost: (s, b) => s.items.length - (b?.items.length ?? 0), budget: 1 });
+      const out = doc.trial("leave out", off, on);
+      doc.edit("add many", (d) => ({ ...d, items: ["a", "b", "c", "d"] }));
+      add(doc, "e");
+      add(doc, "f");
+      expect(doc.steps().back.map((s) => s.label)).toEqual(["add f"]);
+      return { doc, out };
+    };
+    const { doc, out } = made();
+    out();
+    expect([doc.getState().off, doc.peek("undo")!.off]).toEqual([false, false]);
+    doc.edit("leave out", off);
+    out();
+    expect(doc.getState().off).toBe(true);
+    const other = made();
+    other.doc.reset({ items: ["other"], off: true });
+    other.out();
+    expect(other.doc.getState()).toEqual({ items: ["other"], off: true });
+  });
+
+  it("is marked before any is told of it: an edit made as it is heard is a step of its own, and stays", () => {
+    const doc = createDocument(start);
+    let once = true;
+    doc.subscribe(() => {
+      if (!once) return;
+      once = false;
+      doc.edit("settle", (d) => ({ ...d, items: ["settled"] }), { joinTop: true, onto: doc.getState() });
+    });
+    const out = doc.trial("leave out", off, on);
+    expect(doc.history().undoDepth).toBe(2);
+    out();
+    expect([doc.getState(), doc.steps().back]).toEqual([{ items: ["settled"], off: false }, [{ label: "settle" }]]);
+  });
+
+  it("whatever is done, undone, redone and learnt between, leaves the document one that never made it has", () => {
+    // (a made-up run of numbers, the same each time)
+    let seed = 7;
+    const below = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    let [redone, older] = [0, 0];
+    for (let run = 0; run < 2000; run++) {
+      const limit = 3 + below(3);
+      const [doc, never] = [createDocument(start, { limit }), createDocument(start, { limit })];
+      const both = (act: (d: typeof doc) => unknown) => [doc, never].forEach(act);
+      const some = (n: number, had: boolean) => {
+        for (let i = 0; i < n; i++) {
+          const what = below(5);
+          // (the trial's own step, undone or redone: none of the other's)
+          if (what === 0 && doc.history().undoLabel === "leave out") doc.undo();
+          else if (what === 1 && doc.history().redoLabel === "leave out") doc.redo();
+          else if (what === 0 && doc.history().undoDepth) both((d) => d.undo());
+          else if (what === 1 && doc.history().redoDepth) both((d) => d.redo());
+          else if (what === 2) both((d) => d.amend((s) => ({ ...s, items: [`read ${run}.${i}`, ...s.items] })));
+          else if (what === 3 && !had) both((d) => d.markSaved());
+          else if (what === 4) both((d) => add(d, `${run}.${i}.${had}`));
+        }
+      };
+      some(8, false);
+      const out = doc.trial("leave out", off, on);
+      some(below(5), true);
+      out();
+      const at = (d: typeof doc) => [d.getState(), d.history().dirty, d.steps().forward, ...d.steps().forward.map((_, i) => d.peek(i + 1))];
+      expect(at(doc)).toEqual(at(never));
+      // (all of the steps back - but for the oldest of a full history, where something was done since)
+      const back = (d: typeof doc) => d.steps().back.map((s, i) => [s.label, d.peek(-i - 1)]);
+      expect(back(doc)).toEqual(back(never).slice(0, doc.history().undoDepth));
+      expect(never.history().undoDepth - doc.history().undoDepth).toBeLessThanOrEqual(1);
+      if (doc.history().redoDepth) redone++;
+      if (never.history().undoDepth > doc.history().undoDepth) older++;
+    }
+    expect([redone > 100, older > 20]).toEqual([true, true]);
+  });
+
+  it("taken out is a change to be saved of each state since, where one was written with the step in it; and one that is none leaves both as they were", () => {
+    const doc = createDocument(start);
+    add(doc, "a");
+    const out = doc.trial("leave out", off, on);
+    // (written as it is with the step, and something named anew meanwhile that is no change to be saved)
+    const written = doc.getState();
+    doc.amend((d) => ({ ...d, items: [...d.items] }));
+    const quiet = doc.getState();
+    expect([quietlyAmended(written) === quiet, amendsOf(written)]).toEqual([true, []]);
+    doc.markSaved(written);
+    expect([doc.history().dirty, doc.saved() === quiet]).toEqual([false, true]);
+    add(doc, "b");
+    const since = doc.getState();
+    out();
+    // (what was changed since is there without the step, and is not what was written, or was so far)
+    expect(doc.getState()).toEqual({ items: ["a", "b"], off: false });
+    expect([doc.history().dirty, quietlyAmended(since) === since, amendsOf(since)]).toEqual([true, true, [[since, doc.getState()]]]);
+    // (and what is no change to be saved, after it, leaves it so: what was written has the step still)
+    doc.amend((d) => ({ ...d, items: [...d.items] }));
+    expect([doc.history().dirty, doc.saved()]).toEqual([true, { items: ["a"], off: true }]);
+  });
+});
 
 describe("a step named once it is done", () => {
   it("names the step undo would take back, while it is still the one that came to that state - never another", () => {
@@ -744,5 +1062,129 @@ describe("a document's steps, and going several at once", () => {
         return undefined;
       }),
     ).toThrow();
+  });
+});
+
+describe("a count undo does not take back", () => {
+  type Page = { items: number[]; next: number };
+  const made = () =>
+    createDocument<Page>({ items: [], next: 1 }, { onward: { of: (s) => s.next, to: (s, next) => ({ ...s, next }) } });
+  const give = (doc: ReturnType<typeof made>) => {
+    const id = doc.getState().next;
+    doc.edit("add", (s) => ({ items: [...s.items, id], next: id + 1 }));
+    return id;
+  };
+
+  it("gives nothing an undone step was given: after an undo, a redo, several at once and a step dropped", () => {
+    const doc = made();
+    const given = [give(doc), give(doc)];
+    doc.undo();
+    expect(doc.getState().items).toEqual([1]);
+    expect(doc.getState().next).toBe(3);
+    given.push(give(doc));
+    doc.travel(-2);
+    expect(doc.getState().items).toEqual([]);
+    given.push(give(doc));
+    doc.edit("add", (s) => ({ items: [...s.items, s.next], next: s.next + 1 }), { coalesceKey: "drag" });
+    given.push(doc.getState().items[doc.getState().items.length - 1]);
+    doc.drop("drag");
+    given.push(give(doc));
+    expect(new Set(given).size).toBe(given.length);
+    expect(given).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it("changes nothing else: a redo brings what was undone, the saved state stays saved, and a state's journal finds it", () => {
+    const doc = made();
+    const first = doc.getState();
+    give(doc);
+    doc.undo();
+    // (the state gone back to is the first with the count past what was given: said to have become it)
+    expect(doc.getState()).toEqual({ items: [], next: 2 });
+    expect(amendedState(first)).toBe(doc.getState());
+    expect(doc.history().dirty).toBe(false);
+    doc.redo();
+    expect(doc.getState()).toEqual({ items: [1], next: 2 });
+  });
+
+  it("starts again from the state a reset puts in", () => {
+    const doc = made();
+    give(doc);
+    give(doc);
+    doc.reset({ items: [], next: 1 });
+    expect(give(doc)).toBe(1);
+  });
+});
+
+describe("a fork", () => {
+  it("holds the present state, settles as its document does, gives ids on from where it gives them, and changes nothing of it", () => {
+    type Page = { items: number[]; next: number; count: number };
+    const doc = createDocument<Page>(
+      { items: [], next: 1, count: 0 },
+      { settle: (s) => ({ ...s, count: s.items.length }), onward: { of: (s) => s.next, to: (s, next) => ({ ...s, next }) } },
+    );
+    const add = (s: Page) => ({ ...s, items: [...s.items, s.next], next: s.next + 1 });
+    doc.edit("add", add);
+    doc.edit("add", add);
+    doc.undo();
+    const before = doc.getState();
+    const listener = vi.fn();
+    doc.subscribe(listener);
+    const copy = doc.fork();
+    expect(copy.getState()).toEqual(before);
+    expect(copy.history()).toMatchObject({ undoDepth: 0, redoDepth: 0, dirty: false });
+    // (an edit there: settled as here, its id the one an edit here would give - none an undone step was given)
+    copy.edit("add", add);
+    expect(copy.getState()).toEqual({ items: [1, 3], next: 4, count: 2 });
+    expect(doc.getState()).toBe(before);
+    expect(doc.history()).toMatchObject({ undoDepth: 1, redoDepth: 1 });
+    expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+describe("a file only opened onto an empty page (`markOpened`)", () => {
+  const opened = () => {
+    const made = withClock();
+    made.doc.edit("add structure", addAtom("C"));
+    expect(made.doc.history().dirty).toBe(true);
+    made.doc.markOpened();
+    return made;
+  };
+  it("is nothing unsaved, gone back from and forward to; an edit is", () => {
+    const { doc } = opened();
+    expect([doc.history().undoDepth, doc.history().dirty]).toEqual([1, false]);
+    for (const go of [() => doc.undo(), () => doc.redo()]) expect([go(), doc.history().dirty]).toEqual([true, false]);
+    doc.edit("add atom", addAtom("O"));
+    expect(doc.history().dirty).toBe(true);
+    doc.undo();
+    expect(doc.history().dirty).toBe(false);
+  });
+  it("tells who listens, as a tab's mark does", () => {
+    const { doc } = withClock();
+    doc.edit("add structure", addAtom("C"));
+    const heard: boolean[] = [];
+    doc.subscribe(() => heard.push(doc.history().dirty));
+    doc.markOpened();
+    expect(heard).toEqual([false]);
+  });
+  it("stays so by what is learnt of it, and by what its own step states, kept in that step; not by a run begun, nor by an edit of the person's that joins the step", () => {
+    const { doc } = opened();
+    doc.amend((d) => ({ ...d, title: "read" }));
+    expect(doc.history().dirty).toBe(false);
+    doc.amend((d) => ({ ...d, title: "pages known" }), { unsaved: true, learnt: true });
+    expect(doc.history().dirty).toBe(false);
+    doc.edit("kept", (d) => ({ ...d, title: "kept" }), { joinTop: true, onto: doc.getState(), states: true });
+    expect([doc.history().undoDepth, doc.history().dirty]).toEqual([1, false]);
+    doc.amend((d) => ({ ...d, title: "running" }), { unsaved: true });
+    expect(doc.history().dirty).toBe(true);
+    const other = opened().doc;
+    other.edit("typed", addAtom("N"), { joinTop: true, onto: other.getState() });
+    expect([other.history().undoDepth, other.history().dirty]).toEqual([1, true]);
+  });
+  it("is over once the document is saved, or put in anew: only what the file holds is saved then", () => {
+    const { doc } = opened();
+    doc.edit("add atom", addAtom("O"));
+    doc.markSaved();
+    doc.undo();
+    expect(doc.history().dirty).toBe(true);
   });
 });

@@ -8,6 +8,7 @@ import {
   useNetwork,
   type NetConnection,
 } from "../../lib/net/network";
+import { endedSaid } from "./taskLook";
 import UpdateSettings from "./UpdateSettings";
 import Switch from "../controls/Switch";
 
@@ -97,14 +98,9 @@ export default function NetworkSettings() {
   );
 }
 
-function Row({ c }: { c: NetConnection }) {
+export function Row({ c }: { c: NetConnection }) {
   const what = c.label ?? (c.purpose ? purposeName(c.purpose) : "Unknown");
-  const result =
-    c.outcome === "open"
-      ? "open"
-      : c.outcome === "done"
-        ? `done in ${(((c.ended ?? c.started) - c.started) / 1000).toFixed(1)} s`
-        : `${c.outcome}${c.reason ? `: ${c.reason}` : ""}`;
+  const result = endedSaid(c);
   return (
     <tr className="text-gh-black">
       <td className="px-3 py-1.5 tabular-nums whitespace-nowrap text-gh-gray">
@@ -114,6 +110,9 @@ function Row({ c }: { c: NetConnection }) {
       <td className="px-3 py-1.5 whitespace-nowrap">
         {c.host}
         {c.port && c.port !== 443 ? `:${c.port}` : ""}
+        {c.via && (
+          <span className="block text-gh-gray">through {c.via}</span>
+        )}
       </td>
       <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">
         {formatBytes(c.received)}

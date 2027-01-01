@@ -23,13 +23,15 @@
  * - X(start)) at the hartree's CODATA 2018 value (lib/units).
  */
 import { geometryKey, type Property } from "../../../../lib/entry";
-import { partValue, workedOutDiffer } from "../../../../lib/nodes/base";
+import { partValue, propertyWords, workedOutDiffer } from "../../../../lib/nodes/base";
 import { R_GAS } from "../../../../lib/nodes/standardState";
 import { convert, isUnit, sameDimension, type Unit } from "../../../../lib/units";
-import { convergedOf, heldWhy } from "./converged";
+import { convergedOf } from "./converged";
+import { heldWhy } from "./convergedSaid";
 import { compoundLetter, entryOfSet, imaginaryOf, THERMO_PROPERTIES, type SetEntry } from "./entries";
 import type { Holds3D } from "./kinds";
 import type { Outcome3D } from "./meno";
+import type { MatchAsks } from "./matchAsked";
 import { pairEntries, type Pairing } from "./pairs";
 
 /** Which energy a barrier is of: the free energy G, or the electronic energy E. */
@@ -40,9 +42,6 @@ export type BarrierOptions = { energy: BarrierEnergy; free: string; pairs: Pairi
 
 /** The property a barrier is written under. */
 export const BARRIER = "barrier";
-/** The free energy Meno reads of a calculation (entries `THERMO_PROPERTIES`), a G unless another is named. */
-export const FREE_ENERGY = "thermo.free-energy";
-
 const named = (e: SetEntry) => `${compoundLetter(e.compound)} #${e.number}`;
 /** How a saddle point may have ended converged: optimised to one, or a path's point refined. */
 const SADDLE_HOW: readonly string[] = ["saddle point optimisation", "highest point refined"];
@@ -90,14 +89,14 @@ function unlikeValues(s: Property, t: Property, name: string, start: string, g: 
   const sp = s.parts;
   const tp = t.parts;
   if (sp || tp) {
-    const said = (p: Property) => (p.parts ? p.parts.map((q) => q.property).join(" + ") : name);
+    const said = (p: Property) => (p.parts ? p.parts.map((q) => propertyWords(q.property)).join(" + ") : name);
     if (!sp || !tp || sp.length !== tp.length || sp.some((q, i) => q.property !== tp[i].property))
       return `${name} of the saddle point is ${said(s)}, of its start ${start} ${said(t)}: not summed of the same parts`;
     for (let i = 0; i < sp.length; i++) {
       const d = differ(partValue(sp[i]), partValue(tp[i]));
-      if (d) return `their ${sp[i].property} in ${name} were not worked out alike - ${d}`;
+      if (d) return `their ${propertyWords(sp[i].property)} in ${name} were not worked out alike - ${d}`;
       if (g && thermal(sp[i].property) && (sp[i].by?.symmetryNumber == null || tp[i].by?.symmetryNumber == null))
-        return `the rotational symmetry number ${sp[i].property} in ${name} was worked out with was not read of ${sp[i].by?.symmetryNumber == null ? "the saddle point" : `its start ${start}`}: its rotational entropy cannot be told`;
+        return `the rotational symmetry number ${propertyWords(sp[i].property)} in ${name} was worked out with was not read of ${sp[i].by?.symmetryNumber == null ? "the saddle point" : `its start ${start}`}: its rotational entropy cannot be told`;
     }
     // (a G summed of parts none of which is a calculation's thermochemistry: worked out with no rotational symmetry number to read -
     //  as read or left out, its rotational entropy cannot be told)
@@ -194,19 +193,19 @@ const unstated = (p: Property): boolean => (p.parts ? p.parts.some((q) => q.at &
 const levelWords = (by: Property["by"]): string => (by?.method ? [by.method, by.basis].filter(Boolean).join("/") : "");
 
 /** The level and conditions a barrier is of, in a few words: "G at GFN2-xTB, 298.15 K" - of a sum, its parts, each at its
- * own level where one is said: "G = energy at B3LYP/def2-TZVP + thermo.g-correction at GFN2-xTB + standard state". */
+ * own level where one is said: "G = energy at B3LYP/def2-TZVP + thermal correction to G at GFN2-xTB + standard state". */
 function ofWords(p: Property, energy: BarrierEnergy, free: string): string {
   const level = levelWords(p.by) || free;
-  const part = (q: NonNullable<Property["parts"]>[number]) => (levelWords(q.by) ? `${q.property} at ${levelWords(q.by)}` : q.property);
+  const part = (q: NonNullable<Property["parts"]>[number]) => (levelWords(q.by) ? `${propertyWords(q.property)} at ${levelWords(q.by)}` : propertyWords(q.property));
   const of = energy === "E" ? `E at ${level}` : p.parts ? `G = ${p.parts.map(part).join(" + ")}` : `G at ${level}`;
   return [of, p.at?.kelvin != null && energy !== "E" ? `${p.at.kelvin} K` : ""].filter(Boolean).join(", ");
 }
 
 /** *Barrier*: each saddle point, paired with its start as `o` says, with its barrier written on it; those it cannot have one out of Failed, saying why. */
-export function barrierSet(saddles: readonly SetEntry[], starts: readonly SetEntry[], holds: Holds3D, o: BarrierOptions): Outcome3D {
+export function barrierSet(saddles: readonly SetEntry[], starts: readonly SetEntry[], holds: Holds3D, o: BarrierOptions, asks?: MatchAsks): Outcome3D {
   const needs = barrierNeeds({ energy: o.energy, free: o.free, pairs: o.pairs, property: o.property });
   if (needs) return { ok: false, said: needs };
-  const paired = pairEntries(saddles, starts, o.pairs, o.property, { first: "Saddle points", second: "Starts", one: "saddle point", other: "start", unlike: () => null });
+  const paired = pairEntries(saddles, starts, o.pairs, o.property, { first: "Saddle points", second: "Starts", one: "saddle point", other: "start", unlike: () => null }, undefined, asks);
   if ("why" in paired) return { ok: false, said: paired.why };
   const kept: SetEntry[] = [];
   const aside: SetEntry[] = [];
@@ -227,5 +226,5 @@ export function barrierSet(saddles: readonly SetEntry[], starts: readonly SetEnt
       : values.length
         ? `${values.length} of ${paired.entries.length} given ${symbol}, ${Math.min(...values).toFixed(2)} to ${Math.max(...values).toFixed(2)} kcal/mol (${of})`
         : `none of ${paired.entries.length} given ${symbol}`;
-  return { ok: true, holds, kept, aside, said: `${shown}${aside.length ? ` · failed ${aside.length}` : ""}` };
+  return { ok: true, holds, kept, aside, said: `${shown}${aside.length ? ` · failed ${aside.length}` : ""}${paired.waits ? ` · ${paired.waits} to answer` : ""}`, ...(paired.left ? { left: paired.left } : {}) };
 }

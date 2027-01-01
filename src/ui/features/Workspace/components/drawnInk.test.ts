@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ACS_1996 } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
 import { devicePx } from "../pageGl/units";
-import { drawnInk, inkOnce } from "./drawnInk";
+import { drawnInk, inkOnce, inkStrength } from "./drawnInk";
 import { widenedMaterial } from "./instances";
 
 const opts = editorLayoutOptions(ACS_1996);
@@ -148,6 +148,33 @@ describe("the drawing's lines widened on the graphics card", () => {
       expect(shader.vertexShader).toContain("widen = max(widen, uDevice / own)");
       expect(shader.vertexShader).toContain(`float own = ${across === "y" ? "1.0" : "2.0"} * length(instanceMatrix[1].xyz)`);
       expect(shader.vertexShader).toContain(`transformed.${across} *= widen;`);
+    }
+  });
+
+  it("draws each instance as strong as its own strength (`instanceStrength`): a label's mark as strong as its letters", () => {
+    for (const across of ["y", "xy"] as const) {
+      const { material } = widenedMaterial(across, {});
+      const shader = { vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: THREE.ShaderLib.basic.fragmentShader, uniforms: {} } as unknown as THREE.WebGLProgramParametersWithUniforms;
+      material.onBeforeCompile(shader, undefined as unknown as THREE.WebGLRenderer);
+      expect(shader.vertexShader).toContain("attribute float instanceStrength;");
+      expect(shader.vertexShader).toContain("vStrength = instanceStrength;");
+      // (on top of the colour it has, after it is read)
+      const f = shader.fragmentShader;
+      expect(f).toContain("varying float vStrength;");
+      expect(f.indexOf("diffuseColor.a *= vStrength;")).toBeGreaterThan(f.indexOf("#include <color_fragment>"));
+    }
+  });
+
+  it("is as strong as what it is drawn in from its first frame, its own thinning kept", () => {
+    for (const thin of [1, 0.4]) {
+      const m = widenedMaterial("y", { color: "#ffffff", transparent: true }).material;
+      inkOnce(m, thin);
+      inkStrength(m, 0);
+      expect(m.opacity).toBe(0);
+      inkStrength(m, 0.5);
+      expect(m.opacity).toBeCloseTo(0.5 * thin, 12);
+      inkOnce(m, thin);
+      expect(m.opacity).toBeCloseTo(0.5 * thin, 12);
     }
   });
 });

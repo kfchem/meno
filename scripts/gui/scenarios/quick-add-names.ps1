@@ -9,7 +9,7 @@
 #   drawn; pdcl2: PdCl2, a formula, offered by its label, said once.
 # - CCO typed: a SMILES alone, nothing said under the field.
 #
-# Nothing here needs the plugin that reads SMILES: nothing is drawn from one.
+# Nothing here needs a plugin: Meno reads every SMILES itself.
 Start-Meno
 Wait-MenoSettled | Out-Null
 $size = Get-ClientSize

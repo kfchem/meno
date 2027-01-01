@@ -13,9 +13,27 @@ import { EditorProvider, storeOf } from "./store";
 import { addMolecule3d, createWorkspaceDocument } from "./document";
 import { SOLIDS_NOT_EXPORTED, useFileActions, type FileActions } from "./fileActions";
 import { useClipboardActions } from "./clipboardActions";
-import { PICTURE_NOT_MADE } from "./picture";
+import { PICTURE_NOT_COPIED } from "./copyForms";
+import { PICTURE_NOT_MADE } from "./copyForms";
 import { WRITERS } from "../../../lib/io/writers";
-import { readClipboard, writeClipboard } from "../../../lib/clipboard";
+import { readClipboard, writeClipboard, type ClipItem } from "../../../lib/clipboard";
+import "../../../testing/slidesThere";
+import "../../../testing/exportingThere";
+
+await (await import("../../../test/appsFiles")).appsFiles();
+
+// (the clipboard as it is outside the app, but where a test has it take no picture: as clipboard.rs refuses a copy none of whose pictures it took)
+const board = vi.hoisted(() => ({ noPictures: false }));
+vi.mock("../../../lib/clipboard", async (real) => {
+  const own = await real<typeof import("../../../lib/clipboard")>();
+  return {
+    ...own,
+    writeClipboard: async (items: ClipItem[]) => {
+      if (board.noPictures && items.some((i) => i.bytes)) throw new Error("the clipboard would not take the picture");
+      return own.writeClipboard(items);
+    },
+  };
+});
 
 // (the dialog and the writing, as Tauri would have them: each file written kept)
 const io = vi.hoisted(() => ({ picked: "", written: [] as string[] }));
@@ -47,6 +65,7 @@ const mounted: (() => Promise<void>)[] = [];
 afterEach(async () => {
   for (const unmount of mounted.splice(0)) await unmount();
   io.written.length = 0;
+  board.noPictures = false;
 });
 
 /** A canvas - a 2D structure on it and, `solid`, a molecule in 3D beside it - with its file and clipboard actions, and what it says. */
@@ -84,12 +103,19 @@ async function canvasWith(solid: boolean) {
 const PICTURES = ["gvml", "emf", "png", "embed", "dib", "object"] as const;
 
 describe("a molecule in 3D that cannot be drawn", () => {
-  it("is not exported to SVG: no file written, and the line says why", async () => {
+  it("is not exported to SVG, PNG or PDF: no file written, and the line says why", async () => {
     const { files } = await canvasWith(true);
     io.picked = "/Users/me/page.svg";
     await act(async () => void (await files().exportAs(WRITERS.svg, {})));
     expect(io.written).toEqual([]);
     expect(files().error).toBe(`Export failed: ${SOLIDS_NOT_EXPORTED}`);
+    // (nor to PNG or PDF)
+    for (const kind of ["png", "pdf"] as const) {
+      io.picked = `/work/page.${kind}`;
+      await act(async () => void (await files().exportAs(WRITERS[kind], { width: "drawn", dpi: "600" })));
+      expect(io.written, kind).toEqual([]);
+      expect(files().error, kind).toBe(`Export failed: ${SOLIDS_NOT_EXPORTED}`);
+    }
   });
 
   it("is copied with no picture of any kind - its record and text forms only - and the copy says why", async () => {
@@ -102,6 +128,21 @@ describe("a molecule in 3D that cannot be drawn", () => {
     // (the structure all the same: what a paste into Meno reads)
     const record = await readClipboard(["meno"]);
     expect(record?.text).toContain('"molecules3d"');
+  });
+});
+
+describe("a copy whose pictures the clipboard does not take", () => {
+  it("is copied without them - its record and text forms, for a paste into Meno - and says so, where it said nothing before", async () => {
+    const { store, said, clip } = await canvasWith(false);
+    store.getState().selectAll();
+    board.noPictures = true;
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await act(async () => void (await clip().copy()));
+    expect(said).toEqual([PICTURE_NOT_COPIED]);
+    expect(warned).toHaveBeenCalledWith("the structure is copied without its pictures", expect.any(Error));
+    warned.mockRestore();
+    for (const f of PICTURES) expect(await readClipboard([f]), f).toBeNull();
+    expect(await readClipboard(["meno"])).not.toBeNull();
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cisAt, configuredFrom, FLAT_ALLENE, runsFrom3d, senseAt, torsionSide, type Place } from "./from3d";
+import { cisAt, clearlyConfiguredFrom, clearSenseAt, clearTurnAt, configuredFrom, FLAT_ALLENE, leaningSenseAt, plainSenseAt, runsFrom3d, senseAt, torsionSide, type Place } from "./from3d";
 import { FLAT_VOLUME_3D, HANDED } from "./geometry";
 import { cipIn3d } from "../../cip/in3d";
 
@@ -113,5 +113,104 @@ describe("a configuration read from places", () => {
     expect(torsionSide(a, b, c, turned(80))).toBeGreaterThan(0);
     expect(torsionSide(a, b, c, turned(100))).toBeLessThan(0);
     expect(torsionSide(a, b, c, [2.84, 0, 0])).toBe(0);
+  });
+});
+
+describe("a configuration the places show clearly", () => {
+  it("a centre's: by its neighbours' directions, not how far off they are; none where they are nearly in one plane with it", () => {
+    // (three below the centre, clockwise from above; the fourth above it)
+    const [p, q, r, top]: Place[] = [[1, 0, -0.35], [-0.5, -0.87, -0.35], [-0.5, 0.87, -0.35], [0, 0, 1]];
+    const o: Place = [0, 0, 0];
+    const sense = clearSenseAt(o, [p, q, r]);
+    expect(Math.abs(sense)).toBe(1);
+    expect(sense).toBe(senseAt(o, [p, q, r]));
+    expect(clearSenseAt(o, [q, p, r])).toBe(-sense);
+    expect(clearSenseAt(o, [p, q, r, top])).toBe(sense);
+    expect(clearSenseAt(o, [top, p, r, q])).toBe(clearSenseAt(o, [top, p, r]));
+    expect(clearSenseAt(o, [[0.1, 0, -0.035], q, r])).toBe(sense);
+    const flat = (z: number) => [p, q, r].map(([x, y]): Place => [x, y, -z]);
+    expect(clearSenseAt(o, flat(0.05))).toBe(0);
+    expect(clearSenseAt(o, flat(0.1))).toBe(sense);
+    // (one at the centre's own place: no direction)
+    expect(clearSenseAt(o, [o, q, r])).toBe(0);
+    // (which way one that shows none leans: by the side it is on, none within a hundredth of the plane)
+    expect([0.05, 0.003, -0.003, -0.05].map((z) => leaningSenseAt(o, flat(z)))).toEqual([sense, 0, 0, -sense]);
+    expect(leaningSenseAt(o, [...flat(0.05), top])).toBe(sense);
+    expect(leaningSenseAt(o, [...flat(-0.02), top])).toBe(sense);
+    expect(leaningSenseAt(o, [o, q, r])).toBe(0);
+  });
+
+  it("three of a centre's four nearly in one plane with it, the fourth off it, as beside a small ring: the sense the other threes show", () => {
+    const [p, q, r, top]: Place[] = [[1, 0, 0], [-0.5, -0.87, 0], [-0.5, 0.87, 0], [0, 0, 1]];
+    const o: Place = [0, 0, 0];
+    const sense = plainSenseAt(o, [...[p, q, r].map(([x, y]): Place => [x, y, -0.35]), top]);
+    expect(Math.abs(sense)).toBe(1);
+    for (const z of [-0.05, 0, 0.05]) {
+      const near: Place[] = [...[p, q, r].map(([x, y]): Place => [x, y, z]), top];
+      expect(plainSenseAt(o, near), `${z}`).toBe(sense);
+      // (a SMILES of the other sense is not refused by it: that asks every three)
+      expect(clearSenseAt(o, near), `${z}`).toBe(0);
+      // (the first three the flat ones, on the other side of the centre or in its plane: the sense is the four's)
+      const places = Object.fromEntries([o, ...near].entries());
+      expect(clearlyConfiguredFrom([1, 2, 3, 4].map((b) => ({ a: 0, b, order: 1 })), places, [0], []).centres, `${z}`).toEqual([{ atom: 0, neighbours: [1, 2, 3, 4], sense }]);
+    }
+    // (the one off the plane a hydrogen, most often put there by a program: the three others say nothing, and it does not decide; one of the flat three a hydrogen: as before)
+    const near: Place[] = [...[p, q, r].map(([x, y]): Place => [x, y, 0]), top];
+    expect([0, 1, 2, 3].map((k) => plainSenseAt(o, near, [k]))).toEqual([sense, sense, sense, 0]);
+    // (a hydrogen in the plane and a metal over it: each asked, and the metal does not decide)
+    expect(plainSenseAt(o, near, [0, 3])).toBe(0);
+    // (well on the other side: the four do not agree)
+    expect(plainSenseAt(o, [...[p, q, r].map(([x, y]): Place => [x, y, 0.35]), top])).toBe(0);
+  });
+
+  it("a centre's four neighbours all to one side of it: none, though three of them show one", () => {
+    const four: Place[] = [[1, 0, 0.6], [0, 1, 0.6], [-1, 0, 0.6], [0, -1, 0.6]];
+    expect(clearSenseAt([0, 0, 0], four.slice(0, 3))).not.toBe(0);
+    expect([clearSenseAt([0, 0, 0], four), plainSenseAt([0, 0, 0], four)]).toEqual([0, 0]);
+  });
+
+  it("a bicyclobutane's bridgehead, its four to one side: the sense they have round each other, by its rings of three alone", () => {
+    // (the bridge along x; the two wings at 60 degrees to it, 122 degrees between their planes; the hydrogen out at 128)
+    const [turn, out] = [(61 * Math.PI) / 180, (128 * Math.PI) / 180];
+    const wing = (way: number): Place => [0.75, way * 1.3 * Math.sin(turn), 1.3 * Math.cos(turn)];
+    const places: Record<number, Place> = { 0: [0, 0, 0], 1: [1.5, 0, 0], 2: wing(1), 3: wing(-1), 4: [1.1 * Math.cos(out), 0, -1.1 * Math.sin(out)] };
+    const four = [1, 2, 3, 4].map((k) => places[k]);
+    expect(plainSenseAt(places[0], four)).toBe(0);
+    const sense = plainSenseAt(places[0], four, [3], true);
+    // (looked at from the hydrogen, the three run as a plain carbon's would: from its own three alone)
+    expect(sense).toBe(plainSenseAt(places[0], four.slice(0, 3)));
+    expect(plainSenseAt(places[0], [four[1], four[0], four[2], four[3]], [3], true)).toBe(-sense);
+    const bonds = [[0, 1], [0, 2], [0, 3], [0, 4], [1, 2], [1, 3]].map(([a, b]) => ({ a, b, order: 1 }));
+    const over = [false, false, false, false, true];
+    expect(clearlyConfiguredFrom(bonds, places, [0], [], over).centres).toEqual([{ atom: 0, neighbours: [1, 2, 3, 4], sense }]);
+    // (without its second ring of three, or with a metal for its other bridgehead: as before, none)
+    expect(clearlyConfiguredFrom(bonds.slice(0, 5), places, [0], [], over).centres).toEqual([]);
+    expect(clearlyConfiguredFrom(bonds, places, [0], [], [false, true, false, false, true]).centres).toEqual([]);
+  });
+
+  it("of a molecule's centres and double bonds, those shown clearly alone, as the plain reader reads them", () => {
+    // (CHFClBr pressed flat but for a little; a double bond 5=6 turned by `deg`)
+    const at = (z: number, deg: number): Record<number, Place> => ({
+      0: [0, 0, 0], 1: [1, 0, z], 2: [0, 1, -z], 3: [-1, 0, z], 4: [0, -1, -z],
+      5: [5, 0, 0], 6: [6.3, 0, 0], 7: [4.3, 1.2, 0], 8: [7, 1.2 * Math.cos((deg * Math.PI) / 180), 1.2 * Math.sin((deg * Math.PI) / 180)],
+    });
+    const bonds = [...[1, 2, 3, 4].map((b) => ({ a: 0, b, order: 1 })), { a: 5, b: 6, order: 2 }, { a: 5, b: 7, order: 1 }, { a: 6, b: 8, order: 1 }];
+    const clear = at(0.7, 20);
+    expect(clearlyConfiguredFrom(bonds, clear, [0], [4])).toEqual(configuredFrom(bonds, clear, [0], [4]));
+    const unclear = at(0.05, 80);
+    expect([configuredFrom(bonds, unclear, [0], [4])].map((r) => [r.centres.length, r.doubles.length])).toEqual([[1, 1]]);
+    expect(clearlyConfiguredFrom(bonds, unclear, [0], [4])).toEqual({ centres: [], doubles: [] });
+  });
+
+  it("two groups about a line: on one side of it or not, and which way they turn, each where it is clear; neither for a group on the line", () => {
+    const [a, b]: Place[] = [[0, 0, 0], [0, 0, 1.3]];
+    const turned = (by: number) => clearTurnAt(a, b, [1, 0, -0.6], [Math.cos((by * Math.PI) / 180), Math.sin((by * Math.PI) / 180), 1.9]);
+    expect([0, 50, 70, 90, 110, 130, 180].map((by) => turned(by).cis)).toEqual([true, true, null, null, null, false, false]);
+    const one = turned(90).sense;
+    expect(Math.abs(one)).toBe(1);
+    expect([0, 20, 40, 140, 160, 180, 270, 320].map((by) => turned(by).sense)).toEqual([0, 0, one, one, 0, 0, -one, -one]);
+    expect(clearTurnAt(a, b, [0.1, 0, -1.4], [1, 0, 1.9])).toEqual({ cis: null, sense: 0 });
+    expect(clearTurnAt(a, b, [1, 0, -0.6], [0, 0, 2.6])).toEqual({ cis: null, sense: 0 });
+    expect(clearTurnAt(a, a, [1, 0, -0.6], [1, 0, 1.9])).toEqual({ cis: null, sense: 0 });
   });
 });

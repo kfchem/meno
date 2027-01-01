@@ -3,7 +3,7 @@ import { pageTextFrom } from "../../../../lib/pdf/text";
 import { boxOnSheet, indexOnce, mentionUnder } from "./compoundLens";
 
 const indexPdf = vi.hoisted(() => vi.fn(() => Promise.resolve()));
-vi.mock("./compoundIndex", () => ({ indexPdf }));
+vi.mock("./compoundIndex", () => ({ indexPdf, onIndexRead: () => () => {} }));
 vi.mock("./pdfStructures", () => ({ pdfPageLabels: () => () => Promise.resolve([]) }));
 
 /** A line of words, each letter 6 points wide from x = 72, 12 points tall from y = 100; the words in `bold` set bold. */

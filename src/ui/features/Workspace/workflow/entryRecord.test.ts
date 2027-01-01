@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { FREQUENCY, geometryKey } from "../../../../lib/entry";
 import { entryOfSet, type SetEntry } from "./entries";
-import { compoundKey, runMeno } from "./meno";
+import { runMeno } from "./meno";
+import { compoundKey } from "./compoundKeys";
 import { speciesKept } from "./run";
 import type { StepKind } from "./kinds";
 

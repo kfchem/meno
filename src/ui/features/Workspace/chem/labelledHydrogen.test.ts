@@ -4,7 +4,8 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Bond, Model } from "../store/types";
 import { cleanUp } from "./cleanUp";
 import { cipMarksOf } from "./cipMarks";
-import { layoutJob, sameStereo } from "./engineLayout";
+import { layoutJob } from "./engineLayout";
+import { sameStereo } from "./sameStereo";
 import { measured } from "../../../../testing/timeouts";
 
 // An H with a mass number - a 2H, a 3H - on a stereocentre, through Clean-up (docs/EDITOR-2D.md, Clean-up on the engine): kept, as drawn,

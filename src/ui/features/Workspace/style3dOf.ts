@@ -5,7 +5,7 @@
  */
 import type { Style3D } from "../../../lib/chem/style3d";
 import { DEFAULT_WORKSPACE_3D, style3dIn } from "../../../lib/chem/workspaceStyle3d";
-import { useAppSettings } from "../../../lib/settings/appSettings";
+import { drawnBy } from "../../../lib/settings/drawnBy";
 import type { EditorState } from "./store/types";
 import type { WorkspaceDocument } from "./document";
 import type { RunWith } from "./workflow/run";
@@ -18,7 +18,7 @@ import { reachOverFrames } from "./utils/molecule3d";
  */
 export function style3dOf(st: Partial<Pick<EditorState, "docStyle3d">>): Style3D {
   // (a page that is no workspace's - an abbreviation's picture: Meno's own)
-  return style3dIn(st.docStyle3d ?? DEFAULT_WORKSPACE_3D, useAppSettings.getState().style3d);
+  return style3dIn(st.docStyle3d ?? DEFAULT_WORKSPACE_3D, drawnBy().style3d);
 }
 
 /**
@@ -29,16 +29,18 @@ export function style3dOf(st: Partial<Pick<EditorState, "docStyle3d">>): Style3D
  */
 export const extentIn = (doc: Pick<WorkspaceDocument, "style3d">): RunWith["extentOf"] => {
   const style = style3dOf({ docStyle3d: doc.style3d });
-  // (a molecule's reach, turned as it is made - none: worked out once for each molecule and style, as every edit asks of every set's)
+  // (a molecule's reach, turned as it is made and as its set was laid out for it: each worked out once for each molecule and style, as every edit asks of every set's)
   let reach = reachedIn.get(style);
   if (!reach) reachedIn.set(style, (reach = new WeakMap()));
   return (m, turn) => {
-    if (turn) return reachOverFrames({ ...m, id: 0 }, style, turn);
     let found = reach!.get(m);
-    if (!found) reach!.set(m, (found = reachOverFrames({ ...m, id: 0 }, style, turn)));
-    return found;
+    if (!found) reach!.set(m, (found = new Map()));
+    const key = turn?.join() ?? "";
+    let r = found.get(key);
+    if (!r) found.set(key, (r = reachOverFrames({ ...m, id: 0 }, style, turn)));
+    return r;
   };
 };
 
-/** How far each molecule reaches, by the style in 3D it was worked out in (`extentIn`). */
-const reachedIn = new WeakMap<Style3D, WeakMap<object, { x0: number; x1: number; y0: number; y1: number }>>();
+/** How far each molecule reaches, by the style in 3D it was worked out in and how it is turned (`extentIn`). */
+const reachedIn = new WeakMap<Style3D, WeakMap<object, Map<string, { x0: number; x1: number; y0: number; y1: number }>>>();

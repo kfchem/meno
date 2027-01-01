@@ -1,18 +1,22 @@
 import { describe, expect, it, vi } from "vitest";
-import { writeMolfile } from "../../../../lib/chem/molWriter";
 import { readSmiles } from "../../../../lib/chem/smiles";
 import { MENO } from "../../../../lib/chem/style";
 import { readStereo } from "../../../../lib/layout/drawn";
+import { createWorkspaceDocument } from "../document";
+import { connectStoreToDocument, createEditorStore } from "../store";
+import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { cleanUp } from "./cleanUp";
 import { drawingOf } from "./drawing";
+import { nextFree } from "./pieces";
 import { identity } from "../../../../lib/chem/identity";
-import { identityInputOf } from "./identityOf";
+import { identityInputOf, identityOfDrawn, labelsDrawnOut } from "./identityOf";
+import { smilesInput } from "../../../../lib/layout/smilesInput";
 
 /**
- * An N-aryl oxaziridine's N, pasted as a SMILES, through `structureFromSmiles` itself - what a paste and Quick Add call - with the plugin
- * stood in for as it answers: its drawing of the SMILES (a MOL block with no wedge) and its configuration, which holds the ring carbon and
- * not the N (its toolkit keeps no configuration at an N bonded to an aromatic ring). Meno keeps one there (perception/stereo/lonePairs),
- * so the N's configuration is Meno's own reading of the text. Meno's layout and reading back are not stood in for.
+ * An N-aryl oxaziridine's N, pasted as a SMILES, through `structureFromSmiles` itself - what a paste and Quick Add call - read by Meno's
+ * own reader and laid out by its engine, no plugin at hand. Meno keeps a configuration at an N bonded to an aromatic ring
+ * (perception/stereo/lonePairs), so the N's configuration is drawn as the text writes it.
  *
  * Atoms of C[C@@]1(c2ccccc2)[N@](c2ccccc2)O1, in the order written: C0 (methyl), C1 (ring C), c2-c7 (C-phenyl), N8, c9-c14 (N-phenyl),
  * O15. The N is written after C1, then its branch c9, then O15: no ring-closure digit at the N.
@@ -21,23 +25,12 @@ const ARYL = (n: "@" | "@@") => `C[C@@]1(c2ccccc2)[N${n}](c2ccccc2)O1`;
 const N = 8;
 const [C1, C9, O15] = [1, 9, 15];
 
-let configuration: unknown = undefined;
-/** The plugin's picture where a test gives its own (a block with the plugin's marks in it), else `pluginBlock`'s. */
-let picture: ((smi: string) => string) | null = null;
 vi.mock("../../../../lib/roles/worker", () => ({
-  chemWorker: async () => ({
-    request: async (op: string, args: { smiles?: string }) => {
-      if (op === "from_smiles") return { molblock: (picture ?? pluginBlock)(args.smiles ?? ""), ...(configuration ? { configuration } : {}) };
-      return { read: true, elements: [] };
-    },
-  }),
+  chemAtHand: async () => false,
+  chemWorker: async () => {
+    throw new Error("no plugin is asked here");
+  },
 }));
-
-/** The plugin's picture: the same atoms and bonds, flat, no wedge. */
-function pluginBlock(smi: string): string {
-  const m = drawnFromSmiles(smi.replace(/\[([CN])@+\]/g, "$1"));
-  return writeMolfile({ atoms: m.atoms.map(({ id, x, y, el }) => ({ id, x, y, el })), bonds: m.bonds.map(({ id, a, b, order }) => ({ id, a, b, order })) });
-}
 
 /**
  * By hand, from the drawing alone: the sign of det(b - a, c - a, d - a) for the N's four places in the order SMILES takes them -
@@ -74,6 +67,16 @@ function handSense(drawn: Awaited<ReturnType<typeof paste>>, centre = N, order: 
   return Math.sign(u[0] * (v[1] * w[2] - v[2] * w[1]) - u[1] * (v[0] * w[2] - v[2] * w[0]) + u[2] * (v[0] * w[1] - v[1] * w[0]));
 }
 
+/** A drawing on a page of its own, cleaned up. */
+async function cleanedUp(model: Model): Promise<Model> {
+  const doc = createWorkspaceDocument();
+  doc.reset({ ...doc.getState(), model, nextId: nextFree(model) });
+  const store = createEditorStore(doc);
+  connectStoreToDocument(store, doc);
+  await cleanUp(store, null);
+  return store.getState().model;
+}
+
 async function paste(smi: string) {
   const { structureFromSmiles } = await import("./fromSmiles");
   return structureFromSmiles(smi, MENO);
@@ -88,9 +91,6 @@ describe("an N-aryl oxaziridine's N, pasted as a SMILES", () => {
   });
 
   it("is drawn with a wedge or hashed bond at the N stating what the SMILES says, the twins opposite, and read back so", async () => {
-    // (the plugin's configuration, as its toolkit gives it for this text: the ring carbon only)
-    configuration = { centres: [{ atom: 1, neighbours: [0, 2, 8, 15], sense: -1 }], doubles: [] };
-    picture = null;
     const senses: number[] = [];
     const read: number[] = [];
     for (const n of ["@", "@@"] as const) {
@@ -115,33 +115,24 @@ describe("an N-aryl oxaziridine's N, pasted as a SMILES", () => {
     expect(read).toEqual([readSmiles(ARYL("@")).atoms[N].tetra!.volume, readSmiles(ARYL("@@")).atoms[N].tetra!.volume]);
   });
 
-  it("does not say the N is left open: what the plugin leaves open, less the centres Meno's own reading gives", async () => {
-    const { lonePairsGivenOf, specified } = await import("./fromSmiles");
-    const plugin = { centres: [{ atom: 1, neighbours: [0, 2, 8, 15], sense: -1 as const }], doubles: [] };
-    const own = lonePairsGivenOf(ARYL("@"), pluginBlock(ARYL("@")), plugin);
-    expect(own.map((c) => c.atom)).toEqual([N]);
-    // (the plugin's own count, the ring carbon configured: the N alone left open)
-    const left = { atoms: [N], bonds: [], cumulenes: [], cumulated: [] };
-    expect(specified(left as never, [], pluginBlock(ARYL("@")), own).atoms).toEqual([]);
-    // (a centre the plugin's reading holds is never read again by Meno's)
-    expect(lonePairsGivenOf(ARYL("@"), pluginBlock(ARYL("@")), { centres: [...plugin.centres, { atom: N, neighbours: [1, 9, 15], sense: 1 }], doubles: [] })).toEqual([]);
+  it("does not say the N is left open: Meno's own reading gives it", async () => {
+    const { structureFromSmiles } = await import("./fromSmiles");
+    const drawn = await structureFromSmiles(ARYL("@"), MENO);
+    // (nothing left open: the ring carbon and the N each given)
+    expect(drawn.stereoOpen).toBeUndefined();
   });
 
-  it("draws no wedge at an N-acyl oxaziridine's N, written with @: it keeps no configuration", async () => {
-    // (CC(=O)[N@]1OC1(C)C: C0 C1 O2 N3 O4 C5 C6 C7 - the plugin's configuration holds nothing)
-    configuration = { centres: [], doubles: [] };
-    picture = null;
-    const drawn = await paste("CC(=O)[N@]1OC1(C)C");
-    const n = drawn.atoms[3].id;
-    expect(drawn.bonds.filter((b) => (b.a === n || b.b === n) && (b.stereo === "up" || b.stereo === "down"))).toEqual([]);
+  it("refuses an N-acyl oxaziridine's N written with @, saying where: it keeps no configuration", async () => {
+    // (CC(=O)[N@]1OC1(C)C: C0 C1 O2 N3 O4 C5 C6 C7 - an amide's N, flat: no configuration, and a mark no drawing can state)
+    await expect(paste("CC(=O)[N@]1OC1(C)C")).rejects.toMatchObject({ name: "SmilesNotRead", at: 6, length: 4 });
+    await expect(paste("CC(=O)[N@]1OC1(C)C")).rejects.toThrow(/its 4th atom, \[N@\], has a mark/);
   });
 
   /**
-   * The four stereoisomers - the ring carbon and the N each of either hand - and the N-methyl ones, through the paste, as the plugin answers in
-   * two forms: with its configuration beside its drawing, and with none (a plugin that sends none: its block's own marks are then the
-   * drawing's reading). Each must draw BOTH centres, each by a mark of its own narrow at it (handSense reads 0 where every bond at a centre is
-   * plain), stating the hand written, and read back as the molecule written: the same identity as a second writing of it, in another atom order
-   * and read by Meno's own reader with no plugin, whose marks are worked out by hand below. The four identities differ.
+   * The four stereoisomers - the ring carbon and the N each of either hand - and the N-methyl ones, through the paste. Each must draw BOTH
+   * centres, each by a mark of its own narrow at it (handSense reads 0 where every bond at a centre is plain), stating the hand written, and
+   * read back as the molecule written: the same identity as a second writing of it, in another atom order, whose marks are worked out by
+   * hand below. The four identities differ.
    *
    * By hand, for the second writings: `c1ccccc1[C@]1(C)[N@](...)O1` puts the ring carbon's neighbours in the order C-phenyl, O (the ring-closure
    * digit), methyl, N; the first writing's order is methyl, O, C-phenyl, N - one swap (methyl with C-phenyl) - so `[C@@]` there is `[C@]` here.
@@ -156,40 +147,114 @@ describe("an N-aryl oxaziridine's N, pasted as a SMILES", () => {
   const other = (m: "@" | "@@") => (m === "@" ? "@@" : "@");
   // (N-aryl: C0 C1 c2-c7 N8 c9-c14 O15; N-methyl: C0 C1 c2-c7 N8 C9 O10)
   const CASES = [
-    { name: "N-phenyl", write: (c: string, n: string) => `C[C${c}]1(c2ccccc2)[N${n}](c2ccccc2)O1`, second: (c: string, n: string) => `c1ccccc1[C${c}]1(C)[N${n}](c2ccccc2)O1`, o: 15, nOf: 9, pluginHasN: false },
-    { name: "N-methyl", write: (c: string, n: string) => `C[C${c}]1(c2ccccc2)[N${n}](C)O1`, second: (c: string, n: string) => `c1ccccc1[C${c}]1(C)[N${n}](C)O1`, o: 10, nOf: 9, pluginHasN: true },
+    { name: "N-phenyl", write: (c: string, n: string) => `C[C${c}]1(c2ccccc2)[N${n}](c2ccccc2)O1`, second: (c: string, n: string) => `c1ccccc1[C${c}]1(C)[N${n}](c2ccccc2)O1`, o: 15, nOf: 9 },
+    { name: "N-methyl", write: (c: string, n: string) => `C[C${c}]1(c2ccccc2)[N${n}](C)O1`, second: (c: string, n: string) => `c1ccccc1[C${c}]1(C)[N${n}](C)O1`, o: 10, nOf: 9 },
   ];
-  // (the plugin's configuration, as measured for the [C@@] [N@] writings - the ring carbon [0, 2, 8, O] sense -1; the N-methyl's N [1, 9, O]
-  //  sense +1, an N-aryl's none - each sign turned with the hand written)
-  const pluginConfiguration = (k: (typeof CASES)[number], c: string, n: string) => ({
-    centres: [
-      { atom: 1, neighbours: [0, 2, 8, k.o], sense: c === "@@" ? -1 : 1 },
-      ...(k.pluginHasN ? [{ atom: 8, neighbours: [1, 9, k.o], sense: n === "@" ? 1 : -1 }] : []),
-    ],
-    doubles: [],
-  });
-  // (a plugin that sends no configuration: its block carries its own marks - the carbon's, and the N's where its toolkit keeps one)
-  const markedBlock = (k: (typeof CASES)[number]) => (smi: string) => {
-    const m = drawnFromSmiles(k.pluginHasN ? smi : smi.replace(/\[N@+\]/, "N"));
-    return writeMolfile({ atoms: m.atoms.map(({ id, x, y, el }) => ({ id, x, y, el })), bonds: m.bonds.map(({ id, a, b, order, stereo, narrow }) => ({ id, a, b, order, stereo, narrow })) });
-  };
 
   for (const k of CASES)
-    for (const form of ["with its configuration", "with none"] as const)
-      it(`draws both centres of each ${k.name} stereoisomer, the plugin answering ${form}`, async () => {
-        const ids: string[] = [];
-        for (const { c, n } of ISOMERS) {
-          configuration = form === "with none" ? undefined : pluginConfiguration(k, c, n);
-          picture = form === "with none" ? markedBlock(k) : null;
-          const smi = k.write(c, n);
-          const drawn = await paste(smi);
-          // (by hand: [C@@] is clockwise seen from the methyl, so +1, [C@] -1; [N@] anticlockwise seen from the ring carbon, so -1, [N@@] +1)
-          expect(handSense(drawn, C1, [0, k.o, 2, N]), `${smi}: the ring carbon`).toBe(c === "@@" ? 1 : -1);
-          expect(handSense(drawn, N, [C1, "lp", k.nOf, k.o]), `${smi}: the N`).toBe(n === "@@" ? 1 : -1);
-          const id = identity(identityInputOf(drawn).input).text;
-          expect(id, `${smi}: read back as its second writing`).toBe(identity(identityInputOf(drawnFromSmiles(k.second(other(c), n))).input).text);
-          ids.push(id);
-        }
-        expect(new Set(ids).size).toBe(4);
-      });
+    it(`draws both centres of each ${k.name} stereoisomer`, async () => {
+      const ids: string[] = [];
+      for (const { c, n } of ISOMERS) {
+        const smi = k.write(c, n);
+        const drawn = await paste(smi);
+        // (by hand: [C@@] is clockwise seen from the methyl, so +1, [C@] -1; [N@] anticlockwise seen from the ring carbon, so -1, [N@@] +1)
+        expect(handSense(drawn, C1, [0, k.o, 2, N]), `${smi}: the ring carbon`).toBe(c === "@@" ? 1 : -1);
+        expect(handSense(drawn, N, [C1, "lp", k.nOf, k.o]), `${smi}: the N`).toBe(n === "@@" ? 1 : -1);
+        const id = identity(identityInputOf(drawn).input).text;
+        expect(id, `${smi}: read back as its second writing`).toBe(identity(identityInputOf(drawnFromSmiles(k.second(other(c), n))).input).text);
+        ids.push(id);
+      }
+      expect(new Set(ids).size).toBe(4);
+    });
+});
+
+describe("a sulfur, a phosphorus or a selenium centre as a SMILES, no plugin at hand", () => {
+  /**
+   * Each SMILES, `#` the centre's mark, and its atoms round that centre in the order OpenSMILES takes them (the atom written before it, its
+   * lone pair, then the rest as written, a ring-closure digit's atom where the digit stands), counted by hand. `@` is anticlockwise seen
+   * from the first, -1 by `handSense`; `@@` clockwise, +1. A centre with four groups and no lone pair (a sulfoximine's S) has two marks.
+   */
+  const LP = "lp" as const;
+  const CENTRES: { name: string; smiles: string; at: number; round: (number | "lp")[]; marks?: number }[] = [
+    { name: "ethyl phenyl sulfoxide", smiles: "CC[S#](=O)c1ccccc1", at: 2, round: [1, LP, 3, 4] },
+    { name: "isopropyl phenyl sulfoxide", smiles: "CC(C)[S#](=O)c1ccccc1", at: 3, round: [1, LP, 4, 5] },
+    { name: "tert-butyl phenyl sulfoxide", smiles: "CC(C)(C)[S#](=O)c1ccccc1", at: 4, round: [1, LP, 5, 6] },
+    { name: "phenyl p-tolyl sulfoxide", smiles: "Cc1ccc(cc1)[S#](=O)c1ccccc1", at: 7, round: [4, LP, 8, 9] },
+    { name: "omeprazole", smiles: "COc1ccc2[nH]c(nc2c1)[S#](=O)Cc1ncc(C)c(OC)c1C", at: 11, round: [7, LP, 12, 13] },
+    { name: "modafinil", smiles: "NC(=O)C[S#](=O)C(c1ccccc1)c1ccccc1", at: 4, round: [3, LP, 5, 6] },
+    { name: "an N-tert-butanesulfinyl imine, E", smiles: "CC(C)(C)[S#](=O)/N=C/c1ccccc1", at: 4, round: [1, LP, 5, 6] },
+    { name: "an N-tert-butanesulfinyl imine, Z", smiles: "CC(C)(C)[S#](=O)/N=C\\c1ccccc1", at: 4, round: [1, LP, 5, 6] },
+    { name: "an N-tert-butanesulfinyl ketimine, E", smiles: "CC(C)(C)[S#](=O)/N=C(C)/c1ccccc1", at: 4, round: [1, LP, 5, 6] },
+    { name: "tert-butanesulfinamide", smiles: "CC(C)(C)[S#](N)=O", at: 4, round: [1, LP, 5, 6] },
+    { name: "an N-benzyl tert-butanesulfinamide", smiles: "CC(C)(C)[S#](=O)NCc1ccccc1", at: 4, round: [1, LP, 5, 6] },
+    { name: "an N-(1-phenylethyl) tert-butanesulfinamide", smiles: "CC(C)(C)[S#](=O)N[C@@H](C)c1ccccc1", at: 4, round: [1, LP, 5, 6] },
+    { name: "methyl p-toluenesulfinate", smiles: "CO[S#](=O)c1ccc(C)cc1", at: 2, round: [1, LP, 3, 4] },
+    { name: "isopropyl benzenesulfinate", smiles: "CC(C)O[S#](=O)c1ccccc1", at: 4, round: [3, LP, 5, 6] },
+    { name: "allicin's thiosulfinate", smiles: "C=CCS[S#](=O)CC=C", at: 4, round: [3, LP, 5, 6] },
+    { name: "a sulfilimine", smiles: "CC[S#](=Nc1ccccc1)c1ccccc1", at: 2, round: [1, LP, 3, 10] },
+    { name: "an N-tosyl sulfilimine", smiles: "CC(C)[S#](=NS(=O)(=O)c1ccc(C)cc1)c1ccccc1", at: 3, round: [1, LP, 4, 15] },
+    { name: "a sulfoximine with its NH", smiles: "C[S#](=N)(=O)c1ccccc1", at: 1, round: [0, 2, 3, 4], marks: 2 },
+    { name: "an N-methyl S-isopropyl sulfoximine", smiles: "CC(C)[S#](=O)(=NC)c1ccccc1", at: 3, round: [1, 4, 5, 7], marks: 2 },
+    { name: "2-methylthiolane 1-oxide", smiles: "O=[S#]1CCC[C@H]1C", at: 1, round: [0, LP, 5, 2] },
+    { name: "2-methylthiolane 1-oxide, its carbon left open", smiles: "O=[S#]1CCCC1C", at: 1, round: [0, LP, 5, 2] },
+    { name: "4-methylthiane 1-oxide", smiles: "O=[S#]1CC[C@H](C)CC1", at: 1, round: [0, LP, 7, 2] },
+    { name: "an S+-O- sulfoxide", smiles: "CC(C)[S#+]([O-])c1ccccc1", at: 3, round: [1, LP, 4, 5] },
+    { name: "a sulfonium", smiles: "CC(C)[S#+](CC)c1ccccc1", at: 3, round: [1, LP, 4, 6] },
+    { name: "a phosphine", smiles: "CC(C)[P#](CC)c1ccccc1", at: 3, round: [1, LP, 4, 6] },
+    { name: "isopropyl phenyl selenoxide", smiles: "CC(C)[Se#](=O)c1ccccc1", at: 3, round: [1, LP, 4, 5] },
+  ];
+
+  it.each(CENTRES)("$name is drawn with its configuration on a single bond, each hand its own, the same typed, pasted, in a conversation and cleaned up", async ({ smiles, at, round, marks: many = 1 }) => {
+    const { smilesDrawing, ownSmilesPlaced } = await import("./fromSmiles");
+    const { withoutStereoOpen } = await import("./openSaid");
+    const said: string[] = [];
+    for (const [mark, sense] of [["@", -1], ["@@", 1]] as const) {
+      const text = smiles.replace("#", mark);
+      const pasted = withoutStereoOpen(await paste(text));
+      const marks = pasted.bonds.filter((b) => (b.stereo === "up" || b.stereo === "down") && b.narrow === pasted.atoms[at].id);
+      expect(marks, text).toHaveLength(many);
+      for (const b of marks) expect(b.order, `${text}: no double bond wedged`).toBe(1);
+      expect(handSense(pasted, at, round), text).toBe(sense);
+      const read = identityOfDrawn(labelsDrawnOut(pasted)).text;
+      expect(read, text).toBe(identity(smilesInput(text)).text);
+      said.push(read);
+      // (the drawing itself: its atoms' places and its marks)
+      const drawing = (m: Pick<Model, "atoms" | "bonds">) => ({ atoms: m.atoms.map((a) => [a.el, a.x.toFixed(6), a.y.toFixed(6)]), marks: m.bonds.map((b) => [b.order, b.stereo ?? "none"]) });
+      expect(drawing(withoutStereoOpen(await smilesDrawing(text, MENO))), `${text}, typed`).toEqual(drawing(pasted));
+      expect(drawing(await ownSmilesPlaced(text, MENO)), `${text}, in a conversation`).toEqual(drawing(pasted));
+      const cleaned = await cleanedUp(pasted);
+      expect(identityOfDrawn(labelsDrawnOut(cleaned)).text, `${text}, cleaned up`).toBe(read);
+      const again = cleaned.bonds.filter((b) => (b.stereo === "up" || b.stereo === "down") && b.narrow === pasted.atoms[at].id);
+      expect(again.map((b) => [b.id, b.stereo]), `${text}, cleaned up`).toEqual(marks.map((b) => [b.id, b.stereo]));
+    }
+    expect(said[0]).not.toBe(said[1]);
+  });
+
+  it("keeps a sulfinyl imine's E and Z beside its S: four isomers, the S and the phenyl drawn on the sides of N=C the text gives", async () => {
+    const { withoutStereoOpen } = await import("./openSaid");
+    const ids = new Set<string>();
+    for (const mark of ["@", "@@"])
+      for (const [slash, together] of [["/", false], ["\\", true]] as const) {
+        // (C0 C1 C2 C3 S4 O5 N6 C7 c8: S/N=C/c trans, E; S/N=C\c cis, Z)
+        const text = `CC(C)(C)[S${mark}](=O)/N=C${slash}c1ccccc1`;
+        const drawn = withoutStereoOpen(await paste(text));
+        const [s, n, c, ph] = [4, 6, 7, 8].map((i) => drawn.atoms[i]);
+        const side = (p: { x: number; y: number }) => Math.sign((c.x - n.x) * (p.y - n.y) - (c.y - n.y) * (p.x - n.x));
+        expect(side(s) * side(ph), text).toBe(together ? 1 : -1);
+        ids.add(identityOfDrawn(labelsDrawnOut(drawn)).text);
+      }
+    expect(ids.size).toBe(4);
+  });
+
+  it("says an imine's E or Z is left open where the text gives only the S, and still draws the S", async () => {
+    const { structureFromSmiles } = await import("./fromSmiles");
+    const drawn = await structureFromSmiles("CC(C)(C)[S@](=O)N=Cc1ccccc1", MENO);
+    expect(drawn.stereoOpen).toMatchObject({ centres: 0, bonds: 1 });
+    expect(handSense(drawn, 4, [1, LP, 5, 6])).toBe(-1);
+  });
+
+  it("adds no mark at any other atom: tert-butyl phenyl sulfoxide has the one, with no centre but its S", async () => {
+    const drawn = await paste("CC(C)(C)[S@@](=O)c1ccccc1");
+    expect(drawn.bonds.filter((b) => b.stereo && b.stereo !== "none")).toHaveLength(1);
+  });
 });

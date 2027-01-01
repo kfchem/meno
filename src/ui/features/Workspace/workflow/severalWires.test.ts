@@ -9,6 +9,7 @@ import { programEntries } from "./programs";
 import { runStep, whyNot, type RunWith } from "./run";
 import { readWorkflow } from "./saved";
 import type { Table } from "../../../../lib/table";
+import "../../../../testing/runsThere";
 
 const W: RunWith = { extentOf: () => ({ x0: -1, x1: 1, y0: -1, y1: 1 }), byOf: () => "meno", now: 1000 };
 
@@ -241,7 +242,7 @@ describe("several wires into one input (docs/WORKFLOWS.md, *Several wires into o
     let doc = addStep(d0, "filter", 10, -40, { conditions: "number ≥ 1", match: "all" });
     const filter = doc.steps![doc.steps!.length - 1].id;
     doc = connect(connect(connect(doc, { set: low }, filter), { set: high }, step), { set: resultOf(doc, filter, "out")!.id }, step);
-    expect(procedureLine({ sets: doc.sets!, steps: doc.steps!, wires: doc.wires! })).toBe("Filter · Meno → Duplicates · Meno");
+    expect(procedureLine({ sets: doc.sets!, steps: doc.steps!, wires: doc.wires! })).toBe("Filter · Meno → Remove duplicates · Meno");
   });
 
   it("lead a saved procedure's line past the furthest step that feeds any of them", () => {
@@ -254,7 +255,7 @@ describe("several wires into one input (docs/WORKFLOWS.md, *Several wires into o
     doc = connect(connect(doc, { set: low }, filter), { set: resultOf(doc, filter, "out")!.id }, tag);
     doc = connect(connect(doc, { set: resultOf(doc, filter, "out")!.id }, step), { set: resultOf(doc, tag, "out")!.id }, step);
     expect(wiresInto(doc, step)).toHaveLength(2);
-    expect(procedureLine({ sets: doc.sets!, steps: doc.steps!, wires: doc.wires! })).toBe("Filter · Meno → Tag · Meno → Duplicates · Meno");
+    expect(procedureLine({ sets: doc.sets!, steps: doc.steps!, wires: doc.wires! })).toBe("Filter · Meno → Tag · Meno → Remove duplicates · Meno");
   });
 
   it("are kept through a save and opening again, each as it was", () => {

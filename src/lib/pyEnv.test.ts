@@ -8,9 +8,11 @@ const files = new Map<string, string>();
 // (where each was written and looked for: the app's resources, or its local data)
 const wroteIn = new Map<string, string>();
 const lookedIn = new Map<string, number>();
+// (the folders made, by their paths in the local data folder)
+const made: string[] = [];
 const commands: { cmd: string; args?: Record<string, unknown> }[] = [];
 const asked: ConsentRequest[] = [];
-const state = { missing: [] as string[], changed: [] as string[], unreadable: [] as string[], allowed: true, granted: new Set<string>(), checkMs: 0 };
+const state = { missing: [] as string[], changed: [] as string[], unreadable: [] as string[], allowed: true, granted: new Set<string>(), checkMs: 0, here: false };
 
 vi.mock("@tauri-apps/plugin-fs", () => ({
   BaseDirectory: { AppData: 1, Resource: 2, AppLocalData: 3 },
@@ -22,7 +24,7 @@ vi.mock("@tauri-apps/plugin-fs", () => ({
     if (!files.has(p)) throw new Error(`no ${p}`);
     return files.get(p)!;
   },
-  mkdir: async () => {},
+  mkdir: async (p: string) => void made.push(p),
 }));
 vi.mock("@tauri-apps/plugin-os", () => ({ platform: () => "macos", arch: () => "aarch64" }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
@@ -37,6 +39,10 @@ vi.mock("@tauri-apps/api/core", () => ({
     commands.push({ cmd, args });
     if (cmd === "py_env_python_path_uv") return "/data/uv/plugin-lumen/venv/bin/python";
     if (cmd === "py_env_setup_uv") return void files.set(VENV_PYTHON, "");
+    if (cmd === "py_env_setup_uv_here") {
+      if (state.here) files.set(`${(args!.payload as { venvHome: string }).venvHome}/bin/python`, "");
+      return state.here;
+    }
     if (cmd === "plugin_files") {
       if (args?.fetch) state.missing = state.changed = [];
       // (asked only whether they are there: none read through - one changed at its own size not known - and at once)
@@ -50,6 +56,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     }
   },
 }));
+const offline = vi.hoisted(() => ({ now: false }));
 vi.mock("./net/network", () => ({
   // (a purpose allowed is not asked again - unless the request says to, as Meno's does: lib/net/network)
   askToConnect: async (r: ConsentRequest) => {
@@ -58,15 +65,20 @@ vi.mock("./net/network", () => ({
     if (state.allowed) state.granted.add(r.purpose);
     return state.allowed;
   },
+  // (nothing comes: how far a set-up has come is pyEnvStop.test's)
+  useNetwork: { getState: () => ({ connections: [], offline: offline.now }), subscribe: () => () => {} },
 }));
 
+(await import("../test/appsPlugins")).appsPlugins();
 const { ensurePyEnv, pyEnvReady, setUpFiles, setUpQuestions, useCheckingFiles } = await import("./pyEnv");
 // (what was said of a check of its files, as the check went)
 const checkingSeen: string[] = [];
 const { PLUGINS } = await import("./calc/catalog");
 
 const VENV_PYTHON = "uv/plugin-lumen/venv/bin/python";
-const STAMP = "uv/stamps/plugin-lumen.json";
+// (its record of being set up: outside uv's own folder, whose contents run - and where a Meno before this one kept it)
+const STAMP = "env-stamps/uv/plugin-lumen.json";
+const OLD_STAMP = "uv/stamps/plugin-lumen.json";
 const lumen = PLUGINS.find((p) => p.id === "lumen")!;
 const dmg = lumen.downloads.find((d) => d.system === "macos")!;
 
@@ -80,6 +92,8 @@ describe("setting a plugin up, with what it downloads besides", () => {
   beforeEach(() => {
     files.clear();
     files.set(lumen.lock, LOCK);
+    wroteIn.clear();
+    made.length = 0;
     commands.length = 0;
     asked.length = 0;
     state.missing = [dmg.file];
@@ -89,6 +103,7 @@ describe("setting a plugin up, with what it downloads besides", () => {
     checkingSeen.length = 0;
     state.allowed = true;
     state.granted.clear();
+    state.here = false;
   });
   const fetched = () => commands.some((c) => c.cmd === "plugin_files" && c.args?.fetch === true);
   const stamp = () => JSON.parse(files.get(STAMP) ?? "{}");
@@ -115,6 +130,48 @@ describe("setting a plugin up, with what it downloads besides", () => {
     expect(wroteIn.get(STAMP)).toBe("local");
     expect(lookedIn.get(STAMP)).toBe(3);
     expect(lookedIn.get(VENV_PYTHON)).toBe(3);
+  });
+
+  // (written or made in a maker's own folder - uv's, pixi's - whose contents run: none)
+  const inMakers = () => [...wroteIn.keys(), ...made].filter((p) => /^(uv|pixi)(\/|$)/i.test(p));
+
+  it("keeps its record of being set up outside its maker's folder - written there, and read there: set up once", async () => {
+    await ensurePyEnv("plugin-lumen");
+    expect(stamp().lockSha).toBe(await sha256(LOCK));
+    expect([...wroteIn.keys()]).toEqual([STAMP]);
+    expect(inMakers()).toEqual([]);
+    commands.length = 0;
+    asked.length = 0;
+    expect(await pyEnvReady("plugin-lumen")).toBe(true);
+    await ensurePyEnv("plugin-lumen");
+    expect(asked).toEqual([]);
+    expect(commands.map((c) => c.cmd)).not.toContain("py_env_setup_uv");
+  });
+
+  it("takes over the record a Meno before this one kept in its maker's folder - read there, written in its place, nothing written there - and sets nothing up again", async () => {
+    const byPixi = PLUGINS.find((p) => p.env === "pixi")!;
+    const kept = JSON.stringify({ lockSha: await sha256(LOCK), py: "3.12", files: [dmg.sha256] });
+    files.set(VENV_PYTHON, "");
+    files.set(OLD_STAMP, kept);
+    files.set(byPixi.lock, LOCK);
+    files.set(`pixi/${byPixi.profile}/activation.json`, "{}");
+    files.set(`pixi/stamps/${byPixi.profile}.json`, JSON.stringify({ lockSha: await sha256(LOCK), py: "3.12", files: setUpFiles(byPixi).map((f) => f.sha256) }));
+    state.missing = [];
+    // (as at launch, asked of each plugin: ready, its record taken over)
+    expect(await pyEnvReady("plugin-lumen")).toBe(true);
+    expect(await pyEnvReady(byPixi.profile)).toBe(true);
+    expect(stamp()).toEqual(JSON.parse(kept));
+    expect(wroteIn.get(STAMP)).toBe("local");
+    expect(files.has(`env-stamps/pixi/${byPixi.profile}.json`)).toBe(true);
+    // (used: nothing asked, nothing set up; the old record left as it was)
+    await ensurePyEnv("plugin-lumen");
+    expect(asked).toEqual([]);
+    expect(commands.map((c) => c.cmd)).not.toContain("py_env_setup_uv");
+    expect(files.get(OLD_STAMP)).toBe(kept);
+    expect(inMakers()).toEqual([]);
+    // (one in its place is read, not the old one)
+    files.set(OLD_STAMP, JSON.stringify({ lockSha: "another", py: "3.12" }));
+    expect(await pyEnvReady("plugin-lumen")).toBe(true);
   });
 
   it("sends the hosts the consent named with what sets it up, and with what fetches its files: all each may reach", async () => {
@@ -249,7 +306,7 @@ describe("setting a plugin up, with what it downloads besides", () => {
     commands.length = 0;
     state.granted.clear();
     state.allowed = false;
-    await expect(ensurePyEnv("plugin-lumen", { asked: gathered })).rejects.toThrow(/was not allowed it/);
+    await expect(ensurePyEnv("plugin-lumen", { asked: gathered })).rejects.toThrow(/and the download was declined\. Do this again, and allow it\./);
     expect(asked).toHaveLength(1);
     expect(commands.map((c) => c.cmd)).not.toContain("py_env_setup_uv");
     // (a question not among those asked with others - its words changed since: a file found changed, say - asked as ever)
@@ -262,7 +319,7 @@ describe("setting a plugin up, with what it downloads besides", () => {
 
   it("fetches nothing where the user says no", async () => {
     state.allowed = false;
-    await expect(ensurePyEnv("plugin-lumen")).rejects.toThrow(/was not allowed it/);
+    await expect(ensurePyEnv("plugin-lumen")).rejects.toThrow(/and the download was declined\. Do this again, and allow it\./);
     expect(commands.map((c) => c.cmd)).not.toContain("py_env_setup_uv");
     expect(fetched()).toBe(false);
     expect(files.has(STAMP)).toBe(false);
@@ -275,6 +332,68 @@ describe("setting a plugin up, with what it downloads besides", () => {
     await ensurePyEnv("plugin-lumen");
     expect(asked).toEqual([]);
     expect(fetched()).toBe(false);
+  });
+});
+
+describe("setting a plugin up out of what is on this computer already", () => {
+  // (a plugin that downloads nothing of its own, its lock naming no package: uv and Python are all it needs)
+  const plain = PLUGINS.find((p) => p.env !== "pixi" && !p.downloads.length)!;
+  const ALONE = "# Python alone\n";
+  const RECORD = `env-stamps/uv/${plain.profile}.json`;
+  const given = () => commands.map((c) => c.cmd).filter((c) => c.startsWith("py_env_setup"));
+  beforeEach(() => {
+    files.clear();
+    files.set(plain.lock, ALONE);
+    commands.length = asked.length = 0;
+    state.missing = [];
+    state.allowed = true;
+    state.granted.clear();
+    state.here = true;
+  });
+
+  it("asks nothing and downloads nothing where uv and Python are here - and the next time it is there", async () => {
+    await ensurePyEnv(plain.profile, { fromHere: true });
+    expect(asked).toEqual([]);
+    expect(given()).toEqual(["py_env_setup_uv_here"]);
+    expect(JSON.parse(files.get(RECORD)!)).toEqual({ lockSha: await sha256(ALONE), py: "3.12" });
+    await ensurePyEnv(plain.profile, { fromHere: true });
+    expect(given()).toEqual(["py_env_setup_uv_here"]);
+    expect(await pyEnvReady(plain.profile)).toBe(true);
+  });
+
+  it("says that Meno is offline where it is, and where to turn that off", async () => {
+    state.here = false;
+    state.allowed = false;
+    offline.now = true;
+    try {
+      await expect(ensurePyEnv(plain.profile, { fromHere: true })).rejects.toThrow(/and Meno is offline\. Turn off Work offline in Settings, Network, then do this again\./);
+    } finally {
+      offline.now = false;
+    }
+  });
+
+  it("asks as ever where they are not - and sets nothing up on a no", async () => {
+    state.here = false;
+    state.allowed = false;
+    await expect(ensurePyEnv(plain.profile, { fromHere: true })).rejects.toThrow(/and the download was declined\. Do this again, and allow it\./);
+    expect(asked).toHaveLength(1);
+    expect(given()).toEqual(["py_env_setup_uv_here"]);
+    expect(files.has(RECORD)).toBe(false);
+    state.allowed = true;
+    await ensurePyEnv(plain.profile, { fromHere: true });
+    expect(given()).toEqual(["py_env_setup_uv_here", "py_env_setup_uv_here", "py_env_setup_uv"]);
+  });
+
+  it("asks as ever where a file of its own is to be downloaded besides, and where it was not told to do without asking", async () => {
+    files.set(lumen.lock, ALONE);
+    state.missing = [dmg.file];
+    await ensurePyEnv("plugin-lumen", { fromHere: true });
+    expect(asked).toHaveLength(1);
+    expect(given()).toEqual(["py_env_setup_uv"]);
+    commands.length = asked.length = 0;
+    await ensurePyEnv(plain.profile);
+    expect(asked).toHaveLength(1);
+    expect(given()).toEqual(["py_env_setup_uv"]);
   });
 });
 

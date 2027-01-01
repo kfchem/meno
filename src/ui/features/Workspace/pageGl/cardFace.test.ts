@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { COLORS } from "../../../theme/colors";
 import { cardState } from "../workflow/cardState";
-import { CARD_H, CARD_W, PORT_STEP, portDown } from "../workflow/look";
-import { CARD, cardFace, cardLines, clamped, type CardFaceOf } from "./cardFace";
+import { CARD_H, CARD_TALL, CARD_W, PORT_STEP, portDown, PX } from "../workflow/look";
+import { CARD, cardFace, cardLines, clamped, edgeColour, ofShares, shares, TONE, type CardFaceOf } from "./cardFace";
+import { stepToward } from "./faded";
 import type { Box } from "./shapes";
 import { textWidth } from "./texts";
 import { pagePx } from "./units";
@@ -64,6 +65,28 @@ describe("a step's card, shut, drawn by WebGL", () => {
     expect(cardFace(card({ summary: long, state: { text: long, tone: "attention" } })).heightPx).toBeGreaterThan(CARD.h);
   });
 
+  it("says what a check found on the card itself once it has ended, on the room its log's line and bar had - no taller than placing keeps clear", () => {
+    const text = "2 of 2 kept \u00b7 3 in 3D checked and left in the set: caffeine.xyz, an odd number of electrons (C); nothing found in 2";
+    const ended = cardLines({ summary: "Check structures", state: { text, tone: "quiet" } });
+    expect(ended.state).toHaveLength(4);
+    expect(ended.state.join(" ")).toMatch(/caffeine\.xyz, an odd number of electrons/);
+    expect(ended.height).toBeLessThanOrEqual(CARD_TALL / PX);
+    // (while it runs, its log's line and its bar have theirs)
+    expect(cardLines({ summary: "Check structures", state: { text, tone: "quiet" }, said: "x", progress: 0.5 }).state).toHaveLength(2);
+    expect(cardLines({ summary: "Check structures", state: { text, tone: "quiet" }, said: "x" }).state).toHaveLength(3);
+    // (one that two lines hold, on those)
+    expect(cardLines({ summary: "Check structures", state: { text: "2 of 2 kept \u00b7 rest 1", tone: "quiet" } }).state).toHaveLength(1);
+  });
+
+  it("says that checks found nothing whole, on two lines, at every count", () => {
+    for (const n of [1, 2, 10, 99, 128, 1000, 12345])
+      for (const text of [`${n} of ${n} kept \u00b7 ${n} in 3D: nothing found`, `${n} of ${2 * n} kept \u00b7 ${n} in 3D: nothing found`]) {
+        const { state } = cardLines({ summary: "Check structures", state: { text, tone: "quiet" } });
+        expect(state.join(" ")).toBe(text);
+        expect(state.length).toBeLessThanOrEqual(2);
+      }
+  });
+
   it("names its inputs left of it, half a port's step above each, where it takes more than one", () => {
     const d = cardFace(card({ inputs: ["Molecules", "Reference"] }));
     const names = d.texts.filter((t) => t.key.includes(":input:"));
@@ -71,14 +94,30 @@ describe("a step's card, shut, drawn by WebGL", () => {
       ["Molecules", "end", 2 - pagePx(8), 3 - (portDown(0) - PORT_STEP / 2)],
       ["Reference", "end", 2 - pagePx(8), 3 - (portDown(1) - PORT_STEP / 2)],
     ]);
+    // (each further out by the room its count takes, as it comes)
+    const moved = cardFace(card({ inputs: ["Molecules", "Reference"], inputRooms: [0, 9] })).texts.filter((t) => t.key.includes(":input:"));
+    expect(moved.map((t) => t.x)).toEqual([2 - pagePx(8), 2 - pagePx(17)]);
     expect(cardFace(card({ inputs: [] })).texts.some((t) => t.key.includes(":input:"))).toBe(false);
   });
 
-  it("says its state in full in the page's tip as it is pointed at, and only then", () => {
-    const c = card({ state: { icon: "failed", text: "Failed · the program stopped", tone: "attention" }, stateTip: "Failed · the program stopped\nRun 2" });
-    expect(cardFace(c).tip).toBeNull();
-    expect(cardFace(c).regions.map((r) => r.part)).toEqual(["card", "state"]);
-    expect(cardFace(c, true).tip).toMatchObject({ text: "Failed · the program stopped\nRun 2" });
+  it("says in the page's tip, as its state is pointed at and only then, what the card has no room for and what its run named, never its own words again", () => {
+    const tipOf = (text: string, more: Partial<Parameters<typeof cardFace>[0]> = {}) => {
+      const c = card({ state: { icon: "done", text, tone: "base" }, ...more });
+      expect(cardFace(c).tip).toBeNull();
+      expect(cardFace(c, true).regions.map((r) => r.part)).toEqual(cardFace(c, true).tip ? ["card", "state"] : ["card"]);
+      return cardFace(c, true).tip?.text;
+    };
+    // (whole on one line, and on two)
+    expect(tipOf("3 of 5 made")).toBeUndefined();
+    expect(tipOf("It takes a table of restraints, not molecules")).toBeUndefined();
+    expect(tipOf("3 of 5 made", { named: "2 seeds made none" })).toBe("2 seeds made none");
+    // (cut)
+    const long = "The program stopped with an error while it read the geometry it was given, which holds two atoms at one place";
+    expect(tipOf(long)).toBe(long);
+    expect(tipOf(long, { named: "2 seeds made none" })).toBe(`${long}\n2 seeds made none`);
+    // (its counts alone on the card)
+    const counted = "0:08 \u00b7 4 conformers of 2 compounds \u00b7 12 of 30 failed (7: not converged; 5: the program stopped with an error)";
+    expect(tipOf(counted)).toBe(counted);
   });
 
   it("is a card's least height with one line each, counts a log's line in its height, and draws its bar from its words' column, never past full", () => {
@@ -114,5 +153,21 @@ describe("a step's card at any zoom", () => {
     for (const gone of ["big", "mark", "tint", "nameNamed", "nameMarked"]) expect([...d.texts, ...d.icons, ...d.shapes].some((x) => x.key.endsWith(`:${gone}`))).toBe(false);
     // (its name 13 page px: 13 screen px at a page scale of 1, 5.85 at 0.45, 2.6 at 0.2)
     for (const scale of [1, 0.45, 0.2]) expect(d.texts[0].sizePx * scale).toBeCloseTo(13 * scale, 12);
+  });
+});
+
+describe("a card's colours as they ease", () => {
+  it("has its edge go from the hairline to the accent through the colours between", () => {
+    expect([edgeColour(0), edgeColour(0.5), edgeColour(1)]).toEqual([COLORS.hairline, "#81a8b5", COLORS.base]);
+    expect((cardFace(card({ lineColour: edgeColour(0.5) })).shapes[0] as Box).line?.color).toBe("#81a8b5");
+  });
+
+  it("takes its state's colour from one tone to the next within the ease's time, not a step of one in 255 a time", () => {
+    const from = shares(TONE.base);
+    const to = shares(TONE.attention);
+    // (frames of 20 ms of a 200 ms ease)
+    let at = from;
+    for (let t = 0; t < 200; t += 20) at = at.map((v, i) => stepToward(v, to[i]!, 20, 200)) as typeof at;
+    expect(ofShares(...at)).toBe(TONE.attention);
   });
 });

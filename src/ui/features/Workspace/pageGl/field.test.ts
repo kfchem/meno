@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { COLORS } from "../../../theme/colors";
+import { CARET, COLORS } from "../../../theme/colors";
 import { caretPx, DOUBLE_MS, FIELD, fieldParts, fieldWidthPx, indexAt, pressAt, wordAt, type FieldOf } from "./field";
 import type { Box } from "./shapes";
 import { textWidth } from "./texts";
@@ -28,11 +28,12 @@ describe("a field typed into on the page, drawn by WebGL", () => {
     expect(fieldWidthPx(long, 11)).toBeCloseTo(textWidth(long, 11) + 11 * 0.6 + 2 * FIELD.side, 9);
   });
 
-  it("draws its caret a pixel wide where its letters part, as present as it blinks, and none while it is gone", () => {
+  it("draws its caret the shared caret's width, in its blue where its letters part, as present as it blinks, and none while it is gone", () => {
     const c = shape(field(), "caret")!;
     const at = 10 + pagePx(textWidth("Conf", 11, 500));
     expect((c.x0 + c.x1) / 2).toBeCloseTo(at, 9);
-    expect(c.x1 - c.x0).toBeCloseTo(pagePx(1), 9);
+    expect(c.x1 - c.x0).toBeCloseTo(pagePx(CARET.widthPx), 9);
+    expect(c.fill).toBe(CARET.color);
     expect(shape(field({ caret: 0.4 }), "caret")!.opacity).toBe(0.4);
     expect(shape(field({ caret: 0 }), "caret")).toBeUndefined();
   });

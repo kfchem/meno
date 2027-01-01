@@ -5,7 +5,10 @@ import { writeRxnfile, type WriterModel } from "../../../../lib/chem/molWriter";
 import { buildEditorModelFromRXN } from "../../../../utils/importers";
 import sample from "../../../../samples/esterification.rxn?raw";
 import { drawnOf } from "../utils/io";
-import { notOneReaction, reactionArrows, reactionFileText, reactionForSmiles } from "./reactionFile";
+import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
+import { editorLayoutOptions } from "../layoutOptions";
+import { arrowsAsLaid } from "../utils/arrowWords";
+import { notInReaction, notOneReaction, reactionArrows, reactionFileText, reactionForSmiles } from "./reactionFile";
 
 const L = NOMINAL_BOND_LENGTH;
 const chain = (els: string[]): WriterModel => ({
@@ -109,6 +112,26 @@ describe("a drawn reaction, saved as an RXN file", () => {
     expect(readRxnfile(reactionFileText({ ...drawn, arrows: [{ ...arrow, heads: undefined }] })).reactants.length).toBeGreaterThan(0);
   });
 
+  it("passes over a dipole arrow by a molecule: the reaction is written as without it, and one alone is no reaction", () => {
+    const { drawn } = opened(sample);
+    const [arrow] = drawn.arrows!;
+    const dipole = { ...arrow, id: 9, x: arrow.x, y: arrow.y + 6, length: 1.5, kind: "dipole" as const };
+    const both = readRxnfile(reactionFileText({ ...drawn, arrows: [arrow, dipole] }));
+    expect(both).toEqual(readRxnfile(reactionFileText(drawn)));
+    expect(both.reactants.length).toBe(2);
+    expect(reactionForSmiles({ ...drawn, arrows: [arrow, dipole] })).toEqual({ smiles: "CC(=O)O.OCC>>CC(=O)OCC.O" });
+    // (by a molecule, with no reaction drawn: its structures' SMILES, as with no arrow at all)
+    expect(reactionForSmiles({ ...drawn, arrows: [dipole] })).toBeNull();
+    expect(notOneReaction({ ...drawn, arrows: [dipole] })).toBe(notOneReaction({ ...drawn, arrows: [] }));
+  });
+
+  it("writes an equilibrium the same whichever of its lines is the longer", () => {
+    const { drawn } = opened(sample);
+    const written = (longer?: "forward" | "backward") => readRxnfile(reactionFileText({ ...drawn, arrows: [{ ...drawn.arrows![0], kind: "equilibrium", longer }] }));
+    expect(written("forward")).toEqual(written());
+    expect(written("backward")).toEqual(written());
+  });
+
   it("says why where the drawing is not one reaction", () => {
     const { drawn } = opened(sample);
     expect(notOneReaction(drawn)).toBeNull();
@@ -126,6 +149,28 @@ describe("a drawn reaction, copied as SMILES (reactionForSmiles)", () => {
     expect(reactionForSmiles(opened(fischer).drawn)).toEqual({ smiles: "CCO.CCO>OSO.Cl>CCOCC.O" });
     // (the sample's esterification: acetic acid and ethanol to ethyl acetate and water, Kekule as Meno writes every text)
     expect(reactionForSmiles(opened(sample).drawn)).toEqual({ smiles: "CC(=O)O.OCC>>CC(=O)OCC.O" });
+  });
+
+  it("names the atoms at which a molecule states stereo the text does not write", () => {
+    // (4-methylhexa-2,3-diene, an end of it wedged - a hand of its axis - before an arrow and ethane)
+    const atom = (id: number, x: number, y: number) => ({ id, el: "C", x, y, r: 0.9 });
+    const drawn = (of: object = {}) => ({
+      atoms: [atom(1, 0, 0), atom(2, 1.3, 0.75), atom(3, 2.6, 0.75), { ...atom(4, 3.9, 0.75), ...of }, atom(5, 5.2, 0), atom(6, 5.2, 1.5), atom(7, 6.5, 2.25), atom(8, 14, 0), atom(9, 15.3, 0.75)],
+      bonds: [
+        { id: 10, a: 1, b: 2, order: 1 as const },
+        { id: 11, a: 2, b: 3, order: 2 as const },
+        { id: 12, a: 3, b: 4, order: 2 as const },
+        { id: 13, a: 4, b: 5, order: 1 as const, stereo: "up" as const, narrow: 4 },
+        { id: 14, a: 4, b: 6, order: 1 as const },
+        { id: 15, a: 6, b: 7, order: 1 as const },
+        { id: 16, a: 8, b: 9, order: 1 as const },
+      ],
+      arrows: [{ id: 1, x: 10, y: 0.75, angle: 0, length: 4 }],
+    }) as never;
+    // (y up: seen from the first methyl, the H above it, the methyl toward the eye and the ethyl away from it run clockwise, @@)
+    expect(reactionForSmiles(drawn())).toEqual({ smiles: "CC=[C@@]=C(C)CC>>CC" });
+    // (in an AND group it is both hands, which no SMILES of one compound writes: said at the axis's three carbons)
+    expect(reactionForSmiles(drawn({ stereoGroup: { kind: "and", n: 1 } }))).toEqual({ smiles: "CC=C=C(C)CC>>CC", left: [2, 3, 4] });
   });
 
   it("holds H2 as a reactant of its own: its two hydrogens a molecule, not hydrogens of another", () => {
@@ -155,5 +200,85 @@ describe("a drawn reaction, copied as SMILES (reactionForSmiles)", () => {
     const ids = new Set(before.map((a) => a.id));
     const oneSided = { ...drawn, atoms: before, bonds: drawn.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)), pluses: [] };
     expect(reactionForSmiles(oneSided)).toEqual({ why: "the arrow has nothing after it - no product to write as a reaction" });
+  });
+});
+
+describe("what stands apart from a drawn reaction's arrow", () => {
+  /** The esterification with structures more, each a chain of its atoms from a place in bonds from the arrow's middle. */
+  const withMore = (...more: { els: string[]; x: number; y: number; charge?: number }[]) => {
+    const { drawn } = opened(sample);
+    const [arrow] = drawn.arrows!;
+    const atoms = more.flatMap(({ els, x, y, charge }, k) => els.map((el, i) => ({ ...drawn.atoms[0], id: 1000 + 10 * k + i, el, x: arrow.x + (x + i) * L, y: arrow.y + y * L, ...(charge ? { charge } : {}) })));
+    const bonds = more.flatMap(({ els }, k) => els.slice(1).map((_, i) => ({ ...drawn.bonds[0], id: 1000 + 10 * k + i, a: 1000 + 10 * k + i, b: 1001 + 10 * k + i, order: 1 as const })));
+    return { ...drawn, atoms: [...drawn.atoms, ...atoms], bonds: [...drawn.bonds, ...bonds] };
+  };
+  const right = () => {
+    const { drawn } = opened(sample);
+    return (Math.max(...drawn.atoms.map((a) => a.x)) - drawn.arrows![0].x) / L;
+  };
+  const counts = (text: string) => {
+    const { reactants, reagents, products } = readRxnfile(text);
+    return [reactants.length, reagents.length, products.length];
+  };
+
+  it("is not written as of the reaction, and is named; what is joined on by nearness is", () => {
+    const { drawn } = opened(sample);
+    const whole = counts(reactionFileText(drawn));
+    expect(notInReaction(drawn)).toBeNull();
+    const far = withMore({ els: ["C", "N"], x: right() + 6, y: 0 });
+    expect(counts(reactionFileText(far))).toEqual(whole);
+    expect(notInReaction(far)).toEqual({
+      atoms: [1000, 1001],
+      named: "CH5N",
+      said: "CH5N stands apart from the arrow and what is beside it, so it was not written. To take it in, draw a plus sign between it and the structure beside it, or move it nearer.",
+    });
+    expect(reactionForSmiles(far)).toEqual(reactionForSmiles(drawn));
+    const near = withMore({ els: ["C", "N"], x: right() + 3, y: 0 });
+    expect(notInReaction(near)).toBeNull();
+    expect(counts(reactionFileText(near))).toEqual([whole[0], whole[1], whole[2] + 1]);
+  });
+
+  it("is the same file and the same SMILES whichever way its arrow is taken: as it was made, or as the page draws it out for its words", () => {
+    const { drawn } = opened(sample);
+    const [made] = drawn.arrows!;
+    const opts = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
+    const captions = [{ id: 1, text: "H2SO4, reflux", arrow: made.id, x: made.x, y: made.y + 0.8 * L }];
+    // (its neighbours moved off, so that it has the room)
+    const atoms = drawn.atoms.map((a) => ({ ...a, x: a.x + (a.x > made.x ? L : -L) }));
+    const apart = { ...drawn, atoms, pluses: drawn.pluses!.map((p) => ({ ...p, x: p.x + (p.x > made.x ? L : -L) })) };
+    const [seen] = arrowsAsLaid({ model: { atoms, bonds: drawn.bonds }, arrows: [made], pluses: apart.pluses, captions }, opts);
+    expect(seen.length).toBeGreaterThan(made.length + 0.5 * L);
+    // (which molecules are before it and after it, over it, and what the drawing has besides)
+    expect(reactionFileText({ ...apart, arrows: [seen] })).toBe(reactionFileText(apart));
+    expect(reactionForSmiles({ ...apart, arrows: [seen] })).toEqual(reactionForSmiles(apart));
+    expect(notInReaction({ ...apart, arrows: [seen] })).toBeNull();
+  });
+
+  it("is a reagent over the arrow within five bonds of it, and none farther up", () => {
+    const whole = counts(reactionFileText(opened(sample).drawn));
+    const over = (y: number) => withMore({ els: ["N"], x: 0, y });
+    expect([counts(reactionFileText(over(4.5))), notInReaction(over(4.5))]).toEqual([[whole[0], whole[1] + 1, whole[2]], null]);
+    expect(counts(reactionFileText(over(7)))).toEqual(whole);
+    expect(notInReaction(over(7))!.said).toMatch(/^NH3 stands apart/);
+  });
+
+  it("is counted, not named, where it is many; and is nothing where the drawing is no reaction", () => {
+    const many = withMore(...[0, 1, 2, 3, 4].map((k) => ({ els: ["C", "N"], x: 0, y: 12 + 6 * k })));
+    expect(notInReaction(many)!.said).toMatch(/^5 structures stand apart from the arrow and what is beside it, so they were not written\. To take one in/);
+    expect(notInReaction({ ...many, arrows: [] })).toBeNull();
+  });
+
+  it("leaves a side with nothing near enough, said so", () => {
+    const { drawn } = opened(sample);
+    const x = drawn.arrows![0].x;
+    const moved = { ...drawn, pluses: [], atoms: drawn.atoms.map((a) => (a.x > x ? { ...a, x: a.x + 8 * L } : a)) };
+    expect(reactionForSmiles(moved)).toEqual({ why: "the arrow has nothing after it - no product near enough to write as a reaction" });
+  });
+
+  it("is no ion of a salt whose other ion stands two bonds off: one molecule", () => {
+    const whole = counts(reactionFileText(opened(sample).drawn));
+    const salt = withMore({ els: ["Na"], x: right() + 3, y: 0, charge: 1 }, { els: ["Cl"], x: right() + 5, y: 0, charge: -1 });
+    expect(notInReaction(salt)).toBeNull();
+    expect(counts(reactionFileText(salt))).toEqual([whole[0], whole[1], whole[2] + 1]);
   });
 });

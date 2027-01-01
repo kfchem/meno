@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ringShape } from "./conformation";
+import { ringShape } from "../chem/perception/projection/ringShape";
 import { solidOf } from "./cage";
 import { perceive, type LayoutInput } from "./perceive";
 

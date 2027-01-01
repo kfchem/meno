@@ -70,7 +70,8 @@ describe("a part drawn afresh between fixed neighbours", () => {
     const fixed = restOf(drawnFrom(drawn, [0, 1, 7, 8].map((a) => [a, a]), g.atoms.length), ring, 2);
     const r = layoutAround(g, ring, fixed);
     if ("refused" in r) throw new Error(r.refused);
-    expect(r.moved).toEqual([
+    // (in whichever order: which comes first hangs on the Kekule form the ring is read in)
+    expect([...r.moved].sort((p, q) => p[0] - q[0])).toEqual([
       [0, 1],
       [7, 8],
     ]);
@@ -160,8 +161,11 @@ describe("a part drawn afresh between fixed neighbours", () => {
     };
     // (1,3,5-tri-tert-butylbenzene's ring and its three quaternary carbons the part, its nine methyls the rest)
     expect(refused("CC(C)(C)c1cc(C(C)(C)C)cc(C(C)(C)C)c1", (_, bonds) => bonds > 1)).toBe("too many of its bonds to the rest are alike to tell them apart");
-    // (tri-tert-butylmethane, one methyl the rest: its symmetries more than the search finds)
-    expect(refused("CC(C)(C)C(C(C)(C)C)C(C)(C)C", (i) => i !== 0)).toBe("it is too symmetric to tell its bonds to the rest apart");
+    // (a methyl the rest, on ten cyclohexanes joined 1,4 in a row, their centres given: each ring's two sides are alike by their
+    //  neighbours and no symmetry's, so every ring is twice the ways of those before it, more than the search has steps for;
+    //  tri-tert-butylmethane's symmetries are all found)
+    expect(refused(`C${"[C@H]1CC[C@H](CC1)".repeat(10)}C`, (i) => i !== 0)).toBe("it is too symmetric to tell its bonds to the rest apart");
+    expect(refused("CC(C)(C)C(C(C)(C)C)C(C)(C)C", (i) => i !== 0)).toBeNull();
   });
 
   it("is refused where the part holds a cage, drawn in perspective", () => {

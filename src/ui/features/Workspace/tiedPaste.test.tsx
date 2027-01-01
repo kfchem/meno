@@ -8,6 +8,7 @@ import { useClipboardActions } from "./clipboardActions";
 import { readRecord } from "./utils/copyPaste";
 import { dragSelection } from "./utils/dragSelection";
 import { tiedCaptionsSettled } from "./utils/tiedCaptions";
+import "../../../testing/exportingThere";
 
 // Words that belong to a structure through the page's own copy and paste (the hook as the page runs it, the clipboard
 // Meno holds outside the app), then everything that reads their tie: a drag of the pasted copy, deletes, undo and redo.
@@ -157,5 +158,47 @@ describe("words that belong to a structure, copied and pasted by the page", () =
     expect(store.getState().captions.filter((c) => c.of).length).toBeGreaterThan(0);
     // (the settle read on every state the history holds, as a frame reads it)
     expect(() => tiedCaptionsSettled(doc.getState(), undefined)).not.toThrow();
+  });
+});
+
+describe("a paste with the pointer in a conversation's frame", () => {
+  it("goes in with its words where the frame has room for it, and outside, whole and seen, where it has none", async () => {
+    for (const [frame, inIt] of [[{ x0: 30, y0: -20, x1: 80, y1: 20 }, true], [{ x0: 47, y0: -9, x1: 71, y1: 9 }, false]] as const) {
+      const { doc, store, said, clip } = await mounted();
+      drawn(store);
+      // (thirty bonds long, 45, where the room beside the card is 50 less that, or none)
+      doc.edit("long", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a, k) => (k === 2 ? { ...a, x: a.x + (inIt ? 2 : 40) } : a)) } }) as never);
+      store.getState().addConversation(frame);
+      const { x0, y0, x1, y1 } = store.getState().conversations[0];
+      store.getState().selectStructure(store.getState().model.atoms[0].id);
+      await act(async () => void (await clip.copy()));
+      const shown = store.getState().showRequest?.n ?? 0;
+      await act(async () => void (await clip.paste({ x: x0 + 3, y: 0 })));
+      const st = store.getState();
+      const came = st.model.atoms.slice(3);
+      expect([came.length, st.captions.length, said]).toEqual([3, 2, []]);
+      const things = [...came, st.captions[1]];
+      if (inIt) expect(things.every((a) => a.x > x0 && a.x < x1 && a.y > y0 && a.y < y1)).toBe(true);
+      else expect([Math.max(...things.map((a) => a.x)) < x0 || Math.min(...things.map((a) => a.x)) > x1 || Math.max(...things.map((a) => a.y)) < y0 || Math.min(...things.map((a) => a.y)) > y1, st.showRequest!.n > shown]).toEqual([true, true]);
+    }
+  });
+});
+
+describe("a paste with the pointer on the page", () => {
+  it("lies about the pointer, and asks for the view to take it in where it is larger than the view", async () => {
+    const { doc, store, clip } = await mounted();
+    drawn(store);
+    // (a structure 150 long)
+    doc.edit("long", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a, k) => (k === 2 ? { ...a, x: a.x + 150 } : a)) } }) as never);
+    store.getState().selectStructure(store.getState().model.atoms[0].id);
+    await act(async () => void (await clip.copy()));
+    const shown = store.getState().showRequest?.n ?? 0;
+    await act(async () => void (await clip.paste({ x: 0, y: 400 })));
+    const st = store.getState();
+    const xs = st.model.atoms.slice(3).map((a) => a.x);
+    expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeCloseTo(0, 0);
+    expect(st.showRequest).toMatchObject({ n: shown + 1, larger: true });
+    expect(st.showRequest!.box.x0).toBeLessThanOrEqual(Math.min(...xs));
+    expect(st.showRequest!.box.x1).toBeGreaterThanOrEqual(Math.max(...xs));
   });
 });

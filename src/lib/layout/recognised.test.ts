@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { identity, type IdentityInput } from "../chem/identity";
+import { BOLD_RING, linesOpen } from "../chem/perception/stereo/from2d";
 import { readStereo, sameConfiguration, type DrawnAtom, type DrawnBond } from "./drawn";
 import { layout2D } from "./engine";
 import { recognisedSaid, withRecognisedDepth } from "../chem/perception/projection/depth";
@@ -172,6 +173,80 @@ describe("a Haworth ring drawn bond by bond, with no depth stored", () => {
       }
   });
 
+});
+
+describe("a ring of five or six with a wedge or a hash at one of its own atoms, an edge of it bold", () => {
+  type Look = "up" | "down" | "bold line" | "hashed line" | "plain";
+  /**
+   * trans-2-Methylcyclohexan-1-ol, or its cyclopentanol, drawn flat, the ring standing on its bond C1-C2: C1 (atom 0) at the lower right,
+   * its O out to the right below, C2 (atom 1) to its left, its methyl out to the left below; ring bond `bold` (0: C1-C2, then on round).
+   */
+  const drawing = (n: 5 | 6 | 7, bold: number | null, oh: Look, me: Look) => {
+    const at = (k: number) => ((d) => ({ x: Math.cos(rad(d)), y: Math.sin(rad(d)) }))(270 + 180 / n - (360 * k) / n);
+    const atoms: DrawnAtom[] = [...Array(n)].map((_, k) => ({ ...at(k), el: "C", hs: k < 2 ? 1 : 2 }));
+    atoms.push({ x: 2 * at(0).x, y: 2 * at(0).y, el: "O", hs: 1 }, { x: 2 * at(1).x, y: 2 * at(1).y, el: "C", hs: 3 });
+    const bonds: DrawnBond[] = [...Array(n)].map((_, k) => ({ a: k, b: (k + 1) % n, order: 1, ...(k === bold ? { bold: true } : {}) }));
+    const as = (look: Look, narrow: number) => (look === "up" || look === "down" ? { wedge: { narrow, stereo: look } } : look === "bold line" ? { bold: true } : look === "hashed line" ? { hashed: true } : {});
+    bonds.push({ a: 0, b: n, order: 1, ...as(oh, 0) }, { a: 1, b: n + 1, order: 1, ...as(me, 1) });
+    return { atoms, bonds };
+  };
+  // (by hand: O towards the viewer at C1, its H behind - O, C2, C6 run clockwise: R; the methyl away at C2, its H towards the viewer - C1,
+  //  C3, CH3 run anticlockwise, seen from the H: R)
+  const compound = { 5: "C[C@@H]1CCC[C@H]1O", 6: "C[C@@H]1CCCC[C@H]1O" };
+
+  it("is an ordinary flat drawing: the (1R,2R) alcohol, whichever of its bonds is bold, by wedges and by lines that stand for them", () => {
+    for (const n of [5, 6] as const)
+      for (const [oh, me] of [["up", "down"], ["bold line", "hashed line"]] as const)
+        for (const bold of [null, ...Array(n).keys()]) {
+          const d = drawing(n, bold, oh, me);
+          expect(identityOfDrawing(d), `${n}-ring, ${oh}, bond ${bold} bold`).toBe(smiles(compound[n]));
+          expect(depthOf(d.atoms, d.bonds)).toBe(d.atoms);
+          expect(saidOf(d.atoms, d.bonds).size).toBe(0);
+        }
+  });
+
+  it("states by its bold bond no centre: only the one with a wedge or a hash is read", () => {
+    const read = (oh: Look, me: Look) => [...readStereo(...((d) => [d.atoms, d.bonds] as const)(drawing(6, 0, oh, me))).tetra.keys()];
+    expect([read("up", "plain"), read("plain", "down"), read("bold line", "plain"), read("plain", "hashed line")]).toEqual([[0], [1], [0], [1]]);
+    // (and at the one a line is read at nothing is said to be open)
+    const lines = drawing(6, 0, "bold line", "plain");
+    expect([...linesOpen(lines.atoms, lines.bonds)]).toEqual([[1, BOLD_RING]]);
+    // (in a ring of any other size, the second bold bond at the atom it always was)
+    const seven = drawing(7, 0, "bold line", "plain");
+    expect([readStereo(seven.atoms, seven.bonds).tetra.size, linesOpen(seven.atoms, seven.bonds).has(0)]).toEqual([0, true]);
+    // (a wedge along the ring too: C2's, to C3)
+    const d = drawing(6, 0, "plain", "plain");
+    d.bonds[1] = { ...d.bonds[1], wedge: { narrow: 1, stereo: "up" } };
+    expect([...readStereo(d.atoms, d.bonds).tetra.keys()]).toEqual([1]);
+  });
+
+  it("but a Haworth ring with the wedge on its side chain is one still: a 7-deoxyheptose, its C6 with its own configuration", () => {
+    const h = stripped(haworth([true, false, true, false, true], 30));
+    // (C5's group, atom 10, with its O above it and a methyl to its right; the bond to C5 wedged at C6, its H behind: from the H, CH3, O and C5 run clockwise)
+    const atoms = [...h.atoms.map((a, i) => (i === 10 ? { ...a, hs: 1 } : a)), { x: h.atoms[10].x + 1.2, y: h.atoms[10].y, el: "C", hs: 3 }];
+    const drawn = (own: Partial<DrawnBond>) => ({
+      atoms,
+      bonds: [...h.bonds.map((b) => (b.a === 5 && b.b === 10 ? { ...b, ...own } : { ...b, ...(b.a === 2 && b.b === 3 ? { bold: true } : {}) })), { a: 10, b: 12, order: 1 }],
+    });
+    expect(identityOfDrawing(drawn({ wedge: { narrow: 10, stereo: "up" } }))).toBe(smiles("C[C@H](O)[C@@H]1[C@H]([C@@H]([C@H]([C@@H](O1)O)O)O)O"));
+    expect(identityOfDrawing(drawn({ wedge: { narrow: 10, stereo: "down" } }))).toBe(smiles("C[C@@H](O)[C@@H]1[C@H]([C@@H]([C@H]([C@@H](O1)O)O)O)O"));
+    // (its bond to the OH made a hashed line in place, the arrays the same: read again, and flat)
+    const changed = drawn({});
+    expect(depthOf(changed.atoms, changed.bonds)).not.toBe(changed.atoms);
+    changed.bonds.find((b) => b.a === 1 && b.b === 6)!.hashed = true;
+    expect(depthOf(changed.atoms, changed.bonds)).toBe(changed.atoms);
+    // (the same bond wedged at the ring's own C5: a flat drawing, C5 alone read)
+    const own = drawn({ wedge: { narrow: 5, stereo: "up" } });
+    expect([...readStereo(own.atoms, own.bonds).tetra.keys()]).toEqual([5]);
+  });
+
+  it("nor is a chair with such a wedge beside it read otherwise than it was: as drawn", () => {
+    const d = stripped(chair({ 0: { place: "equatorial", el: "O", hs: 1 }, 1: { place: "axial", hs: 1, branches: 2 } }));
+    expect(depthOf(d.atoms, d.bonds)).not.toBe(d.atoms);
+    const beside = d.bonds.map((b) => (b.a === 1 && b.b > 5 ? { ...b, wedge: { narrow: b.b, stereo: "up" as const } } : b));
+    expect(beside.some((b) => b.wedge)).toBe(true);
+    expect(depthOf(d.atoms, beside)).toBe(d.atoms);
+  });
 });
 
 describe("a chair or a Haworth ring drawn bond by bond, one centre left open", () => {
@@ -393,6 +468,48 @@ describe("a bridged system drawn bond by bond, a bold bond its near edge (norbor
     expect(got[0]).not.toBe(got[1]);
   });
 
+  it("reads it beside another structure as it reads it alone, whichever was drawn first", () => {
+    type Drawing = { atoms: DrawnAtom[]; bonds: DrawnBond[] };
+    const both = (p: Drawing, q: Drawing): Drawing => {
+      const right = Math.max(...p.atoms.map((a) => a.x)) - Math.min(...q.atoms.map((a) => a.x)) + 3;
+      const n = p.atoms.length;
+      return { atoms: [...p.atoms, ...q.atoms.map((a) => ({ ...a, x: a.x + right }))], bonds: [...p.bonds, ...q.bonds.map((b) => ({ ...b, a: b.a + n, b: b.b + n }))] };
+    };
+    // (glycine, cyclohexane, and 1,1'-bi-2-naphthol with no configuration given)
+    const others = ["NCC(=O)O", "C1CCCCC1", "Oc1ccc2ccccc2c1-c1c(O)ccc2ccccc12"];
+    for (const smi of [exo, endo]) {
+      const d = engineDrawn(smi);
+      const cage = marked(stripped(d), nearest(d));
+      for (const other of others) {
+        const flat = stripped(engineDrawn(other));
+        const want = smiles(`${smi}.${other}`);
+        expect(identityOfDrawing(both(cage, flat)), `${smi} beside ${other}`).toBe(want);
+        expect(identityOfDrawing(both(flat, cage)), `${other} beside ${smi}`).toBe(want);
+      }
+    }
+  });
+
+  it("reads norbornane-2,3-diol hydrogen bonded twice to a carboxylic acid as without the hydrogen bonds: they close no ring", () => {
+    const d = engineDrawn("O[C@@H]1[C@H](O)[C@H]2CC[C@@H]1C2");
+    const cage = marked(stripped(d), nearest(d));
+    const acid = stripped(engineDrawn("CC(=O)O"));
+    const n = cage.atoms.length;
+    const right = Math.max(...cage.atoms.map((a) => a.x)) - Math.min(...acid.atoms.map((a) => a.x)) + 3;
+    const atoms = [...cage.atoms, ...acid.atoms.map((a) => ({ ...a, x: a.x + right }))];
+    const bonds = [...cage.bonds, ...acid.bonds.map((b) => ({ ...b, a: b.a + n, b: b.b + n }))];
+    const oxygens = atoms.flatMap((a, i) => (a.el === "O" ? [i] : []));
+    expect(oxygens).toHaveLength(4);
+    const read = (more: DrawnBond[]) => [...readStereo(atoms, [...bonds, ...more]).tetra].map(([c, t]) => `${c}:${t.volume}`).sort();
+    expect(read([]).length).toBeGreaterThanOrEqual(4);
+    const between = [0, 1].map((k) => ({ a: oxygens[k], b: oxygens[k + 2], order: 1, hydrogen: true }));
+    expect(read(between)).toEqual(read([]));
+    // (the engine is asked of the cage alone: a cage still, with the same views)
+    const carbons = cage.atoms.flatMap((a, i) => (a.el === "O" ? [] : [i]));
+    const [without, with_] = [bonds, [...bonds, ...between]].map((all) => cageViews(atoms, all)(carbons));
+    expect([without.cage, with_.cage]).toEqual([true, true]);
+    expect(with_.views()).toEqual(without.views());
+  });
+
   it("reads the mirror picture, marked the same, as the mirror compound", () => {
     const d = engineDrawn(exo);
     const mirror = { atoms: d.atoms.map((a) => ({ ...a, x: -a.x })), bonds: d.bonds };
@@ -452,6 +569,65 @@ describe("a bridged system drawn bond by bond, a bold bond its near edge (norbor
     expect(readStereo(d.atoms, d.bonds).tetra.size).toBe(0);
     expect(saidOf(d.atoms, d.bonds).get(1)).toBe(NOT_MARKED);
   });
+});
+
+describe("a cage drawn bond by bond, its near edge bold, with stereocentres on rings that look flat (a diamantane's methyl and OH)", () => {
+  // (as the engine draws it, every bond in its place and its two marks, but with no depth: C1 with the methyl and C14 with the OH each stand on
+  //  rings drawn as flat hexagons, and C7 is a bridgehead)
+  const handDrawn = (smi: string) => {
+    const input = fromSmiles(smi);
+    const out = layout2D(input)!;
+    const inRing = (i: number) => input.bonds.filter((b) => b.a === i || b.b === i).length > 1;
+    const depth = (i: number) => (inRing(i) ? out.depth[i]! : -Infinity);
+    const near = input.bonds.map(({ a, b }, k) => ({ k, z: depth(a) + depth(b) })).sort((p, q) => q.z - p.z)[0].k;
+    const byHand = (wedges: readonly { from: number; to: number; stereo: "up" | "down" }[]) => ({
+      atoms: input.atoms.map((a, i): DrawnAtom => ({ x: out.x[i], y: out.y[i], hs: a.hs ?? 0, el: a.el })),
+      bonds: input.bonds.map(({ a, b, order }, k): DrawnBond => {
+        const w = wedges.find((v) => (v.from === a && v.to === b) || (v.from === b && v.to === a));
+        return { a, b, order, ...(k === near ? { bold: true } : {}), ...(w ? { wedge: { narrow: w.from, stereo: w.stereo } } : {}) };
+      }),
+    });
+    return { input, out, byHand };
+  };
+  const { input, out, byHand } = handDrawn("C[C@H]1C2CC3C4C[C@@H]5CC(C14)C(C2)C3[C@H]5O");
+  const read = (d: ReturnType<typeof byHand>) => readStereo(depthOf(d.atoms, d.bonds), d.bonds).tetra;
+  /** Of the three centres, how each is read: as given, as the other configuration, or not. */
+  const as = (t: ReturnType<typeof read>) => [1, 7, 14].map((c) => (!t.has(c) ? "unread" : sameConfiguration(t.get(c)!, input.atoms[c].tetra!) ? "given" : "other"));
+  const other = (w: (typeof out.wedges)[number]) => ({ ...w, stereo: w.stereo === "up" ? ("down" as const) : ("up" as const) });
+
+  it("is read with its marks: those centres from them, the bridgehead from the solid", () => {
+    expect(new Set(out.wedges.map((w) => `${w.from}>${w.to}`))).toEqual(new Set(["1>0", "14>15"]));
+    const d = byHand(out.wedges);
+    const depth = depthOf(d.atoms, d.bonds);
+    expect([1, 7, 14].map((c) => [depth[c].z != null, depth[c].centre ?? false])).toEqual([[true, false], [true, true], [true, false]]);
+    expect(as(read(d))).toEqual(["given", "given", "given"]);
+    // (one the other way: that centre alone the other configuration)
+    expect(as(read(byHand(out.wedges.map((w) => (w.from === 1 ? other(w) : w)))))).toEqual(["other", "given", "given"]);
+  });
+
+  it("states nothing at those centres by a plain bond, and the bridgehead as before", () => {
+    expect(as(read(byHand([])))).toEqual(["unread", "given", "unread"]);
+    expect(as(read(byHand(out.wedges.filter((w) => w.from === 1))))).toEqual(["given", "given", "unread"]);
+  });
+
+  it("is not read from its solid with a wedge along the cage, one narrow at the group, or one at any other atom of it: by its wedges alone, as before", () => {
+    const d = byHand([]);
+    const near = d.bonds.find((b) => b.bold)!;
+    const wedgeOn = (a: number, b: number, narrow: number) => d.bonds.map((q): DrawnBond => ((q.a === a && q.b === b) || (q.a === b && q.b === a) ? { ...q, wedge: { narrow, stereo: "up" } } : q));
+    const along = d.bonds.filter((b) => b !== near && [b.a, b.b].includes(1) && ![b.a, b.b].includes(0));
+    expect(along.length).toBeGreaterThan(0);
+    for (const [a, b, narrow] of [[14, 15, 15], ...along.map((q) => [q.a, q.b, 1])]) {
+      const bonds = wedgeOn(a, b, narrow);
+      expect(bonds.filter((q) => q.wedge), `${a}-${b}`).toHaveLength(1);
+      expect(depthOf(d.atoms, bonds), `${a}-${b}`).toBe(d.atoms);
+    }
+    // (with a methyl on the bridgehead, out of the cage: that plain, the cage is read; on a wedge, it is not)
+    const more = handDrawn("C[C@H]1C2CC3C4C[C@@]5(C)CC(C14)C(C2)C3[C@H]5O").byHand([]);
+    expect(depthOf(more.atoms, more.bonds)[7].z).toBeDefined();
+    const wedged = more.bonds.map((q): DrawnBond => (q.a === 7 && q.b === 8 ? { ...q, wedge: { narrow: 7, stereo: "up" } } : q));
+    expect(wedged.filter((q) => q.wedge)).toHaveLength(1);
+    expect(depthOf(more.atoms, wedged)).toBe(more.atoms);
+  }, measured(1_600));
 });
 
 describe("no drawing the engine makes in the plane is taken for a chair", () => {

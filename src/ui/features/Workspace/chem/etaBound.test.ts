@@ -3,7 +3,8 @@ import type { Conformers } from "../../../../lib/roles/client";
 import { chemMolblock } from "../../../../lib/roles/molblock";
 import type { Model } from "../store/types";
 import { etaBound } from "./etaBound";
-import { blocksOf, moleculeOf } from "./make3d";
+import { moleculeOf } from "./make3d";
+import { blocksOf } from "./blocks3d";
 
 const L = 1.5;
 
@@ -52,6 +53,10 @@ describe("a ring bound to a metal through all its atoms, as the plugin is asked 
   it("writes a Cp label on a metal as the ring bound through all its atoms, not as cyclopentadienyl bound by one", () => {
     const block = chemMolblock(etaBound(withLabels("Fe", ["Cp", "Cp"])) as never);
     expect(block.match(/ENDPTS=\(5 /g)?.length).toBe(2);
+    // (on lithium and magnesium as on iron; an allyl on magnesium as the group)
+    for (const [metal, labels] of [["Li", ["Cp"]], ["Mg", ["Cp", "Cp"]]] as const)
+      expect(etaBound(withLabels(metal, [...labels])).atoms.flatMap((x) => (x.abbrev ? [x.abbrev.haptic?.[0].atoms.length] : []))).toEqual(labels.map(() => 5));
+    expect(etaBound(withLabels("Mg", ["allyl"])).atoms.some((x) => x.abbrev)).toBe(false);
     // (and as a group, off a metal, still by one carbon: Cp-CH3)
     const methyl = etaBound({ atoms: [{ id: 1, x: 0, y: 0, r: 0.9, el: "C" }, { id: 2, x: L, y: 0, r: 0.9, el: "Cp" }], bonds: [{ id: 5, a: 1, b: 2, order: 1 }] });
     expect(chemMolblock(methyl as never)).not.toContain("ENDPTS");

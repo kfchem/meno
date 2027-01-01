@@ -5,20 +5,21 @@ import type { FigureDrawn, FigureLetter, FigurePath, PathStep } from "../../../.
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { Model } from "../store/types";
 import { readDrawn } from "./copyPaste";
-import { structureFileText } from "../fileActions";
+import { structureFileText } from "../exportMade";
 import esterification from "../../../../lib/figure/fixtures/esterification-rdkitrxn.json";
 import { WRITTEN_AS_WORDS } from "../../../../lib/figure/scheme";
 import { labelText, wordsOf } from "../../../../lib/figure/read";
-import { readDrawnLabel } from "../../../../lib/figure/structure";
-import { saysChargeTooMuch } from "../../../../lib/figure/structure";
-import { glyphShape, LETTERS, type GlyphShape } from "../../../../lib/figure/glyphs";
+import { readDrawnLabel, saysChargeTooMuch } from "../../../../lib/figure/structure";
+import { glyphShape, type GlyphShape } from "../../../../lib/figure/glyphs";
+import { LETTERS } from "../../../../lib/figure/letters";
 import { plusMeasures, plusOutline } from "../../../../lib/chem/reactionScheme";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
-import { atomAs, atomAtSpot, bondAs, figureFrom, LONE_LINE, LONE_LINES, LONE_TRIPLE_LINE, LONE_TRIPLE_LINES, MARKS_OVER, lettersAsShapes, framedPicture, figureLabels, placedBeside, readMarks, regionOf, wholeLabel, withoutOverBonded, type FigureResult, type Unread } from "./figures";
+import { atomAs, bondAs, figureFrom, LONE_LINE, LONE_LINES, LONE_TRIPLE_LINE, LONE_TRIPLE_LINES, MARKS_OVER, lettersAsShapes, framedPicture, figureLabels, readMarks, wholeLabel, withoutOverBonded } from "./figures";
+import { atomAtSpot, placedBeside, regionOf, type FigureResult, type Unread } from "./figurePlaces";
 import { measured } from "../../../../testing/timeouts";
 import { readMolfile } from "../../../../lib/chem/ctfile";
 import { identityOfDrawn } from "../chem/identityOf";
-import { partFormula } from "../chem/cleanUp";
+import { partFormula } from "../chem/formulasWritten";
 import { figureRead } from "./structuresRead";
 
 /** What a figure as drawn reads as: its structure, or why there is none. */
@@ -302,13 +303,13 @@ describe("a structure read whose atoms have more bonds than they take", () => {
     const { kept, left } = withoutOverBonded(model);
     expect(left).toBe(1);
     expect(kept.atoms.map((a) => a.id)).toEqual([1, 2, 3]);
-    // (the bonds numbered on from the atoms: 4 and 5; the narrow end is the second atom as renumbered, the endpoints renumbered with them)
-    expect(kept.bonds.map((b) => [b.id, b.a, b.b])).toEqual([[4, 1, 2], [5, 2, 3]]);
+    // (the bonds numbered on from the atoms and the groups: 6 and 7; the narrow end is the second atom as renumbered, the endpoints renumbered with them)
+    expect(kept.bonds.map((b) => [b.id, b.a, b.b])).toEqual([[6, 1, 2], [7, 2, 3]]);
     expect(kept.bonds[0].narrow).toBe(2);
     expect(kept.bonds[1].endpoints).toEqual([1, 3]);
-    // (the groups numbered on from the bonds, in the order of their old ids; the parent follows its group)
-    expect(kept.atoms[1].sgroups).toEqual([{ id: 6, type: "MUL", multiplier: 3 }]);
-    expect(kept.atoms[2].sgroups).toEqual([{ id: 7, type: "MUL", multiplier: 2, parent: 6 }, { id: 6, type: "MUL", multiplier: 3 }]);
+    // (the groups numbered on from the atoms, in the order they are met; the parent follows its group)
+    expect(kept.atoms[1].sgroups).toEqual([{ id: 4, type: "MUL", multiplier: 3 }]);
+    expect(kept.atoms[2].sgroups).toEqual([{ id: 5, type: "MUL", multiplier: 2, parent: 4 }, { id: 4, type: "MUL", multiplier: 3 }]);
     // (nothing refers to what is not there)
     const ids = new Set(kept.atoms.map((a) => a.id));
     expect(kept.bonds.every((b) => ids.has(b.a) && ids.has(b.b) && (b.narrow == null || ids.has(b.narrow)) && (b.endpoints ?? []).every((e) => ids.has(e)))).toBe(true);
@@ -341,13 +342,23 @@ describe("a structure read whose atoms have more bonds than they take", () => {
     expect(m).toEqual({ none: "As read, more bonds meet at hydrogen than it takes: none of it is taken." });
   });
 
-  it("marks a label read with a charge no atom carries unsure - a page's \"S188−\" taken for a sulfur", () => {
+  /** A chain of two carbons and `label` behind them. */
+  const labelled = (label: string) => {
     const a: P = [100, 200];
     const b = step(a, 30);
     const s = step(b, -30);
-    const m = structureFrom({ paths: [stroke(a, b), stroke(b, towards(b, s, 0.55))], letters: letters("S18−", s), pictures: [] }, SHA, 1) as Model;
+    return structureFrom({ paths: [stroke(a, b), stroke(b, towards(b, s, 0.55))], letters: letters(label, s), pictures: [] }, SHA, 1) as Model;
+  };
+
+  it("keeps a label no sulfur can be as its letters, unsure - a page's \"S188−\"", () => {
+    const label = labelled("S18−").atoms.find((x) => x.el !== "C");
+    expect([label?.el, label?.charge, label?.unsure?.said]).toEqual(["S18-", undefined, ['"S18-" was not read as an element or a group.']]);
+  });
+
+  it("marks a label read with a charge no atom carries unsure", () => {
+    const m = labelled("S8+");
     const sulfur = m.atoms.find((x) => x.el === "S");
-    expect([sulfur?.charge, sulfur?.unsure?.said]).toEqual([-18, ["A charge of 18− is more than sulfur carries."]]);
+    expect([sulfur?.charge, sulfur?.unsure?.said]).toEqual([8, ["A charge of 8+ is more than sulfur carries."]]);
     // (the words and the test that tells them are one: `saysChargeTooMuch`)
     expect(saysChargeTooMuch(sulfur!.unsure!.said[0])).toBe(true);
     expect(saysChargeTooMuch("More bonds meet here than a carbon has.")).toBe(false);
@@ -360,6 +371,17 @@ describe("a structure read whose atoms have more bonds than they take", () => {
     const end = towards(b, n, 0.55);
     const m = structureFrom({ paths: [stroke(a, b), stroke(b, end), stroke(...beside(b, end, 1.8))], letters: letters("NOAc", n), pictures: [] }, SHA, 1) as Model;
     expect(m.atoms.find((x) => x.el === "NOAc")?.unsure).toBeUndefined();
+  });
+
+  it.each([
+    ["MeOH", ['"MeOH" is a whole molecule\'s name, or a group and its number: what is bonded here is not read.']],
+    ["CHOH", ["CHOH takes two bonds, and this atom has one: it is kept as words until the other is drawn."]],
+    ["NMe3", ["NMe3 takes this bond only as NMe3+: it is kept as words until its + is set."]],
+    ["OMe", undefined],
+    ["CO2H", undefined],
+  ])("marks a label that is no group at a chain's end unsure, and says so once: %s", (label, said) => {
+    const m = structureFrom(drawn(label), SHA, 1) as Model;
+    expect(m.atoms.find((x) => x.el === label)?.unsure?.said).toEqual(said);
   });
 
   it("leaves sure what has no more bonds than it takes: a sulfone's sulfur, an ammonium's nitrogen, a quaternary carbon", () => {
@@ -1170,12 +1192,12 @@ describe("an N2 or N2+ beside a bond, read by its bonds (made drawings)", () => 
     }
   });
 
-  it("leaves N2 on one single bond, uncharged, unread and marked", () => {
+  it("leaves N2 on one single bond, uncharged, unread and marked, and says that it is a group there only with its +", () => {
     const a: P = [100, 200];
     const b = step(a, 30);
     const m = structureFrom({ paths: [stroke(a, [b[0] - 1, b[1] + 0.5])], letters: labelLetters(N2, b[0], b[1]), pictures: [] }, SHA, 1) as Model;
     const n = m.atoms.find((x) => x.el === "N2");
-    expect(n?.unsure?.said).toEqual(['"N2" was not read as an element or a group.']);
+    expect(n?.unsure?.said).toEqual(['"N2" was not read as an element or a group.', "N2 takes this bond only as N2+: it is kept as words until its + is set."]);
   });
 
   it("leaves N2 on a ring nitrogen - two bonds - unread and marked, a level 2 as a 2 set lowered; a 2 set clearly high is an atom's number: N, unmarked for it", () => {

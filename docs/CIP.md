@@ -246,29 +246,46 @@ group of each, and whether the two are on one side (`Cumulated`).
   a worker, the last structures' answers kept. A unit asked for with none
   says why while the pointer is on it (*No label, and why*); a Z or E that
   turns in the mirror image says so.
+- **Which of two H's** (lib/chem/hydrogenSaid, Workspace/chem/
+  hydrogensSaid): a drawn H that one of the page's arrows between atoms
+  ends on, one of two plain H's on its atom, is raised to deuterium and
+  its atom asked for its R or S as on the drawing, in the same worker - D
+  ranking above H and below the atom's other groups. R makes it the pro-R
+  H, S the pro-S, r and s pro-r and pro-s; no descriptor, nothing.
 - **On a molecule in 3D** (lib/chem/cip/in3d): the units are the
   drawing's - Meno's candidates (lib/chem/perception/stereo/candidates) of
   the molecule with its plain hydrogens counted on the atoms they are on -
   each read from where its atoms are: a centre of four groups and a double
-  bond by its places (lib/chem/perception/stereo/from3d `configuredFrom`), a
+  bond by its places (lib/chem/perception/stereo/from3d
+  `clearlyConfiguredFrom`: only where they show a sense clearly), a
   centre of three and a lone pair by its pyramid (lib/chem/lonePairsIn3d) -
   never the toolkit's list of centres, and the CIP's own ranking deciding
   which have a descriptor. So an amidine's C=N, whose H moves between its
   two N, has no E or Z in 3D, as on the drawing; an aluminate's Al, whose
-  four groups are not surely tetrahedral, no R or S; and an atom of four
+  four groups are not surely tetrahedral, no R or S; an atom of a ring or
+  a chain that lies flat on a metal is no centre, whatever the metal; a
+  carbon with four groups, one of them a metal, is one; and an atom of four
   groups is a unit whatever the orders of its bonds, as on the drawing (a
   carbon drawn with five bonds then says it is unsure). A double bond in a
   ring of seven atoms or fewer has none of
   its own, and a cumulated double bond none: an allene's axis is read from
   the turn between its ends' groups, an odd cumulene's E or Z from their
-  sides, each shown on the first double bond of its run. An allene whose
-  two ends' groups lie nearly in one plane has no hand there - its places
-  give it none, as a centre's lying flat - and its card says so; a run
+  sides, each shown on the first double bond of its run. A centre whose
+  groups lie nearly in one plane has no R or S there, a double bond or an
+  odd cumulene whose two ends are turned nearly a right angle no E or Z,
+  and an allene whose two ends' groups lie nearly in one plane no hand:
+  another shape of the same molecule would show the other, so its card
+  says that its places give none; a run
   goes on through a C or an N+ alone, as on the drawing and in SMILES (an
   N with no charge between two double bonds, or an S, is no allene's
   middle). A C=S or C=P whose S or P is no trigonal-planar end - a
   sulfonium ylide's S, a sulfoximine's, a phosphorus ylide's P - has no E
-  or Z in 3D either. A biaryl's axis
+  or Z in 3D either. A bond to an atom of a ring or chain bound to a
+  metal through all its atoms (lib/chem/heldIn3d `boundThrough`) is the
+  ring's, none of that atom's four: a ferrocene's ring carbons are no
+  centres. Hydrogens that are not in the molecule's file may be given as
+  each atom's count (`hs`): a CH's carbon is then a centre, read from
+  where its three other groups stand. A biaryl's axis
   is not read in 3D: every biaryl is twisted there, whether or not its
   turn is held. A stereoisomer made as its mirror image's reflection is
   read after it is reflected.
@@ -286,7 +303,105 @@ group of each, and whether the two are on one side (`Cumulated`).
   on the drawing, its R or S given in 3D (lib/chem/perception/stereo/candidates,
   which asks lib/chem/perception/stereo/lonePairs `protonatedAmineHeld`). One
   that turns over says so where a label would be.
+  An N+ with an H that is bonded to a metal is no protonated amine: it is
+  an amine's N on the metal, its bond written with charges, and a centre
+  as it is where the same bond is written with none, or as an arrow.
 - **The plugin's labels are never read.**
+
+## Open places
+
+A place where a configuration can stand, none is stated, and one would say
+something is *open*: a configuration is missing there
+(lib/chem/perception/stereo/open `openIn`; lib/chem/identity `placesOpen`
+asks it by a drawing's atoms). It is one answer for every reader that asks
+whether a configuration is missing, and it is the structure's alone - how
+the drawing lies on the page does not enter it. The drawing's reader asks
+it too, with nothing read, for which end a hashed or bold line belongs to:
+an end that is no place is not the line's (*A hashed or bold line read*,
+docs/EDITOR-2D.md).
+
+- **Only a candidate is a place** (lib/chem/perception/stereo/candidates):
+  a centre, a double bond in no ring of seven atoms or fewer, an allene's
+  axis, an odd cumulene. A biaryl's axis is a candidate only where the
+  drawing states one, and is never open.
+- **A place with a configuration stated is never open.** It is *stated*
+  where that configuration says something; where it says nothing - a wedge
+  at an isopropyl's CH - it is no place.
+- **A place with none is open unless its configuration would say nothing,
+  whatever the rest:** two of its groups alike while every other open place
+  keeps where it is and its sense. So both centres of 1,4-dimethylcyclohexane
+  are open (turning one makes the cis form trans), and the middle carbon of
+  pentane-2,3,4-triol is open until its two neighbours are stated both R or
+  both S. A place found to say nothing holds nothing, so the rest are asked
+  again: held, di-isopropylcarbinol's two isopropyl CH would tell its
+  carbinol carbon's two groups apart; they say nothing, so it says nothing
+  either.
+- **Centres a ring system ties to each other are one place**: a cage's
+  bridgeheads, a small fused bicycle's junctions. Norbornane's, adamantane's
+  and cubane's are no place; camphor's two are open, and both are stated
+  when either is. They are no place either where both turned over are the
+  same compound, though neither has two groups alike: the bridgeheads of
+  tropane, of 9-azabicyclo[3.3.1]nonan-3-one and its N-oxyl, of norbornene,
+  which a mirror plane takes onto each other. The two of decalin and
+  hydrindane, joined cis or trans, are open, and so are those of a cage
+  with a bridge of four atoms or more, where in,out forms begin.
+- **The donors of a small ring on one side of its metal are tied too**
+  (lib/chem/perception/stereo/ties `ringsOnMetals`): a ring that holds one
+  metal by three or four of its atoms, each joined to the next round the
+  ring by one or two atoms. A donor on a metal is a place only where
+  exchanging two of its groups gives another compound, the metal and its
+  other ligands taken with it.
+  - By three (1,4,7-triazacyclononane, its N-alkyl and N-carboxymethyl
+    forms, 1,4,7-trithiacyclononane): every donor's fourth group stands on
+    the far side of the ring from its two ring atoms, one way only. All
+    turned over is the same ring seen the other way round, so none of the
+    six N of its bis complex of cobalt is a place. Three unlike donors are
+    one place, two mirror images.
+  - By four (cyclen): an N-H can stand to either side, so the four are
+    open. Where three or four of them carry an arm that binds the same
+    metal in a chelate ring of six atoms or fewer, those arms are all on
+    the metal's side, and those donors are tied: DOTA's four N are no
+    place on their metal. Two arms alone may stand one on each side.
+  - A longer link ties nothing: cyclam's four N are open, and the three of
+    1,5,9-triazacyclododecane.
+  - A donor with a second bridge to another of the ring's donors, of any
+    length, is not tied by the ring: which of its two bridges is on the
+    far side is a choice of its own, and says nothing of the others.
+  - A centre open on such a ring's arms, four at most, is set every way:
+    DOTA with a methyl on each arm has four open centres, not eight.
+- **How a metal's donors stand makes no centre of a donor**
+  (`heldOnMetals`): a drawing says which donors are across from each
+  other, and by its wedges which way round they turn. A donor joined by
+  one or two atoms to each of two others, and an atom that three short
+  bridges join to the metal (a tris(pyrazolyl)borate's B), stand as those
+  donors make them stand. So such an atom, and a tied set of them, is
+  asked without that, and a complex has the same open places drawn as in
+  a SMILES that says nothing of it. The hand of the metal itself is not
+  among the open places.
+- **Three or four alike arms** on a centre, each of which can come out only
+  two ways, leave it saying nothing: two of the arms always come out alike
+  (tris(sec-butyl)methane's middle carbon). Arms alike in their atoms but
+  stated at different places are not enough: they can all come out
+  different.
+- **The end oxygens of a phosphate are alike**, whichever is drawn double
+  or charged, so a phosphate diester's P is no place (*Which structures are
+  the same*, docs/WORKFLOWS-FOUNDATION.md).
+
+No stereoisomer is written to find it but the two ways of tied centres, so the size of the structure is no
+limit: two groups that are chains with no ring and no configuration in
+them - an isopropyl's methyls, a branched ester's arms - are told alike by
+their classes, with no search, and the rest by a search that follows an
+atom alike one way only. The page's notice of what a pasted structure
+leaves open asks it (lib/chem/isomers `openDeciding`, a cage's tied
+bridgeheads as one place): a peptide of two hundred residues with every
+centre given leaves none open. Where the symmetry was not worked out in
+full, no number is told, and that is said.
+
+It is checked against Meno's count of stereoisomers (lib/chem/isomers
+`decidingOf`): the open places are the
+places whose two ways make two compounds, on every figure the figure
+reader's tests read, as read and with nothing read, wherever the count
+counts.
 
 ## No label, and why
 
@@ -294,7 +409,7 @@ A unit with no label always says why; none is ever guessed.
 
 | Why | What it means |
 |---|---|
-| alike | Two of its ligands are alike by every rule, rule 6 with them: no centre, or no E/Z. Or its configuration sets nothing by Meno's identity: turned over, the structure is the same structure (lib/chem/identity `unitsOf`, the one test of a unit), so a label goes only on a unit. A cage's atom is the exception: an atom joined to another by three paths with three atoms or fewer between (a bridgehead of norbornane, of camphor; quinuclidine's N) keeps the label the ranking gives, since turned alone it makes no structure, yet its configuration is real - camphor is (1R,4R). Measured on the validation suite, the ranking and identity agree on every labelled unit. |
+| alike | Two of its ligands are alike by every rule, rule 6 with them: no centre, or no E/Z. Or its configuration sets nothing by Meno's identity: turned over, the structure is the same structure (lib/chem/identity `unitsOf`, the one test of a unit), so a label goes only on a unit. A cage's atom is the exception: an atom joined to another by three paths with three atoms or fewer between (a bridgehead of norbornane, of camphor; quinuclidine's N - lib/chem/perception/cages `cageAtoms`, the one answer the stereo count asks too) keeps the label the ranking gives, since turned alone it makes no structure, yet its configuration is real - camphor is (1R,4R). Measured on the validation suite, the ranking and identity agree on every labelled unit. |
 | open | Telling two ligands apart needs a double bond the drawing leaves open. |
 | unsure | A ligand it would have to look past cannot be told from the drawing - a charged or radical system whose usual structures give different labels, or more of them than the cap, a metal, a star - or it is no centre the rules can complement, which takes a tetrahedron: three bonds and no lone pair; three bonds and two lone pairs (a three-bonded halogen such as the I of an aryl-lambda3-iodane or the Cl of ClF3 is T-shaped, its three ligands in one plane with it); four bonds and a lone pair (SF4, a sulfurane SR4, TeCl4: a see-saw, whose configuration is a five-coordinate polyhedron's, not R or S's); four bonds and two lone pairs (IF4-, XeF4: square planar). |
 | large | Its digraph grows past 400,000 nodes, or its ranking past a million comparisons. |

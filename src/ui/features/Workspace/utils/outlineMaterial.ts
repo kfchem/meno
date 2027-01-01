@@ -14,13 +14,14 @@ import { STICK_BEND_GLSL } from "./stickBend";
  * sticks' own instances (their matrices), so it costs a draw call and their
  * triangles again, and no work on the CPU however many there are. Faded
  * with depth as they are (`withFade`). For sticks that may bend
- * (`sticks`), bent as they are (./stickBend).
+ * (`sticks`), bent as they are (./stickBend). `also`: taught something more
+ * after all this, and named for it (./paleMaterial).
  */
-export function outlineMaterial(sticks = false): { material: THREE.MeshBasicMaterial; width: { value: number }; fade: FadeUniforms } {
+export function outlineMaterial(sticks = false, also?: { name: string; teach: (shader: THREE.WebGLProgramParametersWithUniforms) => void }): { material: THREE.MeshBasicMaterial; width: { value: number }; fade: FadeUniforms } {
   const width = { value: 0 };
   const fade = fadeUniforms();
   const material = new THREE.MeshBasicMaterial({ side: THREE.BackSide, transparent: true, toneMapped: false });
-  menoShader(material, sticks ? "outline-3d-sticks" : "outline-3d", (shader) => {
+  menoShader(material, `${also ? `${also.name}-` : ""}${sticks ? "outline-3d-sticks" : "outline-3d"}`, (shader) => {
     shader.uniforms.outlineWidth = width;
     withFade(shader, fade);
     shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>\nuniform float outlineWidth;\n${sticks ? STICK_BEND_GLSL : ""}`).replace(
@@ -38,6 +39,7 @@ export function outlineMaterial(sticks = false): { material: THREE.MeshBasicMate
       mvPosition.xyz += ( dot( rimOut, rimOut ) > 0.0 ? normalize( rimOut ) : vec3( 0.0 ) ) * outlineWidth;
       gl_Position = projectionMatrix * mvPosition;`,
     );
+    also?.teach(shader);
   });
   return { material, width, fade };
 }

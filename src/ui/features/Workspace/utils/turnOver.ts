@@ -12,18 +12,19 @@ import type { EditorState } from "../store/types";
 import { shapePlace, type MarkPlaces } from "../document";
 import { isBox, middleOf as shapeMiddle, moved as shapeMoved } from "../../../../lib/chem/shapes";
 import { cycleMirrored } from "../../../../lib/chem/cycle";
-import { arrowPoints } from "../../../../lib/chem/reactionScheme";
+import { arrowReach } from "../../../../lib/chem/arrowBranches";
 import { pdfRoom } from "../../../../lib/pdf/layout";
 import { sheetOfText } from "./textSheets";
 import { cornersOf } from "./selection";
 import { strokeMoved, strokesBounds } from "../../../../lib/chem/ink";
 import { middleOfPoints } from "../../../../lib/chem/lists";
+import { freeOrbitalBox, freeSelected, orbitalTurnedOver } from "./orbitals";
 
 type Pt = { x: number; y: number };
 type Axis = "vertical" | "horizontal";
 
 /** The arrows, "+" signs and words that go with the selection's atoms. */
-type Scheme = { arrows: readonly Parameters<typeof arrowPoints>[0][]; pluses: readonly Pt[]; captions: readonly Pt[] };
+type Scheme = { arrows: readonly Parameters<typeof arrowReach>[0][]; pluses: readonly Pt[]; captions: readonly Pt[] };
 
 /** Where a point goes, turned over about the line through `about`: upright (`vertical`: left for right) or level (`horizontal`: up for down). */
 export function mirroredAbout(about: Pt, axis: Axis): (p: Pt) => Pt {
@@ -48,7 +49,7 @@ function sheetsOf(st: EditorState): { id: number; x: number; y: number; w: numbe
 export function turnOverMiddle(st: EditorState, scheme: Scheme): Pt | null {
   const pts: Pt[] = st.model.atoms.filter((a) => st.sel.atoms.has(a.id));
   if (!pts.length) return null;
-  for (const a of scheme.arrows) pts.push(...arrowPoints(a));
+  for (const a of scheme.arrows) pts.push(...arrowReach(a));
   pts.push(...scheme.pluses, ...scheme.captions);
   for (const p of st.pictures) if (st.selPictures.has(p.id)) pts.push(...cornersOf(p));
   for (const s of sheetsOf(st)) pts.push({ x: s.x - s.w / 2, y: s.y - s.h / 2 }, { x: s.x + s.w / 2, y: s.y + s.h / 2 });
@@ -59,6 +60,10 @@ export function turnOverMiddle(st: EditorState, scheme: Scheme): Pt | null {
   }
   for (const s of st.slides) if (st.selSlides.has(s.id)) pts.push({ x: s.x - s.w / 2, y: s.y - s.h / 2 }, { x: s.x + s.w / 2, y: s.y + s.h / 2 });
   for (const s of st.shapes) if (st.selShapes.has(s.id)) pts.push({ x: s.x0, y: s.y0 }, { x: s.x1, y: s.y1 });
+  for (const r of freeSelected(st)) {
+    const b = freeOrbitalBox(r);
+    pts.push({ x: b.x0, y: b.y0 }, { x: b.x1, y: b.y1 });
+  }
   for (const m of st.molecules3d) if (st.sel3d.has(m.id)) pts.push(m.at);
   for (const k of st.inks) {
     const b = st.selInks.has(k.id) ? strokesBounds(k.strokes, 0) : null;
@@ -74,9 +79,9 @@ export function turnOverMiddle(st: EditorState, scheme: Scheme): Pt | null {
  * middle - a line's and an arrow's ends each mirrored, a box's middle and
  * its tail - a picture's tilt the other way.
  */
-export function turnedOverRest(st: EditorState, axis: Axis, about: Pt): Pick<MarkPlaces, "pictures" | "texts" | "pdfs" | "slides" | "shapes" | "inks" | "molecules3d" | "cycles"> {
+export function turnedOverRest(st: EditorState, axis: Axis, about: Pt): Pick<MarkPlaces, "pictures" | "texts" | "pdfs" | "slides" | "shapes" | "orbitals" | "inks" | "molecules3d" | "cycles"> {
   const m = mirroredAbout(about, axis);
-  const out: Pick<MarkPlaces, "pictures" | "texts" | "pdfs" | "slides" | "shapes" | "inks" | "molecules3d" | "cycles"> = {};
+  const out: Pick<MarkPlaces, "pictures" | "texts" | "pdfs" | "slides" | "shapes" | "orbitals" | "inks" | "molecules3d" | "cycles"> = {};
   const pictures = st.pictures.filter((p) => st.selPictures.has(p.id));
   if (pictures.length) out.pictures = pictures.map((p) => ({ id: p.id, ...m(p), turn: -(p.turn ?? 0) }));
   const sheets = sheetsOf(st);
@@ -102,6 +107,9 @@ export function turnedOverRest(st: EditorState, axis: Axis, about: Pt): Pick<Mar
       const placed = shapeMoved(s, { x: to.x - was.x, y: to.y - was.y });
       return shapePlace(placed, { x: 0, y: 0 });
     });
+  // (orbitals free on the page: each pointing as its image does)
+  const orbitals = freeSelected(st);
+  if (orbitals.length) out.orbitals = orbitals.map((r) => orbitalTurnedOver(r, about, axis));
   // (writing by hand: each piece by its middle, its strokes as they were written)
   const inks = st.inks.flatMap((k) => {
     const b = st.selInks.has(k.id) ? strokesBounds(k.strokes, 0) : null;

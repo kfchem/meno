@@ -13,7 +13,9 @@
  * atom as its bonds draw back - or from the atom's menu, *Edit label*, with
  * what it says. Enter keeps it, and so does the pointer leaving the atom
  * and its letters or a press elsewhere; Escape lets it go, the letters
- * drawing back into the atom as the label it had comes back. A click in it
+ * drawing back into the atom as the label it had comes back - and so does
+ * the undo that takes back the letter it was begun by. Typed past the
+ * canvas's edge, the view eases along with its caret (`useRoomToWrite`). A click in it
  * puts the caret, two select a word, a drag selects on. Kept, it is drawn
  * as written until the drawing's own label is drawn in its place
  * (`labelLeft`), then goes in a moment, the label under it coming through.
@@ -21,7 +23,7 @@
 import * as THREE from "three";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { CAPTION_LINE, captionPlaces } from "../../../../lib/chem/captions";
+import { CAPTION_LINE, type CaptionPlaces } from "../../../../lib/chem/captions";
 import { fontStack, labelSetOf, sameTexts, type TextItem } from "../../../../lib/chem/layout2d";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { easeInOut, easeOut, frameClock } from "../../../theme/motion";
@@ -29,16 +31,21 @@ import type { TypingField } from "../../TextEditor/typingField";
 import { useEditor, useEditorStore } from "../store";
 import { keptLabel, liveLabel } from "../../../../lib/chem/smartLabel";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
-import { labelBegunOnSelection, labelKey, labelReading } from "../utils/labelTyping";
+import { labelBegunOnSelection, labelKey, labelReading, mayWrite } from "../utils/labelTyping";
+import { isBoldChord } from "../../../../lib/doc/shortcuts";
+import { boldTyped } from "../utils/boldKey";
 import { LabelWords } from "../utils/labelWords";
 import { pageAt } from "../utils/page";
+import { begunOver } from "../utils/wordsTyped";
+import { pageFree } from "../hooks/useSpaceTwice";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { WholeTexts2D } from "./Labels2D";
-import { keyAfterKept, pageField } from "./pageField";
+import { keyAfterKept, pageField, typedIntoField } from "./pageField";
 import { leaveWatch, pastLabel } from "../utils/labelLeave";
-import { WRITE_MS, writtenLetters } from "../utils/writtenLetters";
+import { lettersOver, WRITE_MS, writtenLetters } from "../utils/writtenLetters";
 import PageHtml from "./PageHtml";
-import { measured, usePressAmong, useWriting, writingMarks, type WritingDrawn } from "./writing";
+import { measured, usePressAmong, useRoomToWrite, useWriting, writingMarks, type WritingDrawn } from "./writing";
+import { useHost } from "../../../../lib/page/host";
 
 type Pt = { x: number; y: number };
 
@@ -73,6 +80,7 @@ if (typeof window !== "undefined") {
 }
 
 export default function LabelTyping2D() {
+  const host = useHost();
   const store = useEditorStore();
   const edit = useEditor((s) => s.labelEdit);
   const left = useEditor((s) => s.labelLeft);
@@ -83,29 +91,35 @@ export default function LabelTyping2D() {
   // a letter typed begins a label with it: on the atom under the pointer when it is not among those selected, and on a whole
   // structure's atom alone; on several atoms picked together, the pointer on one of them or on the page - the caret on the one
   // nearest the pointer; on nobody with whole structures selected and the pointer on no atom (docs/EDITOR-2D.md, *Labels typed in
-  // place*: utils/labelTyping `labelBegunOnSelection`)
+  // place*: utils/labelTyping `labelBegunOnSelection`) - and, with a reaction arrow chosen alone, a letter, a digit or a sign words over it; "(" is as a letter
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (edit.active) return;
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!mayWrite(e)) return;
       // (typing into a box elsewhere - a setting beside the canvas - is not typing a label)
-      const t = e.target as HTMLElement | null;
-      if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable || t.dataset.textField != null)) return;
+      if (typedIntoField(e.target)) return;
       const s = store.getState();
-      if (!s.sel.atoms.size && hoveredAtom == null) return;
-      const ch = labelKey(e);
-      if (!ch) return;
+      if (!s.sel.atoms.size && !s.sel.bonds.size && hoveredAtom == null && !s.selArrows.size) return;
       // (the pointer where it is on the page: which of the selected atoms takes the caret - utils/labelTyping `labelBegunOn`)
       const r = gl.domElement.getBoundingClientRect();
       const q = pointer.x != null && pointer.y != null ? pageAt(((pointer.x - r.left) / r.width) * 2 - 1, -(((pointer.y - r.top) / r.height) * 2 - 1), camera) : null;
-      const on = labelBegunOnSelection(s, hoveredAtom, q ? { x: q.x, y: q.y } : null);
-      if (!on) return;
-      s.beginLabelEdit(on.id, ch, on.atoms ? { atoms: on.atoms } : undefined);
+      const at = q ? { x: q.x, y: q.y } : null;
+      const ch = labelKey(e);
+      const on = ch ? labelBegunOnSelection(s, hoveredAtom, at) : null;
+      if (ch && on) {
+        s.beginLabelEdit(on.id, ch, on.atoms ? { atoms: on.atoms } : undefined);
+        e.preventDefault();
+        return;
+      }
+      // (no atom's: with a reaction arrow chosen alone, words over it, written on in their own field - utils/wordsTyped `begunOver`)
+      const words = pageFree(s) ? begunOver(s, e, at) : null;
+      if (!words) return;
+      s.setCaptionEdit(words);
       e.preventDefault();
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [hoveredAtom, edit.active, store, camera, gl]);
+    host.addEventListener("keydown", onKeyDown);
+    return () => host.removeEventListener("keydown", onKeyDown);
+  }, [hoveredAtom, edit.active, store, camera, gl, host]);
 
   // a label kept by Enter: an Enter straight after draws it out (docs/EDITOR-2D.md, *Labels typed in place*) - any other key, or a press,
   // first, and it is left as it is
@@ -118,13 +132,13 @@ export default function LabelTyping2D() {
       if (s.keyAfterLabel(enter) && enter) e.preventDefault();
     };
     const onPress = () => store.getState().forgetLabelKept();
-    window.addEventListener("keydown", onKey, true);
+    host.addEventListener("keydown", onKey, true);
     window.addEventListener("pointerdown", onPress, true);
     return () => {
-      window.removeEventListener("keydown", onKey, true);
+      host.removeEventListener("keydown", onKey, true);
       window.removeEventListener("pointerdown", onPress, true);
     };
-  }, [store]);
+  }, [store, host]);
 
   // those written, each kept on - the same, written, kept and going - until gone
   const sessions = useRef(new Map<number, Session>());
@@ -176,11 +190,12 @@ function Typing({ session }: { session: Session }) {
   const { camera, gl, size, invalidate } = useThree();
   const [, setTick] = useState(0);
   const [ed] = useState(() => {
-    const e = new LabelWords(store.getState().labelEdit.value);
+    const e = new LabelWords(store.getState().labelEdit.value, session.grow);
     // (as it is typed: its letters' case as they are meant - nh2 NH2 - or, so set, as typed)
     e.reading = (t) => (useAppSettings.getState().labels.smart ? liveLabel(t, labelReading) : t);
     e.read();
-    // (from the atom's menu on a carbon drawn as a corner: what it says, selected, to be typed over)
+    // (from the atom's menu on a carbon drawn as a corner, or by a click again on the atom selected alone: what it says, selected,
+    //  to be typed over - nothing, a caret, on a corner opened by the click: uiSlice `beginLabelEdit`'s `quiet`)
     if (store.getState().labelEdit.selectAll) e.sel = { anchor: 0, head: e.text.length };
     return e;
   });
@@ -206,10 +221,12 @@ function Typing({ session }: { session: Session }) {
   const text = ed.text;
   const shownText = c ? text.slice(0, c.from) + c.text + text.slice(c.to) : text;
   // (its first letter on the atom - a two-letter symbol's middle - as the drawing sets a label: utils/writtenLetters, as its bonds make room for it)
-  const { laid, dx } = writtenLetters(shownText, fs, set);
+  const { laid, dx, places: shownPlaces } = writtenLetters(shownText, fs, set, atoms[index]);
+  const items = lettersOver(atoms[index], laid.items, opts);
   const mid = { x: at.x + dx, y: at.y };
-  const places = captionPlaces(text, mid.x, mid.y, fs, set);
-  const shown = c ? captionPlaces(shownText, mid.x, mid.y, fs, set) : places;
+  const onAtom = (p: CaptionPlaces): CaptionPlaces => ({ at: p.at.map((q) => ({ ...q, x: at.x + q.x })), lines: p.lines.map((l) => ({ y: at.y + l.y, x0: at.x + l.x0, x1: at.x + l.x1 })) });
+  const shown = onAtom(shownPlaces);
+  const places = c ? onAtom(writtenLetters(text, fs, set, atoms[index]).places) : shown;
   // where a click is among its letters
   const room = (() => {
     const pad = PAD * fs;
@@ -223,7 +240,7 @@ function Typing({ session }: { session: Session }) {
   // what is drawn: the caret and what is selected as the letters drawn have them - those last given, until they are drawn
   const latest = useRef<WritingDrawn | null>(null);
   const drawnNow = useRef<WritingDrawn | null>(null);
-  const nowDrawn: WritingDrawn = { items: laid.items, places, shown, sel: ed.sel, c, halfW: laid.halfW, halfH: laid.halfH };
+  const nowDrawn: WritingDrawn = { items, places, shown, sel: ed.sel, c, halfW: laid.halfW, halfH: laid.halfH, mid };
   latest.current = nowDrawn;
   if (drawnNow.current && sameTexts(drawnNow.current.items, nowDrawn.items)) drawnNow.current = nowDrawn;
   // (whether its letters have been drawn: what grows out of the atom grows from then, not while they are being set)
@@ -244,6 +261,9 @@ function Typing({ session }: { session: Session }) {
     measure: (t: string) => measured(font, t),
   };
 
+  // (typed past the canvas's edge: the view eased along - and back, let go)
+  const toWrite = useRoomToWrite(ed, typing, session.grow);
+
   /** Kept, or let go - once, while it is still this edit's to keep. */
   const finish = (keep: boolean, byEnter = false) => {
     if (done.current) return;
@@ -255,10 +275,14 @@ function Typing({ session }: { session: Session }) {
       const typed = ed.typed.trim();
       s.setLabelEditValue(useAppSettings.getState().labels.smart ? keptLabel(typed, labelReading) : typed);
       s.commitLabelEdit(typed, byEnter);
-    } else s.cancelLabelEdit();
+    } else {
+      toWrite.back();
+      s.cancelLabelEdit();
+    }
   };
   const finishing = useRef(finish);
   finishing.current = finish;
+  ed.onAllUndone = () => finishing.current(false);
   // (as it is typed: the edit's own, for what reads it meanwhile)
   useEffect(() => {
     const s = store.getState();
@@ -280,14 +304,14 @@ function Typing({ session }: { session: Session }) {
   // the field: made as it is written, given the keys, laid at the caret - gone once it is kept or let go
   useLayoutEffect(() => {
     if (!typing) return;
-    const { field: f, dispose } = pageField(gl.domElement, ed, { label: "Label", lines: false, keep: (byEnter) => finishing.current(true, byEnter), letGo: () => finishing.current(false) });
+    const { field: f, dispose } = pageField(gl.domElement, ed, { label: "Label", lines: false, keep: (byEnter) => finishing.current(true, byEnter), letGo: () => finishing.current(false), key: (e) => isBoldChord(e) && boldTyped(store) });
     field.current = f;
     f.sync();
     return () => {
       dispose();
       field.current = null;
     };
-  }, [ed, gl, typing]);
+  }, [ed, gl, store, typing]);
   const caretRef = useWriting(ed, field, () => setTick((t) => t + 1));
   usePressAmong({ ed, field, among, world, off: !typing });
 
@@ -300,7 +324,13 @@ function Typing({ session }: { session: Session }) {
     // (begun on several atoms: the pointer moving does nothing to it - Enter keeps it, Escape lets it go, a press elsewhere keeps it)
     if (!typing || others.length) return;
     const L = NOMINAL_BOND_LENGTH;
-    const past = (c: { x: number; y: number }) => pastLabel(world.current(c.x, c.y), area.current.at, area.current.room, L);
+    // (the view eased along for what is typed: the pointer is still at the label where it was at it before - the hand has not moved)
+    const past = (c: { x: number; y: number }) => {
+      const q = world.current(c.x, c.y);
+      const slid = toWrite.slid();
+      const from = (p: Pt) => pastLabel(p, area.current.at, area.current.room, L);
+      return slid ? Math.min(from(q), from({ x: q.x - slid.x, y: q.y - slid.y })) : from(q);
+    };
     let cur = pointer.x != null && pointer.y != null ? { x: pointer.x, y: pointer.y } : null;
     // (from a key over the atom, there already; from its menu, once it comes to it)
     const watch = leaveWatch({ keep: () => finishing.current(true), L, armed: !!cur && past(cur) === 0 });
@@ -323,7 +353,7 @@ function Typing({ session }: { session: Session }) {
       window.removeEventListener("pointermove", onMove, true);
       canvas.removeEventListener("pointerleave", onOut);
     };
-  }, [typing, gl, others.length]);
+  }, [typing, gl, others.length, toWrite]);
   useFrame(() => watching.current?.frame());
 
   // seen as it begins - begun by a letter, growing out of the atom - until it goes: kept, in a moment; let go, drawing back into the atom
@@ -371,8 +401,9 @@ function Typing({ session }: { session: Session }) {
       <group ref={group} position={[at.x, at.y, 0]}>
         <group ref={scaled}>
           <group position={[-at.x, -at.y, 0]}>
-            <group position={[mid.x, mid.y, 0.07]}>
-              <WholeTexts2D texts={laid.items} onDrawn={onDrawn} renderOrder={TEXT_ORDER} opacity={opacity} />
+            {/* (where the letters drawn lie, not where the ones being set will: the first letter on the atom moves with what is typed, and the letters a frame behind must not move with it) */}
+            <group position={[(d?.mid ?? mid).x, (d?.mid ?? mid).y, 0.07]}>
+              <WholeTexts2D texts={items} onDrawn={onDrawn} renderOrder={TEXT_ORDER} opacity={opacity} />
             </group>
             {marks}
           </group>
@@ -380,7 +411,7 @@ function Typing({ session }: { session: Session }) {
       </group>
       {echoes.map((a) => (
         <group key={a.id} position={[a.x + dx, a.y, 0.07]}>
-          <WholeTexts2D texts={laid.items} renderOrder={TEXT_ORDER} opacity={opacity} />
+          <WholeTexts2D texts={lettersOver(a, laid.items, opts)} renderOrder={TEXT_ORDER} opacity={opacity} />
         </group>
       ))}
       {/* (how many it is written on, by the caret: those out of view counted too - nothing changed unseen) */}

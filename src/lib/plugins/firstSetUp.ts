@@ -1,6 +1,6 @@
 /**
  * Chemistry set up from one card as Meno first starts (docs/PLUGINS.md,
- * *First start*). Where no plugin here reads and writes SMILES, none was set
+ * *First start*). Where no plugin here makes structures in 3D, none was set
  * up here before (lib/plugins/usedBefore has its own flow), the card was never
  * answered and Meno is not offline, a card at the edge of the window asks once:
  * *Set up* or *Not now*. It holds up nothing: the page works whether or not it
@@ -12,7 +12,7 @@
  * from Astral, the packages from the Python Package Index - and nothing more
  * (the network's rule is kept, not widened). The plugin that fills the role is
  * found on the list by its role, never by a name in the core; the card names
- * it, its licence and its size once the list has them. Its set-up questions are
+ * it, its licence and the size of what is being fetched, once known. Its set-up questions are
  * laid against what the card named: every host within it, taken as asked;
  * anything else - a host the card did not name, a file beside its packages,
  * terms, another plugin it uses first - stops the card, which shows that
@@ -22,28 +22,31 @@
  * *Not now*: never asked again of itself. A failure: said on the card, with
  * *Try again* (*Dismiss* there is *Not now*). A yes whose set-up did not finish
  * is taken up again as Meno next starts, with no question; a plugin here whose
- * set-up did not finish is the one set up, its files not got again. *Stop* ends it for good: nothing more is fetched -
- * a step under way (a download, uv building the environment) runs to its end,
- * as nothing can cut it short today.
+ * set-up did not finish is the one set up, its files not got again. *Stop* ends it for good: nothing more is fetched, and
+ * the environment being set up - the most of it, minutes on a slow line - is let go of at once (lib/pyEnv `stopSetUp`);
+ * the list, or the plugin's own few files, being fetched as it is pressed come to their end first, in seconds.
  */
 import { setUpFailed } from "./failureSaid";
-import { invoke } from "@tauri-apps/api/core";
-import { create } from "zustand";
 import { allowAnswered, formatBytes, useNetwork, type ConsentRequest } from "../net/network";
 import { useAppSettings } from "../settings/appSettings";
 import { ALL_PLUGINS, anyPluginById, manifestOf, pluginsFilling, pluginsUsedBy, runs } from "../calc/catalog";
-import { addedReaders, addPlugin, useReaders } from "../calc/workers";
-import { setUpQuestions } from "../pyEnv";
-import { CATALOGUE_HOSTS, CATALOGUE_PURPOSE, offeredFor, offersOf, type Catalogue, type CatalogueEntry } from "./catalogue";
+import { addedReaders, addPlugin, stopAdding, useReaders } from "../calc/workers";
+import { packagesToFetch, setUpQuestions, sizeOf } from "../pyEnv";
+import { CATALOGUE_HOSTS, CATALOGUE_PURPOSE, type Catalogue, type CatalogueEntry } from "./catalogue";
+import { offeredFor, offersOf } from "./offers";
 import { systemHere } from "./here";
-import { refreshPlugins } from "./known";
+import { refreshPlugins } from "./inPlace";
+import { ofPlugins } from "./ofPlugins";
 import { CATALOGUE_REQUEST, getPlugin, listOnline, useOnline } from "./online";
 import { firstSetUpWait } from "../roles/worker";
 import { pypi, UV } from "./setUpSources";
 import type { RoleId } from "./roles";
+import { firstSetUpSaid, useFirstSetUp, type CardPlugin, type CardQuestion, type FirstSetUpCard, type SetUpStep } from "./setUpCard";
 
-/** The role the card sets up a plugin for: Meno's everyday drawing rests on it. */
-export const FIRST_ROLE: RoleId = "smiles";
+export { firstSetUpSaid, useFirstSetUp, type FirstSetUpCard };
+
+/** The role the card sets up a plugin for: the one that makes Meno's 3D structures - what a first use needs a plugin for, a SMILES being read by Meno itself. */
+export const FIRST_ROLE: RoleId = "conformers";
 
 /** What the card names before the click, line by line: the only sources its yes covers. */
 export const CARD_SOURCES: readonly string[] = [...CATALOGUE_REQUEST.sources, UV.line, pypi("the plugin's packages").line];
@@ -53,48 +56,8 @@ export const CARD_HOSTS: readonly string[] = [...new Set([...CATALOGUE_HOSTS, ..
 
 /** What the card asks first. */
 export const CARD_TITLE = "Set up chemistry?";
-export const CARD_DETAIL = "Meno draws structures from SMILES, and writes SMILES, with a plugin it gets from the list of plugins online and sets up once. Nothing else is fetched without asking.";
+export const CARD_DETAIL = "Meno makes structures in 3D, finds their conformers and stereoisomers, and draws a SMILES its own layout cannot, with a plugin it gets from the list of plugins online and sets up once. Nothing else is fetched without asking.";
 
-/** A question the card shows in its place, where the set-up needs more than the card named. */
-export type CardQuestion = { title: string; detail: string; sources: readonly string[] };
-
-/**
- * Where the card stands:
- * - `none`: no card;
- * - `offered`: asking *Set up* or *Not now*;
- * - `going`: under way, saying what it does, and the plugin once the list names it;
- * - `asking`: stopped on a question beyond what the card named, shown in its place;
- * - `choose`: the list offers no one plugin for the role here - each to add, or why not (ui `RoleOffer`);
- * - `failed`: why, with *Try again*.
- */
-export type FirstSetUpCard =
-  | { phase: "none" }
-  | { phase: "offered" }
-  | { phase: "going"; step: SetUpStep; plugin?: { id: string; name: string; licence: string; size: string }; stopping?: true }
-  | { phase: "asking"; question: CardQuestion; answer: (yes: boolean) => void }
-  | { phase: "choose" }
-  | { phase: "failed"; why: string };
-
-export const useFirstSetUp = create<FirstSetUpCard>(() => ({ phase: "none" }));
-
-/** The steps the set-up says as it goes: the list of plugins, the plugin's files, its environment. */
-export type SetUpStep = "list" | "files" | "environment";
-
-/**
- * Where a set-up of chemistry stands, in one phrase said the same in each place that says it - the card (`firstSetUpSaid`), the
- * chip at the workspace's corner and the line under Quick Add's SMILES field (ui quickAddSmiles `chemistryStep`): its step, with
- * the plugin, and a share where Meno's backend reports one (a plugin's files as they download, lib/pyEnv `useDownloads`; none
- * for uv's set-up).
- */
-export function firstSetUpStep(step: SetUpStep, plugin?: string, share?: number): string {
-  const done = share != null && Number.isFinite(share) ? ` (${Math.round(Math.min(1, Math.max(0, share)) * 100)}%)` : "";
-  if (step === "list" || !plugin) return "Setting up chemistry: listing the plugins online";
-  if (step === "files") return `Setting up chemistry: downloading ${plugin}${done}`;
-  return `Setting up chemistry: setting up ${plugin}'s environment${done}`;
-}
-
-/** The card's line: `firstSetUpStep` as a sentence. */
-export const firstSetUpSaid = (step: SetUpStep, plugin?: string, share?: number): string => `${firstSetUpStep(step, plugin, share)}.`;
 
 /** What the plugin got needs to be set up, as its own questions say it (lib/pyEnv `setUpQuestions`). */
 export type SetUpPlan = {
@@ -104,6 +67,8 @@ export type SetUpPlan = {
   files: number;
   /** The plugins it uses that are set up first, by name. */
   uses: readonly string[];
+  /** About how much its packages are to download here, in bytes, where its manifest says (lib/pyEnv `packagesToFetch`). */
+  bytes?: number;
 };
 
 /** What setting up from the card uses, each given in a test. */
@@ -132,6 +97,8 @@ export type FirstSetUpDeps = {
   plan(entry: CatalogueEntry): Promise<SetUpPlan>;
   /** It added, as any plugin is (lib/calc/workers `addPlugin`): its questions allowed already, none asked. */
   add(entry: CatalogueEntry): Promise<void>;
+  /** Its adding under way stopped, and that of each plugin it uses that is being set up first: what is fetched let go of, the program that sets it up ended. */
+  stop(entry: CatalogueEntry): Promise<void>;
 };
 
 /** How the card was answered, kept (lib/settings/appSettings `PluginSettings.firstSetUp`). */
@@ -144,6 +111,8 @@ function keep(answer: "yes" | "no" | "done") {
 let underWay: Promise<void> | null = null;
 /** Whether *Stop* was pressed for the set-up under way. */
 let stopped = false;
+/** How the step under way is ended as *Stop* is pressed, where it can be: the environment's set-up. */
+let endStep: (() => Promise<void>) | null = null;
 
 /** The set-up from the card under way, where one is - ended, done or not, as it ends. */
 export const firstSetUpUnderWay = (): Promise<void> | null => underWay;
@@ -171,10 +140,11 @@ export function notNow(): void {
   useFirstSetUp.setState({ phase: "none" }, true);
 }
 
-/** *Stop*: nothing more is fetched; never taken up again. A step under way runs to its end, then the card goes. */
+/** *Stop*: nothing more is fetched; never taken up again. The environment's set-up under way is ended (`FirstSetUpDeps.stop`), any other step comes to its end; then the card goes. */
 export function stopFirstSetUp(): void {
   keep("no");
   stopped = true;
+  void endStep?.().catch((e) => console.warn("Meno: a set-up could not be stopped", e));
   const now = useFirstSetUp.getState();
   if (now.phase === "asking") now.answer(false);
   else if (now.phase === "going") useFirstSetUp.setState({ ...now, stopping: true }, true);
@@ -206,7 +176,7 @@ export function setUpChemistry(deps: FirstSetUpDeps): Promise<void> {
 }
 
 async function run(deps: FirstSetUpDeps): Promise<void> {
-  const going = (step: SetUpStep, plugin?: { id: string; name: string; licence: string; size: string }) => useFirstSetUp.setState({ phase: "going", step, ...(plugin ? { plugin } : {}) }, true);
+  const going = (step: SetUpStep, plugin?: CardPlugin) => useFirstSetUp.setState({ phase: "going", step, ...(plugin ? { plugin } : {}) }, true);
   const failed = (why: string) => useFirstSetUp.setState({ phase: "failed", why }, true);
   // (stopped: the card goes, nothing more done)
   const end = () => useFirstSetUp.setState({ phase: "none" }, true);
@@ -225,9 +195,9 @@ async function run(deps: FirstSetUpDeps): Promise<void> {
     if (offered.length !== 1) return void useFirstSetUp.setState({ phase: "choose" }, true);
     const entry = offered[0];
     named = entry.name;
-    const plugin = { id: entry.id, name: entry.name, licence: entry.licence, size: formatBytes(entry.source.bytes) };
+    const plugin = { id: entry.id, name: entry.name, licence: entry.licence };
     if (here.length !== 1) {
-      going("files", plugin);
+      going("files", { ...plugin, size: formatBytes(entry.source.bytes) });
       await deps.get(entry);
       if (stopped) return end();
     }
@@ -241,9 +211,11 @@ async function run(deps: FirstSetUpDeps): Promise<void> {
         return end();
       }
     }
-    going("environment", plugin);
+    going("environment", { ...plugin, ...(plan.bytes ? { size: `about ${sizeOf(plan.bytes)} of packages` } : {}) });
     // (its questions allowed by the card's yes - or by the yes to the question in its place: none asked again)
     if (!(await deps.allow(plan.questions.map((q) => q.purpose)))) return failed("Meno is offline: it was not set up.");
+    endStep = () => deps.stop(entry);
+    if (stopped) return end();
     await deps.add(entry);
     keep("done");
     end();
@@ -251,6 +223,8 @@ async function run(deps: FirstSetUpDeps): Promise<void> {
     if (stopped) return end();
     // (in Meno's words, or by its kind - what the back end said never on the card: ./failureSaid)
     failed(setUpFailed(named, e));
+  } finally {
+    endStep = null;
   }
 }
 
@@ -284,7 +258,7 @@ function gotHere(entry: CatalogueEntry) {
 }
 
 export const DEPS: FirstSetUpDeps = {
-  setUpBefore: () => invoke<string[]>("plugins_set_up_before"),
+  setUpBefore: () => ofPlugins((p) => p.setUpBefore()),
   filledHere: async () => {
     const filling = pluginsFilling(FIRST_ROLE);
     const removed = useAppSettings.getState().plugins.removed;
@@ -315,8 +289,12 @@ export const DEPS: FirstSetUpDeps = {
     const used = pluginsUsedBy(p.id).filter((q) => added[q.id] !== "added");
     const missing = (manifestOf(p.id)?.depends ?? []).filter((d) => !d.optional && !anyPluginById(d.plugin)).map((d) => d.plugin);
     const asked = await Promise.all([...used, p].filter(runs).map((q) => setUpQuestions(q.profile)));
-    return { questions: asked.flat(), files: runs(p) ? p.downloads.length : 0, uses: [...used.map((q) => q.name), ...missing] };
+    return { questions: asked.flat(), files: runs(p) ? p.downloads.length : 0, uses: [...used.map((q) => q.name), ...missing], bytes: runs(p) ? packagesToFetch(p) : undefined };
   },
   add: async (entry) => addPlugin(gotHere(entry)),
+  stop: async (entry) => {
+    const p = gotHere(entry);
+    await Promise.all([p, ...pluginsUsedBy(p.id)].map(stopAdding));
+  },
 };
 

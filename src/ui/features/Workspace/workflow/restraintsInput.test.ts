@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addMolecule3d, emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
-import { OWN_NUMBERING, restraintsTable } from "../../../../lib/steps/restraints";
+import { restraintsTable } from "../../../../lib/steps/restraints";
+import { OWN_NUMBERING } from "../../../../lib/steps/numbering";
 import { givesOf, inputKey, wiresInto, wireRefusal } from "./flow";
 import { holdTable, addSet, addStep, connect, setRan } from "./model";
 import { placeResults, whyNot, type RunWith } from "./run";

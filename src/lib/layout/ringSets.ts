@@ -16,11 +16,14 @@
  * atoms: the canonical rank, last.
  */
 
-import { flatCost, isCage, smallestSets } from "./cage";
+import { flatCost } from "./cage";
+import { isCage, smallestSets } from "../chem/perception/cages";
+import { sharesThreeAtoms } from "../chem/perception/rings";
 import type { Point } from "./geometry";
 import type { Molecule, RingSystem } from "./perceive";
 import { misshapen, narrowGap } from "./ringSystem";
 import { schlegelFaces } from "./schlegel";
+import type { HeldExit } from "./bridgeInside";
 
 /** At most this many smallest sets tried for one system; one with more tries those whose rings are least bridged. */
 export const MOST_SETS_TRIED = 8;
@@ -41,9 +44,8 @@ export function ringSetsToTry(mol: Molecule, sys: RingSystem): number[][][] {
     set.forEach((r, j) =>
       set.forEach((q, k) => {
         if (k <= j) return;
-        const s = q.filter((a) => r.includes(a)).length;
-        shared += s;
-        if (s >= 3) bridged++;
+        shared += q.filter((a) => r.includes(a)).length;
+        if (sharesThreeAtoms(q, r)) bridged++;
       }),
     );
     return { bridged, shared };
@@ -73,21 +75,24 @@ export function withRingSet(mol: Molecule, sys: RingSystem, set: readonly (reado
   return { ...mol, rings, ringsOf };
 }
 
-/** A system laid flat: its atoms' places, and how near the viewer each is where a bridge is drawn across a ring. */
-type Flat = { pos: Map<number, Point>; depth?: Map<number, number> };
+/**
+ * A system laid flat: its atoms' places, how near the viewer each is where a bridge is drawn across a ring, and the groups' first
+ * bonds the drawing holds (bridgeInside.ts).
+ */
+type Flat = { pos: Map<number, Point>; depth?: Map<number, number>; hints?: Map<number, Map<number, Point>>; exits?: HeldExit[] };
 
 /**
  * The molecule with each of its ring systems that has more than one
  * smallest set of rings - and is no cage, drawn in perspective from its
  * solid whatever its set, nor a closed surface seen through a face, nor
- * bound face-on to a metal - given the set
+ * bound face-on to a metal, nor one laid out some other way (`apartFrom`) - given the set
  * its flat drawing (`layFlat`) reads best from. How well a drawing reads
  * is `flatCost` with the room for its bonds out, its rings' shapes and its
  * narrow gaps, as `layoutFlat` weighs them, each read the same whichever
  * set the drawing came from: the shapes by the set they fit best.
  */
-export function drawnRingSets(mol: Molecule, layFlat: (mol: Molecule, sys: RingSystem) => Flat): Molecule {
-  const apart = new Set([...mol.eta.map((e) => e.system), ...mol.dienes.map((d) => d.system), ...mol.units.map((u) => u.system)]);
+export function drawnRingSets(mol: Molecule, layFlat: (mol: Molecule, sys: RingSystem) => Flat, apartFrom: readonly number[] = []): Molecule {
+  const apart = new Set([...apartFrom, ...mol.eta.map((e) => e.system), ...mol.dienes.map((d) => d.system), ...mol.units.map((u) => u.system)]);
   let out = mol;
   mol.systems.forEach((sys, i) => {
     // (nor a closed surface, drawn seen through a face whatever its set: schlegel.ts)
@@ -127,4 +132,12 @@ export function keptFlat(mol: Molecule, sys: RingSystem): Flat | null {
   const flat = flats?.get(sys) ?? null;
   flats?.delete(sys);
   return flat;
+}
+
+/** Each system's flat drawing `drawnRingSets` kept for `from` kept for `to` instead: the same molecule, its rings given otherwise for drawing. */
+export function keptFlatsFor(from: Molecule, to: Molecule): void {
+  const flats = kept.get(from);
+  if (!flats) return;
+  kept.delete(from);
+  kept.set(to, flats);
 }

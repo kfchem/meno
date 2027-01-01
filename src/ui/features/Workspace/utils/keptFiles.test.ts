@@ -20,7 +20,7 @@ vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.rej
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument, isBlankDocument } from "../document";
 import { lostSaid } from "./texts";
-import { notKeptSaid, readKept, readWorkspace, workspaceText } from "./workspace";
+import { notKeptUnsaved, readKept, readWorkspace, workspaceText } from "./workspace";
 import { menoFileBytes, readMenoFile, type KeptData } from "../../../../lib/doc/menoFile";
 import { workspaceOfFile } from "../../../views/openFile";
 import { heldOutput } from "../../../../lib/calc/asks";
@@ -28,6 +28,13 @@ import { pictureBytes } from "../../../../lib/picture/held";
 import { isNotHad } from "../../../../lib/doc/notHad";
 import { useNotices } from "../../../notices";
 import { heldFile } from "../../../../test/keptFilesHeld";
+import { savedSaid } from "./savedSaid";
+import { appsPdf } from "../../../../test/appsPdf";
+
+appsPdf();
+
+// (what a save says of this one thing alone)
+const notKeptSaid = (...a: Parameters<typeof notKeptUnsaved>) => savedSaid([notKeptUnsaved(...a)]);
 
 const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 

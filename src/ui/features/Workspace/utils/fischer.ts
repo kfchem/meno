@@ -14,7 +14,7 @@ import { groupsAlike } from "../../../../lib/chem/identity";
 import { drawnRoundMetal } from "../../../../lib/chem/perception/elements";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { identityInputOf } from "../chem/identityOf";
-import { fragmentOf } from "../chem/cleanUp";
+import { fragmentOf } from "../chem/pieces";
 import { readAs } from "../chem/drawing";
 
 /** How far, across, a centre of one Fischer projection may lie from the line through its topmost and lowest, in a bond's length. */

@@ -1,11 +1,12 @@
-import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useThree } from "@react-three/fiber";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import {
   labelBox,
   labelSetOf,
   type Atom as LAtom,
   type LabelBox,
+  type TextItem,
 } from "../../../../lib/chem/layout2d";
 import {
   MARK_HALF_HEIGHT,
@@ -23,12 +24,16 @@ import { useEditor } from "../store";
 import type { Model } from "../store/types";
 import { pointedSaid } from "../configuration/pointedSaid";
 import { markGlideStep, type MarkGlides } from "../utils/markGlide";
-import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
+import { useDrawnClock, useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
+import { atLevel } from "../pageGl/levels";
+import { atomLevels, markLevel } from "../utils/pageOrder";
 import { usePresence } from "../../../theme/presence";
 import { MarkHold } from "./MarkHold2D";
 import MarkBoxes2D from "./MarkBoxes2D";
+import { markAtoms, marksDrawn } from "./marksHeld";
 import { Texts2D } from "./Labels2D";
 import PageTip from "./PageTip";
+import { EITHER_SAID } from "../utils/layoutMarks";
 
 /** Nothing worked out, for a drawing with nothing to mark. */
 const NO_ATOMS = new Map<number, LAtom>();
@@ -55,7 +60,7 @@ const STEREO_ORDER = 35;
  * drawing where it stands this frame; only what a box says, while it is
  * pointed at, is HTML. A picture of the drawing has R, S, E and Z placed
  * and written as here (chem/marks `stereoPictureItems`, `stereoTextItem`,
- * 2026-10-21), never the rings.
+ * 2026-10-21), never the rings; nor has a talk the rings.
  */
 export default function ChemMarks2D({
   marks,
@@ -68,7 +73,7 @@ export default function ChemMarks2D({
   /** What Meno was unsure of as it read parts from a figure, still as read: each with what it says (utils/figures `readMarks`). */
   read?: { atoms: Map<number, string>; bonds: Map<number, string> };
 }) {
-  const { atoms, layout, opts } = useDrawnLayout();
+  const { atoms, layout, opts, growing } = useDrawnLayout();
   const model = useEditor((s) => s.model);
   const hoveredAtom = useEditor((s) => s.hovered.atomId);
   const hoveredBond = useEditor((s) => s.hovered.bondId);
@@ -162,7 +167,8 @@ export default function ChemMarks2D({
     for (const b of model.bonds) if (b.stereoAt && marks.doubleBonds.has(b.id)) put(`bond-${b.id}`, b.stereoAt);
     return out;
   }, [marks, stereoWanted, model, from, labelFont]);
-  const stereo = useMemo(() => {
+  // (placed with those put by hand where they were put: `fixed` - or, for where the drawing itself puts one, with it not among them)
+  const placeWith = (put: ReadonlyMap<string, { x: number; y: number }>) => {
     // (none to place: nothing to keep them off)
     if (!marks || (!marks.centres.size && !marks.doubleBonds.size)) return [];
     return stereoPlaces({
@@ -179,11 +185,22 @@ export default function ChemMarks2D({
       apart: (MARKS_APART * fontPx) / z,
       off: gap * labelFont,
       bond: NOMINAL_BOND_LENGTH,
-      fixed,
+      fixed: put,
       notes,
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- fontPx, z: as far as they make markSize
-  }, [marks, drawn, boxes, notes, markSize, parentheses, labelFont, gap, fixed]);
+  };
+  const placing = useRef(placeWith);
+  placing.current = placeWith;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fontPx, z: as far as they make markSize
+  const stereo = useMemo(() => placeWith(fixed), [marks, drawn, boxes, notes, markSize, parentheses, labelFont, gap, fixed]);
+  // (where the drawing itself puts one, its middle: where it stands, none put by hand there - else placed again without it; worked out
+  //  only as a drag of it begins)
+  const ownOf = (key: string) => () => {
+    const without = new Map(fixed);
+    const put = without.delete(key);
+    const p = (put ? placing.current(without) : stereo).find((x) => x.key === key);
+    return p ? { x: p.x, y: p.y } : null;
+  };
 
   // Each mark where it goes, in the page's units: a valence problem's box
   // round its atom's label (or a ring round its atom), and the
@@ -215,7 +232,7 @@ export default function ChemMarks2D({
   // (an atom read from a figure says what was unsure of it; a stereocentre otherwise)
   const atomsSaid = new Map<number, string>([...(unsure?.atoms ?? [])].map((id) => [id, unsure?.said?.get(id) ?? "This stereocentre can be read either way as drawn."]));
   for (const [id, said] of read?.atoms ?? []) atomsSaid.set(id, said);
-  const bondsSaid = new Map<number, string>([...(unsure?.bonds ?? [])].map((id) => [id, "This double bond can be read as cis or trans as drawn."]));
+  const bondsSaid = new Map<number, string>([...(unsure?.bonds ?? [])].map((id) => [id, EITHER_SAID]));
   for (const [id, said] of read?.bonds ?? []) bondsSaid.set(id, said);
   for (const [id, said] of atomsSaid) {
     const a = at.get(id);
@@ -259,23 +276,31 @@ export default function ChemMarks2D({
   }
   // (each comes into view and goes out of it, rather than appearing and
   // vanishing as the marks are worked out again after an edit)
-  const valenceShown = usePresence(boxesOf, (m) => m.key);
+  // (none of a structure on its way into view, while it grows: they are set at the page's size, not its own - they come in once
+  //  it is at its size: components/marksHeld)
+  const ends = (bond: number) => {
+    const b = model.bonds.find((x) => x.id === bond);
+    return b && [b.a, b.b];
+  };
+  // (nor any while a talk is given: they are Meno's word to the chemist - R, S, E and Z, asked for, stay: docs/PRESENTING.md)
+  const talking = useEditor((s) => s.presenting != null);
+  const valenceShown = usePresence(talking ? [] : marksDrawn(boxesOf, growing, ends), (m) => m.key);
   // (each glides to a new place rather than jump - one dragged by hand excepted, which follows the pointer - and a change of letters
   //  is one fading out as the other fades in, keyed by its letters too: utils/markGlide, the maintainer's report of 0.1.27)
   const held = useEditor((s) => s.panHold.active);
   const glides = useRef<MarkGlides>(new Map());
   const [glideFrame, setGlideFrame] = useState(0);
+  // (counted by the clock the drawing goes by: a step in each frame, the same one - drawnLayoutContext `DrawnClock`)
+  const [gliding, setGliding] = useState(false);
+  const glideStep = useCallback(() => setGlideFrame((n) => n + 1), []);
+  const clock = useDrawnClock(gliding, glideStep);
   const glided = useMemo(
-    () => markGlideStep(glides.current, stereo, performance.now(), (key) => held && fixed.has(key)),
+    () => markGlideStep(glides.current, stereo, clock.now(), (key) => held && fixed.has(key)),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- glideFrame: a frame of a glide under way, drawn again
-    [stereo, held, fixed, glideFrame],
+    [stereo, held, fixed, glideFrame, clock],
   );
-  const gliding = useRef(false);
-  gliding.current = glided.moving;
-  useEffect(() => {
-    if (glided.moving) invalidate();
-  }, [glided, invalidate]);
-  const stereoShown = usePresence(marks ? glided.marks : [], (m) => `${m.key}:${m.text}`);
+  if (gliding !== glided.moving) setGliding(glided.moving);
+  const stereoShown = usePresence(marks ? marksDrawn(glided.marks, growing, ends) : [], (m) => `${m.key}:${m.text}`);
 
   // R, S, E and Z as texts on the page, each its middle where it is placed,
   // as large as the drawing's labels times MARK_SCALE: set as a label is, in
@@ -286,17 +311,32 @@ export default function ChemMarks2D({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fontPx, z: as far as they make markSize
     [stereoShown, markSize, opts],
   );
+  // (each on the level of the page its structure is on, so that what covers it covers them: utils/pageOrder)
+  const levels = atomLevels(model);
+  const levelOfMark = (key: string) => markLevel(key, levels, model);
+  const stereoByLevel = useMemo(() => {
+    const by = new Map<number, { texts: TextItem[]; keys: string[] }>();
+    stereoTexts.forEach((t, i) => {
+      const level = levelOfMark(stereoKeys[i]);
+      const on = by.get(level) ?? { texts: [], keys: [] };
+      by.set(level, on);
+      on.texts.push(t);
+      on.keys.push(stereoKeys[i]);
+    });
+    return [...by];
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stereoKeys: as stereoTexts; levelOfMark: as levels and the bonds
+  }, [stereoTexts, levels, model.bonds]);
   const stereoLeaving = useMemo(() => new Set(stereoShown.filter((s) => s.leaving).map((s) => s.key)), [stereoShown]);
-  // (one new since the last set fades in; the rest are set again as they are, at once)
+  // (one new since the last set fades in; the rest are set again as they are, at once. The last set drawn, not the last worked out: worked
+  // out twice for one drawing, as a mark is first shown, the second found nothing new, and the mark was there at once)
   const stereoWere = useRef(new Set<string>());
-  const stereoArriving = useMemo(() => {
-    const now = new Set(stereoKeys.filter((k) => !stereoWere.current.has(k) && !stereoLeaving.has(k)));
-    stereoWere.current = new Set(stereoKeys);
-    return now;
+  const stereoArriving = useMemo(
+    () => new Set(stereoKeys.filter((k) => !stereoWere.current.has(k) && !stereoLeaving.has(k))),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- stereoKeys: as stereoShown
-  }, [stereoShown, stereoLeaving]);
-  useFrame(() => {
-    if (gliding.current) setGlideFrame((n) => n + 1);
+    [stereoShown, stereoLeaving],
+  );
+  useLayoutEffect(() => {
+    stereoWere.current = new Set(stereoKeys);
   });
   const boxesLeaving = useMemo(() => new Set(valenceShown.filter((s) => s.leaving).map((s) => s.key)), [valenceShown]);
   const boxesNow = useMemo(() => valenceShown.map(({ item }) => item), [valenceShown]);
@@ -320,18 +360,20 @@ export default function ChemMarks2D({
         if (leaving || !base) return null;
         const id = Number(key.slice(key.indexOf("-") + 1));
         return (
-          <MarkHold
-            key={`hold-${key}`}
-            of={key.startsWith("bond-") ? { bond: id } : { atom: id, kind: "stereo" }}
-            at={m}
-            halfW={(fontPx * stereoTextEms(m.text, parentheses)) / 2 / z}
-            halfH={(fontPx * MARK_HALF_HEIGHT) / z}
-            from={base}
-            em={labelFont}
-          />
+          <group key={`hold-${key}`} userData={atLevel(levelOfMark(key))}>
+            <MarkHold
+              of={key.startsWith("bond-") ? { bond: id } : { atom: id, kind: "stereo" }}
+              at={m}
+              halfW={(fontPx * stereoTextEms(m.text, parentheses)) / 2 / z}
+              halfH={(fontPx * MARK_HALF_HEIGHT) / z}
+              from={base}
+              em={labelFont}
+              own={ownOf(key)}
+            />
+          </group>
         );
       })}
-      {boxesNow.length > 0 && <MarkBoxes2D boxes={boxesNow} leaving={boxesLeaving} />}
+      {boxesNow.length > 0 && <MarkBoxes2D boxes={boxesNow} leaving={boxesLeaving} atomsOf={(key) => markAtoms(key, ends)} />}
       {/* what the box pointed at says, under it: words over the page, while it is pointed at */}
       <PageTip
         at={
@@ -342,16 +384,19 @@ export default function ChemMarks2D({
         zoom={z}
         zIndexRange={Z_RANGE}
       />
-      {stereoTexts.length > 0 && (
-        <Texts2D
-          texts={stereoTexts}
-          renderOrder={STEREO_ORDER}
-          fade={false}
-          keyOf={(_, i) => stereoKeys[i]}
-          leaving={stereoLeaving}
-          arriving={stereoArriving}
-        />
-      )}
+      {stereoByLevel.map(([level, on]) => (
+        <group key={level} userData={atLevel(level)}>
+          <Texts2D
+            texts={on.texts}
+            renderOrder={STEREO_ORDER}
+            fade={false}
+            keyOf={(_, i) => on.keys[i]}
+            leaving={stereoLeaving}
+            arriving={stereoArriving}
+            away={(_, key, ink) => markAtoms(key, ends).some(ink.atom)}
+          />
+        </group>
+      ))}
     </group>
   );
 }

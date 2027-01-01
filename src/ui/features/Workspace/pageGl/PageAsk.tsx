@@ -1,6 +1,7 @@
 import { useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import type * as THREE from "three";
+import { hasKeys } from "../../../../lib/page/host";
 import PageHtml from "../components/PageHtml";
 import { askArea, askBox, askKey, askParts, caretOf, caretSpot, firstLineShown, movedBy, placeAtPoint, ASK } from "./askField";
 import { useEasedValues } from "./faded";
@@ -39,8 +40,10 @@ export default function PageAsk({
   onValue,
   running,
   noModel,
+  mayJoin,
   opacity,
   noHits,
+  leaving,
   onAsk,
   onStop,
 }: {
@@ -53,8 +56,12 @@ export default function PageAsk({
   onValue: (value: string) => void;
   running: boolean;
   noModel: boolean;
+  /** Where there is none: whether a session outside Meno can be joined instead. */
+  mayJoin?: boolean;
   opacity: number;
   noHits?: boolean;
+  /** Its card gone, and seen going: nothing is typed in it any more. */
+  leaving?: boolean;
   /** Enter, with something typed: ask it. Told what was typed; the field is then emptied. */
   onAsk: (text: string) => void;
   onStop: () => void;
@@ -107,7 +114,7 @@ export default function PageAsk({
   }, []);
   useEffect(() => {
     const onSelection = () => {
-      if (input.current && document.activeElement === input.current) sync();
+      if (input.current && hasKeys(input.current)) sync();
     };
     document.addEventListener("selectionchange", onSelection);
     return () => document.removeEventListener("selectionchange", onSelection);
@@ -182,6 +189,7 @@ export default function PageAsk({
     caret: active ? caret : 0,
     running,
     noModel,
+    mayJoin,
     opacity,
   });
   const spot = caretSpot(value, area.lines, end, first.current, widthPx, area.heightPx);
@@ -210,7 +218,7 @@ export default function PageAsk({
   return (
     <>
       <PageLayer shapes={parts.shapes} texts={parts.texts} regions={noHits ? [] : parts.regions} on={on} order={FIELD_ORDER} />
-      {active && !running && (
+      {active && !running && !leaving && (
         <group position={[rect.x0 + pagePx(spot.x), rect.y0 + pagePx(area.heightPx) - pagePx(spot.y), 0]}>
           <PageHtml zIndexRange={[40, 30]} style={{ pointerEvents: "none" }}>
             <textarea

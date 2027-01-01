@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "./store";
 import { createWorkspaceDocument } from "./document";
 import { asFrames, byName } from "./utils/asConformers";
-import { framesAskWords, framesGroups, type ReadFile } from "./utils/framesOfFiles";
+import { bondedOtherwise, framesAskWords, framesGroups, type ReadFile } from "./utils/framesOfFiles";
 import { putAnswered, putSeveral, readOne, type FileRead } from "./utils/readEach";
 import { processFileContent } from "./utils/io";
 import type { Molecule3D } from "./store/types";
@@ -62,6 +62,22 @@ describe("which files can be one molecule's frames", () => {
     ]);
     expect(framesAskWords(groups).frames).toBe("As frames of 2 molecules");
     expect(framesAskWords([[0, 1, 2]]).frames).toBe("As frames of one molecule");
+  });
+
+  it("says which files are bonded otherwise than the first by name - a hydrogen listed in another's place, a bond broken - and what frames then are", async () => {
+    // (hydrogen peroxide, made up: its hydrogens on the oxygen each is listed with, and the two exchanged)
+    const crossed = "4\n\nO 0 0 0\nO 1.45 0 0\nH 1.75 0.9 0\nH -0.3 0.9 0\n";
+    const files = await Promise.all([read("p10.xyz", crossed), read("p2.xyz", other), read("w1.xyz", water(0.96)), read("w2.xyz", water(0.97))]);
+    const { groups } = framesGroups(files);
+    expect(groups).toEqual([[0, 1], [2, 3]]);
+    expect(bondedOtherwise(files, groups)).toEqual(["p10.xyz"]);
+    expect(bondedOtherwise(files, [[2, 3]])).toEqual([]);
+    const said = "The atoms are bonded otherwise in p10.xyz: a reaction's path, or atoms listed in another order. As frames, each atom is the one at its place in the list.";
+    expect(framesAskWords([[0, 1]], ["p10.xyz"]).said).toBe(`These 2 files hold the same elements in the same order. ${said} Read each on its own, or as the frames of one molecule, in the files' name order?`);
+    expect(framesAskWords(groups, ["p10.xyz"]).said).toContain(said);
+    expect(framesAskWords([[0, 1]]).said).not.toContain("bonded otherwise");
+    expect(framesAskWords([[0, 1, 2]], ["a", "b"]).said).toContain("in a and b:");
+    expect(framesAskWords([[0, 1, 2, 3, 4]], ["a", "b", "c", "d"]).said).toContain("in 4 of them:");
   });
 
   it("asks nothing of one file, nor of structures drawn flat", async () => {

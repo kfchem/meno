@@ -99,7 +99,7 @@ Rest-Pointer
 
 # a journal's style for the workspace, from the page's menu
 Step page-menu RightClick -At (Point $empty[0] $empty[1])
-Step styles Click -At (Part MenuItem "Styles…")
+Step styles Click -At (Part MenuItem "Styles$($Sign.Ellipsis)")
 Start-Sleep -Seconds 2
 Rest-Pointer
 # (each style's card is named by its name and the words under it: found by its name's start)
@@ -108,7 +108,8 @@ if ($acs.Count -ne 1) { throw "the style ACS 1996: $($acs.Count) found" }
 Step acs Click -At (Part RadioButton $acs[0].Name)
 Start-Sleep -Seconds 1
 Rest-Pointer
-Step close-styles Click -At (Part Button "Close")
+# (the panel's close button is named for what it closes, apart from the window's and the tab's)
+Step close-styles Click -At (Part Button "Close Styles")
 Start-Sleep -Seconds 2
 Rest-Pointer
 

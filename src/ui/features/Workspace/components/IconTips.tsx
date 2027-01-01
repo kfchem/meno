@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { usePage } from "../../../page";
+import { usePresence } from "../../../theme/presence";
 import { TIP_GAP_PX } from "./markTip";
+import { useHost } from "../../../../lib/page/host";
 
 /** How long the pointer rests on an icon before its name is shown, in ms: long enough that passing over a row of icons shows none. */
 export const ICON_TIP_REST_MS = 450;
@@ -22,14 +25,16 @@ export function iconTipPlace(icon: { left: number; top: number; right: number; b
 /**
  * The names of icon-only controls, in Meno's own look (as the page's tip, PageTip): an element carrying `data-tip` - an icon of
  * Quick Add, of a right-click menu's rows, of the menu on empty space - has its name shown under it once the pointer has rested
- * on it a moment (`ICON_TIP_REST_MS`), fading in, and gone as the pointer leaves it, presses, a key is pressed or the view
+ * on it a moment (`ICON_TIP_REST_MS`), fading in, and out as the pointer leaves it, presses, a key is pressed or the view
  * scrolls. Mounted once; the icons need only say their name. The system's own tooltip (`title`) is not used for them: it
  * looks like no other part of Meno, and in some views it is not shown at all.
  */
 export default function IconTips() {
+  const host = useHost();
   const [tip, setTip] = useState<{ text: string; box: DOMRect } | null>(null);
   const timer = useRef<number | null>(null);
   const over = useRef<Element | null>(null);
+  const page = usePage();
   useEffect(() => {
     const clear = () => {
       if (timer.current != null) window.clearTimeout(timer.current);
@@ -58,22 +63,24 @@ export default function IconTips() {
       const to = (e.relatedTarget as Element | null)?.closest?.("[data-tip]") ?? null;
       if (to !== over.current) hide();
     };
-    window.addEventListener("pointerover", onOver, true);
-    window.addEventListener("pointerout", onOut, true);
+    // (in a root of the page's own, the pointer going from one part to another is heard there alone)
+    const { within } = page;
+    within.addEventListener("pointerover", onOver as EventListener, true);
+    within.addEventListener("pointerout", onOut as EventListener, true);
     window.addEventListener("pointerdown", hide, true);
-    window.addEventListener("keydown", hide, true);
-    window.addEventListener("wheel", hide, true);
-    window.addEventListener("blur", hide);
+    host.addEventListener("keydown", hide, true);
+    host.addEventListener("wheel", hide, true);
+    host.addEventListener("blur", hide);
     return () => {
       clear();
-      window.removeEventListener("pointerover", onOver, true);
-      window.removeEventListener("pointerout", onOut, true);
+      within.removeEventListener("pointerover", onOver as EventListener, true);
+      within.removeEventListener("pointerout", onOut as EventListener, true);
       window.removeEventListener("pointerdown", hide, true);
-      window.removeEventListener("keydown", hide, true);
-      window.removeEventListener("wheel", hide, true);
-      window.removeEventListener("blur", hide);
+      host.removeEventListener("keydown", hide, true);
+      host.removeEventListener("wheel", hide, true);
+      host.removeEventListener("blur", hide);
     };
-  }, []);
+  }, [page, host]);
   // (an icon taken away under a resting pointer sends no pointerout: its name goes with it, looked for while it is up)
   useEffect(() => {
     if (!tip) return;
@@ -85,12 +92,14 @@ export default function IconTips() {
     }, ICON_TIP_GONE_MS);
     return () => window.clearInterval(look);
   }, [tip]);
-  if (!tip || typeof document === "undefined") return null;
-  return createPortal(<Name key={`${tip.text}:${tip.box.left},${tip.box.top}`} text={tip.text} box={tip.box} />, document.body);
+  // (gone as it came: faded out where it stood)
+  const tips = usePresence(tip ? [tip] : [], (t) => `${t.text}:${t.box.left},${t.box.top}`);
+  if (!tips.length || typeof document === "undefined") return null;
+  return createPortal(tips.map(({ key, item, leaving }) => <Name key={key} text={item.text} box={item.box} leaving={leaving} />), page.layer);
 }
 
-/** The name, placed once it is measured (`iconTipPlace`). */
-function Name({ text, box }: { text: string; box: DOMRect }) {
+/** The name, placed once it is measured (`iconTipPlace`); going (`leaving`), it is said no more. */
+function Name({ text, box, leaving }: { text: string; box: DOMRect; leaving: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
   useLayoutEffect(() => {
@@ -102,7 +111,8 @@ function Name({ text, box }: { text: string; box: DOMRect }) {
     <div
       ref={ref}
       role="tooltip"
-      className="meno-fade-in fixed z-[1000] w-max max-w-[22rem] rounded-md border border-gh-line bg-white px-2 py-1 text-[11px] text-gh-black shadow-sm pointer-events-none"
+      aria-hidden={leaving || undefined}
+      className={`${leaving ? "meno-fade-out" : "meno-fade-in"} fixed z-[1000] w-max max-w-[22rem] rounded-md border border-gh-line bg-white px-2 py-1 text-[11px] text-gh-black shadow-sm pointer-events-none`}
       style={{ left: at?.left ?? 0, top: at?.top ?? 0, visibility: at ? undefined : "hidden" }}
     >
       {text}

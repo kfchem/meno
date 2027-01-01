@@ -12,24 +12,23 @@
  * (`findOutput`), the file chosen taken only if it is the same.
  */
 import { create } from "zustand";
-import { isTauri } from "@tauri-apps/api/core";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { readFile } from "@tauri-apps/plugin-fs";
 import type { KeptData, MenoFile } from "../doc/menoFile";
 import { readerById, readerIdOfLine, type ReaderPlugin } from "./catalog";
+import { askWhich, bytesAt } from "../io/chosen";
 import { kindOf } from "../io/kinds";
 import { textOf } from "../io/text";
 import type { Reader } from "./client";
 import type { GridPlace } from "./grids";
 import { drawOrbital } from "./builtin";
+import { askKey, givenAs, givenValue, isGiven, keepGiven } from "./given";
 import { expansionOf } from "./expansion";
 import type { CalcInfo, CalcSource } from "./output";
+import { outputs, rememberOutput, sha256Of } from "./outputsHeld";
 import { isAsk, resultKey, resultsOn, type ListResult } from "./results";
 import { readerClient } from "./workers";
 
-/** The outputs held this session, by SHA-256: each its name and text - or, held in a workspace file opened, how to read its text. */
-const outputs = new Map<string, { name: string; text?: string; kind?: string; read?: () => string | null }>();
-const given = new Map<string, unknown>();
+export { askKey, givenValue, rememberOutput, sha256Of };
+
 const underWay = new Map<string, Promise<unknown>>();
 
 /** What went wrong asking for a promise; `missing`, where it is that its output is not to be had - the chemist may find it. */
@@ -37,19 +36,6 @@ export type AskError = { error: string; missing?: true };
 
 /** Each promise asked for, by key: being worked out, given, or what went wrong. */
 export const useAsks = create<{ state: Record<string, "asking" | "given" | AskError> }>(() => ({ state: {} }));
-
-/** A text's SHA-256, of its UTF-8, in hex: what an output - or a workspace's text - is known by. */
-export async function sha256Of(text: string): Promise<string> {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-/** Keeps an opened output for the session: what its promises are asked for from - its name, its kind, its SHA-256, and where it is, where Open said. */
-export async function rememberOutput(name: string, text: string, kind: string, path?: string): Promise<CalcSource> {
-  const hash = await sha256Of(text);
-  outputs.set(hash, { name, text, kind });
-  return { name, sha256: hash, kind, ...(path ? { path } : {}) };
-}
 
 /** An output held this session, its text read where it was held in a file - and taken only if it is what its SHA-256 says. */
 export async function heldOutput(hash: string): Promise<{ name: string; text: string } | undefined> {
@@ -88,9 +74,9 @@ export function holdOutputsOf(file: MenoFile): void {
 export type ReadAt = (path: string) => Promise<string | null>;
 
 const readAt: ReadAt = async (path) => {
-  if (!isTauri()) return null;
   // (as Open reads: bytes, as lib/io/text reads them - the text its hash was taken of)
-  return readFile(path).then((bytes) => textOf(bytes), () => null);
+  const bytes = await bytesAt(path);
+  return bytes && textOf(bytes);
 };
 
 /** An output kept where it was, read again: its text, where it is there and unchanged - the same SHA-256 - and kept for the session; else none. */
@@ -151,8 +137,8 @@ export async function outputBytes(source: { sha256: string; path?: string }, rea
 export type Pick = (source: CalcSource) => Promise<{ path: string; text: string } | null>;
 
 const pickWithDialog: Pick = async (source) => {
-  const picked = await openDialog({ title: `Find ${source.name}`, defaultPath: source.path ?? source.name, multiple: false });
-  if (typeof picked !== "string") return null;
+  const picked = await askWhich({ title: `Find ${source.name}`, name: source.path ?? source.name });
+  if (picked == null) return null;
   const text = await readAt(picked);
   return text == null ? null : { path: picked, text };
 };
@@ -180,14 +166,6 @@ export async function findOutput(source: CalcSource, pick: Pick = pickWithDialog
   return true;
 }
 
-/** What a promise is known by, among every molecule's: its output, the reader that gave it - by id - and its key. */
-export const askKey = (source: CalcSource | undefined, from: string | undefined, key: string) => `${source?.sha256 ?? "-"}\u0000${from ?? ""}\u0000${key}`;
-
-/** What a promise came to, where it has been given. */
-export function givenValue(source: CalcSource | undefined, from: string | undefined, key: string): unknown {
-  return given.get(askKey(source, from, key));
-}
-
 const setState = (k: string, s: "asking" | "given" | AskError) => useAsks.setState((was) => ({ state: { ...was.state, [k]: s } }));
 
 /**
@@ -210,7 +188,7 @@ export function askFor(
   block?: number[],
 ): Promise<unknown> {
   const k = askKey(calc.source, from, key);
-  if (given.has(k)) return Promise.resolve(given.get(k));
+  if (isGiven(k)) return Promise.resolve(givenAs(k));
   // (asked for twice while it is worked out: worked out once)
   if (!underWay.has(k)) underWay.set(k, ask(calc, from, key, k, readerOf, read, grid, block).finally(() => underWay.delete(k)));
   return underWay.get(k)!;
@@ -234,7 +212,7 @@ async function ask(
       const whole = await askFor(calc, from, "expansion", readerOf, read);
       if (!expansionOf(whole)) throw new Error("The reader gave a wavefunction that is not as Meno's form says.");
       const value = await drawOrbital((whole as { expansion: unknown }).expansion, Number(orbital[1]), block ?? [], grid);
-      given.set(k, value);
+      keepGiven(k, value);
       setState(k, "given");
       return value;
     } catch (e) {
@@ -260,7 +238,7 @@ async function ask(
   setState(k, "asking");
   try {
     const value = await (await readerOf(plugin)).ask(kind, key, output.name, output.text, grid);
-    given.set(k, value);
+    keepGiven(k, value);
     setState(k, "given");
     return value;
   } catch (e) {

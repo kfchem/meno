@@ -10,12 +10,17 @@
 
 use std::path::{Path, PathBuf};
 
-/// The four faces a label is set in, by file and by the name Windows lists each under.
-pub const FACES: [(&str, &str); 4] = [
+/// The faces a label is set in, by file and by the name Windows lists each under: its full
+/// name (the name table's name 4), which for the weights between regular and bold is shortened.
+pub const FACES: [(&str, &str); 8] = [
     ("IBMPlexSans-Regular.ttf", "IBM Plex Sans (TrueType)"),
     ("IBMPlexSans-Italic.ttf", "IBM Plex Sans Italic (TrueType)"),
     ("IBMPlexSans-Bold.ttf", "IBM Plex Sans Bold (TrueType)"),
     ("IBMPlexSans-BoldItalic.ttf", "IBM Plex Sans Bold Italic (TrueType)"),
+    ("IBMPlexSans-Medium.ttf", "IBM Plex Sans Medm (TrueType)"),
+    ("IBMPlexSans-MediumItalic.ttf", "IBM Plex Sans Medm Italic (TrueType)"),
+    ("IBMPlexSans-SemiBold.ttf", "IBM Plex Sans SmBld (TrueType)"),
+    ("IBMPlexSans-SemiBoldItalic.ttf", "IBM Plex Sans SmBld Italic (TrueType)"),
 ];
 
 /// Where Meno carries the faces: its resources' `fonts` folder.
@@ -71,6 +76,7 @@ fn copy_missing(from: &Path, to: &Path) -> (Vec<PathBuf>, Result<(), String>) {
 /// Whether `recorded` - a path Meno's list holds for the face `file` - is one Meno could have put there: exactly
 /// that face's file in this user's fonts folder `fonts`. Anything else the list may hold (another program's edit, a
 /// mistaken one) is never taken out. (Windows paths: the same letters in any case.)
+#[cfg(any(windows, test))]
 pub fn ours(recorded: &str, file: &str, fonts: &Path) -> bool {
     let expected = fonts.join(file).to_string_lossy().to_string();
     if cfg!(windows) {
@@ -244,7 +250,7 @@ mod tests {
         std::fs::write(to.join(FACES[2].0), b"someone else's").unwrap();
         let (put, done) = copy_missing(&carried(&base), &to);
         assert!(done.is_ok());
-        assert_eq!(put.len(), 3);
+        assert_eq!(put.len(), FACES.len() - 1);
         assert_eq!(std::fs::read(to.join(FACES[2].0)).unwrap(), b"someone else's");
         assert_eq!(std::fs::read(to.join(FACES[0].0)).unwrap(), b"face");
         // (a second time, nothing to put)

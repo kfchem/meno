@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { labelReading } from "./labelTyping";
 import { keptLabel, liveLabel } from "../../../../lib/chem/smartLabel";
 import { LabelWords } from "./labelWords";
@@ -42,6 +42,63 @@ describe("a label typed in place", () => {
     fw.command({ kind: "delete", unit: "letter", dir: -1 }, true);
     expect(fw.typed).toBe("om");
     expect(fw.text).toBe("om");
+  });
+
+  it("begun by a letter typed, is taken back whole by one undo, however long is thought between two letters", () => {
+    vi.useFakeTimers();
+    try {
+      const ed = new LabelWords("P", true);
+      const undone = vi.fn();
+      ed.onAllUndone = undone;
+      ed.replaceSelection("h");
+      vi.advanceTimersByTime(5000);
+      ed.replaceSelection("O");
+      expect(ed.text).toBe("PhO");
+      ed.undo();
+      expect(undone).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("has a step of its own for letters deleted, for what is typed after them, and for what is typed where the caret was moved to", () => {
+    const ed = new LabelWords("C", true);
+    const undone = vi.fn();
+    ed.onAllUndone = undone;
+    ed.replaceSelection("O");
+    ed.replaceSelection("2");
+    ed.command({ kind: "delete", unit: "letter", dir: -1 }, true);
+    ed.replaceSelection("M");
+    ed.replaceSelection("e");
+    ed.command({ kind: "move", unit: "all", dir: -1, extend: false }, true);
+    ed.replaceSelection("N");
+    const back = [ed.text];
+    for (let i = 0; i < 3; i++) {
+      ed.undo();
+      back.push(ed.text);
+    }
+    expect(back).toEqual(["NCOMe", "COMe", "CO", "CO2"]);
+    expect(undone).not.toHaveBeenCalled();
+    ed.redo();
+    ed.redo();
+    ed.redo();
+    expect(ed.text).toBe("NCOMe");
+    for (let i = 0; i < 4; i++) ed.undo();
+    expect(undone).toHaveBeenCalledTimes(1);
+  });
+
+  it("opened with what it says, comes back to that by one undo, and stays open", () => {
+    const ed = new LabelWords("OMe");
+    const undone = vi.fn();
+    ed.onAllUndone = undone;
+    ed.sel = { anchor: 0, head: 3 };
+    ed.replaceSelection("N");
+    ed.replaceSelection("H");
+    ed.undo();
+    expect(ed.text).toBe("OMe");
+    ed.undo();
+    expect(ed.text).toBe("OMe");
+    expect(undone).not.toHaveBeenCalled();
   });
 
   it("kept and changed, is drawn as written until the drawing's own label is; let go or unchanged, it is not", () => {

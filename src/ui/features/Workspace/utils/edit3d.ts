@@ -10,9 +10,13 @@ import * as THREE from "three";
 import type { Molecule3D } from "../store/types";
 import { kindOf, measureValue, type MeasureKind } from "./measure3d";
 import { bondsAt, WORLD_PER_ANGSTROM } from "./molecule3d";
+import type { Biopolymer } from "../../../../lib/chem/biopolymer";
+import { recordsIn, withEach } from "../../../../lib/chem/entryRecords";
+import { metal } from "../../../../lib/chem/perception/elements";
 import { senseAt } from "../../../../lib/chem/perception/stereo/from3d";
 
-type Bonded = { atoms: readonly unknown[]; bonds: readonly { a1: number; a2: number }[] };
+/** Atoms and their bonds, and what a metal binds face-on by one bond to its middle (`centres`), which is none of the bonds. */
+type Bonded = { atoms: readonly { el?: string }[]; bonds: readonly { a1: number; a2: number }[]; centres?: Molecule3D["centres"] };
 
 /** Each atom's neighbours, by index. */
 function neighbours(m: Bonded): number[][] {
@@ -21,6 +25,13 @@ function neighbours(m: Bonded): number[][] {
     if (!near[b.a1] || !near[b.a2]) continue;
     near[b.a1].push(b.a2);
     near[b.a2].push(b.a1);
+  }
+  for (const c of m.centres ?? []) {
+    for (const a of c.atoms) {
+      if (near[c.metal].includes(a)) continue;
+      near[c.metal].push(a);
+      near[a].push(c.metal);
+    }
   }
   return near;
 }
@@ -60,7 +71,8 @@ function hanging(near: number[][], atom: number, fixed: ReadonlySet<number>): Se
  * moves when it is set: the part on the side of the last atom chosen - for
  * a torsion angle, of the third - cut off at the bond before it; where that
  * bond is in a ring, and cutting it parts nothing, the last atom and what
- * hangs on it alone. Atoms not bonded to the rest: the whole piece the last
+ * hangs on it alone - but a ring, a chain or a C=C bound face-on to the
+ * metal before it, whole. Atoms not bonded to the rest: the whole piece the last
  * is in, where it holds none of the others. Null where a value cannot be
  * set so: a torsion angle about a bond in a ring, or about no bond.
  */
@@ -83,6 +95,11 @@ export function movingAtoms(m: Bonded, path: readonly number[]): number[] | null
   const before = path[path.length - 2];
   const side = bonded(before, last) ? reached(near, last, before) : reached(near, last, null);
   if (![...fixed].some((x) => side.has(x))) return sorted(side);
+  // (one atom of what a metal has face-on: its ligand goes as it is, no atom out of it)
+  if (metal.has(m.atoms[before]?.el ?? "") && bonded(before, last) && near[last].some((x) => x !== before && bonded(before, x))) {
+    const ligand = reached(near, last, null, new Set([before]));
+    if (![...fixed].some((x) => ligand.has(x))) return sorted(ligand);
+  }
   return sorted(hanging(near, last, fixed));
 }
 
@@ -91,7 +108,7 @@ export function movingFor(m: Molecule3D, measure: number, frame: number): number
   const x = m.measures?.find((k) => k.id === measure);
   // (nor one with no value to set - a torsion across three atoms in a line: measure3d)
   if (!x || !Number.isFinite(valueOf(placesOf(m, frame), x.atoms))) return null;
-  return movingAtoms({ atoms: m.atoms, bonds: bondsAt(m, frame) }, x.atoms);
+  return movingAtoms({ ...m, bonds: bondsAt(m, frame) }, x.atoms);
 }
 
 /** How far a value can be set: a distance in ångströms, an angle in degrees (a torsion angle goes round). */
@@ -195,7 +212,8 @@ export function editedFrom(m: Molecule3D, frame: number): string {
 /**
  * A molecule's stereo labels after its places went from `before` to
  * `after`: a centre turned inside out has its R and S swapped (r and s
- * too), and a double bond turned past square its E and Z - the priorities
+ * too) - one of four neighbours by those four, whatever the angles between
+ * them, so that no turn and no wide or narrow angle swaps it alone - and a double bond turned past square its E and Z - the priorities
  * of what is round it are as they were, so only the way round changes.
  */
 export function stereoAfter(m: Pick<Molecule3D, "atoms" | "bonds" | "stereo">, before: readonly number[], after: readonly number[]): Molecule3D["stereo"] {
@@ -206,6 +224,7 @@ export function stereoAfter(m: Pick<Molecule3D, "atoms" | "bonds" | "stereo">, b
   const volume = (xyz: readonly number[], i: number) => {
     const n = near[i];
     if (n.length < 3) return 0;
+    if (n.length === 4) return senseAt(place(xyz, n[3]), [place(xyz, n[0]), place(xyz, n[1]), place(xyz, n[2])]);
     return senseAt(place(xyz, i), [place(xyz, n[0]), place(xyz, n[1]), place(xyz, n[2])]);
   };
   const SWAP: Record<string, string> = { R: "S", S: "R", r: "s", s: "r", E: "Z", Z: "E" };
@@ -253,8 +272,11 @@ export function editedCopy(m: Molecule3D, frame: number, xyz: readonly number[],
     atomsDiffer: _atomsDiffer,
     calc: _calc,
     conformerSet: _set,
+    mayHoldCopies: _copies,
     shares: _shares,
     degeneracies: _degeneracies,
+    countsFrom: _countsFrom,
+    symmetryNumbers: _symmetryNumbers,
     properties: _properties,
     mirrors: _mirrors,
     failed: _failed,
@@ -272,10 +294,16 @@ export function editedCopy(m: Molecule3D, frame: number, xyz: readonly number[],
     together: _together,
     atomsLeftOut: _leftOut,
     stereo: _stereo,
+    biopolymer,
+    fileResidues,
     ...rest
   } = m;
+  // (what its file says of its atoms in that frame)
+  const alone = (bp: Biopolymer) => withEach(bp, [recordsIn(bp, frame)]);
   return {
     ...rest,
+    ...(biopolymer ? { biopolymer: alone(biopolymer) } : {}),
+    ...(fileResidues ? { fileResidues: alone(fileResidues) } : {}),
     atoms: m.atoms.map((a, i) => ({ ...a, x: xyz[3 * i], y: xyz[3 * i + 1], z: xyz[3 * i + 2] })),
     bonds: bondsAt(m, frame).map((b) => ({ ...b })),
     at,

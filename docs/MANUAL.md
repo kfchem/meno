@@ -86,6 +86,63 @@ one, and the manual does not mind.
 `npm test` builds the real pages along with the tests, so a page the build
 would refuse fails there - and in CI, on every pull request.
 
+## Sections made from the code
+
+The page for agents (`agents`) says what a session of a program outside
+Meno may do. Two of its sections are not written by hand: *The tools*
+(`#tools`) is made from `outsideTools()` (`conversation/outside.ts`) - what
+a session is told first, then each tool with its words and its form, as
+the program is given them in `tools.json` - and *When it is not joined*
+(`#answers`) from the backend's answers given in place of one
+(`src-tauri/src/entrance.rs`). In each, the heading and the first
+paragraph are the page's own words, in its language; what follows, to the
+next section, is made by `scripts/site/agents.ts`, the same in both
+languages, the tools' and the answers' words in English, as the session is
+given them. After a tool or an answer changes, run
+
+```
+npm run manual-agents
+```
+
+and commit the pages; `scripts/site/agents.test.ts` fails until they are
+made again, and reads the tools back from each page to check them against
+`outsideTools()`: the same names in the same order, the same properties,
+the same ones required. The page names no program: how to register the
+command in one is on the plugin's own page.
+
+## The website's page for agents
+
+`agents/` on the website (`site/agents/index.html`) is the one address a
+person sends an agent: what it can do in the app, how it is joined, what it
+never does, and what it can make from files without the app.
+`site/llms.txt` is its twin in plain text: what Meno is, and the few links.
+Both are made by `scripts/site/agentsSite.ts` from one source and committed
+as made - the website is built without installing anything - so their words
+are changed there, never in the two files. The tools' names come from
+`outsideTools()`, each with a short line written in the script, and *What it
+never does* from the English manual's page for agents. The same
+`npm run manual-agents` writes them, and `scripts/site/agentsSite.test.ts`
+fails until it has been run: a tool added or taken away, a line without its
+tool, the manual's list changed, or a file edited by hand. The page is in
+English, as the website's front page is, which links to it from its foot.
+
+## Finding it
+
+Every page names its own address (canonical) and the same page in the other
+language (hreflang), and has a title and a description of its own. The
+website's `site/sitemap.xml` lists all of them; there is no robots.txt, as
+crawlers read one only at a host's root, so the sitemap goes to the search
+engines through their own consoles. The sitemap is written from the manual's build: after adding or
+renaming a page, run
+
+```
+node scripts/site/sitemap.mjs
+```
+
+and commit the result; `sitemap.test.mjs` fails until it is up to date. The
+home page carries its structured data (schema.org `SoftwareApplication`) in
+`site/index.html`.
+
 ## Publishing
 
 The Pages workflow (`.github/workflows/pages.yml`) builds the website, then

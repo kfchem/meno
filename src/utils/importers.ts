@@ -1,5 +1,7 @@
+import { standingBeside } from "../lib/chem/labelRead";
 import { NOMINAL_BOND_LENGTH } from "../lib/chem/acs";
 import { kekulized } from "../lib/chem/kekulize";
+import { isRepeated } from "../lib/chem/repeatCount";
 import {
   bondChem,
   chemistry,
@@ -19,19 +21,25 @@ import {
   type TextItem,
   type Atom as LayoutAtom,
   type Bond as LayoutBond,
+  type BondDisplay,
 } from "../lib/chem/layout2d";
 import { layoutOptionsFor, MENO } from "../lib/chem/style";
+import { isMetal, METAL_BOND } from "../lib/layout/perceive";
 import {
   fromCtfile,
   stereoGroupsOf,
-  parseSDF,
-  parseXYZ,
+  normalizeNewlines,
+  readMoleculesFromText,
   type Molecule as ParsedMol,
 } from "./structureParsers";
 import { readRxnfile } from "../lib/chem/ctfile";
+import { frontsRead } from "../lib/chem/frontEdgeSgroup";
+import { quadrupleOf } from "../lib/chem/quadrupleSgroup";
 import { ARROW_LENGTH_BONDS } from "../lib/chem/reactionScheme";
 import { ELEMENTS } from "../lib/chem/elements";
 import { pushAll } from "../lib/chem/lists";
+import * as ownMath from "../lib/ownMath";
+import { editorRenumbered } from "./renumbered";
 
 /** An atom as the editor holds it: its chemistry (lib/chem/molecule), and where it is. */
 export type EditorAtom = AtomChem & {
@@ -39,8 +47,8 @@ export type EditorAtom = AtomChem & {
   x: number;
   y: number;
   r: number;
-  /** An H the file does not state, put on it where another atom of its aromatic ring system could have carried it (lib/chem/kekulize `hChosen`): said where it is shown. */
-  hChosen?: true;
+  /** An H the file does not state, put on it where another atom of its aromatic ring system could have carried it (lib/chem/kekulize `hChosen`): those that could, by id. Said where it is shown. */
+  hChosen?: number[];
 };
 export type EditorBond = BondChem & {
   id: number;
@@ -57,6 +65,8 @@ export type EditorBond = BondChem & {
   narrow?: number;
   /** A coordination bond (MOL bond type 9), drawn as an arrow from `a` to `b`. */
   dative?: boolean;
+  /** How its line is drawn; from a file, a bond of a ring's front edge (lib/chem/frontEdgeSgroup): bold, or a wedge narrow at `narrow`. */
+  display?: BondDisplay;
 };
 export type EditorModel = { atoms: EditorAtom[]; bonds: EditorBond[] };
 
@@ -74,17 +84,7 @@ const QUERY_OF: Record<number, EditorBond["query"]> = {
   8: "any",
 };
 
-const normalizeNewlines = (s: string) => s.replace(/\r\n?/g, "\n");
-
-/**
- * The molecules in a MOL, SD or XYZ file's text. What a file is, is
- * decided elsewhere, once (lib/io/kinds); an RXN file is laid out as a
- * scheme (`buildEditorModelFromRXN`).
- */
-export function readMoleculesFromText(text: string, format: "mol" | "sdf" | "xyz"): ParsedMol[] {
-  const t = normalizeNewlines(text);
-  return format === "xyz" ? parseXYZ(t) : parseSDF(t);
-}
+export { readMoleculesFromText };
 
 export type RXNGroups = {
   reactants: ParsedMol[];
@@ -138,30 +138,59 @@ export function buildEditorModelFromRXN(text: string, place: (mols: ParsedMol[])
     };
   const scale = computeScaleForMols(allMols);
   const conv = allMols.map((m) => convertMolToEditorModel(m, scale));
+  const { moves, arrow, pluses } = schemeSetOut(
+    conv.map((c) => ({ box: drawnBox(c.model), centroid: c.centroid })),
+    { reactants: groups.reactants.length, products: groups.products.length },
+  );
+  const placedAtoms: EditorAtom[] = [];
+  const placedBonds: EditorBond[] = [];
+  let idCounter = 1;
+  conv.forEach((c, i) => {
+    const { model, next } = editorRenumbered(c.model, idCounter);
+    idCounter = next;
+    pushAll(placedAtoms, model.atoms.map((a) => ({ ...a, x: a.x + moves[i].x, y: a.y + moves[i].y })));
+    pushAll(placedBonds, model.bonds);
+  });
+  return { model: { atoms: placedAtoms, bonds: placedBonds }, arrow, pluses, centroid: atomsCentroid(placedAtoms) };
+}
+
+/** The middle of the places of `atoms`; the origin, of none. */
+export function atomsCentroid(atoms: readonly { x: number; y: number }[]): { x: number; y: number } {
+  if (!atoms.length) return { x: 0, y: 0 };
+  let sx = 0,
+    sy = 0;
+  for (const a of atoms) {
+    sx += a.x;
+    sy += a.y;
+  }
+  return { x: sx / atoms.length, y: sy / atoms.length };
+}
+
+/**
+ * Where the compounds of a reaction go in its scheme, of an RXN file and of a reaction SMILES alike (`buildEditorModelFromRXN`, the
+ * page's chem/reactionDrawn): `drawn`, each as it is drawn - its box, labels included, and its atoms' centroid -, the reactants first,
+ * then the products, the rest reagents. How far each moves (`moves`), the arrow, and the middles of the "+" signs.
+ */
+export function schemeSetOut(
+  drawn: readonly { box: { minX: number; maxX: number; minY: number; maxY: number }; centroid: { x: number; y: number } }[],
+  { reactants, products }: { reactants: number; products: number },
+): { moves: { x: number; y: number }[]; arrow: { x1: number; y1: number; x2: number; y2: number }; pluses: { x: number; y: number }[] } {
   // Between two structures on one side of the arrow: room for a "+", and
   // two fifths of a bond clear of it either side
   const hGap = NOMINAL_BOND_LENGTH * 1.25;
   // Each structure's width as it is drawn, its labels included: measured at
   // its atoms, an OH at the end of a structure ran into the arrow.
-  const boxes = conv.map((c) => drawnBox(c.model));
-  const widthOf = (i: number) => Math.max(0.6, boxes[i].maxX - boxes[i].minX);
+  const widthOf = (i: number) => Math.max(0.6, drawn[i].box.maxX - drawn[i].box.minX);
+  const agents = drawn.length - reactants - products;
   const getClusterWidth = (from: number, count: number) => {
     if (!count) return 0;
     let w = hGap * (count - 1);
     for (let i = from; i < from + count; i++) w += widthOf(i);
     return w;
   };
-  const reactConv = conv.slice(0, groups.reactants.length);
-  const prodConv = conv.slice(
-    groups.reactants.length,
-    groups.reactants.length + groups.products.length
-  );
-  const agentConv = conv.slice(
-    groups.reactants.length + groups.products.length
-  );
-  const reactW = getClusterWidth(0, reactConv.length);
-  const prodW = getClusterWidth(reactConv.length, prodConv.length);
-  const agentW = getClusterWidth(reactConv.length + prodConv.length, agentConv.length);
+  const reactW = getClusterWidth(0, reactants);
+  const prodW = getClusterWidth(reactants, products);
+  const agentW = getClusterWidth(reactants + products, agents);
   // The arrow: two and two-thirds of a bond, or half a bond longer than the
   // reagents above it are wide on either side
   const ARROW_LEN = Math.max(NOMINAL_BOND_LENGTH * ARROW_LENGTH_BONDS, agentW + NOMINAL_BOND_LENGTH);
@@ -172,135 +201,66 @@ export function buildEditorModelFromRXN(text: string, place: (mols: ParsedMol[])
   const reactCenterX = startX + reactW / 2;
   const arrowCenterX = startX + reactW + arrowGap / 2;
   const prodCenterX = startX + reactW + arrowGap + prodW / 2;
-  const placedAtoms: EditorAtom[] = [];
-  const placedBonds: EditorBond[] = [];
+  const moves: { x: number; y: number }[] = [];
   const pluses: { x: number; y: number }[] = [];
-  let idCounter = 1;
   /**
-   * Lays `items` out side by side about `centerX`: each centroid on
-   * `baselineY`, or - `sitOn` given - the bottom of each, as drawn, on that
-   * line. `plus`: a "+" in each gap between them.
+   * Lays `count` of them, the first `first`, out side by side about `centerX`:
+   * each centroid on the arrow's line, or - `sitOn` given - the bottom of
+   * each, as drawn, on that one. `plus`: a "+" in each gap between them.
    */
-  const placeCluster = (
-    items: typeof conv,
-    first: number,
-    centerX: number,
-    targetArr?: EditorAtom[],
-    baselineY = 0,
-    { sitOn, plus }: { sitOn?: number; plus?: boolean } = {},
-  ) => {
-    const tw = getClusterWidth(first, items.length);
-    const sx = centerX - tw / 2;
-    let cursorX = sx;
-    for (let i = 0; i < items.length; i++) {
-      const c = items[i];
-      const box = boxes[first + i];
-      const width = widthOf(first + i);
+  const placeCluster = (first: number, count: number, centerX: number, { sitOn, plus }: { sitOn?: number; plus?: boolean } = {}) => {
+    let cursorX = centerX - getClusterWidth(first, count) / 2;
+    for (let i = first; i < first + count; i++) {
+      const { box, centroid } = drawn[i];
+      const width = widthOf(i);
+      if (plus && i > first) pluses.push({ x: cursorX - hGap / 2, y: 0 });
       // the middle of what is drawn where it belongs, not the atoms' centroid,
-      // which a long chain pulls to one side
-      const offsetX = cursorX + width / 2 - (box.minX + box.maxX) / 2;
-      // Align each cluster's centroid to baselineY (do not use bbox center)
-      const offsetY = sitOn != null ? sitOn - box.minY : baselineY - c.centroid.y;
-      if (plus && i > 0) pluses.push({ x: cursorX - hGap / 2, y: baselineY });
-      const base = idCounter;
-      // (by id: an abbreviation's atoms are gone from among them)
-      const ids = new Map<number, number>();
-      for (const a of c.model.atoms) ids.set(a.id, idCounter++);
-      const groups = new Map<number, number>();
-      const groupId = (g: number) => {
-        if (!groups.has(g)) groups.set(g, idCounter++);
-        return groups.get(g)!;
-      };
-      for (const a of c.model.atoms) {
-        placedAtoms.push({
-          ...a,
-          id: ids.get(a.id)!,
-          x: a.x + offsetX,
-          y: a.y + offsetY,
-          ...(a.sgroups
-            ? {
-                sgroups: a.sgroups.map((g) => ({
-                  ...g,
-                  id: groupId(g.id),
-                  ...(g.parent != null ? { parent: groupId(g.parent) } : {}),
-                })),
-              }
-            : {}),
-        });
-      }
-      for (const b of c.model.bonds) {
-        placedBonds.push({
-          ...b,
-          id: idCounter++,
-          a: ids.get(b.a)!,
-          b: ids.get(b.b)!,
-          ...(b.narrow != null ? { narrow: ids.get(b.narrow)! } : {}),
-          ...(b.endpoints ? { endpoints: b.endpoints.map((e) => ids.get(e)!).filter((e) => e != null) } : {}),
-        });
-      }
-      if (targetArr) {
-        for (let k = base; k < idCounter; k++) {
-          const pa = placedAtoms.find((p) => p.id === k);
-          if (pa) targetArr.push(pa);
-        }
-      }
+      // which a long chain pulls to one side; in height each centroid on the
+      // line (not the middle of its box)
+      moves.push({ x: cursorX + width / 2 - (box.minX + box.maxX) / 2, y: sitOn != null ? sitOn - box.minY : 0 - centroid.y });
       cursorX += width + hGap;
     }
   };
-  const reactPlaced: EditorAtom[] = [];
-  const prodPlaced: EditorAtom[] = [];
-  placeCluster(reactConv, 0, reactCenterX, reactPlaced, 0, { plus: true });
-  placeCluster(prodConv, reactConv.length, prodCenterX, prodPlaced, 0, { plus: true });
+  placeCluster(0, reactants, reactCenterX, { plus: true });
+  placeCluster(reactants, products, prodCenterX, { plus: true });
   // the reagents above the arrow, clear of its head
-  placeCluster(agentConv, reactConv.length + prodConv.length, arrowCenterX, undefined, 0, {
-    sitOn: REAGENT_CLEARANCE,
-  });
-  const centroid = (() => {
-    if (!placedAtoms.length) return { x: 0, y: 0 };
-    let sx = 0,
-      sy = 0;
-    for (const a of placedAtoms) {
-      sx += a.x;
-      sy += a.y;
-    }
-    return { x: sx / placedAtoms.length, y: sy / placedAtoms.length };
-  })();
+  placeCluster(reactants + products, agents, arrowCenterX, { sitOn: REAGENT_CLEARANCE });
   // Place horizontal arrow in the gap between reactants and products, avoiding overlap
-  const arrow = {
-    x1: arrowCenterX - ARROW_LEN / 2,
-    y1: 0,
-    x2: arrowCenterX + ARROW_LEN / 2,
-    y2: 0,
-  };
-  return { model: { atoms: placedAtoms, bonds: placedBonds }, arrow, pluses, centroid };
+  return { moves, arrow: { x1: arrowCenterX - ARROW_LEN / 2, y1: 0, x2: arrowCenterX + ARROW_LEN / 2, y2: 0 }, pluses };
 }
 
 /** How far above a reaction arrow the reagents over it sit: two fifths of a bond. */
 const REAGENT_CLEARANCE = NOMINAL_BOND_LENGTH * 0.4;
 
 /**
- * Compute uniform scale for an array of parsed molecules based on average bond length.
+ * What a file's drawing is multiplied by so that its bonds come out as Meno
+ * draws them, one length for all of `mols`: by the mean of its bonds with no
+ * metal in them, where it has any. A complex that has none - cisplatin, all
+ * of its bonds to the metal - is sized by those, each against the length its
+ * kind is drawn at (lib/layout/perceive `METAL_BOND`): made one bond long, it
+ * would come in smaller than Clean-up draws it. (Bonds to hydrogens alone are
+ * no measure beside a metal's: a drawn hydrogen's is short.)
  */
 export function computeScaleForMols(mols: ParsedMol[]): number {
-  let sumLen = 0;
-  let nLen = 0;
+  const plain = { sum: 0, n: 0, skeleton: false };
+  const metals = { sum: 0, n: 0 };
   for (const m of mols) {
     for (const b of m.bonds) {
       const a1 = m.atoms[b.a1];
       const a2 = m.atoms[b.a2];
       if (!a1 || !a2) continue;
-      const dx = a1.x - a2.x;
-      const dy = a1.y - a2.y;
-      const d = Math.hypot(dx, dy);
-      if (Number.isFinite(d) && d > 1e-9) {
-        sumLen += d;
-        nLen++;
-      }
+      const d = ownMath.hypot(a1.x - a2.x, a1.y - a2.y);
+      if (!(Number.isFinite(d) && d > 1e-9)) continue;
+      const [on1, on2] = [isMetal(a1.el), isMetal(a2.el)];
+      const of = on1 || on2 ? metals : plain;
+      // (two metals' bond is one long, and one to a pi system's star its ring's own distance: as the layout draws them)
+      of.sum += on1 !== on2 && a1.el !== "*" && a2.el !== "*" ? d / METAL_BOND : d;
+      of.n++;
+      if (of === plain && a1.el !== "H" && a2.el !== "H") plain.skeleton = true;
     }
   }
-  const avg = nLen > 0 ? sumLen / nLen : NOMINAL_BOND_LENGTH;
-  const scale = avg > 1e-9 ? NOMINAL_BOND_LENGTH / avg : 1;
-  return scale;
+  const { sum, n } = plain.skeleton || !metals.n ? plain : metals;
+  return n > 0 ? (NOMINAL_BOND_LENGTH * n) / sum : 1;
 }
 
 /**
@@ -357,7 +317,7 @@ export function drawnBox(model: EditorModel, own?: ReadonlySet<number>): { minX:
 }
 
 /** A drawing laid out as the page lays it out, in Meno's style at its nominal bond length, and the size and set its labels are measured in. */
-function layoutOf(model: EditorModel) {
+export function layoutOf(model: EditorModel) {
   const index = new Map(model.atoms.map((a, i) => [a.id, i]));
   const atoms: LayoutAtom[] = model.atoms.map((a) => ({
     id: a.id,
@@ -365,17 +325,17 @@ function layoutOf(model: EditorModel) {
     y: a.y,
     el: a.el,
     ...chemistry(a),
+    ...(a.numberText ? { numberText: a.numberText } : {}),
   }));
   const bonds: LayoutBond[] = [];
   for (const b of model.bonds) {
     const a1 = index.get(b.a);
     const a2 = index.get(b.b);
     if (a1 == null || a2 == null) continue;
-    // (a haptic bond's endpoints are atoms' ids, which the layout takes by
-    // index: as indices, or none where the part lacks its ring - read as
-    // indices, they put the box at NaN, and a set round it was dropped on saving)
+    // (a haptic bond's ends stay atoms' ids, by which the layout looks them up, though a bond's own two atoms are given by their places
+    // in the list: given by place, a ring was looked for among other atoms, or none, and the box was no number. None, where the part
+    // lacks some of its ring)
     const { endpoints, attach: _attach, ...chem } = bondChem(b);
-    const ends = endpoints?.map((e) => index.get(e));
     bonds.push({
       a1,
       a2,
@@ -383,7 +343,7 @@ function layoutOf(model: EditorModel) {
       stereo: b.stereo ?? "none",
       ...(b.dative ? { dative: true } : {}),
       ...chem,
-      ...(ends?.length && ends.every((e) => e != null) ? { endpoints: ends as number[], attach: b.attach ?? "all" } : {}),
+      ...(endpoints?.length && endpoints.every((e) => index.has(e)) ? { endpoints, attach: b.attach ?? "all" } : {}),
     });
   }
   const opts = layoutOptionsFor(MENO, NOMINAL_BOND_LENGTH, { units: "world" });
@@ -418,7 +378,9 @@ function markSgroups(
     bonds[k] = { ...bonds[k], endpoints: ends, attach: b.attach ?? "all" };
   });
   const ids = new Map<number, number>();
-  const kept = ct.sgroups.filter((g) => !(g.type === "SUP" && !g.expanded));
+  // (nor the data that says a bond is a quadruple one, or a ring's front edge: the bonds say it - bondOf)
+  const front = frontsRead(ct.sgroups, ct.atoms, ct.bonds).groups;
+  const kept = ct.sgroups.filter((g) => !(g.type === "SUP" && !g.expanded) && quadrupleOf(g, ct.bonds, ct.atoms) == null && !front.has(g));
   for (const g of kept) ids.set(g.index, nextId++);
   for (const g of kept) {
     const id = ids.get(g.index)!;
@@ -490,6 +452,32 @@ function contractAbbreviations(
     const head = atoms.find((a) => a.id === idOf(ends[0] ?? g.atoms[0]));
     if (!head) continue;
     const ids = new Map(g.atoms.map((a, k) => [idOf(a), k]));
+    // (one with a repeat unit in it stays drawn out: its label says no count)
+    if (ct.sgroups.some((u) => isRepeated(u) && u.atoms.some((a) => inside.has(a)) && g.atoms.some((a) => !u.atoms.includes(a)))) continue;
+    // (its bonds out to a pi system's star of it, bound through all that system's atoms - ENDPTS - by the drawing's
+    // atoms at each end, with the system's atoms by their place in the structure)
+    const piOf = new Map<string, number[]>();
+    for (const i of crossing) {
+      const cb = ct.bonds[i];
+      if (cb.endpoints?.length && cb.endpoints.every((e) => inside.has(e))) piOf.set(`${idOf(cb.a1)}-${idOf(cb.a2)}`, cb.endpoints.map((e) => g.atoms.indexOf(e)));
+    }
+    const piInside = new Map(ct.bonds.flatMap((b) => (b.endpoints?.length && [b.a1, b.a2, ...b.endpoints].every((e) => inside.has(e)) ? [[`${idOf(b.a1)}-${idOf(b.a2)}`, { endpoints: b.endpoints.map((e) => g.atoms.indexOf(e)), attach: b.attach ?? ("all" as const) }] as const] : [])));
+    // (one bonded twice to the same atom - a ring closed by it alone, a residue of a cyclic dipeptide - stays drawn out: under its label
+    // two bonds would join the same two atoms; so does a ring bound to a metal by a bond the file names an atom of it for, that atom
+    // bonded out by itself too - a Cp with its side chain left outside: which of the two bonds binds the ring, its label could not hold)
+    const reached = new Map<number, boolean>();
+    const leaving = new Map<number, boolean>();
+    const twice = bonds.some((b) => {
+      if (ids.has(b.a) === ids.has(b.b)) return false;
+      const outer = ids.has(b.a) ? b.b : b.a;
+      const pi = piOf.has(`${b.a}-${b.b}`);
+      const inner = outer === b.a ? b.b : b.a;
+      const again = (reached.has(outer) && !(pi && reached.get(outer))) || (leaving.has(inner) && leaving.get(inner) !== pi);
+      reached.set(outer, pi);
+      leaving.set(inner, pi);
+      return again;
+    });
+    if (twice) continue;
     const structure: AbbreviationStructure = {
       atoms: g.atoms.map((a) => {
         const at = atoms.find((x) => x.id === idOf(a))!;
@@ -498,25 +486,17 @@ function contractAbbreviations(
       bonds: [],
       attach: ends.map((a) => g.atoms.indexOf(a)),
     };
-    // which way its first bond out goes, to turn it by when it is expanded
-    const out = crossing[0] != null ? ct.bonds[crossing[0]] : undefined;
-    const outside = out ? atoms.find((x) => x.id === idOf(inside.has(out.a1) ? out.a2 : out.a1)) : undefined;
-    if (outside) structure.toward = { x: outside.x - head.x, y: outside.y - head.y };
-    // (its bonds out to a pi system's star of it, bound through all that system's atoms - ENDPTS - by the drawing's
-    // atoms at each end, with the system's atoms by their place in the structure)
-    const piOf = new Map<string, number[]>();
-    for (const i of crossing) {
-      const cb = ct.bonds[i];
-      if (cb.endpoints?.length && cb.endpoints.every((e) => inside.has(e))) piOf.set(`${idOf(cb.a1)}-${idOf(cb.a2)}`, cb.endpoints.map((e) => g.atoms.indexOf(e)));
-    }
     const bondedThrough = new Set<number>();
+    // (the atom each bond out leaves by, in the order of the drawing's bonds)
+    const ways: number[] = [];
     for (let k = bonds.length - 1; k >= 0; k--) {
       const b = bonds[k];
       const ia = ids.get(b.a);
       const ib = ids.get(b.b);
       if (ia != null && ib != null) {
-        // inside: into the structure, out of the drawing
-        structure.bonds.unshift({ a1: ia, a2: ib, order: b.order, stereo: b.stereo ?? "none", ...(b.narrow != null && ids.has(b.narrow) ? { narrow: ids.get(b.narrow)! } : {}), ...bondChem(b) });
+        // inside: into the structure, out of the drawing - bound to a pi system of the group through all its atoms, to it still
+        const pi = piInside.get(`${b.a}-${b.b}`);
+        structure.bonds.unshift({ a1: ia, a2: ib, order: b.order, stereo: b.stereo ?? "none", ...(b.narrow != null && ids.has(b.narrow) ? { narrow: ids.get(b.narrow)! } : {}), ...(b.display === "bold" || b.display === "wedge" ? { display: b.display } : {}), ...bondChem(b), ...pi });
         bonds.splice(k, 1);
       } else if (ia != null || ib != null) {
         // out of it: from its labelled atom - and where it goes to a pi system's star of it, bound through all that
@@ -533,15 +513,24 @@ function contractAbbreviations(
           continue;
         }
         if (pi) bondedThrough.add(outer);
+        ways.unshift(ids.get(inner)!);
         const { endpoints: _endpoints, attach: _attach, coordination: _coordination, ...plain } = b;
         bonds[k] = { ...(pi ? plain : b), ...(ia != null ? { a: head.id } : { b: head.id }), ...(b.narrow === inner ? { narrow: head.id } : {}) };
       }
     }
+    // (a group is left by its `attach` in the order of the drawing's bonds out, which a file need not list them in)
+    structure.attach = [...ways, ...structure.attach.filter((at) => !ways.includes(at))];
     for (let k = atoms.length - 1; k >= 0; k--) {
       if (ids.has(atoms[k].id) && atoms[k].id !== head.id) atoms.splice(k, 1);
     }
     const at = atoms.indexOf(head);
     atoms[at] = { id: head.id, x: head.x, y: head.y, r: head.r, el: g.label || "?", abbrev: structure };
+  }
+  // which way the first bond out of each goes, to turn it by: with every group contracted, a bond between two of them going from label to label
+  const beside = standingBeside({ atoms, bonds });
+  for (const a of atoms) {
+    const [first] = a.abbrev ? beside(a.id) : [];
+    if (first) a.abbrev!.toward = { x: first.x, y: first.y };
   }
 }
 
@@ -583,10 +572,19 @@ function bondOf(
     ...(b.stereoCode === 1 || b.stereoCode === 6 ? { narrow: first } : {}),
     ...(b.order === COORDINATION_BOND ? (arrow ? { dative: true } : { coordination: true }) : {}),
     ...(b.order === HYDROGEN_BOND ? { hydrogen: true } : {}),
+    ...(b.quadruple ? { quadruple: true } : {}),
+    // (`first` is the id of its first atom, the file's atoms' ids in their order)
+    ...(b.display ? { display: b.display, ...(b.narrow != null ? { narrow: first + b.narrow - b.a1 } : {}) } : {}),
     ...(query ? { query } : {}),
     ...(centre ? { reactingCentre: centre } : {}),
     ...(group ? { stereoGroup: group } : {}),
   };
+}
+
+/** Each of a molecule's `atoms` that was put an H the file does not place (`kekulized`'s `hChosen`), marked with the others of its ring system that could have carried it. */
+function hydrogensUnplaced(atoms: readonly EditorAtom[], { hChosen, hCould }: Pick<ReturnType<typeof kekulized>, "hChosen" | "hCould">): void {
+  const has = new Set(hChosen);
+  for (const system of hCould) for (const i of system) if (has.has(i)) atoms[i].hChosen = system.filter((k) => !has.has(k)).map((k) => atoms[k].id);
 }
 
 export function convertMolToEditorModel(m: ParsedMol, scale: number) {
@@ -599,8 +597,8 @@ export function convertMolToEditorModel(m: ParsedMol, scale: number) {
   }));
   // Assign bond IDs after atom IDs to avoid collisions with atoms
   const bondIdBase = atoms.length;
-  const { orders, hChosen } = kekulized(m.atoms, m.bonds);
-  for (const i of hChosen) atoms[i].hChosen = true;
+  const { orders, ...unplaced } = kekulized(m.atoms, m.bonds);
+  hydrogensUnplaced(atoms, unplaced);
   const bonds: EditorBond[] = m.bonds.map((b, i) => ({
     id: bondIdBase + i + 1,
     a: b.a1 + 1,
@@ -626,34 +624,18 @@ export function convertMolToEditorModel(m: ParsedMol, scale: number) {
 /**
  * `mols` as one editor model. A contracted abbreviation of a file opens as one atom labelled with it (`contractAbbreviations`);
  * `asWritten` keeps every atom a block writes out as an atom of its own instead, in the block's order - for a reader that holds
- * the model to the block atom by atom (Workspace/chem/menoIsomers `blocksRead`).
+ * the model to the block atom by atom (Workspace/chem/menoIsomers `blocksRead`). `laidOut`: all of them were given no places and are as
+ * Meno's layout sets them, a bond 1 long: put down at that, the size a SMILES's drawing has, whatever longer bonds are among them (a gallium
+ * corrole's to its N).
  */
-export function moleculesToEditorModel(mols: ParsedMol[], { asWritten = false }: { asWritten?: boolean } = {}): {
+export function moleculesToEditorModel(mols: ParsedMol[], { asWritten = false, laidOut = false }: { asWritten?: boolean; laidOut?: boolean } = {}): {
   model: EditorModel;
   centroid: { x: number; y: number };
   /** Each molecule's atoms, by id, in the order given, and its title where its record gives one (an SD file's records). */
   records: { atoms: number[]; title?: string }[];
 } {
   // Merge all molecules into one model, keep relative positions.
-  // Compute average 2D bond length to scale to NOMINAL_BOND_LENGTH.
-  let sumLen = 0;
-  let nLen = 0;
-  for (const m of mols) {
-    for (const b of m.bonds) {
-      const a1 = m.atoms[b.a1];
-      const a2 = m.atoms[b.a2];
-      if (!a1 || !a2) continue;
-      const dx = a1.x - a2.x;
-      const dy = a1.y - a2.y;
-      const d = Math.hypot(dx, dy);
-      if (Number.isFinite(d) && d > 1e-9) {
-        sumLen += d;
-        nLen++;
-      }
-    }
-  }
-  const avg = nLen > 0 ? sumLen / nLen : NOMINAL_BOND_LENGTH;
-  const scale = avg > 1e-9 ? NOMINAL_BOND_LENGTH / avg : 1;
+  const scale = laidOut ? NOMINAL_BOND_LENGTH : computeScaleForMols(mols);
 
   const atoms: EditorAtom[] = [];
   const bonds: EditorBond[] = [];
@@ -671,8 +653,8 @@ export function moleculesToEditorModel(mols: ParsedMol[], { asWritten = false }:
         ...chemistryOf(a),
       });
     }
-    const { orders, hChosen } = kekulized(m.atoms, m.bonds);
-    for (const i of hChosen) atoms[atoms.length - m.atoms.length + i].hChosen = true;
+    const { orders, ...unplaced } = kekulized(m.atoms, m.bonds);
+    hydrogensUnplaced(atoms.slice(atoms.length - m.atoms.length), unplaced);
     m.bonds.forEach((b, i) => {
       // Parsed indices are 0-based; our per-molecule atoms were assigned ids base..(base+atoms-1).
       // Therefore, map directly as base + index (no +1).

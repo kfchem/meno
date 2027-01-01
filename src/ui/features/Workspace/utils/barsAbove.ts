@@ -1,6 +1,7 @@
 import { factor } from "../../../../lib/units";
 import { least } from "../../../../lib/chem/lists";
 import type { Failure } from "../workflow/failures";
+import type { Molecule3D } from "../store/types";
 
 /** What a molecule's frames chip says where which of its frames finished is not known: its marks of failed frames did not read, or are not one to each frame. */
 export const NOT_KNOWN = "which frames finished is not known";
@@ -29,9 +30,9 @@ export const aboveSaid = (bars: ReturnType<typeof barsAbove>, k: number, fromSta
  * none of one that did not - it failed - which is no frame's zero either.
  * All of them none, where none finished (`noBaseline`), or where which
  * finished is not known (`why`): its marks did not read (`marksUnread`), or
- * are not one to each frame. Counted from `zero` instead, where the step
- * that put the frames out gave one (Molecule3D `zero`: its compound's lowest
- * of those it was given) and it is no higher than their lowest.
+ * are not one to each frame. Counted from `zero` instead, where the lowest
+ * of its compound's conformers is none of these (./lowest `lowestElsewhere`):
+ * what says an energy above says it from here.
  */
 export function barsAbove(
   energies: readonly number[],
@@ -47,7 +48,18 @@ export function barsAbove(
   const done = energies.filter((_, i) => finished(i));
   if (!done.length) return { above: energies.map(() => null), noBaseline: true, given };
   const own = least(done);
-  // (a zero below its own lowest - its compound's lowest, in another frame - else its own: never one above a frame shown, which would read below 0)
+  // (never one above a frame shown, which would read below 0)
   const lowest = zero != null && Number.isFinite(zero) && zero <= own ? zero : own;
   return { above: energies.map((e, i) => (finished(i) ? (e - lowest) * factor("Eh", "kcal/mol") : null)), noBaseline: false, given };
+}
+
+/**
+ * The frame of the lowest energy of those that finished, the first of two alike: the one its chip counts the others from. None where not
+ * every one that finished has an energy, or which did is not known - then the frame shown stays.
+ */
+export function lowestFrame({ frames, energies, failed, marksUnread }: Pick<Molecule3D, "frames" | "energies" | "failed" | "marksUnread">): number | null {
+  if (energies?.length !== 1 + (frames?.length ?? 0)) return null;
+  const { above } = barsAbove(energies, failed, marksUnread);
+  if (above.some((e, k) => e == null && !failed?.[k])) return null;
+  return above.reduce<number | null>((lo, e, k) => (e != null && (lo == null || e < above[lo]!) ? k : lo), null);
 }

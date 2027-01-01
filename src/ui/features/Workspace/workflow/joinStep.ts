@@ -9,7 +9,8 @@ import { carriedIn, join } from "../../../../lib/nodes/join";
 import { entryOfSet, entryState, FINISHED, MENO_OWN, type SetEntry } from "./entries";
 import type { Holds3D } from "./kinds";
 import type { Outcome3D } from "./meno";
-import { SET_ASIDE } from "./structureSteps";
+import { SET_ASIDE } from "./setAside";
+import { nameAmong, readAs } from "./namesRead";
 
 /** The core's words for the second input, in the port's name: "no entry of From has its path, p". */
 const inPorts = (said: string) => said.replace(/\bthe other input\b/g, "From");
@@ -35,7 +36,14 @@ export function joinHow(v: Record<string, string | number | boolean>): string {
 export function joinedSet(onto: readonly SetEntry[], from: readonly SetEntry[], holds: Holds3D, on: string, carry: string): Outcome3D {
   const needs = joinNeeds({ on, carry });
   if (needs) return { ok: false, said: needs };
-  const read = carriedIn(carry, MENO_OWN);
+  const matched = nameAmong(on, onto, from);
+  if ("why" in matched) return { ok: false, said: matched.why };
+  const names = [{ typed: on, name: matched.name }];
+  const read = carriedIn(carry, MENO_OWN, (typed) => {
+    const of = nameAmong(typed, from);
+    if ("name" in of) names.push({ typed, name: of.name });
+    return of;
+  });
   if ("why" in read) return { ok: false, said: read.why };
   // (a From entry that is no result - failed, not converged, its marks unread - gives no values: in a step's line's words)
   const notResult = (o: { id: string }) => {
@@ -45,7 +53,7 @@ export function joinedSet(onto: readonly SetEntry[], from: readonly SetEntry[], 
   const out = join(
     onto.map((e, i) => entryOfSet(e, String(i))),
     from.map((e, i) => entryOfSet(e, String(i))),
-    { on: on.trim(), carry: read.carry, notResult },
+    { on: matched.name, carry: read.carry, notResult },
   );
   if (!out.ok) return out;
   // (each as it came: what was put on added to its own properties, each record as it was)
@@ -60,5 +68,5 @@ export function joinedSet(onto: readonly SetEntry[], from: readonly SetEntry[], 
     return { ...was, properties: { ...was.properties, [SET_ASIDE]: { value: inPorts(asideWhy(e)), unit: "none" as const, status: "computed" as const } } };
   });
   // (the line in the ports' names: what came in counted as entries of *Onto*)
-  return { ok: true, holds, kept, aside, said: inPorts(out.said).replace(/^(\d+) of (\d+) entr(?:y|ies)/, (_, k, n) => `${k} of ${n} ${Number(n) === 1 ? "entry" : "entries"} of Onto`) };
+  return { ok: true, holds, kept, aside, said: inPorts(out.said).replace(/^(\d+) of (\d+) entr(?:y|ies)/, (_, k, n) => `${k} of ${n} ${Number(n) === 1 ? "entry" : "entries"} of Onto`) + readAs(names) };
 }

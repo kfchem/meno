@@ -5,17 +5,22 @@ import * as THREE from "three";
 import { FRAME_ORDER, pageAt } from "../utils/page";
 import { isPinch, scrollsAlong, wheelReader, zoomTaken } from "../../../../lib/input/wheel";
 import { useEditor, useEditorStore } from "../store";
-import { setViewPanning, letViewGoalGo, stopViewGoal, pressMovedUnder, setPressMovedUnder, tookMovedUnderPointer, tookViewRelaid, viewDriven, viewGoalOf } from "./viewGoal";
+import { lookedAt } from "../store/lookedAt";
+import { evenWay, setViewPanning, letViewGoalGo, stopViewGoal, pressMovedUnder, setPressMovedUnder, tookMovedUnderPointer, tookViewRelaid, viewDriven, viewGoalOf, type ViewGoal } from "./viewGoal";
 import { PageHtmlLayer } from "./coverLayer";
-import { PAGE_TOUCH, pageTouches, touchBegins } from "./pageTouches";
-import { TAU, follow } from "../../../theme/motion";
+import { beganOnPage, PAGE_TOUCH, pageTouches, touchBegins } from "./pageTouches";
+import { TAU, follow, frameStep } from "../../../theme/motion";
 import { glideSpeed, recentMoves, type Move } from "../../../../lib/input/glide";
 import { fingersStep, makesPinch, pinchedView, type Pt } from "../../../../lib/input/pinch";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { gestureUnderWay } from "../store/gesture";
+import { boxBegun, gestureUnderWay, isMadeByMeno, madeByMeno, releaseHeldPresses } from "../store/gesture";
 import { movedUnderPress, stillPointer, viewMoved, type View } from "../../../../lib/input/stillPointer";
 import { MOV_PX } from "../constants";
+import { partUnder } from "../utils/labelHits";
+import { rightDragPush } from "../utils/rightDrag";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
+import { hostOf } from "../../../../lib/page/host";
+import { heardAt } from "../../../page";
 
 /** WebKit's pinch on a trackpad, which it gives as gestures, not wheels. */
 type GestureLike = Event & { scale: number; clientX: number; clientY: number };
@@ -60,6 +65,7 @@ export function PanZoom2D() {
   const { extend } = useEditor();
   const fitNonce = useEditor((s) => s.fitNonce);
   const store = useEditorStore();
+  const host = hostOf(store);
   // (the layer what is on the page in HTML is laid in: coverLayer)
   const layer = useContext(PageHtmlLayer);
   const extendRef = useRef(extend.active);
@@ -82,6 +88,8 @@ export function PanZoom2D() {
     new THREE.Vector2((camera as any).position.x, (camera as any).position.y)
   );
   // how fast the view glides on after a drag, in world units a second; and the drag's latest moves
+  // the way to a goal gone to evenly (viewGoal `evenly`), from where the view stood as it was set
+  const even = useRef<{ goal: ViewGoal; on: ReturnType<typeof evenWay> } | null>(null);
   const vel = useRef(new THREE.Vector2(0, 0));
   const recent = useRef<{ t: number; dx: number; dy: number }[]>([]);
   // how far the wheel has yet to zoom, by the log of the ratio
@@ -122,6 +130,11 @@ export function PanZoom2D() {
       const st = store.getState();
       if (st.moveDrag.active) return;
       if (btn === 0 && st.hovered.atomId != null) return;
+      // nor a right drag from an atom or a bond of a drawing: it draws an electron-pushing arrow (utils/rightDrag)
+      if (!lookedAt(store) && rightDragPush(st, e, undefined, () => {
+        const r = dom.getBoundingClientRect();
+        return partUnder(store, pageAt(((e.clientX - r.left) / r.width) * 2 - 1, -(((e.clientY - r.top) / r.height) * 2 - 1), camera));
+      }) != null) return;
       // nor on a molecule in 3D: that turns it, or on its frame's edge moves it
       if (btn === 0 && st.hovered3d != null) return;
       // Block pan initiation while panHold is active (e.g., dblclick direction gesture)
@@ -149,7 +162,37 @@ export function PanZoom2D() {
       vel.current.set(0, 0);
       recent.current = [];
     };
+    // A press ended with no glide and nothing moved after it: lost - the
+    // pointer taken, its capture lost, the window left - or found let go
+    // where the canvas never heard its button come up.
+    const endPress = () => {
+      if (!maybe.current.active && !dragging.current && !dblHold.current.active) return;
+      // (what the drag brought under the pointer is found once it is let go)
+      if (dragging.current) pointer.current.moved();
+      dragging.current = false;
+      maybe.current.active = false;
+      dblHold.current = { active: false, id: null };
+      recent.current = [];
+      vel.current.set(0, 0);
+      if (maybe.current.id != null) {
+        try {
+          dom.releasePointerCapture(maybe.current.id);
+        } catch {}
+      }
+      invalidate();
+    };
     const onMove = (e: PointerEvent) => {
+      // A mouse or a pen with no button down holds no press: its button came
+      // up where the canvas never heard it - outside the window, or over
+      // what lies beside the canvas. The press ends there, and the view is
+      // never moved from where it began or where it was last dragged
+      // (store/gesture, `watchReleases`). Meno's own move tells nothing of
+      // the button.
+      if (e.buttons === 0 && e.pointerType !== "touch" && !isMadeByMeno(e) && (maybe.current.active || dragging.current || dblHold.current.active)) {
+        endPress();
+        setViewPanning(false);
+        return;
+      }
       if (extendRef.current) {
         // If we enter extend mode, cancel any pending drag
         maybe.current.active = false;
@@ -195,10 +238,12 @@ export function PanZoom2D() {
     const onUp = (e: PointerEvent) => {
       if (dragging.current) {
         // let go while moving, it glides on as fast as it was going; held
-        // still first, it stays
+        // still first, it stays - as does one let go where the window never
+        // heard it, its release sent by Meno on finding the button up
+        // (store/gesture)
         const moves = recent.current;
         const latest = moves.length ? moves[moves.length - 1].t : -Infinity;
-        if (e.timeStamp - latest > HELD_MS || moves.length < 2) vel.current.set(0, 0);
+        if (isMadeByMeno(e) || e.timeStamp - latest > HELD_MS || moves.length < 2) vel.current.set(0, 0);
         else {
           const took = Math.max((latest - moves[0].t) / 1000, 1 / 60);
           const sum = moves.slice(1).reduce((a, r) => ({ x: a.x + r.dx, y: a.y + r.dy }), { x: 0, y: 0 });
@@ -221,6 +266,12 @@ export function PanZoom2D() {
       try {
         dom.releasePointerCapture(e.pointerId);
       } catch {}
+    };
+    // (a press let go anywhere but on the canvas - over the column, outside
+    // the window - is let go here too: no pan begins later from where it came down)
+    const onUpElsewhere = (e: PointerEvent) => {
+      if (heardAt(e) === dom || (!maybe.current.active && !dragging.current && !dblHold.current.active)) return;
+      if (e.pointerId === maybe.current.id || e.pointerId === dblHold.current.id) onUp(e);
     };
     // The view zoomed at once by `factor`, keeping the point under the
     // pointer where it is - a pinch's step, kept to glide on from.
@@ -257,7 +308,9 @@ export function PanZoom2D() {
     let pinchEnd: number | null = null;
     // A pinch in WebKit: gestures, while they last, rather than wheels.
     let pinch: number | null = null;
+    // (over a page that has not the keys - an element of a site's, not being worked in - a pinch and the wheel are the site's)
     const onGestureStart = (e: Event) => {
+      if (!host.hears()) return;
       e.preventDefault();
       letViewGoalGo(camera);
       zoomGlide.current = 0;
@@ -265,6 +318,7 @@ export function PanZoom2D() {
       pinch = 1;
     };
     const onGestureChange = (e: Event) => {
+      if (!host.hears()) return;
       e.preventDefault();
       const g = e as GestureLike;
       if (pinch === null || !(g.scale > 0)) return;
@@ -272,6 +326,7 @@ export function PanZoom2D() {
       pinch = g.scale;
     };
     const onGestureEnd = (e: Event) => {
+      if (pinch === null && !host.hears()) return;
       e.preventDefault();
       pinch = null;
       pinchLetGo();
@@ -325,7 +380,7 @@ export function PanZoom2D() {
         return;
       }
       // (what the first finger began let go of by its own Escape, as a gesture lost is, then taken back whole)
-      if (gestureUnderWay(st)) sendEscape();
+      if (gestureUnderWay(st)) sendEscape(host);
       store.getState().takeBackPress();
       // (the first finger's pan given way to the pinch: no glide, no pan as well)
       maybe.current.active = false;
@@ -385,6 +440,7 @@ export function PanZoom2D() {
     };
     const readWheel = wheelReader();
     const onWheel = (e: WheelEvent) => {
+      if (!host.hears()) return;
       e.preventDefault();
       if (viewDriven(camera)) return;
       letViewGoalGo(camera);
@@ -449,29 +505,95 @@ export function PanZoom2D() {
         if (e.type === "pointerup" && pressMovedUnder(camera)) swallowClick();
       }
     };
+    // On a page looked at, a drag moves the view wherever it begins - on an atom, a bond, words, an arrow, a table, a handle - as one on
+    // nothing does; on a molecule in 3D it turns it (Molecules3D). The press goes to what it is on as ever, for the click it may be or
+    // the long press; moved first, it is taken back whole, as a second finger takes back what the first began, and the view has it: no
+    // part of the page hears a move of it. A box, drawn with Ctrl (Cmd) or after a long press on nothing, is the box's.
+    let led: { id: number; x: number; y: number; view: boolean } | null = null;
+    const onLedDown = (e: PointerEvent) => {
+      if (led && led.id !== e.pointerId) return;
+      led = null;
+      boxBegun.by = null;
+      const st = store.getState();
+      // (on this page: a site's may have another's)
+      const on = heardAt(e) as Node;
+      if (!lookedAt(store) || e.button !== 0 || !box.contains(on) || !beganOnPage(on) || viewDriven(camera)) return;
+      // (whether it is on a molecule is Molecules3D's to say, which hears it after this: what was last found under the pointer is no
+      // answer - a finger's press comes with no move before it, and a mouse's may)
+      st.setPressed3d(null);
+      st.notePress();
+      led = { id: e.pointerId, x: e.clientX, y: e.clientY, view: false };
+    };
+    const onLedMove = (e: PointerEvent) => {
+      if (!led || e.pointerId !== led.id || isMadeByMeno(e)) return;
+      if (!led.view) {
+        const st = store.getState();
+        if (st.pressed3d || boxBegun.by === led.id || (e.buttons === 0 && e.pointerType !== "touch")) return void (led = null);
+        if (Math.hypot(e.clientX - led.x, e.clientY - led.y) < MOV_PX) return e.stopImmediatePropagation();
+        // (what it began ended by its own Escape and its own release, then the selection as it was)
+        if (gestureUnderWay(st)) sendEscape(host);
+        if (e.pointerType !== "touch") releaseHeldPresses();
+        store.getState().takeBackPress();
+        led.view = true;
+        dragging.current = false;
+        maybe.current = { active: true, x: led.x, y: led.y, id: led.id };
+        last.current = { x: led.x, y: led.y };
+        recent.current = [];
+      }
+      e.stopImmediatePropagation();
+      heard(e);
+      onMove(e);
+    };
+    const onLedUp = (e: PointerEvent) => {
+      if (!led || e.pointerId !== led.id || isMadeByMeno(e)) return;
+      const { view } = led;
+      led = null;
+      if (!view) return;
+      e.stopImmediatePropagation();
+      heard(e);
+      if (e.type === "pointerup") {
+        swallowClick();
+        onUp(e);
+      } else lostPan(e);
+    };
+    window.addEventListener("pointerdown", onLedDown, true);
+    window.addEventListener("pointermove", onLedMove, true);
+    window.addEventListener("pointerup", onLedUp, true);
+    window.addEventListener("pointercancel", onLedUp, true);
     const HEARD = ["pointermove", "pointerdown", "pointerup", "pointerleave", "pointercancel"] as const;
     for (const name of HEARD) dom.addEventListener(name, heard);
-    // (a pan lost - the pointer taken, its capture lost, the window left, the view gone: no pan any more, or undo would be taken for it)
-    const lostPan = () => setViewPanning(false);
+    // (a pan lost - the pointer taken, its capture lost, the window left, the view gone: no pan any more, or undo would be taken for it;
+    // and the press its pointer's, or any with the window left, ended where it is - nothing follows the pointer after it)
+    const lostPan = (e: Event) => {
+      const id = (e as PointerEvent).pointerId;
+      if (id == null || id === maybe.current.id || id === dblHold.current.id) endPress();
+      setViewPanning(false);
+    };
     dom.addEventListener("pointercancel", lostPan);
     dom.addEventListener("lostpointercapture", lostPan);
-    window.addEventListener("blur", lostPan);
+    host.addEventListener("blur", lostPan);
     dom.addEventListener("pointerdown", onDown);
     dom.addEventListener("pointermove", onMove);
     dom.addEventListener("pointerup", onUp);
+    window.addEventListener("pointerup", onUpElsewhere, true);
     // (the wheel and a pinch over what is laid on the canvas zoom as over
     // the canvas: they are heard on the box the canvas's events are, where
     // drei's Html lays what has no layer of its own)
     const box = events.connected instanceof HTMLElement ? events.connected : dom;
     // (no pan or zoom of the system's own from a touch or a pen over the page - which would take the pointers back as they go: the pinch
     // is the view's; what is laid on the page in its own layer keeps its own, so that a list there still scrolls under a finger)
-    dom.style.touchAction = "none";
-    box.style.touchAction = "none";
+    // (a page that has not the keys leaves a finger over it to the site it is in: that scrolls)
+    const touchTaken = () => {
+      dom.style.touchAction = box.style.touchAction = host.hears() ? "none" : "auto";
+    };
+    touchTaken();
+    host.addEventListener("focus", touchTaken);
+    host.addEventListener("blur", touchTaken);
     // (the fingers the page's: those of a touch begun on what is marked the page here - one begun in the column, a dialog, a menu or a
     // field typed into is none of the page's, every finger of it, even one that comes down on the page: pageTouches)
     const marked = [dom, box, layer].filter((el): el is HTMLElement => !!el);
     for (const el of marked) el.setAttribute(PAGE_TOUCH, "");
-    const offTouches = pageTouches(window, { down: onTouchDown, move: onTouchMove, up: onTouchUp });
+    const offTouches = pageTouches(host.fingers, { down: onTouchDown, move: onTouchMove, up: onTouchUp });
     box.addEventListener("wheel", onWheel, { passive: false });
     box.addEventListener("gesturestart", onGestureStart);
     box.addEventListener("gesturechange", onGestureChange);
@@ -499,12 +621,19 @@ export function PanZoom2D() {
       for (const el of marked) el.removeAttribute(PAGE_TOUCH);
       dom.removeEventListener("pointercancel", lostPan);
       dom.removeEventListener("lostpointercapture", lostPan);
-      window.removeEventListener("blur", lostPan);
+      host.removeEventListener("blur", lostPan);
+      host.removeEventListener("focus", touchTaken);
+      host.removeEventListener("blur", touchTaken);
       setViewPanning(false);
       for (const name of HEARD) dom.removeEventListener(name, heard);
+      window.removeEventListener("pointerdown", onLedDown, true);
+      window.removeEventListener("pointermove", onLedMove, true);
+      window.removeEventListener("pointerup", onLedUp, true);
+      window.removeEventListener("pointercancel", onLedUp, true);
       dom.removeEventListener("pointerdown", onDown);
       dom.removeEventListener("pointermove", onMove);
       dom.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointerup", onUpElsewhere, true);
       box.removeEventListener("wheel", onWheel);
       box.removeEventListener("gesturestart", onGestureStart);
       box.removeEventListener("gesturechange", onGestureChange);
@@ -514,7 +643,7 @@ export function PanZoom2D() {
       layer?.removeEventListener("gesturechange", onGestureChange);
       layer?.removeEventListener("gestureend", onGestureEnd);
     };
-  }, [camera, gl, invalidate, dom, extend.active, store, events.connected, layer]);
+  }, [camera, gl, invalidate, dom, extend.active, store, events.connected, layer, host]);
 
   // When camera is updated externally (e.g., FitToContent2D), mirror it internally to avoid overrides
   useEffect(() => {
@@ -590,16 +719,22 @@ export function PanZoom2D() {
       const now = pageAt(((at.clientX - r.left) / r.width) * 2 - 1, -(((at.clientY - r.top) / r.height) * 2 - 1), camera);
       if (movedUnderPress(was, now, cam.zoom || 1, MOV_PX)) setPressMovedUnder(camera, true);
     }
-    if (at) dom.dispatchEvent(new PointerEvent("pointermove", { ...at, button: -1, pointerType: "mouse", bubbles: true, cancelable: true }));
+    // (Meno's own move, which never tells whether a press is still held: store/gesture `madeByMeno`)
+    if (at) dom.dispatchEvent(madeByMeno(new PointerEvent("pointermove", { ...at, button: -1, pointerType: "mouse", bubbles: true, cancelable: true })));
     // a fit on its way: the view going there - its zoom by ratio, so a large
     // change takes no longer than a small one
     const goal = viewGoalOf(camera);
-    if (goal && !dragging.current) {
-      const d = Math.min(dt, 1 / 20);
-      const zoom = Math.exp(follow(Math.log(cam.zoom || 1), Math.log(goal.zoom), d, TAU.move));
-      const x = follow(pos.current.x, goal.x, d, TAU.move);
-      const y = follow(pos.current.y, goal.y, d, TAU.move);
-      const there = Math.abs(Math.log(zoom / goal.zoom)) < 1e-3 && Math.hypot(goal.x - x, goal.y - y) * zoom < 0.25;
+    if (goal?.beside && now < goal.beside) {
+      // (in step with the column, which takes it there: ./coverLayer)
+      invalidate();
+    } else if (goal && !dragging.current) {
+      const d = frameStep(dt);
+      if (goal.evenly && even.current?.goal !== goal) even.current = { goal, on: evenWay({ zoom: cam.zoom || 1, x: pos.current.x, y: pos.current.y }, goal) };
+      const evenly = goal.evenly ? even.current!.on(dt) : null;
+      const zoom = evenly?.zoom ?? Math.exp(follow(Math.log(cam.zoom || 1), Math.log(goal.zoom), d, TAU.move));
+      const x = evenly?.x ?? follow(pos.current.x, goal.x, d, TAU.move);
+      const y = evenly?.y ?? follow(pos.current.y, goal.y, d, TAU.move);
+      const there = evenly?.there ?? (Math.abs(Math.log(zoom / goal.zoom)) < 1e-3 && Math.hypot(goal.x - x, goal.y - y) * zoom < 0.25);
       cam.zoom = there ? goal.zoom : zoom;
       cam.updateProjectionMatrix?.();
       pos.current.set(there ? goal.x : x, there ? goal.y : y);

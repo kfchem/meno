@@ -4,12 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "./store";
 import { createWorkspaceDocument } from "./document";
 import { quickAddLeaves } from "./quickAddLeave";
-import { quickAddAsk, quickAddClosed, sendLookUp } from "./quickAddSmiles";
+import { quickAddAsk, quickAddClosed, sendLookUp, type LookUpUnderWay } from "./quickAddSmiles";
 import { putDownFound } from "./utils/quickAddSmiles";
-import type { NameFound, NamedStructure } from "./chem/nameLookup";
+import type { Answer, NameFound, NamedStructure } from "./chem/nameLookup";
 import type { EditorState, Model } from "./store/types";
 
 const SERVICE = "Names plugin";
+const ASKED = { where: `at ${SERVICE}`, purposes: ["lookup:names@names.example.org"] };
+/** A second plugin that looks names up, asked beside it. */
+const OTHER = "Other names";
 
 /** Aspirin as a look-up stub gives it back. */
 const aspirin: NamedStructure = {
@@ -46,7 +49,8 @@ function editor() {
   connectStoreToDocument(store, doc);
   const st = () => store.getState();
   const said: string[] = [];
-  const field: NameFound[] = [];
+  const field: Answer[][] = [];
+  const goingOn: LookUpUnderWay[] = [];
   /**
    * Quick Add opened at `at` on the page, and `name` looked up from its field: its answer to be given (`answer`), and Quick Add's
    * closing heard as QuickAdd hears it - a press elsewhere (`press`), a turn of the wheel (`wheel`), Escape (`escape`).
@@ -58,29 +62,41 @@ function editor() {
     const leaves = quickAddLeaves(
       () => false,
       (by) => {
-        quickAddClosed(ask, by);
+        quickAddClosed(ask, by, (under) => goingOn.push(under));
         st().setQuickAdd(null);
       },
       () => false,
     );
-    let answer!: (found: NameFound) => void;
-    const sent = sendLookUp(name, SERVICE, () => new Promise<NameFound>((r) => (answer = r)), ask, () => true, {
-      inField: (found) => field.push(found),
-      draw: (f) => void putDownFound(store, asked, drawn(), `Add ${f.title} (${f.id})`, () => ask.cancelled),
+    let answer!: (answers: Answer[]) => void;
+    let signal!: AbortSignal;
+    const sent = sendLookUp(name, ASKED, (s) => ((signal = s), new Promise<Answer[]>((r) => (answer = r))), ask, () => true, {
+      inField: (answers) => void field.push(answers),
+      draw: ({ f }) => void putDownFound(store, asked, drawn(), `Add ${f.title} (${f.id})`, () => ask.cancelled),
       say: (words) => said.push(words),
     });
     return {
       asked,
+      ask,
+      /** Whether its plugins were told to let it go. */
+      letGo: () => signal.aborted,
       press: () => leaves.outside(event("pointerdown")),
       wheel: () => leaves.outside(event("wheel")),
       escape: () => leaves.key(event("keydown", "Escape")),
       answer: async (found: NameFound) => {
-        answer(found);
+        answer([{ by: { id: "names", name: SERVICE }, found }]);
+        await sent;
+      },
+      /** The answers of the plugin and of a second one beside it, in that order. */
+      answers: async (found: NameFound, other: NameFound) => {
+        answer([
+          { by: { id: "names", name: SERVICE }, found },
+          { by: { id: "other", name: OTHER }, found: other },
+        ]);
         await sent;
       },
     };
   };
-  return { doc, store, st, said, field, lookUp };
+  return { doc, store, st, said, field, goingOn, lookUp };
 }
 
 /** The middle of the atoms' box. */
@@ -131,6 +147,95 @@ describe("a name looked up from Quick Add", () => {
     expect(said).toEqual([]);
   });
 
+  it("is let go of at its plugins too by Escape, and never by a press elsewhere, which hands it to the page to say it goes on - once, till it has come", async () => {
+    const { goingOn, lookUp } = editor();
+    const a = lookUp({ x: 0, y: 0 });
+    a.escape();
+    expect(a.letGo()).toBe(true);
+    expect(goingOn).toEqual([]);
+    await a.answer({ none: true });
+    const b = lookUp({ x: 0, y: 0 }, "caffeine");
+    b.press();
+    expect(b.letGo()).toBe(false);
+    // (closing told twice - the press, then Quick Add fading: said once)
+    quickAddClosed(b.ask, "elsewhere", (under) => goingOn.push(under));
+    expect(goingOn.map((u) => [u.name, u.where, u.purposes])).toEqual([["caffeine", ASKED.where, ASKED.purposes]]);
+    let over = false;
+    void goingOn[0].done.then(() => (over = true));
+    await Promise.resolve();
+    expect(over).toBe(false);
+    await b.answer({ found: [aspirin], more: 0 });
+    expect(over).toBe(true);
+    expect(b.ask.under).toBeNull();
+  });
+
+  it("one found while another could not be looked up, Quick Add closed since: not put down as if it were the only one - said on the page, with how many could not be", async () => {
+    const { st, said, lookUp } = editor();
+    const q = lookUp({ x: 0, y: 0 });
+    q.press();
+    await q.answer({ found: [aspirin], more: 0, unasked: [{ id: "ID 2", title: "aspirin" }] });
+    expect(st().model.atoms).toHaveLength(0);
+    expect(said).toEqual([`\u201caspirin\u201d was not added: ${SERVICE} has 1 compound by this name, and 1 more could not be looked up now; look it up again to choose one.`]);
+    // (none left out, as a plugin that says so says it: put down as ever)
+    const whole = lookUp({ x: 0, y: 0 });
+    whole.press();
+    await whole.answer({ found: [aspirin], more: 0, unasked: [] });
+    expect(st().model.atoms).toHaveLength(3);
+  });
+
+  it("taken back on the page, Quick Add closed: let go of at its plugins, nothing added and nothing said", async () => {
+    const { st, said, goingOn, lookUp } = editor();
+    const q = lookUp({ x: 0, y: 0 });
+    q.press();
+    goingOn[0].stop();
+    expect(q.letGo()).toBe(true);
+    await q.answer({ found: [aspirin], more: 0 });
+    expect(st().model.atoms).toHaveLength(0);
+    expect(said).toEqual([]);
+  });
+
+  it("taken back on the page while what was found is still being drawn: the drawing is dropped too", async () => {
+    const ask = quickAddAsk();
+    let drawnNow!: () => void;
+    const goingOn: LookUpUnderWay[] = [];
+    const sent = sendLookUp("aspirin", ASKED, async () => [{ by: { id: "names", name: SERVICE }, found: { found: [aspirin], more: 0 } }], ask, () => true, {
+      inField: () => {},
+      draw: () => new Promise<void>((r) => (drawnNow = r)),
+      say: () => {},
+    });
+    quickAddClosed(ask, "elsewhere", (under) => goingOn.push(under));
+    await vi.waitFor(() => expect(drawnNow).toBeTypeOf("function"));
+    expect(ask.cancelled).toBe(false);
+    goingOn[0].stop();
+    expect(ask.cancelled).toBe(true);
+    drawnNow();
+    await sent;
+  });
+
+  it("found and being laid out is let go of with its Quick Add - by Escape, by its look-up's Stop on the page - and goes on where it is only closed", () => {
+    for (const [how, over] of [["escape", true], ["press", false], ["press, then Stop", true]] as const) {
+      const { goingOn, lookUp } = editor();
+      const q = lookUp({ x: 0, y: 0 });
+      const drawing = (q.ask.drawing = new AbortController());
+      if (how === "escape") q.escape();
+      else q.press();
+      if (how === "press, then Stop") goingOn[0].stop();
+      expect(drawing.signal.aborted, how).toBe(over);
+    }
+  });
+
+  it("taken back in the field, Quick Add open: nothing comes of it, and the next name sent from the same field does", async () => {
+    const { field, goingOn, lookUp } = editor();
+    const q = lookUp({ x: 0, y: 0 });
+    q.ask.under!.stop();
+    await q.answer({ found: [aspirin], more: 0 });
+    expect(field).toEqual([]);
+    expect(q.ask.cancelled).toBe(false);
+    // (answered: nothing under way, so nothing goes on as Quick Add closes)
+    q.press();
+    expect(goingOn).toEqual([]);
+  });
+
   it("adds nothing where the look-up fails after Quick Add closed, and says on the page what came instead", async () => {
     const { st, said, lookUp } = editor();
     const failed = lookUp({ x: 10, y: 5 });
@@ -147,6 +252,32 @@ describe("a name looked up from Quick Add", () => {
       `“aspirin” was not added: ${SERVICE} could not look this name up.`,
       `“aspirin” was not added: ${SERVICE} has no compound by this name.`,
       `“aspirin” was not added: ${SERVICE} has 3 compounds by this name; look it up again to choose one.`,
+    ]);
+  });
+
+  it("asked of two plugins, draws the one compound found among them all, and says what came instead in each one's name", async () => {
+    const { st, said, lookUp } = editor();
+    // (one found by one, none by the other: drawn)
+    const one = lookUp({ x: 10, y: 5 });
+    one.press();
+    await one.answers({ none: true }, { found: [aspirin], more: 0 });
+    expect(st().model.atoms).toHaveLength(3);
+    // (one each: two, to be chosen among only in the field)
+    const two = lookUp({ x: 30, y: 5 });
+    two.press();
+    await two.answers({ found: [aspirin], more: 0 }, { found: [{ ...aspirin, id: "ID 9" }], more: 2 });
+    // (none by either; none by one and an error of the other)
+    const none = lookUp({ x: 50, y: 5 });
+    none.press();
+    await none.answers({ none: true }, { none: true });
+    const failed = lookUp({ x: 70, y: 5 });
+    failed.press();
+    await failed.answers({ none: true }, { error: "The service is busy." });
+    expect(st().model.atoms).toHaveLength(3);
+    expect(said).toEqual([
+      `“aspirin” was not added: ${SERVICE} and ${OTHER} have 4 compounds by this name; look it up again to choose one.`,
+      `“aspirin” was not added: ${SERVICE} and ${OTHER} have no compound by this name.`,
+      `“aspirin” was not added: ${SERVICE} has no compound by this name. ${OTHER}: The service is busy.`,
     ]);
   });
 

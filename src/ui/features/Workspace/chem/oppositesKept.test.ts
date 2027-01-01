@@ -1,6 +1,8 @@
+import { liesOnItself } from "./namedWhereCrossed";
 import { describe, expect, it } from "vitest";
 import type { Model } from "../store/types";
-import { CleanUpRefused, cleanUp, laidOut } from "./cleanUp";
+import { cleanUp, laidOut } from "./cleanUp";
+import { CleanUpRefused } from "./cleanUpSaid";
 import { MENO } from "../../../../lib/chem/style";
 import { forgetLaidOut, type Layout2D, type LayoutInput } from "../../../../lib/layout/engine";
 import { labelsDrawn, oppositesKept, segmentInBox, segmentsCross } from "./engineLayout";
@@ -10,6 +12,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import { drawingOf } from "./drawing";
 import { readStereo, sameConfiguration } from "../../../../lib/layout/drawn";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { readMarks } from "../utils/readMarks";
 import { identityOfDrawn } from "./identityOf";
 import { drawingOf as drawingFromBlock } from "./fromSmiles";
 
@@ -564,32 +567,30 @@ describe("a metal with bulky donors put side by side as drawn", () => {
     return { drawn, names: new Map(units.map((u) => [donorOf(u).id, donorOf(u).el])), metal: metal.id };
   };
 
-  // (the first three tests are of the layout with no group named - `laidOut` as called here, not as new. No gesture reaches it so: the
-  // menu's Clean-up (`cleanUp`) first writes the groups it can name as their labels and lays out that; a structure put down from a SMILES,
-  // one a workflow step makes, or a 3D structure's drawing calls `laidOut` as new, where a metal's donors are kept opposite as drawn only where the text
-  // gives its arrangement. The tests after them go through `cleanUp` as the menu calls it)
+  // (the first two tests are of `laidOut`, as a structure is put down: with those of a complex's groups by name that would lie on another
+  // part of it, and no other - docs/LAYOUT-2D.md, *A complex put down*. The menu's Clean-up (`cleanUp`) writes every group it can name as
+  // its label and lays out that: the tests after them go through it as the menu calls it)
 
-  it("the layout with no group named: leaves cis-PdCl2(PPh3)2 and cis-PtCl2(PCy3)2 as drawn, saying so - no turn of their groups keeps every ring off the other phosphine's rings and the Cl; never the trans", { timeout: 180000 }, async () => {
-    // (two PPh3 side by side: their rings cannot be turned clear of each other. Two PCy3 likewise: the turns that keep their atoms
-    // apart leave a ring across the other's ring and over a Cl's label, so they are refused by the ink as PPh3 is by the atoms)
-    for (const [el, L] of [
-      ["Pd", "P(c1ccccc1)(c1ccccc1)c1ccccc1"],
-      ["Pt", "P(C1CCCCC1)(C1CCCCC1)C1CCCCC1"],
+  it("put down side by side, two phosphines whose groups have no room are written by name, and stay side by side as drawn, never the trans: cis-PdCl2(PPh3)2, cis-PtCl2(PCy3)2, cis-PtCl2(PiPr3)2", { timeout: 180000 }, async () => {
+    // (drawn out, no turn of two PPh3 or two PCy3 keeps every ring off the other phosphine's rings and the Cl; two PiPr3 can be laid out,
+    // a methyl's bond across the Pt-Cl bond)
+    for (const [el, L, name] of [
+      ["Pd", "P(c1ccccc1)(c1ccccc1)c1ccccc1", "PPh3"],
+      ["Pt", "P(C1CCCCC1)(C1CCCCC1)C1CCCCC1", "PCy3"],
+      ["Pt", "P(C(C)C)(C(C)C)C(C)C", "PiPr3"],
     ] as const) {
       forgetLaidOut();
       const { drawn, names, metal } = drawnSwapped(`Cl[${el}](Cl)(${L})${L}`, el, true);
-      expect(spokes(drawn, names, metal), `${el} as drawn`).toEqual(["Cl-P", "Cl-P"]);
-      await expect(laidOut(drawn, MENO), el).rejects.toThrow(/one atom on another or on a bond, so nothing was moved/);
+      expect(spokes(drawn, names, metal), `${name} as drawn`).toEqual(["Cl-P", "Cl-P"]);
+      const out = await laidOut(drawn, MENO);
+      expect(spokes(out, names, metal), name).toEqual(["Cl-P", "Cl-P"]);
+      expect(out.atoms.map((a) => a.el).sort(), name).toEqual(["Cl", "Cl", name, name, el].sort());
+      expect(liesOnItself(out), name).toEqual([]);
+      expect([...readMarks(out).atoms.values()], name).toEqual([]);
     }
   });
 
-  it("the layout with no group named: refuses cis-PtCl2(PiPr3)2 too - laid out, a methyl's bond crosses the Pt-Cl bond, and the turns that clear it bring an atom onto a bond", { timeout: 180000 }, async () => {
-    forgetLaidOut();
-    const { drawn } = drawnSwapped("Cl[Pt](Cl)(P(C(C)C)(C(C)C)C(C)C)P(C(C)C)(C(C)C)C(C)C", "Pt", true);
-    await expect(laidOut(drawn, MENO)).rejects.toThrow(/one atom on another or on a bond, so nothing was moved/);
-  });
-
-  it("the layout with no group named: lays out with no group's bond over another donor's ink - cis-PtCl2(NH3)2, cis-PtCl2(PMe3)2, trans-PdCl2(PPh3)2, cis-[CoCl2(NH3)4]+", { timeout: 180000 }, async () => {
+  it("put down, is laid out with no group's bond over another donor's ink - cis-PtCl2(NH3)2, cis-PtCl2(PMe3)2, trans-PdCl2(PPh3)2, cis-[CoCl2(NH3)4]+", { timeout: 180000 }, async () => {
     for (const [key, smiles, el, swap, want] of [
       ["cis-PtCl2(NH3)2", "Cl[Pt](Cl)(N)N", "Pt", true, ["Cl-N", "Cl-N"]],
       ["cis-PtCl2(PMe3)2", "Cl[Pt](Cl)(P(C)(C)C)P(C)(C)C", "Pt", true, ["Cl-P", "Cl-P"]],

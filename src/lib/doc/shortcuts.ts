@@ -45,8 +45,9 @@ export const IS_MAC =
 /**
  * Whether a press asks for the menu rather than for the thing under it: the
  * secondary button, or on a Mac a click with Ctrl held - the system's own
- * right-click. Such a press chooses, selects, turns and drags nothing; the
- * menu it opens acts.
+ * right-click, which the page hears as the secondary button's (Workspace
+ * utils/ctrlPress). Such a press chooses, selects, turns and drags nothing;
+ * the menu it opens acts.
  */
 export function asksForMenu(event: { button: number; ctrlKey?: boolean }, mac = IS_MAC): boolean {
   return event.button === 2 || (mac && event.button === 0 && event.ctrlKey === true);
@@ -194,6 +195,19 @@ export function clipboardIntent(event: KeyLike & { altKey?: boolean }): "copy" |
   const key = (event.key || "").toLowerCase();
   return key === "c" ? "copy" : key === "x" ? "cut" : key === "v" ? "paste" : null;
 }
+
+/** Ctrl/Cmd+B sets the words of what is selected bold, or regular again - not while a text field has the keys, which sets its own letters. */
+export function isBoldKey(event: KeyLike): boolean {
+  return isBoldChord(event) && !isTextTarget(event.target);
+}
+
+/** The same key wherever it is pressed: for the field of a label being typed, whose label is set as a whole. */
+export function isBoldChord(event: KeyLike): boolean {
+  return (event.ctrlKey || event.metaKey) === true && !event.shiftKey && !event.altKey && !event.isComposing && (event.key || "").toLowerCase() === "b";
+}
+
+/** The key that copies, for a copy asked for by no key (src/web/workspace/editor). */
+export const COPY_KEY = { key: "c", ctrlKey: true } as const;
 
 /** Ctrl/Cmd+O opens files, from wherever the keys are. */
 export function openIntent(event: KeyLike): boolean {

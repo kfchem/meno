@@ -7,6 +7,9 @@ import { chairDrawing, seenPlaces } from "./chair";
 import { haworthDrawing } from "./haworth";
 import { newmanDrawing } from "./newman";
 
+/** R and S asked for on every atom, as *Show R/S* on the whole structure asks: no tool shows them by itself. */
+const asked = (m: Model): Model => ({ ...m, atoms: m.atoms.map((a) => ({ ...a, stereoShown: true as const })) });
+
 // Angles in degrees, counter-clockwise from the page's right, y up (as the model stores it). A drop is asked of utils/dropOutcome, as the page asks.
 const rad = (deg: number) => (deg * Math.PI) / 180;
 const angle = (from: { x: number; y: number }, to: { x: number; y: number }) => (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI;
@@ -49,7 +52,7 @@ describe("a group of a chair dragged round its ring atom", () => {
     for (const deg of [-150, 60, 180]) expect(movedTo(drop(m, 50, toward(c0, deg), true))).toEqual(toward(c0, deg));
   });
 
-  it("changes places with the group at the other position, that group carried whole", () => {
+  it("changes places with the group at the other position, that group carried whole and turned with its bond", () => {
     // (a methyl axial, an ethyl equatorial: the methyl let go toward the equatorial)
     const m = withGroups(chair, [{ on: 1, deg: 90 }, { on: 1, deg: -165 }]);
     const eq = seenPlaces(chair, 0).find((p) => p.free.kind === "equatorial")!.place;
@@ -61,10 +64,11 @@ describe("a group of a chair dragged round its ring atom", () => {
     expect(same(angle(c0, at.get(50)!), -165)).toBe(true);
     expect(same(angle(c0, at.get(51)!), 90)).toBe(true);
     expect(Math.hypot(at.get(51)!.x - c0.x, at.get(51)!.y - c0.y)).toBeCloseTo(L, 6);
-    // (the ethyl's second atom moved by the same step as its first)
+    // (the ethyl's second atom turned with its first, as the dragged group's is: as far from it, and at the angle to its bond it was drawn at)
     const was51 = m.atoms.find((a) => a.id === 51)!;
-    expect(at.get(60)!.x - (eq.x - L)).toBeCloseTo(at.get(51)!.x - was51.x, 9);
-    expect(at.get(60)!.y - eq.y).toBeCloseTo(at.get(51)!.y - was51.y, 9);
+    const was60 = m.atoms.find((a) => a.id === 60)!;
+    expect(Math.hypot(at.get(60)!.x - at.get(51)!.x, at.get(60)!.y - at.get(51)!.y)).toBeCloseTo(Math.hypot(was60.x - was51.x, was60.y - was51.y), 6);
+    expect(same(angle(at.get(51)!, at.get(60)!) - angle(c0, at.get(51)!), angle(was51, was60) - angle(c0, was51))).toBe(true);
     // (let go toward its own position: it stays there)
     expect(same(angle(c0, movedTo(drop(m, 50, toward(c0, 70)))), 90)).toBe(true);
   });
@@ -123,13 +127,13 @@ describe("a projection's group dragged and held still", () => {
     const k1 = seenPlaces(chair, 1).find((p) => p.free.kind === "equatorial")!;
     const c1 = chair.atoms[1];
     const m = withGroups(chair, [{ on: 1, deg: -165 }, { on: c1.id, deg: angle(c1, k1.place), length: Math.hypot(k1.place.x - c1.x, k1.place.y - c1.y) }]);
-    const marks = cipMarksOf(m).centres;
+    const marks = cipMarksOf(asked(m)).centres;
     expect(marks.get(c0.id)).toMatch(/^[RS]$/);
     expect(marks.get(c1.id)).toMatch(/^[RS]$/);
     for (const deg of [-155, -175]) {
       const to = movedTo(drop(m, 50, toward(c0, deg, L), true));
       const moved = { ...m, atoms: m.atoms.map((a) => (a.id === 50 ? { ...a, ...to } : a)) };
-      const now = cipMarksOf(moved).centres;
+      const now = cipMarksOf(asked(moved)).centres;
       expect(now.get(c0.id), `${deg}`).toBe(marks.get(c0.id));
       expect(now.get(c1.id), `${deg}`).toBe(marks.get(c1.id));
     }
@@ -150,6 +154,21 @@ describe("a group of a Haworth ring dragged round its ring atom", () => {
     expect(Math.hypot(to.x - c1.x, to.y - c1.y)).toBeCloseTo(Math.hypot(down.place.x - c1.x, down.place.y - c1.y), 6);
     expect(same(angle(c1, movedTo(drop(m, 50, toward(c1, 135)))), 90)).toBe(true);
   });
+
+  it("goes from up to down and from down to up at every atom, every other place of the ring held", () => {
+    for (const size of [5, 6] as const) {
+      const h = haworthDrawing({ at: { x: 0, y: 0 }, size, firstId: 1, firstBondId: 1 });
+      const places = h.atoms.flatMap((a, k) => seenPlaces(h, k).map((p) => ({ on: a, deg: angle(a, p.place), length: Math.hypot(p.place.x - a.x, p.place.y - a.y) })));
+      for (const [i, from] of places.entries()) {
+        const j = places.findIndex((p, n) => n !== i && p.on === from.on);
+        if (j < 0) continue;
+        const m = withGroups(h, places.filter((_, n) => n !== i && n !== j).concat(from).map((p) => ({ ...p, on: p.on.id })));
+        const moving = m.atoms[m.atoms.length - 1].id;
+        const to = movedTo(drop(m, moving, toward(from.on, places[j].deg, places[j].length)));
+        expect(same(angle(from.on, to), places[j].deg), `${size}-ring, place ${i}`).toBe(true);
+      }
+    }
+  });
 });
 
 describe("a group of a Newman pair off every spoke of its atom's set", () => {
@@ -167,5 +186,13 @@ describe("a group of a Newman pair off every spoke of its atom's set", () => {
     // (toward 100, where 90 is held: the nearest free one, 210 or 330 - never 90)
     const near = angle(centre, movedTo(drop(front, 51, toward(centre, 100))));
     expect(same(near, 210) || same(near, 330)).toBe(true);
+  });
+
+  it("rests at a free spoke of an eclipsed pair too, the back's group beside it 12 degrees on", () => {
+    const m = withGroups(pair, [{ on: 1, deg: 90 }, { on: 1, deg: 60 }, { on: 2, deg: 102 }, { on: 2, deg: 222 }, { on: 2, deg: 342 }]);
+    expect(same(angle(centre, movedTo(drop(m, 51, toward(centre, 205)))), 210)).toBe(true);
+    // (not onto an atom drawn by hand on it)
+    const held = { ...m, atoms: [...m.atoms, { id: 90, el: "N", r: 0.9, ...toward(centre, 210, L) }] } as Model;
+    expect(drop(held, 51, toward(centre, 205))).toEqual({ stay: true });
   });
 });

@@ -11,7 +11,8 @@
 import type { Model } from "../store/types";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { labelBoxes, labelledPart } from "./freePlace";
+import { labelBoxes, labelledPart } from "./labelBoxes";
+import * as ownMath from "../../../../lib/ownMath";
 
 type P = { x: number; y: number };
 
@@ -21,12 +22,28 @@ export type GroupTurn = { turn: number; mirror: boolean };
 /** The turns tried, a fifteenth of a half turn apart, the smaller first. */
 const TURNS = Array.from({ length: 24 }, (_, k) => ((k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI) / 12).filter((t, i, all) => all.indexOf(t) === i);
 
+/** How near, in radians, a turn may bring the bond out to one of the group's own bonds, or a gap between bonds to a straight angle (`turnsHeld`). */
+const NEAR = 0.2;
+
+/**
+ * The turns that keep what the wedges at the group's own attachment say, a stereocentre with its bond out going along `out` and the
+ * group's bonds there along `own` (each from the attachment): the bond out stays between the two bonds it was laid out between, and no
+ * gap is opened to a straight angle. Turned past one, the same wedges would say the mirror image, or nothing.
+ */
+export function turnsHeld(out: P, own: readonly P[]): (turn: number) => boolean {
+  const whole = 2 * Math.PI;
+  const from = own.map((d) => (ownMath.atan2(d.y, d.x) - ownMath.atan2(out.y, out.x) + 2 * whole) % whole);
+  const after = Math.min(...from);
+  const before = whole - Math.max(...from);
+  return (turn) => after + turn > NEAR && before - turn > NEAR && (turn > 0 ? after + turn : before - turn) < Math.PI - NEAR;
+}
+
 /**
  * How a group laid out about `at` - its atoms `group` (the attachment
  * itself left out) and the bonds among them and to the attachment - is best
  * set down beside the drawing `model`, the label's atom `label` in it, its
  * group laid out along `axis` (from the attachment). No turn where it is
- * clear as it was laid out.
+ * clear as it was laid out, and none that `held` does not allow.
  */
 export function groupTurn(
   model: Model,
@@ -37,6 +54,7 @@ export function groupTurn(
   axis: P,
   style: DrawingStyle,
   mirrorable: boolean,
+  held: (turn: number) => boolean = () => true,
 ): GroupTurn {
   const L = NOMINAL_BOND_LENGTH;
   const others = model.atoms.filter((a) => a.id !== label);
@@ -53,7 +71,7 @@ export function groupTurn(
     let c = 0;
     for (const p of pts) {
       for (const q of others) {
-        const d = Math.hypot(p.x - q.x, p.y - q.y);
+        const d = ownMath.hypot(p.x - q.x, p.y - q.y);
         if (d < 0.5 * L) c += 4;
         else if (d < 0.8 * L) c += 1;
       }
@@ -73,8 +91,8 @@ export function groupTurn(
       x = 2 * along * u.x - x;
       y = 2 * along * u.y - y;
     }
-    const c = Math.cos(t.turn);
-    const s = Math.sin(t.turn);
+    const c = ownMath.cos(t.turn);
+    const s = ownMath.sin(t.turn);
     return { x: at.x + x * c - y * s, y: at.y + x * s + y * c };
   };
   const tryOf = (t: GroupTurn) => cost(group.map((p) => set(p, t)), bonds.map(([p, q]) => [set(p, t), set(q, t)]));
@@ -82,6 +100,7 @@ export function groupTurn(
   let best = { t: none, c: tryOf(none) };
   if (best.c === 0) return none;
   for (const turn of TURNS) {
+    if (!held(turn)) continue;
     for (const mirror of mirrorable ? [false, true] : [false]) {
       const t = { turn, mirror };
       const c = tryOf(t);
@@ -126,7 +145,7 @@ function ringsThrough(model: Model, id: number): P[][] {
 }
 
 const unit = (v: P): P => {
-  const l = Math.hypot(v.x, v.y) || 1;
+  const l = ownMath.hypot(v.x, v.y) || 1;
   return { x: v.x / l, y: v.y / l };
 };
 
@@ -136,7 +155,7 @@ function toSegment(p: P, a: P, b: P): number {
   const dy = b.y - a.y;
   const l2 = dx * dx + dy * dy || 1;
   const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2));
-  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+  return ownMath.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 }
 
 /** Whether a point lies inside a ring drawn through these points (crossings counted). */

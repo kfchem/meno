@@ -1,0 +1,12 @@
+{
+  "about": "The files that ask which shell Meno runs in (isTauri) outside src/lib/platform, each with how many places it has, its import among them (docs/ARCHITECTURE.md, Meno in a browser page). The lint rule refuses it anywhere else; shellTies.test.ts holds each count as a ceiling, so the list can only shrink.",
+  "files": {
+    "src/App.tsx": 19,
+    "src/lib/defaultApps.ts": 3,
+    "src/lib/log.ts": 2,
+    "src/lib/update.ts": 3,
+    "src/main.tsx": 2,
+    "src/ui/features/SettingsPanel/PictureSettings.tsx": 2,
+    "src/ui/layouts/WindowButtons.tsx": 3
+  }
+}

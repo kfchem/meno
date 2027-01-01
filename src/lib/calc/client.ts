@@ -12,6 +12,8 @@ import type { GridPlace } from "./grids";
 import type { ReaderOutput } from "./output";
 import type { OptionValues } from "../options";
 import type { WrittenMolecule } from "../io/writers";
+import { base64Of } from "../io/base64";
+import type { PartLine, PicturesComing } from "../io/picturesGiven";
 
 /**
  * A reader, however it runs - a plugin's worker, or Meno's own: what it
@@ -22,11 +24,12 @@ import type { WrittenMolecule } from "../io/writers";
 export interface Reader {
   /** Its version, once it has said; Meno's own, empty. */
   version: string | null;
-  read(kind: string, name: string, text: string): Promise<ReaderOutput>;
+  /** `held` is the file's text - or its bytes, for a kind that is bytes. `coming`, where its reader gives a drawing: what is taken of pictures, said in the question, and what gathers their parts as they come before the answer. */
+  read(kind: string, name: string, held: string | Uint8Array, coming?: PicturesComing): Promise<ReaderOutput>;
   /** What a promise it gave stands for - by its key - the file's name and text sent again; and the grid Meno lays values about a molecule on, where it has one to give (./grids `gridAbout`). */
   ask(kind: string, key: string, name: string, text: string, grid?: GridPlace): Promise<unknown>;
-  /** Whether a file - by its name and its start - is of `kind`, one the reader tells itself (`probe` in its manifest). */
-  probe(kind: string, name: string, head: string): Promise<boolean>;
+  /** Whether a file - by its name and its start, as text, or as bytes for a kind that is bytes - is of `kind`, one the reader tells itself (`probe` in its manifest). */
+  probe(kind: string, name: string, head: string | Uint8Array): Promise<boolean>;
   /**
    * A file of `kind`, one it writes (`writes` in its manifest), named
    * `name`: what it holds, made of the molecules given with the options
@@ -44,14 +47,46 @@ export type ReaderTransport = {
 /** How long a reader may take over one file: a long output, a slow machine. */
 const TIMEOUT_MS = 120_000;
 
-type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> };
+type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void; timer?: ReturnType<typeof setTimeout>; coming?: PicturesComing };
 
 /**
  * Hears a worker's questions, by id, as its clients ask them, have them
  * answered (or let go of them) and give up on them for want of an answer in
- * time: its queue (lib/plugins/queue), shared by the clients of one worker.
+ * time: its clock and what keeps the computer awake (lib/plugins/idle,
+ * awake), shared by the clients of one worker.
  */
 export type Watch = { sent(id: number): void; settled(id: number): void; overdue(id: number): void };
+
+/**
+ * A question as a worker's queue on the host takes it (lib/plugins/queue):
+ * its id, its request's name and its line - or how its line is made, once,
+ * as it is handed over, where what it holds is to be as it is then; whether
+ * it gives way to one that does not (`yields`: a later round of a search); and what its client
+ * is told - handed over (`begun`, with the promise of its sending where that
+ * can fail in words), its time running from then; taken back from a worker
+ * stopped to let another go first (`paused`), its time stopped till it is
+ * handed over again; failed by the queue (`fail`: its worker gone).
+ */
+export type Asked = {
+  id: number;
+  op: string;
+  line: string | (() => string);
+  yields?: boolean;
+  begun(sent: unknown): void;
+  paused(): void;
+  fail(why: string): void;
+};
+
+/**
+ * A worker's queue on the host (lib/plugins/process), where its clients'
+ * questions wait to be handed over one at a time: asked (`ask`, in place of
+ * a watch's `sent`), answered (`settled`), given up on for want of an
+ * answer in time (`overdue`), or let go of by whoever asked (`cancel`).
+ */
+export type Queue = Omit<Watch, "sent"> & { ask(q: Asked): void; cancel(id: number): void };
+
+/** A watch that is a queue: what the clients hand their questions to rather than send them themselves. */
+export const isQueue = (w: Watch | Queue | undefined): w is Queue => !!w && "ask" in w;
 
 /** Ids counted from 1: a worker's, for the clients that share it. */
 export function counter(): () => number {
@@ -64,8 +99,6 @@ export class ReaderClient implements Reader {
   private stop: () => void;
   /** Why it was closed, once it is: what it is asked from then on fails at once, saying so. */
   private closed: string | null = null;
-  /** Where what it is asked once closed goes instead, where its worker was stopped unused: the worker started in its place (lib/plugins/process). */
-  private retake?: () => Promise<ReaderClient>;
   private notReady: (e: Error) => void = () => {};
   /** The reader's version, once its worker has said it is ready. */
   version: string | null = null;
@@ -79,8 +112,8 @@ export class ReaderClient implements Reader {
     private timeoutMs = TIMEOUT_MS,
     /** Where its questions' ids come from: shared with the other clients of the same worker, so that each hears only its own answers. */
     private ids: () => number = counter(),
-    /** The worker's queue, which hears each question asked, answered and given up on. */
-    private watch?: Watch,
+    /** What hears each question asked, answered and given up on - or the worker's queue, which hands each over in turn (`Queue`). */
+    private watch?: Watch | Queue,
   ) {
     let markReady!: (v: string) => void;
     this.ready = new Promise((resolve, reject) => {
@@ -93,7 +126,7 @@ export class ReaderClient implements Reader {
   }
 
   private receive(line: string, markReady: (v: string) => void) {
-    let m: { id?: number; ok?: boolean; result?: unknown; error?: string; event?: string; version?: string };
+    let m: { id?: number; ok?: boolean; result?: unknown; error?: string; event?: string; version?: string; of?: number } & PartLine;
     try {
       m = JSON.parse(line);
     } catch {
@@ -114,6 +147,11 @@ export class ReaderClient implements Reader {
       markReady(this.version);
       return;
     }
+    // (a part of a picture of the answer to come: of a question of another client's, or of none waiting, passed over)
+    if (m.event === "part") {
+      this.pending.get(m.of!)?.coming?.part(m);
+      return;
+    }
     const p = typeof m.id === "number" ? this.pending.get(m.id) : undefined;
     if (!p) return;
     this.pending.delete(m.id!);
@@ -123,9 +161,10 @@ export class ReaderClient implements Reader {
     else p.reject(new Error(m.error ?? `${this.name} could not read it`));
   }
 
-  /** What the reader makes of a file of `kind`: its name, as given, and its text. */
-  read(kind: string, name: string, text: string): Promise<ReaderOutput> {
-    return this.request({ op: "read", kind, name, text }, `reading ${name}`) as Promise<ReaderOutput>;
+  /** What the reader makes of a file of `kind`: its name, as given, and its text - or, of a kind that is bytes, its bytes in base64 and no text. */
+  read(kind: string, name: string, held: string | Uint8Array, coming?: PicturesComing): Promise<ReaderOutput> {
+    const ask = (what: { text: string } | { bytes: string }) => this.request({ op: "read", kind, name, ...(coming ? { takes: coming.takes } : {}), ...what }, `reading ${name}`, undefined, coming) as Promise<ReaderOutput>;
+    return typeof held === "string" ? ask({ text: held }) : base64Of(held).then((bytes) => ask({ bytes }));
   }
 
   /**
@@ -139,8 +178,9 @@ export class ReaderClient implements Reader {
   }
 
   /** Whether a file is of `kind`, by its name and its start: the reader's own answer, yes only where it says so. */
-  async probe(kind: string, name: string, head: string): Promise<boolean> {
-    const said = (await this.request({ op: "probe", kind, name, head }, `looking at ${name}`)) as { yes?: unknown } | null;
+  async probe(kind: string, name: string, head: string | Uint8Array): Promise<boolean> {
+    const start = typeof head === "string" ? { head } : { bytes: await base64Of(head) };
+    const said = (await this.request({ op: "probe", kind, name, ...start }, `looking at ${name}`)) as { yes?: unknown } | null;
     return said?.yes === true;
   }
 
@@ -175,27 +215,55 @@ export class ReaderClient implements Reader {
     return this.request({ op: "run", step, entries, options, holds }, `doing ${step}`, ms);
   }
 
-  private request(question: Record<string, unknown>, what: string, ms = this.timeoutMs): Promise<unknown> {
-    // (its worker stopped unused: asked of the one started in its place)
-    if (this.closed !== null && this.retake) return this.retake().then((fresh) => fresh.request(question, what, ms));
+  /**
+   * Asked of the worker: at once, or - through its queue - once the
+   * questions before it are answered, its time `ms` running from when it is
+   * handed over, not from its asking.
+   */
+  private request(question: Record<string, unknown> & { op: string }, what: string, ms = this.timeoutMs, coming?: PicturesComing): Promise<unknown> {
     // (its worker gone: asked of no one, so failing at once - not after its time, nor stopping the worker that runs now)
     if (this.closed !== null) return Promise.reject(new Error(this.closed));
     const id = this.ids();
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.pending.delete(id);
-        reject(new Error(`${this.name} did not finish ${what} in time`));
-        this.watch?.overdue(id);
-      }, ms);
-      this.pending.set(id, { resolve, reject, timer });
-      this.watch?.sent(id);
-      this.transport.send(JSON.stringify({ id, ...question }));
+      const p: Pending = { resolve, reject, ...(coming ? { coming } : {}) };
+      this.pending.set(id, p);
+      const line = JSON.stringify({ id, ...question });
+      const begun = () => {
+        if (this.pending.get(id) !== p) return;
+        clearTimeout(p.timer);
+        p.timer = setTimeout(() => {
+          if (this.pending.get(id) !== p) return;
+          this.pending.delete(id);
+          reject(new Error(`${this.name} did not finish ${what} in time`));
+          this.watch?.overdue(id);
+        }, ms);
+      };
+      const watch = this.watch;
+      if (isQueue(watch)) {
+        watch.ask({
+          id,
+          op: question.op,
+          line,
+          begun,
+          paused: () => {
+            clearTimeout(p.timer);
+            p.timer = undefined;
+            // (asked again from the start, of a worker started anew: so are the parts it sends)
+            coming?.again();
+          },
+          fail: (why) => {
+            if (this.pending.get(id) !== p) return;
+            clearTimeout(p.timer);
+            this.pending.delete(id);
+            reject(new Error(why));
+          },
+        });
+        return;
+      }
+      watch?.sent(id);
+      this.transport.send(line);
+      begun();
     });
-  }
-
-  /** What it is asked once closed, handed to the client `retake` gives (its worker stopped unused). */
-  handOver(retake: () => Promise<ReaderClient>): void {
-    this.retake = retake;
   }
 
   /** Stops listening; whatever is still waiting fails, as does whatever it is asked from then on. */

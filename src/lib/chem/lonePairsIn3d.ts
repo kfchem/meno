@@ -20,6 +20,7 @@ import { identityKey, type IdentityAtom } from "./identity";
 import { AROMATIC_BOND, kekuleOrders } from "./kekulize";
 import { lonePairCentres, lonePairOfThree } from "./lonePairCentres";
 import { senseAt } from "./perception/stereo/from3d";
+import * as ownMath from "../ownMath";
 
 /** An atom of a molecule in 3D as this reads it. */
 export type AtomIn3d = { el: string; charge?: number; isotope?: number };
@@ -84,7 +85,7 @@ export function lonePairsIn3d(atoms: readonly AtomIn3d[], bonds: readonly BondIn
     }
     const o = at(c);
     const [u, v, w] = around[c].map((n) => at(n).map((x, k) => x - o[k]));
-    if ([u, v, w].some((p) => p.some((x) => !Number.isFinite(x)) || Math.hypot(...p) === 0)) continue;
+    if ([u, v, w].some((p) => p.some((x) => !Number.isFinite(x)) || ownMath.hypotOf(p) === 0)) continue;
     const sum = angle(u, v) + angle(v, w) + angle(u, w);
     if (sum > MOST_ANGLE_SUM) {
       flat.set(c, sum);
@@ -118,6 +119,6 @@ export function lonePairsIn3d(atoms: readonly AtomIn3d[], bonds: readonly BondIn
 
 /** The angle between two bonds from one atom, in degrees. */
 function angle(p: readonly number[], q: readonly number[]): number {
-  const cos = (p[0] * q[0] + p[1] * q[1] + p[2] * q[2]) / (Math.hypot(...p) * Math.hypot(...q));
-  return (Math.acos(Math.max(-1, Math.min(1, cos))) * 180) / Math.PI;
+  const cos = (p[0] * q[0] + p[1] * q[1] + p[2] * q[2]) / (ownMath.hypotOf(p) * ownMath.hypotOf(q));
+  return (ownMath.acos(Math.max(-1, Math.min(1, cos))) * 180) / Math.PI;
 }

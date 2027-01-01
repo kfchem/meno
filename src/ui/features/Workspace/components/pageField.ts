@@ -8,7 +8,10 @@
  * window - keep them.
  */
 import { IS_MAC } from "../../../../lib/doc/shortcuts";
+import { keptBy } from "../../../controls/keptOnLeaving";
 import { hasEditContext, typingField, type FieldHost, type TypingField } from "../../TextEditor/typingField";
+import { hasKeys } from "../../../../lib/page/host";
+import { typesInto } from "../../../../lib/page/typesInto";
 
 /**
  * Whether a key is Enter, no composition under way: as the browser names
@@ -34,6 +37,20 @@ export function keyAfterKept(e: Pick<KeyboardEvent, "key" | "code" | "keyCode" |
   return enterKey(e) && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey;
 }
 
+/**
+ * Whether a key sent to `target` is typed into a field - a box, a list,
+ * words editable where they are, or the field words on the page are typed
+ * through (`pageField`) - and so is no drawing's key. The window itself,
+ * where Meno sends its own Escape as an undo lets a gesture go
+ * (columnEscape `sendEscape`), is no field: it has no tag and no `dataset`,
+ * and is asked of without failing.
+ */
+export function typedIntoField(target: EventTarget | null): boolean {
+  const t = target as { tagName?: unknown; isContentEditable?: unknown; dataset?: { textField?: string } } | null;
+  if (!t) return false;
+  return typesInto(t) || t.tagName === "SELECT" || t.dataset?.textField != null;
+}
+
 /** What an editor of words on the page does besides what a field gives it: undo and redo its own. */
 export type PageWords = FieldHost & { undo(): void; redo(): void };
 
@@ -42,12 +59,15 @@ export type PageWords = FieldHost & { undo(): void; redo(): void };
  * Enter is pressed - with Shift too, where `lines` is false, as words on
  * one line have no other - or the keys go elsewhere; `letGo` when Escape
  * is. `key` is asked first about any other key, and takes it where it says
- * so. `dispose` takes it away.
+ * so. `saved` is told as the workspace is saved with the keys in it
+ * (controls/keptOnLeaving): the words kept, and - where they can be - typed
+ * in on; none, they are kept as the keys gone elsewhere keep them.
+ * `dispose` takes it away.
  */
 export function pageField(
   canvas: HTMLElement,
   ed: PageWords,
-  o: { label: string; lines: boolean; keep: (byEnter?: boolean) => void; letGo: () => void; key?: (e: KeyboardEvent) => boolean },
+  o: { label: string; lines: boolean; keep: (byEnter?: boolean) => void; letGo: () => void; key?: (e: KeyboardEvent) => boolean; saved?: () => void },
 ): { field: TypingField; dispose: () => void } {
   const host = canvas.parentElement ?? document.body;
   const ec = hasEditContext();
@@ -116,9 +136,15 @@ export function pageField(
   // (the keys gone elsewhere - a press away from the words, another window: kept)
   const onBlur = () =>
     window.setTimeout(() => {
-      if (document.activeElement !== el) o.keep();
+      if (!hasKeys(el)) o.keep();
     }, 0);
   el.addEventListener("blur", onBlur);
+  keptBy(el, () => {
+    if (ed.composing) return false;
+    if (o.saved) o.saved();
+    else o.keep();
+    return true;
+  });
   f.focus();
   return {
     field: f,

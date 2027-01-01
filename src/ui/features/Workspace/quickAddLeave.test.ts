@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { askKeys } from "../../layouts/asking";
-import { quickAddLeaves, typedIntoQuickAdd } from "./quickAddLeave";
+import { quickAddLeaves, typedIntoQuickAdd, openingOf } from "./quickAddLeave";
 import { afterAdded, chemistryLine, chemistryStep, readSmiles } from "./quickAddSmiles";
 import { addOffered } from "./offerSteps";
 import { NoPlugin } from "../../../lib/roles/worker";
@@ -82,7 +82,7 @@ describe("a SMILES typed in Quick Add that no plugin here reads", () => {
       if (!added) throw new NoPlugin("smiles");
     });
     const first = await readSmiles("CCO", onSmiles, "Sketchkit");
-    expect(first).toEqual({ error: "Needs a plugin: Structures from SMILES, and SMILES from structures.", needs: "smiles" });
+    expect(first).toEqual({ error: "Needs a plugin: Structures from SMILES.", needs: "smiles" });
     // (the offer's Add: got and set up, then done - Quick Add reads what was typed again: QuickAdd's RoleOffer `done`)
     let again: Awaited<ReturnType<typeof readSmiles>> | undefined;
     const entry = { id: "sketchkit", name: "Sketchkit" } as CatalogueEntry;
@@ -145,29 +145,26 @@ describe("where chemistry stands, one phrase for the workspace's chip and the li
 });
 
 describe("the line under the SMILES field", () => {
-  it("says where chemistry stands while it is set up - the step, how far where reported, and that a SMILES waiting is drawn when it is ready - or started", () => {
+  it("says where chemistry stands while it is set up - the step, how far where reported - or started; never that a SMILES waits for it", () => {
     const setting = { state: "setting-up" as const, plugin: "P", id: "p" };
     // (the plugin's files coming, their share reported; its environment, which reports none)
-    expect(chemistryLine(setting, 0.424, false)).toBe("Setting up chemistry: downloading P (42%).");
-    expect(chemistryLine(setting, 0.426, false)).toBe("Setting up chemistry: downloading P (43%).");
-    expect(chemistryLine(setting, 1.2, false)).toBe("Setting up chemistry: downloading P (100%).");
-    expect(chemistryLine(setting, 0.424, true)).toBe("Setting up chemistry: downloading P (42%). This is drawn when it is ready.");
-    expect(chemistryLine(setting, undefined, false)).toBe("Setting up chemistry: setting up P's environment.");
-    expect(chemistryLine(setting, undefined, true)).toBe("Setting up chemistry: setting up P's environment. This is drawn when it is ready.");
-    expect(chemistryLine({ state: "starting", plugin: "P" }, undefined, true)).toBe("Starting P. The first one takes a moment.");
-    expect(chemistryLine({ state: "starting", plugin: "P" }, undefined, false)).toBe("Starting P. The first one takes a moment.");
+    expect(chemistryLine(setting, 0.424)).toBe("Setting up chemistry: downloading P (42%).");
+    expect(chemistryLine(setting, 0.426)).toBe("Setting up chemistry: downloading P (43%).");
+    expect(chemistryLine(setting, 1.2)).toBe("Setting up chemistry: downloading P (100%).");
+    expect(chemistryLine(setting, undefined)).toBe("Setting up chemistry: setting up P's environment.");
+    expect(chemistryLine({ state: "starting", plugin: "P" }, undefined)).toBe("Starting P.");
   });
   it("says the first start's card's step while the card sets chemistry up, as the card says it: no worker started yet", () => {
     const plugin = { id: "p", name: "P", licence: "MIT", size: "1 MB" };
-    expect(chemistryLine({ state: "idle" }, undefined, true, { phase: "going", step: "list" })).toBe("Setting up chemistry: listing the plugins online. This is drawn when it is ready.");
-    expect(chemistryLine({ state: "idle" }, 0.5, false, { phase: "going", step: "files", plugin })).toBe("Setting up chemistry: downloading P (50%).");
-    expect(chemistryLine({ state: "idle" }, undefined, true, { phase: "going", step: "environment", plugin })).toBe(`${firstSetUpSaid("environment", "P")} This is drawn when it is ready.`);
-    expect(chemistryLine({ state: "idle" }, undefined, false, { phase: "failed", why: "x" })).toBeNull();
+    expect(chemistryLine({ state: "idle" }, undefined, { phase: "going", step: "list" })).toBe("Setting up chemistry: listing the plugins online.");
+    expect(chemistryLine({ state: "idle" }, 0.5, { phase: "going", step: "files", plugin })).toBe("Setting up chemistry: downloading P (50%).");
+    expect(chemistryLine({ state: "idle" }, undefined, { phase: "going", step: "environment", plugin })).toBe(`${firstSetUpSaid("environment", "P")}`);
+    expect(chemistryLine({ state: "idle" }, undefined, { phase: "failed", why: "x" })).toBeNull();
   });
   it("says nothing where chemistry is ready, not yet asked for, or failed (said as before)", () => {
-    expect(chemistryLine({ state: "ready", plugin: "P", version: "1" }, undefined, true)).toBeNull();
-    expect(chemistryLine({ state: "idle" }, undefined, false)).toBeNull();
-    expect(chemistryLine({ state: "failed", message: "x" }, undefined, true)).toBeNull();
+    expect(chemistryLine({ state: "ready", plugin: "P", version: "1" }, undefined)).toBeNull();
+    expect(chemistryLine({ state: "idle" }, undefined)).toBeNull();
+    expect(chemistryLine({ state: "failed", message: "x" }, undefined)).toBeNull();
   });
 });
 
@@ -176,5 +173,21 @@ describe("one phrase for where chemistry's set-up stands", () => {
     const setting = { state: "setting-up" as const, plugin: "P", id: "p" };
     expect(`${chemistryStep(setting, 0.42)}.`).toBe(firstSetUpSaid("files", "P", 0.42));
     expect(`${chemistryStep(setting, undefined)}.`).toBe(firstSetUpSaid("environment", "P"));
+    expect(`${chemistryStep(setting, undefined, undefined, 38e6)}.`).toBe(firstSetUpSaid("environment", "P", undefined, 38e6));
+    // (and while the card sets it up: its environment's packages as they come)
+    const card = { phase: "going" as const, step: "environment" as const, plugin: { id: "p", name: "P", licence: "MIT", size: "1 MB" } };
+    expect(chemistryLine({ state: "idle" }, 0.42, card)).toBe("Setting up chemistry: downloading P (42%).");
+    expect(chemistryLine({ state: "idle" }, undefined, card, 38e6)).toBe("Setting up chemistry: downloading P (38 MB so far).");
+  });
+});
+
+describe("an opening of Quick Add", () => {
+  it("is its own at each asking, at one place too, and the same while it is that asking", () => {
+    const at = { x: 10, y: 20 };
+    const first = { ...at };
+    const again = { ...at };
+    const n = openingOf(first);
+    expect(openingOf(first)).toBe(n);
+    expect(openingOf(again)).not.toBe(n);
   });
 });

@@ -1,0 +1,19 @@
+{
+  "about": "The files that reach the desktop shell (@tauri-apps) outside src/lib/platform/app, each with how many places it has (docs/ARCHITECTURE.md, Meno in a browser page). The lint rule refuses such an import anywhere else; shellTies.test.ts holds each count as a ceiling, so the list can only shrink: to Meno's two entries, which are to stay.",
+  "entries": {
+    "src/App.tsx": 4,
+    "src/main.tsx": 1
+  },
+  "files": {
+    "src/lib/defaultApps.ts": 1,
+    "src/lib/doc/editMenu.ts": 2,
+    "src/lib/doc/unsavedWork.ts": 1,
+    "src/lib/log.ts": 1,
+    "src/lib/openedFiles.ts": 2,
+    "src/lib/update.ts": 3,
+    "src/ui/features/SettingsPanel/LicenceSettings.tsx": 1,
+    "src/ui/features/SettingsPanel/LogSettings.tsx": 1,
+    "src/ui/features/SettingsPanel/PictureSettings.tsx": 1,
+    "src/ui/layouts/WindowButtons.tsx": 2
+  }
+}

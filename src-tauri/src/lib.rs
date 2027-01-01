@@ -10,12 +10,14 @@ use std::{
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
 use uuid::Uuid;
 
+mod apart;
 mod awake;
 mod catalogue;
 mod ccd;
 mod clipboard;
 mod defaults;
 mod dib;
+mod entrance;
 mod folders;
 mod installed;
 mod fonts;
@@ -32,6 +34,7 @@ mod net;
 mod editmenu;
 mod quitask;
 mod opened;
+mod openedcopy;
 mod pagestop;
 mod pinch;
 mod pixienv;
@@ -39,8 +42,12 @@ mod plugfiles;
 mod present;
 mod roaming;
 mod savefile;
+mod screens;
+mod setupstop;
+mod sysproxy;
 mod tools;
 mod truepath;
+mod underway;
 mod update;
 mod windowseen;
 mod windowstate;
@@ -351,16 +358,24 @@ fn plugin_env_dir(venv_home: &Path) -> Result<PathBuf, String> {
     }
 }
 
-/// A plugin's record of being set up, beside the others' of its maker:
-/// `uv/stamps/plugin-<id>.json`, or `pixi/stamps/...`, for the folder
-/// `plugin_env_dir` gives.
-fn plugin_stamp(dir: &Path) -> Result<PathBuf, String> {
+/// The folder in Meno's local data folder of the plugins' records of being set up, each beside the others' of its
+/// maker (`plugin_stamp`): outside the makers' own folders, whose contents run, where the page - which writes them
+/// (lib/pyEnv) - may not write (folders.rs `RUN`).
+const ENV_STAMPS: &str = "env-stamps";
+
+/// A plugin's record of being set up, for the folder `plugin_env_dir` gives:
+/// `env-stamps/uv/plugin-<id>.json`, or `env-stamps/pixi/...`; and where a
+/// Meno before this one kept it, in its maker's folder:
+/// `uv/stamps/plugin-<id>.json`, or `pixi/stamps/...` - read by the page,
+/// which writes it in its place (lib/pyEnv).
+fn plugin_stamp(dir: &Path) -> Result<[PathBuf; 2], String> {
     let name = dir
         .file_name()
         .and_then(|n| n.to_str())
         .ok_or_else(|| format!("not a plugin's environment: {}", dir.display()))?;
     let maker = dir.components().next().map(|c| c.as_os_str().to_owned()).unwrap_or_default();
-    Ok(Path::new(&maker).join("stamps").join(format!("{name}.json")))
+    let file = format!("{name}.json");
+    Ok([Path::new(ENV_STAMPS).join(&maker).join(&file), Path::new(&maker).join("stamps").join(file)])
 }
 
 /// Takes a plugin's environment away, and its record of being set
@@ -377,12 +392,15 @@ async fn py_env_remove(app: AppHandle, payload: PyEnvInfo) -> Result<(), String>
     if dir.exists() {
         std::fs::remove_dir_all(&dir).map_err(|e| format!("removing {}: {e}", dir.display()))?;
     }
-    let stamp = data.join(plugin_stamp(&rel)?);
-    if stamp.exists() {
-        std::fs::remove_file(&stamp).map_err(|e| format!("removing {}: {e}", stamp.display()))?;
+    let [stamp, old_stamp] = plugin_stamp(&rel)?;
+    for stamp in [&stamp, &old_stamp] {
+        let stamp = data.join(stamp);
+        if stamp.exists() {
+            std::fs::remove_file(&stamp).map_err(|e| format!("removing {}: {e}", stamp.display()))?;
+        }
     }
-    // (and where it was made before 0.1.13, in the roaming folder, on Windows: roaming.rs)
-    roaming::remove_plugin_env(&rel, &plugin_stamp(&rel)?);
+    // (and where it was made before 0.1.13, in the roaming folder, on Windows - its record kept in its maker's folder then: roaming.rs)
+    roaming::remove_plugin_env(&rel, &old_stamp);
     if env.pixi {
         // (the environment is gone either way: a cache not taken away is
         // only room not given back, and pixi finds it again if needed)
@@ -457,6 +475,7 @@ async fn py_env_setup_uv(
     app: AppHandle,
     payload: PyEnvInfo,
     net: State<'_, net::Net>,
+    setups: State<'_, setupstop::SetUps>,
 ) -> Result<(), String> {
     let env = validate_env_info(&payload)?;
     // uv downloads Python and the packages: a task of its own on the
@@ -468,10 +487,29 @@ async fn py_env_setup_uv(
         payload.label.clone()
     };
     let task = net.begin(&setup_purpose(&payload)?, &label, payload.hosts.clone())?;
-    let data = local_data_dir(&app)?;
+    // (under way until this returns: *Stop* ends it where it is, setupstop.rs)
+    let going = setups.begin(&payload.purpose);
+    let made = make_with_uv(&app, &payload, &env, &task, &going).await;
+    set_up_ended(task, made)
+}
+
+/// A set-up's task ended as the set-up did: done, failed, or stopped by the person.
+fn set_up_ended(task: net::TaskHandle, made: Result<(), String>) -> Result<(), String> {
+    match &made {
+        Ok(()) => task.finish(true),
+        Err(why) if why == setupstop::STOPPED => task.stopped(),
+        // (as it is dropped: failed)
+        Err(_) => drop(task),
+    }
+    made
+}
+
+/// `py_env_setup_uv`, its task begun: uv, the environment, its packages, each until it is done or the set-up stopped.
+async fn make_with_uv(app: &AppHandle, payload: &PyEnvInfo, env: &ValidatedEnv, task: &net::TaskHandle, going: &setupstop::UnderWay) -> Result<(), String> {
+    let data = local_data_dir(app)?;
     let lock = plugin_path(&data, &env.lock)?;
     // (uv itself, the first time: under the same task, the same consent)
-    let uv = tools::ensure(&data, tools::Tool::Uv, task.proxy_url()).await?;
+    let uv = going.or_stopped(tools::ensure(&data, tools::Tool::Uv, task.proxy_url())).await?;
     let venv_dir = data.join(&env.venv_home);
     std::fs::create_dir_all(&venv_dir).map_err(|e| e.to_string())?;
 
@@ -480,13 +518,7 @@ async fn py_env_setup_uv(
     cmd1.stdout(Stdio::piped()).stderr(Stdio::piped());
     no_window(&mut cmd1);
     task.route(&mut cmd1);
-    let mut child1 = cmd1.spawn().map_err(|e| format!("spawn uv venv: {}", e))?;
-    pipe_logs(&app, child1.stdout.take().unwrap(), "uv:log");
-    let said1 = pipe_said(&app, child1.stderr.take().unwrap(), "uv:err");
-    let st1 = waited(child1).await?;
-    if !st1.success() {
-        return Err(failed_saying("uv venv failed", said1));
-    }
+    run_set_up(app, going, &mut cmd1, "uv venv").await?;
 
     // 2) uv pip install --python <venv_py> -r requirements.lock --upgrade --no-deps
     let venv_py = venv_dir.join(&env.venv_python_rel);
@@ -508,22 +540,72 @@ async fn py_env_setup_uv(
     }
     no_window(&mut cmd2);
     task.route(&mut cmd2);
-    let mut child2 = cmd2.spawn().map_err(|e| format!("spawn uv pip: {}", e))?;
-    pipe_logs(&app, child2.stdout.take().unwrap(), "uv:log");
-    let said2 = pipe_said(&app, child2.stderr.take().unwrap(), "uv:err");
-    let st2 = waited(child2).await?;
-    if !st2.success() {
-        return Err(failed_saying("uv pip install failed", said2));
+    run_set_up(app, going, &mut cmd2, "uv pip install").await
+}
+
+/// A set-up's program run to its end - or until the set-up is stopped (setupstop.rs) - what it says going to the page
+/// as it comes; one that fails, `what` failed and the last it said (`failed_saying`).
+async fn run_set_up(app: &AppHandle, going: &setupstop::UnderWay, cmd: &mut Command, what: &str) -> Result<(), String> {
+    let mut said = None;
+    let ended = going
+        .run(cmd, |child| {
+            pipe_logs(app, child.stdout.take().unwrap(), "uv:log");
+            said = Some(pipe_said(app, child.stderr.take().unwrap(), "uv:err"));
+        })
+        .await
+        .map_err(|e| if e == setupstop::STOPPED { e } else { format!("{what}: {e}") })?;
+    match said {
+        Some(said) if !ended.success() => Err(failed_saying(&format!("{what} failed"), said)),
+        _ => Ok(()),
     }
-    task.finish(true);
-    Ok(())
+}
+
+/// `uv venv` for a setup out of what is here alone: uv told to use no network at all.
+fn uv_venv_here_command(uv: &Path, data: &Path, venv_dir: &Path, python: &str) -> Command {
+    let mut cmd = uv_venv_command(uv, data, venv_dir, python);
+    cmd.arg("--offline");
+    cmd
+}
+
+/// Whether a lock names a package: a line that starts with a name, comments and options apart.
+fn lock_names_a_package(lock: &str) -> bool {
+    lock.lines().any(|l| l.starts_with(|c: char| c.is_ascii_alphanumeric()))
+}
+
+/// Sets an environment up out of what is on this computer already, and says whether it did: one whose lock names no
+/// package needs uv and Python alone, and either may be here from another's. Nothing is fetched, so nothing is asked
+/// and no task on the network is begun. Not done - no uv, no Python of its version, or a package to install - and
+/// nothing is touched: it is set up as ever then, with the person's leave (`py_env_setup_uv`).
+#[tauri::command]
+async fn py_env_setup_uv_here(app: AppHandle, payload: PyEnvInfo, setups: State<'_, setupstop::SetUps>) -> Result<bool, String> {
+    let env = validate_env_info(&payload)?;
+    let data = local_data_dir(&app)?;
+    let lock = plugin_path(&data, &env.lock)?;
+    let lock_text = std::fs::read_to_string(&lock).map_err(|e| format!("read lock: {e}"))?;
+    if env.pixi || lock_names_a_package(&lock_text) || !tools::python_here(&data, &payload.python_version, cfg!(windows)) {
+        return Ok(false);
+    }
+    let Some(uv) = tools::here(&data, tools::Tool::Uv) else { return Ok(false) };
+    let venv_dir = data.join(&env.venv_home);
+    std::fs::create_dir_all(&venv_dir).map_err(|e| e.to_string())?;
+    let mut cmd = uv_venv_here_command(&uv, &data, &venv_dir, &payload.python_version);
+    cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+    no_window(&mut cmd);
+    // (under way until this returns, as one that fetches is: *Stop* ends it where it is, setupstop.rs)
+    let going = setups.begin(&payload.purpose);
+    match run_set_up(&app, &going, &mut cmd, "uv venv, from what is here,").await {
+        Ok(()) => Ok(true),
+        Err(why) if why == setupstop::STOPPED => Err(why),
+        // (what is here does not do, a Python fetched by halves say: it is in the log, and set up as ever)
+        Err(_) => Ok(false),
+    }
 }
 
 /// Makes a pixi environment (pixienv.rs): pixi itself first, where it is
 /// not here; the manifest and lock Meno carries copied into its folder;
 /// `pixi install` from the lock as it is; and what activation sets, kept.
 #[tauri::command]
-async fn py_env_setup_pixi(app: AppHandle, payload: PyEnvInfo, net: State<'_, net::Net>) -> Result<(), String> {
+async fn py_env_setup_pixi(app: AppHandle, payload: PyEnvInfo, net: State<'_, net::Net>, setups: State<'_, setupstop::SetUps>) -> Result<(), String> {
     let env = validate_env_info(&payload)?;
     if !env.pixi {
         return Err("not a pixi environment".into());
@@ -531,7 +613,14 @@ async fn py_env_setup_pixi(app: AppHandle, payload: PyEnvInfo, net: State<'_, ne
     let label = if payload.label.is_empty() { "Setting up Python".to_string() } else { payload.label.clone() };
     // (kept to the hosts its consent named: pixi's releases, conda-forge, PyPI)
     let task = net.begin(&setup_purpose(&payload)?, &label, payload.hosts.clone())?;
-    let data = local_data_dir(&app)?;
+    let going = setups.begin(&payload.purpose);
+    let made = make_with_pixi(&app, &env, &task, &going).await;
+    set_up_ended(task, made)
+}
+
+/// `py_env_setup_pixi`, its task begun: each step until it is done or the set-up stopped.
+async fn make_with_pixi(app: &AppHandle, env: &ValidatedEnv, task: &net::TaskHandle, going: &setupstop::UnderWay) -> Result<(), String> {
+    let data = local_data_dir(app)?;
     let lock = plugin_path(&data, &env.lock)?;
     let manifest_from = lock.with_file_name("pixi.toml");
     let dir = data.join(&env.venv_home);
@@ -540,19 +629,16 @@ async fn py_env_setup_pixi(app: AppHandle, payload: PyEnvInfo, net: State<'_, ne
     std::fs::copy(&lock, dir.join("pixi.lock")).map_err(|e| format!("copying the lock: {e}"))?;
     let manifest = dir.join("pixi.toml");
     // (pixi itself, the first time: under the same task, the same consent)
-    let pixi = tools::ensure(&data, tools::Tool::Pixi, task.proxy_url()).await?;
+    let pixi = going.or_stopped(tools::ensure(&data, tools::Tool::Pixi, task.proxy_url())).await?;
 
     let mut install = pixienv::install_command(&pixi, &data, &manifest);
     install.stdout(Stdio::piped()).stderr(Stdio::piped());
     no_window(&mut install);
     task.route(&mut install);
-    let mut child = install.spawn().map_err(|e| format!("spawn pixi install: {e}"))?;
-    pipe_logs(&app, child.stdout.take().unwrap(), "uv:log");
-    let said = pipe_said(&app, child.stderr.take().unwrap(), "uv:err");
-    if !waited(child).await?.success() {
-        return Err(failed_saying("pixi install failed", said));
-    }
+    run_set_up(app, going, &mut install, "pixi install").await?;
 
+    // (what activation sets, asked of what is there: a moment, run to its end)
+    going.go_on()?;
     let mut hook = pixienv::activation_command(&pixi, &data, &manifest);
     no_window(&mut hook);
     task.route(&mut hook);
@@ -574,19 +660,7 @@ async fn py_env_setup_pixi(app: AppHandle, payload: PyEnvInfo, net: State<'_, ne
     let activation = pixienv::read_activation(&String::from_utf8_lossy(&out.stdout))?;
     let text = serde_json::to_string_pretty(&activation).map_err(|e| e.to_string())?;
     // (whole or not at all: one cut short would be taken for an environment made, and its worker run unactivated)
-    savefile::write_whole(&pixienv::activation_path(&dir), text.as_bytes()).map_err(|e| format!("keeping the activation: {e}"))?;
-    task.finish(true);
-    Ok(())
-}
-
-/// A child waited for off the commands' threads, which are few - a set-up's
-/// install takes minutes, and a command thread held that long holds up the
-/// others queued behind it.
-async fn waited(mut child: std::process::Child) -> Result<std::process::ExitStatus, String> {
-    tauri::async_runtime::spawn_blocking(move || child.wait())
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())
+    savefile::write_whole(&pixienv::activation_path(&dir), text.as_bytes()).map_err(|e| format!("keeping the activation: {e}"))
 }
 
 // Pipe stdout/stderr from child processes to Tauri events. Reading is
@@ -894,8 +968,13 @@ async fn ext_spawn_sidecar(
 
 /// A sidecar stopped: a model plugin's worker ended first - its network
 /// task finished, nothing more sent it, its keys still taken out of what it
-/// has yet to say (model.rs) - then the process. Whether it was running.
-fn stop_worker(models: &model::Models, state: &ProcState, id: &str) -> bool {
+/// has yet to say (model.rs) - then the process. Stopped because the person
+/// took back what it was on (`taken_back`), that task is on the record as
+/// stopped by them. Whether it was running.
+fn stop_worker(models: &model::Models, state: &ProcState, id: &str, taken_back: bool) -> bool {
+    if taken_back {
+        models.taken_back(id);
+    }
     models.ended(id);
     state.reap(id)
 }
@@ -1014,9 +1093,66 @@ fn hosted_task(net: &net::Net, id: &str, kind: model::Hosted, hosts: &[String]) 
     net.begin_resting(&kind.purpose(id, hosts), &kind.label(id), Some(hosts.to_vec())).ok()
 }
 
+/// The outside entrance (entrance.rs): the bridge a program outside Meno starts, of plugin `plugin`, copied where
+/// it is started from, `tools` beside it; and where Meno listens - given, nothing made there.
 #[tauri::command]
-async fn ext_kill(app: AppHandle, id: String, state: State<'_, ProcState>) -> Result<(), String> {
-    if stop_worker(&app.state::<model::Models>(), &state, &id) {
+fn entrance_command(app: AppHandle, entrance: State<'_, entrance::Entrance>, plugin: String, tools: serde_json::Value) -> Result<serde_json::Value, String> {
+    entrance.here()?;
+    let bridge = entrance::bridge(&local_data_dir(&app)?, &plugin, &tools)?;
+    Ok(serde_json::json!({"bridge": bridge, "root": entrance.root()}))
+}
+
+/// A code for one conversation of the asking window's, on the person's press: its signs, and its end (ms).
+/// `scope`: `frame` or `page`, as the conversation reaches.
+#[tauri::command]
+fn entrance_code(app: AppHandle, window: tauri::Window, entrance: State<'_, entrance::Entrance>, workspace: String, conversation: u64, scope: String) -> Result<serde_json::Value, String> {
+    entrance.here()?;
+    entrance::any_fills(&local_data_dir(&app)?)?;
+    let scope = entrance::Scope::parse(&scope).ok_or(entrance::NO_SCOPE)?;
+    let made = entrance.code(window.label(), &workspace, conversation, scope, entrance::Now::system())?;
+    Ok(serde_json::json!({"code": made.code, "until": made.until}))
+}
+
+/// The live code of one conversation of the asking window's taken away.
+#[tauri::command]
+fn entrance_cancel(window: tauri::Window, entrance: State<'_, entrance::Entrance>, workspace: String, conversation: u64) -> Result<(), String> {
+    entrance.cancel(window.label(), &workspace, conversation)
+}
+
+/// What one conversation of the asking window's reaches, changed by the person while its code waits or its pair holds:
+/// `scope`, `frame` or `page`. The code and the pair go on, saying it from then on.
+#[tauri::command]
+fn entrance_scope(window: tauri::Window, entrance: State<'_, entrance::Entrance>, workspace: String, conversation: u64, scope: String) -> Result<(), String> {
+    let scope = entrance::Scope::parse(&scope).ok_or(entrance::NO_SCOPE)?;
+    entrance.rescope(window.label(), &workspace, conversation, scope)
+}
+
+/// The pair of one conversation of the asking window's ended: by the person, or - `closed` - as its page was closed.
+#[tauri::command]
+fn entrance_end(window: tauri::Window, entrance: State<'_, entrance::Entrance>, workspace: String, conversation: u64, closed: Option<bool>) -> Result<(), String> {
+    let (window, now) = (window.label(), entrance::Now::system());
+    if closed.unwrap_or(false) {
+        entrance.page_closed(window, &workspace, conversation, now)
+    } else {
+        entrance.end(window, &workspace, conversation, now)
+    }
+}
+
+/// The page's answer to a pair's call, written to that pair's connection; dropped where the pair is gone.
+#[tauri::command]
+fn entrance_answer(window: tauri::Window, entrance: State<'_, entrance::Entrance>, pair: u64, n: u64, ok: bool, text: String, picture: Option<serde_json::Value>) -> Result<(), String> {
+    entrance.answer(window.label(), pair, n, ok, &text, picture).map(|_| ())
+}
+
+/// The asking window's codes and pairs ended, as its page loads.
+#[tauri::command]
+fn entrance_reset(window: tauri::Window, entrance: State<'_, entrance::Entrance>) -> Result<(), String> {
+    entrance.reset(window.label(), entrance::Now::system())
+}
+
+#[tauri::command]
+async fn ext_kill(app: AppHandle, id: String, taken_back: Option<bool>, state: State<'_, ProcState>) -> Result<(), String> {
+    if stop_worker(&app.state::<model::Models>(), &state, &id, taken_back.unwrap_or(false)) {
         let _ = app.emit("ext:exit", serde_json::json!({"id": id}).to_string());
     }
     Ok(())
@@ -1248,24 +1384,44 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(ProcState(Mutex::new(HashMap::new())))
         .manage(net::Net::default())
+        .manage(setupstop::SetUps::default())
         .manage(pagestop::PageStop::default())
         .manage(jobs::WorkerAwake::default())
         .manage(model::Models::new(Box::new(model::SystemKeys)))
         .manage(pdf::PdfState::default())
         .manage(update::Updates::new(version))
         .manage(opened::Opened::default())
+        .manage(openedcopy::OpenedCopies::default())
         .manage(windowstate::Kept::default())
         .manage(windowseen::Told::default())
         // (the main window's size and place kept as it moves, resizes and closes: windowstate.rs; and the page told whether it can be seen: windowseen.rs)
         .on_window_event(|w, event| {
             windowstate::on_event(w, event);
             windowseen::on_event(w, event);
+            // (a window gone: the codes and pairs of its conversations ended - entrance.rs)
+            if let tauri::WindowEvent::Destroyed = event {
+                if let Some(outside) = w.try_state::<entrance::Entrance>() {
+                    outside.window_gone(w.label(), entrance::Now::system());
+                }
+                // (a talk's window: its presenter's view with it - present.rs)
+                if w.label() == "main" {
+                    present::presenter_gone(w.app_handle());
+                }
+            }
         })
         // (its page loaded anew - reloaded while a worker held the computer awake - holds nothing yet: let go)
         .on_page_load(|webview, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Started && webview.label() == "main" {
                 if let Some(state) = webview.try_state::<jobs::WorkerAwake>() {
                     jobs::worker_let_go(&state);
+                }
+                // (nor is a talk given in it any more)
+                present::presenter_gone(webview.app_handle());
+            }
+            // (any window's page loaded anew holds no conversation's code or pair: ended - entrance.rs)
+            if payload.event() == tauri::webview::PageLoadEvent::Started {
+                if let Some(outside) = webview.try_state::<entrance::Entrance>() {
+                    let _ = outside.reset(webview.label(), entrance::Now::system());
                 }
             }
         })
@@ -1274,6 +1430,8 @@ pub fn run() {
             //  untouched for some minutes, so that a save another Meno on the same folder has under way keeps its own)
             if let Ok(local) = local_data_dir(app.handle()) {
                 keptjobs::sweep_staged(&local.join(keptjobs::STAGED), keptjobs::UNTOUCHED_STAGED, std::time::SystemTime::now());
+                // (and the copies of files opened in a Meno that stopped: openedcopy.rs - large ones, not waited for)
+                std::thread::spawn(move || openedcopy::sweep(&local.join(openedcopy::OPENED)));
             }
             // the main window, made here rather than from tauri.conf.json (its "create" is
             // false): on Windows its pinch is let through before its page first loads (pinch.rs) -
@@ -1307,6 +1465,14 @@ pub fn run() {
                 }
             }
             net::start(app.handle());
+            // the outside entrance (entrance.rs): a socket a Meno that ended left taken away; listening begins only as
+            // a conversation waits with a code, and each event goes to the window that asked, all from one thread in order
+            let tell = app.handle().clone();
+            let outside = entrance::Entrance::system(Box::new(move |window: &str, event: &'static str, payload: serde_json::Value| {
+                let _ = tell.emit_to(window, event, payload);
+            }));
+            outside.sweep();
+            app.manage(outside);
             // a file Windows started Meno to open (opened.rs)
             #[cfg(windows)]
             opened::open(app.handle(), opened::opened_in(std::env::args()));
@@ -1344,6 +1510,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             // the menu's Undo and Redo greyed where the page has nothing for them (macOS; editmenu.rs)
             editmenu::edit_menu_state,
+            // (and what its Close closes: the tab in front, or the window)
+            editmenu::close_menu_state,
             quitask::unsaved_state,
             // the plugins online: the catalogue, and a plugin's files got from it
             catalogue::catalogue_get,
@@ -1373,6 +1541,8 @@ pub fn run() {
             savefile::write_app_file,
             // a workspace file's one true path, however it was written
             truepath::true_path_of,
+            // whether another app's folder has what this Meno writes
+            apart::kept_apart,
             // the system clipboard, for structures
             clipboard::clipboard_write,
             clipboard::clipboard_read,
@@ -1395,9 +1565,12 @@ pub fn run() {
             fonts::font_families,
             labelfonts::label_fonts_installed,
             fonts::font_file,
+            fonts::font_weights,
             // uv + env
             py_env_python_path_uv,
             py_env_setup_uv,
+            py_env_setup_uv_here,
+            setupstop::py_env_setup_stop,
             py_env_setup_pixi,
             py_env_remove,
             // the network: what goes out, and whether it may
@@ -1414,6 +1587,7 @@ pub fn run() {
             plugin_jobs_running,
             // the window given over to a talk
             present::present_window,
+            present::present_swap,
             // workspace files opened from outside Meno
             opened::opened_files,
             // the page stopped under Meno: what it tells as it goes, and what it is told as it comes back
@@ -1445,6 +1619,14 @@ pub fn run() {
             model_key_set,
             model_key_forget,
             model_key_held,
+            // a session of a program outside Meno, joined to one conversation by a code (entrance.rs)
+            entrance_command,
+            entrance_code,
+            entrance_cancel,
+            entrance_scope,
+            entrance_end,
+            entrance_answer,
+            entrance_reset,
             // jobs: programs run for a workflow's steps, apart from Meno
             jobs::job_start,
             jobs::program_where,
@@ -1454,7 +1636,7 @@ pub fn run() {
             jobs::job_files,
             jobs::job_read,
             jobs::job_folder,
-            jobs::job_stop,
+            jobs::jobs_stop,
             jobs::job_stop_alone,
             jobs::job_remove,
             jobs::jobs_clear_finished,
@@ -1474,7 +1656,9 @@ pub fn run() {
             keptjobs::job_file_staged,
             keptjobs::job_files_unstaged,
             keptjobs::job_write_back,
-            keptjobs::job_clear_saved
+            openedcopy::opened_kept,
+            keptjobs::job_clear_saved,
+            underway::leave_at_once
         ])
         .build(context)
         .expect("error while building tauri application")
@@ -1487,6 +1671,10 @@ pub fn run() {
             // Don't leave Python sidecars running after the window closes.
             if let RunEvent::Exit = event {
                 app.state::<ProcState>().kill_all();
+                // every pair of a session outside Meno ended, and the socket taken away (entrance.rs)
+                if let Some(outside) = app.try_state::<entrance::Entrance>() {
+                    outside.quit();
+                }
                 // structures open from documents go back into them, and what
                 // was copied stays on the clipboard without Meno
                 #[cfg(windows)]
@@ -1494,6 +1682,10 @@ pub fn run() {
                     ole::shutdown();
                     ole::flush_clipboard();
                 }
+                // a file still being written: a moment to end, else given up, nothing of it left (underway.rs)
+                underway::leave();
+                // the copies of the files opened this session: after that, as a file still being written may be made from them (openedcopy.rs)
+                app.state::<openedcopy::OpenedCopies>().quit();
                 // a newer Meno, downloaded, goes in as this one quits
                 update::install_on_exit(app);
             }
@@ -1504,6 +1696,18 @@ pub fn run() {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn a_file_being_written_has_its_moment_before_what_it_may_be_made_from_goes() {
+        // (as Meno goes: `run` itself, read here - the copies of the files opened, where Meno makes them, may hold what is being written)
+        let run = include_str!("lib.rs").split("mod tests {").next().unwrap();
+        let goes = &run[run.find("if let RunEvent::Exit = event").unwrap()..];
+        let moment = goes.find("underway::leave();").unwrap();
+        assert!(goes.find("update::install_on_exit(app);").unwrap() > moment, "a newer Meno goes in before it");
+        if let Some(copies) = goes.find("OpenedCopies>().quit();") {
+            assert!(copies > moment, "the copies of the files opened go before it");
+        }
+    }
 
     #[test]
     fn a_set_up_that_fails_says_the_last_its_program_said() {
@@ -1574,6 +1778,17 @@ mod tests {
         assert_eq!(args, ["venv", "/data/Meno/uv/chem/venv", "--python", "3.12", "--clear"]);
     }
 
+    #[test]
+    fn a_setup_out_of_what_is_here_uses_no_network_and_installs_nothing() {
+        let cmd = uv_venv_here_command(Path::new("/app/uv"), Path::new("/data/Meno"), Path::new("/data/Meno/uv/plugin-a/venv"), "3.12");
+        let args: Vec<_> = cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert_eq!(args, ["venv", "/data/Meno/uv/plugin-a/venv", "--python", "3.12", "--clear", "--offline"]);
+        assert!(!lock_names_a_package("# Python alone\n\n"));
+        assert!(!lock_names_a_package("--index-url https://pypi.org/simple\n    # via nothing\n"));
+        assert!(lock_names_a_package("# via\nnumpy==2.3.2 \\\n    --hash=sha256:00\n"));
+        assert!(lock_names_a_package("lumen @ https://example.org/lumen.zip\n"));
+    }
+
     fn env_info(lock: &str, venv: &str, py: &str) -> PyEnvInfo {
         PyEnvInfo {
             _os: String::new(),
@@ -1638,9 +1853,9 @@ mod tests {
     #[test]
     fn only_a_plugins_environment_is_taken_away() {
         assert_eq!(plugin_env_dir(Path::new("uv/plugin-cclib/venv")), Ok(PathBuf::from("uv/plugin-cclib")));
-        assert_eq!(plugin_stamp(Path::new("uv/plugin-cclib")), Ok(PathBuf::from("uv/stamps/plugin-cclib.json")));
+        assert_eq!(plugin_stamp(Path::new("uv/plugin-cclib")), Ok(["env-stamps/uv/plugin-cclib.json", "uv/stamps/plugin-cclib.json"].map(PathBuf::from)));
         assert_eq!(plugin_env_dir(Path::new("pixi/plugin-pyscf")), Ok(PathBuf::from("pixi/plugin-pyscf")));
-        assert_eq!(plugin_stamp(Path::new("pixi/plugin-pyscf")), Ok(PathBuf::from("pixi/stamps/plugin-pyscf.json")));
+        assert_eq!(plugin_stamp(Path::new("pixi/plugin-pyscf")), Ok(["env-stamps/pixi/plugin-pyscf.json", "pixi/stamps/plugin-pyscf.json"].map(PathBuf::from)));
         for bad in ["pixi/cache", "pixi/home", "pixi/plugin-pyscf/.pixi", "pixi"] {
             assert!(plugin_env_dir(Path::new(bad)).is_err(), "{bad}");
         }
@@ -2041,10 +2256,14 @@ mod tests {
         let seen = tasks();
         assert_eq!(seen.len(), 2, "{seen:?}");
         assert!(seen[1]["ended"].is_null() && net.running() == 1, "a request unanswered keeps its task: {seen:?}");
-        // (stopped, as ext_kill stops it, the request still unanswered: that task failed)
-        stop_worker(&models, &state, "w1");
+        // (stopped, as ext_kill stops it, the request still unanswered: that task failed - or, taken back by the person, stopped by them)
+        stop_worker(&models, &state, "w1", false);
         out.join().unwrap();
         assert_eq!(tasks()[1]["outcome"], "failed");
+        models.started("w2", "finder", model::Hosted::Names, hosted_task(&net, "finder", model::Hosted::Names, &hosts));
+        models.asking("w2", "{\"id\":3,\"op\":\"find_name\",\"name\":\"aspirin\",\"most\":5}\n");
+        stop_worker(&models, &state, "w2", true);
+        assert_eq!((tasks()[2]["outcome"].as_str(), tasks()[2]["stopped"].as_str()), (Some("done"), Some("person")));
         assert_eq!((net.running(), net.tasks_resting().len()), (0, 0));
         let _ = fs::remove_dir_all(&dir);
     }
@@ -2196,7 +2415,7 @@ mod tests {
         // (stopped, as ext_kill stops it: its task ended, its key still taken out of what is still to be read)
         let m = models();
         let state = ProcState(Mutex::new(HashMap::new()));
-        assert!(!stop_worker(&m, &state, "w1"));
+        assert!(!stop_worker(&m, &state, "w1", false));
         assert_eq!(net.running(), 0);
         assert_eq!(m.scrub("w1", KEY), "[key]");
         assert!(m.converse_line("w1", r#"{"op":"converse"}"#).is_err());

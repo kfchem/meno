@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anionOf, partsOf, type Part } from "./formula";
+import { anionOf, chargedBrackets, partsOf, type Part } from "./formula";
 import { structureFormula, type GroupStructure } from "./ligands";
 
 const PH: GroupStructure = {
@@ -47,5 +47,19 @@ describe("an anion read from its formula", () => {
     expect(anion("NO3", 2)).toBeNull();
     // an ate anion is of one charge
     expect(anion("BF4", 2)).toBeNull();
+  });
+});
+
+describe("an ion in square brackets", () => {
+  it("has the charge typed behind them: 2+, ^2+ or +2, a sign alone, either minus", () => {
+    const read = (text: string) => chargedBrackets(text)?.charge;
+    for (const [text, charge] of [["[Ru(bpy)3]2+", 2], ["[Ru(bpy)3]^2+", 2], ["[Ru(bpy)3]+2", 2], ["[Rh(cod)2]+", 1], ["[PtCl4]2-", -2], ["[Fe(CN)6]4\u2212", -4], ["[BF4]-", -1], ["[Rh(cod)2]1+", 1]] as const)
+      expect(read(text), text).toBe(charge);
+    expect(chargedBrackets("[Ru(bpy)3]^2+")!.body).toBe("[Ru(bpy)3]");
+    expect(chargedBrackets("[Ru([9]aneS3)2]2+")).toEqual({ body: "[Ru([9]aneS3)2]", charge: 2 });
+  });
+
+  it("has none in a count behind them, in a sign behind other text, or behind two pairs of brackets", () => {
+    for (const text of ["[Ir(cod)Cl]2", "NMe3+", "Pt[PPh3]2+", "[CH2]2-O-[CH2]2-", "[Ru(bpy)3]0+", "[Ru(bpy)3]2+-", "[Ru(bpy)3]"]) expect(chargedBrackets(text), text).toBeNull();
   });
 });

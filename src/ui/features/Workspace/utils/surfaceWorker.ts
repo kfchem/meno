@@ -1,43 +1,38 @@
 /**
- * Surfaces worked out off the main thread (./isosurface): a grid sent once,
- * kept by its id - the last few - and its surface at a value asked for as
- * often as the value changes.
+ * Surfaces worked out off the main thread (./surfaceWay, ./isosurface): a grid sent once, its values read here and kept by its id - the
+ * last few - and its surface at a value, or on its way into another, asked for as often as either changes. What is given is as it is
+ * drawn: coloured, and its triangles in order.
  */
-import { coloursOf, isosurface, type MeshGrid } from "./isosurface";
+import { floatsOf } from "../../../../lib/calc/results";
+import type { SentGrid, Vec3 } from "./isosurface";
+import { gridsOf, kept, Ways, type KeptGrid, type Pair, type Seen } from "./surfaceWay";
 
+/** How many grids are kept, but for those of the question itself. */
 const KEPT = 4;
-const grids = new Map<number, MeshGrid>();
+const grids = new Map<number, KeptGrid>();
+const ways = new Ways<number>((id) => grids.get(id)!);
 
-/** A surface at `iso`, of the grid kept as `grid` (sent with it, `data`, the first time) - coloured, where it says so, by the grid kept as `colour.grid`, on the scale from `from` to `to`. */
-type Question = {
-  id: number;
-  grid: number;
-  data?: MeshGrid;
-  iso: number;
-  signed: boolean;
-  colour?: { grid: number; data?: MeshGrid; from: number; to: number };
-};
+/** What is seen, its grids by their ids - each sent with it the first time, `sent` - in the phases' colours `pair`, its triangles in order for looking along `look`. */
+export type SurfaceQuestion = { seen: Seen<number>; sent?: { id: number; data: SentGrid }[]; pair: Pair; look: Vec3 };
 
-self.onmessage = (e: MessageEvent<Question>) => {
-  const q = e.data;
-  if (q.data) {
-    grids.set(q.grid, q.data);
-    while (grids.size > KEPT) grids.delete(grids.keys().next().value!);
+self.onmessage = (e: MessageEvent<SurfaceQuestion & { id: number }>) => {
+  const { id, seen, sent, pair, look } = e.data;
+  for (const { id: of, data } of sent ?? []) {
+    const { text, ...place } = data;
+    grids.set(of, kept({ ...place, values: floatsOf(text) }));
   }
-  if (q.colour?.data) {
-    grids.set(q.colour.grid, q.colour.data);
-    while (grids.size > KEPT) grids.delete(grids.keys().next().value!);
-  }
-  const grid = grids.get(q.grid);
-  const by = q.colour ? grids.get(q.colour.grid) : undefined;
-  if (!grid || (q.colour && !by)) {
-    self.postMessage({ id: q.id, lost: true });
+  const needed = gridsOf(seen);
+  if (needed.some((g) => !grids.has(g))) {
+    self.postMessage({ id, ok: true, lost: true });
     return;
   }
-  const plus = isosurface(grid, q.iso, 1);
-  if (by && q.colour) plus.colours = coloursOf(plus, by, q.colour.from, q.colour.to);
-  // (a surface coloured by another grid is one surface, whatever the sign of its own)
-  const minus = q.signed && !by ? isosurface(grid, q.iso, -1) : null;
-  const buffers = [plus.positions.buffer, plus.normals.buffer, ...(plus.colours ? [plus.colours.buffer] : []), ...(minus ? [minus.positions.buffer, minus.normals.buffer] : [])];
-  (self as unknown as Worker).postMessage({ id: q.id, plus, minus }, buffers as Transferable[]);
+  // (the last asked for are the last let go)
+  for (const g of needed) {
+    const grid = grids.get(g)!;
+    grids.delete(g);
+    grids.set(g, grid);
+  }
+  for (const g of [...grids.keys()].slice(0, Math.max(0, grids.size - KEPT))) if (!needed.includes(g)) grids.delete(g);
+  const drawn = ways.drawn(seen, pair, look);
+  (self as unknown as Worker).postMessage({ id, ok: true, drawn }, drawn ? [drawn.positions.buffer, drawn.normals.buffer, drawn.colours.buffer, drawn.index.buffer] : []);
 };

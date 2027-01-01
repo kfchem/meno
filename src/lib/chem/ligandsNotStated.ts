@@ -117,18 +117,24 @@ export function notStatedAt(labels: readonly string[], bonds: readonly (readonly
   return [...at].sort((p, q) => p - q);
 }
 
-/** The text identity writes for a structure in the state: one that no other structure's is, another such one's included. */
-export const NOT_STATED_PREFIX = "?ligands-not-stated:";
+/**
+ * The text identity writes for a structure whose composition its drawing does not state - this state, or a repeat unit's count
+ * (./repeatCount), each by its name (`state`): one that no other structure's is, another such one's included.
+ */
+export const NOT_STATED_PREFIX = "?not-stated:";
 let written = 0;
 const session = Math.random().toString(36).slice(2, 10);
-export function notStatedText(): string {
-  return `${NOT_STATED_PREFIX}${session}:${++written}`;
+export function notStatedText(state: string = LIGANDS_NOT_STATED): string {
+  return `${NOT_STATED_PREFIX}${state}:${session}:${++written}`;
 }
-/** Whether an identity text is one written for a structure in the state (`notStatedText`). */
+/** Whether an identity text is one written for a structure in such a state (`notStatedText`). */
 export const isNotStatedText = (text: string): boolean => text.startsWith(NOT_STATED_PREFIX);
+/** The state such a text was written for (`notStatedText`); null for any other identity. */
+export const stateOfText = (text: string): string | null => (isNotStatedText(text) ? text.slice(NOT_STATED_PREFIX.length).split(":")[0] : null);
 
 /**
- * What a step that judges duplicates says of the structures that hold a metal whose ligands are not stated: compared with none.
- * In the short form a step's line counts what it set aside by why - "4 set aside (4: ligands not stated)" - so that the line fits its card.
+ * What a step that judges duplicates says of the structures whose composition is not stated: compared with none. `states`: each state's
+ * name (`stateOfText`) with how many are in it. In the short form a step's line counts what it set aside by why - "4 set aside (4:
+ * ligands not stated)" - so that the line fits its card.
  */
-export const notComparedSaid = (n: number): string => `${n} not compared ${whyCounted([[LIGANDS_NOT_STATED, n]])}`;
+export const notComparedSaid = (states: ReadonlyMap<string, number>): string => `${[...states.values()].reduce((n, k) => n + k, 0)} not compared ${whyCounted(states)}`;

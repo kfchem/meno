@@ -6,6 +6,7 @@ vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.rej
 import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { cleanUp } from "../chem/cleanUp";
+import { DRAWN_FLAT } from "../chem/cleanUpSaid";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { chair } from "../../../../lib/layout/testdata/projections";
@@ -61,7 +62,7 @@ describe("a centre of a chair drawn between axial and equatorial is marked open 
     const { doc, store } = slanted();
     await cleanUp(store, null);
     expect(doc.getState().model.atoms.filter((a) => a.unsure).map((a) => a.id)).toEqual([]);
-    await cleanUp(store, null, true);
+    await cleanUp(store, null, DRAWN_FLAT);
     expect(doc.getState().model.atoms.filter((a) => a.unsure).map((a) => a.id)).toEqual([4]);
   });
 });

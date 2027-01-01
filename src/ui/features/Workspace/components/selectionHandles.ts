@@ -23,13 +23,15 @@ const around = (x: number, y: number, r: number): PageBox => ({ x0: x - r, x1: x
  * empty selection, or one atom or bond alone). The handle stands where a
  * turn handle does (more than one atom, or anything else selected with
  * them); the port and the button where the selection holds structures
- * whole (`selectionFrame`, `make3dButtonAt`).
+ * whole (`selectionFrame`, `make3dButtonAt`). `turning`: the atoms a turn
+ * takes - the selection's, and the two ends of each bond selected
+ * (utils/selection `atomsTaken`); its atoms unless said.
  */
-export function selectionHandlesBox(model: Model, atoms: ReadonlySet<number>, picked: number, ctx: Make3dAround & { labels?: ReadonlyMap<number, Frame> }): PageBox | null {
-  const extent = selectionExtent(model, atoms, ctx.molecules, ctx.sel3d, ctx.turns, ctx.frames, ctx.style, ctx.eyeHeight, ctx.pictures);
+export function selectionHandlesBox(model: Model, atoms: ReadonlySet<number>, picked: number, ctx: Make3dAround & { labels?: ReadonlyMap<number, Frame> }, turning: ReadonlySet<number> = atoms): PageBox | null {
+  const extent = selectionExtent(model, turning, ctx.molecules, ctx.sel3d, ctx.turns, ctx.frames, ctx.style, ctx.eyeHeight, ctx.pictures);
   if (!extent) return null;
   let box: PageBox | null = null;
-  if (atoms.size > 1 || ctx.sel3d.size > 0 || picked > 0) {
+  if (turning.size > 1 || ctx.sel3d.size > 0 || picked > 0) {
     const h = handleOf(extent);
     box = joined(box, around(h.x, h.y, pageLength(HANDLE_PX)));
   }

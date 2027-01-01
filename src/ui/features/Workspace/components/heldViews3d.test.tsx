@@ -1,9 +1,9 @@
 /**
  * The molecules of large result sets, shown one at a time in their frames
  * (HeldViews3D): drawn into a scene without WebGL, each molecule counted
- * as it is drawn.
+ * as it is drawn; and turned by a drag, as the page's own molecules are.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { act } from "react";
 import { createRoot, extend } from "@react-three/fiber";
@@ -15,7 +15,9 @@ import { addStep } from "../workflow/model";
 import { LARGE_SET } from "../workflow/entries";
 import { heldViewId, viewShown } from "../workflow/heldView";
 import { placeResults, type RunWith } from "../workflow/run";
+import { Part, PointerPage, pageEvent } from "../../../../test/pointerPage";
 import HeldViews3D from "./HeldViews3D";
+import { macWindow } from "../../../../test/macCtrl";
 
 vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
 
@@ -44,6 +46,15 @@ vi.mock("./StackChip3D", () => ({
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 extend(THREE as never);
 
+// (the window and the canvas, as far as a pointer needs them)
+let win: PointerPage;
+let canvasPart: Part;
+beforeEach(() => {
+  win = new PointerPage(800, 600);
+  canvasPart = win.part(win.part());
+  vi.stubGlobal("window", win);
+});
+
 /** A renderer that draws nothing. */
 function nothingDrawn(): object {
   const none = () => undefined;
@@ -55,7 +66,7 @@ function nothingDrawn(): object {
     },
     apply: () => undefined,
   };
-  const own = { render: none, getPixelRatio: () => 1, domElement: { style: {}, dataset: {}, addEventListener: none, removeEventListener: none, getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }) }, xr: { enabled: false, isPresenting: false, addEventListener: none, removeEventListener: none, setAnimationLoop: none } };
+  const own = { render: none, getPixelRatio: () => 1, domElement: canvasPart, xr: { enabled: false, isPresenting: false, addEventListener: none, removeEventListener: none, setAnimationLoop: none } };
   return new Proxy(own, handler);
 }
 
@@ -66,6 +77,7 @@ afterEach(async () => {
   drawn.molecules.length = 0;
   drawn.chips.length = 0;
   drawn.mounted.length = 0;
+  vi.unstubAllGlobals();
 });
 
 const extentOf: RunWith["extentOf"] = () => ({ x0: -1, x1: 1, y0: -1, y1: 1 });
@@ -102,7 +114,7 @@ async function page(n: number, make: (k: number) => Omit<Molecule3D, "id" | "at"
     );
   });
   mounted.push(() => act(async () => void root.unmount()));
-  return { store, st: () => store.getState(), set: store.getState().sets[0] };
+  return { doc, store, st: () => store.getState(), set: store.getState().sets[0] };
 }
 
 describe("the molecules of a large result set, on a page", () => {
@@ -145,6 +157,25 @@ describe("the molecules of a large result set, on a page", () => {
     expect(st().heldShown[set.id]).toBe(2);
   });
 
+  it("show each conformer set at its lowest, and at the one picked, whatever is done to the page after", async () => {
+    const set3 = (k: number): Omit<Molecule3D, "id" | "at"> => ({ ...water(k), frames: [1, 2].map((f) => [0, 0, f, 0.76, 0.59, f, -0.76, 0.59, f]), energies: [-76, -76.002, -76.001], numbers: [1, 2, 3], conformerSet: true });
+    const { doc, st, set } = await page(LARGE_SET + 1, set3, "conformers");
+    const seen = () => lastOf(drawn.molecules).frame;
+    expect(seen()).toBe(1);
+    for (const picked of [2, 0]) {
+      await act(async () => (lastOf(drawn.molecules).onFrame as (f: number) => void)(picked));
+      expect(seen()).toBe(picked);
+      await act(async () => void st().addCaption(`picked ${picked}`, 90, picked));
+      expect(st().captions).toHaveLength(picked ? 1 : 2);
+      expect(st().frames3d[heldViewId(set.id, 0)]).toBe(picked);
+    }
+    // (the step run again, the set holding other molecules: at the lowest of what it holds now)
+    const again = Array.from({ length: LARGE_SET + 1 }, (_, k) => ({ ...set3(k), energies: [-76, -76.001, -76.002] }));
+    await act(async () => void doc.edit("run again", (d) => placeResults(d, d.steps![0], { molecules: again, rest: [], holds: "conformers" }, { extentOf })));
+    expect(st().sets[0].id).toBe(set.id);
+    expect(seen()).toBe(2);
+  });
+
   it("show a conformer set's molecule with its own frames chip hanging under the stack chip, and the compound's letter in the stack's", async () => {
     const conformers = (k: number) => ({ ...water(k), conformerSet: true, frames: [water(k + 1).atoms.flatMap((a) => [a.x, a.y, a.z])] });
     const { set } = await page(LARGE_SET + 2, conformers, "conformers");
@@ -155,6 +186,51 @@ describe("the molecules of a large result set, on a page", () => {
     expect(p.chipDrop as number).toBeGreaterThan(0);
     expect((drawn.chips[0].shown as Molecule3D).title).toBe("compound a");
     expect(set.collection).toHaveLength(52);
+  });
+});
+
+describe("a view's molecule under the pointer", () => {
+  /** A drag from the view's first atom, 60 px across, `before` its button comes up; `keys` held in it. */
+  async function turned(keys: Record<string, unknown> = {}, before?: () => void) {
+    const { st, set } = await page(LARGE_SET + 1);
+    const id = heldViewId(set.id, 0);
+    const { at } = drawn.molecules[0].m as Molecule3D;
+    const send = (type: string, dx: number) => act(() => void win.pointer(type, canvasPart, 400 + at.x + dx, 300 - at.y, keys));
+    send("pointerdown", 0);
+    send("pointermove", 30);
+    send("pointermove", 60);
+    const during = st().turns3d[id];
+    before?.();
+    send("pointermove", 90);
+    send("pointerup", 90);
+    return { st, id, during };
+  }
+  const escape = () => {
+    const e = pageEvent("keydown", { key: "Escape" });
+    act(() => void canvasPart.dispatchEvent(e));
+    return e.defaultPrevented;
+  };
+
+  it("is turned by a drag, and turned back by Escape in it, following the pointer no more", async () => {
+    const plain = await turned();
+    expect(plain.st().turns3d[plain.id]).toBeDefined();
+    expect(plain.st().turns3d[plain.id]).not.toEqual(plain.during);
+    let taken = false;
+    const back = await turned({}, () => void (taken = escape()));
+    expect(back.during).toBeDefined();
+    expect(taken).toBe(true);
+    expect(back.st().turns3d[back.id]).toEqual([0, 0, 0, 1]);
+    // (nothing held: Escape is the page's own again)
+    expect(escape()).toBe(false);
+  });
+
+  it("is not turned by a Mac's Ctrl-press, which asks for the menu - and is by one elsewhere", async () => {
+    const off = macWindow(win, canvasPart);
+    const mac = await turned({ ctrlKey: true });
+    expect(mac.st().turns3d[mac.id]).toBeUndefined();
+    off();
+    const other = await turned({ ctrlKey: true });
+    expect(other.st().turns3d[other.id]).toBeDefined();
   });
 });
 

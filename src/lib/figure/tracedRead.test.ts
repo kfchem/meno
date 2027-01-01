@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { alkaliOnCarbon, atOnePlace, besidePieces, besideReach, BESIDE_PIECE, ionApartSaid, openLabels, OVER_SAID, valenceUnread, wordsApart, inLineCarbons, lostLabelEnds, LOST_LABEL_REACH, ONE_PLACE, pictureDpi, tinyPieces, TINY_PIECE } from "./tracedRead";
+import { alkaliOnCarbon, atOnePlace, besidePieces, besideReach, BESIDE_PIECE, ionApartSaid, openLabels, OVER_SAID, valenceUnread, wordsApart, inLineCarbons, loneBold, lostLabelEnds, LOST_LABEL_REACH, ONE_PLACE, pictureDpi, tinyPieces, TINY_PIECE } from "./tracedRead";
+import { bareInCage } from "./cages";
 import type { ReadAtom, ReadBond } from "./read";
 
 describe("how finely a box holding pictures is drawn to be traced", () => {
@@ -120,11 +121,59 @@ describe("a carbon between two single bonds in line, in a picture read", () => {
     expect(inLineCarbons(row([[0, 0], [0.87, 0.5], [1.73, 0]], [1, 1]))).toEqual([]);
     expect(inLineCarbons(row([[0, 0], [1, 0], [2, Math.tan((12 * Math.PI) / 180)]], [1, 1]))).toEqual([]);
     expect(inLineCarbons(row([[0, 0], [1, 0], [2, 0]], [1, 1], [undefined, "O"]))).toEqual([]);
+    // (bent more, the two together as long as one bond: a wedge traced as two lines - and not where bent as a ring's corner is)
+    expect(inLineCarbons(row([[0, 0], [1, 0.3], [1.5, 0.3], [2, 0.15], [3, 0.5], [4, 0.2]], [1, 1, 1, 1, 1]))).toEqual([2]);
+    expect(inLineCarbons(row([[0, 0], [1, 0.3], [1.5, 0.3], [1.75, 0.73], [2.75, 1], [3.75, 0.7]], [1, 1, 1, 1, 1]))).toEqual([]);
     // (ethyne's and a nitrile's carbons, an allene's middle, a cumulene's: their straight carbons kept)
     expect(inLineCarbons(row([[0, 0], [1, 0], [2, 0], [3, 0]], [1, 3, 1]))).toEqual([]);
     expect(inLineCarbons(row([[0, 0], [1, 0], [2, 0]], [1, 3], [undefined, undefined, "N"]))).toEqual([]);
     expect(inLineCarbons(row([[0, 0], [1, 0], [2, 0]], [2, 2]))).toEqual([]);
     expect(inLineCarbons(row([[0, 0], [1, 0], [2, 0], [3, 0]], [2, 2, 2]))).toEqual([]);
+  });
+});
+
+describe("a corner of a cage drawn with no wedge", () => {
+  // (norbornane's seven atoms - corners 0 and 3, joined by 1-2, by 5-4 and by 6 - an O on 1 and an N on 5; each wedge from the atom named)
+  const cage = (wedged: number[], groups: [number, string][] = [[1, "O"], [5, "N"]]) => {
+    const pairs = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [0, 6], [6, 3], ...groups.map(([at], k) => [at, 7 + k])];
+    return {
+      atoms: [...Array.from({ length: 7 }, () => ({ x: 0, y: 0 })), ...groups.map(([, label]) => ({ x: 0, y: 0, label }))] as ReadAtom[],
+      bonds: pairs.map(([a, b]): ReadBond => ({ a, b, order: 1, ...(b > 6 && wedged.includes(a) ? { stereo: "up" as const } : {}) })),
+    };
+  };
+  it("is said where others of the cage have theirs, and not where fewer than two do", () => {
+    expect(bareInCage(cage([1, 5]))).toEqual([0, 3]);
+    expect(bareInCage(cage([1]))).toEqual([]);
+    expect(bareInCage(cage([]))).toEqual([]);
+  });
+  it("is not said where the corner has a wedge or a fourth bond of its own, or where two of its ways round are alike", () => {
+    expect(bareInCage(cage([0, 1, 5], [[1, "O"], [5, "N"], [0, "O"]]))).toEqual([3]);
+    expect(bareInCage(cage([1, 5], [[1, "O"], [5, "O"]]))).toEqual([]);
+  });
+  it("is said of one on no two bridged rings, where the cage has them elsewhere: a ring of four fused on norbornane's side", () => {
+    // (the ring 1-2-8-9 on the side 1-2, an O on 8 and an N on 4: of its atoms 1 and 2 have three bonds in rings, 9 only two)
+    const { atoms, bonds } = cage([], [[4, "N"]]);
+    const read = { atoms: [...atoms, {}, {}, { label: "O" }].map((a) => ({ x: 0, y: 0, ...a })) as ReadAtom[], bonds: [...bonds, ...[[2, 8], [8, 9], [9, 1], [8, 10]].map(([a, b]): ReadBond => ({ a, b, order: 1, ...(b === 10 ? { stereo: "up" as const } : {}) }))] };
+    read.bonds.find((b) => b.a === 4 && b.b === 7)!.stereo = "up";
+    expect(bareInCage(read).sort((p, q) => p - q)).toEqual([0, 1, 2, 3]);
+  });
+  it("is not said of rings fused on a side: decalin's", () => {
+    const pairs = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [5, 6], [6, 7], [7, 8], [8, 9], [9, 0], [1, 10], [3, 11]];
+    const read = { atoms: Array.from({ length: 12 }, (_, i): ReadAtom => ({ x: 0, y: 0, ...(i > 9 ? { label: "O" } : {}) })), bonds: pairs.map(([a, b]): ReadBond => ({ a, b, order: 1, ...(b > 9 ? { stereo: "up" as const } : {}) })) };
+    expect(bareInCage(read)).toEqual([]);
+  });
+});
+
+describe("one bond alone read as drawn bold", () => {
+  const read = (...bonds: Partial<ReadBond>[]) => ({ bonds: bonds.map((b, a): ReadBond => ({ a, b: a + 1, order: 1, ...b })) });
+  it("is said at its first atom: two lines run together, a wedge or a hash traced as one thick line", () => {
+    expect(loneBold(read({}, { bold: true }, {}))).toEqual([1]);
+    expect(loneBold(read({ stereo: "up" }, {}, { bold: true }))).toEqual([2]);
+  });
+  it("is not where a ring's front is drawn so: more bold bonds than one, or a wedge that runs on into it", () => {
+    expect(loneBold(read({ bold: true }, { bold: true }))).toEqual([]);
+    expect(loneBold(read({ stereo: "up" }, { bold: true }, { stereo: "up" }))).toEqual([]);
+    expect(loneBold(read({}, {}))).toEqual([]);
   });
 });
 

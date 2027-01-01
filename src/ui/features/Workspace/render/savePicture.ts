@@ -1,4 +1,4 @@
-import { save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { askWhere } from "../../../../lib/io/chosen";
 import { writeDocument } from "../../../../lib/io/writeDocument";
 import { pictureBytes } from "../../../../lib/picture/held";
 import type { PictureItem } from "../store/types";
@@ -44,9 +44,7 @@ export async function savePictureFile(p: Pick<PictureItem, "name" | "sha256" | "
   const { sha256, kind } = savedAs(p);
   const bytes = pictureBytes(sha256);
   if (!bytes) throw new Error("its picture is not held any more");
-  const picked = await saveDialog({ title: p.media === "video/mp4" ? "Save film" : "Save picture", defaultPath: savedName(p), filters: [{ name: kind.name, extensions: kind.extensions }] });
-  if (!picked) return;
-  // (that kind, whatever it was called)
-  const path = kind.extensions.some((e) => picked.toLowerCase().endsWith(`.${e}`)) ? picked : `${picked}.${kind.extensions[0]}`;
+  const path = await askWhere({ title: p.media === "video/mp4" ? "Save film" : "Save picture", name: savedName(p), kinds: [kind] });
+  if (!path) return;
   await writeDocument(path, bytes);
 }

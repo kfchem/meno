@@ -1,0 +1,17 @@
+job_kept {"id":"job-a","also":[]}
+job_kept {"id":"job-a","also":["work/more.txt"]}
+job_files_where {"target":"/work/page.meno","asked":[{"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","job":"job-a","name":"log.txt","size":4,"from":["/work/page.meno"]},{"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","job":"job-a","name":"work/out.txt","size":14,"from":["/work/page.meno"]}],"whole":true}
+kept_files_where {"target":"/work/new.meno","saved":"/work/page.meno","places":["/work/page.meno"],"asked":[{"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size":4,"at":"/data/x.out"},{"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","pdf":true}],"lost":["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"],"whole":false}
+kept_files_where {"target":"/work/new.meno","saved":null,"places":[],"asked":[{"sha256":"","of":"job-a"}],"lost":[],"whole":true}
+job_file_staged {"bytes":14,"text":"what it wrote\n"} {"headers":{"save":"save-1","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}
+job_files_unstaged {"save":"save-1"}
+file_now {"path":"/work/page.meno"}
+opened_kept {"path":"/work/page.meno","size":10,"mtime":1,"files":[{"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size":4}]}
+opened_kept {"path":"/work/page.meno","size":10,"mtime":null,"files":[]}
+job_write_back {"bytes":0,"text":""} {"headers":{"job":"job-a","name":"work/out.txt","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","from":"%2Fwork%2Fp%C3%A4ge%201.meno"}}
+job_write_back {"bytes":0,"text":""} {"headers":{"job":"job-a","name":"work/out.txt","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","from":"%2Fwork%2Fpage.meno","via":"%2Fwork%2Fpage%20(old).meno"}}
+job_write_back {"bytes":14,"text":"what it wrote\n"} {"headers":{"job":"job-a","name":"work/out.txt","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}
+job_write_back {"bytes":0,"text":""} {"headers":{"job":"job-a","name":"work/out.txt","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}
+job_files_where {"target":"/work/page.meno","asked":[{"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","job":"job-a","name":"log.txt","size":4,"from":["/work/page.meno"]}],"whole":true}
+job_write_back {"bytes":0,"text":""} {"headers":{"job":"job-a","name":"log.txt","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","from":"%2Fwork%2Fpage.meno","via":"%2Fwork%2Fpage%20(old).meno"}}
+job_clear_saved {"path":"/work/page.meno","jobs":[{"job":"job-a","files":[{"name":"log.txt","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size":4}]}]}

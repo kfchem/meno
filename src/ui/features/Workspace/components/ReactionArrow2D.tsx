@@ -7,7 +7,9 @@ import {
   arrowMeasures,
   arrowPieces,
   type ArrowForm,
+  type ArrowHalves,
   type ArrowLook,
+  type ArrowMeasures,
 } from "../../../../lib/chem/reactionArrow";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
@@ -20,7 +22,11 @@ import { devicePx, thinLine } from "../pageGl/units";
  * kind, heads, dashes, weight and corners - measured as the drawing style
  * has them, over which `look` sets what this arrow sets for itself; in the
  * bonds' colour unless told otherwise. Its head may be drawn smaller, while
- * it comes or goes (`headScale`, a share of its size).
+ * it comes or goes (`headScale`, a share of its size), and an equilibrium's
+ * lines each as long as it has got to (`halves`), while they go over to what
+ * its form says. `measures`, those it is drawn by whatever the style and its
+ * look have: one on its way to being another (presenting/drawnBetween).
+ * `strength`: how strong it is drawn, 0 to 1 (./ArrowsLeaving2D).
  */
 export default function ReactionArrow2D({
   x1,
@@ -28,27 +34,33 @@ export default function ReactionArrow2D({
   x2,
   y2,
   look,
+  measures: own,
   form,
   color,
   headScale = 1,
+  halves,
   z = 0,
+  strength = 1,
 }: {
   x1: number;
   y1: number;
   x2: number;
   y2: number;
   look?: ArrowLook;
+  measures?: ArrowMeasures;
   form?: ArrowForm;
   color?: string;
   headScale?: number;
+  halves?: ArrowHalves;
   z?: number;
+  strength?: number;
 }) {
   const style = useDrawingStyle();
   const { opts } = useDrawnLayout();
   const fill = color ?? opts.bondColor ?? "black";
   // (its form by what it says, not by which object says it: drawn again only when it changes)
   const formKey = JSON.stringify(form ?? {});
-  const measures = useMemo(() => arrowMeasures(resolveStyle(style, look), NOMINAL_BOND_LENGTH), [style, look]);
+  const measures = useMemo(() => own ?? arrowMeasures(resolveStyle(style, look), NOMINAL_BOND_LENGTH), [own, style, look]);
   // thinner than a device pixel, a device pixel wide and as much fainter,
   // painted once (pageGl/units `thinLine`, components/drawnInk): a zoom
   // changes its shape only once the view is out far enough for that
@@ -56,18 +68,20 @@ export default function ReactionArrow2D({
   const thin = useDrawnZoom((z) => thinLine(measures.thickness, devicePx(z, dpr)).ink);
   const thickness = measures.thickness / thin;
   // (its material at its strength as it is drawn)
-  const ink = (m: THREE.MeshBasicMaterial | null) => void (m && inkOnce(m, thin));
+  const ink = (m: THREE.MeshBasicMaterial | null) => void (m && inkOnce(m, thin * strength));
+  const [ahead, back] = halves ?? [];
   const geometry = useMemo(() => {
     const pieces = arrowPieces(
       { x: x1, y: y1 },
       { x: x2, y: y2 },
       JSON.parse(formKey) as ArrowForm,
       { ...measures, thickness, headLength: measures.headLength * headScale, headWidth: measures.headWidth * headScale },
+      ahead != null && back != null ? [ahead, back] : undefined,
     );
     return new THREE.ShapeGeometry(
       pieces.map((o) => new THREE.Shape(o.map((p) => new THREE.Vector2(p.x, p.y)))),
     );
-  }, [measures, formKey, thickness, headScale, x1, y1, x2, y2]);
+  }, [measures, formKey, thickness, headScale, ahead, back, x1, y1, x2, y2]);
   useEffect(() => () => geometry.dispose(), [geometry]);
 
   return (

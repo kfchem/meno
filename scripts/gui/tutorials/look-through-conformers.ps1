@@ -38,7 +38,7 @@ Wait-NoNotice -FirstSec 8
 Step open-quick-add DoubleClick -At (Point $at[0] $at[1])
 Step type-smiles Type -Text "CCCCC"
 Step put-down Key -Text "Enter"
-# (the first time, the chemistry plugin starts - "Starting RDKit…" at the lower right - before the structure is put down:
+# (the first time, the chemistry plugin starts - "Starting RDKit..." at the lower right - before the structure is put down:
 # waited for, up to five minutes, until that note has been gone a while)
 function Test-Starting {
     foreach ($role in "Button", "StaticText") { if ((Get-MenoPartsLike -Role $role -Like "Starting RDKit*").Count) { return $true } }
@@ -56,11 +56,16 @@ if ($clear -lt 3) { throw "RDKit still starting five minutes after Enter" }
 Start-Sleep -Seconds 20
 Wait-MenoSettled -TimeoutMs 8000 | Out-Null
 Rest-Pointer
-# (put down, the structure stays chosen: let go, so that its atom's own menu opens; its middle carbon, read off a shot)
+# (put down, the structure stays chosen: let go, to see it drawn; then chosen whole again by holding its middle carbon, read off
+# a shot - unrecorded, the step's words say it - so that its menu, the structure's, has 3D structure)
 Step let-go-drawing Click -At (Point 400 1300)
 Start-Sleep -Seconds 1
 Rest-Pointer
 $middle = @(699, 301)
+Suspend-Steps
+Step choose LongPress -At (Point $middle[0] $middle[1])
+Resume-Steps
+Start-Sleep -Milliseconds 600
 Step right-click RightClick -At (Point $middle[0] $middle[1])
 Step make-3d Click -At (Part MenuItem "3D structure")
 # (the chip and the 3D structure are drawn on the page, out of Accessibility's sight: the run waits three minutes, any question
@@ -101,7 +106,12 @@ Step how-made Click -At (Point 1244 700)
 Start-Sleep -Seconds 2
 Rest-Pointer
 Save-MenoShot -Path (Join-Path $Out "probe-made.png") | Out-Null
-# the molecule in 3D: its middle carbon
+# the molecule in 3D: its middle carbon, held first (unrecorded, the step's words say it) so that the molecule is chosen whole
+# and its menu, the molecule's, has Show all conformers
+Suspend-Steps
+Step choose-3d LongPress -At (Point 1244 312)
+Resume-Steps
+Start-Sleep -Milliseconds 600
 Step show-menu RightClick -At (Point 1244 312)
 Step show-all Click -At (Part MenuItem "Show all conformers")
 Start-Sleep -Seconds 2

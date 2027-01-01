@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const tauri = vi.hoisted(() => ({ inApp: true, answer: null as Promise<boolean> | null, heard: null as ((e: { payload: boolean }) => void) | null }));
-vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => tauri.inApp, invoke: () => tauri.answer }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: () => tauri.answer }));
 vi.mock("@tauri-apps/api/event", () => ({
   listen: async (_: string, f: (e: { payload: boolean }) => void) => {
     tauri.heard = f;
@@ -13,6 +13,8 @@ vi.mock("@tauri-apps/api/event", () => ({
 /** The page's gate, fresh: none of a word heard before. */
 async function fresh() {
   vi.resetModules();
+  const [{ setPlatform }, { none }, app, { desktop }, page] = await Promise.all([import("../../../../lib/platform"), import("../../../../lib/platform/none"), import("../../../../lib/platform/app/window"), import("../../../../lib/platform/app/transport"), import("../../../../lib/platform/page/window")]);
+  setPlatform({ ...none, window: tauri.inApp ? app.window(desktop) : page.window() });
   const tick = await import("./runningTick");
   const seen = await import("./windowSeen");
   return { ...tick, ...seen };
@@ -66,7 +68,7 @@ describe("the back end's word on the window", () => {
   });
 
   it("is heard by the names the back end says it by", async () => {
-    const { WINDOW_SEEN_COMMAND, WINDOW_SEEN_EVENT } = await fresh();
+    const { WINDOW_SEEN_COMMAND, WINDOW_SEEN_EVENT } = await import("../../../../lib/platform/app/window");
     const rust = readFileSync(new URL("../../../../../src-tauri/src/windowseen.rs", import.meta.url), "utf8");
     expect(rust).toContain(`const EVENT: &str = "${WINDOW_SEEN_EVENT}";`);
     expect(rust).toContain(`pub fn ${WINDOW_SEEN_COMMAND}(`);

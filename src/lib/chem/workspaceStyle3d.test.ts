@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { BALL_AND_STICK, DEFAULT_STYLE_3D_CHOICE, lookOfStyle, withDuplicate3d, withRenamed3d, withRole, type Style3DChoice } from "./style3d";
+import { BALL_AND_STICK, DEFAULT_STYLE_3D_CHOICE, STYLE_3D, lookOfStyle, withDuplicate3d, withRenamed3d, withRole, type Style3DChoice } from "./style3d";
 import {
   acceptWorkspace3d,
   carriedId,
   fromCards,
-  mixLook3d,
+  mixScene3d,
   sameLook3d,
   style3dIn,
   withRoleIn,
@@ -96,16 +96,16 @@ describe("a workspace's styles in 3D", () => {
     expect(withRoleIn(ws, "primary", ws.primary)).toBe(ws);
   });
 
-  it("go over from one look to another, each number and colour between, the rest at once", () => {
-    const a = { ...BALL_AND_STICK, ballScale: 0.2, bondColor: "#000000", colours: {} };
-    const b = { ...BALL_AND_STICK, ballScale: 0.4, bondColor: "#ffffff", colours: { C: "#ff0000" }, multipleBonds: "one" as const };
-    const half = mixLook3d(a, b, 0.5);
-    expect(half.ballScale).toBeCloseTo(0.3, 12);
-    expect(half.bondColor).toBe("#808080");
-    expect(half.multipleBonds).toBe("one");
-    // (carbon from Jmol's grey, #909090, half way to red)
-    expect(half.colours.C).toBe("#c84848");
-    expect(mixLook3d(a, b, 1)).toBe(b);
-    expect(mixLook3d(b, b, 0.5)).toBe(b);
+  it("go over from one light to another, each number and colour between, the looks the new ones at once", () => {
+    const a = { ...STYLE_3D, keyLight: 1, surfacePlus: "#000000" as const, shadows: 0 };
+    const b = { ...STYLE_3D, primary: { ...STYLE_3D.primary, ballScale: 0.4 }, keyLight: 2, surfacePlus: "#ffffff" as const, shadows: 0.4 };
+    const half = mixScene3d(a, b, 0.5);
+    expect(half.keyLight).toBeCloseTo(1.5, 12);
+    expect(half.surfacePlus).toBe("#808080");
+    expect(half.shadows).toBeCloseTo(0.2, 12);
+    // (the same look, not one like it: a molecule goes over to it once, by itself)
+    expect(half.primary).toBe(b.primary);
+    expect(half.secondary).toBe(b.secondary);
+    expect(mixScene3d(a, b, 1)).toBe(b);
   });
 });

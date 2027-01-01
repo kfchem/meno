@@ -316,3 +316,63 @@ describe("an atom of a five-membered ring let go near its regular place", () => 
     landsRegular(mol([...right, [6, -C * L, S * L], [7, -C * L, -S * L]], [...fiveBonds(1), [1, 6], [6, 7], [7, 1]]), 1);
   });
 });
+
+describe("an atom on a metal dragged alone", () => {
+  // (pulled to the metal's other side, and as far out)
+  const dragged = (nb: string, from: number) => {
+    const out = dropOutcome({ atoms: [atom(1, 0, 0, nb), atom(2, from * L, 0, "Cl")], bonds: [bond(11, 1, 2)] }, 2, { x: 0, y: 5 * L }, none, false);
+    return "move" in out ? out.move : null;
+  };
+
+  it("goes round it at the length its bond is drawn, from one bond length to the 1.4 a ligand is laid at; off any other atom at one", () => {
+    for (const [nb, from, to] of [["Pd", 1.4, 1.4], ["Pd", 1.2, 1.2], ["Pd", 1, 1], ["Pd", 0.6, 1], ["Pd", 3, 1.4], ["C", 1.4, 1]] as const) {
+      const at = dragged(nb, from)!;
+      expect(at.x, `${nb} ${from}`).toBeCloseTo(0, 6);
+      expect(at.y, `${nb} ${from}`).toBeCloseTo(to * L, 6);
+    }
+  });
+
+  /** A metal at the origin with chelates, each its bite's middle at `angles`: two N 1.4 out, 45 degrees either side, two C past them; and a Cl at 90 degrees. */
+  const chelated = (metal: string, angles: readonly number[]): Model => {
+    const out = (id: number, el: string, r: number, deg: number) => atom(id, r * L * Math.cos((deg * Math.PI) / 180), r * L * Math.sin((deg * Math.PI) / 180), el);
+    return {
+      atoms: [atom(1, 0, 0, metal), out(2, "Cl", 1.4, 90), ...angles.flatMap((a, k) => [out(10 * k + 11, "N", 1.4, a - 45), out(10 * k + 12, "C", 2.1, a - 14), out(10 * k + 13, "C", 2.1, a + 14), out(10 * k + 14, "N", 1.4, a + 45)])],
+      bonds: [bond(101, 1, 2), ...angles.flatMap((_, k) => [bond(200 + 10 * k, 1, 10 * k + 11), bond(201 + 10 * k, 10 * k + 11, 10 * k + 12), bond(202 + 10 * k, 10 * k + 12, 10 * k + 13), bond(203 + 10 * k, 10 * k + 13, 10 * k + 14), bond(204 + 10 * k, 10 * k + 14, 1)])],
+    };
+  };
+  const angleOf = (m: Model, deg: number) => {
+    const { px, py } = computeMoveSnap(m, 2, { x: 3 * L * Math.cos((deg * Math.PI) / 180), y: 3 * L * Math.sin((deg * Math.PI) / 180) });
+    return Math.round((((Math.atan2(py, px) * 180) / Math.PI) + 360) % 360);
+  };
+
+  it("is never left inside a chelate's ring, between its two donors, wherever the pointer is", () => {
+    const m = chelated("Co", [0, 180]);
+    const taken = new Set(Array.from({ length: 72 }, (_, k) => angleOf(m, 5 * k)));
+    expect([...taken].sort((p, q) => p - q)).toEqual([90, 270]);
+    // (and dropped where it is previewed)
+    const out = dropOutcome(m, 2, { x: 3 * L, y: 0.1 * L }, none, false);
+    expect("move" in out && Math.round((Math.atan2(out.move!.y, out.move!.x) * 180) / Math.PI)).toBe(90);
+  });
+
+  it("goes inside where a metal has rings all round it, and on a carbon as before", () => {
+    expect(angleOf(chelated("Fe", [0, 90, 180, 270]), 2)).toBe(0);
+    // (and there too clear of the donors: not at 30 degrees, by the N at 45)
+    expect(angleOf(chelated("Fe", [0, 90, 180, 270]), 28)).toBe(0);
+    expect(angleOf(chelated("C", [0, 180]), 2)).toBe(0);
+  });
+
+  it("goes round praseodymium so, and stays one bond length off a propyl typed Pr", () => {
+    const pr = atom(1, 0, 0, "Pr");
+    const propyl = { ...pr, abbrev: { atoms: [0, 1, 2].map((k) => ({ el: "C", x: k * L, y: 0 })), bonds: [{ a1: 0, a2: 1, order: 1 as const }, { a1: 1, a2: 2, order: 1 as const }], attach: [0] } };
+    const at = (nb: typeof pr) => computeMoveSnap({ atoms: [nb, atom(2, 1.4 * L, 0, "Cl")], bonds: [bond(11, 1, 2)] }, 2, { x: 0, y: 5 * L }).py;
+    expect(at(pr)).toBeCloseTo(1.4 * L, 6);
+    expect(at(propyl)).toBeCloseTo(L, 6);
+  });
+
+  it("is previewed where it is dropped", () => {
+    const model: Model = { atoms: [atom(1, 0, 0, "Pd"), atom(2, 1.4 * L, 0, "Cl")], bonds: [bond(11, 1, 2)] };
+    const snap = computeMoveSnap(model, 2, { x: 0, y: 5 * L });
+    expect(snap.px).toBeCloseTo(0, 6);
+    expect(snap.py).toBeCloseTo(1.4 * L, 6);
+  });
+});

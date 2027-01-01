@@ -1,0 +1,20 @@
+# where jobs run, chosen and put back, and finished jobs cleared
+computer_resources {}
+jobs_folder {}
+jobs_list {}
+jobs_finished_bytes {}
+plugin:dialog|open {"options":{"directory":true,"multiple":false,"title":"Where jobs run"}}
+jobs_folder_choose {"path":"/other"}
+jobs_folder_choose {"path":null}
+jobs_clear_finished {}
+jobs_list {}
+jobs_finished_bytes {}
+# an output no longer where it was, found by the chemist
+plugin:fs|read_file {"path":"/data/x.out"}
+# there: false
+plugin:dialog|open {"options":{"title":"Find x.out","defaultPath":"/data/x.out","multiple":false}}
+plugin:fs|read_file {"path":"/data/moved.out"}
+# found: true; held: x.out
+plugin:dialog|open {"options":{"title":"Find y.out","defaultPath":"y.out","multiple":false}}
+plugin:fs|read_file {"path":"/data/moved.out"}
+# That is not the y.out this molecule was read from: it has changed since, or it is another file.

@@ -1,5 +1,5 @@
 {
-  "meno": "0.1.29",
+  "meno": "0.1.38",
   "size": {
     "width": 2400,
     "height": 1560
@@ -82,7 +82,7 @@
             594
           ],
           [
-            900,
+            1110,
             380
           ]
         ]
@@ -93,8 +93,8 @@
       "shot": "06-choose-first.webp",
       "mark": {
         "kind": "longpress",
-        "x": 350,
-        "y": 380,
+        "x": 430,
+        "y": 382,
         "w": 0,
         "h": 0
       }
@@ -104,8 +104,8 @@
       "shot": "07-menu-first.webp",
       "mark": {
         "kind": "rightclick",
-        "x": 350,
-        "y": 380,
+        "x": 430,
+        "y": 382,
         "w": 0,
         "h": 0
       }
@@ -115,8 +115,8 @@
       "shot": "08-slide-first.webp",
       "mark": {
         "kind": "click",
-        "x": 380,
-        "y": 1098,
+        "x": 460,
+        "y": 1052,
         "w": 476,
         "h": 64
       }
@@ -126,8 +126,8 @@
       "shot": "09-choose-second.webp",
       "mark": {
         "kind": "longpress",
-        "x": 900,
-        "y": 380,
+        "x": 1135,
+        "y": 382,
         "w": 0,
         "h": 0
       }
@@ -137,8 +137,8 @@
       "shot": "10-menu-second.webp",
       "mark": {
         "kind": "rightclick",
-        "x": 900,
-        "y": 380,
+        "x": 1135,
+        "y": 382,
         "w": 0,
         "h": 0
       }
@@ -148,8 +148,8 @@
       "shot": "11-slide-second.webp",
       "mark": {
         "kind": "click",
-        "x": 930,
-        "y": 1098,
+        "x": 988,
+        "y": 1052,
         "w": 476,
         "h": 64
       }
@@ -182,7 +182,7 @@
       "mark": {
         "kind": "click",
         "x": 430,
-        "y": 982,
+        "y": 854,
         "w": 476,
         "h": 64
       }

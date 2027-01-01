@@ -14,6 +14,7 @@
  */
 import { chair, flipped } from "./solids";
 import { drawn, type Seen } from "./views";
+import * as ownMath from "../../../ownMath";
 
 /** How far a ring's place may lie from where the picture has it, in bonds (the ring's first bond as drawn). */
 export const CHAIR_PLACE_TOLERANCE = 1e-4;
@@ -50,13 +51,13 @@ function picturesOf(): { form: 0 | 1; flip: boolean; atoms: Seen[] }[] {
 export function chairPictureOf(ring: readonly ChairPoint[]): ChairPicture | null {
   if (ring.length !== 6 || ring.some((p) => p.z == null)) return null;
   const at = { x: ring.reduce((s, p) => s + p.x, 0) / 6, y: ring.reduce((s, p) => s + p.y, 0) / 6 };
-  const scale = Math.hypot(ring[0].x - ring[1].x, ring[0].y - ring[1].y);
+  const scale = ownMath.hypot(ring[0].x - ring[1].x, ring[0].y - ring[1].y);
   if (!(scale > 0)) return null;
   for (const { form, flip, atoms } of picturesOf()) {
     for (let turn = 0; turn < 6; turn++) {
       for (const way of [1, -1] as const) {
         const on = (i: number) => atoms[(turn + way * i + 6) % 6];
-        if (!ring.every((p, i) => Math.hypot(p.x - at.x - on(i).x * scale, p.y - at.y - on(i).y * scale) < CHAIR_PLACE_TOLERANCE * scale)) continue;
+        if (!ring.every((p, i) => ownMath.hypot(p.x - at.x - on(i).x * scale, p.y - at.y - on(i).y * scale) < CHAIR_PLACE_TOLERANCE * scale)) continue;
         if (!nearInOrder(ring, on)) continue;
         return { form, flip, turn, way, scale, at };
       }

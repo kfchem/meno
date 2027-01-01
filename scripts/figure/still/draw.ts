@@ -54,8 +54,8 @@ function served(dir: string): Promise<{ server: Server; url: string }> {
   );
 }
 
-/** A figure's picture, or why there is none. */
-export type Drawn = { name: string; png: Uint8Array; dpi: number; width: number; height: number };
+/** A figure's picture, and how many of the atom numbers asked for are not in it. */
+export type Drawn = { name: string; png: Uint8Array; dpi: number; width: number; height: number; numbersLeftOut: number };
 
 /**
  * Every figure drawn by Meno in the browser at `browser`: each PNG with its
@@ -80,7 +80,7 @@ export async function drawnFigures(figures: readonly StillInput[], browser: stri
       for (const f of figures) {
         const r = await p.evaluate<StillOutput>(`window.stillPicture(${JSON.stringify(f)})`);
         if ("why" in r) throw new Error(`figure "${f.name}": no picture: ${r.why} ${started}`);
-        out.push({ name: f.name, png: Uint8Array.from(Buffer.from(r.png, "base64")), dpi: r.dpi, width: r.width, height: r.height });
+        out.push({ name: f.name, png: Uint8Array.from(Buffer.from(r.png, "base64")), dpi: r.dpi, width: r.width, height: r.height, numbersLeftOut: r.numbersLeftOut });
       }
       return out;
     }, options);

@@ -10,8 +10,9 @@
  * of several conformers stands at its lowest, and says of how many and
  * which.
  */
-import { axisIn, howOf, leftIn, rowNamer, type Axis, type ChartLeft } from "./chart";
+import { howOf, rowNamer, type Axis, type ChartLeft } from "./chart";
 import type { Table, TableColumn } from "./table";
+import { nameRead } from "./nodes/names";
 import { factor, isUnit, sameDimension } from "./units";
 import { imaginaryWords, multiplicityName } from "./calc/output";
 import { numberText } from "./calc/results";
@@ -83,11 +84,15 @@ export const propertiesTyped = (text: string): string[] =>
     .map((l) => l.trim())
     .filter(Boolean);
 
-/** The columns the properties named are, in the order named - each its place - those no column has left out. */
+/** The property a name typed is, of those a table's columns are of, whatever way it was typed (lib/nodes/names); or why it cannot be told. */
+const columnNamed = (table: Pick<Table, "columns">, typed: string) => nameRead(typed, [Object.fromEntries(table.columns.map((c) => [c.name, c]))]);
+
+/** The columns the properties named are, in the order named - each its place, by its own name - those no column has left out. */
 function propertyAt(table: Pick<Table, "columns">, names: readonly string[]): { name: string; k: number }[] {
-  return names.flatMap((name) => {
-    const k = table.columns.findIndex((c) => c.name === name);
-    return k >= 0 ? [{ name, k }] : [];
+  return names.flatMap((typed) => {
+    const of = columnNamed(table, typed);
+    const k = "why" in of ? -1 : table.columns.findIndex((c) => c.name === of.name);
+    return k >= 0 ? [{ name: table.columns[k].name, k }] : [];
   });
 }
 
@@ -199,8 +204,11 @@ export function diagramOf(
   const what = quantitySaid(quantity);
   const at = (name: string) => table.columns.findIndex((c) => c.name === name);
   const j = at(quantity);
-  const levelsBy = propertiesTyped(options.levelsBy ?? "");
-  const joinedBy = propertiesTyped(options.joinedBy ?? "");
+  // (each property named as the entries hold it, whatever way it was typed: one that fits two is asked for)
+  const typed = [options.levelsBy ?? "", options.joinedBy ?? ""].map((text) => propertiesTyped(text).map((name) => columnNamed(table, name)));
+  const unclear = typed.flat().find((of) => "why" in of);
+  if (unclear && "why" in unclear) return unclear;
+  const [levelsBy, joinedBy] = typed.map((names) => names.flatMap((of) => ("name" in of ? [of.name] : [])));
   const every = options.conformers === "every";
   // (a property named that no entry carries: refused, not read as none)
   for (const [what, names] of [["Levels by", levelsBy], ["Joined by", joinedBy]] as const) {
@@ -562,72 +570,4 @@ export function diagramSaid(d: DiagramValue): string {
   for (const l of d.levels) if (l.bondings) bonded.set(l.bondings, [...(bonded.get(l.bondings) ?? []), l.name]);
   const bondings = [...bonded].map(([n, names]) => `${names.join(", ")}: one compound in ${countWord(n)} bondings`);
   return `${d.levels.length} levels \u00b7 relative to ${d.reference}${sums.length ? ` \u00b7 ${sums.join("; ")}` : ""}${bondings.length ? ` \u00b7 ${bondings.join("; ")}` : ""}${left ? ` \u00b7 ${left} left${names}` : ""}`;
-}
-
-/** How many bondings a compound is drawn in, as a workspace's file keeps it: two at least, else none. */
-const bondingsIn = (v: unknown) => (Number.isInteger(v) && (v as number) >= 2 ? { bondings: v as number } : {});
-
-/** A level's compounds as a workspace's file keeps them, read back: each a formula, a count of one at least and its lowest's row, and its bondings where several; none where any does not read, or there are fewer than two. */
-function sumsIn(v: unknown): DiagramLevel["sums"] | undefined {
-  if (!Array.isArray(v) || v.length < 2) return undefined;
-  const out: NonNullable<DiagramLevel["sums"]> = [];
-  for (const p of v as Partial<NonNullable<DiagramLevel["sums"]>[number]>[]) {
-    const low = p?.lowest as Partial<DiagramLevel["lowest"]> | undefined;
-    if (typeof p?.formula !== "string" || !Number.isInteger(p.lowestOf) || p.lowestOf! < 1 || !low || !Number.isInteger(low.row)) return undefined;
-    out.push({ formula: p.formula, lowestOf: p.lowestOf!, lowest: { row: low.row!, ...(typeof low.entry === "string" ? { entry: low.entry } : {}), ...(Number.isFinite(low.number) ? { number: low.number } : {}) }, ...bondingsIn(p.bondings) });
-  }
-  return out;
-}
-
-/** A level's other entries as a workspace's file keeps them, read back: each a finite value and its row; none where there are none or any does not read. */
-function othersIn(v: unknown): DiagramOther[] | undefined {
-  if (!Array.isArray(v) || !v.length) return undefined;
-  const out: DiagramOther[] = [];
-  for (const o of v as Partial<DiagramOther>[]) {
-    if (!Number.isFinite(o?.value) || !Number.isInteger(o?.row)) return undefined;
-    out.push({
-      value: o.value!,
-      row: o.row!,
-      ...(typeof o.entry === "string" ? { entry: o.entry } : {}),
-      ...(Number.isFinite(o.number) ? { number: o.number } : {}),
-      ...(o.imaginary === "not computed" || (Array.isArray(o.imaginary) && o.imaginary.every(Number.isFinite)) ? { imaginary: o.imaginary } : {}),
-    });
-  }
-  return out;
-}
-
-/** An energy diagram as a workspace's file keeps it, read back: its axis, levels - each a finite value, a count of one at least - lines between levels it has, and what was left; none where any of that does not read. */
-export function diagramIn(v: unknown): DiagramValue | undefined {
-  const d = v as { kind?: unknown; axis?: unknown; reference?: unknown; levels?: unknown; links?: unknown; left?: unknown; unlisted?: unknown } | null;
-  const axis = axisIn(d?.axis);
-  if (!d || d.kind !== "diagram" || !axis || typeof d.reference !== "string" || !Array.isArray(d.levels) || !Array.isArray(d.links)) return undefined;
-  const levels: DiagramLevel[] = [];
-  for (const l of d.levels as Partial<DiagramLevel>[]) {
-    const low = l?.lowest as Partial<DiagramLevel["lowest"]> | undefined;
-    if (typeof l?.name !== "string" || !Number.isFinite(l.value) || !Number.isInteger(l.lowestOf) || l.lowestOf! < 1 || !low || !Number.isInteger(low.row)) return undefined;
-    levels.push({
-      name: l.name,
-      ...(typeof l.of === "string" && l.of ? { of: l.of } : {}),
-      value: l.value!,
-      lowestOf: l.lowestOf!,
-      lowest: {
-        row: low.row!,
-        ...(typeof low.entry === "string" ? { entry: low.entry } : {}),
-        ...(Number.isFinite(low.number) ? { number: low.number } : {}),
-        ...(low.imaginary === "not computed" || (Array.isArray(low.imaginary) && low.imaginary.every(Number.isFinite)) ? { imaginary: low.imaginary } : {}),
-      },
-      ...(sumsIn(l.sums) ? { sums: sumsIn(l.sums) } : {}),
-      ...bondingsIn(l.bondings),
-      ...(Number.isInteger(l.column) && l.column! >= 0 ? { column: l.column } : {}),
-      ...(othersIn(l.others) ? { others: othersIn(l.others) } : {}),
-      ...(typeof l.named === "string" && l.named ? { named: l.named } : {}),
-    });
-  }
-  const links: [number, number][] = [];
-  for (const k of d.links as unknown[]) {
-    if (!Array.isArray(k) || k.length !== 2 || !k.every((i) => Number.isInteger(i) && i >= 0 && i < levels.length)) return undefined;
-    links.push([k[0], k[1]]);
-  }
-  const unlisted = Array.isArray(d.unlisted) && d.unlisted.length && d.unlisted.every((n: unknown) => typeof n === "string") ? { unlisted: d.unlisted as string[] } : {};
-  return { kind: "diagram", axis, reference: d.reference, levels, links, left: leftIn(d.left), ...unlisted };
 }

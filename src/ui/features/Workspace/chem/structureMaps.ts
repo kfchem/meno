@@ -4,32 +4,100 @@
  * selected - the one right-clicked Before, each other After - and kept on the
  * page, not on an arrow. A map is the same as an arrow's (chem/atomMap
  * `ArrowAtomMap`: Before its reactant side, After its product side); what it
- * shows goes on the drawing as an arrow's does, and on its structures'
- * molecules in 3D too: there, every atom's number, its hydrogens' with it.
+ * shows goes on the drawing and on its structures' molecules in 3D as an
+ * arrow's does: in 3D, every atom's number, its hydrogens' with it - here
+ * worked out for both (`numbers3d`).
  */
 import type { Molecule } from "../../../../lib/chem/molecule";
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { numberedLike } from "../../../../lib/chem/referenceNumbering";
-import type { ArrowAtomMap, Model, Molecule3D } from "../store/types";
+import type { Arrow, ArrowAtomMap, Model, Molecule3D } from "../store/types";
 import { linkOf } from "../utils/drawnLink";
-import { beforeNumbers, mapShows, mapStanding } from "./atomMap";
+import { linesOf, mapShows, mapStanding } from "./atomMap";
+import { aloneNumbers, schemeNumbers, type MapNumbers } from "./schemeNumbers";
 
-/** A map kept between two structures on the page, numbered as it was made. */
-export type StructureMap = { id: number; map: ArrowAtomMap };
+/** A map kept between two structures on the page, numbered as it was made; made on a catalytic cycle's arrow (chem/cycleMaps), of that cycle, by its id: it goes with it. */
+export type StructureMap = { id: number; map: ArrowAtomMap; cycle?: number };
 
 /**
- * Each atom's number on a ready map's sides in 3D: Before's heavy atoms one
- * after another as they stand in 3D - the numbers the drawing shows - then
- * its hydrogens, after them in the same order; each of After's atoms its
- * Before atom's. 0 for none.
+ * Any map on the page as what it shows is written from it: an arrow's, with
+ * that arrow's kind, heads and branches - a map of an arrow come to mean no reaction
+ * shows nothing (chem/atomMap `mapStanding`) - or one between structures.
+ */
+export type PageMap = { map: ArrowAtomMap } & Partial<Pick<Arrow, "kind" | "heads" | "branches">>;
+
+/**
+ * Each atom's number on a ready map's sides in 3D, as the map alone numbers
+ * them (chem/schemeNumbers): Before's heavy atoms one after another as they
+ * stand in 3D - the numbers the drawing shows - then its hydrogens, after
+ * them in the same order; each of After's atoms its Before atom's. 0 for none.
  */
 export function sideNumbers(map: ArrowAtomMap): { before: number[]; after: number[] } {
-  const mapping = map.maps[map.chosen] ?? map.maps[0];
-  const before = beforeNumbers(map);
-  const after = new Array<number>(map.product.atoms.length).fill(0);
-  if (!mapping) return { before, after };
-  mapping.forEach((r, j) => (after[j] = r >= 0 ? (before[r] ?? 0) : 0));
+  const { before, after } = aloneNumbers(map);
   return { before, after };
+}
+
+/** Which map on the page: an arrow's, or one between structures. */
+export type MapKey = { arrow: number } | { structureMap: number };
+
+/** Any map on the page, as a scheme reads it (chem/schemeNumbers): which map it is, and where it stands - its arrow's middle, or the middle of its Before as drawn. */
+export type PageMapAt = PageMap & { key: MapKey; at: { x: number; y: number } };
+
+/** Every map on the page: the arrows', in their order, then those between structures. */
+export function pageMaps(page: { arrows: readonly Arrow[]; structureMaps?: readonly StructureMap[]; model: Pick<Model, "atoms"> }): PageMapAt[] {
+  const out: PageMapAt[] = [];
+  for (const a of page.arrows) if (a.atomMap) out.push({ map: a.atomMap, kind: a.kind, heads: a.heads, branches: a.branches, key: { arrow: a.id }, at: { x: a.x, y: a.y } });
+  if (!page.structureMaps?.length) return out;
+  const place = new Map(page.model.atoms.map((a) => [a.id, a]));
+  for (const m of page.structureMaps) {
+    const atoms = m.map.reactant.drawnFrom.flatMap((id) => (id != null && place.has(id) ? [place.get(id)!] : []));
+    const box = atoms.length ? atoms.reduce((b, a) => ({ x0: Math.min(b.x0, a.x), x1: Math.max(b.x1, a.x), y0: Math.min(b.y0, a.y), y1: Math.max(b.y1, a.y) }), { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity }) : null;
+    out.push({ map: m.map, key: { structureMap: m.id }, at: box ? { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 } : { x: 0, y: 0 } });
+  }
+  return out;
+}
+
+/** Whether two keys name one map. */
+export const sameMap = (p: MapKey, q: MapKey) => ("arrow" in p ? "arrow" in q && p.arrow === q.arrow : "structureMap" in q && p.structureMap === q.structureMap);
+
+/** The page's maps in their schemes: each map, and by its place, its numbers and its scheme - none where it does not stand. */
+export type PageSchemes = {
+  maps: PageMapAt[];
+  /** By its place in `maps`: its numbers and its scheme, or none where it does not stand. */
+  of: (MapNumbers & { keys: MapKey[]; shown: boolean; own: number[] | null } | null)[];
+};
+
+/** The page last read into schemes, and what they were: read again only once its drawing, its arrows or its maps between structures are others. */
+let lastRead: { arrows: readonly Arrow[]; structureMaps?: readonly StructureMap[]; model: Model; out: PageSchemes } | null = null;
+
+/**
+ * The page's maps in their schemes (chem/schemeNumbers): of each map that stands - shown or hidden - its numbers, and its scheme's maps
+ * and whether any of them is shown. A map that does not stand (of a drawing changed since, or of an arrow that means no reaction) is in none.
+ */
+export function pageSchemes(page: { arrows: readonly Arrow[]; structureMaps?: readonly StructureMap[]; model: Model }): PageSchemes {
+  if (lastRead && lastRead.arrows === page.arrows && lastRead.structureMaps === page.structureMaps && lastRead.model === page.model) return lastRead.out;
+  const out = schemesRead(page);
+  lastRead = { arrows: page.arrows, structureMaps: page.structureMaps, model: page.model, out };
+  return out;
+}
+
+function schemesRead(page: { arrows: readonly Arrow[]; structureMaps?: readonly StructureMap[]; model: Model }): PageSchemes {
+  const maps = pageMaps(page);
+  const standing = maps.map((m, k) => ({ m, k })).filter(({ m }) => mapShows(mapStanding({ ...m, atomMap: m.map }, page.model)));
+  const found = schemeNumbers(standing.map(({ m }) => m));
+  const of: PageSchemes["of"] = maps.map(() => null);
+  standing.forEach(({ k }, s) => {
+    const n = found.maps[s];
+    const scheme = found.schemes[n.scheme];
+    of[k] = { ...n, keys: scheme.maps.map((x) => standing[x].m.key), shown: scheme.maps.some((x) => standing[x].m.map.shown), own: scheme.own };
+  });
+  return { maps, of };
+}
+
+/** Of `pageSchemes`, the map `key` names, or none where it does not stand. */
+export function schemeOfMap(schemes: PageSchemes, key: MapKey): PageSchemes["of"][number] {
+  const k = schemes.maps.findIndex((m) => sameMap(m.key, key));
+  return k < 0 ? null : schemes.of[k];
 }
 
 /**
@@ -43,7 +111,7 @@ export function sideNumbers(map: ArrowAtomMap): { before: number[]; after: numbe
 export function sideMolecules(side: ArrowAtomMap["reactant"], molecules3d: readonly Molecule3D[], model: Model, anyLink = false): Map<number, number> {
   const out = new Map<number, number>();
   for (const m of molecules3d) {
-    if (!m.drawnFrom || (!anyLink && linkOf(m, model) !== "live")) continue;
+    if (!m.drawnFrom) continue;
     const first = m.drawnFrom.find((id) => id != null);
     if (first == null) continue;
     for (let from = side.drawnFrom.indexOf(first); from >= 0; from = side.drawnFrom.indexOf(first, from + 1)) {
@@ -51,10 +119,10 @@ export function sideMolecules(side: ArrowAtomMap["reactant"], molecules3d: reado
       const start = from - m.drawnFrom.indexOf(first);
       if (start < 0 || start + m.atoms.length > side.atoms.length) continue;
       const same = m.atoms.every((a, i) => a.el === side.atoms[start + i].el && m.drawnFrom![i] === side.drawnFrom[start + i]);
-      if (same) {
-        out.set(m.id, start);
-        break;
-      }
+      if (!same) continue;
+      // (its tie to the drawing asked last, of the side's own molecules alone: it reads the structure through)
+      if (anyLink || linkOf(m, model) === "live") out.set(m.id, start);
+      break;
     }
   }
   return out;
@@ -84,26 +152,36 @@ function framesNumbered(m: Molecule3D, side: ArrowAtomMap["reactant"], start: nu
   });
 }
 
+/** The molecules in 3D of the sides of any of `maps`, whatever has become of their drawing since: those a map's numbers may stand on. */
+export function molecules3dOf(maps: readonly Pick<PageMap, "map">[], molecules3d: readonly Molecule3D[], model: Model): Set<number> {
+  return new Set(maps.flatMap(({ map }) => [map.reactant, map.product].flatMap((side) => [...sideMolecules(side, molecules3d, model, true).keys()])));
+}
+
 /**
- * What the page's maps put on its molecules in 3D: each atom's number, by
- * molecule id (0 for none), on the molecules of ready maps shown - frame by
- * frame (`framesNumbered`), the first frame's and the rest's apart - and the
+ * What maps put on the page's molecules in 3D - an arrow's and those
+ * between structures alike (`PageMap`): each atom's number, by molecule id
+ * (0 for none), on the molecules of ready maps shown - frame by frame
+ * (`framesNumbered`), the first frame's and the rest's apart - and the
  * molecules of any map, shown or not, to be cleared of numbers it put there.
+ * A map's numbers are its scheme's where given (chem/schemeNumbers), else
+ * its own alone; a molecule two maps of one scheme number has the same
+ * number on each atom from either, and takes each from the first that
+ * gives it one.
  */
 export function numbers3d(
-  maps: readonly StructureMap[],
+  maps: readonly (PageMap & { numbers?: { before: readonly number[]; after: readonly number[] } })[],
   molecules3d: readonly Molecule3D[],
   model: Model,
-): { numbers: Map<number, { first: number[]; rest: (number[] | null)[]; from: number }>; touched: Set<number> } {
-  const numbers = new Map<number, { first: number[]; rest: (number[] | null)[]; from: number }>();
+): { numbers: Map<number, { first: number[]; rest: (number[] | null)[] }>; touched: Set<number> } {
+  const numbers = new Map<number, { first: number[]; rest: (number[] | null)[] }>();
   const touched = new Set<number>();
-  for (const [k, { map }] of maps.entries()) {
+  for (const { map, numbers: given, ...arrow } of maps) {
     const sides = [
       { side: map.reactant, key: "before" as const },
       { side: map.product, key: "after" as const },
     ];
-    const ready = map.shown && mapShows(mapStanding({ atomMap: map }, model));
-    const n = ready ? sideNumbers(map) : null;
+    const ready = map.shown && mapShows(mapStanding({ ...arrow, atomMap: map }, model));
+    const n = ready ? (given ?? sideNumbers(map)) : null;
     for (const { side, key } of sides) {
       // (a map of a drawing changed since: its numbers taken off its molecules, whatever their tie to it now)
       for (const [id, start] of sideMolecules(side, molecules3d, model, true)) {
@@ -111,11 +189,20 @@ export function numbers3d(
         const m = molecules3d.find((x) => x.id === id)!;
         if (!n || linkOf(m, model) !== "live") continue;
         const [first, ...rest] = framesNumbered(m, side, start, n[key]);
-        numbers.set(id, { first: first ?? new Array<number>(m.atoms.length).fill(0), rest, from: k });
+        const had = numbers.get(id);
+        const these = { first: first ?? new Array<number>(m.atoms.length).fill(0), rest };
+        numbers.set(id, had ? { first: merged(had.first, these.first)!, rest: had.rest.map((f, k) => merged(f, these.rest[k] ?? null)) } : these);
       }
     }
   }
   return { numbers, touched };
+}
+
+/** Two numberings of one frame as one: each atom's from the first that gives it one; a frame neither numbers, none. */
+function merged(p: number[] | null, q: number[] | null): number[] | null {
+  if (!p) return q;
+  if (!q) return p;
+  return p.map((k, i) => k || q[i] || 0);
 }
 
 /**
@@ -143,6 +230,13 @@ export function conformersSaid(map: ArrowAtomMap, molecules3d: readonly Molecule
     ...(before.unnumbered ? [`Not numbered: ${before.unnumbered} of ${one(before.frames)} of Before`] : []),
     ...(after.unnumbered ? [`Not numbered: ${after.unnumbered} of ${one(after.frames)} of After`] : []),
   ];
+}
+
+/** A map as pasted, its conformers paired (`pairs`) only where each side's one molecule in 3D came with it: frames of molecules left behind are none of the copy's, whose reaction in 3D is then written of the map's own two. */
+export function pairsHeld(map: ArrowAtomMap, molecules3d: readonly Molecule3D[], model: Model): ArrowAtomMap {
+  if (!map.pairs || [map.reactant, map.product].every((side) => sideMolecules(side, molecules3d, model).size === 1)) return map;
+  const { pairs: _pairs, ...rest } = map;
+  return rest;
 }
 
 /**
@@ -201,9 +295,12 @@ export function conformerPairs(map: ArrowAtomMap, molecules3d: readonly Molecule
  * - the reactants' numbering, as *Export reaction in 3D* writes the map's
  * own two. Null where a frame paired is gone, or no longer numbered.
  */
-export function pairedSdf(map: ArrowAtomMap, molecules3d: readonly Molecule3D[], model: Model, title: string): string | null {
+export function pairedSdf(map: ArrowAtomMap, molecules3d: readonly Molecule3D[], model: Model, title: string, numbers: readonly number[] = aloneNumbers(map).file.before): string | null {
   if (!map.pairs) return null;
-  const n = sideNumbers(map);
+  // (each atom's line from 1, in its number's order - a scheme's numbers have gaps in one step - each of After's its Before atom's)
+  const line = linesOf(numbers);
+  const mapping = map.maps[map.chosen] ?? map.maps[0] ?? [];
+  const n = { before: line.map((k) => k + 1), after: map.product.atoms.map((_, j) => (mapping[j] >= 0 ? line[mapping[j]] + 1 : 0)) };
   const before = sideFrames(map.reactant, n.before, molecules3d, model);
   const after = sideFrames(map.product, n.after, molecules3d, model);
   if (!before || !after) return null;
@@ -215,7 +312,7 @@ export function pairedSdf(map: ArrowAtomMap, molecules3d: readonly Molecule3D[],
     if (!xyz) return null;
     const atoms = new Array<{ el: string; x: number; y: number; z: number; charge?: number }>(m.atoms.length);
     m.atoms.forEach((a, i) => (atoms[f.numbers[i] - 1] = { el: a.el, x: xyz[3 * i], y: xyz[3 * i + 1], z: xyz[3 * i + 2], ...(a.charge ? { charge: a.charge } : {}) }));
-    const bonds = m.bonds.map((b) => ({ a1: f.numbers[b.a1] - 1, a2: f.numbers[b.a2] - 1, order: b.order }));
+    const bonds = m.bonds.map((b) => ({ a1: f.numbers[b.a1] - 1, a2: f.numbers[b.a2] - 1, order: b.order, ...(b.quadruple ? { quadruple: true as const } : {}) }));
     return writeMolfile3d(atoms, bonds, { title: `${title} ${name}` }) + "$$$$\n";
   };
   let out = "";
@@ -238,14 +335,14 @@ function sideRead(v: unknown): ArrowAtomMap["reactant"] | null {
   if (!s || !Array.isArray(s.atoms) || !Array.isArray(s.bonds) || !Array.isArray(s.drawnFrom) || s.drawnFrom.length !== s.atoms.length) return null;
   const n = s.atoms.length;
   const atoms: ArrowAtomMap["reactant"]["atoms"] = [];
-  for (const a of s.atoms as { el?: unknown; x?: unknown; y?: unknown; z?: unknown; charge?: unknown }[]) {
-    if (typeof a?.el !== "string" || !isNum(a.x) || !isNum(a.y) || !isNum(a.z) || (a.charge != null && !Number.isInteger(a.charge))) return null;
-    atoms.push({ el: a.el, x: a.x, y: a.y, z: a.z, ...(a.charge ? { charge: a.charge as number } : {}) });
+  for (const a of s.atoms as { el?: unknown; x?: unknown; y?: unknown; z?: unknown; charge?: unknown; isotope?: unknown }[]) {
+    if (typeof a?.el !== "string" || !isNum(a.x) || !isNum(a.y) || !isNum(a.z) || (a.charge != null && !Number.isInteger(a.charge)) || (a.isotope != null && !Number.isInteger(a.isotope))) return null;
+    atoms.push({ el: a.el, x: a.x, y: a.y, z: a.z, ...(a.charge ? { charge: a.charge as number } : {}), ...(a.isotope ? { isotope: a.isotope as number } : {}) });
   }
   const bonds: ArrowAtomMap["reactant"]["bonds"] = [];
-  for (const b of s.bonds as { a1?: unknown; a2?: unknown; order?: unknown }[]) {
+  for (const b of s.bonds as { a1?: unknown; a2?: unknown; order?: unknown; quadruple?: unknown }[]) {
     if (!isIndex(b?.a1, n) || !isIndex(b.a2, n) || !isNum(b.order)) return null;
-    bonds.push({ a1: b.a1, a2: b.a2, order: b.order });
+    bonds.push({ a1: b.a1, a2: b.a2, order: b.order, ...(b.quadruple === true ? { quadruple: true } : {}) });
   }
   const drawnFrom = (s.drawnFrom as unknown[]).map((id) => (Number.isInteger(id) ? (id as number) : null));
   return { atoms, bonds, drawnFrom };
@@ -263,59 +360,56 @@ function numbersRead(v: unknown, n: number): boolean {
   return Array.isArray(v) && v.length === n && new Set(v).size === n && v.every((k) => Number.isInteger(k) && k >= 1 && k <= n);
 }
 
-/** What Before's atoms show for their numbers, as a file keeps it: one for each atom, a locant's text or null. */
-function textsRead(v: unknown, n: number): boolean {
-  const text = (t: unknown) => {
-    if (t === null) return true;
-    const l = t as { base?: unknown; sup?: unknown } | undefined;
-    return typeof l?.base === "string" && l.base.length > 0 && (l.sup === undefined || typeof l.sup === "string");
-  };
-  return Array.isArray(v) && v.length === n && v.every(text);
-}
-
 /** Before's atoms whose numbers are Meno's own, as a file keeps them: each an atom's index, none twice. */
 function ownRead(v: unknown, n: number): boolean {
   return Array.isArray(v) && new Set(v).size === v.length && v.every((k) => Number.isInteger(k) && k >= 0 && k < n);
 }
 
-/** The maps between structures a workspace's file keeps (`structureMaps`), each read whole or left out; numbered from 1, in order. */
+/** A map as a workspace's file or a copy's record has it - an arrow's (`atomMap`) or one between structures alike - read whole, or null where it is not one. */
+export function readMap(v: unknown): ArrowAtomMap | null {
+  const m = v as Partial<Record<keyof ArrowAtomMap, unknown>> | null | undefined;
+  const reactant = sideRead(m?.reactant);
+  const product = sideRead(m?.product);
+  if (!m || typeof m.drawnAs !== "string" || !reactant || !product || !Array.isArray(m.maps)) return null;
+  const all = m.maps as unknown[];
+  // (a partial map's product atoms with none -1; a complete one's every one paired)
+  const complete = m.complete === true;
+  if (!all.every((k) => Array.isArray(k) && k.length === product.atoms.length && k.every((r) => isIndex(r, reactant.atoms.length) || (!complete && r === -1)))) return null;
+  if (!isIndex(m.chosen, Math.max(1, all.length))) return null;
+  const numbered = numbersRead(m.numbers, reactant.atoms.length);
+  // (the structures left out as it was made, none of its own atoms; and those taken in with a doubt, each of its own: another's, as a paste once left them, are none)
+  const own = new Set([...reactant.drawnFrom, ...product.drawnFrom]);
+  const idsRead = (v: unknown, its: boolean) => (Array.isArray(v) ? (v as unknown[]).filter((id): id is number => Number.isInteger(id) && own.has(id as number) === its) : []);
+  const [left, doubted] = [idsRead(m.left, false), idsRead(m.doubted, true)];
+  return {
+    drawnAs: m.drawnAs,
+    reactant,
+    product,
+    maps: all as number[][],
+    complete: complete && all.length > 0,
+    chosen: m.chosen,
+    shown: m.shown !== false,
+    // (Before's numbers, where renumbered: each atom one of 1 to n, none twice - else as it holds them)
+    ...(numbered ? { numbers: m.numbers as number[] } : {}),
+    // (and with them those Meno's own order numbered: kept only with the numbers)
+    ...(numbered && ownRead(m.own, reactant.atoms.length) ? { own: m.own as number[] } : {}),
+    // (its conformers paired, by frame: kept where each is a frame's number, a frame not there said so when it is written)
+    ...(pairsRead(m.pairs) ? { pairs: m.pairs as { before: number[]; after: number[] } } : {}),
+    ...(left.length ? { left } : {}),
+    ...(doubted.length ? { doubted } : {}),
+  };
+}
+
+/** The maps between structures a workspace's file or a copy's record keeps (`structureMaps`), each read whole (`readMap`) or left out; numbered from 1, in order. */
 export function readStructureMaps(v: unknown): { maps: StructureMap[]; left: number } {
   const maps: StructureMap[] = [];
   let left = 0;
   for (const e of Array.isArray(v) ? v : []) {
-    const m = (e as { map?: unknown } | null)?.map as Partial<Record<keyof ArrowAtomMap, unknown>> | undefined;
-    const reactant = sideRead(m?.reactant);
-    const product = sideRead(m?.product);
-    const all = Array.isArray(m?.maps) ? (m!.maps as unknown[]) : null;
-    // (a partial map's product atoms with none -1; a complete one's every one paired)
-    const complete = m?.complete === true;
-    const ok =
-      !!m && typeof m.drawnAs === "string" && reactant && product && all &&
-      all.every((k) => Array.isArray(k) && k.length === product.atoms.length && k.every((r) => isIndex(r, reactant.atoms.length) || (!complete && r === -1))) &&
-      Number.isInteger(m.chosen) && (m.chosen as number) >= 0 && (m.chosen as number) < Math.max(1, all.length);
-    if (!ok) {
-      left++;
-      continue;
-    }
-    maps.push({
-      id: maps.length + 1,
-      map: {
-        drawnAs: m.drawnAs as string,
-        reactant: reactant!,
-        product: product!,
-        maps: all as number[][],
-        complete: complete && all!.length > 0,
-        chosen: m.chosen as number,
-        shown: m.shown !== false,
-        // (Before's numbers, where renumbered: each atom one of 1 to n, none twice - else as it holds them)
-        ...(numbersRead(m.numbers, reactant!.atoms.length) ? { numbers: m.numbers as number[] } : {}),
-        // (and with them what its atoms show for them - 4a, 1' - and those Meno's own order numbered: each kept only with the numbers)
-        ...(numbersRead(m.numbers, reactant!.atoms.length) && textsRead(m.texts, reactant!.atoms.length) ? { texts: m.texts as ArrowAtomMap["texts"] } : {}),
-        ...(numbersRead(m.numbers, reactant!.atoms.length) && ownRead(m.own, reactant!.atoms.length) ? { own: m.own as number[] } : {}),
-        // (its conformers paired, by frame: kept where each is a frame's number, a frame not there said so when it is written)
-        ...(pairsRead(m.pairs) ? { pairs: m.pairs as { before: number[]; after: number[] } } : {}),
-      },
-    });
+    const { map: kept, cycle } = (e ?? {}) as { map?: unknown; cycle?: unknown };
+    const map = readMap(kept);
+    // (with it the catalytic cycle it was made on, by its id in the file)
+    if (map) maps.push({ id: maps.length + 1, map, ...(Number.isInteger(cycle) ? { cycle: cycle as number } : {}) });
+    else left++;
   }
   return { maps, left };
 }

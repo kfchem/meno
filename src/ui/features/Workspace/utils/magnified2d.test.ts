@@ -92,7 +92,7 @@ describe("a structure in 2D shown magnified", () => {
       {
         name: "a Clean-up's places, given at true size",
         run: (st) =>
-          st().relayout({ atoms: [{ id: 1, x: -L, y: 0 }, { id: 2, x: 0, y: 0 }, { id: 3, x: L, y: 0 }, { id: 4, x: 2 * L, y: 0 }], bonds: [] } as never),
+          st().relayout({ change: { atoms: [{ id: 1, x: -L, y: 0 }, { id: 2, x: 0, y: 0 }, { id: 3, x: L, y: 0 }, { id: 4, x: 2 * L, y: 0 }], bonds: [] }, labels: [], drawnOut: [] }),
       },
       { name: "a bond deleted - two structures, each as large", run: (st) => st().deleteBond(11) },
       { name: "an atom dropped onto another", run: (st) => st().replaceDraggedAtomWith(4, 3) },
@@ -123,7 +123,9 @@ describe("a structure in 2D shown magnified", () => {
     }
     expect(magnifiedOfAtom(joined.atoms.find((a) => a.id === 50)!)).toBe(K);
     doc.undo();
-    expect(doc.getState()).toBe(before);
+    // (the page as it was - but for its counter of ids: what the join was given is not given again, docs/REFERENCES.md *Ids*)
+    expect(doc.getState().model).toBe(before.model);
+    expect(doc.getState()).toEqual({ ...before, nextId: doc.getState().nextId });
     expect(magnifiedOfAtom(st().model.atoms.find((a) => a.id === 50)!)).toBe(1);
     expect(magnifiedOfAtom(st().model.atoms.find((a) => a.id === 1)!)).toBe(K);
   });

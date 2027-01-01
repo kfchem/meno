@@ -5,16 +5,21 @@ import { writeClipboard } from "../../../lib/clipboard";
 import { withText } from "../../../lib/binary/png";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { ACS_1996, inPoints } from "../../../lib/chem/style";
+import { labelFont } from "../../../lib/chem/labelFonts";
 import { structureInDrop, structureOnClipboard } from "./chem/fromClipboard";
-import { onlySolids, pictureDpiFor, pictureItems, rasterFrame, structureInPicture, structurePicture } from "./picture";
+import { laidOut, onlySolids, pictureDpiFor, pictureItems, rasterFrame, solidsPng, structurePicture } from "./picture";
+import { structureInPicture } from "./structureInPicture";
+import "../../../testing/exportingThere";
+import { useCopiedPicture } from "../../../lib/settings/copiedPicture";
 import { SolidsNotDrawn, type Layout } from "../../../lib/chem/layout2d";
 import { emfRecords } from "../../../lib/chem/emf";
-import { ballSegmentsFor, PICTURE_CONTEXT, tilesOf } from "./render3d";
+import { ballSegmentsFor, tilesOf } from "./render3d";
+import { PICTURE_CONTEXT } from "./utils/pictureRenderer";
 import type { Model } from "./store/types";
 import { readRecord, recordText } from "./utils/copyPaste";
 
 // (the molecules in 3D drawn as the canvas draws them - a test has no WebGL: a stand-in canvas where they are, or, `drawn` false, none)
-const drawing = vi.hoisted(() => ({ drawn: true }));
+const drawing = vi.hoisted(() => ({ drawn: true, images: 0 }));
 vi.mock("./render3d", async (real) => {
   const own = await real<typeof import("./render3d")>();
   const { solidsBounds } = await import("../../../lib/chem/layout2d");
@@ -24,12 +29,13 @@ vi.mock("./render3d", async (real) => {
   };
   return {
     ...own,
-    solidsDrawn: drawn,
     solidsDrawnInSteps: async (ms: unknown, layout: { solids?: Parameters<typeof solidsBounds>[0] }) => drawn(ms, layout),
-    solidsImageOn: (d: { bounds: { min: { x: number; y: number }; max: { x: number; y: number } } }, layout: { solidsImage?: unknown }) => {
+    solidsImageOn: async (d: { bounds: { min: { x: number; y: number }; max: { x: number; y: number } } }, layout: { solidsImage?: unknown }) => {
+      drawing.images++;
       layout.solidsImage = { href: "data:image/png;base64,AAAA", bounds: d.bounds };
-      return { png: new Uint8Array([137, 80, 78, 71]), rgba: new Uint8Array(4), width: 1, height: 1, bounds: d.bounds };
+      return new Uint8Array([137, 80, 78, 71]);
     },
+    solidsPicture: (d: { bounds: unknown }, png: Uint8Array) => ({ png, rgba: new Uint8Array(4), width: 1, height: 1, bounds: d.bounds }),
   };
 });
 afterEach(() => {
@@ -83,6 +89,48 @@ describe("pictures of a structure", () => {
     const records = emfRecords(items[1].bytes!)!;
     expect(records.filter((r) => r.type === 114)).toHaveLength(1);
     expect(records.filter((r) => r.type === 42)).toHaveLength(0);
+  });
+
+  it("draw the PNG with its letters as shapes, Japanese ones too, whole at the first drawing: a web view reads a typeface an image carries only later", async () => {
+    // (Meno's own files, which the page has its letters from; Arial is not to be had here, and is drawn in Meno's)
+    vi.stubGlobal("fetch", async (url: string) => {
+      const b = readFileSync(new URL(`../../../../${/(?:src|src-tauri)\/(?:assets|resources)\/.*$/.exec(url)![0]}`, import.meta.url));
+      return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) };
+    });
+    const drawn: Blob[] = [];
+    vi.stubGlobal("document", {
+      createElement: () => ({ getContext: () => ({ drawImage: () => undefined }), toBlob: (done: (b: Blob) => void) => done(new Blob([PIXEL])) }),
+    });
+    vi.stubGlobal("Image", class { src = ""; decode = async () => undefined; });
+    const made = vi.spyOn(URL, "createObjectURL").mockImplementation((b) => (drawn.push(b as Blob), "blob:one"));
+    try {
+      const words = (font?: string) => ({ ...model, captions: [{ id: 5, x: 0, y: 3, text: "\u6C34 (aq.)", ...(font ? { font } : {}) }] });
+      for (const font of [undefined, "Arial", "Times New Roman"]) {
+        drawn.length = 0;
+        const items = await pictureItems(words(font), aromatic, { ...ACS_1996, fontFamily: "IBM Plex Sans" }, new Set(["png"] as const));
+        expect(items.map((i) => i.flavor)).toEqual(["png"]);
+        const svgs = drawn.filter((b) => b.type === "image/svg+xml");
+        expect(svgs).toHaveLength(1);
+        const svg = await svgs[0].text();
+        // (no text, so no typeface to wait for: the letters of the nitrogen's label and of the words, the Japanese one's among them)
+        expect(svg).not.toMatch(/<text|@font-face|font-family/);
+        const outline = labelFont("IBM Plex Sans").outline("\u6C34")!;
+        expect(outline.length).toBeGreaterThan(10);
+        const commands = [...svg.matchAll(/ d="([^"]*Q[^"]*)"/g)].map((m) => m[1].replace(/[^A-Z]/g, ""));
+        expect(commands.some((c) => c.startsWith(outline.map((o) => o.type).join("")))).toBe(true);
+      }
+      // (and what is written over molecules in 3D, laid on their own drawing)
+      const { layout, opts } = laidOut(words("Arial"), aromatic, ACS_1996);
+      drawn.length = 0;
+      const canvas = { width: 10, height: 10 } as HTMLCanvasElement;
+      await solidsPng({ ...layout, solidsTexts: layout.texts }, opts, [{ canvas, bounds: { min: { x: 0, y: 0 }, max: { x: 1, y: 1 } }, pxPerWorld: 1 }], 300);
+      const [over] = drawn.filter((b) => b.type === "image/svg+xml");
+      expect(await over.text()).toContain("<path");
+      expect(await over.text()).not.toMatch(/<text|@font-face|font-family/);
+    } finally {
+      made.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("of molecules in 3D that could not be drawn are none - alone or beside a drawing - and the copy is told why (SolidsNotDrawn)", async () => {
@@ -165,6 +213,30 @@ describe("a drop", () => {
 });
 
 describe("the resolution a copied picture is made at", () => {
+  it("is noted for Settings where the molecules in 3D were too large for the one asked for, and not where they were not", async () => {
+    const solid = { atoms: [{ el: "O", x: 0, y: 0, z: 0 }], bonds: [], at: { x: 6, y: 0 } };
+    const part = { ...model, molecules3d: [solid] };
+    const { layout } = laidOut(part, aromatic, ACS_1996);
+    // (the stand-in canvas has one pixel to the page's unit: this many to the inch)
+    const at = Math.floor(96 / layout.zoom + 1e-6);
+    // (Settings offers three; any may be asked for)
+    const asked = (dpi: number) => dpi as 300;
+    await pictureItems(part, aromatic, ACS_1996, undefined, asked(at));
+    expect(useCopiedPicture.getState().lowered).toBeNull();
+    await pictureItems(part, aromatic, ACS_1996, undefined, asked(at + 200));
+    expect(useCopiedPicture.getState().lowered).toEqual({ asked: at + 200, made: at });
+    // (a copy begun since the picture was drawn: what is said is that one's)
+    useCopiedPicture.setState({ lowered: null });
+    const before = drawing.images;
+    await pictureItems(part, aromatic, ACS_1996, undefined, asked(at + 200), () => drawing.images > before);
+    expect(drawing.images).toBe(before + 1);
+    expect(useCopiedPicture.getState().lowered).toBeNull();
+    // (a drawing alone, made as asked: the last copy's no longer said)
+    useCopiedPicture.setState({ lowered: { asked: 1200, made: 605 } });
+    await pictureItems(model, aromatic, ACS_1996, undefined, asked(at + 200));
+    expect(useCopiedPicture.getState().lowered).toBeNull();
+  });
+
   it("is the one asked for, or lower for a picture so large it would come to more than 48 million pixels", () => {
     // (a structure two by one and a half inches: 600 dpi is 1200 by 900 pixels)
     expect(pictureDpiFor(192, 144, 600)).toBe(600);

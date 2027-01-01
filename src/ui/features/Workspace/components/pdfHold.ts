@@ -1,15 +1,15 @@
 /**
  * What a press held still on a PDF does (docs/PDF.md, *Moving a stack*), as
- * a press held on any other thing on the page does: it takes hold of it and
- * selects it alone. At full size that is so on its rim, or anywhere on it
- * where its words are too small to read; elsewhere on it a hold selects its
- * words, or draws a box. An icon is taken hold of anywhere - a drag before
- * then moves it at once. One selected already stays with the rest: a drag
- * on an icon so moves the whole selection.
+ * a press held on any other thing on the page does: it takes hold of it -
+ * whole, anywhere on it, a page of its pages spread too - and selects it
+ * alone. Its words are selected, and a box drawn, by a drag with the select
+ * key held as it is pressed (./pdfPress), never by a hold. An icon is taken
+ * hold of anywhere - a drag before then moves it at once. One selected
+ * already stays with the rest: a drag on an icon so moves the whole
+ * selection.
  */
-export type PdfHold = "take" | "words" | null;
+export type PdfHold = "take" | null;
 
-export function pdfHold(p: { icon?: boolean }, at: { rim: boolean; readable: boolean; selected: boolean }): PdfHold {
-  if (p.icon) return at.selected ? null : "take";
-  return at.rim || !at.readable ? "take" : "words";
+export function pdfHold(p: { icon?: boolean }, at: { selected: boolean }): PdfHold {
+  return p.icon && at.selected ? null : "take";
 }

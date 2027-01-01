@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LIGANDS_NOT_STATED } from "../../../../lib/chem/ligandsNotStated";
-import { countsOnly, whyCounted } from "../../../../lib/whyCounted";
+import { countsOnly, reasonCut, whyCounted } from "../../../../lib/whyCounted";
 import type { Model } from "../store/types";
 import type { DrawnEntry } from "../workflow/entries";
 import { enumerated } from "../workflow/enumerate";
@@ -8,7 +8,8 @@ import { substituted } from "../workflow/substituents";
 import { template } from "../workflow/testdata/enumerationCases";
 import { drawnFromSmiles } from "../chem/testdata/identityCases";
 import { enumerateOutcome, runMenoDrawn } from "../workflow/meno";
-import { clock, drawnSaid } from "../workflow/programs";
+import { drawnSaid } from "../workflow/programs";
+import { clock } from "../workflow/programsKept";
 import { failuresSaid, type Failure } from "../workflow/failures";
 import { CARD, cardLines } from "./cardFace";
 import { textWidth } from "./texts";
@@ -143,6 +144,41 @@ describe("a step's line on its card, where it takes two lines", () => {
     }
     // (the sweep holds lines that do take two lines and break between parts)
     expect(between).toBeGreaterThan(0);
+  });
+});
+
+describe("a step's line where every one that failed gave one reason", () => {
+  const refused = (why: string, after = "") => timed(`1 of 3${DOT}${failuresSaid([{ kind: "refused", why }, { kind: "refused", why }], 3)}${after}`);
+
+  it("says the reason whole where two lines hold it", () => {
+    const line = refused("Bond orders unknown");
+    expect(line).toBe("0:00 \u00b7 1 of 3 \u00b7 2 of 3 failed (2: refused: Bond orders unknown)");
+    expect(shown(line).join(" ")).toBe(line);
+  });
+
+  it("cuts a long reason with an ellipsis, its count, its kind and what stands after it whole", () => {
+    const why = "This molecule has no hydrogens, or lacks some (two made up), so its charge and spin are not known; add them first.";
+    for (const after of ["", `${DOT}Reused`]) {
+      const laid = shown(refused(why, after));
+      const text = laid.join(" ");
+      expect(laid.length, text).toBeLessThanOrEqual(2);
+      const [, kept, rest] = /^0:00 \u00b7 1 of 3 \u00b7 2 of 3 failed \(2: refused: (.+)\u2026\)(.*)$/.exec(text)!;
+      expect(why.startsWith(kept), text).toBe(true);
+      expect(rest).toBe(after);
+      // (as much of it as there is room for: a word more would not go in)
+      expect(shown(refused(`${kept} wwwwwwww`, after)).join(" ")).not.toContain("wwwwwwww");
+    }
+  });
+
+  it("says as much of the reason as there is room for, the kind alone where there is none, and a line with no one reason as it is", () => {
+    const line = "1 of 3 \u00b7 2 of 3 failed (2: refused: Bond orders (two) unknown) \u00b7 Reused";
+    const room = (n: number) => reasonCut(line, (t) => t.length <= n);
+    expect(room(line.length)).toBe(line);
+    expect(room(line.length - 1)).toBe("1 of 3 \u00b7 2 of 3 failed (2: refused: Bond orders (two) unkno\u2026) \u00b7 Reused");
+    expect(room(50)).toBe("1 of 3 \u00b7 2 of 3 failed (2: refused: Bon\u2026) \u00b7 Reused");
+    expect(room(45)).toBe("1 of 3 \u00b7 2 of 3 failed (2: refused) \u00b7 Reused");
+    // (two kinds, each with its count: no one reason to cut; and one that says no reason)
+    for (const t of ["3 of 5 failed (2: the program stopped with an error: A.; 1: not converged)", "2 of 3 failed (2: refused)", "3 set aside (2: stereo open; 1: too many)"]) expect(reasonCut(t, () => false)).toBe(t);
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { colourHex, colourMix, COLORS } from "./colors";
+import { CARET, colourHex, colourMix, COLORS } from "./colors";
 
 /** src/App.css, where the tokens are set (read as text: Vitest hands a stylesheet imported raw over empty). */
 const css = readFileSync(new URL("../../App.css", import.meta.url), "utf8");
@@ -24,6 +24,14 @@ describe("the interface's colours in code and in CSS (docs/LOOK.md, Colours)", (
     expect(COLORS.hairline).toBe(token("gh-line"));
     expect(COLORS.ground).toBe(token("gh-base"));
     expect(COLORS.lightBase).toBe(token("accel-lightbase"));
+  });
+});
+
+describe("the text caret", () => {
+  it("is the highlight's blue, 2 px wide, in code and where the system draws it", () => {
+    expect(CARET.color).toBe(token("highlight"));
+    expect(CARET.widthPx).toBe(2);
+    expect(css).toMatch(/caret-color:\s*var\(--color-highlight\)/);
   });
 });
 

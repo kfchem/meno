@@ -4,11 +4,12 @@
 //! goes first, under a hidden name of its own, made to reach the disk, and
 //! only then put in place, in one step: a save that fails part way - the
 //! disk full, the drive taken away - leaves the file that was there as it
-//! was, and nothing of its own behind; Meno stopped as it writes, the file
-//! there is still as it was, its hidden copy perhaps left beside it. What
-//! the file had besides its bytes - its permissions, owner, extended
-//! attributes (a Finder tag), access list - it keeps, as far as the system
-//! lets it be kept.
+//! was, and nothing of its own behind. Meno closed as it writes, the write is
+//! given a moment to end and else given up, its hidden copy taken away
+//! (underway.rs); Meno stopped by force, or the computer, the file there is
+//! still as it was, that copy perhaps left beside it. What the file had
+//! besides its bytes - its permissions, owner, extended attributes (a Finder
+//! tag), access list - it keeps, as far as the system lets it be kept.
 //!
 //! The page may write only where it could have written through the file
 //! system plugin: where Open's or Save's dialog let it, a file dropped, or
@@ -22,6 +23,8 @@ use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_fs::FsExt;
+
+use crate::underway::{What, Write as UnderWay, WRITES};
 
 /// How many links are followed to the file a document is written to, as a system follows them.
 const MOST_LINKS: usize = 40;
@@ -201,12 +204,23 @@ pub async fn write_app_file(app: AppHandle, request: tauri::ipc::Request<'_>) ->
 
 /// Where Meno's own file `rel` is kept in its folder `base`, the folders on
 /// the way made: refused where `rel` is not a path inside it - whole, empty,
-/// stepping up (`..`), or leading out of it through a link.
+/// stepping up (`..`), or leading out of it through a link - or is in a
+/// folder whose contents Meno or a plugin runs (folders.rs `RUN`), however
+/// its name is written and wherever a link inside leads.
 fn app_file_at(base: &Path, rel: &str) -> Result<PathBuf, String> {
-    let path = base.join(crate::safe_relative(rel)?);
+    let relative = crate::safe_relative(rel)?;
+    // (never in a folder whose contents Meno or a plugin runs, however its name is written: folders.rs `RUN`)
+    let runs = || format!("{rel} is in a folder whose files Meno runs: the page may not write there");
+    let first = |p: &Path| p.components().next().and_then(|c| c.as_os_str().to_str()).is_some_and(crate::folders::runs_in);
+    if first(&relative) {
+        return Err(runs());
+    }
+    let path = base.join(relative);
     fs::create_dir_all(base).map_err(|e| format!("{}: {e}", base.display()))?;
     let home = fs::canonicalize(base).map_err(|e| format!("{}: {e}", base.display()))?;
     let inside = |p: &Path| fs::canonicalize(p).is_ok_and(|p| p.starts_with(&home));
+    // (where it is, as the system names it - another name for the same folder found out)
+    let runs_at = |p: &Path| p.strip_prefix(&home).is_ok_and(first);
     // (the folder it goes in: each that is there already inside, before any is made)
     if let Some(dir) = path.parent() {
         let mut there = dir;
@@ -216,11 +230,17 @@ fn app_file_at(base: &Path, rel: &str) -> Result<PathBuf, String> {
         if !inside(there) {
             return Err(format!("{rel} is not in Meno's folder"));
         }
+        if fs::canonicalize(there).is_ok_and(|t| runs_at(&t)) {
+            return Err(runs());
+        }
         fs::create_dir_all(dir).map_err(|e| format!("{rel}: {e}"))?;
     }
     let target = real_target(&path).and_then(|t| in_its_folder(&t)).map_err(|e| format!("{rel}: {e}"))?;
     if !target.starts_with(&home) {
         return Err(format!("{rel} is not in Meno's folder"));
+    }
+    if runs_at(&target) {
+        return Err(runs());
     }
     Ok(path)
 }
@@ -264,13 +284,20 @@ pub(crate) fn write_whole(path: &Path, bytes: &[u8]) -> io::Result<()> {
 /// said. A file that could not have been written to - kept read-only, a
 /// folder - is not written over.
 pub(crate) fn replace_with(path: &Path, write: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
-    replace_keeping(path, false, write).map(|_| ())
+    replaced(path, false, WRITES.begins(What::Own)?, write).map(|_| ())
 }
 
-/// As `replace_with`; and, `keep_old` and a file there, that file first kept
-/// beside it as it is (`kept_beside`) - where it is is given back - or, where
-/// it cannot be, not written over.
+/// A chemist's document written as `replace_with` writes; and, `keep_old` and
+/// a file there, that file first kept beside it as it is (`kept_beside`) -
+/// where it is is given back - or, where it cannot be, not written over.
 pub(crate) fn replace_keeping(path: &Path, keep_old: bool, write: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<Option<PathBuf>> {
+    replaced(path, keep_old, WRITES.begins(What::Document)?, write)
+}
+
+/// `replace_with` and `replace_keeping`, the write noted as `under` while it
+/// is under way: every file it makes, and when it begins to put the new one
+/// in place - given up as Meno closes, it fails there (underway.rs).
+fn replaced(path: &Path, keep_old: bool, under: UnderWay<'_>, write: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<Option<PathBuf>> {
     let target = real_target(path)?;
     let (Some(dir), Some(name)) = (target.parent().filter(|d| !d.as_os_str().is_empty()), target.file_name()) else {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "it names no file in a folder"));
@@ -289,7 +316,7 @@ pub(crate) fn replace_keeping(path: &Path, keep_old: bool, write: impl FnOnce(&m
     let part = dir.join(format!(".{short}.{}.part", uuid::Uuid::new_v4()));
     let written = (|| {
         // (read as well: a workspace's job files are added to the zip it holds, which is read for where they go - keptjobs.rs)
-        let mut file = OpenOptions::new().read(true).write(true).create_new(true).open(&part)?;
+        let mut file = under.makes(&part, || OpenOptions::new().read(true).write(true).create_new(true).open(&part))?;
         write(&mut file)?;
         if let Some(m) = &before {
             keep_besides(&target, m, &file)?;
@@ -302,7 +329,7 @@ pub(crate) fn replace_keeping(path: &Path, keep_old: bool, write: impl FnOnce(&m
     }
     let kept = match before.is_some() && keep_old {
         false => None,
-        true => match kept_beside(&target) {
+        true => match kept_beside(&target, &under) {
             Ok(kept) => Some(kept),
             Err(e) => {
                 let _ = fs::remove_file(&part);
@@ -310,22 +337,26 @@ pub(crate) fn replace_keeping(path: &Path, keep_old: bool, write: impl FnOnce(&m
             }
         },
     };
-    if let Err(e) = put_in_place(&part, &target, dir, &short, before.is_some()) {
-        let _ = fs::remove_file(&part);
-        // (the file there as it was: the copy just kept of it is not wanted - and is kept where the file is not there)
-        if let Some(k) = &kept {
-            if fs::symlink_metadata(&target).is_ok() {
-                let _ = fs::remove_file(k);
-            }
-        }
-        return Err(e);
-    }
+    placed(&under, kept.as_deref(), &target, &part, || put_in_place(&part, &target, dir, &short, before.is_some()))?;
     #[cfg(unix)]
     if let Err(e) = sync_dir(dir) {
         // (the file itself is on the disk; some file systems - a share, say - keep no folder to sync)
         crate::logfile::logged!("a saved file's folder could not be synced: {e}");
     }
     Ok(kept)
+}
+
+/// The new file, `part`, put in place of `target` by `put`; or, where that cannot be, or the write was given up,
+/// taken away - and with it the copy just kept of the file there, `kept`, not wanted as that file is as it was, and
+/// kept where it is not there. That copy only as this write's own: given up, what it made was taken away as Meno goes,
+/// and a file of that name since is another's.
+fn placed(under: &UnderWay<'_>, kept: Option<&Path>, target: &Path, part: &Path, put: impl FnOnce() -> io::Result<()>) -> io::Result<()> {
+    under.places().and_then(|()| put()).inspect_err(|_| {
+        let _ = fs::remove_file(part);
+        if let Some(k) = kept.filter(|_| fs::symlink_metadata(target).is_ok()) {
+            under.unmakes(k);
+        }
+    })
 }
 
 /// How old a hidden copy of a file left beside it must be to be taken away
@@ -426,8 +457,8 @@ fn keep_attributes(target: &Path, file: &File) {
 /// copy kept before, which may hold more. The same file under a second name
 /// where the file system has them (a hard link: the file itself, everything
 /// it had with it, which the save then puts another in place of), else a
-/// copy of its bytes.
-pub(crate) fn kept_beside(target: &Path) -> io::Result<PathBuf> {
+/// copy of its bytes. Made as part of the write `under`.
+fn kept_beside(target: &Path, under: &UnderWay<'_>) -> io::Result<PathBuf> {
     let (Some(dir), Some(name)) = (target.parent(), target.file_name()) else {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "it names no file in a folder"));
     };
@@ -435,8 +466,8 @@ pub(crate) fn kept_beside(target: &Path) -> io::Result<PathBuf> {
         let mut kept = OsString::from(name);
         kept.push(if n == 0 { ".bak".to_string() } else { format!(".{n}.bak") });
         let kept = dir.join(kept);
-        let made = match fs::hard_link(target, &kept) {
-            Err(e) if e.kind() != io::ErrorKind::AlreadyExists => copied_new(target, &kept),
+        let made = match under.makes_beside(&kept, target, || fs::hard_link(target, &kept)) {
+            Err(e) if e.kind() != io::ErrorKind::AlreadyExists => copied_new(target, &kept, under),
             made => made,
         };
         match made {
@@ -450,16 +481,16 @@ pub(crate) fn kept_beside(target: &Path) -> io::Result<PathBuf> {
 
 /// The bytes of the file at `from` copied to `to`, a file made for them -
 /// never one there already - with its permissions, reaching the disk; none
-/// of it left where it fails.
-fn copied_new(from: &Path, to: &Path) -> io::Result<()> {
-    let mut out = OpenOptions::new().write(true).create_new(true).open(to)?;
+/// of it left where it fails. Made as part of the write `under`.
+fn copied_new(from: &Path, to: &Path, under: &UnderWay<'_>) -> io::Result<()> {
+    let mut out = under.makes_beside(to, from, || OpenOptions::new().write(true).create_new(true).open(to))?;
     let copied = (|| {
         io::copy(&mut File::open(from)?, &mut out)?;
         out.set_permissions(fs::metadata(from)?.permissions())?;
         out.sync_all()
     })();
     if copied.is_err() {
-        let _ = fs::remove_file(to);
+        under.unmakes(to);
     }
     copied
 }
@@ -589,24 +620,37 @@ fn may_be_written(target: &Path) -> io::Result<()> {
 }
 
 /// Whether the file at `target` may be written (Windows): as elsewhere, and
-/// tried again while it is held a moment by another (`opened_while_held`) -
+/// tried again while it is held a moment by another (`while_held`) -
 /// as putting the new file in place is (`placed_over`). Still held, the
 /// save fails, and the file is as it was.
 #[cfg(windows)]
 fn may_be_written(target: &Path) -> io::Result<()> {
-    let mut last: Option<io::Error> = None;
-    let done = opened_while_held(
+    while_held(|| OpenOptions::new().write(true).open(target).map(|_| ()))
+}
+
+/// What `open` opens, tried again over a second while another program holds
+/// the file so that no one else can open it (`opened_while_held`): what it
+/// came to in the end.
+#[cfg(windows)]
+pub(crate) fn while_held<T>(mut open: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    let mut last = None;
+    let _ = opened_while_held(
         &mut last,
         |last| {
-            OpenOptions::new().write(true).open(target).map(|_| ()).map_err(|e| {
-                let code = e.raw_os_error().map_or(u32::MAX, |c| c as u32);
-                *last = Some(e);
-                code
-            })
+            let now = open();
+            let done = now.as_ref().map(|_| ()).map_err(|e| e.raw_os_error().map_or(u32::MAX, |c| c as u32));
+            *last = Some(now);
+            done
         },
         |_, wait| std::thread::sleep(wait),
     );
-    done.map_err(|_| last.take().unwrap_or_else(|| io::Error::other("the file could not be opened")))
+    last.unwrap_or_else(|| Err(io::Error::other("the file could not be opened")))
+}
+
+/// What `open` opens: no program holds a file so that no one else can open it on these systems.
+#[cfg(not(windows))]
+pub(crate) fn while_held<T>(mut open: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    open()
 }
 
 /// The steps of putting a new file in place over an old one on Windows,
@@ -860,6 +904,101 @@ mod tests {
         for n in [0, 1, 4096, 9_999] {
             assert!(!survives(|p, w| written_in_place(p, w), n), "after {n} bytes");
         }
+    }
+
+    /// A save of `path` (`keep_old`), stopped at `gate` - as it has made its hidden file, or has written it whole - while Meno goes: what the save came to.
+    fn left_as_it_writes(path: &Path, keep_old: bool, whole: bool) -> io::Result<Option<PathBuf>> {
+        use std::time::Duration;
+        let all: &'static crate::underway::Writes = Box::leak(Box::new(crate::underway::Writes::new()));
+        let ((there, seen), (go, on)) = (std::sync::mpsc::channel::<()>(), std::sync::mpsc::channel::<()>());
+        let p = path.to_path_buf();
+        let saving = std::thread::spawn(move || {
+            replaced(&p, keep_old, all.begins(What::Document)?, move |file| {
+                file.write_all(if whole { b"new, whole" } else { b"new, ha" })?;
+                there.send(()).unwrap();
+                let _ = on.recv_timeout(Duration::from_secs(20));
+                Ok(())
+            })
+        });
+        seen.recv_timeout(Duration::from_secs(20)).unwrap();
+        let dir = path.parent().unwrap();
+        assert_eq!(names(dir).iter().filter(|n| n.ends_with(".part")).count(), 1);
+        all.leave(true, Duration::ZERO, Duration::from_secs(20));
+        // (gone while the save is still at it, and holds it open)
+        assert!(names(dir).iter().all(|n| !n.ends_with(".part")), "{:?}", names(dir));
+        go.send(()).unwrap();
+        saving.join().unwrap()
+    }
+
+    #[test]
+    fn a_save_given_up_as_meno_goes_leaves_the_file_as_it_was_and_nothing_beside_it() {
+        for (keep_old, whole) in [(false, false), (false, true), (true, false), (true, true)] {
+            let dir = scratch();
+            let path = dir.join("work.meno");
+            fs::write(&path, b"old").unwrap();
+            assert!(left_as_it_writes(&path, keep_old, whole).is_err());
+            assert_eq!(fs::read(&path).unwrap(), b"old");
+            assert_eq!(names(&dir), ["work.meno"], "{keep_old} {whole}");
+            // (one there was no file for: none made)
+            assert!(left_as_it_writes(&dir.join("new.meno"), keep_old, whole).is_err());
+            assert_eq!(names(&dir), ["work.meno"]);
+            fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_copy_kept_beside_by_a_save_given_up_goes_with_it_however_it_was_made() {
+        use std::time::Duration;
+        let dir = scratch();
+        let (path, copy) = (dir.join("work.meno"), dir.join("copy"));
+        fs::write(&path, b"old").unwrap();
+        let all = crate::underway::Writes::new();
+        let under = all.begins(What::Document).unwrap();
+        let kept = kept_beside(&path, &under).unwrap();
+        copied_new(&path, &copy, &under).unwrap();
+        assert_eq!((fs::read(&kept).unwrap(), fs::read(&copy).unwrap()), (b"old".to_vec(), b"old".to_vec()));
+        all.leave(true, Duration::ZERO, Duration::from_secs(20));
+        assert_eq!(names(&dir), ["work.meno"]);
+        assert_eq!(fs::read(&path).unwrap(), b"old");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// (Another program holds the old file for a moment, as an antivirus does: the save tries again - and Meno goes meanwhile.)
+    #[cfg(windows)]
+    #[test]
+    fn on_windows_a_save_putting_its_file_in_place_as_meno_goes_is_let_finish() {
+        use std::os::windows::fs::OpenOptionsExt;
+        use std::time::Duration;
+        let dir = scratch();
+        let path = dir.join("work.meno");
+        fs::write(&path, b"old").unwrap();
+        let all: &'static crate::underway::Writes = Box::leak(Box::new(crate::underway::Writes::new()));
+        let (written, whole) = std::sync::mpsc::channel::<File>();
+        let p = path.clone();
+        let saving = std::thread::spawn(move || {
+            replaced(&p, false, all.begins(What::Document)?, |file| {
+                file.write_all(b"new")?;
+                // (opened by another with no sharing, as it is written)
+                written.send(OpenOptions::new().read(true).share_mode(0).open(&p)?).unwrap();
+                Ok(())
+            })
+        });
+        let held = whole.recv_timeout(Duration::from_secs(20)).unwrap();
+        // (written to the disk, however long that takes, and tried in vain for a while)
+        let till = std::time::Instant::now() + Duration::from_secs(20);
+        while !all.placing() {
+            assert!(std::time::Instant::now() < till, "never put in place");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+        let going = std::thread::spawn(move || all.leave(true, Duration::ZERO, Duration::from_secs(20)));
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(!going.is_finished());
+        drop(held);
+        saving.join().unwrap().unwrap();
+        going.join().unwrap();
+        assert_eq!((names(&dir), fs::read(&path).unwrap()), (vec!["work.meno".to_string()], b"new".to_vec()));
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
@@ -1215,6 +1354,23 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// (On Windows a file that may not be read may not be written over either: the save fails, the file as it was.)
+    #[cfg(unix)]
+    #[test]
+    fn a_file_that_cannot_be_read_is_kept_beside_all_the_same() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = scratch();
+        let path = dir.join("shut.meno");
+        fs::write(&path, b"old").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o200)).unwrap();
+        let kept = replace_keeping(&path, true, |f| f.write_all(b"new")).unwrap().unwrap();
+        for p in [&path, &kept] {
+            fs::set_permissions(p, fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        assert_eq!((fs::read(&path).unwrap(), fs::read(&kept).unwrap()), (b"new".to_vec(), b"old".to_vec()));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[test]
     fn a_save_asked_to_keep_the_old_file_that_fails_leaves_the_file_and_no_copy() {
         let dir = scratch();
@@ -1228,16 +1384,46 @@ mod tests {
     }
 
     #[test]
+    fn a_save_that_cannot_put_its_file_in_place_takes_its_copy_away_and_never_another_s_of_that_name() {
+        let dir = scratch();
+        let (target, part, kept) = (dir.join("work.meno"), dir.join("part"), dir.join("work.meno.bak"));
+        fs::write(&target, b"old").unwrap();
+        let refused = || Err(io::Error::other("held by another program (as a test has it)"));
+        for given_up in [false, true] {
+            let all: &'static crate::underway::Writes = Box::leak(Box::new(crate::underway::Writes::new()));
+            let under = all.begins(What::Document).unwrap();
+            fs::write(&part, b"new").unwrap();
+            assert_eq!(kept_beside(&target, &under).unwrap(), kept);
+            if given_up {
+                all.leave(false, std::time::Duration::ZERO, std::time::Duration::from_secs(20));
+                assert_eq!(names(&dir), ["part", "work.meno"]);
+                // (another Meno saves the same file, and finds the name free)
+                fs::write(&kept, b"theirs").unwrap();
+            }
+            assert!(placed(&under, Some(&kept), &target, &part, refused).is_err());
+            assert_eq!(names(&dir), if given_up { vec!["work.meno", "work.meno.bak"] } else { vec!["work.meno"] });
+            assert_eq!(fs::read(&target).unwrap(), b"old");
+        }
+        assert_eq!(fs::read(&kept).unwrap(), b"theirs");
+        // (the file itself gone: the copy of it is the only one, and stays)
+        fs::remove_file(&target).unwrap();
+        let under = WRITES.begins(What::Document).unwrap();
+        assert!(placed(&under, Some(&kept), &target, &part, refused).is_err());
+        assert_eq!(names(&dir), ["work.meno.bak"]);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn a_copy_of_its_bytes_is_never_made_over_a_file_there() {
         let dir = scratch();
         fs::write(dir.join("a"), b"bytes").unwrap();
-        copied_new(&dir.join("a"), &dir.join("b")).unwrap();
+        copied_new(&dir.join("a"), &dir.join("b"), &WRITES.begins(What::Document).unwrap()).unwrap();
         assert_eq!(fs::read(dir.join("b")).unwrap(), b"bytes");
         fs::write(dir.join("c"), b"older").unwrap();
-        assert_eq!(copied_new(&dir.join("a"), &dir.join("c")).unwrap_err().kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(copied_new(&dir.join("a"), &dir.join("c"), &WRITES.begins(What::Document).unwrap()).unwrap_err().kind(), io::ErrorKind::AlreadyExists);
         assert_eq!(fs::read(dir.join("c")).unwrap(), b"older");
         // (from nothing: nothing made)
-        assert!(copied_new(&dir.join("gone"), &dir.join("d")).is_err());
+        assert!(copied_new(&dir.join("gone"), &dir.join("d"), &WRITES.begins(What::Document).unwrap()).is_err());
         assert_eq!(names(&dir), ["a", "b", "c"]);
         fs::remove_dir_all(&dir).unwrap();
     }
@@ -1247,16 +1433,67 @@ mod tests {
         let dir = scratch();
         let base = dir.join("data");
         // (its folder, and the folders inside it, made as they are needed)
-        let at = app_file_at(&base, "uv/stamps/plugin-x.json").unwrap();
-        assert_eq!(at, base.join("uv").join("stamps").join("plugin-x.json"));
-        assert!(base.join("uv").join("stamps").is_dir());
+        let at = app_file_at(&base, "env-stamps/uv/plugin-x.json").unwrap();
+        assert_eq!(at, base.join("env-stamps").join("uv").join("plugin-x.json"));
+        assert!(base.join("env-stamps").join("uv").is_dir());
         write_whole(&app_file_at(&base, "settings.json").unwrap(), b"{}\n").unwrap();
         assert_eq!(fs::read(base.join("settings.json")).unwrap(), b"{}\n");
         let whole = dir.join("elsewhere.json");
-        for bad in ["", "../elsewhere.json", "uv/../../elsewhere.json", "./settings.json", whole.to_str().unwrap()] {
+        for bad in ["", "../elsewhere.json", "env-stamps/../../elsewhere.json", "./settings.json", whole.to_str().unwrap()] {
             assert!(app_file_at(&base, bad).is_err(), "{bad}");
         }
         assert!(!whole.exists());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn meno_s_own_file_is_never_written_where_meno_or_a_plugin_runs_what_is_there() {
+        let dir = scratch();
+        let base = dir.join("data");
+        fs::create_dir_all(base.join("plugins")).unwrap();
+        // (by its name in any case, and as Windows takes a name with dots and spaces at its end; there or not yet, and
+        //  nothing made on the way)
+        for bad in [
+            "plugins/demo/1.0.0/worker.py",
+            "PLUGINS/demo/1.0.0/json.py",
+            "entrance/x/bridge.py",
+            "Entrance/x/bridge.py",
+            "uv/plugin-x/venv/bin/python",
+            "uv/stamps/plugin-x.json",
+            "UV/plugin-x/venv/pyvenv.cfg",
+            "pixi/plugin-y/activation.json",
+            "Pixi./plugin-y/pixi.toml",
+            "tools/uv/0.8.0/uv",
+            "Tools/uv",
+            "jobs/0b6f5c1e/job.json",
+            "JOBS/new/job.json",
+            "plugins./x.py",
+            "jobs /x.json",
+        ] {
+            assert!(app_file_at(&base, bad).is_err(), "{bad}");
+        }
+        assert_eq!(names(&base), ["plugins"]);
+        assert_eq!(fs::read_dir(base.join("plugins")).unwrap().count(), 0);
+        // (Meno's notes, the settings, and folders that only begin so: written)
+        for good in ["settings.json", "env-stamps/uv/plugin-x.json", "env-stamps/pixi/plugin-y.json", "jobs-kept/a.json", "toolsets.json"] {
+            assert!(app_file_at(&base, good).is_ok(), "{good}");
+        }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Another name the system gives the same folder - here a link inside Meno's folder to one whose files are run -
+    /// is refused as that folder is.
+    #[cfg(unix)]
+    #[test]
+    fn meno_s_own_file_is_never_written_where_meno_runs_by_another_name_for_its_folder() {
+        let dir = scratch();
+        let base = dir.join("data");
+        fs::create_dir_all(base.join("plugins").join("demo")).unwrap();
+        std::os::unix::fs::symlink("plugins", base.join("near")).unwrap();
+        std::os::unix::fs::symlink(base.join("plugins").join("demo").join("w.py"), base.join("w.json")).unwrap();
+        assert!(app_file_at(&base, "near/demo/w.py").is_err());
+        assert!(app_file_at(&base, "w.json").is_err());
+        assert_eq!(fs::read_dir(base.join("plugins").join("demo")).unwrap().count(), 0);
         fs::remove_dir_all(&dir).unwrap();
     }
 

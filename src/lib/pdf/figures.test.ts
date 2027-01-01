@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { figureAt, figuresOf, pageObjectsOf, setAtomLabel, type Box, type PageObject } from "./figures";
+import { figureAt, figuresOf, shapesAcross, pageObjectsOf, setAtomLabel, type Box, type PageObject } from "./figures";
 
 const path = (box: Box): PageObject => ({ kind: "path", box });
 const text = (box: Box): PageObject => ({ kind: "text", box });
@@ -205,6 +205,23 @@ describe("a PDF page's figures", () => {
     expect(figures[0][3]).toBe(354);
   });
 
+  it("take all that is written under one compound - a third line, a name wider than a short word 10 points off - and nothing of four lines, nor of a line that runs on past it", () => {
+    // (the compound from 91 to 180 across, down to 328 with its labels; each line 8 high, 10 under the one before)
+    const under = (n: number, from: number, x0 = 110, x1 = 160) => Array.from({ length: n }, (_, k) => text([x0, from + 10 * k, x1, from + 8 + 10 * k]));
+    const foot = (...lines: PageObject[]) => figuresOf([...structureAt(100, 300), ...lines]).map((f) => f[3]);
+    expect(foot(...under(3, 332))).toEqual([360]);
+    // (62 wide, more than six tenths of the compound, and 10 under it; with its yield under it)
+    expect(foot(...under(1, 338, 105, 167))).toEqual([346]);
+    expect(foot(...under(2, 338, 105, 167))).toEqual([356]);
+    // (more lines: a column of words, of which none is taken that was not)
+    expect(foot(...under(4, 338, 105, 167))).toEqual([328]);
+    // (a line that begins under the compound and runs on past it, and a word of the next column beside it)
+    expect(foot(...under(1, 338, 105, 230))).toEqual([328]);
+    expect(foot(...under(1, 338, 105, 167), text([170, 338, 230, 346]))).toEqual([328]);
+    // (and none farther off than a number is)
+    expect(foot(...under(1, 344, 105, 167))).toEqual([328]);
+  });
+
   it("take no word across a rule between it and the figure - a journal's rule under a scheme - but one past a rule that is not between them", () => {
     const number = text([125, 338, 131, 346]);
     expect(figuresOf([...structureAt(100, 300), number])[0][3]).toBe(346);
@@ -288,6 +305,17 @@ describe("page furniture is no figure: a journal's logo, its banner, its cover t
     // (the band 20 of 400: a logo ending at 18)
     expect(figuresOf(pageOf(400, { kind: "image", box: [60, 2, 140, 18] }))).toEqual([]);
     expect(figuresOf(pageOf(399, { kind: "image", box: [60, 2, 140, 18] }))).toEqual([[60, 2, 140, 18]]);
+  });
+
+  it("gives the shapes across the page that it leaves out and no figure meets, for one may be a chain drawn in one line", () => {
+    const wide: PageObject = { kind: "path", box: [60, 260, 546, 267] };
+    const words = [50, 62, 74].map((y) => text([60, y, 530, y + 9]));
+    expect(figuresOf([...words, wide])).toEqual([]);
+    expect(shapesAcross([...words, wide], [])).toEqual([wide.box]);
+    // (a figure on it - a panel's ground -, a rule, and one less wide, which is a figure itself)
+    expect(shapesAcross([...words, wide], [[100, 200, 200, 300]])).toEqual([]);
+    expect(shapesAcross([...words, { kind: "path", box: [60, 260, 546, 262] }], [])).toEqual([]);
+    expect(shapesAcross([...words, { kind: "path", box: [60, 260, 440, 267] }], [])).toEqual([]);
   });
 
   it("is a banner only as a path - an image round words is a picture - and where the words are a quarter of it, at the least", () => {

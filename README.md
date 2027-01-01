@@ -171,8 +171,8 @@ Every text file has LF line endings, on Windows too: `.gitattributes` sees
 to it, so git stores LF whatever an editor writes.
 
 CI (`.github/workflows/ci.yml`) runs all of the above on every pull request:
-typecheck, lint, tests and build on Ubuntu, and `cargo check` / `clippy` /
-`test` on Windows. Releases are built by `.github/workflows/release.yml`
+typecheck, lint and build on Ubuntu, the tests on Ubuntu and on Windows, and
+`cargo check` / `clippy` / `test` on Windows and on macOS. Releases are built by `.github/workflows/release.yml`
 ([`docs/RELEASING.md`](docs/RELEASING.md)). The website is in [`site/`](site/)
 and is published to GitHub Pages by `.github/workflows/pages.yml`, with
 the manual built into it ([`docs/MANUAL.md`](docs/MANUAL.md)).
@@ -224,6 +224,8 @@ The wordmark's letters (`site/assets/wordmark*.svg`) are drawn from Orbitron, ©
 Meno reads and draws PDFs with PDFium, © The PDFium Authors, licensed under the BSD 3-Clause License (some files under the Apache License 2.0), as built by [`bblanchon/pdfium-binaries`](https://github.com/bblanchon/pdfium-binaries) (MIT). The app carries PDFium's library unchanged, and its licences and those of what it is built with - FreeType, HarfBuzz, ICU, libjpeg-turbo, OpenJPEG, libpng, zlib, Little CMS, Abseil, Anti-Grain Geometry, dragonbox, fast_float, simdutf and LLVM's libc - as `src-tauri/resources/licenses/PDFium-*`. Meno reaches it through the Rust crate pdfium-render, by Alastair Carey, licensed under the MIT License or the Apache License 2.0 and taken under the MIT License ([`src-tauri/resources/licenses/pdfium-render-MIT.txt`](./src-tauri/resources/licenses/pdfium-render-MIT.txt)). This software is based in part on the work of the Independent JPEG Group. Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved.
 
 Meno's reaction atom mapper (`src/lib/chem/accelMapper.ts`) is ported from ACCeL, © 2021 Keisuke Fukaya, licensed under the MIT License, with its author's permission; see [`src-tauri/resources/licenses/ACCeL-MIT.txt`](./src-tauri/resources/licenses/ACCeL-MIT.txt), which the app carries with it.
+
+The numbers of the force fields MMFF94 and MMFF94s are those published with T. A. Halgren's papers (J. Comput. Chem. 1996, 17, 490 to 641; 1999, 20, 720 to 748) and their supplementary material, written in a form of Meno's own. They stand by themselves in [`src/lib/chem/forcefield/mmff/tables`](./src/lib/chem/forcefield/mmff/tables/README.md); the tables are Copyright (c) Merck and Co., Inc., 1994 to 1999, all rights reserved, as they say themselves, and Meno's licence covers the code that reads them, not the numbers.
 
 The npm packages in Meno's window and the Rust crates built into its program are each under their own licence; their names, versions, licences and notices are in [`src-tauri/resources/licenses/THIRD-PARTY-NOTICES.txt`](./src-tauri/resources/licenses/THIRD-PARTY-NOTICES.txt), which the app carries and shows, with the files above, in Settings (General, Licences).
 

@@ -5,9 +5,11 @@
  * change one is taken back and said (a fault of Meno's, nothing left moved). Escape lets it go, all of it back where it was.
  */
 import type { EditorStore } from "../store";
-import { useNotices } from "../../../notices";
-import { sameStereo } from "../chem/engineLayout";
+import { sayOfWorkspace } from "../../../notices";
+import type { Held } from "./guiding";
+import { sameStereo } from "../chem/sameStereo";
 import { newmanTurn, newmansIn, turnOf } from "../projections/newman";
+import { hostOf } from "../../../../lib/page/host";
 
 type Pt = { x: number; y: number };
 
@@ -18,23 +20,41 @@ export function newmanTurnable(model: Parameters<typeof newmansIn>[0], atom: num
 
 /**
  * The turn begun on group `group`. `toWorld` takes a point of the screen to the page; `done` is told when the button comes up, or Escape lets go.
+ * `copy`, for a group selected whole: its key held (`asked`), the copy takes the drag over, the turn taken back.
  */
-export function newmanTurnGesture(store: EditorStore, toWorld: (cx: number, cy: number) => Pt, group: number, done: (ev: PointerEvent | null) => void): void {
+export function newmanTurnGesture(
+  store: EditorStore,
+  toWorld: (cx: number, cy: number) => Pt,
+  group: number,
+  done: (ev: PointerEvent | null) => void,
+  copy?: { asked: (k: Held) => boolean; from: { clientX: number; clientY: number }; over: (now: { clientX: number; clientY: number } & Held) => void },
+): void {
+  const host = hostOf(store);
   const start = store.getState().model;
   const gesture = `newman-turn-${performance.now()}`;
   let letGo = false;
+  let last = copy?.from;
+  const copied = (k: Held) => {
+    if (!copy?.asked(k) || !last) return false;
+    off();
+    store.getState().dropMoveAtoms(gesture);
+    copy.over({ clientX: last.clientX, clientY: last.clientY, shiftKey: k.shiftKey, ctrlKey: k.ctrlKey, metaKey: k.metaKey, altKey: k.altKey });
+    return true;
+  };
   const onMove = (ev: PointerEvent) => {
     if (letGo) return;
+    last = { clientX: ev.clientX, clientY: ev.clientY };
+    if (copied(ev)) return;
     const moves = newmanTurn(start, group, toWorld(ev.clientX, ev.clientY));
     if (moves) store.getState().moveAtoms(moves, gesture);
   };
   const off = () => {
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", onUp, true);
-    window.removeEventListener("keydown", onKey, true);
+    host.removeEventListener("keydown", onKey, true);
   };
   const onKey = (ev: KeyboardEvent) => {
-    if (ev.key !== "Escape") return;
+    if (ev.key !== "Escape") return void copied(ev);
     ev.preventDefault();
     ev.stopPropagation();
     letGo = true;
@@ -46,11 +66,11 @@ export function newmanTurnGesture(store: EditorStore, toWorld: (cx: number, cy: 
     off();
     if (!letGo && !sameStereo(start, store.getState().model)) {
       store.getState().dropMoveAtoms(gesture);
-      useNotices.getState().show({ id: "newman-turn", title: "Newman projection", text: "Turning the groups would have changed the compound, so nothing was moved. That is a fault in Meno, not in the drawing." });
+      sayOfWorkspace({ id: "newman-turn", title: "Newman projection", text: "Turning the groups would have changed the compound, so nothing was moved. That is a fault in Meno, not in the drawing." }, undefined, store);
     }
     done(ev);
   };
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp, true);
-  window.addEventListener("keydown", onKey, true);
+  host.addEventListener("keydown", onKey, true);
 }

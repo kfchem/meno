@@ -43,6 +43,19 @@ describe("two groups alike at a centre: the structure maps one onto the other an
     }
   });
 
+  it("two SF4Cl groups on one carbon: alike where both are trans, not where one is cis", () => {
+    // (C0 with an OH, an H and two S, each S with a Cl and four F: the Cl across from the carbon, or beside it - two groups, and C0 a centre)
+    const f4cl = (first: number) => ["Cl", "F", "F", "F", "F"].map((el, k) => ({ el, to: first, at: first + 1 + k }));
+    const round = [...f4cl(2), ...f4cl(8)];
+    const atoms = [{ el: "C", hs: 1 }, { el: "O", hs: 1 }, { el: "S", hs: 0 }, ...round.slice(0, 5).map((x) => ({ el: x.el, hs: 0 })), { el: "S", hs: 0 }, ...round.slice(5).map((x) => ({ el: x.el, hs: 0 }))];
+    const bonds = [{ a: 0, b: 1, order: 1 }, { a: 0, b: 2, order: 1 }, { a: 0, b: 8, order: 1 }, ...round.map((x) => ({ a: x.to, b: x.at, order: 1 }))];
+    const at = (s: number, trans: boolean) => ({ metal: s, pairs: (trans ? [[0, s + 1], [s + 2, s + 3], [s + 4, s + 5]] : [[0, s + 2], [s + 1, s + 3], [s + 4, s + 5]]) as [number, number][] });
+    const both = (one: boolean, other: boolean) => alikeIn({ atoms, bonds, arrangements: [at(2, one), at(8, other)] })(0);
+    expect([both(true, true), both(false, false), both(true, false), both(false, true)]).toEqual([true, true, false, false]);
+    // (with none given, they are alike)
+    expect(alikeIn({ atoms, bonds })(0)).toBe(true);
+  });
+
   it("two cuneanyl groups on one carbon, joined at atoms of two orbits of the cage: not alike", () => {
     // (cuneane's eight carbons are three orbits: a group joined at one of them is no image of one joined at another)
     const cu = smilesInput("C12C3C4C3C2C5C4C51");
@@ -96,6 +109,37 @@ describe("identity's asking of it: the structure as identity compares it, by the
       const unit = unitsOf(g);
       const alike = groupsAlike(g);
       g.atoms.forEach((a, i) => a.tetra && expect([smiles, i, alike(i)]).toEqual([smiles, i, !unit({ kind: "centre", at: i })]));
+    }
+  });
+});
+
+describe("two end chalcogens of one element on a P, As, Sb, S, Se or Te: alike, as identity writes them", () => {
+  it("a phosphate diester's =O and O-H: alike, drawn so and as identity compares it - its P is no centre", () => {
+    // (MeO-P(=O)(OH)-OEt: atom 2 the P, 3 its =O, 4 its O-H. They share the P's double bond and the H, so either drawn double is one
+    //  structure; asked of the drawing, and of identity's form, where they are written one way and numbered apart)
+    expect(alikeIn(smilesInput("COP(=O)(O)OCC")).pairs(2)).toEqual([[3, 4]]);
+    expect(groupsAlike(input("COP(=O)(O)OCC")).pairs(2)).toEqual([[3, 4]]);
+    // (an anion, its charge on either O; a phosphinic acid; a sulfinate anion)
+    for (const [smiles, at] of [["COP(=O)([O-])OCC", 2], ["CP(=O)(O)CC", 1], ["CS(=O)[O-]", 1]] as const) {
+      expect([smiles, alikeIn(smilesInput(smiles))(at), groupsAlike(input(smiles))(at)]).toEqual([smiles, true, true]);
+    }
+  });
+
+  it("ends of two elements, an end with another atom, or an end by its mass number: not alike", () => {
+    // (a phosphorothioate: O and S; a sulfinate ester: its O-Me is no end; a phosphonic diester's two O-alkyls are no ends)
+    for (const [smiles, at] of [["COP(=S)(O)OCC", 2], ["CS(=O)OC", 1], ["CP(=O)(OC)OCC", 1]] as const) {
+      expect([smiles, alikeIn(smilesInput(smiles))(at), groupsAlike(input(smiles))(at)]).toEqual([smiles, false, false]);
+    }
+    // (its =O an 18O: kept apart, as identity keeps it)
+    const g = input("COP(=O)(O)OCC");
+    expect(groupsAlike({ ...g, atoms: g.atoms.map((a, k) => (k === 3 ? { ...a, isotope: 18 } : a)) })(2)).toBe(false);
+  });
+
+  it("agrees with identity's units at a P given: alike where turning it writes the same", () => {
+    for (const smiles of ["CO[P@](=O)(O)OCC", "CO[P@](=O)([O-])OCC", "CO[P@](=S)(O)OCC", "C[P@](=O)(O)CC", "C[P@](=O)(OC)CC"]) {
+      const g = input(smiles);
+      const at = g.atoms.findIndex((a) => a.el === "P");
+      expect([smiles, groupsAlike(g)(at)]).toEqual([smiles, !unitsOf(g)({ kind: "centre", at })]);
     }
   });
 });
