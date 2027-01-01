@@ -20,6 +20,7 @@ import { searchesSolids, stateOf } from "./flow";
 import { optionsOf } from "./kinds";
 import { addSet, addStep, connect } from "./model";
 import { runRows } from "./runRows";
+import { readWorkspace } from "../utils/workspace";
 import StepCard from "./StepCard";
 import { kindInfo } from "./kinds";
 
@@ -82,6 +83,22 @@ describe("a Conformers step on molecules in 3D", () => {
       const step = d.steps!.find((s) => s.id === id)!;
       expect(step.options).toMatchObject({ sought: "needed", within: 5 });
       expect([notReadyFor(step, searchesSolids(d, step)), stateOf(d, step, "sketchkit"), st.getState().openStep]).toEqual([undefined, "ready", null]);
+    }
+  });
+
+  it("opens done where it was saved done before Meno had a window for new conformers to start from, none written of it", () => {
+    // (made-up workspaces as version 0.1.39 wrote them: one step of structures drawn, this many tried, and one of a molecule in 3D)
+    const files = JSON.parse(readFileSync(join(__dirname, "testdata", "conformersNoWindow.json"), "utf8")) as Record<"drawn" | "solid", object>;
+    for (const file of [files.drawn, files.solid]) {
+      const doc = createWorkspaceDocument();
+      const st = storeOf(doc);
+      st.getState().openWorkspace(readWorkspace(JSON.stringify(file))!, true);
+      const d = doc.getState();
+      const step = d.steps!.find((s) => s.kind === "conformers")!;
+      expect(step.options).not.toHaveProperty("within");
+      expect([stateOf(d, step, "sketchkit"), optionsOf(stepOptions(step), step.options).within]).toEqual(["done", 5]);
+      // (a window typed into it since: another run)
+      expect(stateOf(d, { ...step, options: { ...step.options, within: 3 } }, "sketchkit")).toBe("changed");
     }
   });
 
