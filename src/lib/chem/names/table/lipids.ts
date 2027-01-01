@@ -52,6 +52,13 @@ export const ON_GLYCEROL: Readonly<Record<string, readonly string[]>> = {
   phosphomethanol: ["P(=O)(~)(@)OC"],
   phosphoethanol: ["P(=O)(~)(@)OCC"],
 };
+/** Those of them that are written, where groups are on the glycerol (P-107.3.1, P-107.3.4, P-107.3.5), and the one written of glycerol alone too, whose ester has no other name here. */
+export const HEADS_WRITTEN = [PHOSPHOCHOLINE.word, "phosphoethanolamine", "phosphate"] as const;
+export const WRITTEN_ALONE: string = PHOSPHOCHOLINE.word;
+/** "sn-glycero-3-phosphocholine", and with no hand said where none is known. */
+export const glyceroWord = (head: string, place: 1 | 3, inSpace: boolean) => `${inSpace ? NUMBERED_IN_SPACE : ""}${STEM}${place}-${head}`;
+/** A chain's word that begins with a number, which stands in brackets after "di" (P-16.3.4 c, d): "di(hexadecanoyl)", but "diacetyl". */
+export const NUMBER_FIRST = /^(?:pent|hex|hept|oct|non|dec|undec|dodec|icos|(?:hen|do)(?:icos|cos|triacont)|(?:tri|tetra)(?:dec|cos|cont|acont))/;
 /** ... and as a group, "...-sn-glycero-3-phospho": joined by its phosphorus. */
 export const PHOSPHO = "P(=O)(~)(@)";
 /** 1D-myo-Inositol by its O-1, as I-4 numbers it; "2" to "6" are what its other oxygens carry. */

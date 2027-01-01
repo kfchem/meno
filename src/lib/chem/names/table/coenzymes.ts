@@ -43,6 +43,8 @@ export const COENZYMES: Readonly<Record<string, string>> = {
   ...on("se", "selenohomocysteine", `(2S)-2-amino-4-({${ADENOSYL}}selanyl)butanoic acid`),
   "s-adenosylmethioninamine": `(3-aminopropyl){${ADENOSYL}}(methyl)sulfanium`,
 };
+/** The one that is written, with a group on its sulfur or without: the word the class documents use ("acetyl coenzyme A"). */
+export const THIOL_WRITTEN = "coenzyme A";
 /** The sulfur a group is on, said before it: "S-acetylcoenzyme A"; and the ends of an acyl group's word and of its acid's ester. */
 export const ON_SULFUR = "S-";
 export const ACYL_ENDS = /(?:o?yl)$/;

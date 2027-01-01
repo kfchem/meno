@@ -40,7 +40,8 @@ const PREFIXES = TABLE.filter((r) => r.kind === "prefix" && r.status === "prefer
 /** A name with every acid's group on the parent said as its anion: "3-sulfopropanoate" as "3-sulfonatopropanoate". */
 const withAnions = (name: string) => PREFIXES.reduce((w, { at, as }) => w.replace(at, as), name);
 
-function partsOf(m: IdentityInput): IdentityInput[] {
+/** The parts of a structure that hang together, each with its atoms numbered anew. */
+export function partsOf(m: IdentityInput): IdentityInput[] {
   const of = m.atoms.map(() => -1);
   const parts: number[][] = [];
   m.atoms.forEach((_, i) => {
