@@ -558,8 +558,9 @@ class Writer {
     if (bonds.length > atoms.length) {
       if (this.caged(w)) {
         const cage = carbon ? cageWord({ size: atoms.length, bonds }) : null;
-        const kept = TABLE.some((r) => r.rule === "P-23.7" && !r.attached && cageWord({ size: fragmentOf(r).atoms.length, bonds: byLocants(r) }) === cage);
-        return cage ? said(cage + stem(atoms.length) + word("saturated"), false, !kept) : null;
+        // (one that keeps a name has the places of its systematic one)
+        const kept = carbon && TABLE.find((r) => r.rule === "P-23.7" && r.status === "preferred" && !r.attached && cageWord({ size: fragmentOf(r).atoms.length, bonds: byLocants(r) }) === cage);
+        return cage ? said(kept ? kept.word : cage + stem(atoms.length) + word("saturated"), false, true) : null;
       }
       const own = fusedWords().get(fusedKey(els, bonds));
       const parts = own ? null : fusionWord(els, bonds, (e, b) => fusedWords().get(fusedKey(e, b)), numeral);
@@ -585,7 +586,7 @@ class Writer {
     const made = usual ? hydrogenOf({ word: name, able, single, held: single.filter((i) => held.has(w.atoms[i])), many: numeral, locants: w.locants, bonds: this.inside(w), fused: true }) : null;
     if (!made || /\^/.test(name + made.before + (made.added ?? []).join())) throw new NoName(say.noRing);
     // (every place with hydrogen, whose places go away, and hydrogen that is added beside hydro: not settled here)
-    const open = (single.length > 0 && single.length === able.length) || (held.size > 0 && made.before.includes(HYDRO) && /\dH-|\d'H-/.test(made.before));
+    const open = (single.length > 0 && single.length === able.length) || (single.some((i) => held.has(w.atoms[i])) && made.before.includes(HYDRO) && /\dH-|\d'H-/.test(made.before));
     return { ...made, sure: made.sure && p.sure && q.sure && !w.open && !open };
   }
 
@@ -940,7 +941,9 @@ class Writer {
       return { name: `${named.text} ${halide.word}`, sure: named.sure };
     }
     // (four heteroatoms in a chain or four rings in a row, and the preferred name may be one of replacement or a phane's: P-51.4, P-52.2.5)
-    const links = this.m.atoms.filter((a, i) => a.el !== "C" && this.near[i].filter((n) => this.m.atoms[n.to].el === "C").length > 1).length;
+    // (atoms other than carbon between carbons: four in a chain may ask for a name by replacement, P-51.4.1.1; those of a spiro system with no ring beside it are in none)
+    const linking = (of: readonly number[]) => of.filter((i) => this.m.atoms[i].el !== "C" && this.near[i].filter((n) => this.m.atoms[n.to].el === "C").length > 1).length;
+    const links = linking(this.m.atoms.map((_, i) => i));
     const nitric = this.nitric(parents[0].principal[0]?.rank);
     if (nitric) return { name: `${nitric.part.text} ${full(nitric.row.word)}`, sure: nitric.part.sure && links < 4 };
     // (the carbon of an isocyanate is in that group's word, P-61.8, and no parent beside another)
@@ -954,7 +957,7 @@ class Writer {
     const acids = this.naming.acids;
     // (which of a row of like rings and another ring is the parent is not settled here: P-44.2.2.2.7)
     const inRings = this.m.atoms.some((_, a) => !w.atoms.includes(a) && this.near[a].some((n) => this.inRing(a, n.to)));
-    const sure = best.sure && !((w.rings && inRings) || (this.hung && w.kind === "ring")) && !multiplied && links < 4 && !(acids > 1 && w.principal.length < acids) && !(this.sulfonylOnRing() && (w.principal[0]?.rank ?? CLASS.ketone) >= CLASS.ketone);
+    const sure = best.sure && !((w.rings && inRings) || (this.hung && w.kind === "ring")) && !multiplied && links - (inRings || !w.spiro ? 0 : linking(w.atoms)) < 4 && !(acids > 1 && w.principal.length < acids) && !(this.sulfonylOnRing() && (w.principal[0]?.rank ?? CLASS.ketone) >= CLASS.ketone);
     if (!esters.length) return { name: best.text, sure };
     // (an ester's groups are words of their own before the acid's, in alphanumerical order: P-65.6.3.3)
     const items = esters.map((g): Item => {
