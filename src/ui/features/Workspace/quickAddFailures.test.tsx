@@ -1,12 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import { DrawAs } from "./QuickAdd";
-import { readSmiles, notDrawnSaid, offerDone, faultInField } from "./quickAddSmiles";
+import { readSmiles, faultInField } from "./quickAddSmiles";
 import { SmilesNotRead } from "../../../lib/chem/smilesWhy";
 import { readSmiles as readOwn, SmilesError } from "../../../lib/chem/smiles";
 import { resolve } from "./chem/resolve";
 import { lookUpName, type LookupSteps } from "./chem/nameLookupRun";
-import { NoPlugin } from "../../../lib/roles/worker";
 import { ChemRefusal, ChemTimeout } from "../../../lib/roles/client";
 import type { PythonPlugin } from "../../../lib/calc/catalog";
 
@@ -26,12 +25,12 @@ describe("Quick Add, where Meno's own reader refuses a SMILES typed", () => {
     throw new Error(`${smiles} was read`);
   };
 
-  it("says why in the reader's words, and where: the characters at fault in the SMILES, no plugin offered", async () => {
+  it("says why in the reader's words, and where: the characters at fault in the SMILES, and nothing else", async () => {
     const said = await readSmiles("CC(C", async () => Promise.reject(refusal("CC(C")), "Sketchkit");
-    expect(said).toEqual({ error: "This SMILES could not be read: a ( is not closed.", needs: null, place: { at: 2, length: 1 } });
+    expect(said).toEqual({ error: "This SMILES could not be read: a ( is not closed.", place: { at: 2, length: 1 } });
     // (an error not the reader's: no place)
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect(await readSmiles("CCO", async () => Promise.reject(new Error("It could not be laid out.")), "Sketchkit")).toEqual({ error: "It could not be laid out.", needs: null });
+    expect(await readSmiles("CCO", async () => Promise.reject(new Error("It could not be laid out.")), "Sketchkit")).toEqual({ error: "It could not be laid out." });
   });
 
   it("says of a name with a slip in it that there is no such name, no letter of it at fault; of a SMILES with one, what is wrong with it", async () => {
@@ -39,8 +38,13 @@ describe("Quick Add, where Meno's own reader refuses a SMILES typed", () => {
     const NAMES = ["benzaldehide", "Benzaldehide", "acetanilde", "cocane", "4-nitrobenzaldehide", "2,4-dinitrophenl", "N,N-dimethylanilin", "acetic acd", "benzo[a]pyrn", "bicyclo[2.2.1]heptn", "(R)-carvn", "TBDPSX", "\u03b1-pinen"];
     const SMILES = ["CC(C", "Cq", "CCQ", "CC(=O)Xylene", "c1ccccc1Q", "c1ccccc1foo", "C[Xx]C", "C/C=C/Foo", "bonco", "NaCl", "CC-Q", "CH3CH2OH", "c1cc[nH]c1x"];
     const said = async (text: string) => readSmiles(text, async () => Promise.reject(refusal(text)), "Sketchkit");
-    for (const name of NAMES) expect(await said(name), name).toEqual({ error: `Meno has no compound by the name \u201c${name}\u201d.`, needs: null });
+    for (const name of NAMES) expect(await said(name), name).toEqual({ error: `Meno has no compound by the name \u201c${name}\u201d.` });
     for (const smiles of SMILES) expect(await said(smiles), smiles).toMatchObject({ error: expect.stringMatching(/^This SMILES could not be read: /), place: { at: expect.any(Number) } });
+    // (sent to a plugin chosen for SMILES, whose words are of a SMILES: a name all the same - and of what the reader takes, or a slip in a SMILES, the plugin's words)
+    const byPlugin = async (text: string) => readSmiles(text, async () => Promise.reject(new Error("Sketchkit: no molecule made")), "Sketchkit");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const name of NAMES) expect(await byPlugin(name), name).toEqual({ error: `Meno has no compound by the name \u201c${name}\u201d.` });
+    for (const smiles of ["CCO", "c1ccccc1", "[nH]1cccc1", ...SMILES]) expect(await byPlugin(smiles), smiles).toEqual({ error: "Sketchkit: no molecule made" });
     // (a compound found whose own SMILES is refused is no name typed)
     expect(await readSmiles("benzaldehide", async () => Promise.reject(refusal("benzaldehide")), "Sketchkit", "compound")).toMatchObject({ error: expect.stringMatching(/^This SMILES/) });
   });
@@ -64,7 +68,7 @@ describe("Quick Add, where a plugin or the back end fails it", () => {
   it("says a SMILES was not drawn by what kind of failure it was, never the back end's text", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const said = await readSmiles("CCO", async () => Promise.reject(REFUSED), "Sketchkit");
-    expect(said).toEqual({ error: "This SMILES could not be drawn. Meno's log, in Settings, General, can be sent with a report.", needs: null });
+    expect(said).toEqual({ error: "This SMILES could not be drawn. Meno's log, in Settings, General, can be sent with a report." });
     expect(warn).toHaveBeenCalledWith("Meno: Sketchkit: SMILES failed: outside.");
   });
 
@@ -78,25 +82,7 @@ describe("Quick Add, where a plugin or the back end fails it", () => {
 
   it("keeps Meno's own words, where they say why", async () => {
     const said = await readSmiles("C(C", async () => Promise.reject(new Error("This SMILES could not be read: a ( is not closed.")), "Sketchkit");
-    expect(said).toEqual({ error: "This SMILES could not be read: a ( is not closed.", needs: null });
-  });
-
-  it("offers, for a compound found that no plugin here can draw, the plugin it needs - as for a SMILES typed", () => {
-    const missing = new NoPlugin("smiles");
-    expect(notDrawnSaid(missing, "compound", "Sketchkit")).toEqual({ error: missing.message, needs: "smiles" });
-  });
-
-  it("draws that compound once the plugin offered is added - not looked up again, nor what was typed read as a SMILES", () => {
-    const found = { id: "ID 1", smiles: "CCO" };
-    const read = vi.fn();
-    const draw = vi.fn();
-    const letGo = vi.fn();
-    offerDone("smiles", found, "abc", false, { read, draw, letGo });
-    expect(draw).toHaveBeenCalledWith(found);
-    expect(read).not.toHaveBeenCalled();
-    // (a SMILES typed, with no compound found: read again, as before)
-    offerDone("smiles", null, "CCO", false, { read, draw, letGo });
-    expect(read).toHaveBeenCalledWith("CCO");
+    expect(said).toEqual({ error: "This SMILES could not be read: a ( is not closed." });
   });
 
   it("says a plugin that looks names up and could not be started so, by why", async () => {

@@ -1,5 +1,4 @@
 import RoleOffer from "./RoleOffer";
-import type { RoleId } from "../../../lib/plugins/roles";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePage } from "../../page";
@@ -21,7 +20,7 @@ import { quickAddLeaves, typedIntoQuickAdd } from "./quickAddLeave";
 import type { CoordinateStructure } from "../../../lib/io/coordinates";
 import { pastedAs } from "./quickAddPaste";
 import { useSinceAMoment } from "./layingOut";
-import { answersSaid, chemistryLine, faultInField, offerDone, enterDoes, fieldReadings, fieldRows, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, sendLookUp, type FieldReading, type GroupTyped, type LookUpUnderWay, type QuickAddAsk, type Refused, type PartTyped, type TemplateTyped, type WordsTyped } from "./quickAddSmiles";
+import { answersSaid, chemistryLine, faultInField, enterDoes, fieldReadings, fieldRows, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, sendLookUp, type FieldReading, type GroupTyped, type LookUpUnderWay, type QuickAddAsk, type Refused, type PartTyped, type TemplateTyped, type WordsTyped } from "./quickAddSmiles";
 import { withPattern, type PatternTyped } from "./quickAddPattern";
 import { usePatternFound } from "./usePatternFound";
 import { useDownloads, useFetched } from "../../../lib/pyEnv";
@@ -728,8 +727,8 @@ function SmilesField({
 }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
-  // (a SMILES no plugin here reads: the plugins online that do, each to add - RoleOffer)
-  const [needs, setNeeds] = useState<RoleId | null>(null);
+  // (the plugins online that look names up offered, each to add - RoleOffer)
+  const [findersOffered, setFindersOffered] = useState(false);
   const [busy, setBusy] = useState(false);
   // (what is being laid out for the field - typed as a SMILES or by its name, or found - said under it once it takes longer than a moment, with Stop: a protein's chain takes minutes)
   const layingSince = useSinceAMoment(busy);
@@ -789,8 +788,6 @@ function SmilesField({
   const asked = useRef(0);
   // (a SMILES being read: a second Enter as quick as the first finds it so, though React has not drawn the first's yet)
   const reading = useRef(false);
-  // (a compound found that a plugin missing kept from being drawn: drawn once that plugin is added, not looked up again)
-  const foundAgain = useRef<FoundBy | null>(null);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (open) input.current?.focus();
@@ -801,7 +798,7 @@ function SmilesField({
     setText(seed.text);
     setChoice(null);
     setError(null);
-    setNeeds(null);
+    setFindersOffered(false);
   }, [seed]);
   /** Something begun to be laid out for the field - a SMILES, a name of the dictionary's, a compound found - said and let go of alike, whichever it is. */
   const drawingBegun = (): AbortController => {
@@ -826,15 +823,13 @@ function SmilesField({
   };
   /** The SMILES read and drawn, or a name of the dictionary's (`by`: `onNamed`); or why not - the characters at fault selected in the field, where Meno's reader says where (./quickAddSmiles). */
   const read = (smiles: string, by = onSmiles) => {
-    foundAgain.current = null;
-    setNeeds(null);
+    setFindersOffered(false);
     const drawing = drawingBegun();
     void readSmiles(smiles, (s) => by(s, drawing), smilesDoer(), by === onSmiles ? "SMILES" : "compound")
       .then((r) => {
         // (let go of: nothing went wrong)
         if (!r || drawing.signal.aborted) return;
         setError(r.error);
-        setNeeds(r.needs);
         const field = input.current;
         const fault = r.place && field ? faultInField(field.value, smiles, r.place) : null;
         if (field && fault) {
@@ -847,21 +842,18 @@ function SmilesField({
   /** A compound found (by the name `name`) drawn; or why not, said under the field - or, Quick Add closed since, on the page. */
   const draw = (found: FoundBy, name: string): Promise<void> => {
     if (!onFound) return Promise.resolve();
-    foundAgain.current = null;
     const drawing = drawingBegun();
     return onFound(found.f, found.by.name, ask, drawing)
       .catch((e: unknown) => {
         // (let go of: nothing went wrong)
         if (drawing.signal.aborted) return;
-        // (said as a SMILES not drawn is - a plugin missing offered as there, and drawn once it is added: `foundAgain`)
+        // (said as a SMILES not drawn is)
         const r = notDrawnSaid(e, "compound", smilesDoer());
         if (ask.closed) {
           if (!ask.cancelled) onSaid?.(`“${name}” was not added: ${r.error}`);
           return;
         }
-        foundAgain.current = r.needs ? found : null;
         setError(r.error);
-        setNeeds(r.needs);
       })
       .finally(() => drawingDone(drawing));
   };
@@ -871,7 +863,7 @@ function SmilesField({
     if (!now.length) return;
     const mine = ++asked.current;
     setError(null);
-    setNeeds(null);
+    setFindersOffered(false);
     setPick(0);
     setLooked({ name, going: true, since: Date.now() });
     void sendLookUp(
@@ -942,22 +934,22 @@ function SmilesField({
   });
   // (and what could not be drawn is said)
   useEffect(() => {
-    if (error || needs) onWaits?.();
-  }, [error, needs, onWaits]);
+    if (error || findersOffered) onWaits?.();
+  }, [error, findersOffered, onWaits]);
   // (the row of what it reads as, wider than the card: the field made as wide as its words, eased, as far as the canvas goes)
   const [words, setWords] = useState(0);
   const wide = rows > 0 && !several ? Math.max(width, Math.min(words, widest)) : width;
   const nothingFound = said?.none ?? null;
   const lookupErrors = said?.errors ?? [];
-  const standing = !error && !needs ? chemistryLine(chem, share, card, fetched) : null;
+  const standing = !error && !findersOffered ? chemistryLine(chem, share, card, fetched) : null;
   // (nothing here takes it as a name, and nothing reads it: the plugins online that look names up offered)
-  const offerName = !!error && !needs && !!onFound && !fit.length && !readings.length;
+  const offerName = !!error && !findersOffered && !!onFound && !fit.length && !readings.length;
   /** The field's text is `value` now. */
   const typed = (value: string) => {
     setText(value);
     setChoice(null);
     setError(null);
-    setNeeds(null);
+    setFindersOffered(false);
     // (another text: what was asked for by the last is let go - a lookup under way, and what it found, and what is being laid out)
     letGo();
     letGoDrawing();
@@ -1097,23 +1089,20 @@ function SmilesField({
       {/* (no plugin looks names up and nothing here reads the text: the role offered, quietly - looked up later only on the chemist's Enter) */}
       <Under shown={offerName}>
         {offerName && (
-          <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setNeeds("names")} className="px-0.5 pt-1 text-[11px] text-gh-gray hover:text-gh-black transition-colors duration-150 ease-meno">
+          <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setFindersOffered(true)} className="px-0.5 pt-1 text-[11px] text-gh-gray hover:text-gh-black transition-colors duration-150 ease-meno">
             Look it up as a name…
           </button>
         )}
       </Under>
-      <Under shown={!!needs}>
-        {needs && (
+      <Under shown={findersOffered}>
+        {findersOffered && (
           <div className="flex flex-wrap items-center gap-1.5 px-0.5 pt-1 text-[11px]">
             <RoleOffer
-              role={needs}
-              // (added: what was typed is read again, and drawn - not typed again; a name is looked up only on the chemist's Enter)
+              role="names"
+              // (added: a name is looked up only on the chemist's Enter)
               done={() => {
-                const letGo = () => {
-                  setError(null);
-                  setNeeds(null);
-                };
-                offerDone(needs, foundAgain.current, text, reading.current, { read, draw: (f) => draw(f, looked?.name ?? text.trim()), letGo });
+                setError(null);
+                setFindersOffered(false);
               }}
             />
           </div>

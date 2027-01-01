@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ARRANGEMENTS, FLEXIBLE, round, standing, turned } from "../../../../lib/chem/geometries.fixtures";
 import type { Molecule } from "../../../../lib/chem/molecule";
-import { ORDERS_NOT_KNOWN, stereoIn3d } from "../../../../lib/chem/stereoIn3d";
+import { oftenUntold, ORDERS_NOT_KNOWN, stereoIn3d } from "../../../../lib/chem/stereoIn3d";
 import { measured } from "../../../../testing/timeouts";
 import { in3d, isomersOf, MAIN_GROUP, numbers, OCTAHEDRAL, SQUARE } from "./testdata/arrangedIsomers";
 import { seedIn3d } from "./testdata/flatSeed";
@@ -28,6 +28,7 @@ const elements = (m: Solid, stated?: Stated) => {
   const r = read(m, stated);
   return "key" in r ? r.elements : [];
 };
+const solidOf = (m: ReturnType<typeof in3d>): Solid => m;
 const mirrored = (m: Solid): Solid => ({ ...m, xyz: m.xyz.map((v, i) => (i % 3 === 2 ? -v : v)) });
 /** Its atoms in another order, its bonds the other way round, and all of it turned. */
 const renumbered = (m: Solid): Solid => {
@@ -294,5 +295,17 @@ describe("which stereoisomer a molecule in 3D is", () => {
     const chiral = written("C[C@H](O)CC");
     const radical = without(chiral, chiral.atoms.findIndex((a, i) => a.el === "H" && chiral.bonds.some((b) => b.order === 1 && [b.a1, b.a2].includes(i) && [b.a1, b.a2].includes(0))));
     expect(elements(radical)).toEqual([expect.objectContaining({ kind: "centre", specified: true })]);
+  });
+});
+
+describe("what decides which stereoisomer it is and a plugin's key may hold nothing of", () => {
+  const untold = (m: Solid, stated?: Stated) => oftenUntold(m.atoms, m.bonds, m.xyz, stated).map((e) => `${e.kind} ${e.atoms.length}`);
+  it("is an axis stated, an allene, a longer cumulene, a metal's arrangement, a helicene's hand - never a centre or a double bond, nor an axis not stated", () => {
+    const biaryl = made("Oc1ccc2ccccc2c1-c1c(O)ccc2ccccc12");
+    expect([untold(biaryl), untold(biaryl, [[10, 11]])]).toEqual([[], ["axis 2"]]);
+    expect([untold(made("CC=C=CC")), untold(made("CC=C=C=CC"))]).toEqual([["axis 2"], ["cumulene 2"]]);
+    expect([untold(written("C[C@H](O)CC")), untold(written("C/C=C/C")), untold(made("CS(=O)CC"))]).toEqual([[], [], []]);
+    const cis = isomersOf(SQUARE.find((c) => c.isomers.length > 1)!)[0];
+    expect(untold(solidOf(in3d(cis, numbers(7))))).toEqual(["other 1"]);
   });
 });

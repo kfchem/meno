@@ -29,7 +29,7 @@ import { ChemError, ChemRefusal, ChemTimeout } from "../roles/client";
 export type FailureKind = "outside" | "offline" | "not-allowed" | "timed-out" | "stopped" | "not-whole" | "answer" | "engine" | "unknown";
 
 /** Where a plugin failed: what it was asked to do. */
-export type FailureWhere = "set-up" | "start" | "SMILES" | "compound" | "formula" | "look-up";
+export type FailureWhere = "set-up" | "start" | "SMILES" | "compound" | "formula" | "stereoisomer" | "look-up";
 
 /** An error Meno wrote that carries text from beneath it (a file's name, the system's words): never shown as it is. */
 export class CarriesBackEnd extends Error {}
@@ -106,6 +106,9 @@ export function kindSaid(where: FailureWhere, kind: FailureKind, plugin: string)
     case "formula":
       if (kind === "answer") return `${plugin} could not draw it.`;
       return again ? `${plugin} did not answer. Try again.` : `${plugin} could not draw it. ${REPORT}`;
+    case "stereoisomer":
+      if (kind === "answer") return `${plugin} could not tell which stereoisomer it is.`;
+      return again ? `${plugin} did not answer. Try again.` : `${plugin} could not tell which stereoisomer it is. ${REPORT}`;
     case "look-up":
       if (kind === "answer") return `${plugin} could not look this name up.`;
       return again ? `${plugin} did not answer. Try again.` : `${plugin} could not look this name up. ${REPORT}`;

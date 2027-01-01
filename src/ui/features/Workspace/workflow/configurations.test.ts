@@ -4,7 +4,7 @@ import { geometryKey, type Entry } from "../../../../lib/entry";
 import { convert } from "../../../../lib/units";
 import { PROPERTY } from "../../../../lib/nodes/base";
 import { populations } from "../../../../lib/nodes/populations";
-import { forgetStereo, perceiveStereo, stereoKnown, withArrangements, withLonePairs, type Asker } from "./configurations";
+import { forgetStereo, perceiveStereo, stereoKnown, withLonePairs, withUntold, type Asker } from "./configurations";
 import { entryOfSet, setEntries } from "./entries";
 import type { Molecule3D } from "../store/types";
 
@@ -49,7 +49,7 @@ describe("which stereoisomer each entry is", () => {
     expect(asked.map((b) => b.length)).toEqual([2]);
     await perceiveStereo([geometry(0), geometry(1), geometry(2)], asker);
     expect(asked.map((b) => b.length)).toEqual([2, 1]);
-    expect(stereoKnown(geometry(1))).toEqual({ perceived: true, elements: [], key: "O", by: { plugin: "sketchkit", version: "0.1.7" } });
+    expect(stereoKnown(geometry(1))).toEqual({ perceived: true, elements: [], key: "O", by: { plugin: "sketchkit", version: "0.1.7" }, name: "sketchkit" });
   });
 
   it("says why it is not perceived: a molecule the plugin could not read, or nothing added to ask - which is asked again once something is", async () => {
@@ -68,10 +68,25 @@ describe("which stereoisomer each entry is", () => {
     let fail = true;
     const asker: Asker = { plugin: "sketchkit", version: "0.1.7", ask: async (b) => (fail ? Promise.reject(new Error("worker stopped")) : b.map(() => ({ elements: [], key: "O" }))) };
     await perceiveStereo([geometry(0)], asker);
-    expect(stereoKnown(geometry(0))).toEqual({ perceived: false, why: "It could not be asked: worker stopped" });
+    expect(stereoKnown(geometry(0))).toEqual({ perceived: false, why: "worker stopped" });
     fail = false;
     await perceiveStereo([geometry(0)], asker);
     expect(stereoKnown(geometry(0))?.perceived).toBe(true);
+  });
+
+  it("is asked of each asker, whatever another answered, a later version of a plugin too: what is known is the last one's", async () => {
+    const at = (version: string) => ({ ...plugin(() => ({ elements: [], key: version })).asker, version }) as Asker;
+    const told = () => {
+      const s = stereoKnown(geometry(0));
+      return s?.perceived ? s.key : null;
+    };
+    for (const version of ["0.1.7", "0.2.0", "0.1.7"]) {
+      await perceiveStereo([geometry(0)], at(version));
+      expect(told()).toBe(version);
+    }
+    // (one that cannot answer: its failure is what is known, the other's answer not put in its place)
+    await perceiveStereo([geometry(0)], { plugin: "other", version: "1", ask: async () => Promise.reject(new Error("Other did not answer")) });
+    expect(stereoKnown(geometry(0))).toEqual({ perceived: false, why: "Other did not answer" });
   });
 
   it("goes with each frame of a conformer set as an entry, so that a set of two configurations shows two", async () => {
@@ -225,50 +240,20 @@ describe("a centre of three bonds the plugin leaves unspecified", () => {
     expect(both.exits.done.map((e) => e.id)).toEqual(["n0", "n1"]);
   });
 
-  it("tells cisplatin from transplatin in 3D, which the plugin's key does not: Meno's key of the donors across after it, the same for every conformer of one", async () => {
-    const platin = (places: number[][]) => ({
-      atoms: [{ el: "Pt" }, { el: "Cl" }, { el: "Cl" }, { el: "N" }, { el: "N" }].map((a) => ({ ...a, x: 0, y: 0, z: 0 })),
-      bonds: [1, 2, 3, 4].map((d) => ({ a1: 0, a2: d, order: 1 })),
-      xyz: [0, 0, 0, ...places.flat()],
-    });
-    const cis = platin([
-      [2.3, 0, 0],
-      [0, 2.3, 0],
-      [-2.05, 0.1, 0],
-      [0, -2.05, 0.1],
-    ]);
-    const cisAgain = platin([
-      [2.25, 0, 0.1],
-      [0, 2.3, 0],
-      [-2.05, 0, 0],
-      [0, -2.05, 0],
-    ]);
-    const trans = platin([
-      [2.3, 0, 0],
-      [-2.3, 0, 0],
-      [0, 2.05, 0],
-      [0, -2.05, 0],
-    ]);
-    // (the plugin answers all three alike: one key)
-    await perceiveStereo([cis, cisAgain, trans], plugin(() => ({ elements: [], key: "N.N.[Cl][Pt][Cl]" })).asker);
-    const key = (g: typeof cis) => {
-      const known = stereoKnown(g);
-      if (!known?.perceived) throw new Error("not perceived");
-      return known.key;
-    };
-    expect(key(cis)).toBe(key(cisAgain));
-    expect(key(cis)).not.toBe(key(trans));
-    expect(key(cis).startsWith("N.N.[Cl][Pt][Cl]|m")).toBe(true);
-    // (no metal: the plugin's key as it was)
-    expect(withArrangements(geometry(0), { elements: [], key: "O" })).toEqual({ elements: [], key: "O" });
-    // (six donors all different and their mirror image are two stereoisomers; five, one of them on the axis or round the middle)
-    const placed = (el: string, ends: string[], places: number[][]) => ({ ...geometry(0), atoms: [el, ...ends].map((e) => ({ el: e, x: 0, y: 0, z: 0 })), bonds: ends.map((_, k) => ({ a1: 0, a2: k + 1, order: 1 })), xyz: [0, 0, 0, ...places.flat().map((x) => 2 * x)] });
-    const keyed = (g: ReturnType<typeof placed>) => withArrangements(g, { elements: [], key: "one" }).key;
-    const six = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
-    const ends = ["F", "Cl", "Br", "I", "N", "O"];
-    expect(keyed(placed("Co", ends, six))).not.toBe(keyed(placed("Co", ends, six.map(([x, y, z]) => [-x, y, z]))));
-    expect(keyed(placed("Co", ends, six))).toBe(keyed(placed("Co", ends, six.map(([x, y, z]) => [-y, x, z]))));
-    const five = [[0, 0, 1], [0, 0, -1], ...[0, 120, 240].map((t) => [Math.cos((t * Math.PI) / 180), Math.sin((t * Math.PI) / 180), 0])];
-    expect(keyed(placed("Fe", ["P", "C", "C", "C", "C"], five))).not.toBe(keyed(placed("Fe", ["C", "C", "P", "C", "C"], five)));
+  it("puts what the plugin does not name among its elements, open, its key as it was; nothing for what it names", () => {
+    const g = geometry(0);
+    const metal = { kind: "other" as const, atoms: [0], specified: true };
+    const axis = { kind: "axis" as const, atoms: [1, 0], specified: true };
+    expect(withUntold(g, { elements: [], key: "O" }, [])).toEqual({ elements: [], key: "O" });
+    expect(withUntold(g, { elements: [], key: "O" }, [metal, axis])).toEqual({ elements: [{ ...metal, specified: false }, { ...axis, specified: false }], key: "O" });
+    // (named by it, its atoms in the other order, given or left open: as it gave it)
+    for (const specified of [true, false]) {
+      const named = { elements: [{ ...metal, specified }], key: "O" };
+      expect(withUntold(g, named, [metal])).toEqual(named);
+    }
+    expect(withUntold(g, { elements: [{ ...axis, atoms: [0, 1] }], key: "O" }, [axis]).elements).toHaveLength(1);
+    // (an axis of a single bond the drawing does not state, left open by it: none - given by it, its own)
+    expect(withUntold(g, { elements: [{ ...axis, specified: false }], key: "O" }, []).elements).toEqual([]);
+    expect(withUntold(g, { elements: [axis], key: "O" }, []).elements).toEqual([axis]);
   });
 });

@@ -2059,7 +2059,8 @@ What is left before the editor counts as finished, and in what order, is in
   the same worker. A molecule in 3D of more than 150 atoms is
   read as a formula in a worker too (`chem/formulaReadWorker.ts`, asked through
   `chem/formulaReadOff.ts`), and which stereoisomer each entry of a step is in
-  another (`workflow/stereoWorker.ts`, asked through `workflow/stereoOff.ts`).
+  another (`workflow/stereoWorker.ts`, asked through `workflow/stereoOff.ts`) -
+  as is, where a plugin was chosen to tell it, what its answer may leave out.
   Every such worker goes by one rule: *Work off
   the drawing thread*, below.
 - **Frame loop**: the canvas runs `frameloop="demand"` at a fixed `CANVAS_DPR`
