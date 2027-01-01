@@ -5,6 +5,7 @@
 import { DEHYDRO, NATURAL_PARENTS } from "./table/naturalParents";
 import { AROMATIC_NAMES } from "./table/aromaticNames";
 import { LIGNAN } from "./table/lignans";
+import { SIDES_IN_ROW } from "./table/stereo";
 import { BRIDGES, STEREOPARENTS } from "./table/stereoparents";
 import { fragmentOf, type Row } from "./table";
 import { THIO_CHAIN, THIO_WORDS } from "./table/everyday";
@@ -191,6 +192,8 @@ export class Grammar {
       this.reach(w.end);
       for (const g of this.group(w.end)) out.push({ end: g.end, group: { ...g.group, stereo: [{ word: w.row.word.slice(0, -1) }, ...g.group.stereo] } });
     }
+    const sides = SIDES_IN_ROW.exec(this.low.slice(at));
+    if (sides) for (const g of this.group(at + sides[0].length + 1)) out.push({ end: g.end, group: { ...g.group, stereo: [...sides[0].split(",").map((word) => ({ word })), ...g.group.stereo] } });
     const heavy = this.words.isotopes(at);
     if (heavy) for (const g of this.group(heavy.end)) if (g.group.items.length && !g.group.isotopes && !g.group.stereo.length) out.push({ end: g.end, group: { ...g.group, isotopes: heavy.isotopes } });
     for (const { hydro, end } of this.hydro(at))
