@@ -413,8 +413,11 @@ browser-element` works the built element in a page that is not Meno's
 
 A typeface declared inside an element's own root is not taken by browsers, so the
 faces are made by script and added to the document's set (`faces.ts`), once, under
-their own names. Added, a face is fetched only when a letter asks for it: the
-italic for italics, the Japanese one for Japanese letters. A drawing is shown once
+their own names, for the picture and for the page where it is edited alike. There is
+one for each weight a label can be set in - regular, medium, semibold and bold, each
+with its italic - of the same face as the app's (`faces.test.ts`). Added, a face is
+fetched only when a letter asks for it: the italic for italics, the medium for a
+drawing in the style Slides, the Japanese one for Japanese letters. A drawing is shown once
 its faces are there. Meno's colours are held on the element, not on the page.
 
 With a `name` the element is a field of the form around it (a form-associated
