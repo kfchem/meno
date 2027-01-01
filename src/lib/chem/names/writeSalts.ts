@@ -15,8 +15,8 @@ import type { Row } from "./table";
 
 /** What an ion is named by: nitrogen with four bonds and no charge on it, and beside that cations as they are. */
 export type Charges = boolean | "cations";
-/** A structure as the choice of a parent sees it: `within`, the ring that is the parent whatever the others are. */
-export type Likeness = IdentityInput & { within?: readonly number[] };
+/** A structure as the choice of a parent sees it: `within`, the ring that is the parent whatever the others are; `prefixed`, every group of it said before the parent, for a class that stands before them all. */
+export type Likeness = IdentityInput & { within?: readonly number[]; prefixed?: boolean };
 type Draft = (input: IdentityInput, fourOnN?: Charges, seen?: Likeness) => { name: string; sure: boolean } | { none: string };
 type Named = { word: string; row?: Row; sure: boolean };
 

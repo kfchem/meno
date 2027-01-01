@@ -28,6 +28,7 @@ import { SPIROBI } from "./table/fusion";
 import { BRIDGES } from "./table/stereoparents";
 import { placedDoubleBonds, steroidOf, type Steroid } from "./writeStereoparents";
 import { SYMBOLS, placesNeeded, placesOf, symbols, withoutIsotopes, type Heavy, type Spot } from "./writeIsotopes";
+import { oxideWritten } from "./writeOxides";
 import * as say from "./refusals";
 import { fusedNumberings } from "../perception/locants";
 import { HYDRO, bondsOf, hydrogenOf, paired, replacing, ringWord } from "./rings";
@@ -230,7 +231,7 @@ class Writer {
         // (a hand drawn whose letter hangs on one not drawn: a name without it would leave it out)
         if (i < own && "why" in r && r.why === "open") throw new NoName(say.noConfiguration);
       }
-    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, apart, orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: this.centres, bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants));
+    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, prefixed: seen.prefixed, apart, orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: this.centres, bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants));
     const why = "stopped" in naming ? (typeof naming.stopped === "object" ? say.noClass(naming.stopped.name) : naming.stopped === "charge" ? say.noIons : naming.stopped === "not built" ? say.noRing : say.tooLarge) : null;
     // (on a parent of a class the rings need no name of their own, but a group's do)
     if (why && !parented) throw new NoName(why);
@@ -1066,7 +1067,7 @@ class Writer {
     });
   }
 
-  name(): { name: string; sure: boolean } {
+  name(): { name: string; sure: boolean; way?: Way } {
     const { parents, multiplied } = this.naming;
     const halides = parents[0].principal.filter((g) => g.atoms.some((x) => /^(F|Cl|Br|I)$/.test(this.m.atoms[x].el)));
     if (halides.length) {
@@ -1093,14 +1094,14 @@ class Writer {
     // (which of a row of like rings and another ring is the parent is not settled here: P-44.2.2.2.7)
     const inRings = this.m.atoms.some((_, a) => !w.atoms.includes(a) && this.near[a].some((n) => this.inRing(a, n.to)));
     const sure = best.sure && !((w.rings && inRings) || (this.hung && w.kind === "ring")) && !multiplied && links < 4 && !this.phaneLike() && !(acids > 1 && w.principal.length < acids) && !(this.sulfonylOnRing() && (w.principal[0]?.rank ?? CLASS.ketone) >= CLASS.ketone);
-    if (!esters.length) return { name: best.text, sure };
+    if (!esters.length) return { name: best.text, sure, way: w };
     // (an ester's groups are words of their own before the acid's, in alphanumerical order: P-65.6.3.3)
     const items = esters.map((g): Item => {
       const held = g.carbon != null && w.atoms.includes(g.carbon) ? g.carbon : w.atoms.find((a) => a === g.at)!;
       return { locant: w.locants[w.atoms.indexOf(held)], part: this.part(g.away!, g.atoms.find((x) => this.near[x].some((n) => n.to === g.away))!) };
     });
     const words = apart(items, best.count > 0 || w.kind === "ring" || /\d/.test(best.text));
-    return { name: `${words} ${best.text}`, sure: sure && items.every((i) => i.part.sure) };
+    return { name: `${words} ${best.text}`, sure: sure && items.every((i) => i.part.sure), way: w };
   }
 
   /** The first principal group of the parent. */
@@ -1305,7 +1306,7 @@ function draftedApart(input: IdentityInput, fourOnN: Charges = false, seen?: Lik
   return "name" in made ? { ...made, sure: false } : made;
 }
 
-function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, seen?: Likeness, whole?: Whole): { name: string; sure: boolean } | { none: string } {
+function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, seen?: Likeness, whole?: Whole): { name: string; sure: boolean; way?: Way } | { none: string } {
   const light = withoutIsotopes(hydrogensFolded(input));
   const folded = light?.plain ?? hydrogensFolded(input);
   const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;
@@ -1314,6 +1315,8 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
   if (none === say.noSeveral) return saltWritten(m, drafted, times);
   if (none === say.noIons && !fourOnN) return ionWritten(m, drafted, (n) => times(n, false));
   if (none) return { none };
+  const oxide = light || fourOnN || seen || whole ? null : oxideWritten(m, (rest, within) => draftedOnce(rest, apart, false, within && { ...rest, within, prefixed: true }), (n) => full(numeral(n)), byLocant);
+  if (oxide) return oxide;
   const hands = m.atoms.flatMap((a, i) => (a.tetra ? [i] : []));
   const groups = m.groups ?? [];
   if (groups.length > 1 || (groups.length && hands.some((i) => !groups[0].atoms.includes(i)))) return { none: say.noConfiguration };
@@ -1327,11 +1330,11 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
       writer = new Writer(m, false, beside(own.group.seen), false, undefined, undefined, apart);
       own = null;
     }
-    let { name, sure } = own ? writer.onAtoms(own) : writer.name();
+    let { name, sure, way }: { name: string; sure: boolean; way?: Way } = own ? writer.onAtoms(own) : writer.name();
     // (of its two hands the one whose first centre is R is written, P-93.1.3)
-    if (groups.length && /[RS]/.exec(name.replace(/\b[A-QT-Z]\w*/g, ""))?.[0] === "S") ({ name, sure } = new Writer(m, true, undefined, false, undefined, light?.heavy, apart).name());
+    if (groups.length && /[RS]/.exec(name.replace(/\b[A-QT-Z]\w*/g, ""))?.[0] === "S") ({ name, sure, way } = new Writer(m, true, undefined, false, undefined, light?.heavy, apart).name());
     const kind = groups[0] && ROWS.filter((r) => r.kind === "stereo")[groups[0].kind === "and" ? 0 : 1].word;
-    return { name: (kind ?? "") + name, sure: sure && !writer.unranked() };
+    return { name: (kind ?? "") + name, sure: sure && !writer.unranked(), way };
   } catch (e) {
     if (e instanceof NoName) return { none: e.message };
     throw e;

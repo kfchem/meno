@@ -1719,15 +1719,19 @@ export type Naming = {
  * Level 3: what a name is written from - the units and numberings of level 2 with every tie left open that the name has to settle (the order
  * of citation, P-14.4 (g), P-45.2.3; the order of names, P-45.5), or why there are none. Where only the parent has no numbers its
  * substituents have theirs all the same: a parent of a class is numbered elsewhere. `within`: the atoms of the ring that is the parent
- * whatever the others are, the one with a cation's charge (P-73.7 (a)).
+ * whatever the others are, the one with a cation's charge (P-73.7 (a)); `prefixed`: no group of it has an ending, for a class that stands
+ * before them all, and the parent is the row of like rings that `within` is in.
  */
-export function namingOf(input: LocantsInput & { within?: readonly number[] }, word?: WordOf): Naming | { stopped: Group | "charge" | OwnWhy; substituent?: Naming["substituent"] } {
+export function namingOf(input: LocantsInput & { within?: readonly number[]; prefixed?: boolean }, word?: WordOf): Naming | { stopped: Group | "charge" | OwnWhy; substituent?: Naming["substituent"] } {
   const c: Ctx = { ...contextOf(input), laid: true, word };
   const heavyAtoms = input.atoms.map((_, i) => i).filter((i) => c.heavy[i]);
   const stop = lead(c, true);
   if (stop) return { stopped: stop };
+  if (input.prefixed) c.principal = undefined;
   const top = c.principal ?? [];
-  const pick = top.length ? parentOf2(c, heavyAtoms) : parentOf(c, input.within ? heavyAtoms.filter((i) => input.within!.includes(i)) : heavyAtoms);
+  const row = input.prefixed ? assembliesOf(c, c.systems.map((_, k) => k)).find((r) => r.includes(c.systemOf[input.within![0]])) : undefined;
+  const within = row ? row.flatMap((k) => c.systems[k].atoms) : input.within;
+  const pick = top.length ? parentOf2(c, heavyAtoms) : parentOf(c, within ? heavyAtoms.filter((i) => within.includes(i)) : heavyAtoms);
   const waysOf = (units: readonly Unit[], parent: boolean, attach?: number): Way[] | OwnWhy => {
     const out: Way[] = [];
     for (const u of units) {
