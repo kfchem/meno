@@ -5466,6 +5466,15 @@ export const CROSSING_CLEAR_FLOOR_PX = 3;
  * front: a gap as wide as a line is seen as one. Narrower, the break would be a nick, and none is made: the bond behind is drawn whole.
  */
 export const CROSSING_LEAST_GAP = 1;
+/**
+ * How many line widths long a bond crossed twice must be for both its breaks, as narrow as they come, to leave it what `brokenBehind` asks of
+ * any bond: at each end the clear space from the atom and as much again that is seen, and between the breaks as long as a break is then. 17
+ * widths. A style whose bond of the usual length is shorter than that, in widths of its own line, has heavy lines: its bonds can never
+ * keep so much, and shorter pieces do there (`CROSSING_SHORTEST_PIECE`).
+ */
+export const CROSSING_ROOM = 4 * CROSSING_CLEAR + 3 * (1 + 2 * CROSSING_LEAST_GAP);
+/** In heavy lines (`CROSSING_ROOM`), the least length of a piece between two breaks, along the bond's middle, in line widths: still plainly longer than wide, no dot. By eye, a matter of look. */
+export const CROSSING_SHORTEST_PIECE = 1.5;
 
 type Built = ReturnType<typeof buildBondPrimitives>;
 
@@ -5618,7 +5627,8 @@ export function passesBehind(bond: Bond, o: Bond, depths: readonly (number | und
  * so made leaves less than half of the bond, the breaks are narrowed instead, each still a gap seen, and the piece between them drawn. And
  * what is left always reads as the bond: where the breaks would leave too little of it, they are narrowed while each still leaves a gap
  * seen (`CROSSING_LEAST_GAP`), and past that none is made - the bond drawn whole, a stroke the front lies on left out where two others
- * are left; bonds
+ * are left. In heavy lines (`CROSSING_ROOM`), where a bond of the usual length is too short for all that, the narrowest breaks are made all
+ * the same where half of the bond is left and no piece is a dot (`CROSSING_SHORTEST_PIECE`); bonds
  * all but along each other (`CROSSING_LEAST_ANGLE_DEG`) are not cut. The band runs the whole line of the bond in front, past its atoms: where
  * a back bond crosses near the front bond's end, it is cut there as it would be at the middle. Returns the lines and shapes, and the ends the
  * breaks make (none: a cut end is finished flat by the cut).
@@ -5788,15 +5798,39 @@ function brokenBehind(
   const leastGap = CROSSING_LEAST_GAP * lineWidth;
   const seenGap = (share: number) => Math.min(...bands.map((band, k) => ((band.hi - band.lo) / 2) * share - inkHalves[k]));
   const shares = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1].filter((share) => share === 1 || seenGap(share) >= leastGap - 1e-9);
+  /**
+   * In heavy lines, the bond with its narrowest breaks where they leave it short pieces, yet all of them: at each end the clear space or more,
+   * between two breaks `CROSSING_SHORTEST_PIECE` or more, measured along the bond's middle (a slanting cut makes one side of a piece longer),
+   * and half of the bond in all. Undefined where the lines are not heavy, the bond is one of strokes or a wave, or a piece would be less.
+   */
+  const inShortPieces = () => {
+    if (strokes || NOMINAL_BOND_LENGTH >= CROSSING_ROOM * lineWidth) return undefined;
+    const share = shares[shares.length - 1];
+    const cuts = bands
+      .map((band) => {
+        const [from, by] = [acrossOf(band, p), vdot(dir, band.normal)];
+        const [middle, half] = [(band.lo + band.hi) / 2, ((band.hi - band.lo) / 2) * share];
+        return { at: (middle - from) / by, reach: half / Math.abs(by) };
+      })
+      .sort((x, y) => x.at - y.at);
+    const last = cuts[cuts.length - 1];
+    const shortest = CROSSING_SHORTEST_PIECE * lineWidth;
+    if (cuts[0].at - cuts[0].reach < clear || length - last.at - last.reach < clear) return undefined;
+    if (cuts.some((cut, k) => k > 0 && cut.at - cut.reach - cuts[k - 1].at - cuts[k - 1].reach < shortest)) return undefined;
+    const out = broken(share, shortest);
+    return !out.joined && out.kept.some((k) => k.span[1] - k.span[0] >= length / 2) && halfLeft(out) ? out : undefined;
+  };
   for (const share of shares) {
     const out = broken(share);
     if (!reads(out)) continue;
     // (two breaks made one that leave less than half of the bond: its two ends alone, far apart, are not seen for one bond - camphor laid
     // flat, a ring bond behind both methyls of its bridge. Narrowed on until the piece between them is as long as a break is then, and
-    // so is drawn; where it never is, the two stay one)
-    const parted = out.joined && !halfLeft(out) ? shares.filter((s) => s < share).map((s) => broken(s, leastBetween * s)).find((o) => !o.joined && reads(o)) : undefined;
+    // so is drawn; where it never is, the two stay one - but for heavy lines' shorter pieces)
+    const parted = out.joined && !halfLeft(out) ? (shares.filter((s) => s < share).map((s) => broken(s, leastBetween * s)).find((o) => !o.joined && reads(o)) ?? inShortPieces()) : undefined;
     return { lines: (parted ?? out).lines, polys: (parted ?? out).polys, ends: [] };
   }
+  const short = inShortPieces();
+  if (short) return { lines: short.lines, polys: short.polys, ends: [] };
   // (drawn whole, which is in front no longer shown; a bond of strokes leaves out a stroke the front's line lies on - no small cross of
   // the two - where two others are left)
   if (strokes) {

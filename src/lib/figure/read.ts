@@ -3178,10 +3178,15 @@ function joinedAcross(lines: readonly Stroke[], bond: number, front: readonly { 
 export function brokenAcross(s: Stroke, t: Stroke, all: readonly Stroke[], bond: number, front: readonly { a: Point; b: Point }[] = []): { a: Point; b: Point; gap: Point } | null {
   const u = unit(s.a, s.b);
   // (within four degrees of one way - a short piece's way told no better than a fiftieth of a bond at its ends, as one traced is)
-  if (Math.abs(cross(u, unit(t.a, t.b))) > Math.max(Math.sin((4 * Math.PI) / 180), (PIECE_END_OFF * bond) / Math.min(len(s), len(t)))) return null;
+  const turned = Math.abs(cross(u, unit(t.a, t.b)));
+  const oneWay = turned <= Math.max(Math.sin((4 * Math.PI) / 180), (PIECE_END_OFF * bond) / Math.min(len(s), len(t)));
+  // (in heavy lines no better than half a line's width at each end - a cut end slants, and its tip is traced toward the longer side: then
+  //  only where all its ends lie on the line from end to end, and no other line ends at the gap, as at an atom)
+  const wide = Math.min(s.w, t.w);
+  if (!oneWay && turned > wide / Math.min(len(s), len(t))) return null;
   // (on one line: the second on the first's - or, a short piece's own way carried on being no measure, its ends at the gap on the line from end to end)
   const off = (p: Point, v: Point, from: Point) => Math.abs(cross(v, { x: p.x - from.x, y: p.y - from.y }));
-  const level = off(t.a, u, s.a) <= ON_LINE * bond;
+  const level = oneWay && off(t.a, u, s.a) <= ON_LINE * bond;
   if (!level && Math.min(len(s), len(t)) > SHORT_PIECE * bond) return null;
   // (their nearest ends, and the gap between them)
   const pairs: [Point, Point, Point, Point][] = [
@@ -3192,7 +3197,8 @@ export function brokenAcross(s: Stroke, t: Stroke, all: readonly Stroke[], bond:
   ];
   const [near0, far0, near1, far1] = pairs.reduce((p, q) => (dist(q[0], q[2]) < dist(p[0], p[2]) ? q : p));
   const through = unit(far0, far1);
-  if (!level && [near0, near1].some((p) => off(p, through, far0) > ON_LINE * bond)) return null;
+  if (!level && [near0, near1].some((p) => off(p, through, far0) > (oneWay ? ON_LINE * bond : Math.max(ON_LINE * bond, ON_LINE_WIDTHS * wide)))) return null;
+  if (!oneWay && all.some((o) => o !== s && o !== t && [o.a, o.b].some((p) => dist(p, near0) < 0.1 * bond || dist(p, near1) < 0.1 * bond))) return null;
   const gap = dist(near0, near1);
   // (near half a bond at most: a figure with many labels, more of its lines cut short of them than whole, has its bonds read short)
   // (wider where a double or triple bond passes in front, the gap left round all its lines)
@@ -3228,6 +3234,8 @@ const GAP_ROUND_MULTIPLE = 0.75;
 const PIECE_END_OFF = 0.02;
 /** How far off one line two pieces of a broken line may be, and how long a short piece is at the most, in bonds. */
 const ON_LINE = 0.03;
+/** The same in widths of the line, for a short piece's ends in heavy lines (0.03 of a bond is about this much of a line a 24th of its bond wide). */
+const ON_LINE_WIDTHS = 0.8;
 const SHORT_PIECE = 0.3;
 
 /** How far the middle of a wedge's wide end, cut slantwise, may be off its atom, in bonds. */

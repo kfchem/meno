@@ -999,7 +999,13 @@ they hang from.
   narrowest such breaks leave too little, the bond behind is drawn whole,
   and which of the two is in front is then not shown; a bond of strokes
   drawn so leaves out a stroke the front's line lies on, where two others
-  are left. A wedge's piece keeps the wedge's own edges, so it narrows
+  are left. In heavy lines - a style whose usual bond is under 17 widths
+  of its line long (`CROSSING_ROOM`), too short ever to keep that much
+  behind two others - shorter pieces do: the narrowest breaks are made
+  where they leave the clear space or more at each end, a width and a half
+  or more between two breaks (`CROSSING_SHORTEST_PIECE`) and half of the
+  bond in all, so that camphor laid flat shows a gap at each methyl there
+  too. A wedge's piece keeps the wedge's own edges, so it narrows
   toward the narrow end; how plainly depends on its length - a piece as
   long as the clear space on a bond of the usual length differs in width
   across it by about a twelfth of the broad end's. In a picture of pixels laid
