@@ -1786,12 +1786,13 @@ export type Naming = {
  * whatever the others are, the one with a cation's charge (P-73.7 (a)); `prefixed`: no group of it has an ending, for a class that stands
  * before them all, and the parent is the row of like rings that `within` is in.
  */
-export function namingOf(input: LocantsInput & { within?: readonly number[]; prefixed?: boolean }, word?: WordOf, bridged?: BridgedOf): Naming | { stopped: Group | "charge" | OwnWhy; substituent?: Naming["substituent"] } {
+export function namingOf(input: LocantsInput & { within?: readonly number[]; prefixed?: boolean; only?: number }, word?: WordOf, bridged?: BridgedOf): Naming | { stopped: Group | "charge" | OwnWhy; substituent?: Naming["substituent"] } {
   const c: Ctx = { ...contextOf(input), laid: true, word, bridged };
   const heavyAtoms = input.atoms.map((_, i) => i).filter((i) => c.heavy[i]);
   const stop = lead(c, true);
   if (stop) return { stopped: stop };
   if (input.prefixed) c.principal = undefined;
+  if (input.only != null) c.principal = (c.groups ?? []).filter((g) => (g.rank === CLASS.amine || g.rank === CLASS.imine) && g.atoms.includes(input.only!));
   const top = c.principal ?? [];
   const row = input.prefixed ? assembliesOf(c, c.systems.map((_, k) => k)).find((r) => r.includes(c.systemOf[input.within![0]])) : undefined;
   const within = row ? row.flatMap((k) => c.systems[k].atoms) : input.within;

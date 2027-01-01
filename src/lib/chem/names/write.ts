@@ -240,7 +240,8 @@ class Writer {
         // (a hand drawn whose letter hangs on one not drawn: a name without it would leave it out)
         if (i < own && "why" in r && r.why === "open") throw new NoName(say.noConfiguration);
       }
-    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, prefixed: seen.prefixed, apart, orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: this.centres, bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants), cage ? undefined : (atoms, number) => this.bridgedPart(atoms, number));
+    this.saidAt = seen.placed;
+    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, prefixed: seen.prefixed, only: seen.only, apart, orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: this.centres, bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants), cage ? undefined : (atoms, number) => this.bridgedPart(atoms, number));
     const why = "stopped" in naming ? (typeof naming.stopped === "object" ? say.noClass(naming.stopped.name) : naming.stopped === "charge" ? say.noIons : naming.stopped === "not built" ? say.noRing : say.tooLarge) : null;
     // (on a parent of a class the rings need no name of their own, but a group's do)
     if (why && !parented) throw new NoName(why);
@@ -727,10 +728,13 @@ class Writer {
     });
   }
 
+  /** An atom whose unit has the place of every group said: a diazene with an oxide (P-68.3.1.3.3.1). */
+  private readonly saidAt?: number;
+
   /** Groups on the atoms of `spots` put before `core`, and the configuration of what it holds before them (P-91.2.1.1). */
   private named(spots: { atom: number; locant: string }[], inside: ReadonlySet<number>, core: string, told: (l: string) => boolean, way: Way | null, from: number | null, prefix = false, ending: ReadonlySet<number> = new Set()): Named {
     const items = spots.flatMap(({ atom, locant }) => this.near[atom].filter((n) => !inside.has(n.to)).map((n): Item => ({ locant, part: this.part(n.to, atom) })));
-    const { text, order } = cited(items, told);
+    const { text, order } = cited(items, spots.some((s) => s.atom === this.saidAt) ? () => true : told);
     // (an N of its ending or of a word of its own stands outside the chain or ring, and holds its double bond to a group as well)
     const size = way?.atoms.length ?? 0;
     const at = [...(way?.atoms ?? []).map((a, i) => ({ a, locant: way!.locants[i] })), ...spots.filter((s) => !way?.atoms.includes(s.atom)).map((s) => ({ a: s.atom, locant: /^\d/.test(s.locant) ? s.locant : "" }))];
@@ -1508,7 +1512,7 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
   if (none === say.noSeveral) return saltWritten(m, drafted, times);
   if (none === say.noIons && !fourOnN) return ionWritten(m, drafted, (n, grouped = false) => times(n, grouped));
   if (none) return { none };
-  const oxide = light || fourOnN || seen || whole ? null : oxideWritten(m, (rest, within) => draftedOnce(rest, apart, false, within && { ...rest, within, prefixed: true }), (n) => full(numeral(n)), byLocant);
+  const oxide = light || fourOnN || seen || whole ? null : oxideWritten(m, (rest, within, only) => draftedOnce(rest, apart, false, only != null ? { ...rest, only } : within && { ...rest, within, prefixed: true, ...(within.length === 2 ? { placed: within[0] } : {}) }), (n) => full(numeral(n)), byLocant);
   if (oxide) return oxide;
   const hands = m.atoms.flatMap((a, i) => (a.tetra ? [i] : []));
   const groups = m.groups ?? [];

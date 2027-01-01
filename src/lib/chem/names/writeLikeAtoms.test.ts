@@ -57,7 +57,7 @@ describe("names written of rows of like atoms", () => {
     expect(written("CNNC")).toEqual({ name: "1,2-dimethylhydrazine", preferred: true });
   });
 
-  it("gives no such name where a nitroso group or an oxide is in the row", () => {
-    for (const smiles of ["CN(C)N(C)N=O", "CN=[N+]([O-])C", "CN(C)N=O"]) expect(written(smiles)).toHaveProperty("none");
+  it("gives no such name where a nitroso group is in the row", () => {
+    for (const smiles of ["CN(C)N(C)N=O", "CN(C)N=O"]) expect(written(smiles)).toHaveProperty("none");
   });
 });

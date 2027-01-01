@@ -10,7 +10,7 @@ import { STEROIDS_ONLY } from "./table/stereoparents";
 import { alkaloidSaid } from "./alkaloids";
 import { ACIDS_SAID, ALCOHOLS_ACIDS, ALKYL_CARBONATE, GAMMA_LACTONE, ON_ALCOHOL } from "./table/ketals";
 import { cipLabels } from "../cip";
-import { identity, type IdentityInput } from "../identity";
+import { identity, symmetryOrbits, type IdentityInput } from "../identity";
 import { NotBuilt, type Piece } from "./build";
 import { benzenes } from "./rings";
 import * as say from "./refusals";
@@ -122,6 +122,13 @@ function withLetterOf(before: IdentityInput, at: number, m: IdentityInput): Iden
 function oxide(m: IdentityInput): IdentityInput | null {
   const open = all(m, (i) => /^(N|P|S|As|Se)$/.test(m.atoms[i].el) && !m.atoms[i].charge && near(m, i).length <= 3 && near(m, i).every((n) => n.order === 1));
   const p = only(open);
+  // (a diazene whose halves are alike: either nitrogen gives the one compound, P-68.3.1.3.3.1; with a letter for its double bond, which the oxygen turns, it is not read)
+  const azo = m.bonds.flatMap((b, i) => (b.order === 2 && [b.a, b.b].every((x) => m.atoms[x].el === "N" && !m.atoms[x].charge && near(m, x).length === 2) ? [i] : []));
+  if (p == null && azo.length === 1 && !("label" in (cipLabels(m).bonds.get(azo[0]) ?? {}))) {
+    const { a, b } = m.bonds[azo[0]];
+    const { orbit } = symmetryOrbits(m);
+    return orbit[a] !== orbit[b] ? null : added({ ...m, atoms: m.atoms.map((x, i) => (i === a ? { ...x, charge: 1 } : x)) }, [{ el: "O", hs: 0, charge: -1 }], [{ a, b: m.atoms.length, order: 1 }]);
+  }
   // (a ring with nitrogen in it is aromatic as benzene is, and no double bond of it takes the oxygen)
   const rings = benzenes(m.atoms.map((a) => (a.el === "N" && !a.charge ? "C" : a.el)), m.bonds as { a: number; b: number; order: number }[]);
   const double = m.bonds.flatMap((b, i) => (b.order > 1 && m.atoms[b.a].el === "C" && m.atoms[b.b].el === "C" && !rings.some((r) => r.includes(b.a) && r.includes(b.b)) ? [i] : []));

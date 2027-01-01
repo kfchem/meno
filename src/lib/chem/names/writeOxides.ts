@@ -2,7 +2,7 @@
  * The oxides of a ring's nitrogen atoms by the class name "oxide" after the name without them: pyridine 1-oxide (P-62.5 (1), P-74.2.1.2). Two or
  * more are written the same way and not said to be preferred (P-62.5 (2) has a prefix there). An oxide stands before every other class (P-62.5,
  * P-41): its ring is the parent, and an acid or an amine beside it is a prefix, 3-carboxypyridine 1-oxide. Two that are not in one parent are
- * not built.
+ * not built. Outside rings one oxide is written, of an amine, an imine or a diazene.
  */
 import { cipLabels } from "../cip";
 import { symmetryOrbits, type IdentityInput } from "../identity";
@@ -12,8 +12,8 @@ import { OXIDE } from "./table/everyday";
 import { partsOf } from "./writeSalts";
 import * as say from "./refusals";
 
-/** The name of `m`; `within`: an atom of the ring system that is its parent whatever the others are, every group then a prefix. */
-type Draft = (m: IdentityInput, within?: readonly number[]) => { name: string; sure: boolean; way?: Way } | { none: string };
+/** The name of `m`; `within`: an atom of the ring system (or the chain) that is its parent whatever the others are, every group then a prefix; `only`: the nitrogen whose amine or imine has the ending. */
+type Draft = (m: IdentityInput, within?: readonly number[], only?: number) => { name: string; sure: boolean; way?: Way } | { none: string };
 
 /** The pairs of a ring's nitrogen and the oxygen on it that `m` has, each by index. */
 function oxidesIn(m: IdentityInput): { n: number; o: number }[] {
@@ -25,10 +25,58 @@ function oxidesIn(m: IdentityInput): { n: number; o: number }[] {
   }));
 }
 
+/** The one nitrogen outside rings that has an oxide: of an amine, of an imine, or of a diazene (`other`, its second nitrogen). Null where there is none, or more than one. */
+function looseIn(m: IdentityInput): { n: number; o: number; other?: number } | null {
+  const near = m.atoms.map((): { to: number; order: number }[] => []);
+  for (const b of m.bonds) near[b.a].push({ to: b.b, order: b.order }), near[b.b].push({ to: b.a, order: b.order });
+  const charged = (i: number, el: string, charge: number) => m.atoms[i].el === el && m.atoms[i].charge === charge;
+  const found = m.atoms.flatMap((_, n) => {
+    const o = charged(n, "N", 1) ? near[n].filter((x) => x.order === 1 && charged(x.to, "O", -1) && near[x.to].length === 1 && !m.atoms[x.to].hs) : [];
+    const rest = near[n].filter((x) => x.to !== o[0]?.to);
+    const twice = rest.filter((x) => x.order === 2).map((x) => x.to);
+    if (o.length !== 1 || twice.length > 1 || rest.some((x) => x.order > 2 || (!/^(C|F|Cl|Br|I)$/.test(m.atoms[x.to].el) && x.to !== twice[0]))) return [];
+    const other = twice.length && m.atoms[twice[0]].el !== "C" ? twice[0] : undefined;
+    // (the second nitrogen has one carbon: no diazo compound, and nothing with the oxygen of an acid or a third nitrogen on it)
+    if (other != null && (m.atoms[other].el !== "N" || m.atoms[other].charge || near[other].length !== 2 || near[other].some((x) => x.to !== n && m.atoms[x.to].el !== "C"))) return [];
+    return [{ n, o: o[0].to, ...(other != null ? { other } : {}) }];
+  });
+  return found.length === 1 ? found[0] : null;
+}
+
+/** The name with the oxide of a nitrogen outside rings: "N-oxide" after an amine or an imine, whatever other groups there are (P-62.5 (1)), and after a diazene "1-oxide", or "oxide" where its two halves are alike (P-68.3.1.3.3.1). Null where that is not built. */
+function looseWritten(m: IdentityInput, draft: Draft): { name: string; sure: boolean } | null {
+  const loose = looseIn(m);
+  if (!loose || m.groups?.length || m.atoms[loose.n].tetra) return null;
+  const kept = m.atoms.flatMap((_, i) => (i === loose.o ? [] : [i]));
+  const rest = partsOf({ ...m, atoms: m.atoms.map((a, i) => (i === loose.n ? { ...a, charge: 0 } : a)), bonds: m.bonds.filter((b) => b.a !== loose.o && b.b !== loose.o) }).find((p) => p.atoms.length === kept.length);
+  if (!rest) return null;
+  // (the letters are those of the whole compound: where the oxygen turns one, at the nitrogen's own double bond above all, no name is given)
+  const [all, own] = [cipLabels(m), cipLabels(rest)];
+  const label = (r: { label?: string } | object | undefined) => (r && "label" in r ? r.label : undefined);
+  const bondOf = (a: number, b: number) => rest.bonds.findIndex((x) => (kept[x.a] === a && kept[x.b] === b) || (kept[x.a] === b && kept[x.b] === a));
+  if (kept.some((a, i) => label(all.centres.get(a)) !== label(own.centres.get(i)))) return null;
+  if (m.bonds.some((b, i) => b.a !== loose.o && b.b !== loose.o && label(all.bonds.get(i)) !== label(own.bonds.get(bondOf(b.a, b.b))))) return null;
+  const n = kept.indexOf(loose.n);
+  const first = draft(rest);
+  if (loose.other == null) {
+    const has = (d: typeof first) => "name" in d && d.way?.principal.length === 1 && d.way.principal[0].atoms.includes(n);
+    const made = has(first) ? first : draft(rest, undefined, n);
+    return "name" in made && has(made) ? { name: `${made.name} N-${OXIDE.word}`, sure: made.sure && made === first } : null;
+  }
+  const pair = [n, kept.indexOf(loose.other)];
+  const has = (d: typeof first) => "name" in d && !!d.way && !d.way.principal.length && pair.every((i) => d.way!.atoms.includes(i));
+  const { orbit } = symmetryOrbits(rest);
+  const alike = orbit[pair[0]] === orbit[pair[1]];
+  // (unlike halves: the place of each group is said, or the oxide's would say nothing)
+  const made = alike && has(first) ? first : draft(rest, pair);
+  if (!("name" in made) || !has(made)) return null;
+  return { name: `${made.name} ${alike ? "" : `${made.way!.locants[made.way!.atoms.indexOf(n)]}-`}${OXIDE.word}`, sure: made.sure && has(first) };
+}
+
 /** The name of a structure with oxides on nitrogen atoms of its rings; null where it has none. */
 export function oxideWritten(m: IdentityInput, draft: Draft, many: (n: number) => string, byLocant: (p: string, q: string) => number): { name: string; sure: boolean } | { none: string } | null {
   const oxides = oxidesIn(m);
-  if (!oxides.length) return null;
+  if (!oxides.length) return looseWritten(m, draft);
   const gone = new Set(oxides.map((x) => x.o));
   const kept = m.atoms.flatMap((_, i) => (gone.has(i) ? [] : [i]));
   const held = oxides.map((x) => kept.indexOf(x.n));
