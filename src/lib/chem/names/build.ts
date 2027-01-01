@@ -13,7 +13,7 @@ import { THIOPHENYL } from "./table/everyday";
 import type { Cage } from "./cages";
 import { letterIsOf, placesOf, type Hand3 } from "./stereoparents";
 import type { Hand } from "./words";
-import { isAlkyl, onParent, OverBudget } from "./grammar";
+import { isAlkyl, isPhenyl, onParent, onRing, OverBudget } from "./grammar";
 import { HYDRONATED, recharged, YLIUM } from "./ions";
 import type { Centre, Ending, Group, Hydro, Item, Whole } from "./grammar";
 import { arrangements, benzenes, bondsOf, paired, understood } from "./rings";
@@ -393,7 +393,9 @@ export class Builder {
     const strung = foremosts.some(({ item, first, on }) => item.strung && !(amine && onNitrogen(first)) && !this.sideBySide(g, first, first.locants, on) && this.meantOn(first, on));
     const aside = foremosts.some(({ item, first, on }) => item.strung && this.sideBySide(g, first, first.locants, on));
     const chained = g.items.some((i) => i.group !== "acid hydrogen" && i.group.loose && i.group.items.length > 0 && this.name[i.to - 1] !== ")" && this.sideBySide(g, i.group.items[0], i.locants, i.group));
-    if (chained || (THIOPHENYL === this.name.slice(g.core.from, g.core.to).toLowerCase() && g.loose && isAlkylItem(g.items[0]))) out = out.map((p) => ({ ...p, faults: withFault(p.faults, "strung") }));
+    // (of two places said one after the other before "phenyl", one on the parent and one on the ring)
+    const split = g.items.slice(1).some(({ group, locants, held }, i) => !held && !locants && group !== "acid hydrogen" && group.loose === "row" && isPhenyl(group.core) && group.items.length > 0 && group.items.every(onRing) && onRing(g.items[i]) && this.name[g.items[i].to] === "-");
+    if (chained || split || (THIOPHENYL === this.name.slice(g.core.from, g.core.to).toLowerCase() && g.loose && isAlkylItem(g.items[0]))) out = out.map((p) => ({ ...p, faults: withFault(p.faults, "strung") }));
     // (an alkyl group on thioacetamide's carbon would have made that chain longer, P-44.3: "2-methylthioacetamide" is (methylthio)acetamide)
     if ("row" in g.core.base && g.core.base.row.structure === "NC(=S)C" && g.items.some((i) => isAlkylItem(i) && !onNitrogen(i))) out = out.map((p) => ({ ...p, faults: withFault(p.faults, "longer") }));
     // (on urea: the nitroso group and the other on one nitrogen, an acyl group on the other one)

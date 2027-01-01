@@ -51,7 +51,7 @@ const STEROID_AFTER = new RegExp([...STEREOPARENTS, ...NATURAL_PARENTS].map((r) 
 const ON_AROMATIC = Object.keys(BRIDGES).filter((w) => BRIDGES[w] === "*OCO*");
 const AROMATIC_AFTER = new RegExp([...AROMATIC_NAMES.map((r) => r.word.replace(/\(e\)$/, "")), LIGNAN].join("|"));
 const joinedBefore = (word: string, rest: string) => STEROID_AFTER.test(rest) || (ON_AROMATIC.includes(word) && AROMATIC_AFTER.test(rest));
-export type Item = { from: number; to: number; locants: string[] | null; n: number; group: Group | "acid hydrogen"; /** What joins two places of a steroid: its word. */ bridge?: string; /** An acyl word right after another group, and whether the two stand in the order of their letters (P-14.5). */ close?: { ordered: boolean }; /** Said to be on the parent's nitrogen, and only tried on the group after it. */ apart?: boolean; /** As `close`, of any other word without brackets or a place. */ strung?: { ordered: boolean } };
+export type Item = { /** A "phenyl" that begins a word of the parent's as well. */ held?: boolean; from: number; to: number; locants: string[] | null; n: number; group: Group | "acid hydrogen"; /** What joins two places of a steroid: its word. */ bridge?: string; /** An acyl word right after another group, and whether the two stand in the order of their letters (P-14.5). */ close?: { ordered: boolean }; /** Said to be on the parent's nitrogen, and only tried on the group after it. */ apart?: boolean; /** As `close`, of any other word without brackets or a place. */ strung?: { ordered: boolean } };
 export type Hydro = { from: number; to: number; locants: string[] | null; n: number };
 export type Stereo = { word: string } | { label: string; locant: string };
 export type Group = { stereo: Stereo[]; items: Item[]; core: Core; /** Said before its groups, of them and of the parent. */ isotopes?: Isotope[]; /** Its group stands right before it without brackets: "row" where it is a word that stands alone too, and can be meant to hold it. */ loose?: "bracket" | "acyl" | "row"; hydro?: Hydro[] };
@@ -310,11 +310,24 @@ export class Grammar {
         // ("phenylthiourea" is phenyl on thiourea; only an alkyl group on thioacetamide's carbon would have made that chain longer, P-44.3)
         const own = needsGroup(c.core) ? THIO_WORDS.exec(this.low.slice(end))?.[0] : undefined;
         if (own && !(THIO_CHAIN.test(own) && item.group !== "acid hydrogen" && isAlkyl(item.group.core) && !item.locants?.some((l) => /^N/.test(l)))) continue;
+        // (where the ring is in the parent's own word, "phenylethylamine" and "phenylalanine", the places are that word's)
+        const held = isPhenyl(c.core) && this.words.at(end, "functional").length > 0;
         const on = (inner: Item, locants: string[] | null) =>
-          out.push({ end: c.end, item: { from: at, to: c.end, locants, n: 1, group: { stereo: [], items: [inner], core: c.core, ...(needsGroup(c.core) && !locants ? {} : { loose: needsGroup(c.core) || (locants && acylWord(c.core)) ? ("bracket" as const) : acylWord(c.core) ? ("acyl" as const) : ("row" as const) }) } } });
+          out.push({ end: c.end, item: { from: at, to: c.end, locants, n: 1, ...(held ? { held } : {}), group: { stereo: [], items: [inner], core: c.core, ...(needsGroup(c.core) && !locants ? {} : { loose: needsGroup(c.core) || (locants && acylWord(c.core)) ? ("bracket" as const) : acylWord(c.core) ? ("acyl" as const) : ("row" as const) }) } } });
         if (!item.locants || !needsGroup(c.core)) on(item, null);
         // (but an alkyl group, or one in brackets of its own, said to be on nitrogen is not meant for the group after it: "N-methylphenylacetamide")
         if (item.locants) on({ ...item, locants: null, ...(item.group !== "acid hydrogen" && (isAlkyl(item.group.core) || this.low[item.to - 1] === ")") && item.locants.some((l) => /^N/.test(l)) ? { apart: true } : {}) }, item.locants);
+        if (out.length > MOST_TREES) throw new OverBudget();
+      }
+    }
+    // (two places said one after the other before "phenyl" are both the ring's: "3-methoxy-4-hydroxyphenylpyruvic acid")
+    for (const { item, end } of out.slice()) {
+      if (!onRing(item) || this.low[end] !== "-") continue;
+      for (const next of this.item(end + 1)) {
+        const { group } = next.item;
+        if (next.item.held || next.item.locants || group === "acid hydrogen" || group.loose !== "row" || !isPhenyl(group.core) || !group.items.length || !group.items.every(onRing)) continue;
+        if (group.items.some((i) => i.locants!.some((l) => item.locants!.includes(l)))) continue;
+        out.push({ end: next.end, item: { from: at, to: next.end, locants: null, n: 1, group: { ...group, items: [item, ...group.items] } } });
         if (out.length > MOST_TREES) throw new OverBudget();
       }
     }
@@ -582,6 +595,9 @@ const severalFree = (c: Core): boolean => !!c.end && c.end.row.kind === "valence
 /** Whether a word is an acyl group's, a kept one or one made by its ending; not the group held by the nitrogen of its amide. */
 /** A group by an open chain of carbon and hydrogen, whatever is on it: "methyl", "isopropyl", "allyl". */
 export const isAlkyl = ({ base, end }: Core): boolean => (!end || (end.row.kind === "valence" && !end.row.structure)) && ("size" in base ? !base.ring && !base.atoms.length : "row" in base && /^\*C[C()=#/\\]*$/.test((base.isomer ? base.row.isomers![base.isomer] : base.row.structure) ?? ""));
+/** "phenyl" by itself, and a group on places that are its own. */
+export const isPhenyl = ({ base, end }: Core): boolean => !end && "row" in base && base.row.structure === "*C1=CC=CC=C1";
+export const onRing = ({ locants, bridge }: Item): boolean => !!locants?.length && !bridge && locants.every((l) => /^[2-6]$/.test(l));
 const acylWord = ({ base, end }: Core): boolean => (end ? end.row.kind === "acyl" && !end.row.structure!.includes("N") : "row" in base && !!base.row.acyl);
 /** Whether a group is a chain's on a sulfonyl or sulfinyl group: what stands right before "methylsulfonyl" is on its carbon, as before an acyl word. */
 const onSulfur = ({ core, items }: Group): boolean => "row" in core.base && needsGroup(core) && /^\*S\(?=O/.test(core.base.row.structure ?? "") && items.length === 1 && items[0].group !== "acid hydrogen" && "size" in items[0].group.core.base && !items[0].group.core.base.ring && !items[0].group.items.length;

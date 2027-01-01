@@ -54,9 +54,9 @@ describe("a name of an index, its parent first", () => {
   it("is none that can be told where the parts go back in two ways, or the numbers or the kind do not fit", () => {
     const [one, other] = [readName("ethanol"), readName("methanol")];
     const put = invertedRead("Acetic acid, chloro-, phenyl-", (text) => (text.startsWith("chloro") ? one : other));
-    expect(put).toHaveProperty("stopped.said", expect.stringMatching(/"chloro-phenylacetic acid" or "phenyl-chloroacetic acid", which are two compounds/i));
+    expect(put).toHaveProperty("stopped.said", expect.stringMatching(/"chloro-phenylacetic acid" or "phenyl-chloroacetic acid", which are two compounds/));
     expect(read("Butanoic acid, magnesium salt (1:1)")).toMatch(/turned round/);
     // (the acid's salt, or its ester with the hydroxy group)
-    expect(read("Ethanol, 2-(dimethylamino)-, benzoate")).toMatch(/turned round/);
+    expect(read("Codeine, dihydro-, acetate")).toMatch(/turned round/);
   });
 });

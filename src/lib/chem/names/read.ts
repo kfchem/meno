@@ -496,7 +496,7 @@ function configured(p: Piece, name: string): Lettered {
       const bond = onBond ? (between >= 0 ? between : draft.bonds.findIndex((b, i) => double(i) && (b.a === m.atom || b.b === m.atom))) : -1;
       if (onBond ? bond >= 0 : centre(m.atom)) found = onBond ? { m, bond } : { m, atom: m.atom };
     } else {
-      const all = onBond
+      const all: { m: Mark; atom?: number; bond?: number }[] = onBond
         ? draft.bonds.flatMap((b, i) => (double(i) && inside(m, b.a) && inside(m, b.b) && says({ bond: i }) ? [{ m, bond: i }] : []))
         : draft.atoms.flatMap((_, i) => (inside(m, i) && centre(i) && says({ atom: i }) ? [{ m, atom: i }] : []));
       // (a part in brackets that says its own, P-91.2.1.1, leaves the sign before the whole to what is not said yet)

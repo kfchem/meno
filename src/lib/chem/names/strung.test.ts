@@ -54,3 +54,24 @@ describe("groups in a row that are each on the parent", () => {
     ["benzylethyldimethylammonium chloride", "CC[N+](C)(C)Cc1ccccc1.[Cl-]"],
   ])("%s", (name, smiles) => expect(read(name)[0]).toBe(of(smiles)[0]));
 });
+
+// (the brackets of P-16.5.1.1 left out: of two places said one after the other before "phenyl", both are the ring's first)
+describe("two places before phenyl, said one after the other", () => {
+  it.each([
+    ["3-ethoxy-4-hydroxyphenylpyruvic acid", "CCOc1cc(CC(=O)C(=O)O)ccc1O", "CCOC(c1ccc(O)cc1)C(=O)C(=O)O"],
+    ["3-fluoro-4-hydroxyphenylpropanoic acid", "CC(C(=O)O)c1ccc(O)c(F)c1", "OC(=O)CC(F)c1ccc(O)cc1"],
+  ])("%s, and one on the chain after that", (name, first, later) => {
+    const all = read(name);
+    expect(all[0]).toBe(of(first)[0]);
+    expect(all.slice(1)).toContain(of(later)[0]);
+  });
+  it.each([
+    ["3-bromo-4-hydroxyphenylacetaldehyde", ["O=CCc1ccc(O)c(Br)c1"]],
+    ["4-hydroxy-3,5-dimethylphenylacetaldehyde", ["O=CCc1cc(C)c(O)c(C)c1"]],
+    // (as they were: places said together, a chain's own place, a word that holds the ring)
+    ["3,4-dichlorophenylacetaldehyde", ["O=CCc1ccc(Cl)c(Cl)c1"]],
+    ["3-hydroxy-4-phenylbutanoic acid", ["OC(=O)CC(O)Cc1ccccc1"]],
+    ["4-chloro-3-methoxyphenylethylamine", ["NCCc1ccc(Cl)c(OC)c1"]],
+    ["3-bromo-4-methoxyphenylalanine", ["NC(Cc1ccc(OC)c(Br)c1)C(=O)O"]],
+  ])("%s", (name, smiles) => expect(read(name)).toEqual(of(...smiles)));
+});

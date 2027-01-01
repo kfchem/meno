@@ -31,7 +31,7 @@ function atCommas(text: string): string[] {
 function cut(name: string): Parts | null {
   const [parent, ...rest] = atCommas(name.replace(EDITIONS, "").replace(GREEK_BETWEEN_DOTS, "$1"));
   if (!rest.length || !/[a-z]{3}/i.test(parent)) return null;
-  const parts: Parts = { parent, groups: [], hands: [], made: [] };
+  const parts: Parts = { parent: parent.replace(/^[A-Z](?=[a-z]{2})/, (c) => c.toLowerCase()), groups: [], hands: [], made: [] };
   for (const part of rest) {
     const [, word, a, b] = /^(.*?)(?: \((\d+):(\d+)\))?$/.exec(part)!;
     if (HANDS_ALONE.test(part)) parts.hands.push(part);
@@ -103,6 +103,7 @@ export function invertedRead(name: string, read: (text: string) => NameRead): Na
   const ways = groups.length > 2 ? [] : groups.length === 2 ? [groups.join("-"), [groups[1], groups[0]].join("-")] : [groups.join("")];
   let found: { name: string; readings: Reading[] } | null = null;
   let why: string | null = null;
+  let unfit = false;
   for (const way of ways) {
     const { names, fits } = put(parts, way);
     for (const text of names) {
@@ -112,6 +113,7 @@ export function invertedRead(name: string, read: (text: string) => NameRead): Na
         continue;
       }
       const readings = r.readings.filter(fits);
+      unfit = unfit || !readings.length;
       if (!readings.length) continue;
       // (put back in two ways that are two compounds, it says neither)
       if (found && found.readings[0].identity !== readings[0].identity) return stopped(say.twoWaysBack(found.name, text));
@@ -119,5 +121,5 @@ export function invertedRead(name: string, read: (text: string) => NameRead): Na
       break;
     }
   }
-  return found ? { readings: found.readings } : stopped(why ?? say.notPutBack(name));
+  return found ? { readings: found.readings } : stopped(unfit || !why ? say.notPutBack(name) : why);
 }
