@@ -113,7 +113,11 @@ function byTheRules(pieces: Piece[]): Piece[] {
     const single = all.filter((p) => !(p.faults.has("place") && p.faults.has("bracket")));
     return without(single.length ? single : all, "place", "bracket");
   };
-  return [...narrowed(kept.filter((p) => !p.faults.has("beside"))), ...narrowed(kept.filter((p) => p.faults.has("beside")))];
+  const is = (...faults: Fault[]) => kept.filter((p) => faults.some((f) => p.faults.has(f)));
+  const word = is("word");
+  // (a number before a word in use is that word's: "3-chloroacetylacetone")
+  if (word.length && !word.some((p) => p.faults.has("place"))) return word;
+  return [is("apart", "word"), kept.filter((p) => !["apart", "word", "beside"].some((f) => p.faults.has(f as Fault))), is("beside")].flatMap(narrowed);
 }
 
 function bracketFault(text: string, name: string): { said: string; at: number; to: number } | null {

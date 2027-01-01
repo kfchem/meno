@@ -18,9 +18,10 @@ export type Mark = { label: string; locant: string; atom?: number; next?: number
  * How a structure goes against the rules its name was read by: a place left out that had a choice, brackets left out, a place where groups
  * would have made the parent's chain longer (P-44.3), a ketone at a chain's end (P-64.1.1, P-66.6.1). "parted" and "beside": a group and the
  * acyl word right after it are read as two groups of one parent, which the rules ask for (P-16.5.1.1) and the names in use do not mean;
- * "beside" where a name could be meant so.
+ * "beside" where a name could be meant so, and "apart" where it is the first thing meant. "word": the groups are on a word in use that
+ * begins with an acyl word, as "acetylacetone".
  */
-export type Fault = "place" | "bracket" | "longer" | "terminal" | "parted" | "beside";
+export type Fault = "place" | "bracket" | "longer" | "terminal" | "parted" | "beside" | "apart" | "word";
 export type Piece = {
   atoms: Atom[];
   bonds: Bond[];
@@ -94,6 +95,11 @@ function meantApart({ core, items }: Group, close: number, even: boolean): boole
   if (halogen && !before.locants) return false;
   if (even && before.locants?.[0] !== "1") return true;
   return items[close].close!.ordered || (!!before.locants && (before.locants.every((l) => /^N/.test(l)) && before.group !== "acid hydrogen" && isChain(before.group.core)));
+}
+/** A group of carbon and hydrogen only, with nothing on it: what a nitrogen with an acyl group commonly holds too. */
+function isHydrocarbon({ core: { base, end }, items }: Group): boolean {
+  if (items.length || (end && (end.row.kind !== "valence" || end.row.structure))) return false;
+  return "size" in base ? !base.atoms.length : "row" in base && /^\*C[C()=\d]*$/.test((base.isomer ? base.row.isomers![base.isomer] : base.row.structure) ?? "");
 }
 const isAmino = ({ base }: Group["core"]): boolean => "row" in base && base.row.structure === "*N";
 const isChain = ({ base, unsaturated }: Group["core"]): boolean => "size" in base && !base.ring && !base.atoms.length && !unsaturated.length;
@@ -218,7 +224,9 @@ export class Builder {
     const older = items.some((i) => i.locants?.some((l) => /^([omp]|N)$/.test(l)));
     out = this.each(out, (bare) => items.reduce<Piece[]>((all, item) => this.each(all, (p) => this.item(p, item, g)), [older ? lettered(bare, items) : bare]));
     const close = g.items.findIndex((i) => i.close);
-    if (close > 0) out = out.map((p) => ({ ...p, faults: withFault(p.faults, meantApart(g, close, p.even) ? "beside" : "parted") }));
+    if (close > 0) out = out.map((p) => ({ ...p, faults: withFault(p.faults, this.apart(g, close, p)) }));
+    // (three alike and more are not meant for the middle of such a word: "trifluoroacetylacetone" is CF3's)
+    else if ("row" in g.core.base && g.core.base.row.begins && g.items.length && !g.items.some((i) => !i.locants && i.n > 2)) out = out.map((p) => ({ ...p, faults: withFault(p.faults, "word") }));
     return out.map((p) => {
       const scope = { from: 0, to: p.atoms.length };
       const marks = g.stereo.map((s): Mark => {
@@ -230,6 +238,20 @@ export class Builder {
       const aldehyde = p.ketones.some((a) => p.atoms[a].h > 0 && p.atoms.length > 2);
       return { ...p, marks: [...p.marks, ...marks], ketones: [], faults: withFault(p.faults, ...(aldehyde ? (["terminal"] as const) : [])) };
     });
+  }
+
+  /**
+   * How a group and the acyl word after it stand as two groups of one parent. Where the name begins with "N-" and the acyl group has more than one
+   * place, its own place for the group is not said and the nitrogen is: a hydrocarbon group is then meant for the nitrogen first ("N-methylbenzoylglycine").
+   * Not where the acyl group itself would have to go elsewhere for it, as on proline's carbon.
+   */
+  private apart(g: Group, close: number, made: Piece): Fault {
+    const [before, { group }] = [g.items[close - 1], g.items[close]];
+    if (close === 1 && !made.faults.has("place") && before.group !== "acid hydrogen" && group !== "acid hydrogen" && before.locants?.every((l) => /^N/.test(l))) {
+      const [p] = this.core(group);
+      if (p.open.filter((a) => p.atoms[a].h > 0).length > 1) return isHydrocarbon(before.group) ? "apart" : "beside";
+    }
+    return meantApart(g, close, made.even) ? "beside" : "parted";
   }
 
   /** What `make` gives for each; one that cannot be made is left out while another can. */

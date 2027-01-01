@@ -54,5 +54,31 @@ describe("both groups on the parent", () => {
   it("is never given for a halogen without a number, whatever the order of letters", () => {
     expect(read("trifluoromethanesulfonylimidazole")).toEqual(of("FC(F)(F)S(=O)(=O)n1ccnc1", "FC(F)(F)S(=O)(=O)c1ncc[nH]1", "FC(F)(F)S(=O)(=O)c1c[nH]cn1", "FC(F)(F)S(=O)(=O)c1cnc[nH]1"));
   });
-  it("is never given on an amino acid beside the other", () => expect(read("N-aminobenzoylglycine")).toEqual(of("Nc1ccccc1C(=O)NCC(=O)O", "Nc1cccc(c1)C(=O)NCC(=O)O", "Nc1ccc(cc1)C(=O)NCC(=O)O")));
+  it("is never given on an amino acid beside the other without N-", () => expect(read("aminobenzoylglycine")).toEqual(of("Nc1ccccc1C(=O)NCC(=O)O", "Nc1cccc(c1)C(=O)NCC(=O)O", "Nc1ccc(cc1)C(=O)NCC(=O)O")));
+});
+
+describe("N- before a group and an acyl word that has more than one place for it", () => {
+  const on = (x: string, n: string) => ["c1ccccc1" + x, "c1cccc(c1)" + x, "c1ccc(cc1)" + x].map((ring) => `${n}C(=O)${ring}`);
+  it("is the nitrogen's first for a hydrocarbon group, and the ring's after", () => {
+    expect(read("N-methylbenzoylglycine")).toEqual(of("CN(CC(=O)O)C(=O)c1ccccc1", ...on("C", "OC(=O)CN")));
+    expect(read("N-ethylbenzoylglycine")).toEqual(of("CCN(CC(=O)O)C(=O)c1ccccc1", ...on("CC", "OC(=O)CN")));
+    expect(read("N-cyclohexylbenzoylglycine")[0]).toBe(of("C1CCCCC1N(CC(=O)O)C(=O)c1ccccc1")[0]);
+  });
+  it("is the ring's first for any other group", () => {
+    expect(read("N-aminobenzoylglycine")).toEqual(of(...on("N", "OC(=O)CN"), "NN(CC(=O)O)C(=O)c1ccccc1"));
+    expect(read("N-chlorobenzoylglycine")).toEqual(of(...on("Cl", "OC(=O)CN"), "ClN(CC(=O)O)C(=O)c1ccccc1"));
+  });
+  it("is the ring's alone where the nitrogen has no room for both", () => expect(read("N-methylbenzoyl-L-proline")).toEqual(of(...["c2ccccc2C", "c2cccc(C)c2", "c2ccc(C)cc2"].map((r) => `OC(=O)[C@@H]1CCCN1C(=O)${r}`))));
+});
+
+describe("a group before a word in use that begins with an acyl word is on that word", () => {
+  it.each([
+    ["chloroacetylacetone", "CC(=O)C(Cl)C(C)=O", "ClCC(=O)CC(C)=O"],
+    ["3-chloroacetylacetone", "CC(=O)C(Cl)C(C)=O"],
+    ["methylacetylacetone", "CC(=O)C(C)C(C)=O", "CCC(=O)CC(C)=O"],
+    ["trifluoroacetylacetone", "FC(F)(F)C(=O)CC(C)=O"],
+    ["hexafluoroacetylacetone", "FC(F)(F)C(=O)CC(=O)C(F)(F)F"],
+    ["ethyl chloroacetoacetate", "CCOC(=O)C(Cl)C(C)=O", "CCOC(=O)CC(=O)CCl"],
+    ["5-chloroacetylsalicylic acid", "CC(=O)Oc1ccc(Cl)cc1C(=O)O"],
+  ])("%s", (name, ...smiles) => expect(read(name)).toEqual(of(...smiles)));
 });

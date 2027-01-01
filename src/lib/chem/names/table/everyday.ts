@@ -118,6 +118,10 @@ const CARBONYL: Row[] = [
   old("thiourea", "functional", "NC(=S)N", "P-66.1.6.1.3", ["N", "", "", "N'"], { also: { "1": "N", "3": "N'" } }),
   old("oxalyl chlorid(e)", "functional", "ClC(=O)C(=O)Cl", "P-65.5.1", undefined, none),
   old("tosyl chlorid(e)", "functional", "ClS(=O)(=O)C1=CC=C(C)C=C1", "P-65.5.1", undefined, none),
+  // (drawn from its middle carbon, where a group without a number is first meant)
+  old("acetylaceton(e)", "functional", "C(C(=O)C)C(=O)C", "P-64.2.2.1", ["3", "2", "", "1", "4", "", "5"], { begins: true }),
+  old("hexafluoroacetylaceton(e)", "functional", "FC(F)(F)C(=O)CC(=O)C(F)(F)F", "P-64.2.2.1", undefined, none),
+  old("acetylsalicylic acid", "functional", "OC(=O)C1=C(OC(=O)C)C=CC=C1", "P-65.1.1.2.2", ["", "", "", "1", "2", "", "", "", "", "3", "4", "5", "6"], { begins: true }),
   old("ethylene carbonat(e)", "functional", "O=C1OCCO1", "P-65.6.3.5", undefined, none),
   old("propylene carbonat(e)", "functional", "O=C1OC(C)CO1", "P-65.6.3.5", undefined, none),
 ];

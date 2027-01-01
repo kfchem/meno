@@ -121,6 +121,8 @@ export type Row = {
   onAmino?: true;
   /** An acyl group of an acid that keeps its name (P-65.1.7.2, P-65.1.7.3.1). */
   acyl?: true;
+  /** A word in use that begins with an acyl word and is a parent of its own: a group before it is on it, not on the acyl word alone. */
+  begins?: true;
   /** A numerical term that stands only inside a longer one, or never begins one (P-14.2.1.1.1). */
   joined?: "only" | "never";
   /** How many groups it has to have on it, its free valence not counted: "phosphoryl" two, "tin hydride" three. */
