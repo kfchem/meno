@@ -23,6 +23,8 @@ import { steroidSaid } from "./steroidNames";
 import { ketalized, type Ketals } from "./ketals";
 import { leastGroups } from "./leastGroups";
 import { lettersTurned, notAsSaid, settledInWhole, turnedAsSaid, type Lettered } from "./letters";
+import { inositolNamed } from "./inositols";
+import { sphingoidNamed } from "./sphingoids";
 import { sugarNamed } from "./sugars";
 import { ALKALOIDS } from "./table/alkaloids";
 import { MEANT_FIRST, THIO_EITHER_WAY, UNCLEAR } from "./table/everyday";
@@ -86,7 +88,8 @@ function readGiven(typed: string): NameRead {
     return "stopped" in r ? r : { ways: r.readings.map((x) => x.input) };
   };
   const sugar = (text: string, anion?: true): ReturnType<typeof sugarNamed> => {
-    const r = coenzymeNamed(text, (of) => part(of, "compound"), compound, anion) ?? nucleosideNamed(text, (of) => part(of, "compound"), anion) ?? sugarNamed(text, (of) => part(of, "compound"), anion);
+    const of = (word: string) => part(word, "compound");
+    const r = coenzymeNamed(text, of, compound, anion) ?? nucleosideNamed(text, of, anion) ?? inositolNamed(text, of, anion) ?? sphingoidNamed(text, of, anion) ?? sugarNamed(text, of, anion);
     if (!r || "stopped" in r) return r;
     // (its groups were read each by itself: what their letters mean is settled here, where the compound is whole)
     const made = r.ways.map(settledInWhole);

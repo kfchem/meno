@@ -8,9 +8,11 @@ export const HAND_UNKNOWN = "xi-";
 export const ALONE = /glycerol$/i;
 const STEM = "glycero-";
 
+/** The ester of choline on phosphorus, its inner salt: the word, and what it is from the phosphorus on. */
+export const PHOSPHOCHOLINE = { word: "phosphocholine", structure: "P(=O)([O-])OCC[N+](C)(C)C" } as const;
 /** What is on phosphorus, after the place: the ester of choline is its inner salt (P-107.3.3 to P-107.3.5). */
 const ON_PHOSPHORUS: readonly (readonly [string, string, readonly string[], string])[] = [
-  ["phosphocholine", "P(=O)([O-])OCC[N+](C)(C)C", ["", "", "", "", "", "", "", "", "", ""], "P-107.3.4"],
+  [PHOSPHOCHOLINE.word, PHOSPHOCHOLINE.structure, ["", "", "", "", "", "", "", "", "", ""], "P-107.3.4"],
   ["phosphoethanolamine", "P(=O)(O)OCCN", ["", "", "", "", "", "", "N"], "P-107.3.5"],
   ["phospho-l-serine", "P(=O)(O)OC[C@H](N)C(=O)O", ["", "", "", "", "", "", "N", "", "", ""], "P-107.3.3"],
   ["phosphate", "P(=O)(O)O", ["", "", "", ""], "P-107.3.1"],
