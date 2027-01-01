@@ -33,7 +33,7 @@ import { sugarNamed } from "./sugars";
 import { sugarNucleotideNamed } from "./sugarNucleotides";
 import { AROMATIC_NAMES } from "./table/aromaticNames";
 import { ALKALOIDS } from "./table/alkaloids";
-import { ANION_OF_ACID, MEANT_FIRST, THIO_EITHER_WAY, UNCLEAR } from "./table/everyday";
+import { ANION_OF_ACID, MEANT_FIRST, THIO_EITHER_WAY, TOLUENE, UNCLEAR, WHOLE_ON_EACH } from "./table/everyday";
 import { STEROID_NAMES } from "./table/steroidNames";
 import { KEPT_CAPITALS } from "./table/nucleosides";
 import { HANDS_OF_ACIDS } from "./table/sugars";
@@ -109,9 +109,20 @@ const DEUTERIO = /^deuteri?o(?=[a-z])/;
 function readWhole(typed: string): NameRead {
   const low = textOf(typed.trim()).low;
   const known = Object.prototype.hasOwnProperty.call(MEANT_FIRST, low) ? readWhole(MEANT_FIRST[low]) : null;
-  const all = readGiven(typed);
+  const all = wholeOnEach(typed, readGiven(typed));
   if (!known || "stopped" in known) return all;
   return { readings: eachOnce([...known.readings, ...("stopped" in all ? [] : all.readings)].map((r) => r.input)) };
+}
+
+/** "4,5-dihydroxymethylpyridine": before the methyl whose place is left out, the whole group on each of the places; after it, where the methyl is at 1 of benzene. */
+function wholeOnEach(typed: string, all: NameRead): NameRead {
+  if (!WHOLE_ON_EACH.test(typed)) return all;
+  const each = readWhole(typed.replace(WHOLE_ON_EACH, "$1$2($3)"));
+  // (on a chain the methyls would make the chain itself longer, P-44.3: no such name)
+  if ("stopped" in each || each.readings[0].input.bonds.length < each.readings[0].input.atoms.length) return all;
+  if ("stopped" in all) return each;
+  const atOne = TOLUENE.test(typed.trim()) && !/(?<!\d)1(?!\d)/.test(typed);
+  return { readings: eachOnce((atOne ? [...all.readings, ...each.readings] : [...each.readings, ...all.readings]).map((r) => r.input)) };
 }
 
 function readGiven(typed: string, signed = true): NameRead {
