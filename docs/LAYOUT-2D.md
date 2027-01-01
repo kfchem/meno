@@ -763,8 +763,13 @@ they hang from.
     fewer is asked of the drawing (`smilesInput.ts`); one at an allyl or an
     alkene with both atoms on a metal is, as before.
 
-  Laid as before: a ring whose N bears something else (an
-  N-methylporphyrin), and two rings on one metal (a cerium's two).
+  A methyl on an N (an N-methylporphyrin's zinc chloride) moves nothing: the
+  square, its metal and the metal's other ligand are laid out as without it,
+  and it stands inside the square, a bond from its N along the side of the
+  square where it has most room, whether that N holds the metal or not
+  (`metalInSquare.ts` `methylsInside`). Which corner its N has follows from the
+  structure alone. With no metal such a ring is laid as before, and so is one
+  whose N bears something larger, and two rings on one metal (a cerium's two).
 
   **A donor the ring's own chain carries round to its metal** - vitamin B12's
   benzimidazole on its nucleotide, an imidazole on a haem's propionic acid -
@@ -3509,6 +3514,21 @@ round, as elements either).
   side by side, opposite a lone tub. The metal, its tubs and that ring
   system are one system (left out of it, the tub's stars had no place, and
   Clean-up threw).
+- **A diene bound to its metal by a bond to each of its four carbons** -
+  norbornadiene's or cod's, two C=C or more of one ligand, both atoms of each
+  on the metal - is laid out as its C=C, each bound by its face, as the same
+  compound typed by its formula is (`src/lib/layout/perceive.ts`
+  `dienesBondedAtomByAtom`): PdCl2(nbd) is one drawing by either way. Only a
+  C=C whose carbons have their four bonds without the metal is taken so: one
+  with a bond of its own to the metal, no H left, is a metallacycle's. One C=C
+  alone keeps its two bonds. The two C=C of norbornadiene stand some 60 degrees
+  apart at the metal, and Clean-up reads which ligands of a metal of four are
+  across from each other with each C=C at its middle, where it is drawn.
+  Which way round each C=C is drawn is read with the metal's lines to it left
+  out (`src/ui/features/Workspace/chem/engineLayout.ts` `dienesWayRound`): with
+  them it is in a ring of three, which has no cis or trans, and a cod laid out
+  would have shown one its drawing was not read to state. One drawn trans is
+  never laid out cis: Clean-up refuses it and says so.
 - **Two metals bridged by two atoms** - [Rh(cod)Cl]2's chlorides,
   [Rh(cod)OMe]2's methoxides; or a transition metal and a main-group one,
   the Tebbe reagent's Ti and Al, the transition metal first - are their
@@ -3606,8 +3626,13 @@ round, as elements either).
   behind is drawn broken there: the bridge, or, where the wedges of a stated
   arrangement bring the two donors it joins nearer than the third, that bond
   (`crownBehind`). Which donor is in the middle is told by the structure
-  alone. A ring whose carbons carry something, or a metal whose other donors
-  are a chelate's, is laid out as before.
+  alone. Where a chelate holds two of the three places below -
+  [RuCl(bpy)(tacn)]+ - its donors stand on two neighbouring spokes, so one of
+  them is across from the donor in the middle, and it is given its room as any
+  chelate on three lines is. Which donor is across from which, where nobody has
+  drawn it, is the way that is straightest over all three. A ring whose carbons
+  carry something, or a metal whose three other donors are one ligand's, is
+  laid out as before.
 - **Two metals bound to each other with four ligands of one atom on each**
   - octachlorodirhenate, [Re2Cl8]2- - are drawn as the symmetric thing they
   are (`chem/metalPairEven.ts`, after the layout, on every path): the bond
