@@ -355,6 +355,8 @@ class Writer {
         if (f.bonds.length < f.atoms.length && at.some((a) => (this.m.atoms[a].el === "C" || (this.m.atoms[a].el === "N" && ofN)) && this.near[a].some((n) => this.inRing(a, n.to)))) continue;
         // (a chain that goes on has its name by its length)
         if (places(row) && !ways.length && el0 === "C" && !this.naming.substituent(x, from).some((w) => w.atoms.every((a) => at.includes(a)))) continue;
+        // (nor any word on a part of a ring: the group that the rest of the ring would be holds the word itself again, and so on without end)
+        if (at.some((a) => this.near[a].some((n) => n.to !== from && !at.includes(n.to) && this.inRing(a, n.to)))) continue;
         const inside = new Set([...at, from]);
         // (two atoms of it that could each hold the groups: then their places are said, but not of one group by a double bond alone, which only the last can hold)
         const held = at.filter((a, i) => /^\d/.test(row.locants?.[i] ?? "")).map((a) => ({ hs: this.m.atoms[a].hs ?? 0, on: this.near[a].filter((n) => !inside.has(n.to)) }));
