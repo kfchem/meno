@@ -137,14 +137,14 @@ function cited(items: readonly Item[], told: (locant: string) => boolean): { tex
   return { text, order };
 }
 
-/** An ester's groups, words of their own before the acid's, in alphanumerical order (P-65.6.3.3); `placed`: with their locants where they differ. */
-function apart(items: readonly Item[], placed: boolean): string {
+/** An ester's groups, words of their own before the acid's, in alphanumerical order (P-65.6.3.3); `placed`: with their locants where they differ, or always. */
+function apart(items: readonly Item[], placed: boolean | "always"): string {
   const alike = new Map<string, Item[]>();
   for (const i of items) alike.set(i.part.text, [...(alike.get(i.part.text) ?? []), i]);
-  const told = alike.size > 1 && placed;
+  const told = placed === "always" || (alike.size > 1 && placed);
   return [...alike.values()].sort((p, q) => byLetters(p[0].part, q[0].part)).map((g) => {
     const many = times(g.length, g[0].part.grouped);
-    return (told ? `${g.map((i) => i.locant).sort(byLocant).join(",")}-` : "") + many + (many && !g[0].part.plain ? bracketed(g[0].part.text) : (many && /^tert-/.test(g[0].part.text) ? "-" : "") + g[0].part.text);
+    return (told ? `${g.map((i) => i.locant).sort(byLocant).join(",")}-` : "") + many + ((many && !g[0].part.plain) || (placed === "always" && g[0].part.grouped) ? bracketed(g[0].part.text) : (many && /^tert-/.test(g[0].part.text) ? "-" : "") + g[0].part.text);
   }).join(" ");
 }
 
@@ -870,17 +870,23 @@ class Writer {
     const first = this.principal;
     if (first && first.rank <= p.after) throw new NoName(say.noClass("oxoacid"));
     const links = this.m.atoms.filter((a, i) => a.el !== "C" && this.near[i].filter((n) => this.m.atoms[n.to].el === "C").length > 1).length;
-    const ways = (p.on.length > 1 ? [p.on, [...p.on].reverse()] : [p.on]).map((on) => {
-      const items = on.flatMap(({ atom, groups }, k): Item[] => groups.map((g) => ({ locant: String(2 * k + 1), part: this.part(g, atom) })));
-      const told = p.room > 0 && items.length > 1 && !(items.length === p.room && items.every((i) => i.part.text === items[0].part.text));
+    // (the nitrogens of an amide take N, N' and N'' in every way, as the two ends of a row take its numbers)
+    const turns = p.letters ? inEveryOrder(p.on.slice(1)).map((rest) => [p.on[0], ...rest]) : p.on.length > 1 ? [p.on, [...p.on].reverse()] : [p.on];
+    const ways = turns.map((on) => {
+      const items = on.flatMap(({ atom, groups }, k): Item[] => groups.map((g) => ({ locant: p.letters ? this.m.atoms[atom].el + "'".repeat(Math.max(0, k - 1)) : String(2 * k + 1), part: this.part(g, atom) })));
+      const told = (p.letters || (p.room > 0 && items.length > 1)) && !(items.length === p.room && items.every((i) => i.part.text === items[0].part.text));
       return { items, ...cited(items, () => told) };
     });
-    const set = (w: (typeof ways)[number]) => w.items.map((i) => Number(i.locant)).sort((a, b) => a - b);
-    const { items, text } = ways.sort((a, b) => compare(set(a), set(b)) || compare(a.order.map(Number), b.order.map(Number)))[0];
-    const esters = p.esters.map(({ o, r }): Item => ({ locant: "", part: this.part(r, o) }));
-    return { name: (esters.length ? `${apart(esters, false)} ` : "") + (p.kept ? `${times(p.kept, false)}${KEPT_HYDROGEN} ` : "") + text + (text && /^\W/.test(p.word) ? "-" : "") + p.word, sure: links < 4 && [...items, ...esters].every((i) => i.part.sure) };
+    // (a letter by its primes: how many stand on phosphorus is the same in every way)
+    const rank = (locant: string) => (p.letters ? locant.length : Number(locant));
+    const set = (w: (typeof ways)[number]) => w.items.map((i) => rank(i.locant)).sort((a, b) => a - b);
+    const { items, text } = ways.sort((a, b) => compare(set(a), set(b)) || compare(a.order.map(rank), b.order.map(rank)))[0];
+    const esters = p.esters.map(({ o, r }): Item => ({ locant: p.onOxygen ? this.m.atoms[o].el : "", part: this.part(r, o) }));
+    return { name: (esters.length ? `${apart(esters, p.onOxygen ? "always" : false)} ` : "") + (p.kept ? `${times(p.kept, false)}${KEPT_HYDROGEN} ` : "") + text + (text && /^\W/.test(p.word) ? "-" : "") + p.word, sure: links < 4 && [...items, ...esters].every((i) => i.part.sure) };
   }
 }
+
+const inEveryOrder = <T>(all: readonly T[]): T[][] => (all.length < 2 ? [[...all]] : all.flatMap((x, i) => inEveryOrder(all.filter((_, k) => k !== i)).map((rest) => [x, ...rest])));
 
 /** How many rings there are. */
 const rings = (m: IdentityInput) => m.bonds.length - m.atoms.length + 1;

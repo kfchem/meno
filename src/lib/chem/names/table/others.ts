@@ -49,9 +49,11 @@ const ACIDS: Row[] = ([
   ["phosphorazidic acid", "phosphorazidat(e)", "O=P(O)(O)N=[N+]=[N-]", undefined],
   ["phosphoramidic acid", "phosphoramidat(e)", "O=P(O)(O)N", ["", "", "", "", "N"]],
   ["phosphorodiamidic acid", "phosphorodiamidat(e)", "O=P(O)(N)N", ["", "", "", "N", "N'"]],
+  ["phosphonochloridic acid", "phosphonochloridat(e)", "O=[PH](O)Cl", ["", "P", "", ""]],
+  ["phosphonamidic acid", "phosphonamidat(e)", "O=[PH](O)N", ["", "P", "", "N"]],
   ["", "phosphorothioat(e)", "S=P(O)(O)O", ["", "", "O", "O", "O"]],
 ] as [string, string, string, string[] | undefined][]).flatMap(([acid, ester, s, l]) => [
-  ...(acid ? [row(acid, "functional", s, acid.startsWith("bor") ? "P-68.1.4.1" : /^phosphor(o|a)/.test(acid) && acid !== "phosphorous acid" ? "P-67.1.2.4" : "P-67.1.1", "general", l)] : []),
+  ...(acid ? [row(acid, "functional", s, acid.startsWith("bor") ? "P-68.1.4.1" : /^phosphor(o|a)|^phosphon(o|a)[a-z]+idic/.test(acid) && acid !== "phosphorous acid" ? "P-67.1.2.4" : "P-67.1.1", "general", l)] : []),
   ...(ester ? [row(ester, "functional", s, "P-67.1.3.2", "general", l, { ester: true })] : []),
 ]);
 
@@ -59,11 +61,17 @@ const ACIDS: Row[] = ([
 const DERIVED: Row[] = [
   row("phosphinic chlorid(e)", "functional", "O=[PH2]Cl", "P-67.1.2.5", "general", ["", "P", ""]),
   row("phosphonic dichlorid(e)", "functional", "O=[PH](Cl)Cl", "P-67.1.2.5", "general", ["", "P", "", ""]),
+  row("phosphonamidic chlorid(e)", "functional", "O=[PH](N)Cl", "P-67.1.2.5", "general", ["", "P", "N", ""]),
+  row("phosphoramidic dichlorid(e)", "functional", "O=P(N)(Cl)Cl", "P-67.1.2.6", "general", ["", "", "N", "", ""]),
+  row("phosphorodiamidic chlorid(e)", "functional", "O=P(N)(N)Cl", "P-67.1.2.6", "general", ["", "", "N", "N'", ""]),
+  row("phosphinous chlorid(e)", "functional", "[PH2]Cl", "P-67.1.2.5", "general", ["P", ""]),
+  row("phosphonous dichlorid(e)", "functional", "[PH](Cl)Cl", "P-67.1.2.5", "general", ["P", "", ""]),
   ...(["phosphoryl trichlorid(e)", "phosphoryl chlorid(e)", "phosphorus oxychlorid(e)"] as const).map((w, i) => row(w, "functional", "O=P(Cl)(Cl)Cl", "P-67.1.2.5", i ? "read" : "general")),
   ...(["sulfuryl dichlorid(e)", "sulfuryl chlorid(e)"] as const).map((w, i) => row(w, "functional", "O=S(=O)(Cl)Cl", "P-67.1.2.5", i ? "read" : "general")),
   row("phosphinic amid(e)", "functional", "O=[PH2]N", "P-67.1.2.6", "general", ["", "P", "N"]),
   row("phosphonic diamid(e)", "functional", "O=[PH](N)N", "P-67.1.2.6", "general", ["", "P", "N", "N'"]),
   row("phosphoric triamid(e)", "functional", "O=P(N)(N)N", "P-67.1.2.6", "general", ["", "", "N", "N'", "N''"]),
+  row("phosphorous triamid(e)", "functional", "P(N)(N)N", "P-67.1.2.6", "general", ["", "N", "N'", "N''"]),
   row("phosphono", "prefix", "*P(=O)(O)O", "P-67.1.4.1.1", "preferred"),
   row("phosphoryl", "prefix", "*[PH2]=O", "P-67.1.4.1.1", "preferred", ["P", ""], { filled: 2 }),
   row("phosphinoyl", "prefix", "*[PH2]=O", "P-67.1.4.1.1", "preferred", ["P", ""]),
@@ -72,16 +80,38 @@ const DERIVED: Row[] = [
 /** Parents, groups and acids built on an atom that is not carbon. */
 export const OTHERS: Row[] = [...HYDRIDES, ...ROWS, ...OLDER_METAL_NAMES, ...ACIDS, ...DERIVED];
 
-/** The words a name of one such atom is written with, by the atom, its =O and its -O-: the acid, and its esters' (P-67.1.1, P-67.1.3.2, P-68.1.4.1). */
+/** The words a name of one such atom is written with, by the atom, its =O, its -O-, its N and its Cl: the acid, and its esters' (P-67.1.1, P-67.1.2.4, P-67.1.3.2, P-68.1.4.1). */
 export const ATOM_ACIDS: Record<string, readonly [string, string]> = {
-  "P 1 3": ["phosphoric acid", "phosphate"],
-  "P 1 2": ["phosphonic acid", "phosphonate"],
-  "P 1 1": ["phosphinic acid", "phosphinate"],
-  "P 0 3": ["phosphorous acid", "phosphite"],
-  "B 0 3": ["boric acid", "borate"],
-  "B 0 2": ["boronic acid", "boronate"],
-  "S 2 2": ["sulfuric acid", "sulfate"],
+  "P 1 3 0 0": ["phosphoric acid", "phosphate"],
+  "P 1 2 0 0": ["phosphonic acid", "phosphonate"],
+  "P 1 1 0 0": ["phosphinic acid", "phosphinate"],
+  "P 0 3 0 0": ["phosphorous acid", "phosphite"],
+  "B 0 3 0 0": ["boric acid", "borate"],
+  "B 0 2 0 0": ["boronic acid", "boronate"],
+  "S 2 2 0 0": ["sulfuric acid", "sulfate"],
+  "P 1 2 1 0": ["phosphoramidic acid", "phosphoramidate"],
+  "P 1 1 2 0": ["phosphorodiamidic acid", "phosphorodiamidate"],
+  "P 1 1 1 0": ["phosphonamidic acid", "phosphonamidate"],
+  "P 1 2 0 1": ["phosphorochloridic acid", "phosphorochloridate"],
+  "P 1 1 0 2": ["phosphorodichloridic acid", "phosphorodichloridate"],
+  "P 1 1 0 1": ["phosphonochloridic acid", "phosphonochloridate"],
 };
+/** The same where no -O- is left: a chloride, and without Cl an amide (P-67.1.2.5.1, P-67.1.2.6.1). */
+export const ATOM_DERIVED: Readonly<Record<string, string>> = {
+  "P 1 0 3 0": "phosphoric triamide",
+  "P 1 0 2 0": "phosphonic diamide",
+  "P 1 0 1 0": "phosphinic amide",
+  "P 1 0 1 2": "phosphoramidic dichloride",
+  "P 1 0 2 1": "phosphorodiamidic chloride",
+  "P 1 0 1 1": "phosphonamidic chloride",
+  "P 1 0 0 2": "phosphonic dichloride",
+  "P 1 0 0 1": "phosphinic chloride",
+  "P 0 0 3 0": "phosphorous triamide",
+  "P 0 0 0 2": "phosphonous dichloride",
+  "P 0 0 0 1": "phosphinous chloride",
+};
+/** Three esters about P=S (P-67.1.3.2). */
+export const THIO_ESTER = "phosphorothioate";
 /** What the phosphorus of a group with =O holds beside it where the group has this word: two oxygens, or carbon and hydrogen only (P-67.1.4.1.1.2, P-67.1.4.1.1.3, P-67.1.4.1.1.5). */
 export const PHOSPHORUS_GROUPS: Readonly<Record<string, string>> = { phosphoryl: "O", phosphinoyl: "C" };
 /** What an ester or an anion says of the OH it keeps, with its number before it (P-67.1.3.1, P-67.1.3.2). */

@@ -1,12 +1,12 @@
 /**
  * Names whose parent is one atom of phosphorus, boron or sulfur with its oxygens: the acids and their esters (P-67.1.1, P-67.1.3.2, P-68.1.4.1),
- * an oxide of phosphane, which has the ending of a ketone (P-68.3.2.3.1, P-74.2.1.4), and the row Si-O-Si (P-21.2.3.1).
+ * their chlorides and amides (P-67.1.2.5.1, P-67.1.2.6.1), an oxide of phosphane, which has the ending of a ketone (P-68.3.2.3.1, P-74.2.1.4), and the row Si-O-Si (P-21.2.3.1).
  * The atom numbers of ../perception do not build on them. Here the atoms of such a parent are found, and a likeness of the structure is made
  * in which they belong to no class, so that what is left can be named: its groups, and whether one of them is senior.
  */
 import type { IdentityInput } from "../identity";
 import { CLASS } from "../perception/locantGroups";
-import { ATOM_ACIDS, KEPT_HYDROGEN, PHOSPHANE_OXIDE, SILOXANE } from "./table/others";
+import { ATOM_ACIDS, ATOM_DERIVED, KEPT_HYDROGEN, PHOSPHANE_OXIDE, SILOXANE, THIO_ESTER } from "./table/others";
 
 export interface AtomParent {
   /** What the name ends with, and with groups before it in words of their own. */
@@ -18,6 +18,10 @@ export interface AtomParent {
   on: { atom: number; groups: number[] }[];
   /** How many groups the parent has room for. */
   room: number;
+  /** Each place is the letter of its atom, with primes on a second and a third nitrogen (P-67.1.2.6.1). */
+  letters?: true;
+  /** The atom each ester's group is on is said (P-67.1.3.2). */
+  onOxygen?: true;
   seen: IdentityInput;
   /** The principal group of the rest may only be of a class after this one. */
   after: number;
@@ -46,25 +50,36 @@ export function atomParent(m: IdentityInput): AtomParent | null {
   const centres = m.atoms.flatMap((a, i) => (/^[PB]$/.test(a.el) || (a.el === "S" && oxygens(i).length === 4) ? [i] : []));
   if (centres.length !== 1) return null;
   const x = centres[0];
-  const groups = near[x].filter((n) => el(n.to) !== "O");
+  const replaced = (by: string) => (el(x) === "P" ? near[x].filter((n) => el(n.to) === by && n.order === 1 && plain(n.to)) : []);
+  const amides = replaced("N");
+  const chlorides = replaced("Cl");
+  const thio = el(x) === "P" && oxygens(x).length === 3 ? near[x].filter((n) => el(n.to) === "S" && n.order === 2 && plain(n.to)) : [];
+  const groups = near[x].filter((n) => el(n.to) !== "O" && ![...amides, ...chlorides, ...thio].includes(n));
+  // (a group held by a C=O, C=N or C=S of its own is an acyl group's: its anhydride or its amide. In a ring it depends on how the double bonds are drawn)
+  const acyl = (c: number) => near[c].some((n) => n.order > 1 && el(n.to) !== "C" && !joined(near, n.to, c));
+  if (amides.some(({ to: n }) => near[n].some((c) => c.to !== x && (el(c.to) !== "C" || c.order !== 1 || acyl(c.to) || joined(near, c.to, n))))) return null;
   if (!plain(x) || groups.some((n) => el(n.to) !== "C" || n.order !== 1) || near[x].some((n) => joined(near, n.to, x))) return null;
   const twice = oxygens(x).filter((n) => n.order === 2);
   const once = oxygens(x).filter((n) => n.order === 1);
   if (twice.length + once.length !== oxygens(x).length || oxygens(x).some((n) => !plain(n.to))) return null;
   const esters = once.flatMap(({ to: o }) => near[o].filter((n) => n.to !== x).map((n) => ({ o, r: n.to })));
-  // (a group held by its C=O is an anhydride's)
-  if (esters.some(({ r }) => el(r) !== "C" || near[r].some((n) => n.order > 1 && el(n.to) !== "C"))) return null;
-  const bonds = (m.atoms[x].hs ?? 0) + groups.length + once.length + 2 * twice.length;
-  const acid = ATOM_ACIDS[`${el(x)} ${twice.length} ${once.length}`];
-  const oxide = el(x) === "P" && twice.length === 1 && !once.length;
-  if (!(acid || oxide) || bonds !== (el(x) === "B" ? 3 : el(x) === "S" ? 6 : twice.length ? 5 : 3)) return null;
-  const seen = like(new Map([[x, { el: "Si", hs: 0 }], ...twice.map((n) => [n.to, { el: "F", hs: 0 }] as const), ...once.map((n) => [n.to, esters.some((e) => e.o === n.to) ? { el: "C", hs: 2 } : { el: "F", hs: 0 }] as const)]));
+  if (esters.some(({ r }) => el(r) !== "C" || acyl(r)) || (thio.length && (thio.length > 1 || twice.length || esters.length !== 3))) return null;
+  twice.push(...thio);
+  const bonds = (m.atoms[x].hs ?? 0) + near[x].length + twice.length;
+  const key = `${el(x)} ${twice.length} ${once.length} ${amides.length} ${chlorides.length}`;
+  const word = thio.length ? THIO_ESTER : once.length ? ATOM_ACIDS[key]?.[esters.length ? 1 : 0] : ATOM_DERIVED[key];
+  const oxide = el(x) === "P" && twice.length === 1 && !once.length && !amides.length && !chlorides.length;
+  if (!(word || oxide) || bonds !== (el(x) === "B" ? 3 : el(x) === "S" ? 6 : twice.length ? 5 : 3)) return null;
+  const seen = like(new Map([[x, { el: "Si", hs: 0 }], ...[...twice, ...chlorides].map((n) => [n.to, { el: "F", hs: 0 }] as const), ...amides.map((n) => [n.to, { el: "C", hs: (m.atoms[n.to].hs ?? 0) + 1 }] as const), ...once.map((n) => [n.to, esters.some((e) => e.o === n.to) ? { el: "C", hs: 2 } : { el: "F", hs: 0 }] as const)]));
   const kept = esters.length ? once.length - esters.length : 0;
   // (an ester that keeps an OH is an acid. A ketone and an oxide are of one class, and which comes first is not settled here)
   const before = oxide ? CLASS.ketone : esters.length && !kept ? CLASS.carboxylicHalide : CLASS.oxoacid;
   const hidden = [...twice, ...once.filter((n) => !esters.some((e) => e.o === n.to))].map((n) => [n.to, { el: "F", hs: 0 }] as const);
-  const group = el(x) === "P" ? { seen: like(new Map([[x, { el: "Ge", hs: 0 }], ...hidden])), before } : undefined;
-  return { word: oxide ? PHOSPHANE_OXIDE : acid[esters.length ? 1 : 0], esters, kept, on: [{ atom: x, groups: groups.map((n) => n.to) }], room: 0, seen, after: oxide ? CLASS.ketone : esters.length ? CLASS.carbonicEster : CLASS.oxoacid, group };
+  const after = oxide ? CLASS.ketone : once.length ? (esters.length ? CLASS.carbonicEster : CLASS.oxoacid) : chlorides.length ? CLASS.sulfinylHalide : CLASS.urea;
+  // (phosphorus with N, Cl or S on it has no word as a group here: beside a senior class it stays what it is without one.)
+  const own = el(x) === "P";
+  const group = amides.length || chlorides.length || thio.length ? { seen: m, before: after + 1 } : own ? { seen: like(new Map([[x, { el: "Ge", hs: 0 }], ...hidden])), before } : undefined;
+  return { word: oxide ? PHOSPHANE_OXIDE : word, esters, kept, on: [{ atom: x, groups: groups.map((n) => n.to) }, ...amides.map(({ to: atom }) => ({ atom, groups: near[atom].filter((n) => n.to !== x).map((n) => n.to) }))], room: amides.length > 2 ? 6 : 0, seen, after, group, ...(amides.length ? { letters: true as const } : {}), ...(thio.length ? { onOxygen: true as const } : {}) };
 }
 
 /**
@@ -80,7 +95,7 @@ export function anionOf(name: string, lost: number, times: (n: number) => string
         if (after != null && n >= lost) return `${before} ${said(n - lost)}${after}`;
       }
     }
-    const left = Number(key[key.length - 1]) - lost;
+    const left = Number(key.split(" ")[2]) - lost;
     if (name.endsWith(acid) && left >= 0) return said(left) + name.slice(0, -acid.length) + ester;
   }
   return null;
