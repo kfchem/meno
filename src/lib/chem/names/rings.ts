@@ -4,7 +4,7 @@
  */
 import { fragmentOf, type Row } from "./table";
 import { ATOMS, LAMBDA, RINGS, STEMS } from "./table/rings";
-
+import { smallestRings } from "../perception/rings";
 
 const ORDER = ATOMS.map((r) => fragmentOf(r).atoms[0].el);
 const BONDS = new Map(ATOMS.map((r, i) => [ORDER[i], r.value!]));
@@ -58,6 +58,36 @@ export function paired(on: ReadonlySet<number>, bonds: readonly { a: number; b: 
     if (rest) return [i, ...rest];
   }
   return null;
+}
+
+/** Rings by their atoms and bonds; `able`: the bonds that can be double, where the last of them join rings. */
+type Joined = { atoms: readonly { el: string }[]; bonds: readonly { a: number; b: number }[]; able?: number };
+const LENDS = /^(N|P|As|O|S|Se|Te)$/;
+
+/**
+ * The forms of a fused system that are meant where its name leaves out the place of its hydrogen, the first meant first. Those with the most rings
+ * whole by themselves: six atoms with three double bonds, or five with two and an atom that lends its pair, each in some way of setting the
+ * double bonds of the whole. Of these one with the hydrogen on nitrogen goes before one with it on carbon, then the lower place. After them the
+ * forms that are aromatic only as a whole, 4n + 2 electrons with the hydrogen on no carbon: 2H-indazole. Any other has to be stated.
+ */
+export function understood<W extends { without: ReadonlySet<number>; doubled: readonly number[] }>(r: Joined, ways: W[]): W[] {
+  const bonds = r.bonds.slice(0, r.able);
+  const fused = bonds.length > r.atoms.length;
+  const rings = smallestRings(r.atoms.length, bonds.map((b): [number, number] => [b.a, b.b]));
+  const lends = (i: number) => LENDS.test(r.atoms[i].el);
+  const all = ways.map((way) => {
+    const on = new Set(way.doubled.flatMap((i) => [bonds[i].a, bonds[i].b]));
+    const whole = rings.filter((ring) => {
+      const own = ring.filter((i) => !on.has(i));
+      return (ring.length === 6 ? !own.length : ring.length === 5 && own.length === 1 && lends(own[0])) && paired(new Set([...on].filter((i) => !ring.includes(i))), bonds);
+    }).length;
+    const own = r.atoms.flatMap((_, i) => (on.has(i) ? [] : [i]));
+    return { way, whole, onCarbon: [...way.without].filter((i) => !lends(i)).length, aromatic: own.every(lends) && (on.size + 2 * own.length) % 4 === 2 };
+  });
+  // (rings of one ring each, joined: no more than aromatic forms before the others)
+  if (!fused) return all.some((x) => x.aromatic) && r.bonds.length > r.atoms.length ? all.filter((x) => x.aromatic).map((x) => x.way) : ways;
+  const most = Math.max(...all.map((x) => x.whole));
+  return [...all.filter((x) => x.whole === most).sort((a, b) => a.onCarbon - b.onCarbon), ...all.filter((x) => x.whole < most && x.aromatic)].map((x) => x.way);
 }
 
 /** A ring's name by the rules: its hydrogen (`before`), its word, the hydrogen added for a suffix, and whether the choice of hydrogen is settled. */
