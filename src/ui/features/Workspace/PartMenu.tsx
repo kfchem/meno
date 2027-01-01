@@ -1,3 +1,5 @@
+import type { NamesOfDrawn } from "./chem/namesOfDrawn";
+import { useNameOfDrawn } from "./useNameOfDrawn";
 import type { TableLines } from "../../../lib/chem/tableWords";
 import { ofPart, useOffered, usePageUse, type OfPart, type PagePart } from "./pageParts";
 import type { ArrowKind, ArrowLonger, ArrowWeight } from "../../../lib/chem/reactionArrow";
@@ -117,6 +119,9 @@ export type MenuClipboard = {
   onCut: () => void;
   onCopy: () => void;
   onCopySmiles: () => void;
+  /** The structures' names copied, one a line; and those names, or why there are none, asked as the menu opens (./useNameOfDrawn). */
+  onCopyName?: () => void;
+  nameOf?: (signal: AbortSignal) => Promise<NamesOfDrawn>;
   onPaste: () => void;
   onSelectAll: () => void;
 };
@@ -390,6 +395,17 @@ function Offered({ count, tie, words, light }: NumbersOffered) {
 /** *Paleness by share*: ticked or not - or there and saying why it cannot be. */
 const byShareItem = (o: { on: boolean; set: (on: boolean) => void } | { why: string }): Item =>
   "why" in o ? { name: "Paleness by share", keys: "", run: () => {}, disabled: true, tip: o.why } : { name: "Paleness by share", keys: "", run: () => o.set(!o.on), checked: o.on };
+
+/** Words under an item that come after the menu has opened: they ease in under it, the items below making room. */
+function NoteComing({ said }: { said: string | null | undefined }) {
+  return (
+    <div className="grid transition-[grid-template-rows,opacity] duration-200 ease-meno motion-reduce:transition-none" style={{ gridTemplateRows: said ? "1fr" : "0fr", opacity: said ? 1 : 0 }}>
+      <div className="min-h-0 overflow-clip" style={{ width: 0, minWidth: "100%", height: "auto" }}>
+        {said && <div className="px-3 pb-1.5 -mt-1 text-[11px] leading-4 text-gh-gray whitespace-normal">{said}</div>}
+      </div>
+    </div>
+  );
+}
 
 export default function PartMenu({
   target,
@@ -1035,6 +1051,7 @@ export default function PartMenu({
   //  thing's own reaching the selected of its kind: docs/EDITOR-2D.md, *Selecting*)
   const keys = target.selection !== "elsewhere";
   const drawing = target.drawing !== false;
+  const named = useNameOfDrawn(drawing && target.selection === "here" ? clipboard.nameOf : undefined);
   const del = (name: string, withKey = true): Item => ({ name, keys: withKey ? deleteKey : "", run: onDelete, icon: MENU_ICONS.delete, del: true });
   // (an electron-pushing arrow from the atom or bond right-clicked: a pair's, or one electron's)
   // (what is set on an atom or a bond - charge, kind, label, electron - is not for a selection of whole structures: what it does to those is, as a whole)
@@ -1874,6 +1891,10 @@ export default function PartMenu({
         ...(structures ? [] : partsItems),
         ...(structures ? [] : pageMapItems),
         ...(drawing ? [{ name: "Copy as SMILES", changes: false, keys: "", run: clipboard.onCopySmiles }] : []),
+        // (its words under it come once they are known, eased in: `NoteComing`)
+        ...(drawing && clipboard.onCopyName
+          ? [{ name: "Copy as name", changes: false, keys: "", run: clipboard.onCopyName, disabled: !!named && "why" in named, after: <NoteComing said={named && ("why" in named ? `No name: ${named.why}` : named.said)} /> }]
+          : []),
         ...(onExport ? [{ part: "files" as const, name: "Export…", changes: false, keys: "", run: onExport }] : []),
         ...(onRender ? [{ part: "molecules" as const, name: "Render…", keys: "", run: onRender }] : []),
         // (how it lies on the page: lined up, over the rest or under it, turned over - with no drawing in it, lined up and what is made round it, one group)
@@ -2200,6 +2221,7 @@ export default function PartMenu({
           <span>{item.name}</span>
           <kbd className="font-sans text-xs text-gh-gray">{item.keys}</kbd>
         </button>,
+        item.after && <div key={`sel-${item.name}-after`}>{item.after}</div>,
       ])}
       </ScrollRail>
     </motion.div>

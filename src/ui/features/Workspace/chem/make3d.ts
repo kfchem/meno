@@ -1072,7 +1072,7 @@ export function unreadWords(m: Pick<Molecule3D, "atoms" | "biopolymer">, { centr
 }
 
 /** What a drawing of a molecule in 3D does not say of it, a sentence each. */
-export function unsaidWords({ axes, metals, hands, faces, ions, charge, oxygen, ran }: Unsaid): string[] {
+export function unsaidWords({ axes, metals, hands, faces, ions, charge, oxygen, ran, cut }: Unsaid): string[] {
   const named = (els: readonly string[]) => [...new Set(els)].join(" and ");
   return [
     ...(charge ? [chargeWords(charge)] : []),
@@ -1083,6 +1083,7 @@ export function unsaidWords({ axes, metals, hands, faces, ions, charge, oxygen, 
     ...(ions.length ? [`The file gives no charge for ${named(ions)}, and the formula shows none.`] : []),
     ...(oxygen ? ["O2 has two unpaired electrons, which O=O does not say."] : []),
     ...(ran ? [`The formula does not have the ${[["charge", ran.charge], ["multiplicity", ran.multiplicity]].flatMap(([n, v]) => (v == null ? [] : [`${n} ${v}`])).join(" and ")} the molecule was calculated with.`] : []),
+    ...(cut ? ["The formula may leave out more than is said here: the structure has too many alike groups to check all of it."] : []),
   ];
 }
 

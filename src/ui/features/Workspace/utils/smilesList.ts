@@ -26,8 +26,8 @@ import { readsAsName } from "./readsAsName";
 /** One line of a list: its SMILES, the name beside it (none: ""), and its formula - or why it does not read. */
 export type ListedSmiles = { smiles: string; name: string; formula?: string; why?: string };
 
-/** A list of SMILES: its lines in order; the heading line read off it, where that says nothing of a SMILES; and the columns left out, by their headings or - of a list with none - how many. */
-export type SmilesList = { rows: ListedSmiles[]; heading?: string; left: { named: string[]; more: number } };
+/** A list of SMILES: its lines in order; the heading line read off it, where that says nothing of a SMILES; and the columns left out, by their headings or - of a list with none - how many. `of`: what the SMILES were read from, where that is names and no SMILES pasted (chem/namesTyped). */
+export type SmilesList = { rows: ListedSmiles[]; of?: "names"; heading?: string; left: { named: string[]; more: number } };
 
 /** How many lines are read to tell that a text is no list, and to choose among its columns. */
 const LINES_TRIED = 40;

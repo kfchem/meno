@@ -40,7 +40,7 @@ export default function SmilesListCard({ list, onPlace, onText, onCancel }: { li
   return (
     <FoundCard
       id="smiles-list"
-      title="Structures from SMILES"
+      title={list.of === "names" ? "Structures from names" : "Structures from SMILES"}
       rows={rows.length}
       rowPx={ROW_PX}
       row={(i) => {
