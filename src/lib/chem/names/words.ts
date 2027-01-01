@@ -45,6 +45,7 @@ const SPELLED = `(?:${Object.keys(GREEK).join("|")})(?=[,-])`;
 const LETTER = `(?:${Object.keys(NITROGEN_LETTERS).join("|")}|[\u03b1-\u03c9])`;
 const ON_NITROGEN = new RegExp(`^N[\\^(-]*(${LETTER})\\)?$`);
 const nitrogen = (l: string) => l.replace(ON_NITROGEN, (_, letter: string) => `N${NITROGEN_LETTERS[letter] ?? letter}`);
+const ON_OXYGEN = /(\d+'*(?:,\d+'*)*)-O-/y;
 const LOCANTS = new RegExp(/(?:(?:[omp](?=[,-])|(?:N\^?-?\(?NITROGEN\)?(?=[,-])|[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?)'*|[\u03b1-\u03b4]|\d+a?(?:-?(?:alpha|beta|xi)|[\u03b1\u03b2\u03be])(?=[,-])|SPELLED|\d+(?:\^\d+)?(?:[a-z](?=[,'(-]))?'*(?:\(\d+(?:\^\d)?\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/.source.replace("SPELLED", SPELLED).replace("NITROGEN", LETTER), "y");
 
 /** R, S, E and Z with their places, and the sides of a steroid: "(3beta,20R)-". */
@@ -108,6 +109,10 @@ export class Words {
 
   /** A list of locants and the hyphen after it (P-14.3.3). */
   locants(place: number): { locants: string[]; added: string[]; end: number } | null {
+    // (the oxygens at those places, "3-O-": as "O3-")
+    ON_OXYGEN.lastIndex = place;
+    const held = ON_OXYGEN.exec(this.text.as);
+    if (held) return { added: [], locants: held[1].split(",").map((l) => `O${l}`), end: place + held[0].length };
     LOCANTS.lastIndex = place;
     const m = LOCANTS.exec(this.text.as);
     if (!m || /,-$/.test(m[0])) return null;

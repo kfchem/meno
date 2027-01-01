@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { AROMATIC_NAMES } from "./table/aromaticNames";
 import { NATURAL_NAMES } from "./table/naturalNames";
 import { UNCLEAR } from "./table/everyday";
 import { readdirSync, readFileSync } from "node:fs";
@@ -15,8 +16,8 @@ const whole = (row: Row) => formsOf(row)[0].text;
 function shown(row: Row): [string, string] | null {
   // (a skeleton is no compound: ./fused.test.ts has these, each by a structure of its own)
   if (row.fused || UNCLEAR.has(row.word)) return null;
-  // (those with a configuration of their own: ./naturalNames.test.ts, each by its systematic name)
-  if (NATURAL_NAMES.includes(row) && row.marks) return null;
+  // (those with a configuration of their own: ./naturalNames.test.ts and ./aromaticNames.test.ts, each by its systematic name)
+  if ((NATURAL_NAMES.includes(row) || AROMATIC_NAMES.includes(row)) && row.marks) return null;
   const on = (left: string, right: string) => row.structure!.replace("*", left) + right;
   if (row.kind === "prefix" && row.isomers) return null;
   if (row.kind === "prefix" && row.needs) {
