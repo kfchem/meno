@@ -19,7 +19,7 @@ type Group = { of: IdentityInput; lost: number };
 export type OnHydroxy = { at: readonly string[]; group: Group; of: string };
 
 const SAID = new RegExp(`^(.+?)[ -](${PLACE}(?:,${PLACE})*)-(?:O-)?(\\S+ate|\\S.* ${ETHER})$`, "i");
-const COUNTED = new RegExp(`^(?:\\S+ate|\\S+(?: \\S+)? ${ETHER})$`, "i");
+const WITH_A_NUMBER = new RegExp(`^(?:\\S+ate|\\S+(?: \\S+)? ${ETHER})$`, "i");
 export const saysPlaces = (name: string) => SAID.test(name);
 
 const near = (m: IdentityInput, i: number) => m.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : []));
@@ -47,6 +47,9 @@ const counted = (word: string): { n: number; group: string; unsaid?: boolean }[]
   { n: 1, group: word, unsaid: !/ ether$/i.test(word) },
 ];
 
+/** "dichloroacetate": two of chloroacetic acid, or one of dichloroacetic acid. The name does not say which (P-16.3.5 has brackets for the one), and is not read. */
+const sayable = (word: string, n: number, read: (text: string) => Read) => n < 2 || / ether$/i.test(word) || !groupOf(word, read)?.of.atoms.some((a) => a.el === "C");
+
 /** The groups on the hydroxy groups of a compound whose letters are set, by the places of its name. */
 export function onPlaces(m: IdentityInput, places: ReadonlyMap<string, number>, { at: said, group, of }: OnHydroxy, name: string): IdentityInput {
   const oxygens = said.map((l) => {
@@ -66,7 +69,7 @@ function onSaidPlaces(name: string, read: (text: string) => Read, named: (word: 
   const [, word, places, after] = SAID.exec(name) ?? [];
   if (!word) return null;
   const at = places.split(",").map((p) => p.replace(/alpha|beta/i, ""));
-  const made = counted(after).find((c) => c.n === at.length && groupOf(c.group, read));
+  const made = counted(after).find((c) => c.n === at.length && groupOf(c.group, read) && sayable(after, c.n, read));
   if (!made || new Set(at).size !== at.length) return null;
   // (what stands before the places is a compound by itself: not the group of "ethyl 2-chloroacetate", nor a metal with the compound after it)
   const base = read(word);
@@ -88,9 +91,9 @@ export function onHydroxy(name: string, read: (text: string) => Read, named: (wo
   // (the last words that are a group: what stands before them is the compound, "ethylene glycol monomethyl ether")
   for (let k = name.lastIndexOf(" "); k > 0; k = name.lastIndexOf(" ", k - 1)) {
     const [of, said] = [name.slice(0, k), name.slice(k + 1)];
-    if (!COUNTED.test(said)) continue;
+    if (!WITH_A_NUMBER.test(said)) continue;
     for (const { n, group: text, unsaid } of counted(said)) {
-      const group = groupOf(text, read);
+      const group = sayable(said, n, read) ? groupOf(text, read) : null;
       const base = group && read(of);
       if (!base || "stopped" in base) continue;
       const has = Math.min(...base.ways.map((m) => alcoholic(m).length));

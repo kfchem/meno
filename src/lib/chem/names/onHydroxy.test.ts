@@ -51,4 +51,8 @@ describe("by their number", () => {
     ["glycerol diacetate", '"glycerol" has 3 OH groups and the name has 2 groups for them: where they stand is not said.'],
     ["quercetin hexamethyl ether", '"quercetin" has 5 OH groups, and the name has 6 groups for them.'],
   ])("%s is no one compound", (name, said) => expect(all(name)).toEqual([said]));
+  it("does not say which where the number may be the acid's own", () => {
+    for (const name of ["ethylene glycol dichloroacetate", "morphine 3,6-dichloroacetate"]) expect(all(name)[0], name).toMatch(/ /);
+    expect(all("quercetin 3,5-diacetate")[0]).not.toMatch(/ /);
+  });
 });
