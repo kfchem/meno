@@ -52,3 +52,5 @@ export const CHAIN_ONLY: readonly string[] = ["aldehydo", "keto"];
 export const TRIOSE_WORD = "glyceraldehyde";
 export const WITHOUT_O = "deoxy";
 export const ACETO = "aceto";
+/** D-Glucitol by the name that is no longer recommended (2-Carb-19.1): always this one where no letter is before it. */
+export const GLUCITOL = "sorbitol";

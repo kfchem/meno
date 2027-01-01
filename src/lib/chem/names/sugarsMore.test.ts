@@ -65,3 +65,65 @@ describe("sugars as they are typed", () => {
     expect(every("octyl beta-D-glucoside")).toEqual([every("octyl beta-D-glucopyranoside")[0], every("octyl beta-D-glucofuranoside")[0]]);
   });
 });
+
+/** Alditols and the acids of sugars. */
+const ENDS: [string, string][] = [
+  ["D-mannitol", "OC[C@@H](O)[C@@H](O)[C@H](O)[C@H](O)CO"],
+  ["D-glucitol", "OC[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO"],
+  ["sorbitol", "OC[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO"],
+  ["L-gulitol", "OC[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO"],
+  ["xylitol", "OC[C@H](O)[C@@H](O)[C@H](O)CO"],
+  ["galactitol", "OC[C@H](O)[C@@H](O)[C@@H](O)[C@H](O)CO"],
+  ["meso-erythritol", "OC[C@H](O)[C@H](O)CO"],
+  ["ribitol", "OC[C@H](O)[C@H](O)[C@H](O)CO"],
+  ["D-arabinitol", "OC[C@@H](O)[C@H](O)[C@H](O)CO"],
+  ["D-lyxitol", "OC[C@@H](O)[C@H](O)[C@H](O)CO"],
+  ["L-fucitol", "OC[C@@H](O)[C@H](O)[C@H](O)[C@@H](O)C"],
+  ["2-amino-2-deoxy-D-glucitol", "OC[C@H](N)[C@@H](O)[C@H](O)[C@H](O)CO"],
+  ["D-gluconic acid", "OC(=O)[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO"],
+  ["D-galactonic acid", "OC(=O)[C@H](O)[C@@H](O)[C@@H](O)[C@H](O)CO"],
+  ["sodium D-gluconate", "[Na+].[O-]C(=O)[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO"],
+  ["calcium D-gluconate", "[Ca+2].[O-]C(=O)[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO.[O-]C(=O)[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO"],
+  ["propan-2-yl D-gluconate", "CC(C)OC(=O)[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO"],
+  ["methyl 3-deoxy-D-threo-pentonate", "COC(=O)[C@@H](O)C[C@H](O)CO"],
+  ["D-glucono-1,5-lactone", "O1C(=O)[C@H](O)[C@@H](O)[C@H](O)[C@H]1CO"],
+  ["D-glucono-1,4-lactone", "O1C(=O)[C@H](O)[C@@H](O)[C@H]1[C@H](O)CO"],
+  ["D-ribono-1,4-lactone", "O1C(=O)[C@H](O)[C@H](O)[C@H]1CO"],
+  ["D-glucuronic acid", "O1C(O)[C@H](O)[C@@H](O)[C@H](O)[C@H]1C(=O)O"],
+  ["alpha-D-glucopyranuronic acid", "O1[C@H](O)[C@H](O)[C@@H](O)[C@H](O)[C@H]1C(=O)O"],
+  ["methyl D-glucopyranuronate", "O1C(O)[C@H](O)[C@@H](O)[C@H](O)[C@H]1C(=O)OC"],
+  ["phenyl beta-D-glucopyranosiduronic acid", "O1[C@@H](OC2=CC=CC=C2)[C@H](O)[C@@H](O)[C@H](O)[C@H]1C(=O)O"],
+  ["4-nitrophenyl beta-D-glucuronide", "O1[C@@H](OC2=CC=C([N+](=O)[O-])C=C2)[C@H](O)[C@@H](O)[C@H](O)[C@H]1C(=O)O"],
+  ["ethyl (methyl beta-D-glucopyranosid)uronate", "O1[C@@H](OC)[C@H](O)[C@@H](O)[C@H](O)[C@H]1C(=O)OCC"],
+  ["sodium beta-D-glucopyranuronate", "O1[C@@H](O)[C@H](O)[C@@H](O)[C@H](O)[C@H]1C(=O)[O-].[Na+]"],
+  ["D-glucaric acid", "OC(=O)[C@H](O)[C@@H](O)[C@H](O)[C@H](O)C(=O)O"],
+  ["L-altraric acid", "OC(=O)[C@H](O)[C@@H](O)[C@@H](O)[C@@H](O)C(=O)O"],
+  ["galactaric acid", "OC(=O)[C@H](O)[C@@H](O)[C@@H](O)[C@H](O)C(=O)O"],
+  ["dimethyl D-glucarate", "COC(=O)[C@H](O)[C@@H](O)[C@H](O)[C@H](O)C(=O)OC"],
+  ["L-threaric acid", "OC(=O)[C@H](O)[C@@H](O)C(=O)O"],
+  ["3-deoxy-alpha-D-manno-oct-2-ulopyranosonic acid", "O1[C@](C(=O)O)(O)C[C@@H](O)[C@@H](O)[C@H]1[C@H](O)CO"],
+];
+/** Names that the rules give beside one another, or systematic names with R and S. */
+const SAME: [string, string][] = [
+  ["D-glucono-1,4-lactone", "(3R,4R,5R)-5-[(1R)-1,2-dihydroxyethyl]-3,4-dihydroxyoxolan-2-one"],
+  ["D-glucono-1,5-lactone", "(3R,4S,5S,6R)-3,4,5-trihydroxy-6-(hydroxymethyl)oxan-2-one"],
+  ["3-deoxy-alpha-D-manno-oct-2-ulopyranosonic acid", "(2R,4R,5R,6R)-6-[(1R)-1,2-dihydroxyethyl]-2,4,5-trihydroxyoxane-2-carboxylic acid"],
+  ["ethyl (methyl alpha-D-arabino-hex-2-ulopyranosid)onate", "ethyl (2R,3S,4R,5R)-3,4,5-trihydroxy-2-methoxyoxane-2-carboxylate"],
+  ["L-threaric acid", "(2R,3R)-2,3-dihydroxybutanedioic acid"],
+  ["D-threaric acid", "(2S,3S)-2,3-dihydroxybutanedioic acid"],
+  ["erythraric acid", "(2R,3S)-2,3-dihydroxybutanedioic acid"],
+  ["1-deoxy-D-galactitol", "L-fucitol"],
+  ["1-deoxy-L-mannitol", "L-rhamnitol"],
+  ["meso-galactaric acid", "galactaric acid"],
+  ["D-sorbitol", "sorbitol"],
+];
+
+describe("alditols and the acids of sugars", () => {
+  it.each(ENDS)("%s", (name, smiles) => expect(every(name)[0]).toBe(known(smiles)));
+  it.each(SAME)("%s is %s", (name, other) => expect(every(name)).toEqual(every(other)));
+  it("gives one structure where D and L are one, and both hands where they are not", () => {
+    expect(["xylitol", "ribitol", "galactitol", "erythritol", "mannitol", "sodium gluconate"].map((n) => every(n).length)).toEqual([1, 1, 1, 1, 2, 2]);
+  });
+  it.each(["meso-mannitol", "D-fructitol", "D-glucopyranitol", "D-glucono-1,6-thiolactone", "D-gluconate", "methyl D-glucarate", "aldehydo-D-glucitol", "pentaerythritol acid"])("%s is not read", (name) => expect("stopped" in readName(name)).toBe(true));
+  it("leaves pentaerythritol what it was", () => expect(every("pentaerythritol")).toEqual([known("OCC(CO)(CO)CO")]));
+});
