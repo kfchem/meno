@@ -1367,8 +1367,8 @@ A double-click and a drag that starts on an atom draws one bond out of it.
 is more like a name than anything else (chem/namesTyped `mayBeName`), is read
 by Meno itself (docs/NAMES.md) once the keys have rested, in the worker that
 looks for patterns: no plugin, nothing sent. Each compound the name can be of
-is a row with its drawing and formula, none chosen beyond the first, before
-the look-up; Enter pressed earlier waits for the reading, and draws only where
+is a row with its drawing and formula, before the look-up, and of several none
+is chosen for the chemist: a click or the arrow keys choose; Enter pressed earlier waits for the reading, and draws only where
 there is one compound. A name read in part says quietly where it stopped.
 Pasted on the page, one name is put down as a SMILES is; names on several
 lines, or one name of several compounds, are shown in the list a list of

@@ -117,13 +117,13 @@ export type PartTyped = { read: (text: string) => { readings: PartReading[]; fir
  * empty: first only where nothing else reads (docs/EDITOR-2D.md, *Quick Add*).
  * `first`: the row chosen until another is - the first, but the lookup's where
  * the text reads as nothing but a peptide's one-letter symbols: EDTA, DTT and
- * TNT are names to nearly all who type them.
+ * TNT are names to nearly all who type them; and none (-1) where the text is one name of several compounds.
  */
 export function fieldRows(readings: readonly FieldReading[], lookable: boolean, group: FieldReading | null = null): { offered: readonly FieldReading[]; lookup: boolean; rows: number; first: number } {
   const offered = readings.some((r) => r === group || r.as === "label" || r.as === "ring" || r.as === "peptide" || r.as === "template" || r.as === "part" || r.as === "words" || r.as === "pattern" || r.as === "name") || lookable ? readings : [];
   const letters = offered.filter((r) => r.as === "peptide" && r.letters).length;
   const named = lookable && offered.every((r) => r.as === "pattern" || (r.as === "peptide" && r.letters)) && (letters > 0 || !offered.length);
-  return { offered, lookup: lookable, rows: offered.length + (lookable ? 1 : 0), first: named ? offered.length : 0 };
+  return { offered, lookup: lookable, rows: offered.length + (lookable ? 1 : 0), first: named ? offered.length : offered[0]?.as === "name" && offered[1]?.as === "name" ? -1 : 0 };
 }
 
 /**

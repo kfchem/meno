@@ -923,6 +923,8 @@ function SmilesField({
       return pattern.whenFound((rows) => onPattern!.draw(rows[nth] ?? rows[0]));
     }
     if (notRead) return;
+    // (one name of several compounds: none of them taken till one is chosen)
+    if (at < 0) return;
     // (not read as a name yet, and no row chosen: done once it is - one compound drawn, of several none taken; what Meno reads is looked up nowhere)
     if (!nameRead && choice === null && !(chosen?.as === "words" && chosen.over))
       return name.whenRead((rows) => {
@@ -1003,7 +1005,7 @@ function SmilesField({
           }
           if (rows < 2) return;
           e.preventDefault();
-          setChoice((at + step + rows) % rows);
+          setChoice(at < 0 ? (step > 0 ? 0 : rows - 1) : (at + step + rows) % rows);
         }}
         onPaste={(e) => {
           const as = pastedAs(e.clipboardData.getData("text/plain"), { output: !!onOutput, coordinates: !!onCoordinates });

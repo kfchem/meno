@@ -18,6 +18,7 @@ describe("a name typed", () => {
     const { readings } = field("dichlorobenzene");
     expect(readings.map((r) => r.as)).toEqual(["name", "name", "name"]);
     expect(new Set(readings.map((r) => r.as === "name" && r.smiles)).size).toBe(3);
+    expect(fieldRows(readings, true).first).toBe(-1);
   });
   it("comes before the text set as words at a point, and after the words of an arrow", () => {
     const names = nameReadings("pentan-2-ol", readName("pentan-2-ol"));
