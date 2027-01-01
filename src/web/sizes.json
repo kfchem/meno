@@ -2,7 +2,7 @@
   "parts": {
     "element": 8280,
     "editor": 2049000,
-    "calculations": 72950,
+    "calculations": 73800,
     "cleaning": 3950,
     "column": 117600,
     "conversations": 89500,
@@ -12,7 +12,7 @@
     "plugins": 9750,
     "presenting": 44150,
     "renders": 21700,
-    "workflow": 36400,
+    "workflow": 39000,
     "editorWorkers": 1257200,
     "copying": 599500,
     "picture": 297600,
