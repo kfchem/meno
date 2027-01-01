@@ -17,6 +17,8 @@ const PSI_END = "C=C(\\C)CCC=C(C)C", HYDRO_PSI = "CC(C)=CCC/C(C)=C/CC/C(C)=C";
 const CAROTENOIDS_AND_LIGNANS: readonly (readonly [string, string])[] = [
   ["neurosporene", HYDRO_PSI + "/C=C/C(C)=C/C=C/C=C(C)/C=C/C=C(C)/C=C/" + PSI_END],
   ["torulene", BETA + POLYENE + "C=C(C)/C=C/C=C(C)C"],
+  ["hydroxycitronellal", "O=CCC(C)CCCC(C)(C)O"],
+  ["hydroxycitronellol", "OCCC(C)CCCC(C)(C)O"],
   ["isorenieratene", "Cc1ccc(C)c(c1C)" + POLYENE + "c2c(C)ccc(C)c2C"],
   ["beta-cryptoxanthin", BETA_3R + POLYENE + "C2=C(C)CCCC2(C)C"],
   ["zeaxanthin", BETA_3R + POLYENE + "C2=C(C)C[C@@H](O)CC2(C)C"],

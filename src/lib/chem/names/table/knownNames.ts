@@ -161,6 +161,8 @@ export const KNOWN_NAMES: Readonly<Record<string, string>> = {
   exemestane: "6-methylideneandrosta-1,4-diene-3,17-dione",
   abiraterone: "17-(pyridin-3-yl)androsta-5,16-dien-3beta-ol",
   // (the ethyl and methyl groups of these are on the chain, not on nitrogen)
+  // (water added to the double bond, not a hydroxy group put anywhere on it)
+  hydroxycitronellal: "7-hydroxy-3,7-dimethyloctanal", hydroxycitronellol: "3,7-dimethyloctane-1,7-diol",
   ethylnorepinephrine: "4-(2-amino-1-hydroxybutyl)benzene-1,2-diol", ethylnoradrenaline: "4-(2-amino-1-hydroxybutyl)benzene-1,2-diol",
   "uric acid": "7,9-dihydro-1H-purine-2,6,8(3H)-trione",
   methylsynephrine: "4-[1-hydroxy-2-(methylamino)propyl]phenol", oxilofrine: "4-[1-hydroxy-2-(methylamino)propyl]phenol",
@@ -269,7 +271,7 @@ const ALL_TRANS = Object.fromEntries(["lycopene", ...Object.keys(TRANS_CAROTENOI
 export const KNOWN_TOO: Readonly<Record<string, string>> = {
   ...SIGNED, ...ALL_TRANS, cryptoxanthin: "beta-cryptoxanthin", "all-trans-cryptoxanthin": "beta-cryptoxanthin", "15-cis-phytoene": "phytoene", "trans-phytoene": "all-trans-phytoene", "trans-phytofluene": "all-trans-phytofluene",
   "cis-bixin": "bixin", "all-trans-bixin": "trans-bixin", "all-trans-norbixin": "trans-norbixin",
-  esculetin: "aesculetin", esculin: "aesculin", "1,4-sorbitan": "sorbitan", "d-raffinose": "raffinose", "d-isosorbide": "isosorbide", "(r)-amygdalin": "amygdalin", "(r)-prunasin": "prunasin",
+  "7-hydroxycitronellal": "hydroxycitronellal", esculetin: "aesculetin", esculin: "aesculin", "1,4-sorbitan": "sorbitan", "d-raffinose": "raffinose", "d-isosorbide": "isosorbide", "(r)-amygdalin": "amygdalin", "(r)-prunasin": "prunasin",
   "epicatechin 3-gallate": "epicatechin gallate",
   "epicatechin 3-o-gallate": "epicatechin gallate",
   "epigallocatechin 3-gallate": "epigallocatechin gallate",
