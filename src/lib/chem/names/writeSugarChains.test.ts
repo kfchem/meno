@@ -38,6 +38,11 @@ it("the longest row is the main one, wherever it is joined, and the branches fol
     `${GLC("alpha")}-(1->4)-${GLC("alpha")}-(1->4)-[${GLC("beta")}-(1->2)]-[${GLC("beta")}-(1->3)]-[${GLC("alpha")}-(1->6)]-D-glucopyranose`);
 });
 
+it("a long branch on a higher place comes after a short one on a lower", () => {
+  expect(written(free("", 1, { o3: glc("b", 2), o4: glc("a", 3, { o4: glc("a", 4, { o4: glc("a", 5) }) }), o6: glc("b", 6, { o4: glc("b", 7) }) }))).toBe(
+    `${`${GLC("alpha")}-(1->4)-`.repeat(3)}[${GLC("beta")}-(1->3)]-[${GLC("beta")}-(1->4)-${GLC("beta")}-(1->6)]-D-glucopyranose`);
+});
+
 it("a branch has branches of its own", () => {
   expect(written(free("", 1, { o4: glc("a", 2, { o4: glc("a", 3) }), o6: glc("a", 4, { o3: glc("b", 5), o6: glc("a", 6) }) }))).toBe(
     `${GLC("alpha")}-(1->4)-${GLC("alpha")}-(1->4)-[${GLC("beta")}-(1->3)-[${GLC("alpha")}-(1->6)]-${GLC("alpha")}-(1->6)]-D-glucopyranose`);
@@ -82,6 +87,6 @@ it("with anything else on it, and as a glycoside, the name made by the rule (2-C
 });
 
 it("no name of sugars for a ring of them", () => {
-  const ring = glc("a", 1, { o4: glc("a", 2, { o4: glc("a", 3, { o4: glc("a", 4, { o4: glc("a", 5, { o4: glc("a", 6, { o4: "7" }) }) }) }) }) }).replace("[C@@H]1", "[C@H]71");
+  const ring = glc("a", 1, { o4: glc("a", 2, { o4: glc("a", 3, { o4: "7" }) }) }).replace("[C@@H]1", "[C@H]71");
   expect(written(ring)).toBe("none: Sugars that are joined into a ring have no name of a sugar here yet.");
 });

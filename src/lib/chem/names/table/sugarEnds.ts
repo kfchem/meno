@@ -5,7 +5,7 @@ export const SUGAR_ENDS = {
   uronicAcid: "%uronic acid", uronate: "%uronate", uronamide: "%uronamide",
   osiduronicAcid: "%osiduronic acid", osid: "%osid", uronateAfter: "uronate", osiduronamide: "%osiduronamide",
   // (the groups of the acids, 2-Carb-22.2, and the acids of ketoses, 2-Carb-21)
-  osyluronicAcid: "%osyluronic acid", osyluronate: "%osyluronate", osylonicAcid: "%osylonic acid", osylonate: "%osylonate",
+  osyluronicAcid: "%osyluronic acid", osylonicAcid: "%osylonic acid",
   osonicAcid: "%osonic acid", osonate: "%osonate", osonamide: "%osonamide", osidonicAcid: "%osidonic acid", osidonamide: "%osidonamide",
   open: ["aldehydo-", "keto-"],
 } as const;

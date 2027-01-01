@@ -334,9 +334,8 @@ class Sugars {
     if (u.kind !== "ose" || u.exo === null) none(say.sugarGroup);
     if (!u.uronic && !u.ulosonic) return this.own(u, END.osyl);
     const { amide, ester } = this.acid(u);
-    if (amide) none(say.sugarGroup);
-    if (!ester) return this.neuraminic(u, NEU5AC.group) ?? `(${this.own(u, u.uronic ? END.osyluronicAcid : END.osylonicAcid)})`;
-    return `(${ester} ${this.own(u, u.uronic ? END.osyluronate : END.osylonate)})`;
+    if (amide || ester) none(say.sugarGroup);
+    return this.neuraminic(u, NEU5AC.group) ?? `(${this.own(u, u.uronic ? END.osyluronicAcid : END.osylonicAcid)})`;
   }
 
   /** The kept name of N-acetylneuraminic acid with nothing else on it (2-Carb-14.2), or null. */
