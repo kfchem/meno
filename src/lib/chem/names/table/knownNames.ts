@@ -99,7 +99,6 @@ export const KNOWN_NAMES: Readonly<Record<string, string>> = {
   atropine: "rac-tropan-3alpha-yl (2S)-3-hydroxy-2-phenylpropanoate",
   homatropine: "tropan-3alpha-yl hydroxy(phenyl)acetate",
   tropinone: "tropan-3-one",
-  "tropic acid": "3-hydroxy-2-phenylpropanoic acid",
   cotinine: "(5S)-1-methyl-5-(pyridin-3-yl)pyrrolidin-2-one",
   nornicotine: "3-[(2S)-pyrrolidin-2-yl]pyridine",
   anabasine: "3-[(2S)-piperidin-2-yl]pyridine",

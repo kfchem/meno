@@ -1,4 +1,5 @@
 import type { Row } from "../table";
+import { byLetter, namedAfter } from "./acidWords";
 import { SEVERAL } from "./naturalNames";
 
 const RING = "C1=CC=CC=C1";
@@ -147,18 +148,20 @@ const CARBONYL: Row[] = [
   old("propylene carbonat(e)", "functional", "O=C1OC(C)CO1", "P-65.6.3.5", undefined, none),
 ];
 
+/** Words that have a row of their own. */
+const NO_MORE: Readonly<Record<string, readonly string[]>> = { isobutyr: ["aldehyd"], salicyl: ["amid", "aldehyd"], acetoacet: ["amid"] };
 /** Acids by what is on the hydroxy group, with their esters and, where there is one in use, the acyl group. */
 const ACIDS: Row[] = (
   [
-    ["pival", "C(=O)C(C)(C)C", "P-65.1.1.2.2", "pivaloyl"],
-    ["isobutyr", "C(=O)C(C)C", "P-65.1.1.2.2", "isobutyryl"],
+    ["pival", "C(=O)C(C)(C)C", "P-65.1.1.2.2", "pivaloyl", ["", "", "2", "3", "", ""]],
+    ["isobutyr", "C(=O)C(C)C", "P-65.1.1.2.2", "isobutyryl", ["", "", "2", "3", ""]],
     ["salicyl", "C(=O)C1=C(O)C=CC=C1", "P-65.1.1.2.3", null, ["", "", "1", "2", "", "3", "4", "5", "6"]],
     ["2-furo", "C(=O)C1=CC=CO1", "P-65.1.1.2.1", "2-furoyl", ["", "", "2", "3", "4", "5", "1"]],
     ["1-naphtho", "C(=O)C1=CC=CC2=CC=CC=C12", "P-65.1.1.2.2", "1-naphthoyl", ["", "", "1", "2", "3", "4", "", "5", "6", "7", "8", ""]],
     ["2-naphtho", "C(=O)C1=CC2=CC=CC=C2C=C1", "P-65.1.1.2.2", "2-naphthoyl", ["", "", "2", "1", "", "8", "7", "6", "5", "", "4", "3"]],
-    ["o-tolu", "C(=O)C1=C(C)C=CC=C1", "P-65.1.1.2.2", null],
-    ["m-tolu", "C(=O)C1=CC=CC(C)=C1", "P-65.1.1.2.2", null],
-    ["p-tolu", "C(=O)C1=CC=C(C)C=C1", "P-65.1.1.2.2", null],
+    ["o-tolu", "C(=O)C1=C(C)C=CC=C1", "P-65.1.1.2.2", "o-toluoyl", ["", "", "1", "2", "", "3", "4", "5", "6"]],
+    ["m-tolu", "C(=O)C1=CC=CC(C)=C1", "P-65.1.1.2.2", "m-toluoyl", ["", "", "1", "6", "5", "4", "3", "", "2"]],
+    ["p-tolu", "C(=O)C1=CC=C(C)C=C1", "P-65.1.1.2.2", "p-toluoyl", ["", "", "1", "2", "3", "4", "", "5", "6"]],
     ["o-anis", "C(=O)C1=C(OC)C=CC=C1", "P-65.1.1.2.2", null],
     ["p-anis", "C(=O)C1=CC=C(OC)C=C1", "P-65.1.1.2.2", null],
     ["acetoacet", "C(=O)CC(=O)C", "P-65.1.1.2.3", "acetoacetyl", ["", "", "2", "3", "", "4"]],
@@ -169,9 +172,9 @@ const ACIDS: Row[] = (
     ["azodicarboxyl", "C(=O)N=NC(=O)O", "P-65.2.1.3", null],
   ] as [string, string, string, string | null, string[]?][]
 ).flatMap(([stem, rest, rule, acyl, locants]) => {
-  const more = locants ? {} : none;
+  const more = locants ? byLetter(locants) : none;
   const on = locants && ["", ...locants];
-  return [old(`${stem}ic acid`, "functional", `O${rest}`, rule, on, more), old(`${stem}at(e)`, "functional", `O${rest}`, rule, on, { ...more, ester: true }), ...(acyl ? [old(acyl, "prefix", `*${rest}`, rule, locants, more)] : [])];
+  return [old(`${stem}ic acid`, "functional", `O${rest}`, rule, on, more), old(`${stem}at(e)`, "functional", `O${rest}`, rule, on, { ...more, ester: true }), ...(acyl ? [old(acyl, "prefix", `*${rest}`, rule, locants, more)] : []), ...(locants && stem !== "carbaz" ? namedAfter(stem.replace(/o$/, ""), rest, locants, {}, NO_MORE[stem]) : [])];
 });
 
 /** Acids with one oxygen atom more (P-65.1.4), by the older prefix too; an acid of boron. */
@@ -255,7 +258,7 @@ export const MEANT_FIRST: Readonly<Record<string, string>> = {
 /** A group and "thio" with no bracket, before a name whose oxygen "thio" changes too: "propylthiouracil" is propyl on thiouracil, and could be propylthio on uracil (P-16.5.1.1). */
 export const THIO_EITHER_WAY = /(?:yl|amino|fluoro|chloro|bromo|iodo|hydroxy)thiouracil/;
 /** Names of their own that begin with "thio" (P-66.1.4.1.2, P-66.1.6.1.3): a group before one is on it, as another on its "thio" would have brackets (P-16.5.1.1). */
-export const THIO_WORDS = /^(?:thio|seleno)(?:urea|formamide|acetamide|benzamide|semicarbazide|barbituric)/;
+export const THIO_WORDS = /^(?:thio|seleno)(?:urea|formamide|acetamide|benzamide|(?:iso)?nicotinamide|semicarbazide|barbituric)/;
 /** The one of them that is a chain an alkyl group would make longer. */
 export const THIO_CHAIN = /acetamide$/;
 /** A ring's group without the place it is held by, where "thio" and phenyl say a whole compound: "4-methylthiophenyl" is 4-(methylthio)phenyl. */

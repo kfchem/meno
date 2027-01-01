@@ -1186,6 +1186,10 @@ export class Builder {
         // (ethane's two places are alike as a ring's are, and both are a chain's ends: "ethanone" alone is acetaldehyde, "1-phenylethanone" a ketone)
         if (e.row.at === "within" && (!ring || (p.atoms.length === 2 && e.n === 1))) out.ketones.push(a);
       });
+      // (of a chain with the one group at its end, \u03b1 is the carbon beside an acid's own, or the one an amine's N or an alcohol's O is on)
+      if (way.length === 1 && p.chain === p.atoms.length && p.places.get("1") === way[0]) {
+        ["\u03b1", "\u03b2", "\u03b3", "\u03b4"].forEach((l, i) => { const at = p.places.get(String(i + (e.row.at === "end" ? 2 : 1))); if (at != null) out.places.set(l, at); });
+      }
       return { ...out, faults: withFault(out.faults, ...fault) };
     });
   }
