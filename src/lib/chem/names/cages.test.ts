@@ -30,8 +30,8 @@ const BOTH: [rule: string, name: string, smiles: string, preferred: boolean][] =
   ["P-29.3", "4-(bicyclo[2.2.1]heptan-2-yl)phenol", "Oc1ccc(cc1)C2CC3CCC2C3", true],
   ["P-31.1.4", "2-(bicyclo[2.2.1]hept-5-en-2-yl)ethan-1-ol", "OCCC1CC2C=CC1C2", true],
   // (right, and not said to be preferred: a tropane, a terpene, an adamantane with other atoms or a double bond, a benzene ring's double bonds, one group on cubane)
-  ["P-101.2", "8-methyl-8-azabicyclo[3.2.1]octan-3-ol", "CN1C2CCC1CC(O)C2", false],
-  ["P-101.2", "1,7,7-trimethylbicyclo[2.2.1]heptan-2-one", "CC1(C)C2CCC1(C)C(=O)C2", false],
+  ["P-101.2.7", "8-methyl-8-azabicyclo[3.2.1]octan-3-ol", "CN1C2CCC1CC(O)C2", false],
+  ["P-101.2.7", "1,7,7-trimethylbicyclo[2.2.1]heptan-2-one", "CC1(C)C2CCC1(C)C(=O)C2", false],
   ["P-23.3.1", "1,3,5,7-tetraazatricyclo[3.3.1.1^3,7]decane", "C1N2CN3CN1CN(C2)C3", false],
   ["P-23.7", "tricyclo[3.3.1.1^3,7]dec-1-ene", "C1=C2CC3CC1CC(C2)C3", false],
   ["P-52.2.4.1", "bicyclo[4.2.0]octa-1,3,5-triene", "c1ccc2CCc2c1", false],

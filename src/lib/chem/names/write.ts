@@ -432,7 +432,7 @@ class Writer {
   private fused(w: Way): boolean {
     return !this.caged(w) && w.kind === "ring" && w.atoms.some((a) => this.near[a].filter((n) => w.atoms.includes(n.to)).length > 2);
   }
-  /** Whether it is numbered as a bridged ring: its first atom is a bridgehead (P-23.2.3), which no fused system's is (P-25.3.1.3). */
+  /** Whether it is numbered as a bridged ring: its first atom is a bridgehead (P-23.2.3), which no fused system's is (P-25.3.3.1.1). */
   private caged(w: Way): boolean {
     return w.kind === "ring" && !w.rings && this.near[w.atoms[0]].filter((n) => w.atoms.includes(n.to)).length > 2;
   }
@@ -440,7 +440,7 @@ class Writer {
    * A bridged ring by its descriptor (P-23.2), its atoms in place of carbon before it (P-23.3.1). Not said to be preferred: a skeleton with
    * a name of its own that has other atoms or double bonds, one with the double bonds of a benzene ring, whose places hang on how they are
    * drawn, a double bond that needs two locants, three rings or more with other atoms than carbon, and the skeletons of terpenes, tropanes,
-   * penams and cephams (P-101.2).
+   * penams and cephams (P-101.2.7).
    */
   private cageOf(w: Way): { word: string; before: string; added: null; unsaturated: boolean; sure: boolean } {
     const size = w.atoms.length;
@@ -478,7 +478,7 @@ class Writer {
   }
 
   private unsaturated(w: Way): { order: number; locant: string }[] {
-    // (a double bond to an atom that is not the next one has the other's locant too, P-31.1.4.1)
+    // (a double bond to an atom that is not the next one has the other's locant too, P-31.1.4.2)
     if (this.caged(w)) return this.inside(w).flatMap(({ a, b }) => {
       const [low, high] = a < b ? [a, b] : [b, a];
       const order = this.near[w.atoms[low]].find((n) => n.to === w.atoms[high])!.order;
