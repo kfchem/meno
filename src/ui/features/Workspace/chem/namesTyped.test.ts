@@ -153,7 +153,7 @@ const TABLE: [string, string, string][] = [
   ["Rt", NO_NAME, "words"],
   ...["reflux", "overnight", "yield", "heat", "workup", "quench", "dark", "then", "bath"].map((t): [string, string, string] => [t, NO_NAME, "words"]),
   // (a compound's name Meno has not, and a word no scheme writes)
-  ...["quinine", "some", "set", "memo"].map((t): [string, string, string] => [t, NO_NAME, NO_NAME]),
+  ...["ryanodine", "some", "set", "memo"].map((t): [string, string, string] => [t, NO_NAME, NO_NAME]),
   // (in another case)
   ["Water", "H2O", "1 atoms"],
   ["Toluene", "C7H8", "7 atoms"],
@@ -202,7 +202,7 @@ describe("a text typed in Quick Add's field, and pasted", () => {
   it("is words, pasted, where it is a word of a scheme's conditions, in any case, joined to another or with a full stop", async () => {
     for (const text of ["Reflux", "OVERNIGHT", "work-up", "one-pot", "reflux/overnight", "o/n", "o.n.", "r.t.", "aq.", "cat.", "h\u03bd", "sat", "neat", "microwave", "quant.", "dropwise"]) expect([text, await pasted(text)]).toEqual([text, "words"]);
     // (no part of a list of them that has another word in it)
-    for (const text of ["reflux-aspirin", "quinine", "warfarin", "refluxane"]) expect([text, await pasted(text)]).toEqual([text, NO_NAME]);
+    for (const text of ["reflux-aspirin", "ryanodine", "warfarin", "refluxane"]) expect([text, await pasted(text)]).toEqual([text, NO_NAME]);
   });
 
   it("no word of a scheme's conditions is a compound's name the dictionary has", () => {

@@ -93,7 +93,7 @@ describe("a peptide as chemists write it", () => {
     expect((await pasted("CCCC"))!.atoms).toHaveLength(4);
     // (one letter no atom's: a SMILES with a slip in it, as ever)
     await expect(pasted("CCQ")).rejects.toThrow("Q is not an element");
-    await expect(pasted("quinine")).rejects.toThrow("no compound by the name");
+    await expect(pasted("ryanodine")).rejects.toThrow("no compound by the name");
   });
   it("a residue bonded by its N and its other end, with print's hyphens, is the group it is with those typed", () => {
     const typed = resolve("-Phe-OMe", "group").readings[0] as { label: string; formula: string };

@@ -1,3 +1,4 @@
+import { measured } from "../../../testing/timeouts";
 import { describe, expect, it } from "vitest";
 import { smilesInput } from "../../layout/smilesInput";
 import { writeName } from "./write";
@@ -42,7 +43,7 @@ const NAMES: [string, string, string][] = [
 ];
 
 describe("a fused system named from its parts", () => {
-  it.each(NAMES)("%s: %s", (_, name, smiles) => expect(writeName(smilesInput(smiles))).toEqual({ name, preferred: true }));
+  it.each(NAMES)("%s: %s", (_, name, smiles) => expect(writeName(smilesInput(smiles))).toEqual({ name, preferred: true }), measured(3000));
 
   it("takes oxygen before sulfur, P-25.3.2.4 (f)", () => {
     const bonds = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 0], [2, 6]].map(([a, b]) => ({ a, b }));

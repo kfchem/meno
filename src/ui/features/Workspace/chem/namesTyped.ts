@@ -3,6 +3,7 @@
  * one, and only what nothing else here reads. No plugin is asked, and nothing goes out.
  */
 import { smilesListIn, type SmilesList } from "../utils/smilesList";
+import { isOwnLabel, ownForCompound } from "../../../../lib/chem/abbreviations";
 import { readsAsName } from "../utils/readsAsName";
 import { namesRead } from "./patternOff";
 
@@ -37,8 +38,9 @@ type Compound = { smiles: string; name?: string };
 
 /** The one compound a text pasted is the name of, as a SMILES; "unread" where it may be a name and was not read in time; none where it is no name. Throws `NameOfSeveral`. */
 export async function compoundNamed(text: string, signal?: AbortSignal): Promise<{ smiles: string } | "unread" | null> {
-  if (!mayBeName(text)) return null;
   const name = text.trim();
+  // (a label of the chemist's own goes before a compound named so, as before a common compound: lib/chem/abbreviations)
+  if (!mayBeName(text) || isOwnLabel(name) || ownForCompound(name) !== undefined) return null;
   const read = await readInTime([name], signal);
   if (!read) return "unread";
   if (read[0].length > 1) throw new NameOfSeveral(listOf([name], read));

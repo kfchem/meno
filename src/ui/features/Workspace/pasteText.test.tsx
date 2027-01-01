@@ -97,7 +97,7 @@ describe("text meant as a structure, pasted on empty paper", () => {
 
   it.each([
     ["a SMILES mistyped", "C1CC(C", "Paste failed: This SMILES could not be read: a ring is left open: 1 is opened and not closed."],
-    ["a name of one word", "quinine", "Paste failed: Meno has no compound by the name “quinine”."],
+    ["a name of one word", "ryanodine", "Paste failed: Meno has no compound by the name “ryanodine”."],
     ["a complex's formula with a part not read", "[Cp*RhXq2]2", "Paste failed: Meno does not read \u201cXq\u201d in this formula."],
     ["a name with a slip in it", "4-nitrobenzaldehide", "Paste failed: Meno has no compound by the name “4-nitrobenzaldehide”."],
     ["a SMILES with a slip in it", "CCQ", "Paste failed: This SMILES could not be read: Q is not an element."],
@@ -295,7 +295,7 @@ describe("cells copied as HTML beside their text, pasted on empty paper", () => 
     const cell = (text: string) => html(`<table><tr><td>${text}</td><td>x</td></tr></table>`);
     expect((await pasted("CCO", cell("CCO"))).atoms.join("")).toBe("CCO");
     expect((await pasted(MOL, cell("MOL"))).atoms.join("")).toBe("CCO");
-    expect(await pasted("quinine", cell("quinine"))).toMatchObject({ captions: [], said: ["Paste failed: Meno has no compound by the name “quinine”."] });
+    expect(await pasted("ryanodine", cell("ryanodine"))).toMatchObject({ captions: [], said: ["Paste failed: Meno has no compound by the name “ryanodine”."] });
     const list = html("<table><tr><td>CCO</td><td>ethanol</td></tr><tr><td>CCN</td><td>ethylamine</td></tr></table>");
     // (a list of SMILES, the text's or, where that is empty, the table's: shown first; as text, the table)
     for (const text of ["CCO\tethanol\nCCN\tethylamine", ""]) {

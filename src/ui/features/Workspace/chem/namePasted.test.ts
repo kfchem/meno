@@ -70,7 +70,7 @@ describe("a line of text pasted", () => {
     ["toluene and hexane", "words"],
     ["toluene\nhexane", "words"],
     // (names the dictionary has not)
-    ["quinine", NO_NAME],
+    ["ryanodine", NO_NAME],
     ["benzaldehide", NO_NAME],
     // (a word of a scheme's conditions)
     ["overnight", "words"],
