@@ -24,8 +24,8 @@ export const KEPT_SUGARS: Readonly<Record<string, KeptSugar>> = Object.fromEntri
   ...aldoses(6, { all: "allo", altr: "altro", gluc: "gluco", mann: "manno", gul: "gulo", id: "ido", galact: "galacto", tal: "talo" }),
   ...ketoses(4, { erythrul: "glycero" }),
   ...ketoses(5, { ribul: "erythro", xylul: "threo" }),
-  ...ketoses(6, { psic: "ribo", fruct: "arabino", sorb: "xylo", tagat: "lyxo" }),
-  ...[changed("fuc", "galacto", 6, 6), changed("rhamn", "manno", 6, 6)].map(([stem, row]): [string, KeptSugar] => [stem, { ...row, found: "L" }]),
+  ...ketoses(6, { psic: "ribo", fruct: "arabino", tagat: "lyxo" }),
+  ...[changed("fuc", "galacto", 6, 6), changed("rhamn", "manno", 6, 6), ...ketoses(6, { sorb: "xylo" })].map(([stem, row]): [string, KeptSugar] => [stem, { ...row, found: "L" }]),
   changed("quinov", "gluco", 6, 6), changed("deoxyrib", "ribo", 5, 2),
 ]);
 
@@ -72,7 +72,7 @@ export const ASCORBIC_NAME = "threo-hex-2-enono-1,4-lactone";
 
 /** The sign of the D compound, where it is the same in every usual solvent (that of the L compound is the other one). */
 export const SIGN_OF_D: Readonly<Record<string, "+" | "-">> = {
-  glucose: "+", galactose: "+", mannose: "+", xylose: "+", fructose: "-", ribose: "-", arabinose: "-", glyceraldehyde: "+",
+  glucose: "+", galactose: "+", mannose: "+", xylose: "+", fructose: "-", ribose: "-", arabinose: "-", glyceraldehyde: "+", sorbose: "+", fucose: "+",
   "tartaric acid": "-", "dimethyl tartrate": "-", "diethyl tartrate": "-", "diisopropyl tartrate": "-",
   // (an ester's sign is its own: L-lactic acid is (+), its methyl and ethyl esters (-))
   "lactic acid": "-", "methyl lactate": "+", "ethyl lactate": "+", "malic acid": "+", "dimethyl malate": "+", "diethyl malate": "+",

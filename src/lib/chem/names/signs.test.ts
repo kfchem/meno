@@ -45,6 +45,14 @@ describe("a sign that says the hand", () => {
     ["(+)-(2R,3R)-tartaric acid", L_TARTARIC],
   ])("%s", (name, smiles) => expect(read(name)).toEqual(ids([smiles])));
 
+  it("gives L-sorbose, the one that is met, before its mirror image, and by its sign", () => {
+    const first = (name: string) => { const r = readName(name); return "stopped" in r ? r.stopped.said : r.readings[0].identity; };
+    // (L-sorbose, its open chain: (3S,4R,5S), by hand)
+    expect(first("sorbose")).toBe(first("L-sorbose"));
+    expect(read("(-)-sorbose")).toEqual(read("L-sorbose"));
+    expect(read("L-sorbose")).toContain(ids(["OCC(=O)[C@@H](O)[C@H](O)[C@@H](O)CO"])[0]);
+  });
+
   it("decides nothing where the compound's own sign is not known, or is another in acid", () => {
     expect(read("(-)-leucine")).toEqual(ids(["CC(C)CC(N)C(=O)O"]));
     expect(read("(+)-butan-2-ol")).toEqual(ids(["CCC(C)O"]));
