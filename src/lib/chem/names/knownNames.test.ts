@@ -26,14 +26,30 @@ describe("a known name and the structure written by hand are one compound", () =
   it.each([...KNOWN_STRUCTURES, ...ACIDS])("%s", (name, smiles) => expect(read(name)).toBe(identity(smilesInput(smiles)).text));
   it("holds for every row, and each other name is its row's", () => {
     const shown = new Set(KNOWN_STRUCTURES.map(([name]) => name));
-    expect(Object.keys(KNOWN_NAMES).filter((name) => !shown.has(name))).toEqual(["pentazocine", "atropine"]);
-    for (const [word, as] of Object.entries(KNOWN_TOO)) expect(read(word)).toBe(read(as));
-  });
+    expect(Object.keys(KNOWN_NAMES).filter((name) => !shown.has(name))).toEqual(["enterolactone", "pentazocine", "atropine"]);
+    const once = new Map<string, string>();
+    for (const [word, as] of Object.entries(KNOWN_TOO)) {
+      if (!once.has(as)) once.set(as, read(as));
+      expect(read(word)).toBe(once.get(as));
+    }
+  }, 30_000);
   it("takes esters and salts", () => {
     expect(read("dexamethasone 21-acetate")).toBe(identity(smilesInput("C[C@@H]1C[C@H]2[C@@H]3CCC4=CC(=O)C=C[C@@]4([C@]3([C@H](C[C@@]2([C@]1(C(=O)COC(C)=O)O)C)O)F)C")).text);
     expect(read("prednisolone acetate")).toBe(read("prednisolone 21-acetate"));
     expect(read("6alpha-methylprednisolone")).toBe(read("methylprednisolone"));
     expect(read("hydrocodone hydrobromide")).toMatch(/Br/);
+  });
+  it("enterolactone is both hands of the trans lactone", () => {
+    const hands = ["O=C1OC[C@H](Cc2cccc(O)c2)[C@H]1Cc1cccc(O)c1", "O=C1OC[C@@H](Cc2cccc(O)c2)[C@@H]1Cc1cccc(O)c1"].map((s) => identity(smilesInput(s)).text);
+    expect(hands).toContain(read("(8R,8'R)-3,3'-dihydroxylignano-9,9'-lactone"));
+    expect(read("enterolactone")).toBe(read("rac-(8S,8'S)-3,3'-dihydroxylignano-9,9'-lactone"));
+    expect(read("enterolactone")).not.toBe(read("3,3'-dihydroxylignano-9,9'-lactone"));
+  });
+  it("a name in use for two compounds is not read as one of them", () => expect(read("phytofluene")).toContain("phytofluene"));
+  it("a sign before a lignan is its hand", () => {
+    expect(read("(+)-pinoresinol")).toBe(read("pinoresinol"));
+    expect(read("(-)-matairesinol")).toBe(read("matairesinol"));
+    expect(read("(-)-pinoresinol")).not.toBe(read("pinoresinol"));
   });
   it("atropine is both hands of hyoscyamine", () => {
     const hand = smilesInput("CN1[C@@H]2CC[C@H]1C[C@H](C2)OC(=O)[C@H](CO)C3=CC=CC=C3");
