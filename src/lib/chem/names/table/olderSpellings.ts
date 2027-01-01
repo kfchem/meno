@@ -2,6 +2,7 @@
  * Words of the older rules and of everyday use that other names are made with ("4-methylumbelliferyl acetate", "n-amyl alcohol", "triphenylcarbinol"):
  * read, and never written.
  */
+import { ESTERS_APART } from "./estersApart";
 import type { Row } from "../table";
 import { none, old } from "./everyday";
 import type { Understood } from "./understood";
@@ -155,6 +156,7 @@ export const WHERE_UNREAD: readonly Understood[] = [
   ...SPACES,
   ...INSIDE_A_WORD,
   ...WORDS_APART,
+  ...ESTERS_APART,
   ...LETTERS_AS_PLACES,
   // (the benzopyrones by the places of the ring's oxygen and its C=O: P-25.2.2.4 names the ring chromene)
   { at: /(?:2H-)?(?:1,2-|2-|alpha-|\u03b1-)benzopyrone/i, as: ["chromen-2-one"] },

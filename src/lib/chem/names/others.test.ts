@@ -104,7 +104,7 @@ describe("acids of phosphorus, sulfur and boron", () => {
       const on = atoms.flatMap((a, i) => (a.el === "O" && a.hs === 1 ? [i] : []));
       const made = { atoms: [...atoms.map((a, i) => (on.includes(i) ? { ...a, hs: 0 } : a)), ...on.map(() => ({ el: "C", hs: 3 }))], bonds: [...bonds, ...on.map((o, k) => ({ a: o, b: atoms.length + k, order: 1 }))] } as IdentityInput;
       const places = row.locants?.includes("O") ? "O,O,O-" : "";
-      expect(read(`${places}${["", "", "di", "tri", "tetra"][on.length]}methyl ${row.word.replace(/[()]/g, "")}`), row.word).toEqual([identity(made).text]);
+      expect(read(`${places}${["", "", "di", "tri", "tetra", "penta"][on.length]}methyl ${row.word.replace(/[()]/g, "")}`), row.word).toEqual([identity(made).text]);
     }
   });
 
