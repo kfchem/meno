@@ -191,11 +191,11 @@ describe("one-row sets of the other menus", () => {
 
   it("labels regular or bold - Mixed where they are not alike", () => {
     const set = vi.fn();
-    const labels = labelWeightChoice({ bold: false, set });
+    const labels = labelWeightChoice({ bold: false, names: ["Regular", "Bold"], set });
     expect(read(labels)).toEqual({ now: "Regular", on: ["Regular"], names: ["Regular", "Bold"] });
     pick(labels, "Bold");
-    expect(read(labelWeightChoice({ bold: true, set }))).toMatchObject({ now: "Bold", on: ["Bold"] });
-    const mixed = labelWeightChoice({ bold: null, set });
+    expect(read(labelWeightChoice({ bold: true, names: ["Regular", "Bold"], set }))).toMatchObject({ now: "Bold", on: ["Bold"] });
+    const mixed = labelWeightChoice({ bold: null, names: ["Regular", "Bold"], set });
     expect(read(mixed)).toMatchObject({ now: "Mixed", on: [] });
     pick(mixed, "Regular");
     expect(set.mock.calls).toEqual([[true], [false]]);

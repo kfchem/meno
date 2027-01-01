@@ -423,8 +423,9 @@ function EachText2D({
   const families = useMemo(() => runFamilies(items), [items]);
   const runFonts = useRunFontUrls(families);
   // (and those of the bold and italic of either that some are set in)
-  const cuts = useCutUrls(useMemo(() => cutsIn(items, family, set.labelWeight), [items, family, set.labelWeight]));
-  const lettersKnown = (t: TextItem) => runsKnown(t, runFonts) && cutsKnown(t, family, cuts, set.labelWeight);
+  const { labelWeight } = setIn(opts, own);
+  const cuts = useCutUrls(useMemo(() => cutsIn(items, family, labelWeight), [items, family, labelWeight]));
+  const lettersKnown = (t: TextItem) => runsKnown(t, runFonts) && cutsKnown(t, family, cuts, labelWeight);
   // Once the font is in, the labels fade in, evenly over DURATION.base, rather than appear - on a page that is seen (./pageSeen):
   // each label's own opacity brought up a frame at a time, not the labels
   // drawn again - a drawing can have thousands.
@@ -574,8 +575,9 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
   const families = useMemo(() => runFamilies(items), [items]);
   const runFonts = useRunFontUrls(families);
   // (and those of the bold and italic of either that some are set in)
-  const cuts = useCutUrls(useMemo(() => cutsIn(items, family, set.labelWeight), [items, family, set.labelWeight]));
-  const lettersKnown = (t: TextItem) => runsKnown(t, runFonts) && cutsKnown(t, family, cuts, set.labelWeight) && (read !== null || !needsFallback([t.text]));
+  const { labelWeight } = setIn(opts, own);
+  const cuts = useCutUrls(useMemo(() => cutsIn(items, family, labelWeight), [items, family, labelWeight]));
+  const lettersKnown = (t: TextItem) => runsKnown(t, runFonts) && cutsKnown(t, family, cuts, labelWeight) && (read !== null || !needsFallback([t.text]));
   const pageSeen = usePageSeen();
   const seen = useRef<{ font: string | null; level: number }>({ font: null, level: 0 });
   // (faded in as the first file is read; as another is, each is drawn as it was till its letters of that one are set)
