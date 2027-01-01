@@ -7,6 +7,7 @@
  */
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { DrawingStyle } from "../../../../lib/chem/style";
+import { BETWEEN_STRUCTURES, setInRow } from "../../../../lib/chem/saltRow";
 import { isMetal } from "../../../../lib/layout/perceive";
 import type { Model } from "../store/types";
 import { movedBy, onNumbers } from "../utils/renumbered";
@@ -14,16 +15,13 @@ import { readAs } from "./drawing";
 import { labelsDrawn } from "./engineLayout";
 import { nextFree } from "./pieces";
 
-/** How far the ink of one piece ends before the next one's begins, in bonds: as the engine sets a mixture's pieces out (lib/layout/engine). */
-const BETWEEN = 1.5;
-
 /** Some of a model's atoms laid out as one, and how many atoms the largest piece of them has. */
 type Unit = { ids: ReadonlySet<number>; size: number };
 
 /**
  * What of `pieces`, a model's, is laid out as one where two of them or more are complexes: each complex, and all the rest - the ions, a
  * solvent - together, set out among themselves as a mixture is; atoms alone, where no other piece is there to lay out, each by itself. The
- * largest first. Null where fewer than two are complexes: a salt is laid out as one.
+ * largest first, those whose charges cancel together, the cation first (lib/chem/saltRow). Null where fewer than two are complexes: a salt is laid out as one.
  */
 export function unitsApart(model: Model, pieces: readonly (readonly number[])[]): Unit[] | null {
   const metals = new Set(model.atoms.flatMap((a) => (isMetal(readAs(a)) ? [a.id] : [])));
@@ -31,7 +29,9 @@ export function unitsApart(model: Model, pieces: readonly (readonly number[])[])
   if (complexes.length < 2) return null;
   const rest = pieces.filter((p) => !complexes.includes(p));
   const together = rest.some((p) => p.length > 1) ? [{ ids: new Set(rest.flat()), size: Math.max(...rest.map((p) => p.length)) }] : rest.map((p) => ({ ids: new Set(p), size: 1 }));
-  return [...complexes.map((p) => ({ ids: new Set(p), size: p.length })), ...together].sort((p, q) => q.size - p.size);
+  const units: Unit[] = [...complexes.map((p) => ({ ids: new Set(p), size: p.length })), ...together];
+  const charge = ({ ids }: Unit) => model.atoms.reduce((t, a) => t + (ids.has(a.id) ? (a.charge ?? 0) : 0), 0);
+  return setInRow(units.map((u) => ({ charge: charge(u), size: u.size, complex: true }))).map(({ piece }) => units[piece]);
 }
 
 /** What a part is told from another by, atom for atom and bond for bond in their order: two alike are drawn alike. `said`: what is given of it. Of a part nobody has drawn (`unplaced`), only where its metals' donors were set round them is a place that says something. */
@@ -53,7 +53,7 @@ export type PartAlone<S> = { part: Model; said: S };
 
 /**
  * `model` with each of `parts` - `unitsApart`'s, in that order - laid out by `lay` alone, one after another, one alike another taken from
- * that; and set beside each other, the first on the left, each one's middle on one line, `BETWEEN` from ink to ink, all of it about the
+ * that; and set beside each other, the first on the left, each one's middle on one line, `BETWEEN_STRUCTURES` from ink to ink, all of it about the
  * middle `model` has. Every atom and bond of `model` keeps its number and its order, what a layout adds coming after them.
  */
 export async function laidApart<S>(model: Model, parts: readonly PartAlone<S>[], lay: (of: PartAlone<S>) => Promise<Model>, style: DrawingStyle, { arranged, unplaced }: { arranged: ReadonlySet<number>; unplaced: boolean }): Promise<Model> {
@@ -73,7 +73,7 @@ export async function laidApart<S>(model: Model, parts: readonly PartAlone<S>[],
     });
     const drawn = onNumbers(laid, { atoms, bonds, groups: new Map(laid.atoms.flatMap((a) => (a.joined == null ? [] : [[a.joined, a.joined] as const]))) });
     const { left, end, middle } = reach(drawn, style);
-    const x: number = right == null ? 0 : right + BETWEEN * NOMINAL_BOND_LENGTH - left;
+    const x: number = right == null ? 0 : right + BETWEEN_STRUCTURES * NOMINAL_BOND_LENGTH - left;
     set.push(movedBy(drawn, x, -middle));
     right = end + x;
   }

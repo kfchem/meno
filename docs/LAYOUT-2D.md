@@ -4126,8 +4126,9 @@ writes them where a placement has the groups (`namesStanding`).
   *Several complexes in one text* are each laid out so alone - its groups by
   name, its faults, its eight layouts its own - with those alike laid out
   once, and then set beside each other as the engine sets a mixture's
-  pieces: the largest on the left, a bond and a half from ink to ink, their
-  middles on one line (`chem/complexesApart`). So each is drawn as it is
+  pieces: the largest on the left - of two whose charges cancel, the cation
+  before its anion -, a bond and a half from ink to ink, their middles on
+  one line (`chem/complexesApart`). So each is drawn as it is
   where it comes alone, and seven take as long as the seven do one after
   another. What is no complex among them - ions, a solvent - is laid out
   together, as a mixture is, and set beside them; a salt of one complex is
@@ -4492,7 +4493,28 @@ to 1.2 ulps off and its hypot up to 1.8 (measured). `x ** 2` is written `ownMath
 6. Set the pieces of a salt or a mixture side by side, the largest first,
    with a bond and a half of paper between one's ink and the next's: a
    label's symbol, its H beside it and its charge count as ink (an OH
-   facing an HO stands off further than two carbons).
+   facing an HO stands off further than two carbons). The ions of one salt
+   go as one, where the largest of them would: the cations first, then the
+   anions - a cation is written before its anion: NaN3, CaCl2 -, those of
+   one sign in the order of the text, and three quarters of a bond apart
+   (`lib/chem/saltRow`; a choice of Meno's, not a measured distance). That
+   gap is measured between the glyphs as they are drawn, a charge's circle
+   with them (`labelsRead` `inkAcross`), so that the gaps of Ca2+ Cl- Cl-
+   are alike; between two structures a label's width is counted roughly
+   (`inkReach`).
+   One salt is ions whose charges cancel, those nearest each other in the
+   text first (`lib/chem/salts` `saltsByNearest`). A salt with a metal
+   bonded in one of its ions - KMnO4, K3[Fe(CN)6], [Co(NH3)6]Cl3 - is set in
+   the same order, its ions as far apart as two structures. Ions that do not
+   cancel stand as two compounds do; a metal ion given with a tetrapyrrole
+   goes to the middle of its four N.
+   The finished drawings kept (`chem/complexesKept`) stand in the same order
+   and at the same gaps. A structure put down has its groups drawn out, and
+   each ion laid out once more by itself, after the row is set; the row is
+   then set again by the same rule, from the ink as it is in the end
+   (`chem/saltRowSet`), so that no ion is left over another.
+   This is where nobody has placed the ions: Clean up keeps each on the
+   side it stands on (docs/EDITOR-2D.md, `chem/ionsBeside`).
 7. Put the stereo on (section 6).
 8. Last of all, where most C=O of a large ring point into it, go through
    this once more for each outline found for the ring that can be better,
