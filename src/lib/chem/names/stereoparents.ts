@@ -2,22 +2,22 @@
 import { CLASS_SKELETONS } from "../perception/classSkeletons";
 import { AS_STEROIDS, DRAWN_SIDE, NATURAL_PARENTS, RINGS_OF } from "./table/naturalParents";
 import { opened, openingAt, type Closed, type Opening } from "./openedSteroids";
-import { HAND_AS, LAST_OF_RING, OLDER_NUMBERS, PUT_IN, SIDES, STEROID_RINGS, TAKEN_OUT } from "./table/stereoparents";
+import { HAND_AS, IN_PLACE, LAST_OF_RING, OLDER_NUMBERS, PUT_IN, SIDES, STEROID_RINGS, TAKEN_OUT } from "./table/stereoparents";
 
 /** Three neighbours of a centre and the sign of the volume they span; a neighbour that is not there is its hydrogen's place. */
 export type Hand3 = { atom: number; neighbours: number[]; volume: 1 | -1; /** The side it has in the parent's figure, where no ring says it. */ side?: string };
 export type Stereoparent = { els: string[]; locants: string[]; bonds: { a: number; b: number; order: number }[]; hands: Hand3[]; /** Anticlockwise, seen from the beta side. */ rings: number[][]; /** The ends of a bond "cyclo" makes. */ closed?: Closed[]; /** The atoms no side is said of: an opened ring's. */ open?: number[] };
 export type Face = { locant: string; side: string };
-/** What stands before the parent's word: the sides of its own atoms, atoms taken out and put in. */
-export type Change = { out: string } | { into: string } | Opening;
+/** What stands before the parent's word: the sides of its own atoms, atoms taken out and put in, and carbons that are another element. */
+export type Change = { out: string } | { into: string } | { at: string; el: string } | Opening;
 
 const SIDE = "(?:-?(?:alpha|beta|xi)|[\u03b1\u03b2\u03be])";
 export const sideOf = (s: string) => SIDES[s.replace("-", "")] ?? s;
 /** "17beta", "17-beta" and "17\u03b2" are one place. */
 export const withSides = (l: string) => l.replace(/^(\d+[a-z]?)-?(alpha|beta|xi)$/, (_, n: string, s: string) => n + SIDES[s]);
 
-const FACES = new RegExp(`\\(?((?:\\d+a?${SIDE}|\\d+[ab])(?:,(?:\\d+a?${SIDE}|\\d+[ab]))*)\\)?-`, "y");
-const CHANGE = new RegExp(`(?:([a-d])|(\\d+[a-z]?(?:,\\d+[a-z]?)*))-(?:di|tri|tetra)?(${TAKEN_OUT}|${PUT_IN})-?`, "y");
+const FACES = new RegExp(`\\(?((?:\\d+a?${SIDE}|\\d+[ab])(?:,(?:\\d+a?${SIDE}|\\d+[ab]))*)\\)?-(?!${Object.keys(IN_PLACE).join("|")})`, "y");
+const CHANGE = new RegExp(`(?:([a-d])|(\\d+[a-z]?(?:,\\d+[a-z]?)*))-(?:di|tri|tetra)?(${TAKEN_OUT}|${PUT_IN}|${Object.keys(IN_PLACE).join("|")})-?`, "y");
 export function beforeParent(low: string, at: number): { faces: Face[]; changes: Change[]; end: number } {
   const [faces, changes]: [Face[], Change[]] = [[], []];
   for (let end = at; ; ) {
@@ -31,7 +31,7 @@ export function beforeParent(low: string, at: number): { faces: Face[]; changes:
         const m = new RegExp(`^(\\d+a??)(${SIDE}|[ab])$`).exec(l)!;
         faces.push({ locant: m[1], side: sideOf(m[2]) });
       }
-    if (c) for (const l of c[1] ? [c[1]] : c[2].split(",")) changes.push(c[3] === PUT_IN ? { into: l } : { out: l });
+    if (c) for (const l of c[1] ? [c[1]] : c[2].split(",")) changes.push(IN_PLACE[c[3]] ? { at: l, el: IN_PLACE[c[3]] } : c[3] === PUT_IN ? { into: l } : { out: l });
     if (!f && !c) return { faces, changes, end };
     end += (f ?? c)![0].length;
   }
@@ -56,6 +56,7 @@ export function stereoparentOf(name: string, changes: readonly Change[]): Stereo
   const open: number[] = [];
   let closed: Closed[] | undefined;
   for (const c of changes) {
+    if ("at" in c) continue;
     if (!("out" in c || "into" in c)) {
       const now = opened({ els, locants, bonds, hands, rings, closed }, c, rings.length === 4 && !RINGS_OF[name]);
       if (!now) return null;
@@ -101,6 +102,14 @@ export function stereoparentOf(name: string, changes: readonly Change[]): Stereo
       } else if (near(i).length === 1) bonds.push({ a: i, b: k, order: 1 });
       else return null;
     }
+  }
+  // (said before "D-homo" and "nor", and counted in the numbers after them: "17a-aza-D-homo")
+  for (const c of changes) {
+    if (!("at" in c)) continue;
+    const i = locants.indexOf(c.at);
+    // (a centre whose hand the parent implies has none to keep: no name says what becomes of it)
+    if (i < 0 || els[i] !== "C" || hands.some((h) => h.atom === i) || closed?.some((x) => x.atom === i)) return null;
+    els[i] = c.el;
   }
   const kept = els.map((_, i) => i).filter((i) => !gone.includes(i));
   const to = (i: number) => kept.indexOf(i);

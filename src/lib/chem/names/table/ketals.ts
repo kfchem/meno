@@ -8,6 +8,9 @@ export const KETALS: Readonly<Record<string, { carbons: string[]; ring: boolean 
 };
 /** By the word after "with", how many methyls are on the carbon between the two oxygens. */
 export const ON_DIOLS: Readonly<Record<string, number>> = { acetone: 2, formaldehyde: 0 };
+/** The lactone of an acid whose carbon is on one place and its oxygen on another, and of one on the third carbon from its own. */
+export const CARBOLACTONE = "carbolactone";
+export const GAMMA_LACTONE = "(?:gamma|\u03b3)-lactone";
 export const KETAL_WORDS = "(?:acetal|ketal)";
 export const CYCLIC = "cyclic";
 export const TWICE = "bis";

@@ -256,7 +256,11 @@ export class Builder {
       for (const s of sides) {
         const atom = p.steroids?.[0]?.own && p.places.get(s.locant);
         if (atom == null) this.stop(say.noPlace(s.locant + s.label, this.said(g.core.from, g.core.to)), g.core);
-        p = { ...p, steroids: sided(p.steroids!, { atom: atom!, next: null, side: s.label, locant: s.locant }) };
+        // (where the parent has a chain the letter is the chain's, in front of the name as before the parent, P-101.2.6.1.1: "(17alpha)-17-hydroxypregn-4-en-20-yn-3-one")
+        const own = p.steroids![0];
+        const chain = own.bonds.flatMap(({ a, b }) => (a === atom ? [b] : b === atom ? [a] : [])).filter((n) => !own.rings.some((r) => r.includes(n)) && !own.open?.includes(n));
+        const next = own.rings.some((r) => r.includes(atom!)) && chain.length === 1 && p.atoms[chain[0]].el === "C" ? chain[0] : null;
+        p = { ...p, steroids: sided(p.steroids!, { atom: atom!, next, side: s.label, locant: s.locant }) };
       }
       const marks = g.stereo.filter((s) => !(sides as unknown[]).includes(s)).map((s): Mark => {
         if ("word" in s) return { label: s.word, locant: "", ...scope };

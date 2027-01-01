@@ -7,6 +7,7 @@
 import { ketalsAt, type Ketals } from "./ketals";
 import { steroidSaid } from "./steroidNames";
 import { STEROIDS_ONLY } from "./table/stereoparents";
+import { GAMMA_LACTONE } from "./table/ketals";
 import { identity, type IdentityInput } from "../identity";
 import { NotBuilt, type Piece } from "./build";
 import { benzenes } from "./rings";
@@ -108,6 +109,20 @@ function condensed(m: IdentityInput, [kept, lost]: number[]): IdentityInput {
   };
 }
 
+/** The lactone of its one carboxylic acid with the one hydroxy group on the third carbon from it, or null. */
+function gammaLactone(m: IdentityInput): IdentityInput | null {
+  const [acid, more] = acidic(m);
+  if (acid == null || more != null) return null;
+  const next = (from: number[], not: number[]) => from.flatMap((i) => near(m, i).filter((n) => m.atoms[n.to].el === "C" && !not.includes(n.to)).map((n) => n.to));
+  const own = near(m, acid).map((n) => n.to);
+  const first = next(own, own);
+  const second = next(first, [...own, ...first]);
+  const third = next(second, [...first, ...second]);
+  const on = [...new Set(third.flatMap((i) => near(m, i).filter((n) => m.atoms[n.to].el === "O" && m.atoms[n.to].hs === 1).map((n) => n.to)))];
+  return m.atoms[own[0]].el === "C" && on.length === 1 ? condensed(m, [on[0], acid]) : null;
+}
+const OF_ACID = new RegExp(`^(.+ acid),? ${GAMMA_LACTONE}$`, "i");
+
 /** An anhydride within one acid of two: a ring of five or six, its double bond with both groups on one side. */
 function within(m: IdentityInput): IdentityInput | null {
   const [p, q, more] = acidic(m);
@@ -128,6 +143,13 @@ const once = (ways: IdentityInput[]) => [...new Map(ways.map((w) => [identity(w)
 const A_STEROID = new RegExp(STEROIDS_ONLY, "i");
 /** What a name of two such words is of, or null where the last word is no such word. `read`: the name of a compound, with its structures; `placed`: with oxygens on places of its parent. */
 export function derivedRead(name: string, read: (text: string) => Read, placed: (text: string, oxygens: Oxygens | Ketals) => Read): Read | null {
+  const lactoneOf = OF_ACID.exec(name)?.[1];
+  if (lactoneOf && A_STEROID.test(lactoneOf)) {
+    const of = read(lactoneOf);
+    if ("stopped" in of) return of;
+    const ways = of.ways.map(gammaLactone);
+    return ways.every((w) => w) ? { ways: once(ways as IdentityInput[]) } : { stopped: { said: say.noLactone(name), at: lactoneOf.length, to: name.length } };
+  }
   const ketals = ketalsAt(name);
   const steroid = ketals && steroidSaid(ketals.of);
   if (ketals && (steroid || A_STEROID.test(ketals.of))) return placed(steroid && steroid !== "unclear" ? steroid : ketals.of, ketals.ketals);
