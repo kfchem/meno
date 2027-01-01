@@ -1623,9 +1623,10 @@ function lead(c: Ctx, naming = false): Group | "charge" | null {
   if (!groups.length) return null;
   const first = Math.min(...groups.map((g) => g.rank));
   const top = groups.filter((g) => g.rank === first);
-  const endsChain = (g: Group) => c.input.atoms[g.at].el === "C" && !c.inRing[g.at] && c.around[g.at].filter((b) => c.input.atoms[b].el === "C").length === 1;
-  // (a name can be built on urea, whose atoms have no numbers of their own: P-66.1.6.1.1)
-  const named = (g: Group) => g.built || (naming && g.rank === CLASS.urea && g.carbon != null);
+  const end = (g: Group) => g.carbon ?? g.at;
+  const endsChain = (g: Group) => c.input.atoms[end(g)].el === "C" && !c.inRing[end(g)] && c.around[end(g)].filter((b) => c.input.atoms[b].el === "C").length === 1;
+  // (a name can be built on urea and its kin, whose atoms have no numbers of their own, P-66.1.6.1.1, and on hydrazides and amidines)
+  const named = (g: Group) => g.built || (naming && g.carbon != null);
   const below = top.find((g) => !named(g)) ?? groups.find((g) => !g.built && g.rank > first && endsChain(g));
   // (B7: a cation or an anion that is not of the principal class - the aminium beside an ester - stands above it: not built)
   if (c.input.atoms.some((a, i) => (a.charge ?? 0) !== 0 && !groups.some((g) => g.rank === first && (g.atoms.includes(i) || g.at === i)) && !neutralInside(c, i))) return "charge";

@@ -14,7 +14,8 @@ export type GroupBond = { a: number; b: number; order: number };
 
 /** A characteristic group: its class's place in the order (lower is senior), its name, whether it is built, the atom its suffix
  *  sits on in a parent (`at`), the carbon a chain may end on (`carbon`: an acid's, an amide's, a nitrile's, an aldehyde's), the
- *  group's own atoms, and for an ester the alkoxy side (`away`: never the parent). */
+ *  group's own atoms, and for an ester the alkoxy side (`away`: never the parent). One not built that has a `carbon` is not numbered
+ *  here, and a name is built on it. */
 export type Group = { rank: number; name: string; built: boolean; at: number; carbon?: number; atoms: number[]; away?: number };
 
 /** The classes, top first (P-41 Table 4.1; the not-built ones where the text puts them). */
@@ -125,10 +126,22 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
               add({ rank: CLASS.carboxylicEster, name: "ester", built: true, at: ringN, carbon: c, atoms: [c, oxo, beside], away: away[0] });
               continue;
             }
+            // (piperidine-1-carboxylic acid)
+            if (isOH(beside, c)) {
+              add({ rank: CLASS.carboxylicAcid, name: "carboxylic acid", built: true, at: ringN, carbon: c, atoms: [c, oxo, beside] });
+              continue;
+            }
           }
           // (urea is a parent of its own, P-66.1.6.1.1: a name is built on it, `carbon` set, and its atoms have no numbers)
           if (kinds === "NN" && acyclicHetero.every((x) => !inRing[x] && singles(x).every((y) => el(y) === "C" || el(y) === "S" || el(y) === "H"))) {
             add({ rank: CLASS.urea, name: "carbonic", built: false, at: c, carbon: c, atoms: [c, oxo, ...acyclicHetero] });
+            continue;
+          }
+          // (an ester of carbamic acid, a parent of its own as urea is: P-65.2.1.1, P-65.6.3.2.1)
+          const o = acyclicHetero.find((x) => el(x) === "O");
+          const alcohol = o == null ? undefined : singles(o).find((x) => x !== c);
+          if (kinds === "NO" && !inRing[o!] && alcohol != null && el(alcohol) === "C" && doubleTo(alcohol, "O") == null && acyclicHetero.every((x) => el(x) === "O" || (!inRing[x] && singles(x).every((y) => el(y) === "C" || el(y) === "H")))) {
+            add({ rank: CLASS.carbonicEster, name: "carbonic", built: false, at: c, carbon: c, atoms: [c, oxo, ...acyclicHetero], away: alcohol });
             continue;
           }
           const rank = kinds === "NN" ? CLASS.urea : acyclicHetero.some((x) => isOH(x, c)) ? CLASS.carbonicAcid : CLASS.carbonicEster;
@@ -166,8 +179,11 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
             continue;
           }
           if (el(x) === "N" && !inRing[x]) {
-            const hydrazide = singles(x).some((y) => el(y) === "N");
-            if (hydrazide) add({ rank: CLASS.hydrazide, name: "hydrazide", built: false, at: c, atoms: [c, oxo, x] });
+            const hydrazide = singles(x).filter((y) => el(y) === "N");
+            // (the suffix of P-66.3.1.1 has both N: neither in a ring, and no third one or charge on them)
+            const end = hydrazide.length === 1 && !inRing[hydrazide[0]] && !atoms[hydrazide[0]].charge && around[hydrazide[0]].every((y) => y.to === x || el(y.to) === "C" || el(y.to) === "H") ? hydrazide[0] : null;
+            if (end != null) add({ rank: CLASS.hydrazide, name: "hydrazide", built: false, at: on ?? c, carbon: c, atoms: [c, oxo, x, end] });
+            else if (hydrazide.length) add({ rank: CLASS.hydrazide, name: "hydrazide", built: false, at: c, atoms: [c, oxo, x] });
             else add({ rank: CLASS.carboxamide, name: "amide", built: true, at: on ?? c, carbon: c, atoms: [c, oxo, x] });
             continue;
           }
@@ -215,7 +231,14 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
       if (imino != null) {
         const amid = hetero.filter((x) => !inRing[x]);
         const onN = singles(imino).some((y) => el(y) === "N");
-        if (amid.length) add({ rank: CLASS.amidine, name: "amidine", built: false, at: c, atoms: [c, imino, ...amid] });
+        // (the suffix of P-66.4.1.1: one N beside the imino one, and no N on either)
+        const both = [imino, ...amid];
+        if (amid.length === 1 && hetero.length === 1 && !inRing[c] && both.every((x) => el(x) === "N" && !atoms[x].charge && singles(x).every((y) => /^[CHO]$/.test(el(y)))))
+          add({ rank: CLASS.amidine, name: "amidine", built: false, at: carbons[0] ?? c, carbon: c, atoms: [c, imino, amid[0]] });
+        // (guanidine, a parent of its own: P-66.4.1.2.1.1)
+        else if (!inRing[c] && amid.length === 2 && both.every((x) => el(x) === "N" && !inRing[x] && !atoms[x].charge && singles(x).every((y) => /^[CHO]$/.test(el(y)))))
+          add({ rank: CLASS.amidine, name: "amidine", built: false, at: c, carbon: c, atoms: [c, ...both] });
+        else if (amid.length) add({ rank: CLASS.amidine, name: "amidine", built: false, at: c, atoms: [c, imino, ...amid] });
         else if (!onN) add({ rank: CLASS.imine, name: "imine", built: true, at: c, atoms: [c, imino] });
         continue;
       }

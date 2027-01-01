@@ -40,10 +40,10 @@ export const KEPT: Row[] = [
   row("acetamide", "functional", "NC(=O)C", "P-66.1.1.1.2.1", "preferred", ["N", "", "", "2"]),
   row("benzamide", "functional", `NC(=O)${RING}`, "P-66.1.1.1.2.1", "preferred", ["N", "", "", ...SIX]),
   // (four of the hydrazides that keep a name, and those of acids with one in general use)
-  row("formohydrazide", "functional", "NNC=O", "P-66.3.1.2.1", "read", ["N'", "N", "", ""]),
-  row("acetohydrazide", "functional", "NNC(=O)C", "P-66.3.1.2.1", "read", ["N'", "N", "", "", "2"]),
-  row("benzohydrazide", "functional", `NNC(=O)${RING}`, "P-66.3.1.2.1", "read", ["N'", "N", "", "", ...SIX]),
-  row("oxalohydrazide", "functional", "NNC(=O)C(=O)NN", "P-66.3.1.2.1", "read", ["N'1", "N1", "", "", "", "", "N2", "N'2"]),
+  row("formohydrazide", "functional", "NNC=O", "P-66.3.1.2.1", "preferred", ["N'", "N", "", ""]),
+  row("acetohydrazide", "functional", "NNC(=O)C", "P-66.3.1.2.1", "preferred", ["N'", "N", "", "", "2"]),
+  row("benzohydrazide", "functional", `NNC(=O)${RING}`, "P-66.3.1.2.1", "preferred", ["N'", "N", "", "", ...SIX]),
+  row("oxalohydrazide", "functional", "NNC(=O)C(=O)NN", "P-66.3.1.2.1", "preferred", ["N'1", "N1", "", "", "", "", "N2", "N'2"]),
   row("nicotinohydrazide", "functional", "NNC(=O)C1=CN=CC=C1", "P-66.3.1.2.3", "read", ["N'", "N", "", "", "3", "2", "1", "6", "5", "4"]),
   row("isonicotinohydrazide", "functional", "NNC(=O)C1=CC=NC=C1", "P-66.3.1.2.3", "read", ["N'", "N", "", "", "4", "3", "2", "1", "6", "5"]),
   row("salicylohydrazide", "functional", "NNC(=O)C1=C(O)C=CC=C1", "P-66.3.1.2.3", "read", ["N'", "N", "", "", "1", "2", "", "3", "4", "5", "6"]),
@@ -57,8 +57,8 @@ export const KEPT: Row[] = [
   row("benzaldehyde", "functional", `O=C${RING}`, "P-66.6.1.2.1", "preferred", ["", "", ...SIX]),
   row("methanediimin(e)", "functional", "N=C=N", "P-62.3.1.4", "preferred", ["N", "", "N'"]),
   row("urea", "functional", "NC(=O)N", "P-66.1.6.1.1.1", "preferred", ["N", "", "", "N'"], { also: { "1": "N", "3": "N'" } }),
-  // (written whole as they stand; guanidine's places are those of 1979, by numbers)
-  row("guanidin(e)", "functional", "NC(=N)N", "P-34.1.1.5", "preferred", ["1", "", "2", "3"], none),
+  // (guanidine's places, P-66.4.1.2.1.1; by numbers in 1979)
+  row("guanidin(e)", "functional", "NC(=N)N", "P-34.1.1.5", "preferred", ["N", "", "N''", "N'"], { also: { "1": "N", "2": "N''", "3": "N'" } }),
   row("formazan", "functional", "N=NC=NN", "P-34.1.1.5", "preferred"),
   row("hydroxylamin(e)", "functional", "NO", "P-34.1.1.5", "preferred", ["N", "O"]),
 ];
