@@ -173,7 +173,7 @@ Esters with several acids, on these parents and on a steroid's (names/writeEster
 
 The number of metal ions is read, "mono" too: "monosodium", "disodium"; an acid group it leaves over is whole, at each place it can be, in an amino acid not the one beside the amino group. "Sodium L-glutamate" and "sodium aspartate" say no number and give both: the salt with one acid group whole first, as it is sold, and the one with none. Any other anion without a number has lost the hydrogens its ending says ("sodium citrate" has three sodium ions).
 
-An alkaloid by its own name takes any acid Meno reads (`names/salts.ts`): two molecules of the base on sulfuric acid, one on phosphoric acid; on other acids with several hydrogens the number is open and both are given, the one usually sold first. "L-(+)-tartaric acid" and "D-(+)-glucose" are read by the hand; the sign is held against it where the compound's own is known (`SIGN_OF_D`).
+An alkaloid by its own name takes any acid Meno reads (`names/salts.ts`): two molecules of the base on sulfuric acid, one on phosphoric acid; on other acids with several hydrogens the number is open and both are given, the one usually sold first. "L-(+)-tartaric acid" and "D-(+)-glucose" are read by the hand; the sign is held against it where the compound's own is known (`SIGN_OF_D`). Where the table of known names says which hand each sign has, the sign decides and not the capital: "L-(+)-pseudoephedrine" is (+)-pseudoephedrine, "D-(-)-ephedrine" is (-)-ephedrine.
 
 ## What a name leaves open
 

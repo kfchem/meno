@@ -38,6 +38,10 @@ function bySign(name: string, read: (name: string) => NameRead): NameRead | null
   const said = HAND.exec(unsigned) ?? LETTERS.exec(unsigned);
   const plain = said ? unsigned.slice(0, said.index) + said[1] + unsigned.slice(said.index + said[0].length) : unsigned;
   const ofD = SIGN_OF_D[plain.toLowerCase()];
+  // (where a sign alone settles the compound it does so beside a capital too: "L-(+)-pseudoephedrine" is the (+) one, called L after its amino carbon and l by no one)
+  const capital = /(^|[ -])[DL]-$/.exec(name.slice(0, m.index + m[1].length));
+  const rest = name.slice(m.index + m[0].length).toLowerCase();
+  if (!ofD && capital && SETTLED.some((w) => rest.startsWith(w))) return read(name.slice(0, capital.index) + capital[1] + name.slice(m.index + m[1].length));
   // ("L-(+)-", as labels have them: the hand says the compound)
   if (!ofD) return /(^|[ -])[DL]$/.test(name.slice(0, m.index)) ? asIs() : null;
   const [hand, other] = ofD === m[2] ? ["D", "L"] : ["L", "D"];
