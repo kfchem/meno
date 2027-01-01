@@ -5,7 +5,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Atom, Bond, Caption } from "../store/types";
 import { namesHere } from "../chem/namesOfDrawn";
 import { drawnOf } from "../fileActions";
-import { nameRows } from "../nameRows";
+import { atomsToName, nameRows } from "../nameRows";
 import { partToCopy } from "./copyPaste";
 import { keyOf } from "./nameFollows";
 import { tieRenumbered, wordsNotCutFreed } from "./tiedCaptions";
@@ -126,6 +126,16 @@ describe("the rows of the menu", () => {
     expect([now.add, now.of]).toEqual([undefined, undefined]);
     now.remove!();
     expect(words(store)).toEqual([]);
+  });
+
+  it("are of everything selected where the one pressed is of it, else of the one pressed", () => {
+    const selected = new Set([1, 2, 3, 4, 5]);
+    // (a right click on a bond or an atom of one of two selected structures: the menu says "2 structures")
+    expect(atomsToName({ selection: "here" }, 2, selected)).toEqual([1, 2, 3, 4, 5]);
+    expect(atomsToName({ selection: "elsewhere" }, 4, new Set([1]))).toEqual([4]);
+    // (a bond alone is selected without its atoms)
+    expect(atomsToName({ selection: "here" }, 4, new Set())).toEqual([4]);
+    expect(atomsToName(null, null, selected)).toEqual([]);
   });
 
   it("say why there is none, and how many of several have none", async () => {

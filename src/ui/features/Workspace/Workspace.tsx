@@ -131,7 +131,7 @@ import { buttonHeld } from "./components/buttonHeld";
 import { arrowMoveOf, arrowMoves, arrowsSelected, isArrowKey } from "./utils/arrowMove";
 import { selectionMoving } from "./utils/dragSelection";
 import { useNamesFollowed } from "./components/useNamesFollowed";
-import { nameRows } from "./nameRows";
+import { atomsToName, nameRows } from "./nameRows";
 import PartMenu, { type CanvasCommand, type MenuMolecule3D, type MenuTarget, type NumbersOffered } from "./PartMenu";
 import { deleteFromMenu } from "./menuDelete";
 import { aboutDrawing, drawingChanged, linkFromMenu, menuTargetGone, pushFromMenu } from "./utils/menuTarget";
@@ -1772,7 +1772,7 @@ function WorkspaceContent({
   const menuAtom = structureOfMenu(menu);
   // (the names of the structures the menu is of, asked once as it opens: ./nameRows)
   // eslint-disable-next-line react-hooks/exhaustive-deps -- of the menu as it was opened
-  const menuNames = useMemo(() => nameRows(store, menuAtom != null ? [menuAtom] : menu && menu.kind == null && menu.selection === "here" ? [...store.getState().sel.atoms] : []), [menu, store]);
+  const menuNames = useMemo(() => nameRows(store, atomsToName(menu, menuAtom, store.getState().sel.atoms)), [menu, store]);
   // (the structure of the atom or bond right-clicked, where two or more atoms or bonds of it are selected and the part they make is less
   //  than all of it: that part what *Clean up this part* cleans up - docs/EDITOR-2D.md, *A part selected is cleaned alone*)
   const partAtMenu = useMemo(() => {
