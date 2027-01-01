@@ -9,7 +9,7 @@ const words = (sign: "+" | "-", list: string) => list.split(";").map((w) => [w.t
 export const SIGN_OF_KNOWN: ReadonlyMap<string, "+" | "-"> = new Map([
   // bases
   ...words("-", "morphine; codeine; oxycodone; oxymorphone; hydromorphone; hydrocodone; naloxone"),
-  ...words("-", "quinine; cinchonidine; cocaine; norcocaine; ecgonine; benzoylecgonine; reserpine; colchicine; hyoscyamine; scopolamine; hyoscine; cotinine; nornicotine; anabasine; epinephrine; adrenaline; norepinephrine; noradrenaline"),
+  ...words("-", "quinine; cinchonidine; cocaine; norcocaine; ecgonine; benzoylecgonine; reserpine; colchicine; hyoscyamine; scopolamine; hyoscine; cotinine; nornicotine; anabasine"),
   ...words("+", "quinidine; cinchonine; yohimbine; camptothecin"),
   // terpenes and what is made of them
   ...words("-", "caryophyllene; beta-caryophyllene; caryophyllene oxide"),

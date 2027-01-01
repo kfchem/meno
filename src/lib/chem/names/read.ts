@@ -266,7 +266,7 @@ function readGiven(typed: string, signed = true): NameRead {
   return after && !("stopped" in after) ? { readings: eachOnce(after.ways) } : stopped(read.stopped.said, read.stopped.at, read.stopped.to);
 }
 
-const hydrogenOnP = (m: IdentityInput): boolean => m.atoms.some((a) => a.el === "P" && a.hs > 0);
+const hydrogenOnP = (m: IdentityInput): boolean => m.atoms.some((a) => a.el === "P" && !!a.hs);
 
 /** The structures as readings, each compound once. */
 function eachOnce(inputs: readonly IdentityInput[]): Reading[] {

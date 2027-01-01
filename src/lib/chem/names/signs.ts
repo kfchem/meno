@@ -113,10 +113,12 @@ function ofKnownName(name: string, read: (name: string) => NameRead, reading: (m
   const from = m.index + m[0].length;
   const rest = name.slice(from);
   const low = rest.toLowerCase().replace(/\u03b1/g, "alpha").replace(/\u03b2/g, "beta").replace(/\u03b3/g, "gamma").replace(/\u03b4/g, "delta");
+  // (a base whose own row has its signs, "norepinephrine": its sign is the one its plain word is read with)
+  const signOf = (w: string) => SIGN_OF_KNOWN.get(w) ?? (w !== low && SETTLED.includes(w.replace(/e$/, "")) ? ["+", "-"].find((s) => ids(read(`(${s})-${w}`)) === ids(read(w))) : undefined);
   let word = low;
-  while (word && !SIGN_OF_KNOWN.has(word)) word = word.slice(0, Math.max(0, word.lastIndexOf(" ")));
+  while (word && !signOf(word)) word = word.slice(0, Math.max(0, word.lastIndexOf(" ")));
   if (!word) return null;
-  const own = SIGN_OF_KNOWN.get(word) === m[2];
+  const own = signOf(word) === m[2];
   if (capital[1] && OF_D_SUGARS.has(word)) {
     if ((capital[1] === "D") !== own) return { stopped: { said: say.signAgainstHand(`${capital[1]}-${rest}`, m[2] === "+" ? "-" : "+"), at: 0, to: name.length } };
   } else if (capital[1] && !("stopped" in read(`${capital[1]}-${rest}`))) return null;
