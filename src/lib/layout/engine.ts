@@ -48,6 +48,7 @@ import { metalOfTetrapyrrole, nsMiddle, tetrapyrroleIn, tetrapyrroleMirrored, te
 import { inOneForm } from "./oneForm";
 import { tetrapyrroleGroups } from "./tetrapyrroleGroups";
 import { metal as metalElement } from "../chem/perception/elements";
+import { setInRow } from "../chem/saltRow";
 import { drawnRingSets, keptFlat, keptFlatsFor } from "./ringSets";
 import { schlegel, schlegelFaces } from "./schlegel";
 import type { RingDrawnAsSugar } from "../chem/perception/sugars";
@@ -2257,8 +2258,20 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   // read where only that clears it - HO for OH - chairTurns)
   let chairFaults = 0;
   const chairReads = new Array<LabelSide | undefined>(mol.n).fill(undefined);
-  // the largest piece first, the rest after it to the right
-  const pieces = [...mol.pieces].sort((p, q) => q.length - p.length);
+  // the largest piece first, the rest after it to the right, a salt's ions in order and closer together (../chem/saltRow): a complex and
+  // its counter-ions excepted, and a metal ion that goes to the middle of a tetrapyrrole (`seats`, below)
+  const bySize = [...mol.pieces].sort((p, q) => q.length - p.length);
+  const squares = bySize.map((piece) => tetrapyrroleIn(mol, new Set(piece))).filter((t) => t != null);
+  const seats = bySize.filter((piece) => squares.length && piece.length === 1 && metalElement.has(mol.el[piece[0]])).slice(0, squares.length);
+  const row = setInRow(
+    mol.pieces.map((piece) => ({
+      charge: piece.reduce((sum, a) => sum + mol.charge[a], 0),
+      size: piece.length,
+      apart: seats.includes(piece) || (piece.length > 1 && piece.some((a) => isMetal(mol.el[a]))),
+    })),
+  );
+  const pieces = row.map(({ piece }) => mol.pieces[piece]);
+  const gaps = new Map(row.map(({ piece, gap }) => [mol.pieces[piece], gap]));
   for (const piece of pieces) {
     // (a macrolide's sugars turned to their face, and room made for the
     // H's of labels and the letters of names, last: by turning a sugar
@@ -2750,14 +2763,14 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     }
     const xs = piece.map((a) => best.pos.get(a)!.x);
     const ys = piece.map((a) => best.pos.get(a)!.y);
-    // a bond and a half of paper between one piece's ink and the next's:
+    // a bond and a half of paper between one piece's ink and the next's, half that between two ions of one salt (`gaps`):
     // a label reaches out past its atom, an OH at an end the further
     // (ibuprofen's acid, and HO of an ethanol set beside it)
     const reach = piece.map((a) => inkReach(mol, a, best.pos));
     const shift =
       right == null
         ? -least(xs)
-        : right + 1.5 - least(xs.map((v, i) => v - reach[i].left));
+        : right + gaps.get(piece)! - least(xs.map((v, i) => v - reach[i].left));
     const midY = (least(ys) + greatest(ys)) / 2;
     for (const a of piece) {
       x[a] = best.pos.get(a)!.x + shift;
@@ -2768,13 +2781,10 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   // a metal given as an ion of its own, with a tetrapyrrole whose four N it would sit between (chlorophyll's Mg2+, heme's
   // Fe2+): at the middle of the four N, each such ion to the next tetrapyrrole, and no bond added. (Their mean, by a corrin's short side
   // too, 0.1 of a bond nearer that than the point as far from each: where Clean up sets what stands in a ring, chem/guestsKept)
-  const squares = pieces.map((piece) => tetrapyrroleIn(mol, new Set(piece))).filter((t) => t != null);
-  for (const piece of pieces) {
-    if (!squares.length) break;
-    if (piece.length !== 1 || !metalElement.has(mol.el[piece[0]])) continue;
-    const { ns } = squares.shift()!;
+  seats.forEach((piece, k) => {
+    const { ns } = squares[k];
     [x[piece[0]], y[piece[0]]] = [ns.reduce((s, a) => s + x[a], 0) / ns.length, ns.reduce((s, a) => s + y[a], 0) / ns.length];
-  }
+  });
   // a flat system drawn with depth (a bridge across a ring), seen from its
   // other side (the frame mirrored), is nearer where it was further: the
   // drawing is the molecule turned round, not its mirror image. (A cage is

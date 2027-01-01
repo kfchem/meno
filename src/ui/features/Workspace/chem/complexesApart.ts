@@ -7,15 +7,13 @@
  */
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { DrawingStyle } from "../../../../lib/chem/style";
+import { BETWEEN_STRUCTURES } from "../../../../lib/chem/saltRow";
 import { isMetal } from "../../../../lib/layout/perceive";
 import type { Model } from "../store/types";
 import { movedBy, onNumbers } from "../utils/renumbered";
 import { readAs } from "./drawing";
 import { labelsDrawn } from "./engineLayout";
 import { nextFree } from "./pieces";
-
-/** How far the ink of one piece ends before the next one's begins, in bonds: as the engine sets a mixture's pieces out (lib/layout/engine). */
-const BETWEEN = 1.5;
 
 /** Some of a model's atoms laid out as one, and how many atoms the largest piece of them has. */
 type Unit = { ids: ReadonlySet<number>; size: number };
@@ -53,7 +51,7 @@ export type PartAlone<S> = { part: Model; said: S };
 
 /**
  * `model` with each of `parts` - `unitsApart`'s, in that order - laid out by `lay` alone, one after another, one alike another taken from
- * that; and set beside each other, the first on the left, each one's middle on one line, `BETWEEN` from ink to ink, all of it about the
+ * that; and set beside each other, the first on the left, each one's middle on one line, `BETWEEN_STRUCTURES` from ink to ink, all of it about the
  * middle `model` has. Every atom and bond of `model` keeps its number and its order, what a layout adds coming after them.
  */
 export async function laidApart<S>(model: Model, parts: readonly PartAlone<S>[], lay: (of: PartAlone<S>) => Promise<Model>, style: DrawingStyle, { arranged, unplaced }: { arranged: ReadonlySet<number>; unplaced: boolean }): Promise<Model> {
@@ -73,7 +71,7 @@ export async function laidApart<S>(model: Model, parts: readonly PartAlone<S>[],
     });
     const drawn = onNumbers(laid, { atoms, bonds, groups: new Map(laid.atoms.flatMap((a) => (a.joined == null ? [] : [[a.joined, a.joined] as const]))) });
     const { left, end, middle } = reach(drawn, style);
-    const x: number = right == null ? 0 : right + BETWEEN * NOMINAL_BOND_LENGTH - left;
+    const x: number = right == null ? 0 : right + BETWEEN_STRUCTURES * NOMINAL_BOND_LENGTH - left;
     set.push(movedBy(drawn, x, -middle));
     right = end + x;
   }

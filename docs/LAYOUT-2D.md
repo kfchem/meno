@@ -4486,7 +4486,17 @@ to 1.2 ulps off and its hypot up to 1.8 (measured). `x ** 2` is written `ownMath
 6. Set the pieces of a salt or a mixture side by side, the largest first,
    with a bond and a half of paper between one's ink and the next's: a
    label's symbol, its H beside it and its charge count as ink (an OH
-   facing an HO stands off further than two carbons).
+   facing an HO stands off further than two carbons). The ions of one salt
+   go as one, where the largest of them would: the cations first, then the
+   anions, as a formula gives them (IUPAC 2005, IR-4.4.3.4: NaN3, CaCl2),
+   those of one sign in the order of the text, and three quarters of a bond
+   apart (`lib/chem/saltRow`; a choice of Meno's, not a measured distance).
+   One salt is ions whose charges cancel, those nearest each other in the
+   text first (`lib/chem/salts` `saltsByNearest`). Ions that do not cancel
+   stand as two compounds do, and so do a complex and its counter-ions; a
+   metal ion given with a tetrapyrrole goes to the middle of its four N.
+   This is where nobody has placed the ions: Clean up keeps each on the
+   side it stands on (docs/EDITOR-2D.md, `chem/ionsBeside`).
 7. Put the stereo on (section 6).
 8. Last of all, where most C=O of a large ring point into it, go through
    this once more for each outline found for the ring that can be better,
