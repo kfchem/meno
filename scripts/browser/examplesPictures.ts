@@ -3,7 +3,8 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "../figure/still/browser";
-import { handsOn, rest } from "./hands";
+import { handsOn } from "./hands";
+import { rest } from "./pace";
 import { until } from "./served";
 
 const LOOK = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Notes</title>

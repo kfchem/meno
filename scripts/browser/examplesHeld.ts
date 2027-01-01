@@ -1,6 +1,7 @@
 /** What is held of each example of the manual's page on Meno in one's own web page (./examples.ts), by its section and its place there: an example none of these is of, or one of these with no example, is a fault. */
 import type { Page } from "../figure/still/browser";
-import { CTRL, handsOn, OF_TEXT, rest } from "./hands";
+import { CTRL, handsOn, OF_TEXT } from "./hands";
+import { rest } from "./pace";
 import { came, until } from "./served";
 
 export type Tried = { page: Page; id: string; held: (what: string, holds: boolean, said?: string) => void };

@@ -1,6 +1,6 @@
 # Meno in your own web page
 
-How to put structures, molecules in 3D and whole workspaces into a web page of your own - a group's site, a page of supporting information, teaching notes - to be looked at or edited there.
+`<meno-workspace>` is Meno's own page as one element of a web page: structures, molecules in 3D and whole workspaces to look at, turn and measure and, where the page's author allows it, to edit. How to put it into a page of your own: a group's site, supporting information, teaching notes.
 
 ## What it looks like {#looks}
 
@@ -12,7 +12,7 @@ What stands on the page is Meno's own page, without the window round it: no tool
 
 ## The least to write {#least}
 
-The files are the package `@kfchem/meno`. Put its folder on your site, beside your page, under the name `meno`. Then write one script and one element:
+The files are the package `@kfchem/meno`. Put its folder, `node_modules/@kfchem/meno` once `npm install @kfchem/meno` has installed it, on your site, beside your page, under the name `meno`. Then write one script and one element:
 
 ```html
 <!doctype html>
@@ -27,6 +27,31 @@ The files are the package `@kfchem/meno`. Put its folder on your site, beside yo
 The script is written once in a page, however many structures there are; the examples below leave it out. Open the page through a server, as your site gives it: a browser loads no such script from a file opened by a double click.
 
 Meno is under the Apache License 2.0. The licences of all that is in the package are in its folder: keep them there when you copy it.
+
+### In a site that is built {#built}
+
+If your site is made by a build, install the package there:
+
+```sh
+npm install @kfchem/meno
+```
+
+and import it in a script of the site:
+
+```js
+import "@kfchem/meno";
+```
+
+`<meno-workspace>` can then be written in any page that has the script. Types for TypeScript are in the package.
+
+- The build has to follow addresses written `new URL("…", import.meta.url)`: the typefaces and the workers, in which the longer work is done, are files of their own.
+- The built files have to stand on the same site as the page, as a browser starts a worker from nowhere else.
+
+Where either is not so, use the package's folder as it is, as above.
+
+### With the files on another site {#elsewhere}
+
+The package's folder may also stand on another site than the page, if that site lets other sites load its files. Write the whole address of `meno-workspace.js` in `src` then, with the version in it, as the other files are found from there. What a content security policy has to name is [below](#rules).
 
 ## What to show {#given}
 
@@ -151,8 +176,9 @@ To use what is drawn, listen for `change`, which comes after each step:
 </script>
 ```
 
-- `get` gives the structure as `"smiles"`, `"molfile"`, `"sdf"` or `"rxn"`, or its picture as `"svg"`. It is a promise, refused with a sentence where there is none of that kind: a molecule in 3D has no SMILES.
-- `value`, set by a script to a SMILES or a file's text, shows that instead.
+- `get` gives the structure as `"smiles"`, `"molfile"`, `"sdf"` or `"rxn"`, or its picture as `"svg"`. It is a promise, refused with a sentence where there is none of that kind: a molecule in 3D is given as `"sdf"` alone.
+- `smiles` and `molfile`, read by a script, are what is drawn at that moment, with no promise. They are `null` until the reader has reached into the element, and where there is none of that kind.
+- `value`, set by a script to a SMILES or a file's text, shows that instead. Read, it is what was given, not what has been drawn since.
 
 ## Leaving parts out {#parts}
 
@@ -195,7 +221,7 @@ default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; img-src 's
 
 Some of Meno needs a program on the computer, and is in the app only:
 
-- plugins and what they do, such as looking up a name and making a 3D structure from a drawing;
+- plugins and what they do, such as making a 3D structure from a drawing, and looking up a name that Meno does not read itself;
 - running calculations, and conversations with an assistant;
 - PDFs. In a workspace that holds one, its sheet keeps its place, blank, with its name. A copy saved from the page does not hold the PDF itself.
 
@@ -209,5 +235,5 @@ The element is tried in Google Chrome on a computer, with every example on this 
 
 - **Attributes:** `smiles`, `src`, `label`, `edit`, `ground`, `zoom`, `drawing-style`, `turning`, `parts`, `name`, `form-value`, `disabled`.
 - **In a script, to read and to set:** `value`, and every attribute by its name: `smiles`, `src`, `label`, `edit`, `ground`, `zoom`, `drawingStyle`, `turning`, `parts`, `name`, `formValue` and `disabled`. To read alone: `molfile`, `empty`, and `ready`, a promise settled once what was given is shown.
-- **In a script, to call:** `get`, `copy`, `open`, `save`, `undo`, `redo`, `clear`, `cleanUp`. A browser lets `copy`, `open` and `save` work only from a reader's press, such as a click on a button.
-- **Events:** `ready`; `change`, after each step; `editchange`, when `edit` changes; `error`, with a sentence on what went wrong in `detail.said`.
+- **In a script, to call:** `get`, `copy`, `open`, `save`, `undo`, `redo`, `clear`, `cleanUp`. A browser lets `copy`, `open` and `save` work only from a reader's press, such as a click on a button. `open` and `save` need `edit="on"` and, where `parts` is written, `files` among them.
+- **Events:** `ready`; `change`, after each step, with the number of structures in `detail.structures` and whether there is none in `detail.empty`; `editchange`, when `edit` changes, with what it is now in `detail.edit`; `error`, with a sentence on what went wrong in `detail.said` and its kind in `detail.code`: `structure`, `file` or `part`, a part of Meno that could not be loaded.
