@@ -84,8 +84,8 @@ export function nucleosideNamed(typed: string, of: (text: string) => Read | null
     const cyclic = !!(e[1] ?? e[3]);
     const acid = e[7];
     const ion = anion && acid in PHOSPHATES;
-    // ("3',5'-diphosphate": one on each place)
-    const each = acid in PHOSPHATES && places.length > 1 && PHOSPHATES[acid] === places.length && !cyclic;
+    // ("3',5'-diphosphate": one on each place; "3',5'-bis(diphosphate)": two on each)
+    const each = !e[6] && acid in PHOSPHATES && places.length > 1 && PHOSPHATES[acid] === places.length && !cyclic;
     const n = each ? 1 : PHOSPHATES[acid];
     const number = e[6] ? (TIMES[e[6]] ?? 0) : each ? places.length : 1;
     const ring = places.length === 2 && number === 1 && (acid === CARBONATE || n === 1);

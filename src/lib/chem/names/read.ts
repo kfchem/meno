@@ -45,6 +45,7 @@ export function readName(typed: string): NameRead {
   if (bySign) return "stopped" in bySign ? stopped(bySign.stopped.said, bySign.stopped.at, bySign.stopped.to) : bySign;
   const steroid = steroidSaid(name) ?? alkaloidSaid(name);
   if (steroid === "unclear") return stopped(say.unclear(name), 0, name.length);
+  if (steroid && typeof steroid !== "string") return stopped(say.hydroxyThere(steroid.taken, steroid.of), 0, name.length);
   if (steroid) {
     const of = readName(steroid);
     return "stopped" in of ? stopped(of.stopped.said, 0, name.length) : of;
@@ -147,7 +148,10 @@ function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens | K
     if (e instanceof OverBudget) return stopped(say.overBudget, 0, name.length);
     throw e;
   }
-  const readings = eachOnce(byTheRules(pieces).flatMap((p) => tried(() => [configured(!oxygens ? p : "n" in oxygens ? ketalized(p, oxygens, name) : oxidized(p, oxygens, name), name)])));
+  const meant = byTheRules(pieces);
+  // (a carbon at a chain's end is no ketone's: its "one" is an aldehyde's "al", P-66.6.1.1.1, and a ketene's only where the places say so)
+  if (meant.length && meant.every((p) => p.faults.has("aldehyde") || (p.faults.has("terminal") && p.faults.has("place")))) return stopped(say.ketoneAtEnd(name), 0, name.length);
+  const readings = eachOnce(meant.flatMap((p) => tried(() => [configured(!oxygens ? p : "n" in oxygens ? ketalized(p, oxygens, name) : oxidized(p, oxygens, name), name)])));
   if (readings.length) return { readings };
   const e = why! as NotBuilt;
   return stopped(e.message, e.at, e.to);

@@ -19,6 +19,8 @@ export const KEPT: Row[] = [
   row("phenol", "functional", `O${RING}`, "P-63.1.1.1", "preferred", ["", ...SIX]),
   row("anilin(e)", "functional", `N${RING}`, "P-62.2.1.1.1", "preferred", ["N", ...SIX]),
   row("anisol(e)", "functional", `CO${RING}`, "P-34.1.1.4", "preferred", ["", "", ...SIX], listed),
+  // (the sulfide, with the places of anisole: "4-methylthioanisole")
+  row("thioanisol(e)", "functional", `CS${RING}`, "P-63.2.5", "general", ["", "", ...SIX]),
   { word: "cresol", kind: "functional", isomers: { o: "OC1=C(C)C=CC=C1", m: "OC1=CC(C)=CC=C1", p: "OC1=CC=C(C)C=C1" }, ...none, rule: "P-63.1.1.2", status: "general", source: "read" },
   row("ethylene glycol", "functional", "OCCO", "P-63.1.1.2", "general", undefined, none),
   row("glycerol", "functional", "OCC(O)CO", "P-63.1.1.2", "general", undefined, none),

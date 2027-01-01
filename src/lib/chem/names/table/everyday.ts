@@ -219,10 +219,10 @@ const IONS: Row[] = [
   old("sulfonium", "functional", "[SH3+]", "P-73.1.1.1", ["S"], { ion: "cation" }),
 ];
 
-/** Words that by themselves are a kind of compound, or two different ones (a dye and a ring of nine; urea with a sulfo group and thiourea). */
-export const UNCLEAR: ReadonlySet<string> = new Set(["amine", "sulfourea", "thionine", ...SEVERAL]);
+/** Words that by themselves are a kind of compound, or two different ones (a dye and a ring of nine; urea with a sulfo group and thiourea; a fungicide and the ketones of dithiane). */
+export const UNCLEAR: ReadonlySet<string> = new Set(["amine", "sulfourea", "thionine", "dithianone", "siloxane", "silazane", ...SEVERAL]);
 /** A group and "thio" with no bracket, before a name whose oxygen "thio" changes too: "propylthiouracil" is propyl on thiouracil, and could be propylthio on uracil (P-16.5.1.1). */
-export const THIO_EITHER_WAY = /(?:yl|amino|fluoro|chloro|bromo|iodo|hydroxy)thio(?:uracil|urea|formamide|acetamide|benzamide|anisole)/;
+export const THIO_EITHER_WAY = /(?:yl|amino|fluoro|chloro|bromo|iodo|hydroxy)thio(?:uracil|urea|formamide|acetamide|benzamide)/;
 
 /** What an acid and an alcohol, or an aldehyde or a ketone and two of an alcohol, give, the alcohol's group before the word. */
 export const ESTER = old("ester", "derivative", "*O*", "P-65.6.3.3.1");

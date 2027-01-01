@@ -24,7 +24,7 @@ export type Mark = { label: string; locant: string; atom?: number; next?: number
  * "beside" where a name could be meant so, and "apart" where it is the first thing meant. "word": the groups are on a word in use that
  * begins with an acyl word, as "acetylacetone".
  */
-export type Fault = "place" | "bracket" | "longer" | "terminal" | "parted" | "beside" | "apart" | "word";
+export type Fault = "place" | "bracket" | "longer" | "terminal" | "aldehyde" | "parted" | "beside" | "apart" | "word";
 export type Piece = {
   atoms: Atom[];
   bonds: Bond[];
@@ -83,6 +83,8 @@ const bare = (els: string[], bonds: { a: number; b: number }[], locants = els.ma
   for (const b of bonds) for (const x of [b.a, b.b]) atoms[x].h--;
   return { atoms, bonds: bonds.map(({ a, b }) => ({ a, b, order: 1 })), locants };
 };
+/** The place after one, with its primes: 6' after 5'. */
+const oneOn = (locant: string) => locant.replace(/^\d+/, (n) => String(Number(n) + 1));
 const round = (size: number, ring: boolean) => Array.from({ length: ring ? size : size - 1 }, (_, i) => ({ a: i, b: (i + 1) % size }));
 /** Whether the groups on a ring differ once it is turned about its axis: on neither side of it, or alike on both, they do not. */
 const lopsided = (ring: readonly string[], items: Group["items"], core: Group["core"]): boolean => {
@@ -292,12 +294,13 @@ export class Builder {
         if ("word" in s) return { label: s.word, locant: "", ...scope };
         const atom = s.locant ? p.places.get(s.locant) : undefined;
         if (s.locant && atom == null) this.stop(say.noPlace(s.locant, this.said(g.core.from, g.core.to)), g.core);
-        return { label: s.label, locant: s.locant, ...scope, ...(atom != null ? { atom, next: p.places.get(String(Number(s.locant) + 1)) } : {}) };
+        return { label: s.label, locant: s.locant, ...scope, ...(atom != null ? { atom, next: p.places.get(oneOn(s.locant)) } : {}) };
       });
       // (with a double bond at the chain's end its carbon has no hydrogen left and is a ketene's: no ketone either)
-      const ends = (a: number) => p.bonds.filter((b) => (b.a === a || b.b === a) && p.atoms[b.a === a ? b.b : b.a].el !== "O").length < 2;
-      const aldehyde = p.ketones.some((a) => p.atoms.length > 2 && (p.atoms[a].h > 0 || ends(a)));
-      return { ...p, marks: [...p.marks, ...marks], ketones: [], faults: withFault(p.faults, ...(aldehyde ? (["terminal"] as const) : [])) };
+      const ends = (a: number) => p.bonds.filter((b) => (b.a === a || b.b === a) && !(b.order === 2 && p.atoms[b.a === a ? b.b : b.a].el === "O")).length < 2;
+      const aldehyde = p.atoms.length > 2 && p.ketones.some((a) => p.atoms[a].h > 0);
+      const terminal = aldehyde || (p.atoms.length > 2 && p.ketones.some(ends));
+      return { ...p, marks: [...p.marks, ...marks], ketones: [], faults: withFault(p.faults, ...(terminal ? (["terminal"] as const) : []), ...(aldehyde ? (["aldehyde"] as const) : [])) };
     });
   }
 
@@ -559,7 +562,7 @@ export class Builder {
   }
 
   /** Like rings joined in a row (P-28): each with its own locants, the second's primed, or the ring's number before them; its double bonds are set with the junctions there (P-28.2.3). */
-  private assembly(base: { rings: number; junctions: [string, string][] | null; of: { size: number; ring: boolean; atoms: Ending[]; ending?: Row } | { row: Row; isomer?: string } }, core: Group["core"], hydro: Hydro[], every: boolean): Piece[] {
+  private assembly(base: { rings: number; junctions: [string, string][] | null; double?: true; of: { size: number; ring: boolean; atoms: Ending[]; ending?: Row } | { row: Row; isomer?: string } }, core: Group["core"], hydro: Hydro[], every: boolean): Piece[] {
     const { rings, of } = base;
     const junctions = base.junctions ?? [["1", "1'"] as [string, string]];
     const composite = junctions.some((p) => p.join().includes("^"));
@@ -578,6 +581,11 @@ export class Builder {
         return Math.floor(a / n) === k && Math.floor(b / n) === k + 1 ? { a, b } : this.stop(say.noPlace(q, this.said(core.from, core.to)), core);
       });
       const r: Bare = { ...bare(many.flatMap(() => one.atoms.map((a) => a.el)), [...within, ...between], locants), able: within.length };
+      if (base.double)
+        for (const b of r.bonds.slice(within.length)) {
+          b.order = 2;
+          for (const x of [b.a, b.b]) r.atoms[x].h--;
+        }
       for (const a of r.atoms) if (a.h < 0) this.stop(say.nowhere(this.said(core.from, core.to), this.said(core.from, core.to)), core);
       if (!mancude) {
         if (hydro.length || core.hydrogens) this.stop(say.hydrogenUnfit(this.said(core.from, core.to)), core);
@@ -689,7 +697,7 @@ export class Builder {
     const open = f.atoms.flatMap((a, i) => (a.locant && (!numbered || /^\d/.test(a.locant)) ? [i] : []));
     const atoms = f.atoms.map(({ el, charge, h }) => ({ el, charge, h }));
     const made = { atoms, bonds: f.bonds.slice(), places, open, join: f.joins[0] ?? null, tail: 0, chain: row.kind === "prefix" && row.structure === "*C(=O)C" ? 2 : 0, even: open.length === atoms.length && atoms.every((a) => a.el === "C" && a.h === atoms[0].h), faults: new Set<Fault>(), esters: [] as Piece["esters"], ketones: [], ...(f.centres?.length ? { acids: [{ hand, centres: f.centres }] } : {}) };
-    const marks = (row.marks?.split(",") ?? []).map((m) => ({ label: m.slice(-1), locant: m.slice(0, -1), from: 0, to: atoms.length, atom: places.get(m.slice(0, -1)), next: places.get(String(Number(m.slice(0, -1)) + 1)) }));
+    const marks = (row.marks?.split(",") ?? []).map((m) => ({ label: m.slice(-1), locant: m.slice(0, -1), from: 0, to: atoms.length, atom: places.get(m.slice(0, -1)), next: places.get(oneOn(m.slice(0, -1))) }));
     const words: WordHands[] = marks.length ? [{ f, marks, key: `${structure ?? row.structure ?? row.skeleton}|${marks.map((m) => `${m.label}${m.atom}`).join()}`, related: !!row.related, from: 0, on: null }] : [];
     if (row.ester) made.esters = acidOxygens(f);
     if (row.kind !== "class" && row.kind !== "centre") return { ...made, marks: [], ...(words.length ? { words } : {}) };
@@ -832,7 +840,7 @@ export class Builder {
           if (!out.places.has(key)) out.places.set(key, from + i);
           if (!out.places.has(x.el + locant)) out.places.set(x.el + locant, from + i);
         });
-        if (!e.locants && !ring && e.row.at === "within") out.ketones.push(a);
+        if (!ring && e.row.at === "within") out.ketones.push(a);
       });
       return { ...out, faults: withFault(out.faults, ...fault) };
     });

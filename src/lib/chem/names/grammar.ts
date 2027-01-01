@@ -403,7 +403,10 @@ export class Grammar {
         // (without places only where there is one way: the six of benzene are alike)
         if (!list && !("row" in base && base.row.structure === "*C1=CC=CC=C1")) return [];
         const made = end + closes;
-        const now: Core = { from: at, to: made, base: { rings: many.row.value!, junctions: list ? list.pairs : null, of: base as One }, unsaturated: [], end: null, ...(indicated ? { hydrogens: indicated.locants } : {}) };
+        // (rings named as "ylidene" are joined by a double bond: "1,1'-bi(cyclopentylidene)", P-28.2.1; "ylidyne" joins none)
+        const double = !!core.end && core.end.row.value === 2;
+        if (core.end && (core.end.row.value! > 2 || (double && (many.row.value !== 2 || !closes)))) return [];
+        const now: Core = { from: at, to: made, base: { rings: many.row.value!, junctions: list ? list.pairs : null, ...(double ? { double: true as const } : {}), of: base as One }, unsaturated: [], end: null, ...(indicated ? { hydrogens: indicated.locants } : {}) };
         if (open === at) return this.ended(now, made, !core.cut);
         return this.low[made] === ")" ? this.ended({ ...now, to: made + 1 }, made + 1, !core.cut) : [];
       });
