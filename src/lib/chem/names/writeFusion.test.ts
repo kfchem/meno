@@ -51,6 +51,9 @@ describe("a fused system named from its parts", () => {
   });
 
   it.each([
+    ["nitrogen before phosphorus, P-25.3.2.4 (a)", "1H-phospholo[3,2-b]pyridine", "C1=Cc2ncccc2P1"],
+    ["nitrogen before silicon, P-25.3.2.4 (a)", "1H-silolo[3,2-b]pyridine", "C1=Cc2ncccc2[SiH2]1"],
+    ["sulfur before phosphorus, P-25.3.2.4 (b)", "6H-phospholo[2,3-b]thiophene", "C1=Cc2ccsc2P1"],
     ["another may be the last part (tetraphene has no row)", "benzo[a]pyrene", "c1ccc2c(c1)cc1ccc3cccc4ccc2c1c34"],
     ["the longer row, P-25.3.2.4 (g); carbon alone", "dibenzo[a,h]anthracene", "c1ccc2c(c1)ccc1cc3c(ccc4ccccc34)cc12"],
     ["5 for the nitrogen where rings meet and 6 for the other, by P-25.3.3.1.2 (d), which has more than one reading", "indolo[1,2-b]cinnoline", "N1=C2C=CC=CC2=CC2=CC3=C(C=CC=C3)N12"],
