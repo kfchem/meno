@@ -42,6 +42,9 @@ const ACIDS: Row[] = ([
   ["phosphinous acid", "phosphinit(e)", "[PH2]O", ["P", ""]],
   ["boronic acid", "boronat(e)", "OBO", ["", "B", ""]],
   ["borinic acid", "borinat(e)", "BO", ["B", ""]],
+  ["arsonic acid", "arsonat(e)", "O=[AsH](O)O", ["", "As", "", ""]],
+  ["arsinic acid", "arsinat(e)", "O=[AsH2]O", ["", "As", ""]],
+  ["arsonous acid", "arsonit(e)", "[AsH](O)O", ["As", "", ""]],
   ["phosphoric acid", "", "O=P(O)(O)O", undefined],
   ["phosphorous acid", "", "P(O)(O)O", undefined],
   ["sulfuric acid", "", "O=S(=O)(O)O", undefined],
@@ -65,10 +68,11 @@ const ACIDS: Row[] = ([
   ["", "dichlorophosphat(e)", "O=P(O)(Cl)Cl", undefined],
   ["", "fluorophosphat(e)", "O=P(O)(O)F", undefined],
   ["sulfamic acid", "sulfamat(e)", "O=S(=O)(O)N", ["", "", "", "", "N"]],
-  ["diphosphoric acid", "diphosphat(e)", "O=P(O)(O)OP(=O)(O)O", undefined],
-  ["triphosphoric acid", "triphosphat(e)", "O=P(O)(O)OP(=O)(O)OP(=O)(O)O", undefined],
+  ["diphosphoric acid", "diphosphat(e)", "O=P(O)(O)OP(=O)(O)O", ["", "", "O1", "O1", "", "", "", "O3", "O3"]],
+  ["triphosphoric acid", "triphosphat(e)", "O=P(O)(O)OP(=O)(O)OP(=O)(O)O", ["", "", "O1", "O1", "", "", "", "O3", "", "", "", "O5", "O5"]],
 ] as [string, string, string, string[] | undefined][]).flatMap(([acid, ester, s, l]) => [
-  ...(acid ? [row(acid, "functional", s, acid.startsWith("bor") ? "P-68.1.4.1" : acid.startsWith("di") ? "P-67.2.1" : /^sulfam|^phosphor(o|a)|^phosphon(o|a)[a-z]+idic/.test(acid) && acid !== "phosphorous acid" ? "P-67.1.2.4" : "P-67.1.1", "general", l)] : []),
+  // (the places of oxygens are for the words of an ester)
+  ...(acid ? [row(acid, "functional", s, acid.startsWith("bor") ? "P-68.1.4.1" : acid.startsWith("di") ? "P-67.2.1" : /^sulfam|^phosphor(o|a)|^phosphon(o|a)[a-z]+idic/.test(acid) && acid !== "phosphorous acid" ? "P-67.1.2.4" : "P-67.1.1", "general", l?.some((x) => /^O\d/.test(x)) ? undefined : l)] : []),
   ...(ester ? [row(ester, "functional", s, "P-67.1.3.2", "general", l, { ester: true })] : []),
 ]);
 
@@ -138,6 +142,10 @@ export const ATOM_ACIDS: Record<string, readonly [string, string]> = {
   "P 0 3 0 0": ["phosphorous acid", "phosphite"],
   "B 0 3 0 0": ["boric acid", "borate"],
   "B 0 2 0 0": ["boronic acid", "boronate"],
+  "B 0 1 0 0": ["borinic acid", "borinate"],
+  "As 1 2 0 0": ["arsonic acid", "arsonate"],
+  "As 1 1 0 0": ["arsinic acid", "arsinate"],
+  "As 0 2 0 0": ["arsonous acid", "arsonite"],
   "S 2 2 0 0": ["sulfuric acid", "sulfate"],
   "S 2 1 1 0": ["sulfamic acid", "sulfamate"],
   "P 1 2 1 0": ["phosphoramidic acid", "phosphoramidate"],
@@ -179,7 +187,13 @@ export const PHOSPHORUS_GROUPS: Readonly<Record<string, string>> = { phosphoryl:
 export const KEPT_HYDROGEN = "hydrogen";
 /** An oxide of phosphane, with the ending of a ketone (P-74.2.1.4), and the row Si-O-Si (P-21.2.3.1), as they are written. */
 export const PHOSPHANE_OXIDE = "\u03bb5-phosphanone";
+export const ARSANE_OXIDE = "\u03bb5-arsanone";
 export const SILOXANE = "disiloxane";
+/** Acids that one group may hold several of, by element, =O, -OH and what the group is joined to: the word for one of them after "bis" (P-65.6.3.3.3.1, P-67.1.1.2). */
+export const ALIKE_ACIDS: Readonly<Record<string, string>> = { "P 1 2 O": "dihydrogen phosphate", "S 2 1 O": "hydrogen sulfate", "P 1 2 C": "phosphonic acid", "As 1 2 C": "arsonic acid", "B 0 2 C": "boronic acid" };
+/** A sulfonic acid's ending, in the place of which a group held several times has "-yl" (P-29.2), and the two groups with words of their own: methylene and phenylene (P-29.6.1). */
+export const SULFONIC_ENDING = "sulfonic acid";
+export const HELD_TWICE: readonly (readonly [RegExp, string])[] = [[/^methanediyl$/, "methylene"], [/^benzene-(1,[234])-diyl$/, "$1-phenylene"], [/benzene-(1,[234])-diyl$/, "-$1-phenylene"]];
 /** What joins two places of any parent (P-31.1.4.2.4, P-63.2.4.2), or is one more bond between them (P-31.1.4.3.4). */
 export const ON_ANY_PARENT: readonly string[] = ["epoxy", "didehydro"];
 /** The numbers a ring's own word takes right before it (P-29.6.2.3), which are then no places of what it stands on: "2-naphthylmyristate". */
