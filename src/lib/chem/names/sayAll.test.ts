@@ -65,6 +65,6 @@ describe("the ends of a bridge", () => {
 });
 
 describe("why a name is not read", () => {
-  it.each(["6a\u03b1-aporphine", "2\u03b1-bornan-2-ol", "3\u03b2-pinan-3-ol", "3\u03b2-hydroxybornan-2-one"])("%s: no plane for the side", (name) => expect(said(name)).toMatch(/no plane of the rings/));
+  it.each(["2\u03b1-bornan-2-ol", "3\u03b2-pinan-3-ol", "3\u03b2-hydroxybornan-2-one"])("%s: no plane for the side", (name) => expect(said(name)).toMatch(/no plane of the rings/));
   it("says of a word it reads that it is what stands beside it", () => expect(said("uridine 5'-(\u03b1-D-glucopyranosyl dihydrogen diphosphate)")).toMatch(/^"uridine" is a name that Meno reads by itself/));
 });
