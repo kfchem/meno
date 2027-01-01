@@ -20,6 +20,7 @@ import { peptideNamed, residuesApart } from "./peptides";
 import * as say from "./refusals";
 import { chargeOf, saltRead, withCharge, type Role } from "./salts";
 import { signRead } from "./signs";
+import { simpleNamed } from "./simple";
 import { steroidSaid } from "./steroidNames";
 import { isotopesAt, onWhole, saidOfWhole } from "./isotopes";
 import { ketalized, type Ketals } from "./ketals";
@@ -253,7 +254,8 @@ function readGiven(typed: string, signed = true): NameRead {
     return ion && !("stopped" in ion) ? ion : read;
   };
   /** What a name of several words is of, or null where it is no such name. */
-  const several = (text: string): ReturnType<typeof derivedRead> => derived(text) ?? saltRead(text, (of, role, plain) => (role === "compound" || (role === "cation" && CATION_NAMED.test(of.replace(/ .*$/, ""))) ? sugar(of) ?? derived(of) : role === "anion" && !plain ? sugar(of, true) : null) ?? orSugar(part(of, role, plain), of, role));
+  const salt = (text: string) => saltRead(text, (of, role, plain) => (role === "compound" || (role === "cation" && CATION_NAMED.test(of.replace(/ .*$/, ""))) ? sugar(of) ?? derived(of) : role === "anion" && !plain ? sugar(of, true) : null) ?? orSugar(part(of, role, plain), of, role));
+  const several = (text: string): ReturnType<typeof derivedRead> => simpleNamed(text, salt) ?? derived(text) ?? salt(text);
   /** A salt's cation that bears a sugar's group: a reading of it that has no charge is no cation. */
   const orSugar = (read: ReturnType<typeof part>, of: string, role: Role): ReturnType<typeof part> => {
     const borne = role === "cation" && "stopped" in read ? sugar(of) : null;
