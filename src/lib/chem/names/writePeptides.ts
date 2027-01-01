@@ -119,6 +119,8 @@ function chainWritten(m: IdentityInput, groups: Groups, alone: boolean): string 
       if (order !== 1 || above.has(to)) return null;
       if (alone) {
         if (senior(hanging(to, own), !row.ester && atoms[end].el === "O")) return null;
+        // (a hydrazine is no amino acid: 3-hydrazinylpropanoic acid)
+        if (atoms[i].el === "N" && m.atoms[to].el === "N") return null;
         // (lidocaine is no more than an acetamide: without a hand only the plain amide goes by the amino acid)
         if (i === end && atoms[i].el === "N" && !fragmentOf(row).centres?.length) return null;
       }
