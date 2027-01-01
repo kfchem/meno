@@ -595,11 +595,13 @@ function tiedDropped<I extends IdentityInput>(input: I): I {
   }
   const turned = (of: ReadonlySet<number>) => ({ ...input, atoms: input.atoms.map((a, i) => (of.has(i) && a.tetra ? { ...a, tetra: { ...a.tetra, volume: -a.tetra.volume as 1 | -1 } } : a)) });
   const gone = new Set<number>();
+  // (the structure as it is, written once for all the groups on no metal)
+  let drawn: string | undefined;
   for (const g of new Set(group.values())) {
     // (the donors of a small ring on a metal: their hands say nothing the metal's own does not, perception/stereo/open)
     const by = new Set([...g].flatMap((x) => (onMetal.has(x) ? [onMetal.get(x)!] : [])));
     const text = (of: I) => identity(by.size ? withoutStanding(of, by) : of).text;
-    if (text(turned(g)) === text(input)) g.forEach((x) => gone.add(x));
+    if (text(turned(g)) === (by.size ? text(input) : (drawn ??= text(input)))) g.forEach((x) => gone.add(x));
     else if ([...g].some((x) => input.atoms[x].el !== "N")) g.forEach((x) => input.atoms[x].el === "N" && !input.atoms[x].charge && gone.add(x));
   }
   return gone.size ? { ...input, atoms: input.atoms.map((a, i) => { const { tetra, ...rest } = a; return gone.has(i) || !tetra ? rest : a; }) } : input;
