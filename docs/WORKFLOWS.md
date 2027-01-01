@@ -5045,13 +5045,16 @@ in a worker (chem/decidingWorker), so the page is never held by it.
   bonds they are on, turned where the isomer has it the other way; one left
   open is marked as the layout marks one, by a wedge or an H drawn to carry it.
   A double bond left open and drawn the other way has its smaller side turned
-  over about it. A bridge drawn across flat rings goes behind them where it was
+  over about it; one drawn straight on is bent at each end, there and in
+  *Which stereoisomer?* alike. A bridge drawn across flat rings goes behind them where it was
   in front, if the isomer has its bridgeheads so. Laid out anew only where that
-  cannot be: a double bond drawn straight on, or in a ring; a side that would
+  cannot be: a double bond in a ring; a side that would
   lie on something; a centre of a cage or chair seen in space, which its place
   shows and no mark is put on; one that would not read back as that isomer, or
   only by luck. Those laid out anew stand on one new drawing where they can,
-  alike among themselves; the others keep the chemist's. What a plugin gives,
+  alike among themselves; the others keep the chemist's. A metal keeps which of
+  its donors lie across from each other, there too, or is marked as one whose
+  arrangement is not given; its SMILES says it where the drawing does. What a plugin gives,
   and a structure in no drawing, is laid out as before.
 - **What cannot be is left out, and said.** A ring system leaves some ways
   of turning its centres no room: a bridgehead turned into its cage, a
@@ -5059,8 +5062,16 @@ in a worker (chem/decidingWorker), so the page is never held by it.
   in lib/chem/isomers and lib/chem/ringRoom. What is made says so on its
   record (`stereoisomers_said`: "left out: a bridgehead turned into its
   cage").
+- **What no drawing shows is not told apart, and said once.** A P or an As with a
+  hydrogen not drawn has two neighbours, and no wedge says which way round it
+  is: those that differ there alone are one drawing ("not told apart: the two
+  forms at P with a hydrogen, which no drawing shows").
+- **Too many is the number of stereoisomers** - and of ways to be written, 1024,
+  counted without the places that decide nothing by the structure's symmetry: a
+  peptide of ten leucines with one centre open has two.
 - **What is not known is kept, and said.** Where no rule tells whether a
-  stereoisomer holds - cyclohexene oxide's trans pair - it is one of those
+  stereoisomer holds - cyclohexene oxide's trans pair, a joining trans in
+  triquinacene's bowl of three rings - it is one of those
   made, and the record says which and why ("not known to hold: 2, 3 of 3 (a
   ring of three joined trans to a ring of six)").
 - **A structure given in a way its rings cannot take** - norbornane's

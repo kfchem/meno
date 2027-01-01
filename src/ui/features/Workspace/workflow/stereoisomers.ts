@@ -130,7 +130,8 @@ export async function stereoisomersAnswer(molblocks: readonly string[], options:
   const halves = grouped ? halvesMade(open, molblocks, isomers) : null;
   const ordered = halves ? halves.made.map((h) => h.isomer) : isomers;
   const lines = halves ? [...(halves.made.some((h) => h.half) ? [`in order: ${halves.made.map((h) => h.half?.plain).join("; ")}`] : []), ...halves.said, ...bonds] : bonds;
-  counted = [...(made.leftOut.length ? [`left out: ${made.leftOut.join("; ")}`] : []), ...notKnownLines(ordered.map((i) => i.unsure ?? []))];
+  const notDrawn = "notDrawn" in made ? made.notDrawn : undefined;
+  counted = [...(made.leftOut.length ? [`left out: ${made.leftOut.join("; ")}`] : []), ...(notDrawn ? [`not told apart: ${notDrawn.said}`] : []), ...notKnownLines(ordered.map((i) => i.unsure ?? []))];
   if (ordered.length <= 1) return { as: "drawn", ...note(halves ? [...halves.said, ...bonds] : bonds) };
   if (aside) return { aside: `stereo left open: ${ordered.length} stereoisomers`, kind: "stereo open" };
   // (a plugin's that it could not draw - an adduct it cannot write back as drawn: set aside, in its words)
@@ -152,7 +153,8 @@ export async function stereoisomersAnswer(molblocks: readonly string[], options:
     return { ask: { kind: "half", said, atoms, bonds: [], choices: every.smiles, every: every.made.length }, made: every };
   }
   const bondsOf = stereoGraphOf(molblocks)?.bonds ?? [];
-  const { atoms, bonds: doubles } = open.left;
+  const { bonds: doubles } = open.left;
+  const atoms = open.left.atoms.filter((a) => !notDrawn?.atoms.includes(a));
   return {
     ask: {
       kind: "stereo",

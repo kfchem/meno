@@ -14,6 +14,8 @@
  *   bridgehead, 2.2 A from the first across a ring of four: they come 3.2 A apart at the most. Cis again.
  * - A ring of three joined trans to a ring of six elsewhere is strained, and not refused. With an atom other than carbon in it
  *   (cyclohexene oxide's), or on a bridged ring of six, none is known here: `notKnownTrans`.
+ * - Two rings of five can be joined trans (bicyclo[3.3.0]octane's). In a bowl of three about one atom, each joined to both others
+ *   (triquinacene's), where one of the two has a double bond to hold it flat besides, none is known here: `bowlTrans`.
  */
 import type { IdentityInput } from "./identity";
 import { sharesThreeAtoms, smallestRings } from "./perception/rings";
@@ -90,6 +92,23 @@ export function notKnownTrans(g: Rings): Tie[] {
       return [{ a: u, b: v, ta: [v, w, beside(six, u, v)], tb: [u, w, beside(six, v, u)] }];
     });
   });
+}
+
+/** The joinings of a bowl of three rings of five about one atom whose trans form is not known to hold (see the header), as ties: one broken is a trans joining. */
+export function bowlTrans(g: Rings): Tie[] {
+  const fives = smallestRings(g.atoms.length, g.bonds.map((b) => [b.a, b.b] as const)).filter((r) => r.length === 5);
+  const flat = new Set(fives.filter((r) => g.bonds.some((b) => b.order === 2 && r.includes(b.a) && r.includes(b.b))));
+  const shared = (p: readonly number[], q: readonly number[]) => p.filter((x) => q.includes(x));
+  const beside = (ring: readonly number[], x: number, not: number) => ring.find((y, k) => y !== not && (ring[(k + 1) % 5] === x || ring[(k + 4) % 5] === x))!;
+  return fives.flatMap((p, j) =>
+    fives.slice(j + 1).flatMap((q): Tie[] => {
+      const on = shared(p, q);
+      if (on.length !== 2 || !(flat.has(p) || flat.has(q))) return [];
+      if (!fives.some((r) => r !== p && r !== q && shared(r, p).length === 2 && shared(r, q).length === 2 && shared(r, on).length === 1)) return [];
+      const [u, v] = on;
+      return [{ a: u, b: v, ta: [v, beside(p, u, v), beside(q, u, v)], tb: [u, beside(p, v, u), beside(q, v, u)] }];
+    }),
+  );
 }
 
 /** Whether taking `u` and `v`, bonded, out of the ring system `system` parts it: what is joined there may be on either face of the rest, whatever else the rest holds. */

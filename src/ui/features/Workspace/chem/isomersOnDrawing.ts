@@ -3,7 +3,7 @@
  * wedges changed, so that the set is compared at a glance. A centre the drawing states already keeps its marks - turned, each up for down,
  * where the isomer has it the other way - and one it leaves open is marked as the layout marks one (lib/layout/stereo `placeStereo`,
  * lib/layout/wedgesForFlat `hydrogensWhereUnread`: a wedge, or an H drawn to carry it). Of a double bond drawn the other way, the smaller
- * side is turned over about it. None where that cannot be, and the isomer is laid out anew: a double bond drawn straight on, or in a ring; a
+ * side is turned over about it; one drawn straight on is bent first (`bentAt`). None where that cannot be, and the isomer is laid out anew: a double bond in a ring; a
  * side that would lie on something; a centre a drawing in perspective shows by its place, never marked there; one that reads as another, or
  * only by luck, on the places drawn. Pure: no page, no store.
  */
@@ -176,6 +176,21 @@ function sideOver(m: Model, side: ReadonlySet<number>, p: number, q: number): Mo
   };
 }
 
+/** `m` with what hangs on `end` of its double bond to `other` at 120 degrees to it, where it is drawn straight on, as one not known cis or trans is; else as it is. */
+function bentAt(m: Model, end: number, other: number): Model {
+  const at = new Map(m.atoms.map((a) => [a.id, a]));
+  const on = m.bonds.flatMap((b) => ((b.a === end || b.b === end) && across(b, end) !== other ? [across(b, end)] : []));
+  const [e, o] = [at.get(end)!, at.get(other)!];
+  if (on.length !== 1) return m;
+  const s = at.get(on[0])!;
+  const [ux, uy, vx, vy] = [e.x - o.x, e.y - o.y, s.x - e.x, s.y - e.y];
+  if (Math.abs(ux * vy - uy * vx) > 0.2 * Math.hypot(ux, uy) * Math.hypot(vx, vy)) return m;
+  const side = sideOf(m, end, other);
+  if (!side) return m;
+  const [cos, sin] = [0.5, Math.sqrt(3) / 2];
+  return { ...m, atoms: m.atoms.map((a) => (side.has(a.id) ? { ...a, x: e.x + cos * (a.x - e.x) - sin * (a.y - e.y), y: e.y + sin * (a.x - e.x) + cos * (a.y - e.y) } : a)) };
+}
+
 /** `m` with the double bond `d` as it is stated: as drawn, or its smaller side turned over about it - never a side in perspective. Null where neither can be. */
 function doubleAs(m: Model, d: StatedOn["doubles"][number]): Model | null {
   const [p, q] = d.ends;
@@ -315,7 +330,7 @@ export function isomerOn(drawing: Model, to: StatedOn): Model | null {
     return stereoGroup && !(to.centres.has(a.id) && stereoGroup.kind !== "abs") ? { ...rest, stereoGroup } : rest;
   };
   let sided: Model | null = { ...drawing, atoms: drawing.atoms.map(given), bonds: drawing.bonds.map(forgot) };
-  for (const d of to.doubles) if (sided) sided = doubleAs(sided, d);
+  for (const d of to.doubles) if (sided) sided = doubleAs(bentAt(bentAt(sided, d.ends[0], d.ends[1]), d.ends[1], d.ends[0]), d);
   if (!sided) return null;
   // (a bridge drawn across flat rings: in front of them or behind, whichever has its bridgeheads marked into it, as the layout marks them - as
   //  drawn, where both do)

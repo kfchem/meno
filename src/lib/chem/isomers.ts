@@ -11,11 +11,13 @@
  * parts the ring system (norbornene oxide's epoxide, on either face); else the ring system is tried in space both ways (./ringTried
  * `together`: homoadamantane's stand one way alone). What a ring system cannot take is left out, saying which (`leftOut`); a
  * stereoisomer not known to hold is kept, saying why (`Stereoisomer.unsure`). Centres of an AND or OR group are turned as one
- * (`isomersOfGroups`). Past `ASSIGNMENTS_TRIED` ways, none is written and the answer says how many there were.
+ * (`isomersOfGroups`). A place that decides nothing whatever the rest (an isopropyl's CH, a cyclohexyl's) is given one way alone, by the
+ * structure's symmetry (`decidesApart`), and makes no ways: a peptide with ten leucines and one centre open has two. Past
+ * `ASSIGNMENTS_TRIED` ways of the rest, none is written and the answer says how many there were.
  */
 import { hydrogensFolded } from "./perception/fold";
 import { identity, type IdentityInput } from "./identity";
-import { ASSIGNMENTS_TRIED, decidingBy, decidingWaitedBy, openDecidingBy, openPlaces, tiedPlaces, type Deciding, type OpenDeciding, type Tied } from "./isomerPlaces";
+import { ASSIGNMENTS_TRIED, decidesApart, decidingBy, decidingWaitedBy, openDecidingBy, openPlaces, tiedPlaces, type Deciding, type OpenDeciding, type Tied } from "./isomerPlaces";
 import { together } from "./ringTried";
 
 export { NOT_COUNTED_CAGE, NOT_COUNTED_TIED, type Deciding, type OpenDeciding } from "./isomerPlaces";
@@ -47,7 +49,8 @@ export function isomersOf(
   //  in a way the ring system cannot take, said)
   const tied = tiedIn(g);
   if ("notCounted" in tied) return tied;
-  const { open, base, leftOut, unsure } = tied;
+  const { leftOut, unsure } = tied;
+  const { open, base } = decidesApart(g, tied);
   const ways = 2 ** open.length;
   if (ways > most) return { tooMany: ways };
   const found = new Map<string, IdentityInput>();

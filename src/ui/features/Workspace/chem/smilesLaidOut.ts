@@ -144,7 +144,6 @@ export async function unplacedLaidOut({ model, input, faces }: { model: Model; i
   await turn();
   const ids = model.atoms.map((a) => a.id);
   const marks = (input.arrangements ?? []).map((x) => ({ metal: ids[x.metal], pairs: x.pairs.map(([p, q]) => [ids[p], ids[q]] as [number, number]) }));
-  const arranged = new Set(marks.map((m) => m.metal));
   const centres = input.atoms.flatMap((a, atom) =>
     a.tetra ? [{ atom, neighbours: a.tetra.neighbours.filter((n) => n !== -1), sense: a.tetra.volume } satisfies ConfiguredCentre] : [],
   );
@@ -154,6 +153,18 @@ export async function unplacedLaidOut({ model, input, faces }: { model: Model; i
   const given: Given = { axes: input.axes ?? [], cumulated: input.cumulated ?? [], configuration: { centres, doubles }, ...(faces?.length ? { faces } : {}), ...(shaped.length ? { shaped } : {}), ...(ends.length ? { ends } : {}) };
   const open = openDoubleBonds(input);
   const opened = open.straight.length || open.either.length ? open : undefined;
+  const { model: kept, across } = await marksLaidOut(model, marks, given, opened, style, signal);
+  // (a centre with a lone pair the text gives that the drawing states no configuration at - the door laying a drawing out with what of
+  //  the text's given it can keep)
+  const lonePairs = centres.filter((c) => c.neighbours.length === 3 && !(input.atoms[c.atom].hs ?? 0)).map((c) => ids[c.atom]);
+  return { model: kept, lost: lonePairsUnshown(kept, lonePairs), shown: shapesShown(kept, input.shaped ?? [], ids), across };
+}
+
+/**
+ * `model` laid out with each metal's donors set round it as `marks` pair them, each metal then checked against the drawing and marked where
+ * the pairs drawn are not its own (`marksKept`); `across`, whether the engine could lay them out so.
+ */
+export async function marksLaidOut(model: Model, marks: readonly MarkById[], given: Given, opened?: OpenDoubles, style?: DrawingStyle, signal?: AbortSignal): Promise<{ model: Model; across: boolean }> {
   // (a metal whose marked pairs the engine cannot lay out - a chelate of a metal of four across it, or side by side by a ring too wide
   //  for its corner - is laid out as one nobody gave the arrangement of, as Clean-up lays such a structure out, and then marked so where
   //  the pairs drawn are not the mark's: never another isomer unsaid, nor no drawing at all where Meno can make one)
@@ -161,17 +172,14 @@ export async function unplacedLaidOut({ model, input, faces }: { model: Model; i
   //  PPh3 they do: what the text gives is drawn, rather than said not to be given. cleanUp `laidOut`, `shows`)
   let across = true;
   const over = (e: unknown) => !marks.length || e instanceof LetGo || e instanceof NotInTime;
+  const arranged = new Set(marks.map((m) => m.metal));
   const laid = await laidOut(marksSet(model, marks), style, given, opened, true, arranged, true, signal, (m) => !marksKept(m, marks).atoms.some((a) => arranged.has(a.id) && a.unsure?.said.includes(arrangementSaid(a.el)))).catch((e: unknown) => {
     if (over(e)) throw e;
     console.warn("the SMILES's marked metals are laid out as nobody gave their arrangement", e);
     across = false;
     return laidOut(model, style, { ...given, shaped: undefined }, opened, true, new Set(), true, signal);
   });
-  const kept = marksKept(laid, marks);
-  // (a centre with a lone pair the text gives that the drawing states no configuration at - the door laying a drawing out with what of
-  //  the text's given it can keep)
-  const lonePairs = centres.filter((c) => c.neighbours.length === 3 && !(input.atoms[c.atom].hs ?? 0)).map((c) => ids[c.atom]);
-  return { model: kept, lost: lonePairsUnshown(kept, lonePairs), shown: shapesShown(kept, input.shaped ?? [], ids), across };
+  return { model: marksKept(laid, marks), across };
 }
 
 /**
@@ -209,7 +217,7 @@ function lonePairsUnshown(model: Model, centres: readonly number[]): NotShown | 
 }
 
 /** A metal's mark's pairs across, by atom id: which of its donors the mark states are across from each other. */
-type MarkById = { metal: number; pairs: readonly (readonly [number, number])[] };
+export type MarkById = { metal: number; pairs: readonly (readonly [number, number])[] };
 
 /**
  * `model` - not drawn yet, its atoms on one point - with each metal whose mark states its pairs (`marks`, by id) and its donors set where

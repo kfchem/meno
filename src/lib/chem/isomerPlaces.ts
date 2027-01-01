@@ -12,7 +12,7 @@ import { ringSystemsOf, sharesThreeAtoms, SMALL_RING, smallestRings } from "./pe
 import { cageAtoms } from "./perception/cages";
 import { partsOf } from "./perception/parts";
 import { metal } from "./perception/elements";
-import { heldCis, notKnownTrans, partedBy, type Standing, type Together } from "./ringRoom";
+import { bowlTrans, heldCis, notKnownTrans, partedBy, type Standing, type Together } from "./ringRoom";
 
 /** Who says how two sets of tied centres of one ring system may stand to each other (./ringTried `together`), or null: each is taken to stand both ways. */
 export type Tried = ((g: IdentityInput, system: readonly number[], one: Standing, other: Standing) => Together) | null;
@@ -55,6 +55,7 @@ const LEFT_OUT = {
 /** Why a stereoisomer kept is not known to hold (`Stereoisomer.unsure`). */
 const UNSURE = {
   trans: "a ring of three joined trans to a ring of six",
+  bowl: "a ring of five joined trans in a bowl of three",
   space: "how the parts of its ring system stand to each other",
 } as const;
 
@@ -86,7 +87,8 @@ export function tiedPlaces(g: IdentityInput, open: Open[], tried: Tried): Tied |
   const choices = open.filter((o) => o.at == null || ownHand(o.at));
   const usable = [...ties.filter(both), ...held, ...cis];
   const tiedAlready = new Set(usable.map((t) => pairKey(t.a, t.b)));
-  const unsure: Unsure[] = notKnownTrans(g).flatMap((t) => (both(t) && !tiedAlready.has(pairKey(t.a, t.b)) ? [{ has: (h: IdentityInput) => broken(h, t), why: UNSURE.trans }] : []));
+  const notKnown = (ts: readonly Tie[], why: string): Unsure[] => ts.flatMap((t) => (both(t) && !tiedAlready.has(pairKey(t.a, t.b)) ? [{ has: (h: IdentityInput) => broken(h, t), why }] : []));
+  const unsure: Unsure[] = [...notKnown(notKnownTrans(g), UNSURE.trans), ...notKnown(bowlTrans(g), UNSURE.bowl)];
   if (!ties.length && !usable.length) return { open: choices, base: g, leftOut: [], unsure, byRoom: false };
   const leftOut = new Set<string>([
     ...ties.filter(both).map((t) => (t.metal != null ? LEFT_OUT.metal : t.ta.includes(t.b) ? LEFT_OUT.small : LEFT_OUT.cage)),
@@ -408,10 +410,28 @@ export function openDecidingBy(input: IdentityInput, tried: Tried): OpenDeciding
   // (places ./ringRoom ties, which the symmetry does not know of: found by writing them, where they are few)
   if (tied.byRoom && 2 ** tied.open.length <= WRITTEN_MOST) return decidingBy(input, tried);
   const places = placesOpen(g);
-  const isOpen = ({ atoms, bond, ends }: Place) =>
-    atoms ? atoms.some((at) => places.centre(at) === "open") : ends ? places.bond(ends[0], ends[1]) === "open" : bond != null && places.bond(g.bonds[bond].a, g.bonds[bond].b) === "open";
-  const left = tied.open.filter((o) => isOpen(o.of));
+  const left = tied.open.filter((o) => opensOne(g, places, o.of));
   return { ...decidingAmong(left), ...(left.length && !places.complete ? { cut: true as const } : {}) };
+}
+
+/**
+ * The places of `tied` whose choice can change the compound, and the structure with every other given its first way: what is left to be given
+ * both ways. All of them, where the structure's symmetry does not tell (`Tied.byRoom`) or was not worked out in full.
+ */
+export function decidesApart(g: IdentityInput, tied: Tied): Pick<Tied, "open" | "base"> {
+  const { open, base, byRoom } = tied;
+  if (byRoom || open.length < 2) return { open, base };
+  const places = placesOpen(g);
+  if (!places.complete) return { open, base };
+  const left = open.filter((o) => opensOne(g, places, o.of));
+  return { open: left, base: open.reduce((h, o) => (left.includes(o) ? h : o.set(h, true)), base) };
+}
+
+/** Whether a place is open by the structure's symmetry (`placesOpen`): of a set of tied centres, where one of them is. */
+function opensOne(g: IdentityInput, places: ReturnType<typeof placesOpen>, { atoms, bond, ends }: Place): boolean {
+  if (atoms) return atoms.some((at) => places.centre(at) === "open");
+  if (ends) return places.bond(ends[0], ends[1]) === "open";
+  return bond != null && places.bond(g.bonds[bond].a, g.bonds[bond].b) === "open";
 }
 
 /** The most ways `openDecidingBy` writes, of a structure whose places ./ringRoom ties. */

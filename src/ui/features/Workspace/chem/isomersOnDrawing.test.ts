@@ -166,16 +166,6 @@ describe("a drawing's stereoisomers stand as it stands", () => {
 });
 
 describe("laid out anew only where it cannot stand on the drawing", () => {
-  it("a double bond drawn straight on: both isomers on one new drawing, alike but for the side turned over", async () => {
-    const row = rowOf("CC(F)C=CC(C)O");
-    expect(await told(row)).toEqual({ n: 8, kept: 0, turnedOver: 0, anew: 8 });
-    const all = await isomers(row);
-    const [first] = all;
-    const shared = all.map(({ drawn }) => first.drawn.atoms.filter((a) => drawn.atoms.some((b) => b.id === a.id && Math.hypot(a.x - b.x, a.y - b.y) < 1e-6)).length);
-    // (of the nine atoms, the three of the smaller side past the double bond move at the most)
-    expect(Math.min(...shared)).toBeGreaterThanOrEqual(5);
-  });
-
   it("a double bond in a ring: the one drawn stands, the other is laid out", async () => {
     expect(await told(rowOf("*C1CCCCC/C=C/CCCC1"))).toEqual({ n: 2, kept: 1, turnedOver: 0, anew: 1 });
   });
