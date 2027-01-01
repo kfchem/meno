@@ -5,7 +5,7 @@ import { Leaving } from "../../theme/leaving";
 import { ChoicesOpen, EASING_BOX, OPENING, useRowOpen } from "./choicesOpen";
 
 /** One choice of a set: its name, whether it is the one the thing has now, and choosing it - a typeface's name shown in itself (`face`). */
-export type ChoiceOption = { name: string; on: boolean; pick: () => void; face?: string };
+export type ChoiceOption = { name: string; on: boolean; pick: () => void; face?: string; /** The key that does the same, named at the row's end. */ keys?: string };
 
 /**
  * A set of choices of which one is on (docs/EDITOR-2D.md, *What a right-click gives*): the row's name, the choice the thing
@@ -86,6 +86,7 @@ export function ChoiceOptions({ options, shut, inset = true }: { options: readon
           <span className="min-w-0 truncate" style={o.face ? { fontFamily: `'${o.face}'` } : undefined}>
             {o.name}
           </span>
+          {o.keys && <kbd className="ml-auto pl-4 font-sans text-xs text-gh-gray">{o.keys}</kbd>}
         </button>
       ))}
     </>

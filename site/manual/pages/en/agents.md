@@ -124,13 +124,15 @@ Use it to hand a structure to another program.
 ### `search` {#tool-search}
 
 Works inside the conversation this chat is joined to.
-The structures in scope that are the compound a SMILES names, or hold it: `{"smiles", "how": "same" | "holds"}`.
-Use it to find a compound or a part among the structures drawn.
+The structures in scope that are the compound a SMILES names, or hold it: `{"smiles", "how": "same" | "holds"}`;
+or that a SMARTS pattern is found in: `{"smarts", "how": "matches"}`, as `{"smarts": "[NX3;H1]C=O", "how": "matches"}` for an N-H beside a carbonyl.
+Use it to find a compound, a part or a pattern among the structures drawn.
 
 - `"smiles": {"type": "string", "maxLength": 2000}`
-- `"how": {"type": "string", "enum": ["same", "holds"]}`
+- `"smarts": {"type": "string", "maxLength": 2000}`
+- `"how": {"type": "string", "enum": ["same", "holds", "matches"]}`
 - `"key": {"type": "string"}` - The key join gave this chat.
-- `"required": ["smiles", "how", "key"], "additionalProperties": false`
+- `"required": ["how", "key"], "additionalProperties": false`
 
 ### `look` {#tool-look}
 

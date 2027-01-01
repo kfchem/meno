@@ -1,42 +1,12 @@
 /**
  * A step that asks (workflow/asked): *Stereoisomers* set to *Ask* on
- * structures Meno reads from their SMILES, counted by Meno; each
- * stereoisomer made by a plugin scripted here, named by its SMILES. The rows
+ * structures Meno reads from their SMILES, their stereoisomers counted,
+ * drawn and named by their SMILES by Meno. The rows
  * that leave something open wait, in none of the step's exits; the rest goes
  * on; an answer is one step of the history, and is kept by what it answers.
  */
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import type { Atom, Bond, WorkflowStep } from "./types";
-
-/** The stereoisomers of each open compound, by how many carbons and oxygens it has, as the plugin names those it is asked to make, in the order it is asked. */
-const ISOMERS: Record<string, string[]> = {
-  C13O2: ["CC(C)Cc1ccc(cc1)[C@H](C)C(O)=O", "CC(C)Cc1ccc(cc1)[C@@H](C)C(O)=O"],
-  C14O3: ["COc1ccc2cc(ccc2c1)[C@H](C)C(O)=O", "COc1ccc2cc(ccc2c1)[C@@H](C)C(O)=O"],
-  C15O3: ["CCOc1ccc2cc(ccc2c1)[C@H](C)C(O)=O", "CCOc1ccc2cc(ccc2c1)[C@@H](C)C(O)=O"],
-  C3O2: ["C[C@H](O)CO", "C[C@@H](O)CO"],
-  C4O6: ["O[C@H]([C@@H](O)C(O)=O)C(O)=O", "O[C@@H]([C@H](O)C(O)=O)C(O)=O", "O[C@H]([C@H](O)C(O)=O)C(O)=O"],
-  C4O0: ["C/C=C/C", "C/C=C\\C"],
-};
-const named = new Map<string, string>();
-const atomsIn = (blocks: readonly string[], el: string) => blocks.join("\n").split("\n").filter((l) => new RegExp(`^(\\s*-?[\\d.]+ +-?[\\d.]+ +-?[\\d.]+|M {2}V30 \\d+) +${el} `).test(l)).length;
-
-vi.mock("../../../../lib/roles/worker", async (actual) => ({
-  ...(await actual<typeof import("../../../../lib/roles/worker")>()),
-  rolePlugin: () => ({ id: "sketchkit", name: "Sketchkit", version: "0.3.0", uses: [{ name: "Sketchkit", version: "1" }] }),
-  chemAtHand: async () => true,
-  chemWorker: async () => ({
-    request: async (_op: string, args: { molblocks: string[]; configured: unknown }) => {
-      const of = `C${atomsIn(args.molblocks, "C")}O${atomsIn(args.molblocks, "O")}`;
-      const key = `${of}|${JSON.stringify(args.configured)}`;
-      if (!named.has(key)) named.set(key, ISOMERS[of][[...named.keys()].filter((k) => k.startsWith(`${of}|`)).length]);
-      return { isomers: [{ configured: args.configured, smiles: named.get(key), molblock: named.get(key) }], free: false };
-    },
-  }),
-}));
-vi.mock("../chem/fromSmiles", async (actual) => {
-  const own = await actual<typeof import("../chem/fromSmiles")>();
-  return { ...own, madeDrawn: (a: { made: readonly string[] }, style?: never) => Promise.all(a.made.map((s) => own.smilesMadeDrawn(s, style))) };
-});
 
 import { connectStoreToDocument, createEditorStore } from ".";
 import { createWorkspaceDocument } from "../document";
@@ -45,6 +15,7 @@ import { useReaders } from "../../../../lib/calc/workers";
 import { PLUGINS } from "../../../../lib/calc/catalog";
 import { setMembers } from "../workflow/entries";
 import { resultOf, stateOf } from "../workflow/flow";
+import { sameStereoisomer } from "../workflow/stereoisomers";
 import { readWorkflow } from "../workflow/saved";
 import { answersKept, questionOf, waitingAt, type Open } from "../workflow/asked";
 import "../../../../testing/runsThere";
@@ -97,6 +68,21 @@ const answer = (p: Awaited<ReturnType<typeof page>>, row: number, choice: (choic
   return { key: q.key, choice: choice(q.choices) };
 };
 
+describe("Stereoisomers making every one", () => {
+  it("puts each down as the drawing it was made from stands, turned as the chemist has it", async () => {
+    const p = await page([PROPANEDIOL], "every");
+    const [c, s] = [Math.cos(0.65), Math.sin(0.65)];
+    p.doc.edit("turn", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => ({ ...a, x: c * (a.x + 20_000) - s * a.y - 20_000, y: s * (a.x + 20_000) + c * a.y })) } }));
+    const lies = (atoms: readonly Atom[]) => atoms.map((a) => [a.el, (a.x - atoms[0].x).toFixed(3), (a.y - atoms[0].y).toFixed(3)]);
+    const was = lies(p.doc.getState().model.atoms);
+    await p.run();
+    const d = p.doc.getState();
+    const made = resultOf(d, p.step, "out")!;
+    const drawings = [...(made.drawnCollection ?? []).map((x) => x.atoms as readonly Atom[]), ...setMembers(d, made).structures.map((ids) => d.model.atoms.filter((a) => ids.includes(a.id)))];
+    expect(drawings.map(lies)).toEqual([was, was]);
+  }, measured(1_100));
+});
+
 describe("Stereoisomers set to ask", () => {
   it("asks about the three of seven that are open and lets the four go on; answered, they go on at the next run; undone, they wait again", async () => {
     const p = await page(SEVEN);
@@ -107,7 +93,8 @@ describe("Stereoisomers set to ask", () => {
     expect(p.wait().waiting.map((w) => [w.place, w.question.said, w.question.choices.length, w.question.every])).toEqual([1, 3, 5].map((i) => [i, "1 stereocentre not specified", 2, 2]));
     expect(p.state()).toBe("done");
 
-    p.st().answerQuestions(p.step, [answer(p, 1, (c) => c[0]), answer(p, 3, () => "aside")]);
+    const first = answer(p, 1, (c) => c[0]);
+    p.st().answerQuestions(p.step, [first, answer(p, 3, () => "aside")]);
     expect(p.wait().waiting.map((w) => w.place)).toEqual([5]);
     expect(p.state()).toBe("changed");
     p.doc.undo();
@@ -118,7 +105,8 @@ describe("Stereoisomers set to ask", () => {
     expect([p.given("out").n, p.given("rest").n, p.state()]).toEqual([5, 1, "done"]);
     // (the one chosen says so, and which of how many it is)
     const chosen = p.given("out").records.flatMap((r) => (r?.properties?.configuration_chosen ? [r.properties] : []));
-    expect(chosen.map((x) => [x.configuration_chosen.value, x.made.value, x.smiles.value])).toEqual([["chosen by you", "1 of 2", [...ISOMERS.C13O2].sort()[0]]]);
+    expect(chosen.map((x) => [x.configuration_chosen.value, x.made.value, x.smiles.value])).toEqual([["chosen by you", "1 of 2", first.choice]]);
+    expect(sameStereoisomer(first.choice, "CC(C)Cc1ccc(cc1)[C@H](C)C(O)=O") || sameStereoisomer(first.choice, "CC(C)Cc1ccc(cc1)[C@@H](C)C(O)=O")).toBe(true);
     // (undo of the run: the questions of the run before it)
     p.doc.undo();
     expect(p.at().ran!.asked).toHaveLength(3);
@@ -127,7 +115,8 @@ describe("Stereoisomers set to ask", () => {
   it("keeps an answer while its row is drawn the same, whatever is done elsewhere; a row drawn as another asks nothing till the next run, then anew", async () => {
     const p = await page(SEVEN);
     await p.run();
-    p.st().answerQuestions(p.step, [answer(p, 1, (c) => c[0]), answer(p, 3, (c) => c[1])]);
+    const first = answer(p, 1, (c) => c[0]);
+    p.st().answerQuestions(p.step, [first, answer(p, 3, (c) => c[1])]);
     const before = Object.keys(p.at().answers!);
     // naproxen's methoxy made ethoxy; propanediol moved
     p.doc.edit("edit", (d) => {
@@ -138,7 +127,7 @@ describe("Stereoisomers set to ask", () => {
     expect(p.wait().waiting.map((w) => w.question.said)).toEqual(["1 stereocentre not specified"]);
     await p.run();
     expect(p.at().ran!.said).toBe("5 kept \u00b7 2 to answer");
-    expect(p.at().answers).toEqual({ [before[0]]: expect.objectContaining({ choice: expect.stringContaining("Cc1") }), [before[1]]: expect.objectContaining({ missed: true }) });
+    expect(p.at().answers).toEqual({ [before[0]]: expect.objectContaining({ choice: first.choice }), [before[1]]: expect.objectContaining({ missed: true }) });
     expect(p.state()).toBe("done");
     // (missed a second time: dropped, and the step is still done)
     await p.run();

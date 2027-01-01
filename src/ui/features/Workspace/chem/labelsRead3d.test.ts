@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { identity } from "../../../../lib/chem/identity";
-import type { ChemClient } from "../../../../lib/roles/client";
 import { stereoGraphOf } from "../../../../lib/chem/stereoOpen";
 import { moleculesToEditorModel, readMoleculesFromText } from "../../../../utils/importers";
 import { createWorkspaceDocument } from "../document";
@@ -9,7 +8,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import { drawnFromSmiles } from "./testdata/identityCases";
 import { identityOfDrawn } from "./identityOf";
 import { blocksOf } from "./blocks3d";
-import { blocksRead, countOf } from "./menoIsomers";
+import { blocksRead, countedIsomers } from "./menoIsomers";
 import { isomersToMake, openStereo } from "./openStereo";
 
 // A structure drawn with a label - a group typed by its name, NHBoc, OMe, Ph - is written into its block as the atoms the label stands for;
@@ -65,11 +64,6 @@ const labels: [label: string, drawnOut: string, charge?: 1][] = [
   ["PPh3", "C1CCCCC1[P+](c1ccccc1)(c1ccccc1)c1ccccc1", 1],
 ];
 
-// (a stand-in for the plugin that makes structures in 3D: it makes each stereoisomer it is given)
-const noPlugin = {
-  request: async (_op: string, args: { configured: unknown }) => ({ isomers: [{ configured: args.configured, smiles: "x" }], free: false }),
-} as unknown as ChemClient;
-
 describe("a structure drawn with a label is read for its 3D", () => {
   it.each(labels)("cyclohexane with %s: read, every atom its block writes out in its own place, the structure drawn out (%s)", async (label, drawnOut, charge) => {
     const block = blockOfAll(cyclohexaneWith(label, false, charge).model);
@@ -81,9 +75,9 @@ describe("a structure drawn with a label is read for its 3D", () => {
     expect(read!.input.atoms).toHaveLength(graph.atoms.length);
     expect(read!.bondAt).toHaveLength(graph.bonds.length);
     expect(identity(read!.input).text).toBe(identityOfDrawn(drawnFromSmiles(drawnOut) as never).text);
-    const open = await openStereo(noPlugin, [block.molblock]);
+    const open = await openStereo(null, [block.molblock]);
     expect(open.left.atoms).toEqual([]);
-    expect(countOf(open.read)).toEqual({ count: 1 });
+    expect(await countedIsomers(open.read)).toMatchObject({ isomers: { length: 1 } });
   });
 
   it("a file's contracted label still opens as the one label", () => {
@@ -110,11 +104,11 @@ describe("a structure drawn with a label is read for its 3D", () => {
   it("a stereocentre bearing labels drawn plain: one centre open, at the block's own place of it - two stereoisomers", async () => {
     const { model, centre } = centreWithLabels();
     const block = blockOfAll(model);
-    const made = await isomersToMake(noPlugin, block.molblock, undefined, "all");
-    const open = await openStereo(noPlugin, [block.molblock]);
+    const made = await isomersToMake(null, block.molblock, undefined, "all");
+    const open = await openStereo(null, [block.molblock]);
     expect(open.left.atoms).toEqual([block.atoms.indexOf(centre)]);
     expect(open.left.bonds).toEqual([]);
-    expect(countOf(open.read)).toEqual({ count: 2 });
+    expect(await countedIsomers(open.read)).toMatchObject({ isomers: { length: 2 } });
     expect(identity(open.read.input).text).toBe(identityOfDrawn(drawnFromSmiles("COC(C)CC") as never).text);
     expect(made.count).toBe(2);
   });
@@ -122,13 +116,13 @@ describe("a structure drawn with a label is read for its 3D", () => {
   it("the same centre wedged: none open, one stereoisomer", async () => {
     const { model } = centreWithLabels("up");
     const block = blockOfAll(model);
-    const made = await isomersToMake(noPlugin, block.molblock, undefined, "all");
+    const made = await isomersToMake(null, block.molblock, undefined, "all");
     expect(made.open.left.atoms).toEqual([]);
     expect(made.count).toBe(1);
   });
 
   it("the page's path: a labelled structure's block is made, never refused as unread", async () => {
-    const made = await isomersToMake(noPlugin, blockOfAll(cyclohexaneWith("NHBoc").model).molblock, undefined, "one");
+    const made = await isomersToMake(null, blockOfAll(cyclohexaneWith("NHBoc").model).molblock, undefined, "one");
     expect(made.count).toBe(1);
     expect(made.isomers).toHaveLength(1);
   });
@@ -139,6 +133,6 @@ describe("a structure drawn with a label is read for its 3D", () => {
     expect(read).not.toBeNull();
     expect(read!.input.atoms).toHaveLength(stereoGraphOf([block.molblock])!.atoms.length);
     expect(identity(read!.input).text).toBe(identityOfDrawn(drawnFromSmiles(drawnOut) as never).text);
-    await expect(openStereo(noPlugin, [block.molblock])).resolves.toBeDefined();
+    await expect(openStereo(null, [block.molblock])).resolves.toBeDefined();
   });
 });

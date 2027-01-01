@@ -14,6 +14,7 @@ import { abbreviationOf } from "../../../../lib/chem/abbreviations";
 import { isConditionWord } from "../../../../lib/chem/conditionWords";
 import { formulaNotReadSaid } from "../../../../lib/chem/formulaNotRead";
 import { readSmiles, SmilesError } from "../../../../lib/chem/smiles";
+import { withBlock } from "../../../../lib/chem/smilesBlock";
 import { endedOnce } from "../../../../lib/chem/smilesWhy";
 import { records } from "../../../../lib/table";
 import { formulaWritten } from "../chem/nameLookup";
@@ -71,9 +72,11 @@ export function listedAgain(line: ListedSmiles, smiles: string): ListedSmiles {
 /** A cell read as a SMILES: its formula, and whether it is plainly one - or why it does not read, and whether it may be one with a slip in it. */
 function readAlone(cell: string): { plain: () => boolean; formula: string } | { why: string; slip?: true } {
   if (!cell) return { why: "There is no SMILES on this line." };
-  if (/\s/.test(cell) || namesByArrows(cell)) return { why: "This is not a SMILES." };
+  // (the block between bars after a SMILES is part of it)
+  const { smiles, rest } = withBlock(cell);
+  if (/\s/.test(rest) || namesByArrows(cell)) return { why: "This is not a SMILES." };
   try {
-    const s = readSmiles(cell);
+    const s = readSmiles(cell, { block: true });
     const counts = new Map<string, number>();
     const add = (el: string, n: number) => void (n && counts.set(el, (counts.get(el) ?? 0) + n));
     let charge = 0;
@@ -83,7 +86,7 @@ function readAlone(cell: string): { plain: () => boolean; formula: string } | { 
       charge += a.charge ?? 0;
     });
     let plainly: boolean | undefined;
-    return { plain: () => (plainly ??= plain(cell, s.atoms.length)), formula: formulaWritten({ counts, charge }) };
+    return { plain: () => (plainly ??= plain(smiles, s.atoms.length)), formula: formulaWritten({ counts, charge }) };
   } catch (e) {
     if (!(e instanceof SmilesError)) throw e;
     return { slip: true, why: endedOnce(e.message.charAt(0).toUpperCase() + e.message.slice(1)) };
@@ -110,10 +113,16 @@ function plain(word: string, atoms: number): boolean {
 /** One way a text's lines are cut into cells: at each `by` - or, where that is null, into a word and the rest. */
 type Grid = { rows: string[][]; by: string | null };
 
+/** A line's first word, with the block between bars after it where it has one, and the rest of the line. */
+function firstAndRest(line: string): string[] {
+  const { smiles, block, rest } = withBlock(line);
+  return [block ? `${smiles} ${block}` : smiles, rest.trim()];
+}
+
 /** Each way in turn: by tabs, by semicolons, by commas; then each line's first word and the rest of it, and the rest and its last word. */
 function* grids(text: string, lines: readonly string[]): Generator<Grid> {
   for (const by of ["\t", ";", ","]) if (text.includes(by)) yield { rows: records(text, by).map((r) => r.map((f) => f.trim())), by };
-  yield { rows: lines.map((l) => /^(\S+)(?:\s+(.+))?$/.exec(l)!.slice(1).map((w) => w ?? "")), by: null };
+  yield { rows: lines.map(firstAndRest), by: null };
   yield { rows: lines.map((l) => /^(?:(.+)\s+)?(\S+)$/.exec(l)!.slice(1).map((w) => w ?? "")), by: null };
 }
 

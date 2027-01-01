@@ -7,6 +7,7 @@
  */
 import { elementOf } from "./elements";
 import type { SmilesAtom } from "./smiles";
+import { blockPlace, type BlockPlace } from "./smilesBlock";
 import { MOST_CHARACTERS, SmilesError, character, type Place } from "./smilesError";
 
 /** A stereo mark as written in a bracket: its class (none for a bare @ or @@) and its number (1 for @, 2 for @@). */
@@ -48,21 +49,25 @@ const isElement = (symbol: string): boolean => elementOf(symbol) != null;
 
 /**
  * The marks of `text` in order, and the first fault one mark alone shows, where there is one (the marks then end before it). The
- * SMILES ends at a space, tab or line end (*Parsing Termination*); one written after spaces at the start is read from there.
+ * SMILES ends at a space, tab or line end (*Parsing Termination*); one written after spaces at the start is read from there. With
+ * `blocks`, for a caller that keeps what it says, the block between bars after the SMILES is part of what is written, given by its place
+ * (`block`, ./smilesBlock); what follows it is refused or ignored as anything after a space is.
  */
-export function smilesText(text: string, after: AfterSpace): { marks: TextMark[]; fault: SmilesError | null } {
+export function smilesText(text: string, after: AfterSpace, blocks = false): { marks: TextMark[]; fault: SmilesError | null; block?: BlockPlace } {
   const marks: TextMark[] = [];
   if (text.length > MOST_CHARACTERS)
     return { marks, fault: new SmilesError("too-long", `it is longer than ${MOST_CHARACTERS.toLocaleString("en-US")} characters`, { at: MOST_CHARACTERS, length: text.length - MOST_CHARACTERS }) };
   let i = 0;
   while (isSpace(text[i])) i++;
   const stop = (fault: SmilesError) => ({ marks, fault });
+  const block = blocks ? blockPlace(text) : null;
   while (i < text.length) {
     const c = text[i];
     if (isSpace(c)) {
-      let j = i;
+      const from = block ? block.end : i;
+      let j = from;
       while (isSpace(text[j])) j++;
-      if (j < text.length && after === "refuse") return stop(new SmilesError("space", `there is ${spaceSaid(c)} after ${character(i - 1)}; a SMILES has none`, { at: i, length: 1 }));
+      if (j < text.length && after === "refuse") return stop(new SmilesError("space", block ? `there is more after the | at ${character(from - 1)}` : `there is ${spaceSaid(c)} after ${character(i - 1)}; a SMILES has none`, { at: from, length: 1 }));
       break;
     }
     if (c === "(" || c === ")" || c === ".") {
@@ -127,7 +132,7 @@ export function smilesText(text: string, after: AfterSpace): { marks: TextMark[]
     }
     return stop(bareFault(text, i, marks[marks.length - 1]));
   }
-  return { marks, fault: null };
+  return { marks, fault: null, ...(block ? { block } : {}) };
 }
 
 /**

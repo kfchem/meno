@@ -40,6 +40,7 @@ export const SMILES_ERROR_CODES = [
   "centre-count",
   "mark-count",
   "space",
+  "block",
   "too-many-bonds",
   "ring-cannot-alternate",
   "aromatic-no-ring",

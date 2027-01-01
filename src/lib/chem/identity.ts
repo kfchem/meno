@@ -503,6 +503,21 @@ export function placesOpen(input: IdentityInput): Places {
 }
 
 /**
+ * Of `alike` - centres of `input` given a configuration, each of which turned alone, or not given, leaves it the same compound - those that
+ * together do not: how they stand to each other is what is said. In the 1,3,5-trimethylcyclohexane with one methyl across from two, either
+ * of the two turned gives the same compound back, and both turned give the one with all three on a face. So whoever holds a structure to its
+ * configuration holds these too: with one centre of the three held, both compounds have it. They are the places that say something once all
+ * of `alike` are taken off and the rest kept, each asked with the others held (`placesOpen`); one that says nothing whichever way the others
+ * stand - an isopropyl's CH, the C3 of a pentane-2,3,4-triol whose C2 and C4 are alike - is none of them.
+ */
+export function tellingTogether(input: IdentityInput, alike: readonly number[]): ReadonlySet<number> {
+  if (alike.length < 2) return new Set();
+  const off = new Set(alike);
+  const places = placesOpen({ ...input, atoms: input.atoms.map((a, i) => (off.has(i) ? { ...a, tetra: undefined } : a)) });
+  return new Set(alike.filter((i) => places.centre(i) === "open"));
+}
+
+/**
  * The identity of a structure with centres drawn in AND or OR groups (`IdentityGroup`; foundation part 13, its first asker), as
  * the stereoisomers it stands for. Each group's centres as drawn or all turned over together: an AND group's two in the
  * mixture, an OR group's one or the other, not known which. So it is written as the ways it may be - each OR group as drawn

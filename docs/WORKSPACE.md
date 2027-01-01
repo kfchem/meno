@@ -626,8 +626,8 @@ Taken on 2026-10-13:
   how many stereoisomers - "1 stereocentre is drawn without a
   configuration, so this structure can be either of 2 stereoisomers" - the
   count being the different compounds, never two to the power of the
-  places. Up to 32 the card states how many can be made in 3D, each tried
-  (a bridgehead its rings hold one way is not counted twice:
+  places. Up to 32 the card states how many there are, none counted that its
+  rings cannot take (a bridgehead its rings hold one way is not counted twice:
   2-methylbicyclo[2.2.1]heptane drawn without configurations is 4; nor
   is a centre the rings through its bond hold to its neighbour: ibogaine
   is 4), and
@@ -635,7 +635,8 @@ Taken on 2026-10-13:
   any of up to 528 stereoisomers": the chain HOCH2-(CHOH)10-CH2OH; past ten
   open places, two to the power of the places; aconitine, its two cages
   counted one by one, up to 256) and offers *Make one*
-  alone, which makes the first of them that can be made in 3D. A
+  alone, which makes the first of them that can be made in 3D. The count is
+  Meno's, or a plugin's chosen in Settings to find stereoisomers. A
   *Stereoisomers* step makes more, up to its own *At most*.
   A drawing that stands for one stereoisomer is made at once,
   nothing asked; the note a structure read from text shows of its open
@@ -3783,6 +3784,30 @@ is asked, at hand or not. Pure logic in
     edge: docs/LAYOUT-2D.md, section 7, *Which face the metal is on*; said
     where the drawing has none); a metal's charge (below); a charge
     or multiplicity it was calculated with that the formula does not have.
+  - **Held to what is drawn.** Each conformer a search gives is read before
+    any is counted, ranked or shown (`chem/heldAsAsked`), and kept only
+    where it has every centre, double bond, axis and run the drawing shows,
+    and what was chosen of what it leaves open. One that has not is another
+    stereoisomer: it is set aside, and *How it was made* says how many ("3
+    of 10 came out as another stereoisomer: set aside", *Stereo*). A wedge
+    at an atom that is no stereocentre asks nothing: two methyls on one
+    carbon, a cyclohexanol's OH. Where none of a search's conformers is as
+    asked, what came is shown and what was not kept is said, atom by atom.
+    So on the page, in a conversation and in a workflow's step. The mirror
+    image's block, where one of two enantiomers is made as the other's, is
+    the drawing's own with each wedge turned over (`chem/blocks3d`
+    `mirrorBlockOf`): a cage drawn in perspective states its centres in
+    both, by the wedges that say its depth.
+  - **By relation, not by label.** What a stereoisomer is asked by, and
+    held to, is how its centres stand to each other. In the trans
+    1,3,5-trimethylcyclohexane, one methyl across from two, either of the
+    two turned alone gives the same compound, so neither has a sense of its
+    own to keep; both turned give the cis one. So the three are held: a
+    centre is left free only where no way of turning it, alone or with the
+    other free ones, makes another compound (an isopropyl's CH; the C3 of a
+    pentane-2,3,4-triol whose C2 and C4 are alike) - `lib/chem/identity`
+    `tellingTogether`, asked by `chem/menoIsomers` `asGiven` and by
+    `chem/pageMirror` `elementsOf`.
   - **Which face of a ring in 3D.** A structure drawn with its metal on one
     of a ring's two unlike faces is made in 3D with it there. The toolkit
     that makes conformers has no word for it and gives both, so each that

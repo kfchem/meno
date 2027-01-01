@@ -18,7 +18,7 @@
  * made by another element or group in the place of a cage's atom, or of a group on it - one of two methyls alike made an OH: neither place was
  * anyone's word for the group now there. An open centre keeps its mark as it is cleaned up, drawn flat and back.
  */
-import { decidingOf } from "../../../../lib/chem/isomers";
+import { decidingBy } from "../../../../lib/chem/isomerPlaces";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
 import { groupPlaces, type GroupPlace } from "../../../../lib/chem/perception/projection/cageWords";
@@ -63,7 +63,7 @@ function leftOpenBy(part: Model): number[] {
   const unsaid = unwedgedIn(part).filter((a) => !a.stereoCentre);
   if (!unsaid.length) return [];
   const { input } = identityInputOf(part);
-  const deciding = decidingOf(input, WAYS_TRIED);
+  const deciding = decidingBy(input, null, WAYS_TRIED);
   if (!deciding) return unsaid.map((a) => a.id);
   const plain = plainHydrogenAtoms(input);
   const kept = part.atoms.filter((_, i) => !plain[i]);

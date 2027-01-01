@@ -741,6 +741,21 @@ describe("the one table of commands, swept", () => {
     expect(p.tools()[0]).toMatchObject({ ok: true, answer: { found: ["structure:1"] } });
   }, measured(500));
 
+  it("searches for a pattern by a SMARTS, and says which of the two texts a search takes", async () => {
+    const answer = async (args: Args) => {
+      const p = page();
+      await readTurn(p, "search", args);
+      const { ok, answer: said } = p.tools()[0];
+      return [ok, said];
+    };
+    expect(await answer({ smarts: "[OX2H][CX4]", how: "matches" })).toEqual([true, { found: ["structure:1"] }]);
+    expect(await answer({ smarts: "[NX3]", how: "matches" })).toEqual([true, { found: [] }]);
+    expect(await answer({ smarts: "[OX2H", how: "matches" })).toEqual([false, "This SMARTS could not be read: a [ is not closed. (character 1)"]);
+    expect(await answer({ smiles: "CCO", how: "matches" })).toEqual([false, 'a search "matches" takes "smarts", a pattern, and no "smiles"']);
+    for (const args of [{ smarts: "CCO", how: "holds" }, { smiles: "CCO", smarts: "CCO", how: "holds" }, { how: "holds" }])
+      expect(await answer(args)).toEqual([false, 'a search "holds" takes "smiles", and no "smarts": a pattern is asked with "how": "matches"']);
+  }, measured(500));
+
   it("reads without changing anything, and sends nothing anywhere", async () => {
     for (const k of CASES.filter((x) => TABLE.find((e) => entryNameOf(e) === x.entry)!.right === "read")) {
       const p = page();

@@ -712,6 +712,16 @@ and 3 set its kind, and a key pressed again goes on round:
     copied label text still.
   - **A look, never chemistry**: no molfile, SMILES or name has it, and no
     reading of a structure looks at it.
+
+  **Ctrl/Cmd+B** sets the words of what is selected bold: the labels of its
+  atoms, and the texts selected with them - an arrow's words, a text, a table
+  whole. Where any is not bold all become so; where all are, all become
+  regular again. One undo step, the selection kept. What shows no word (a
+  bond alone, a corner, a molecule in 3D) is left as it is, and the key is
+  then not used, so that a page Meno is an element of keeps its own. While a
+  label is typed the key sets that label; in a text being written, the letters
+  selected, as before. On a page only looked at and in a slide show it sets
+  nothing (`utils/boldKey.ts`). The menu's *Bold* names the key.
 - **1** makes a double or triple bond single; on a single bond it goes round
   - wedge, hashed wedge, plain with the other end narrow (`singleRoundPatch`;
   a click again on a bond selected alone goes this round too).
@@ -1790,7 +1800,8 @@ reader and laid out by its engine, centred where the double-click was, its
 rings level there (above), and selected, as a paste is - no plugin set up, started or asked for it, the
 first time as every time. Text after a space is refused there, naming
 it, as a field a person types in refuses it (FILE-IO.md, item 13 of *What
-is unclear today*). What went wrong is said under the field, in the
+is unclear today*) - but for the block between bars that is part of a
+SMILES, `|&1:1|` (FILE-IO.md, *The block between bars after a SMILES*). What went wrong is said under the field, in the
 reader's words about the SMILES itself, and the characters at fault are
 selected in the field, to be typed over - a
 formula written for it (each element once, a count after one; a SMILES
