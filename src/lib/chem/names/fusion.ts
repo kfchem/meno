@@ -11,7 +11,7 @@ import * as say from "./refusals";
 import { arrangements } from "./rings";
 import { beforeVowel, fragmentOf, rowOfFusion, structuresOf, type Row } from "./table";
 import { TABLE } from "./table/index";
-import { ANNULENE, CONTRACTED, HYDROCARBONS, NUMBERED_TWO_WAYS } from "./table/fusion";
+import { ANNULENE, CONTRACTED, HYDROCARBONS, LARGE_STEMS, NUMBERED_TWO_WAYS } from "./table/fusion";
 import { STEMS } from "./table/rings";
 import type { Words } from "./words";
 
@@ -52,6 +52,11 @@ const prefixes: { word: string; row?: Row; size?: number }[] = [
     return [{ word: whole.replace(/e$/, "") + "o", row }, ...short.map((word) => ({ word, row }))];
   }),
 ];
+/** What ends the name of a ring by its atoms and its size. */
+const ENDS = [...STEMS.filter((s) => !s.full).map((s) => ({ row: s, word: s.word.replace(/\(e\)$/, ""), size: s.value! })), ...LARGE_STEMS.map((s) => ({ row: null, ...s }))];
+/** Of these the large ones, which beside benzene have no row of their own in the table. */
+const LARGE_ENDS = ENDS.filter((s) => !s.row);
+
 const starting = new Map<string, typeof prefixes>();
 for (const p of prefixes) starting.set(p.word.slice(0, 2), [...(starting.get(p.word.slice(0, 2)) ?? []), p]);
 
@@ -103,6 +108,10 @@ export class Fusions {
 
   private read(place: number): { row: Row; end: number; whole: boolean }[] {
     const out = this.alone(place);
+    for (const { part, end, whole } of this.placedFirst(place, true)) {
+      const skeleton = { atoms: part.els.map((el, i) => ({ el, charge: 0, h: 0, locant: part.locants[i] })), bonds: part.bonds.map((b) => ({ ...b, order: 1 })), joins: [] };
+      out.push({ row: rowOfFusion(this.text(place, end), skeleton), end, whole });
+    }
     // (a name from parts has its brackets, and none begins without one of these words)
     if (!/[a-z]\)?\([\d',a-z:;-]+\)/.test(this.low.slice(place))) return out;
     // (each on the last ring or on one named after it goes before the one on all the others together, P-25.3.4.1.1)
@@ -225,9 +234,7 @@ export class Fusions {
     return this.atoms(from).flatMap(({ atoms, end }) => {
       if (atoms[0].locants) return [];
       const els = atoms.flatMap((a) => Array.from({ length: a.n }, () => fragmentOf(a.row).atoms[0].el));
-      return STEMS.filter((s) => !s.full && this.fits(s, atoms)).flatMap((s) => {
-        const stem = s.word.replace(/\(e\)$/, "");
-        const size = s.value!;
+      return ENDS.filter((s) => !s.row || this.fits(s.row, atoms)).flatMap(({ word: stem, size }) => {
         if (!this.low.startsWith(stem + ending, end)) return [];
         const to = end + stem.length + ending.length;
         const whole = !ending && this.low[to] === "e";
@@ -239,6 +246,28 @@ export class Fusions {
         return [{ part: ring(made), end: whole ? to + 1 : to, whole, byAtoms: true as const }];
       });
     });
+  }
+
+  /** A ring of more than ten atoms beside benzene (P-25.2.2.4): "benzoxacyclotetradecine", `key` the places of its atoms in the two together. */
+  private besideBenzene(from: number, key: string): (Named & { whole: boolean })[] {
+    const places = key.split(",").map(Number);
+    return ["benzo", "benz"].filter((w) => this.low.startsWith(w, from)).flatMap((w) => this.atoms(from + w.length)).flatMap(({ atoms, end }) =>
+      LARGE_ENDS.filter((s) => !atoms[0].locants && this.low.startsWith(s.word, end)).flatMap(({ word, size }) => {
+        const own = atoms.flatMap((a) => Array.from({ length: a.n }, () => fragmentOf(a.row).atoms[0].el));
+        if (places.length !== own.length || new Set(places).size !== own.length || places.some((n) => n < 1 || n > size - 2)) return [];
+        const to = end + word.length;
+        const whole = this.low[to] === "e";
+        // (the large ring from the atom beside benzene on, then the two they share, then the rest of benzene)
+        const els = Array.from({ length: size + 4 }, (_, i) => own[places.indexOf(i + 1)] ?? "C");
+        const bonds = [...els.slice(1).map((_, i) => ({ a: i, b: i + 1 })), { a: size - 1, b: 0 }, { a: els.length - 1, b: size - 2 }];
+        const way = fusionNumbering({ atoms: els.map((el) => ({ el })), bonds: bonds.map((b) => ({ ...b, order: 1 })) }, this.text(from, to));
+        if (!way || way === "own") return [];
+        const at = (i: number) => way.atoms.indexOf(i);
+        // (the places said are those the rule gives, or the name is not read)
+        if (places.some((n, k) => els[way.atoms[way.locants.indexOf(String(n))]] !== own[k])) return [];
+        return [{ part: { els: way.atoms.map((i) => els[i]), locants: way.locants, bonds: bonds.map(({ a, b }) => ({ a: at(a), b: at(b) })) }, end: whole ? to + 1 : to, whole }];
+      }),
+    );
   }
 
   private ofRow(row: Row, key: string | null, at: number, to: number): Part[] {
@@ -261,7 +290,7 @@ export class Fusions {
 
   /** A ring system by its own name or by its parts, to be bridged (./bridgedFused). */
   system(at: number): { part: Part; end: number; whole: boolean }[] {
-    return [...this.base(at).filter(({ part }) => part.bonds.length > part.els.length), ...this.at(at).map(({ row, end, whole }) => ({ part: partOf(row), end, whole }))];
+    return [...this.base(at).filter(({ part }) => part.bonds.length > part.els.length), ...this.placedFirst(at, false), ...this.at(at).map(({ row, end, whole }) => ({ part: partOf(row), end, whole }))];
   }
 
   /** One ring of alternate double bonds by itself (P-22.1.2): "[18]annulene", and "1H-[7]annulene" of an odd number. How its double bonds stand the name does not say. */
@@ -288,7 +317,18 @@ export class Fusions {
     const annulene = key ? this.annulene(from) : null;
     if (annulene) return [{ part: plain(Number(key)), ...annulene }];
     const kept = this.words().at(from, "parent").filter((f) => (f.row.mancude || f.row === BENZENE) && !f.row.attached).flatMap((f) => this.ofRow(f.row, key, from, f.end).map((part) => ({ part, end: f.end, whole: !f.elided })));
-    return kept.length ? kept : this.byAtoms(from, key, "", at);
+    if (kept.length) return kept;
+    const beside = key ? this.besideBenzene(from, key) : [];
+    return beside.length ? beside : this.byAtoms(from, key, "", at);
+  }
+
+  /** A ring beside benzene with the places of its atoms before the whole word and no brackets about them (P-25.2.2.4): "1-benzoxepine"; `large`: of more than ten atoms only. */
+  private placedFirst(at: number, large: boolean): (Named & { whole: boolean })[] {
+    const m = /^(\d+(?:,\d+)*)-(?=benz)/.exec(this.low.slice(at, at + 60));
+    if (!m) return [];
+    const from = at + m[0].length;
+    const kept = large ? [] : this.words().at(from, "parent").filter((f) => f.row.mancude && f.row.isomers && !f.row.attached).flatMap((f) => this.ofRow(f.row, m[1], from, f.end).map((part) => ({ part, end: f.end, whole: !f.elided })));
+    return [...kept, ...this.besideBenzene(from, m[1])];
   }
 
   /** A fused system by its name from parts, where others are fused to the whole of it, its sides by its own numbers: "dinaphtho[2,3-b:2',3'-f]thieno[3,2-b]thiophene". */
@@ -317,10 +357,25 @@ export class Fusions {
     const way = fusionNumbering({ atoms: made.els.map((el) => ({ el })), bonds: made.bonds.map((b) => ({ ...b, order: 1 })) }, name);
     if (!way) return stop(say.fusedUnnumbered(name));
     if (way === "own") return stop(say.fusedOwn(name));
-    const at = (i: number) => way.atoms.indexOf(i);
-    const skeleton = { atoms: way.atoms.map((i, k) => ({ el: made.els[i], charge: 0, h: 0, locant: way.locants[k] })), bonds: made.bonds.map((b) => ({ a: at(b.a), b: at(b.b), order: 1 })), joins: [] };
+    const { atoms, locants } = insideAsSaid(way, this.low);
+    const at = (i: number) => atoms.indexOf(i);
+    const skeleton = { atoms: atoms.map((i, k) => ({ el: made.els[i], charge: 0, h: 0, locant: locants[k] })), bonds: made.bonds.map((b) => ({ a: at(b.a), b: at(b.b), order: 1 })), joins: [] };
     return [{ row: rowOfFusion(name, skeleton), end: base.end, whole: base.whole }];
   }
+}
+
+/**
+ * The places with the one atom inside by the letter after the last at the edge, "14b" (rule A-22.2 of 1979), where the name has that letter and not
+ * the superscript of P-25.3.3.3.1. Two atoms inside or more are not read so: their order is another matter.
+ */
+function insideAsSaid(way: { atoms: number[]; locants: string[] }, low: string): { atoms: number[]; locants: string[] } {
+  const inside = way.locants.findIndex((l) => l.includes("^"));
+  const edge = way.locants.filter((l) => !l.includes("^"));
+  if (inside < 0 || edge.length !== way.locants.length - 1) return way;
+  const [, n, letter] = /^(\d+)([a-z]?)$/.exec(edge[edge.length - 1])!;
+  const older = n + (letter ? String.fromCharCode(letter.charCodeAt(0) + 1) : "a");
+  if (!new RegExp(`(?<![\\da-z])${older}(?:[rsh]|xi)?(?![a-z])`).test(low)) return way;
+  return { atoms: [...way.atoms.filter((_, k) => k !== inside), way.atoms[inside]], locants: [...edge, older] };
 }
 
 /** The atoms round the edge of a part, from its lowest locant toward the next (P-25.3.1.3: side a is 1,2, side b 2,3). */

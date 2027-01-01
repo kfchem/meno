@@ -22,7 +22,7 @@ import { factsOf } from "./facts";
 import { valencesAt } from "./hydrogens";
 import { kekuleOrders, AROMATIC_BOND } from "./kekule";
 import { LOCANT_PARENTS, type EntryLocant } from "./locantParents";
-import { orientations, type Numbered } from "./locantFusion";
+import { aboutLarge, orientations, type Numbered } from "./locantFusion";
 import { vonBaeyer } from "./vonBaeyer";
 import { sharesThreeAtoms } from "./rings";
 import { CLASS, groupsOf, type Group } from "./locantGroups";
@@ -1320,8 +1320,9 @@ export function fusionNumbering(input: LocantsInput, name: string): { atoms: num
   const table = tableCandidates(c, c.systems[0].atoms)[0];
   const by = (cd: Candidate) => ({ atoms: cd.atoms, locants: cd.locants.map(written) });
   if (table && LOCANT_PARENTS.some((e) => (e.name === name || e.name === `${name}e`) && e.atoms.length === input.atoms.length)) return by(table);
-  const own = laidOut(c, c.systems[0])?.cands ?? twoLarge(c, c.systems[0]);
-  if (!own || inDoubt(c, own[0])) return null;
+  const laid = laidOut(c, c.systems[0])?.cands;
+  const own = laid ?? twoLarge(c, c.systems[0]) ?? threeLarge(c, c.systems[0]);
+  if (!own || (laid && inDoubt(c, own[0]))) return null;
   if (!table) return by(own[0]);
   const of = ({ atoms, locants }: Candidate) => atoms.map((a, k) => `${input.atoms[a].el}${written(locants[k])}:${c.around[a].map((b) => written(locants[atoms.indexOf(b)])).sort().join()}`).sort().join(" ");
   return of(table) === of(own[0]) ? by(own[0]) : "own";
@@ -1336,6 +1337,27 @@ function twoLarge(c: Ctx, sys: { atoms: number[]; rings: number[] }): Candidate[
   const all = twoRingFused(c, sys);
   const left = all.length ? meetingFirst(c, fusedRules(c, all, sys.atoms), sys) : [];
   return left.length && new Set(left.map((cd) => saidOf(c, cd))).size === 1 ? left : null;
+}
+
+/** Three rings of which one has more than eight atoms (`aboutLarge`): null where the numbers that the rules choose are not ones that every shape of it leaves. */
+function threeLarge(c: Ctx, sys: { atoms: number[]; rings: number[] }): Candidate[] | null {
+  const ways = aboutLarge(sys.rings.map((r) => c.rings[r]), (a) => c.input.atoms[a].el === "C");
+  if (!ways) return null;
+  const sure = new Set<Candidate>();
+  const all = ways.map((w) => {
+    const cd = inOrder(w.numbers);
+    if (w.sure) sure.add(cd);
+    return cd;
+  });
+  const left = meetingFirst(c, fusedRules(c, all, sys.atoms), sys);
+  return left.some((cd) => sure.has(cd)) && new Set(left.map((cd) => saidOf(c, cd))).size === 1 ? left : null;
+}
+
+/** A numbering with its atoms in the order of their locants. */
+function inOrder(w: Numbered): Candidate {
+  const keys = w.locants.map((l) => keyOfText(l.base, l.sup));
+  const order = w.atoms.map((_, k) => k).sort((p, q) => compareKeys(keys[p], keys[q]));
+  return { atoms: order.map((k) => w.atoms[k]), locants: order.map((k) => w.locants[k]), keys: order.map((k) => keys[k]) };
 }
 
 /**
@@ -1390,10 +1412,7 @@ export function laidOut(c: Pick<Ctx, "input" | "rings">, sys: { atoms: readonly 
   // "2a,4a,7a,7b" of cyclobuta[e]indene, are those of it leaning: these are taken, as a rule left open)
   const leaning = ways.every((w) => w!.length === 1) && sys.rings.some((r) => c.rings[r].length === 4);
   for (const all of ways.flatMap((w) => w!)) {
-    const ruled = (ways: readonly Numbered[]) => fusedRules(c as Ctx, ways.map((w) => {
-      const order = w.atoms.map((_, k) => k).sort((p, q) => compareKeys(keyOfText(w.locants[p].base, w.locants[p].sup), keyOfText(w.locants[q].base, w.locants[q].sup)));
-      return { atoms: order.map((k) => w.atoms[k]), locants: order.map((k) => w.locants[k]), keys: order.map((k) => keyOfText(w.locants[k].base, w.locants[k].sup)) };
-    }), sys.atoms);
+    const ruled = (ways: readonly Numbered[]) => fusedRules(c as Ctx, ways.map(inOrder), sys.atoms);
     const before = all.map((ways) => ways && ruled(ways));
     const cands = meetingFirst(c, before[2]!, sys);
     const key = saidOf(c, cands[0]);
