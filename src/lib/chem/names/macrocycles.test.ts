@@ -51,7 +51,6 @@ const KNOWN: [string, string][] = [
   ["5,10,15,20-tetraphenyl-21H,23H-porphine", meso(PH)],
   ["5,10,15,20-tetrakis(pentafluorophenyl)porphyrin", meso(F5)],
   ["2,3,7,8,12,13,17,18-octaethylporphyrin", "CCc1c(CC)c2cc3[nH]c(cc4nc(cc5[nH]c(cc1n2)c(CC)c5CC)c(CC)c4CC)c(CC)c3CC"],
-  ["chlorin", "C1CC2=CC3=NC(=CC4=CC=C(N4)C=C4C=CC(=N4)C=C1N2)C=C3"],
   // (hydrogen stated of nitrogen goes before what the word says; the two carbons keep theirs)
   ["22H,24H-chlorin", "C1Cc2cc3ccc([nH]3)cc3nc(cc4ccc([nH]4)cc1n2)C=C3"],
   ["bacteriochlorin", "C1CC2=NC1=CC1=CC=C(N1)C=C1CCC(=N1)C=C1C=CC(=C2)N1"],
@@ -68,6 +67,12 @@ const KNOWN: [string, string][] = [
 
 describe("large rings by the names they are known by", () => {
   it.each(KNOWN)("%s", (name, smiles) => expect(read(name)).toEqual([identity(input(smiles)).text]));
+
+  // (hydrogen on the nitrogens of the rings that are not reduced first, then on 21 and 23)
+  it.each([
+    ["chlorin", "C1Cc2cc3ccc([nH]3)cc3nc(cc4ccc([nH]4)cc1n2)C=C3", "C1CC2=CC3=NC(=CC4=CC=C(N4)C=C4C=CC(=N4)C=C1N2)C=C3"],
+    ["isobacteriochlorin", "C1CC2=NC1=CC1=NC(=CC3=CC=C(N3)C=C3C=CC(=C2)N3)CC1", "C1CC2=CC3=NC(CC3)=CC3=CC=C(N3)C=C3C=CC(=N3)C=C1N2"],
+  ])("%s has two forms", (name, ...forms) => expect(read(name)).toEqual(forms.map((s) => identity(input(s)).text)));
 
   it("each atom of a row has a place of its own", () => {
     for (const row of MACROCYCLES) {

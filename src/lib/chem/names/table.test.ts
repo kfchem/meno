@@ -55,8 +55,8 @@ describe("the one table of nomenclature", () => {
     expect(seen.filter((w, i) => seen.indexOf(w) !== i)).toEqual([]);
   });
 
-  // (an ion is read in a salt only: salts.test.ts; the letters of a group before an amino acid only: bottles.test.ts; one that asks for groups of its own, with them: others.test.ts)
-  it.each(TABLE.flatMap((r) => (!r.ion && !r.filled && !r.onAmino && shown(r) ? [[r.word, ...shown(r)!]] : [])))("%s reads to its structure: %s", (_word, name, smiles) => {
+  // (an ion is read in a salt only: salts.test.ts; the letters of a group before an amino acid only: bottles.test.ts; a word of two compounds, and indigo with its E: dyes.test.ts; one that asks for groups of its own, with them: others.test.ts)
+  it.each(TABLE.flatMap((r) => (!r.ion && !r.filled && !r.onAmino && !r.other && r.word !== "indigo" && shown(r) ? [[r.word, ...shown(r)!]] : [])))("%s reads to its structure: %s", (_word, name, smiles) => {
     const r = readName(name);
     // (a pyran without its hydrogen said is 2H or 4H)
     const other = /pyran$/.test(name) ? [key(smiles.replace("CC=CC=C1", "C=CCC=C1"))] : [];
