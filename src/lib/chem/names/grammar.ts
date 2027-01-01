@@ -31,10 +31,10 @@ export type Core = {
   /** The free valence is on the saturated parent's whole name ("propanyl"): its place is not said by the form (P-29.2 (2)). */
   onWhole?: true;
 };
-export type Item = { from: number; to: number; locants: string[] | null; n: number; group: Group | "acid hydrogen" };
+export type Item = { from: number; to: number; locants: string[] | null; n: number; group: Group | "acid hydrogen"; /** An acyl word right after another group, and whether the two stand in the order of their letters (P-14.5). */ close?: { ordered: boolean } };
 export type Hydro = { from: number; to: number; locants: string[] | null; n: number };
 export type Stereo = { word: string } | { label: string; locant: string };
-export type Group = { stereo: Stereo[]; items: Item[]; core: Core; loose?: "bracket"; hydro?: Hydro[] };
+export type Group = { stereo: Stereo[]; items: Item[]; core: Core; loose?: "bracket" | "acyl"; hydro?: Hydro[] };
 /** `free`: the acid groups that no group is named for have lost their hydrogen: an anion. */
 /** What joins like parents: a word of the table or a group with several free valences, and what each of those has at its end: "ethane-1,2-diylbis(oxy)". */
 export type Centre = { from: number; to: number; of: Group | { row: Row; isomer?: string }; arms?: { row: Row; n: number } };
@@ -167,11 +167,19 @@ export class Grammar {
         for (const g of this.group(next)) {
           // (the configuration stands before the whole of a name, P-91.2.1.1, never between its groups and its parent)
           if (g.group.stereo.length) continue;
-          out.push({ end: g.end, group: { ...g.group, items: [item, ...g.group.items] } });
+          const [first, ...rest] = g.group.items;
+          const close = next === end && first?.from === end && this.low[end] !== "(" && first.group !== "acid hydrogen" && isAcyl(first.group.core);
+          out.push({ end: g.end, group: { ...g.group, items: close ? [item, { ...first, close: { ordered: this.letters(item) <= this.letters(first) } }, ...rest] : [item, ...g.group.items] } });
           if (out.length > MOST_TREES) throw new OverBudget();
         }
       }
     return out;
+  }
+
+  /** What a group is put in order by: its name from the first letter that counts (P-14.5.1, P-14.5.2). */
+  private letters({ from, to, group }: Item): string {
+    const simple = group !== "acid hydrogen" && !group.items.length;
+    return this.low.slice(simple ? group.core.from : from, to).replace(/^(?:[^a-z]|(?:n|o|m|p|sec|tert)['\d]*[-,])+/, "");
   }
 
   private hydro(at: number): At<{ hydro: Hydro }>[] {
@@ -224,13 +232,14 @@ export class Grammar {
           for (const b of this.body(start)) out.push({ end: b.end, item: { from: at, to: b.end, locants, n: t.n, group: b.group } });
       }
     }
-    // (a group written without its brackets, P-16.5.1.1: what stands right before another group is taken as on it too)
+    // (a group written without its brackets, P-16.5.1.1: what stands right before another group is taken as on it too. On an acyl word that is
+    // how the name is used, "chloroacetyl", and no fault of it)
     for (let i = 0; i < out.length; i++) {
       const { item, end } = out[i];
       for (const c of this.cores(end, false)) {
         if (roleOf(c.core) !== "substituent") continue;
         const on = (inner: Item, locants: string[] | null) =>
-          out.push({ end: c.end, item: { from: at, to: c.end, locants, n: 1, group: { stereo: [], items: [inner], core: c.core, ...(needsGroup(c.core) && !locants ? {} : { loose: "bracket" as const }) } } });
+          out.push({ end: c.end, item: { from: at, to: c.end, locants, n: 1, group: { stereo: [], items: [inner], core: c.core, ...(needsGroup(c.core) && !locants ? {} : { loose: !locants && isAcyl(c.core) ? ("acyl" as const) : ("bracket" as const) }) } } });
         if (!item.locants || !needsGroup(c.core)) on(item, null);
         if (item.locants) on({ ...item, locants: null }, item.locants);
         if (out.length > MOST_TREES) throw new OverBudget();
@@ -436,6 +445,15 @@ function fitsRing(ending: Row, atoms: Ending[]): boolean {
 
 /** Two or more free valences, each for a single bond: "ethane-1,2-diyl". */
 const severalFree = (c: Core): boolean => !!c.end && c.end.row.kind === "valence" && c.end.row.value === 1 && !c.end.row.structure && c.end.n > 1;
+/** An acyl group with carbon to carry another group: C=O or SO2 held by it, with carbon on it. Not one held by the nitrogen of its amide. */
+function isAcyl({ base, end }: Core): boolean {
+  if (end) return end.row.kind === "acyl" && !fragmentOf(end.row).atoms.some((a) => a.el === "N");
+  if (!("row" in base) || base.row.kind !== "prefix" || (!base.row.structure && !base.isomer)) return false;
+  const f = fragmentOf(base.row, base.isomer ? base.row.isomers![base.isomer] : undefined);
+  const held = f.joins[0]?.atom;
+  const near = f.bonds.flatMap((b) => (b.a === held ? [{ el: f.atoms[b.b].el, order: b.order }] : b.b === held ? [{ el: f.atoms[b.a].el, order: b.order }] : []));
+  return near.some((n) => n.el === "O" && n.order === 2) && near.some((n) => n.el === "C");
+}
 const needsGroup = (c: Core): boolean => "row" in c.base && !!c.base.row.needs;
 const needy = (cores: At<{ core: Core }>[]) => cores.filter((c) => needsGroup(c.core));
 

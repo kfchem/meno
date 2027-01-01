@@ -108,9 +108,12 @@ function byTheRules(pieces: Piece[]): Piece[] {
     const kept = all.filter((p) => !faults.some((f) => p.faults.has(f)));
     return kept.length ? kept : all;
   };
-  const kept = without(without(pieces, "longer"), "terminal");
-  const single = kept.filter((p) => !(p.faults.has("place") && p.faults.has("bracket")));
-  return without(single.length ? single : kept, "place", "bracket");
+  const kept = without(without(without(pieces, "longer"), "terminal"), "parted");
+  const narrowed = (all: Piece[]) => {
+    const single = all.filter((p) => !(p.faults.has("place") && p.faults.has("bracket")));
+    return without(single.length ? single : all, "place", "bracket");
+  };
+  return [...narrowed(kept.filter((p) => !p.faults.has("beside"))), ...narrowed(kept.filter((p) => p.faults.has("beside")))];
 }
 
 function bracketFault(text: string, name: string): { said: string; at: number; to: number } | null {

@@ -16,9 +16,11 @@ export type Bond = { a: number; b: number; order: number };
 export type Mark = { label: string; locant: string; atom?: number; next?: number; from: number; to: number };
 /**
  * How a structure goes against the rules its name was read by: a place left out that had a choice, brackets left out, a place where groups
- * would have made the parent's chain longer (P-44.3), a ketone at a chain's end (P-64.1.1, P-66.6.1).
+ * would have made the parent's chain longer (P-44.3), a ketone at a chain's end (P-64.1.1, P-66.6.1). "parted" and "beside": a group and the
+ * acyl word right after it are read as two groups of one parent, which the rules ask for (P-16.5.1.1) and the names in use do not mean;
+ * "beside" where a name could be meant so.
  */
-export type Fault = "place" | "bracket" | "longer" | "terminal";
+export type Fault = "place" | "bracket" | "longer" | "terminal" | "parted" | "beside";
 export type Piece = {
   atoms: Atom[];
   bonds: Bond[];
@@ -78,6 +80,19 @@ function onChain(item: Item, { core }: Group): boolean {
   if (!("row" in core.base) || core.base.row.kind !== "parent" || core.base.row.structure !== "N" || core.end || on === "acid hydrogen" || !on.loose || item.locants || !isChain(on.core)) return false;
   const [inner] = on.items;
   return !inner.locants && inner.group !== "acid hydrogen" && (!inner.group.loose || isAmino(inner.group.core)) && (inner.group.items.length > 0 || !isChain(inner.group.core));
+}
+/**
+ * Whether a group and the acyl word right after it can be meant as two groups of one parent: they stand in the order of their letters ("aminobenzoyl"),
+ * the first is an alkyl group said to be on nitrogen, or the parent is a ring whose places are alike, as benzene, and its number is not a lone group's ("4-bromoacetylbenzene") or there is none and it is
+ * no halogen ("dimethoxyacetylbenzene").
+ * Never on an amino acid, where both would be on one nitrogen.
+ */
+function meantApart({ core, items }: Group, close: number, even: boolean): boolean {
+  const before = items[close - 1];
+  if ("row" in core.base && core.base.row.amino) return false;
+  const halogen = before.group !== "acid hydrogen" && "row" in before.group.core.base && /^\*(F|Cl|Br|I)$/.test(before.group.core.base.row.structure ?? "");
+  if (even && (before.locants ? before.locants[0] !== "1" : !halogen)) return true;
+  return items[close].close!.ordered || (!!before.locants && (before.locants.every((l) => /^N/.test(l)) && before.group !== "acid hydrogen" && isChain(before.group.core)));
 }
 const isAmino = ({ base }: Group["core"]): boolean => "row" in base && base.row.structure === "*N";
 const isChain = ({ base, unsaturated }: Group["core"]): boolean => "size" in base && !base.ring && !base.atoms.length && !unsaturated.length;
@@ -195,11 +210,14 @@ export class Builder {
     const count = g.items.reduce((n, i) => n + i.n, 0);
     if (filled && count !== filled) this.stop(say.groupsForPlaces(count, filled, this.said(g.core.from, g.core.to)), g.core);
     let out = this.core(g);
-    if (g.loose) out = out.map((p) => ({ ...p, faults: withFault(p.faults, g.loose!) }));
+    // (the one place of "acetyl" needs no number: in "2-bromoacetylpyridine" the 2 is the ring's)
+    if (g.loose) out = out.map((p) => (g.loose === "bracket" || (p.open.length === 1 && g.items[0].locants) ? { ...p, faults: withFault(p.faults, "bracket") } : p));
     // (the places that are given first, so that one left out is sought among those still free)
     const items = [...g.items.filter((i) => i.locants), ...g.items.filter((i) => !i.locants)];
     const older = items.some((i) => i.locants?.some((l) => /^([omp]|N)$/.test(l)));
     out = this.each(out, (bare) => items.reduce<Piece[]>((all, item) => this.each(all, (p) => this.item(p, item, g)), [older ? lettered(bare, items) : bare]));
+    const close = g.items.findIndex((i) => i.close);
+    if (close > 0) out = out.map((p) => ({ ...p, faults: withFault(p.faults, meantApart(g, close, p.even) ? "beside" : "parted") }));
     return out.map((p) => {
       const scope = { from: 0, to: p.atoms.length };
       const marks = g.stereo.map((s): Mark => {
@@ -464,7 +482,7 @@ export class Builder {
     const numbered = !row.amino && f.atoms.some((a) => /^\d/.test(a.locant));
     const open = f.atoms.flatMap((a, i) => (a.locant && (!numbered || /^\d/.test(a.locant)) ? [i] : []));
     const atoms = f.atoms.map(({ el, charge, h }) => ({ el, charge, h }));
-    const made = { atoms, bonds: f.bonds.slice(), places, open, join: f.joins[0] ?? null, tail: 0, chain: 0, even: open.length === atoms.length && atoms.every((a) => a.el === "C" && a.h === atoms[0].h), faults: new Set<Fault>(), esters: [] as Piece["esters"], ketones: [], ...(f.centres?.length ? { acids: [{ hand, centres: f.centres }] } : {}) };
+    const made = { atoms, bonds: f.bonds.slice(), places, open, join: f.joins[0] ?? null, tail: 0, chain: row.kind === "prefix" && row.structure === "*C(=O)C" ? 2 : 0, even: open.length === atoms.length && atoms.every((a) => a.el === "C" && a.h === atoms[0].h), faults: new Set<Fault>(), esters: [] as Piece["esters"], ketones: [], ...(f.centres?.length ? { acids: [{ hand, centres: f.centres }] } : {}) };
     const marks = (row.marks?.split(",") ?? []).map((m) => ({ label: m.slice(-1), locant: m.slice(0, -1), from: 0, to: atoms.length, atom: places.get(m.slice(0, -1)), next: places.get(String(Number(m.slice(0, -1)) + 1)) }));
     if (row.ester) made.esters = acidOxygens(f);
     if (row.kind !== "class" && row.kind !== "centre") return { ...made, marks };
