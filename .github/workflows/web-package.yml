@@ -1,0 +1,65 @@
+# The package for web pages, staged on npm for the maintainer to approve (docs/RELEASING.md, The package for web pages).
+# Nothing secret: npm trusts this workflow by its file name, through the token GitHub gives the job (id-token).
+name: Web package
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release's tag, such as v0.1.40"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-package
+  cancel-in-progress: false
+
+jobs:
+  # Builds and tests with no right to publish, as all the packages' own scripts run here.
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: The tag is the package's number
+        env:
+          TAG: ${{ inputs.tag }}
+        run: test "$TAG" = "v$(node -p 'require("./package.json").version')"
+      - run: npx vitest run src/web scripts/licenses/elementNotices.test.mjs
+      - run: npm run build-web
+      - run: mkdir packed && npm pack ./dist-web --ignore-scripts --pack-destination packed
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: packed
+          path: packed/*.tgz
+          if-no-files-found: error
+
+  stage:
+    needs: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: packed
+      - run: npm install --global npm@11.17.0
+      # npm stage publish packs the folder it is in: the packed file is unpacked, and nothing of it is run.
+      - run: tar -xzf kfchem-meno-*.tgz
+      - run: npm stage publish --ignore-scripts
+        working-directory: package
