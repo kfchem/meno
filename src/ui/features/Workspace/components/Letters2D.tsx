@@ -16,7 +16,7 @@ const ORDER = 30;
  * those to come at no strength. Their letters are set once, at the larger of their two sizes, and only moved, sized, coloured and faded on
  * the way. `ready` is told once all are set. `typeface`, the words' own, where it is not the labels'.
  */
-export function Letters2D({ letters, u, ready, typeface }: { letters: readonly Letters[]; u: number; ready: () => void; typeface?: string }) {
+export function Letters2D({ letters, u, ready, typeface, strength = 1 }: { letters: readonly Letters[]; u: number; ready: () => void; typeface?: string; /** How strong all of them are. */ strength?: number }) {
   const { opts } = useDrawnLayout();
   const family = typeface ?? opts.fontFamily ?? "Arial";
   const fallback = useMemo(() => needsFallback(letters.map((l) => l.text)), [letters]);
@@ -40,14 +40,14 @@ export function Letters2D({ letters, u, ready, typeface }: { letters: readonly L
     under.current = now;
     letters.forEach((l, i) => {
       const at = lettersAt(l, u, ink);
-      if (same && l.a.x === l.b.x && l.a.y === l.b.y && l.a.size === l.b.size && (l.colors[0] ?? ink) === (l.colors[1] ?? ink)) return batch.fadeKey(String(i), at.strength);
+      if (same && l.a.x === l.b.x && l.a.y === l.b.y && l.a.size === l.b.size && (l.colors[0] ?? ink) === (l.colors[1] ?? ink)) return batch.fadeKey(String(i), at.strength * strength);
       const size = Math.max(l.a.size, l.b.size);
       const runs = drawnLetters({ ...l, x: at.x, y: at.y, size: at.size, sub: false }, set, cuts, l.family && own[l.family]).map((r) => ({ ...r, y: at.y, size: atSize(size, 1), scale: at.size / size, color: at.color }));
-      batch.set(String(i), l, runs, at.strength);
+      batch.set(String(i), l, runs, at.strength * strength);
     });
     batch.keepOnly(new Set(letters.map((_, i) => String(i))));
     invalidate();
-  }, [batch, letters, u, ink, family, own, cuts, opts, invalidate]);
+  }, [batch, letters, u, strength, ink, family, own, cuts, opts, invalidate]);
   const latest = useRef(ready);
   latest.current = ready;
   useLayoutEffect(() => {

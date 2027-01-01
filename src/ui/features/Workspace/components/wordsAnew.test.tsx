@@ -11,6 +11,7 @@ import Captions2D from "./Captions2D";
 import ThingWays2D from "./ThingWays2D";
 import { mountedOn } from "./pageMounted.fixture";
 import { heard } from "./pressHeld";
+import { tooMany } from "./wordsAnew";
 import type { Letters } from "../presenting/wordsBetween";
 
 vi.mock("../../../fonts/typefaces", async (real) => ({ ...(await real<object>()), useLabelFontUrl: () => "a.woff", useCutUrls: () => ({ "": "a.woff" }), useTypefaces: () => 0 }));
@@ -20,14 +21,14 @@ type Drawn = { text: string; x: number; y: number; size: number; color: string; 
 const page2d = vi.hoisted(() => ({ late: 0, sets: new Map<object, { group: unknown; drawn: unknown[] }>() }));
 vi.mock("./Labels2D", async (real) => ({
   ...(await real<object>()),
-  WholeTexts2D: ({ texts, onDrawn, seenAs }: { texts: { x: number; y: number; text: string; fontPx: number }[]; onDrawn?: (t: unknown) => void; seenAs?: { current: number } }) => {
+  WholeTexts2D: ({ texts, onDrawn, seenAs, opacity }: { texts: { x: number; y: number; text: string; fontPx: number }[]; onDrawn?: (t: unknown) => void; seenAs?: { current: number }; opacity?: { readonly current: number } }) => {
     const group = useRef(null);
     const me = useRef({}).current;
     const wait = useRef({ of: texts, left: 0 });
     if (wait.current.of !== texts) wait.current = { of: texts, left: page2d.late };
     useFrame(() => {
       if (wait.current.left-- > 0) return;
-      page2d.sets.set(me, { group: group.current, drawn: texts.map((t) => ({ text: t.text, x: t.x, y: t.y, size: t.fontPx, color: "", k: 1 })) });
+      page2d.sets.set(me, { group: group.current, drawn: texts.map((t) => ({ text: t.text, x: t.x, y: t.y, size: t.fontPx, color: "", k: opacity?.current ?? 1 })) });
       if (seenAs) seenAs.current = 1;
       onDrawn?.(texts);
     });
@@ -38,12 +39,12 @@ vi.mock("./Labels2D", async (real) => ({
 vi.mock("./Letters2D", async () => {
   const { lettersAt } = await import("../presenting/wordsBetween");
   return {
-    Letters2D: ({ letters, u, ready }: { letters: readonly Letters[]; u: number; ready: () => void }) => {
+    Letters2D: ({ letters, u, ready, strength = 1 }: { letters: readonly Letters[]; u: number; ready: () => void; strength?: number }) => {
       const group = useRef(null);
       const me = useRef({}).current;
       const left = useRef(page2d.late);
       useLayoutEffect(() => {
-        page2d.sets.set(me, { group: group.current, drawn: letters.map((l) => ({ text: l.text, ...lettersAt(l, u, "#000000"), k: lettersAt(l, u, "#000000").strength })) });
+        page2d.sets.set(me, { group: group.current, drawn: letters.map((l) => ({ text: l.text, ...lettersAt(l, u, "#000000"), k: lettersAt(l, u, "#000000").strength * strength })) });
       });
       useFrame(() => {
         if (left.current-- === 0) ready();
@@ -154,18 +155,39 @@ describe("words changed by no hand go over", () => {
     for (const f of [...sized, ...coloured]) for (const t of f) expect(t.k).toBe(1);
   });
 
-  it("changed again in the middle, goes on from what is drawn", async () => {
+  it("changed again on the way, are there at once, whole, and nothing of the others; so for as long as an undo is held down", async () => {
     const p = await page();
-    const id = await p.put("add reflux");
-    const half = last(await p.after(() => p.st().updateCaption(id, { text: "add heated" }), 6));
-    const k = strengthOf(half, "heated");
-    expect(k).toBeGreaterThan(0.2);
-    expect(k).toBeLessThan(0.8);
-    const back = await p.after(() => p.doc.undo());
-    const wordIn = (f: readonly Drawn[], first: string) => f.find((t) => t.text[0] === first)?.k ?? 0;
-    expect(wordIn(back[0], "h")).toBeGreaterThan(k - 2 * ONE);
-    expect(wordIn(back[0], "h")).toBeLessThanOrEqual(k + 1e-9);
-    expect(last(back).map((t) => t.text)).toEqual(["add reflux"]);
+    const id = await p.put("add w0");
+    for (let k = 1; k <= 8; k++) await p.after(() => p.st().updateCaption(id, { text: `add w${k}` }), 24);
+    // (one undo every three frames: the first goes over, and each after it is the words as they are, to be read)
+    await p.after(() => p.doc.undo(), 3);
+    for (let k = 6; k >= 0; k--) {
+      const f = last(await p.after(() => p.doc.undo(), 3));
+      expect(f.map((t) => [t.text, t.k])).toEqual([[`add w${k}`, 1]]);
+    }
+  });
+
+  it("taken off on their way, go as evenly as any words: their letters no stronger than they are", async () => {
+    /** How strong the letters of "add" are, frame by frame, as the words go. */
+    const going = async (changed: boolean) => {
+      const p = await page();
+      const id = await p.put("add reflux");
+      if (changed) await p.after(() => p.st().updateCaption(id, { text: "add heated" }), 4);
+      return (await p.after(() => p.st().removeCaption(id), 8)).map((f) => Math.max(0, ...f.filter((t) => t.text.startsWith("add")).map((t) => t.k)));
+    };
+    const [still, onWay] = [await going(false), await going(true)];
+    expect(still[0]).toBeLessThan(1);
+    expect(last(still)).toBeLessThan(0.25);
+    onWay.forEach((k, i) => expect(k).toBeCloseTo(still[i], 6));
+  });
+
+  it("more of them than are worked out in a moment are there at once, counted before any is", async () => {
+    const long = Array.from({ length: 400 }, (_, i) => `word${i}`).join(" ");
+    expect([tooMany("add reflux"), tooMany(long), tooMany("a\tb\n".repeat(80)), tooMany("x".repeat(300))]).toEqual([false, true, true, true]);
+    const p = await page();
+    const id = await p.put(long);
+    const frames = await p.after(() => p.st().updateCaption(id, { text: long.replace(/word/g, "other") }), 3);
+    for (const f of frames) for (const t of f) expect(t.k).toBe(1);
   });
 
   it("a cell of a table so too, the others standing or going to their places", async () => {

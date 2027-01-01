@@ -308,9 +308,13 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   in one time, `base`, by the same share in every frame, the light and shade
   behind them along with them, from the frame the new letters are set in: till
   then the words stand as they were. None goes through the line of the arrow
-  it stands by: it fades there and comes where it is to be. Another change on
-  the way goes on from what is drawn. Words written by hand are there as they
-  are typed; words of more than 800 pieces, and those a hand sizes, at once.
+  it stands by: it fades there and comes where it is to be. Changed again on
+  the way, they are there at once, whole, and nothing is left of the letters
+  before; so for as long as such changes come one on another, so that each
+  step can be read while an undo is held down. Words taken off on the way go
+  as strong as they are. Words written by hand are there as they are typed;
+  more than 150 words, in a table in all its cells, and those a hand sizes,
+  at once: they are counted before anything of the way is worked out.
 - **A chip under a stack or a molecule** (`pageGl/PagePlaced`), its box, its
   words and its icons together, comes evenly over `base` and goes so, by a
   menu, Undo and Redo, still drawn where it was as it goes; there at once

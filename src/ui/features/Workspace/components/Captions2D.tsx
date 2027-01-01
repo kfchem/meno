@@ -318,7 +318,7 @@ const CaptionWords = memo(function CaptionWords({ arrows, c, out, aside, set, se
         ))}
       </group>
       {anew?.letters.map((l) => (
-        <LettersOnWay key={`anew-${l.n}`} way={l} typeface={c.font} />
+        <LettersOnWay key={`anew-${l.n}`} way={l} typeface={c.font} strength={strong.current} />
       ))}
       {laid.rules && <TableRules2D rules={laid.rules} fadeIn={fadeIn && !whole} at={c} strength={strong.current} />}
       {numbers && <NumbersLit2D places={numbers} fs={fs} lit={numbersLit} />}

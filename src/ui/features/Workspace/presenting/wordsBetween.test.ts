@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { ACS_LABEL_SET, placeLabel, type PlacedRun } from "../../../../lib/chem/layout2d";
 import { wordsFontPx, wordsLabelSet, wordsSet, type Words } from "../../../../lib/chem/captions";
-import { lettersAt, lettersOnward, lettersPast, shared, wordsBetween, type Letters } from "./wordsBetween";
+import { lettersAt, lettersPast, shared, wordsBetween, type Letters } from "./wordsBetween";
 
 const sizes = { fontPx: 1, pointPx: 0.1 };
 const words = (text: string, more: Partial<Words> = {}): Words => ({ text, x: 0, y: 0, ...more });
@@ -108,32 +108,6 @@ describe("words changed where they stand, by no hand", () => {
     const went = (l: Letters) => l.b.x - l.a.x;
     expect(Math.abs(went(yields))).toBeGreaterThan(0.1);
     expect([went(gone), went(come)]).toEqual([expect.closeTo(went(yields), 9), expect.closeTo(went(yields), 9)]);
-  });
-
-  it("line by line, a line the same in both stays, and of one written otherwise its letters", () => {
-    const all = here(words("one line\nand two"), words("one line\nand three"), "lines");
-    expect([said(all, "stays")[0], said(all, "stays").slice(1).join(""), said(all, "goes").join(""), said(all, "comes").join("")]).toEqual(["one line", "and t", "wo", "hree"]);
-  });
-
-  it("changed again on the way, sets out from what is drawn; undone there, all of it comes back so", () => {
-    const [a, b] = [words("H2SO4, reflux"), words("H2SO4, 80 h")];
-    const u = 0.4;
-    const first = here(a, b);
-    const seen = (all: readonly Letters[], k: number) =>
-      all
-        .flatMap((l) => {
-          const s = lettersAt(l, k, "#000000");
-          return s.strength > 1e-9 ? [...l.text].map((ch, i) => ({ ch, x: i ? null : s.x, k: s.strength })) : [];
-        })
-        .sort((p, q) => p.ch.localeCompare(q.ch) || p.k - q.k);
-    const back = lettersOnward(first, u, here(b, a, "letters"), { x: 0, y: 0 }, ACS_LABEL_SET, "#000000");
-    // (as many letters, each as strong as it was)
-    expect(seen(back, 0).map((s) => [s.ch, s.k.toFixed(9)])).toEqual(seen(first, u).map((s) => [s.ch, s.k.toFixed(9)]));
-    // (and where they were: the first of each piece)
-    for (const p of seen(first, u)) if (p.x != null) expect(seen(back, 0).some((q) => q.ch === p.ch && Math.abs(q.x! - p.x!) < 1e-9)).toBe(true);
-    expect(seen(back, 1).map((s) => s.ch).join("")).toBe(seen(here(a, a, "letters"), 1).map((s) => s.ch).join(""));
-    // (none of it drawn twice on the way back: what had begun to go is what comes)
-    expect(back.filter((l) => l.text === "r")).toHaveLength(1);
   });
 
   it("goes through no line of an arrow: fades where it was, and comes where it is to be", () => {
