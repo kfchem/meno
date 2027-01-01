@@ -28,7 +28,7 @@ type Base = (typeof LAID)[number];
 const wordOf = (words: Readonly<Record<string, number>>, n: number) => Object.keys(words).find((w) => words[w] === n)!;
 const numbered = (place: string): number => (place.startsWith("N") ? 0 : parseInt(place, 10) + (place.endsWith("'") ? 0.5 : 0));
 
-function nearOf(m: IdentityInput): Near {
+export function nearOf(m: IdentityInput): Near {
   const near: Near = m.atoms.map(() => []);
   for (const b of m.bonds) {
     near[b.a].push({ to: b.b, order: b.order });
@@ -61,7 +61,7 @@ function laidOn(base: Base, m: IdentityInput, near: Near, x: number, sugar: numb
 }
 
 /** The structure with only what hangs together with `a`, the bonds of `cut` taken out; the other atoms keep their numbers and are nothing. */
-function partWith(m: IdentityInput, a: number, cut: (b: IdentityInput["bonds"][number]) => boolean): IdentityInput {
+export function partWith(m: IdentityInput, a: number, cut: (b: IdentityInput["bonds"][number]) => boolean): IdentityInput {
   const bonds = m.bonds.filter((b) => !cut(b));
   const near = nearOf({ ...m, bonds });
   const held = new Set([a]);

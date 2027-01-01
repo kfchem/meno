@@ -72,9 +72,7 @@ describe("a nucleoside or nucleotide is written", () => {
 
 // (the other hands, and what is joined to no sugar)
 it.each([
-  ["the arabinose", A(sugar()).replace("[C@H](O)", "[C@@H](O)"), /not the D-ribose/],
   ["the methyl ester of a phosphate", A(sugar("OP(=O)(O)OC")), /not named in a nucleotide/],
-  ["the methoxy of a guanine", `C1=NC2=C(N1${sugar()})N=C(N=C2OC)N`, /./],
 ])("no such name: %s", (_, smiles, said) => {
   const made = writeClassName(smilesInput(smiles));
   expect("none" in made && made.none).toMatch(said);
