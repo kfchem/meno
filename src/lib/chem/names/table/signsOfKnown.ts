@@ -19,7 +19,7 @@ export const SIGN_OF_KNOWN: ReadonlyMap<string, "+" | "-"> = new Map([
   ...words("-", "beta-sitosterol; sitosterol; levonorgestrel; cholesteryl acetate"),
   // drugs, vitamins and what the cell makes
   ...words("-", "epicatechin gallate; epicatechin 3-gallate; epicatechin 3-o-gallate; epigallocatechin gallate; epigallocatechin 3-gallate; epigallocatechin 3-o-gallate; egcg"),
-  ...words("-", "lamivudine; 3tc; didanosine; penicillamine"),
+  ...words("-", "phenylephrine; levodopa; lamivudine; 3tc; didanosine; penicillamine"),
   ...words("+", "prostaglandin f2alpha; pgf2alpha; dinoprost; 6-aminopenicillanic acid; 6-apa; biotin; vitamin b7; pantothenic acid; vitamin b5"),
   ...words("+", "lactose; maltose; cellobiose; trehalose; alpha,alpha-trehalose"),
   ...words("-", "salicin"),

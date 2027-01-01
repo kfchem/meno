@@ -349,7 +349,7 @@ function byTheRules(pieces: Piece[]): Piece[] {
     const kept = all.filter((p) => !faults.some((f) => p.faults.has(f)));
     return kept.length ? kept : all;
   };
-  const kept = without(without(without(without(pieces, "spread"), "longer"), "terminal"), "parted");
+  const kept = without(without(without(without(without(pieces, "spread"), "longer"), "terminal"), "parted"), "never");
   const narrowed = (all: Piece[]) => {
     const single = all.filter((p) => !(p.faults.has("place") && p.faults.has("bracket")));
     return without(single.length ? single : all, "place", "bracket");
@@ -362,6 +362,7 @@ function byTheRules(pieces: Piece[]): Piece[] {
   // (and of each, the groups that stand in a row without brackets each on the next one before all on the parent)
   const meant = [is("apart", "word"), kept.filter((p) => !["apart", "word", "beside"].some((f) => p.faults.has(f as Fault))), is("beside")]
     .flatMap(after("strung"))
+    .flatMap(after("second"))
     .flatMap(narrowed);
   return after("branched")(meant).flat();
 }

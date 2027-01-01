@@ -62,11 +62,11 @@ describe("groups before amine without brackets: on the nitrogen, or on the group
   // (P-16.5.1.1 puts a group on a group in brackets, which leaves the nitrogen for both here; the words are in use for the other as well)
   reads([
     ["phenylethylamine", "c1ccccc1NCC", "NCCc1ccccc1", "NC(C)c1ccccc1"],
-    ["aminoethylamine", "NNCC", "NCCN", "NC(C)N"],
-    ["hydroxyethylamine", "ONCC", "NCCO", "NC(C)O"],
+    ["aminoethylamine", "NNCC", "NCCN"],
+    ["hydroxyethylamine", "ONCC", "NCCO"],
     ["cyclohexylmethylamine", "C1CCCCC1NC", "NCC1CCCCC1"],
     // (the group on the nitrogen of the first amino is without its brackets either way)
-    ["dimethylaminoethylamine", "NCCN(C)C", "NC(C)N(C)C"],
+    ["dimethylaminoethylamine", "NCCN(C)C"],
     // (a place says it, and so does a word of alkyl groups only)
     ["2-phenylethylamine", "NCCc1ccccc1"],
     ["N-phenylethylamine", "c1ccccc1NCC"],

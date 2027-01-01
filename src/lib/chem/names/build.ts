@@ -19,6 +19,8 @@ import { isAlkyl, isPhenyl, onParent, onRing, OverBudget } from "./grammar";
 import { HYDRONATED, recharged, YLIUM } from "./ions";
 import type { Centre, Ending, Group, Hydro, Item, Whole } from "./grammar";
 import { arrangements, benzenes, bondsOf, paired, understood } from "./rings";
+import { meantPlace } from "./meantPlaces";
+import type { Meant } from "./meantPlaces";
 import * as say from "./refusals";
 
 export type Atom = { el: string; charge: number; h: number; isotope?: number };
@@ -33,9 +35,10 @@ export type Mark = { label: string; locant: string; atom?: number; next?: number
  * begins with an acyl word, as "acetylacetone". "branched": a group on the carbon with an alkyl group's free valence, as "1-methylpropyl", which the
  * preferred names have as "butan-2-yl" (P-29.3.2.1, P-29.3.2.2). "strung": two groups without brackets are both on what comes after them, where the first is meant
  * for the second, as in "carboxymethylamino". "spread": isotopes are said of the groups after them as well as of the parent, where they are
- * the nearest part's (P-82.2.1).
+ * the nearest part's (P-82.2.1). "second" and "never": a group on an ethyl or a propyl group that N, O or S holds is not where general use has it
+ * (./meantPlaces).
  */
-export type Fault = "place" | "bracket" | "longer" | "terminal" | "aldehyde" | "parted" | "beside" | "apart" | "word" | "strung" | "branched" | "spread";
+export type Fault = "place" | "bracket" | "longer" | "terminal" | "aldehyde" | "parted" | "beside" | "apart" | "word" | "strung" | "branched" | "spread" | "second" | "never";
 export type Piece = {
   atoms: Atom[];
   bonds: Bond[];
@@ -73,6 +76,8 @@ export type Piece = {
   acids?: { hand: Hand | null; /** It is no centre where two of its groups are alike. */ spatial?: true; centres: NonNullable<Fragment["centres"]> }[];
   /** The words in it that say a configuration by themselves. */
   words?: WordHands[];
+  /** A group on a short chain without its place: how that place is meant where N, O or S holds the chain. */
+  held?: Meant;
 };
 /**
  * A word with the configuration it says of its OWN structure (`f`, its atoms here from `from` on): `marks` are letters of that structure, not of what
@@ -93,6 +98,8 @@ export class NotBuilt extends Error {
 
 const withFault = (f: ReadonlySet<Fault>, ...more: Fault[]): ReadonlySet<Fault> => (more.length ? new Set([...f, ...more]) : f);
 /** Whether an atom of a chain, a saturated ring or a hydride can be named with a bonding number: two or more above its usual one, to its highest (P-14.1.2, P-14.1.3). */
+/** The faults of a chain whose group's place general use says: that place is open no more. */
+const meantFaults = (f: ReadonlySet<Fault>, meant: Meant): ReadonlySet<Fault> => withFault(new Set([...f].filter((x) => x !== "place")), ...(meant === "first" ? [] : [meant]));
 const bondsHigher = (el: string, n: number): boolean => {
   const [usual, most = usual] = valencesAt(el);
   return n > usual && n <= most && (n - usual) % 2 === 0;
@@ -133,6 +140,15 @@ const aldehydic = (p: Piece, at: number) => p.atoms[at].el === "C" && p.atoms[at
   // (on nitrogen it is an amide's: "(phenylformamido)")
   && p.bonds.every((b) => (b.a !== at && b.b !== at) || p.atoms[b.a === at ? b.b : b.a].el !== "N");
 const copy = (p: Piece): Piece => ({ ...p, atoms: p.atoms.map((a) => ({ ...a })), bonds: p.bonds.slice(), places: new Map(p.places), marks: p.marks.slice(), esters: p.esters.slice(), ketones: p.ketones.slice() });
+
+/** A word that means one of its two forms by itself, in that form unless a group is where the other one has it: "3-methylxanthine" is 7H, "9-methylxanthine" is not. */
+function inItsForm(g: Group): Group {
+  const { base, end } = g.core;
+  if (!("row" in base) || !base.row.alone) return g;
+  const { unless, structure, locants } = base.row.alone;
+  if (g.items.some((i) => i.locants?.includes(unless)) || end?.locants?.includes(unless)) return g;
+  return { ...g, core: { ...g.core, base: { ...base, row: { ...base.row, structure, locants } } } };
+}
 
 /** A chain whose double bonds have no places of their own but hands with places: each is the lower place of its double bond (P-31.1.4.3.4), "(9Z)-octadecenoic acid". */
 function placedByHands(g: Group): Group {
@@ -373,7 +389,7 @@ export class Builder {
   }
 
   group(said: Group): Piece[] {
-    const g = placedByHands(said);
+    const g = inItsForm(placedByHands(said));
     const filled = "row" in g.core.base ? g.core.base.row.filled : undefined;
     const count = g.items.reduce((n, i) => n + i.n, 0);
     if (filled && count !== filled) this.stop(say.groupsForPlaces(count, filled, this.said(g.core.from, g.core.to)), g.core);
@@ -421,6 +437,11 @@ export class Builder {
     if (chained || split || (THIOPHENYL === this.name.slice(g.core.from, g.core.to).toLowerCase() && g.loose && isAlkylItem(g.items[0]))) out = out.map((p) => ({ ...p, faults: withFault(p.faults, "strung") }));
     // (an alkyl group on thioacetamide's carbon would have made that chain longer, P-44.3: "2-methylthioacetamide" is (methylthio)acetamide)
     if ("row" in g.core.base && g.core.base.row.structure === "NC(=S)C" && g.items.some((i) => isAlkylItem(i) && !onNitrogen(i))) out = out.map((p) => ({ ...p, faults: withFault(p.faults, "longer") }));
+    // (two alkyl groups in brackets and one more are an amine's three: "bis(2-hydroxyethyl)dodecylamine" has none of them on the chain)
+    if (amine && g.items.length === 1 && g.items[0].group !== "acid hydrogen" && g.items[0].n === 1 && g.items[0].group.loose === "row" && isAlkylItem(g.items[0])) {
+      const [inner, more] = g.items[0].group.items;
+      if (!more && inner?.n === 2 && !inner.locants && isAlkylItem(inner) && this.name[inner.to - 1] === ")") out = out.map((p) => ({ ...p, faults: withFault(p.faults, "never") }));
+    }
     // (on urea: the nitroso group and the other on one nitrogen, an acyl group on the other one)
     if (aside && isUrea(g)) {
       const one = g.items.some(isNitroso);
@@ -466,7 +487,8 @@ export class Builder {
       const aldehyde = !clear && p.atoms.length > 2 && p.ketones.some((a) => p.atoms[a].h > 0);
       const terminal = aldehyde || (!clear && p.atoms.length > 2 && p.ketones.some(ends));
       const formyl = aldehyde && p.ketones.length === 1 ? { formyl: p.ketones[0] } : {};
-      return { ...p, ...formyl, marks: [...p.marks, ...marks], ketones: [], faults: withFault(p.faults, ...(terminal ? (["terminal"] as const) : []), ...(aldehyde ? (["aldehyde"] as const) : [])) };
+      const place = meantPlace(g, p);
+      return { ...p, ...formyl, ...(place && !place.own ? { held: place.meant } : {}), marks: [...p.marks, ...marks], ketones: [], faults: withFault(place?.own ? meantFaults(p.faults, place.meant) : p.faults, ...(terminal ? (["terminal"] as const) : []), ...(aldehyde ? (["aldehyde"] as const) : [])) };
     });
   }
 
@@ -738,7 +760,8 @@ export class Builder {
       if (q.acids) out.acids = [...(out.acids ?? []), ...q.acids.map((x) => ({ ...x, centres: x.centres.map((c) => ({ ...c, atom: c.atom + from, neighbours: c.neighbours.map((n) => (n < 0 ? n : n + from)) })) }))];
     });
     if ((this.atoms += out.atoms.length) > MOST_ATOMS) throw new OverBudget();
-    return { ...out, faults: withFault(withFault(p.faults, ...q.faults), ...faults) };
+    const inner = q.held && at.every((a) => /^[NOS]$/.test(p.atoms[a].el)) ? meantFaults(q.faults, q.held) : q.faults;
+    return { ...out, faults: withFault(withFault(p.faults, ...inner), ...faults) };
   }
 
   /** `n` hydrogens of an atom given up for bonds. */
@@ -1257,6 +1280,8 @@ function lettered(p: Piece, items: readonly Item[]): Piece {
   const out = copy(p);
   const nitrogens = p.atoms.flatMap((a, i) => (a.el === "N" && a.h > 0 ? [i] : []));
   if (!p.places.has("N") && nitrogens.length === 1) out.places.set("N", nitrogens[0]);
+  // (piperazine's two are alike while nothing is on its carbons)
+  if (nitrogens.length === 2 && !p.join && p.atoms.length === 6 && p.bonds.length === 6 && nitrogens[1] - nitrogens[0] === 3 && p.atoms.every((a) => a.el === "N" || a.h === 2) && items.every((i) => i.locants?.every((l) => /^N'?$/.test(l)))) ["N", "N'"].forEach((l, k) => out.places.set(l, nitrogens[k]));
   const rings = benzenes(p.atoms.map((a) => a.el), p.bonds);
   const ring = rings[0];
   if (rings.length !== 1) return out;

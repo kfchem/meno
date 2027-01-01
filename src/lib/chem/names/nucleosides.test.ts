@@ -9,7 +9,7 @@ const NUCLEOSIDE_ANSWERS: readonly (readonly [1 | 2 | 3, string, string])[] = [
   [1, "adenine", "C1=NC(=C2C(=N1)N(C=N2))N"],
   [1, "guanine", "C1=NC2=C(N1)N=C(NC2=O)N"],
   [1, "hypoxanthine", "C1=NC2=C(N1)N=CNC2=O"],
-  [1, "xanthine", "C1=NC2=C(N1)NC(=O)NC2=O"],
+  [1, "xanthine", "C1=NC2=C(N1)C(=O)NC(=O)N2"],
   [1, "cytosine", "C1=CC(=NC(=O)N1)N"],
   [1, "uracil", "C1=CC(=O)NC(=O)N1"],
   [1, "thymine", "C1=C(C)C(=O)NC(=O)N1"],

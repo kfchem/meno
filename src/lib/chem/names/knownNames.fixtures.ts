@@ -229,6 +229,8 @@ export const KNOWN_STRUCTURES: readonly (readonly [string, string])[] = [
   ["liothyronine", "C1=CC(=C(C=C1OC2=C(C=C(C=C2I)C[C@@H](C(=O)O)N)I)I)O"],
   ["d-penicillamine", "CC(C)([C@H](C(=O)O)N)S"],
   ["l-pyroglutamic acid", "C1CC(=O)N[C@@H]1C(=O)O"],
+  ["phenylephrine", "CNC[C@H](O)C1=CC(O)=CC=C1"],
+  ["levodopa", "N[C@@H](CC1=CC=C(O)C(O)=C1)C(=O)O"],
   ["aspartame", "COC(=O)[C@H](CC1=CC=CC=C1)NC(=O)[C@H](CC(=O)O)N"],
   ["captopril", "C[C@H](CS)C(=O)N1CCC[C@H]1C(=O)O"],
 ];
