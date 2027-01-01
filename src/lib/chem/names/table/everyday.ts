@@ -192,6 +192,7 @@ const OTHER_PARENTS: Row[] = [
 const GROUPS: Row[] = [
   old("vinyl", "prefix", "*C=C", "P-32.3", ["1", "2"]),
   old("allyl", "prefix", "*CC=C", "P-32.3", ["1", "2", "3"]),
+  ...["ethylenimino", "ethyleneimino"].map((w) => old(w, "prefix", "*N1CC1", "P-29.3.3", ["1", "2", "3"])),
   ...["gamma,gamma-dimethylallyl", "\u03b3,\u03b3-dimethylallyl"].map((w) => old(w, "prefix", "*CC=C(C)C", "P-32.3", ["1", "2", "3", "4", ""])),
   old("prenyl", "prefix", "*CC=C(C)C", "P-32.3", ["1", "2", "3", "4", ""]),
   old("propargyl", "prefix", "*CC#C", "P-32.3", undefined, none),
@@ -283,6 +284,7 @@ export const DERIVATIVES: Row[] = [
   old("oxime", "derivative", "*=NO", "P-68.3.1.1.2"),
   old("hydrazone", "derivative", "*=NN", "P-68.3.1.2.2"),
   old("semicarbazone", "derivative", "*=NNC(=O)N", "P-68.3.1.2.5"),
+  old("thiosemicarbazone", "derivative", "*=NNC(=S)N", "P-68.3.1.2.5"),
   OXIDE,
   N_OXIDE,
   ANHYDRIDE,
@@ -291,5 +293,18 @@ export const DERIVATIVES: Row[] = [
   HYDRATE,
   MONOHYDRATE,
 ];
+
+/** The compound an oxime or a hydrazone with groups of its own is made with, by its name's end, and the atom those groups are on where none is said (P-68.3.1.1.2, P-68.3.1.2.2): "acetone O-methyloxime". */
+export const MADE_WITH: Readonly<Record<string, { of: string; on: string }>> = { oxime: { of: "hydroxylamine", on: "O-" }, hydrazone: { of: "hydrazine", on: "" } };
+/** Older ends of names, each with what stands there today, the first that is a name taken: "pyridine-2-aldoxime", "benzaldoxime", "octanaldoxime". */
+export const ENDS_TODAY: readonly (readonly [end: string, ...today: string[]])[] = [
+  ["-aldoxime", "-carbaldehyde oxime"],
+  ["aldoxime", "aldehyde oxime", "al oxime"],
+  ["ketoxime", "ketone oxime"],
+];
+/** An acid's anion, said by the acid's name, and the anion's own ending (P-72.2.2.2.1.1): "decanoic acid anion". */
+export const ANION_OF_ACID = { end: "ic acid anion", today: "ate" } as const;
+/** An acid named after its amide, whose nitrogen has an OH (P-65.1.3.4): the end of the name, and the amide's. */
+export const HYDROXAMIC: readonly (readonly [end: string, amide: string])[] = [["carbohydroxamic acid", "carboxamide"], ["o?hydroxamic acid", "amide"]];
 
 export const EVERYDAY: Row[] = [...ON_SUGAR, ...HYDROCARBONS, BITOLYL, ...PART, ...ALCOHOLS, ...AMINES, ...CARBONYL, ...ACIDS, ...OTHER_ACIDS, ...OTHER_PARENTS, ...GROUPS, ...CLASSES, ...IONS, ...DERIVATIVES];

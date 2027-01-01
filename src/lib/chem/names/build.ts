@@ -633,6 +633,8 @@ export class Builder {
     if (ends.some((a) => a == null)) return this.stop(say.nowhere(word, on), item);
     if (!DEHYDRO[word] && ends.length > 2) return [0, 2].reduce((q, k) => this.bridged(q, { ...item, locants: item.locants!.slice(k, k + 2) }, word, on, front), p);
     const [a, b] = ends as number[];
+    // (an atom that has a double bond already is bridged by "dihydro" said too, P-31.1.4.2.4)
+    if (item.anyParent && ends.some((x) => p.bonds.some((i) => i.order > 1 && (i.a === x || i.b === x)))) return this.stop(say.nowhere(word, on), item);
     const out = copy(p);
     if (DEHYDRO[word]) {
       for (let k = 0; k < ends.length; k += 2) {
