@@ -1,7 +1,7 @@
 {
   "parts": {
     "element": 8400,
-    "editor": 2117000,
+    "editor": 2129000,
     "calculations": 73800,
     "cleaning": 3950,
     "column": 119200,
@@ -14,7 +14,7 @@
     "renders": 21700,
     "workflow": 39000,
     "editorWorkers": 1308500,
-    "copying": 599500,
+    "copying": 602000,
     "picture": 303000,
     "reader": 16600,
     "layout": 46000,

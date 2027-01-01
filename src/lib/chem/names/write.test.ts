@@ -35,7 +35,7 @@ const KNOWN: [rule: string, smiles: string, name: string, preferred: boolean][] 
   ["P-16.7.1", "OCC(O)C(O)CO", "butane-1,2,3,4-tetrol", true],
   ["P-16.8.2", "C=CC=C", "buta-1,3-diene", true],
   ["P-16.8.2", "C=CCC#CC=C", "hepta-1,6-dien-3-yne", true],
-  ["P-31.1.4.3.4", "C[C@H](O)C[C@@H](C)O", "(2R,4S)-pentane-2,4-diol", true],
+  ["P-14.4", "C[C@H](O)C[C@@H](C)O", "(2R,4S)-pentane-2,4-diol", true],
   ["P-44.1.1", "OCCc1ccccc1", "2-phenylethan-1-ol", true],
   ["P-44.1.2.2", "CCCCCCCC1CCC1", "heptylcyclobutane", true],
   ["P-44.3", "C=CC(CCC)CCC", "4-ethenylheptane", true],
@@ -107,12 +107,12 @@ const KNOWN: [rule: string, smiles: string, name: string, preferred: boolean][] 
   ["P-22.2.3", "C1CCCCCOCCNCC1", "1-oxa-4-azacyclododecane", true],
   ["P-22.2.3", "O=C1CCCCCCCCCCO1", "1-oxacyclododecan-2-one", true],
   ["P-14.7.1", "CN1C=CC=C1", "1-methyl-1H-pyrrole", true],
-  ["P-31.1.4.2.4", "OC(=O)Cc1ccn[nH]1", "(1H-pyrazol-5-yl)acetic acid", true],
-  ["P-31.1.4.2.4", "OC(=O)Cc1cnc[nH]1", "(1H-imidazol-5-yl)acetic acid", true],
-  ["P-31.1.4.2.4", "O=C1C=COC=C1", "4H-pyran-4-one", true],
-  ["P-31.1.4.3.4", "O=C1C=CC=CN1C", "1-methylpyridin-2(1H)-one", true],
-  ["P-31.1.4.3.4", "O=c1cc[nH]c(=O)[nH]1", "pyrimidine-2,4(1H,3H)-dione", true],
-  ["P-31.1.4.3.4", "O=C1NCC=C1", "1,5-dihydro-2H-pyrrol-2-one", true],
+  ["P-14.4", "OC(=O)Cc1ccn[nH]1", "(1H-pyrazol-5-yl)acetic acid", true],
+  ["P-14.4", "OC(=O)Cc1cnc[nH]1", "(1H-imidazol-5-yl)acetic acid", true],
+  ["P-14.4", "O=C1C=COC=C1", "4H-pyran-4-one", true],
+  ["P-14.4", "O=C1C=CC=CN1C", "1-methylpyridin-2(1H)-one", true],
+  ["P-14.4", "O=c1cc[nH]c(=O)[nH]1", "pyrimidine-2,4(1H,3H)-dione", true],
+  ["P-14.4", "O=C1NCC=C1", "1,5-dihydro-2H-pyrrol-2-one", true],
   ["P-31.2.2", "C1CCOC=C1", "3,4-dihydro-2H-pyran", true],
   ["P-31.2.2", "C1CSC(S)=N1", "4,5-dihydro-1,3-thiazole-2-thiol", true],
   ["P-29.2", "O=C(c1ccncc1)N1CCOCC1", "(morpholin-4-yl)(pyridin-4-yl)methanone", true],
@@ -184,7 +184,6 @@ describe("the name written", () => {
     const doubtful = {
       "O=C=O": "P-65.2.1",
       "CCOCl": "P-67.1.3",
-      "OCc1ccccc1-c1ccccc1": "P-28.2.1",
       "O=C1NN=CN1": "P-58.2",
       "O=CC(O)C=O": "P-14.3.4.6",
       "OC(=O)[C@@H]1CCCN1": "P-103.1.1.1",
@@ -222,7 +221,7 @@ describe("the name written", () => {
     expect(none("C[S@](=O)CC")).toBe("The configuration is one that Meno cannot say in a name yet.");
     expect(none("Cl[Pt]1(Cl)NCCN1")).toMatch(/^Meno does not name /);
     expect(none("NS(=O)(=O)N1CCCC1")).toBe("Meno does not name acids of sulfur and their kin yet.");
-    expect(none("CCN.Cl")).toBe("Meno does not name salts and structures of several parts yet.");
+    expect(none("CCO.O")).toBe("Meno does not name salts and structures of several parts yet.");
     expect(writeName({ atoms: [{ el: "C", hs: 3, isotope: 13 }, { el: "C", hs: 3 }], bonds: [{ a: 0, b: 1, order: 1 }] })).toEqual({ none: "Meno does not name structures with isotopes yet." });
   });
 });

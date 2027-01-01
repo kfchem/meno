@@ -12,11 +12,17 @@ export const nowhere = (what: string, on: string) => `There is no place for ${qu
 export const ringTooSmall = (n: number) => `A ring has three atoms or more, not ${n}.`;
 export const groupsForPlaces = (groups: number, places: number, on: string) => `${groups} ${groups === 1 ? "group is" : "groups are"} named for ${places} ${places === 1 ? "place" : "places"} on ${quoted(on)}.`;
 export const notACentre = (label: string, locant: string) => `${label} is given ${locant ? `at ${locant}` : "without a place"}, where the structure has nothing it can say.`;
+export const onlyOnCarbon = (group: string) => `${quoted(group)} is two nitrogens on a carbon atom, and here there is none for it.`;
+export const unclear = (word: string) => `${quoted(word)} by itself does not say one compound.`;
 export const manyCentres = (label: string) => `${label} is given without a place, and it could stand at several.`;
+export const handUnfit = (hand: string) => `${quoted(hand)} is given to an amino acid that has no such centre here, or another one than its descriptors say.`;
+export const threeUnfit = "The descriptors given are not those of this amino acid, in either hand: its two centres stand to each other as its name says.";
 export const cisUnclear = (word: string) => `${quoted(word)} does not say which two groups it is about here.`;
 export const hydrogenUnfit = (on: string) => `The hydrogen given does not fit the double bonds of ${quoted(on)}.`;
 export const manyPlaces = (on: string) => `${quoted(on)} is attached at more than one place, which Meno does not read yet.`;
 export const overBudget = "The name can be read in more ways than Meno tries.";
+export const unbalanced = "The charges of the ions named do not cancel.";
+export const notAnIon = (what: string, role: string) => `${quoted(what)} is not ${role === "anion" ? "an anion" : "a cation"}, which has to stand here.`;
 export const nothing = "There is no name to read.";
 
 /** Why a structure has no name: each sentence once. */
@@ -41,3 +47,4 @@ export const noConfiguration = "The configuration is one that Meno cannot say in
 export const tooLarge = "The structure is too large to be numbered for a name.";
 export const noStructure = "There is no structure to name.";
 export const noName = "Meno has no name for this structure.";
+export const noDerivative = (word: string, of: string) => `"${of}" has no one place that makes its ${word}.`;

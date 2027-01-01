@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { UNCLEAR } from "./table/everyday";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { identity, type IdentityInput } from "../identity";
@@ -11,6 +12,8 @@ const key = (smiles: string) => identity(smilesInput(smiles) as IdentityInput).t
 const whole = (row: Row) => formsOf(row)[0].text;
 /** A name with the row's word in it, and the SMILES it is by the row: on a ring of five, whose every place is alike. */
 function shown(row: Row): [string, string] | null {
+  // (a skeleton is no compound: ./fused.test.ts has these, each by a structure of its own)
+  if (row.fused || UNCLEAR.has(row.word)) return null;
   const on = (left: string, right: string) => row.structure!.replace("*", left) + right;
   if (row.kind === "prefix" && row.isomers) return null;
   if (row.kind === "prefix" && row.needs) {
@@ -24,7 +27,8 @@ function shown(row: Row): [string, string] | null {
   if (row.kind === "stem") return [`${row.word}ane`, "C".repeat(row.value!)];
   if (row.kind === "functional" && row.ester) return null;
   if (row.attached) return [`(2-${row.word})cyclopentane`, row.structure!.replace(/^(.)(\d)(=?)C/, "$1$2$3C(C3CCCC3)")];
-  if ((row.kind === "parent" || row.kind === "functional") && row.structure) return [whole(row), row.marks ? withMark(row) : row.structure];
+  if (row.kind === "functional" && row.needs) return [`methyl${row.word}`, row.structure!.replace(/^\[(\w+)H\]/, "C[$1]")];
+  if ((row.kind === "parent" || row.kind === "functional") && row.structure) return [`${row.amino && row.structure.includes("@") ? "L-" : ""}${whole(row)}`, row.marks ? withMark(row) : row.structure];
   return null;
 }
 /** The structure of a word that says a configuration itself: both groups of its double bond on one side (Z) or not. */
@@ -45,7 +49,8 @@ describe("the one table of nomenclature", () => {
     expect(seen.filter((w, i) => seen.indexOf(w) !== i)).toEqual([]);
   });
 
-  it.each(TABLE.flatMap((r) => (shown(r) ? [[r.word, ...shown(r)!]] : [])))("%s reads to its structure: %s", (_word, name, smiles) => {
+  // (an ion is read in a salt only: salts.test.ts)
+  it.each(TABLE.flatMap((r) => (!r.ion && shown(r) ? [[r.word, ...shown(r)!]] : [])))("%s reads to its structure: %s", (_word, name, smiles) => {
     const r = readName(name);
     // (a pyran without its hydrogen said is 2H or 4H)
     const other = /pyran$/.test(name) ? [key(smiles.replace("CC=CC=C1", "C=CCC=C1"))] : [];
@@ -60,14 +65,14 @@ describe("the one table of nomenclature", () => {
   });
 
   it("gives each isomer by what stands before the word, and all of them without it", () => {
-    for (const r of TABLE.filter((x) => x.isomers && x.kind !== "prefix")) {
+    for (const r of TABLE.filter((x) => x.isomers && !x.fused && x.kind !== "prefix")) {
       for (const [which, structure] of Object.entries(r.isomers!)) expect(read(`${which}-${whole(r)}`), r.word).toEqual([key(structure)]);
       expect(read(whole(r)).sort(), r.word).toEqual([...new Set(Object.values(r.isomers!).map(key))].sort());
     }
   });
 
   it("gives the ester of each kept acid its groups (P-65.6.3.2.1)", () => {
-    for (const r of TABLE.filter((x) => x.ester)) {
+    for (const r of TABLE.filter((x) => x.ester && !x.amino)) {
       // (the first acid group is written from its oxygen, every other ends in one)
       const acids = 1 + (r.structure!.match(/C\(=O\)O(?!C)/g) ?? []).length;
       const methylated = `C${(r.marks ? withMark(r) : r.structure!).replace(/C\(=O\)O(?=\)|$)/g, "C(=O)OC")}`;

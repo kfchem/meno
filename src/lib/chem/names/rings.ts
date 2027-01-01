@@ -5,6 +5,7 @@
 import { fragmentOf, type Row } from "./table";
 import { ATOMS, RINGS, STEMS } from "./table/rings";
 
+
 const ORDER = ATOMS.map((r) => fragmentOf(r).atoms[0].el);
 const BONDS = new Map(ATOMS.map((r, i) => [ORDER[i], r.value!]));
 /** The bonds an atom has in its standard state. */
@@ -62,7 +63,7 @@ export function paired(on: ReadonlySet<number>, bonds: readonly { a: number; b: 
 /** A ring's name by the rules: its hydrogen (`before`), its word, the hydrogen added for a suffix, and whether the choice of hydrogen is settled. */
 export type RingWord = { before: string; word: string; added: string[] | null; sure: boolean };
 
-const HYDRO = RINGS.find((r) => r.kind === "hydrogenation")!.word;
+export const HYDRO = RINGS.find((r) => r.kind === "hydrogenation")!.word;
 const subsets = (from: readonly number[], n: number): number[][] => (n === 0 ? [[]] : from.flatMap((x, i) => subsets(from.slice(i + 1), n - 1).map((r) => [x, ...r])));
 /** The smallest set of `from`, and of these the lowest, that `fits`. */
 function least(from: readonly number[], fits: (s: number[]) => boolean): number[] | null {
@@ -95,44 +96,88 @@ export function ringWord(ring: readonly string[], single: readonly number[], hel
   if (size > 10 || ring.some((el) => el !== "C" && !BONDS.has(el)) || !numberedByRule([...ring])) return null;
   const able = ring.flatMap((el, i) => (bondsOf(el) > 2 ? [i] : []));
   const saturated = single.length === able.length;
-  const kept = RINGS.find((r) => r.status === "preferred" && !r.attached && !r.mancude === saturated && r.kind === "parent" && sameAtoms(r, ring));
-  let word = kept?.word;
-  if (!word) {
-    const kinds = atomWords(ring, many);
-    const els = kinds.map((k) => ring[k.at[0]]);
-    const nitrogen = (n: Row["nitrogen"]) => !n || (n === "some" ? els.includes("N") : n === "none" ? !els.includes("N") : (els.length === 1 && els[0] === "N") === (n === "alone"));
-    const ending = STEMS.find((r) => r.value === size && !!r.full === saturated && nitrogen(r.nitrogen) && (!r.last || r.last.includes(els[els.length - 1])));
-    if (!ending) return null;
-    const places = kinds.flatMap((k) => k.at);
-    // (no places where the atoms can stand in one way only: P-22.2.2.1.4)
-    const only = arrangements(size, places.map((i) => ring[i])).length === 1;
-    word = (only ? "" : `${places.map((i) => i + 1).join(",")}-`) + together([...kinds.flatMap((k) => k.words), ending.word]);
-  }
+  const word = nameOf(ring, saturated, many);
+  if (!word) return null;
   if (saturated) return { before: "", word, added: null, sure: true };
-  const bonds = ring.map((_, i) => ({ a: i, b: (i + 1) % size }));
+  return hydrogenOf({ word, able, single, held, many, locants: ring.map((_, i) => String(i + 1)), bonds: ring.map((_, i) => ({ a: i, b: (i + 1) % size })) });
+}
+
+/** A single ring's word, its double bonds as many as it can have or (`saturated`) none: a kept one, or one of table 2.5. */
+function nameOf(ring: readonly string[], saturated: boolean, many: (n: number) => string): string | null {
+  const size = ring.length;
+  const kept = RINGS.find((r) => r.status === "preferred" && !r.attached && !r.mancude === saturated && r.kind === "parent" && sameAtoms(r, ring));
+  if (kept) return kept.word;
+  const kinds = atomWords(ring, many);
+  const els = kinds.map((k) => ring[k.at[0]]);
+  const nitrogen = (n: Row["nitrogen"]) => !n || (n === "some" ? els.includes("N") : n === "none" ? !els.includes("N") : (els.length === 1 && els[0] === "N") === (n === "alone"));
+  const ending = STEMS.find((r) => r.value === size && !!r.full === saturated && nitrogen(r.nitrogen) && (!r.last || r.last.includes(els[els.length - 1])));
+  if (!ending) return null;
+  const places = kinds.flatMap((k) => k.at);
+  // (no places where the atoms can stand in one way only: P-22.2.2.1.4)
+  const only = arrangements(size, places.map((i) => ring[i])).length === 1;
+  return (only ? "" : `${places.map((i) => i + 1).join(",")}-`) + together([...kinds.flatMap((k) => k.words), ending.word]);
+}
+
+/** A ring fused to benzene (P-25.2.2.4): "benzo" and the ring's word without its places; `side`: its atoms between the two it shares. */
+export function benzoWord(side: readonly string[], many: (n: number) => string): string | null {
+  const ring = [...side, "C", "C"];
+  const turns = ring.flatMap((_, t) => [ring.map((_, i) => ring[(t + i) % ring.length]), ring.map((_, i) => ring[(t - i + ring.length) % ring.length])]);
+  const own = turns.find((r) => numberedByRule(r));
+  const word = own && nameOf(own, false, many)?.replace(/^[\d,]+-/, "");
+  return word ? together(["benz(o)", word]) : null;
+}
+/** The places of a ring's atoms that are not carbon, in the order the name cites them: "3,1" in 3,1-benzoxazine. */
+export const placesOf = (els: readonly string[], locants: readonly string[]): string => atomWords(els, () => "").flatMap((k) => k.at.map((i) => locants[i])).join();
+
+type Hydrogens = { word: string; able: readonly number[]; single: readonly number[]; held: readonly number[]; many: (n: number) => string; locants: readonly string[]; bonds: readonly { a: number; b: number }[]; fused?: boolean };
+
+/** A ring system's hydrogen, the atoms by index in the order of their `locants`: indicated, added for a suffix or free valence, and by `hydro` prefixes. */
+export function hydrogenOf({ word, able, single, held, many, locants, bonds, fused }: Hydrogens): RingWord | null {
   const fits = (off: readonly number[]) => paired(new Set(able.filter((i) => !off.includes(i))), bonds) !== null;
   const own = least(able, fits)!.length;
   const free = single.filter((i) => !held.includes(i));
-  // (what the suffix asks for comes first, the ring's own hydrogen at the suffix where it can be: P-31.1.4.2.4, P-31.1.4.3.4)
+  // (what the suffix asks for comes first, the ring's own hydrogen at the suffix where it can be: P-14.4)
   const asked = held.length ? least(free, (s) => fits([...held, ...s])) : [];
   if (!asked) return null;
   const pool = held.length ? [...held, ...asked].sort((a, b) => a - b) : single;
   const over = (s: readonly number[]) => asked.filter((i) => !s.includes(i)).length;
-  const indicated = subsets(pool, own).filter(fits).sort((p, q) => over(p) - over(q))[0];
+  const indicated = subsets(pool, own).filter(fits).sort((p, q) => (fused ? 0 : over(p) - over(q)))[0];
   if (!indicated) return null;
   const added = asked.filter((i) => !indicated.includes(i));
   const hydro = single.filter((i) => !indicated.includes(i) && !added.includes(i) && !held.includes(i));
   if (hydro.length % 2) return null;
-  const h = (s: readonly number[]) => s.map((i) => `${i + 1}H`);
+  const h = (s: readonly number[]) => s.map((i) => `${locants[i]}H`);
+  // (no places where every atom has hydrogen that can: decahydronaphthalene, P-14.4)
+  const all = !!fused && single.length === able.length;
   return {
-    before: (hydro.length ? `${hydro.map((i) => i + 1).join(",")}-${whole(many(hydro.length))}${HYDRO}${own || /^\d/.test(word) ? "-" : ""}` : "") + (own ? `${h(indicated).join(",")}-` : ""),
+    before: (hydro.length ? `${all ? "" : `${hydro.map((i) => locants[i]).join(",")}-`}${whole(many(hydro.length))}${HYDRO}${own || /^\d/.test(word) ? "-" : ""}` : "") + (own ? `${h(indicated).join(",")}-` : ""),
     word,
     added: added.length ? h(added) : null,
-    sure: !(own && added.length),
+    // (one of each, in fused rings: 1H-isoindole-1,3(2H)-dione; more, and how they are shared out is not settled here)
+    sure: !(own && added.length) || (!!fused && own === 1 && added.length === 1),
   };
 }
 
 function sameAtoms(row: Row, ring: readonly string[]): boolean {
   const { atoms } = fragmentOf(row);
   return atoms.length === ring.length && atoms.every((a, i) => a.el === ring[i]);
+}
+
+/** The rings of six carbon atoms with a double bond at every other side, each in order round. */
+export function benzenes(els: readonly string[], bonds: readonly { a: number; b: number; order: number }[]): number[][] {
+  const near = els.map((_, i) => bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : [])));
+  const out: number[][] = [];
+  const walk = (way: number[]) => {
+    const order = way.length % 2 ? 2 : 1;
+    for (const n of near[way[way.length - 1]]) {
+      if (n.order !== order || els[n.to] !== "C") continue;
+      // (each once: from its first atom, whose double bond gives the way round)
+      if (way.length === 6 ? n.to === way[0] : n.to > way[0] && !way.includes(n.to)) {
+        if (way.length === 6) out.push(way);
+        else walk([...way, n.to]);
+      }
+    }
+  };
+  els.forEach((el, i) => el === "C" && walk([i]));
+  return out;
 }
