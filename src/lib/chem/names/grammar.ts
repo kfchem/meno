@@ -1,0 +1,214 @@
+/**
+ * How the words of a name stand together (P-16, P-29, P-31.1, P-33, P-65.6.3): every way the kinds of its words allow, as trees. The places of
+ * locants are those of 2013 - before the part they belong to - and the older one, before the parent's name, which is only read.
+ */
+import type { Row } from "./table";
+import type { Words } from "./words";
+
+/** An ending and where it is: `locants` null where none are given. */
+export type Ending = { row: Row; n: number; locants: string[] | null };
+export type Core = {
+  from: number;
+  to: number;
+  /** A chain or ring by its number of carbon atoms, or a row with a structure. */
+  base: { size: number; ring: boolean } | { row: Row };
+  unsaturated: Ending[];
+  /** Its suffix, its free valence, or neither: a parent as it is. */
+  end: Ending | null;
+  /** The free valence is on the saturated parent's whole name ("propanyl"): its place is not said by the form (P-29.2 (2)). */
+  onWhole?: true;
+};
+export type Item = { from: number; to: number; locants: string[] | null; n: number; group: Group };
+export type Stereo = { word: string } | { label: string; locant: string };
+export type Group = { stereo: Stereo[]; items: Item[]; core: Core; loose?: "bracket" };
+export type Whole = { groups: Item[]; name: Group };
+
+/** What ends a core makes of it: something attached to another, an acid that needs its groups named, or a compound. */
+export const roleOf = (c: Core): "substituent" | "ester" | "compound" => {
+  const kind = c.end?.row.kind ?? ("row" in c.base ? c.base.row.kind : "saturated");
+  return kind === "valence" || kind === "prefix" ? "substituent" : kind === "ester" ? "ester" : "compound";
+};
+
+export const MOST_TREES = 400;
+const MOST_STEPS = 60_000;
+export class OverBudget extends Error {}
+
+type At<T> = { end: number } & T;
+
+export class Grammar {
+  /** The farthest place any reading has come to. */
+  far = 0;
+  private steps = 0;
+  private readonly groupsAt = new Map<number, At<{ group: Group }>[]>();
+  private readonly itemsAt = new Map<number, At<{ item: Item }>[]>();
+  constructor(private readonly words: Words) {}
+
+  private get low() {
+    return this.words.text.low;
+  }
+
+  private reach(end: number) {
+    if (++this.steps > MOST_STEPS) throw new OverBudget();
+    if (end > this.far) this.far = end;
+  }
+
+  whole(): Whole[] {
+    const end = this.low.length;
+    const named = this.group(0).filter((g) => g.end === end && roleOf(g.group.core) === "compound");
+    return [...named.map((g) => ({ groups: [], name: g.group })), ...this.esters(0, [])];
+  }
+
+  /** The groups of an ester, each a word of its own, then the acid (P-65.6.3.2.1). */
+  private esters(at: number, groups: Item[]): Whole[] {
+    const out: Whole[] = [];
+    if (groups.length)
+      for (const g of this.group(at)) if (g.end === this.low.length && roleOf(g.group.core) === "ester") out.push({ groups, name: g.group });
+    for (const { item, end } of this.item(at)) if (this.low[end] === " ") out.push(...this.esters(end + 1, [...groups, item]));
+    for (const { group, end } of this.group(at))
+      if (this.low[end] === " " && roleOf(group.core) === "substituent" && (group.items.length || group.stereo.length || this.words.locants(at)))
+        out.push(...this.esters(end + 1, [...groups, { from: at, to: end, locants: null, n: 1, group }]));
+    return out;
+  }
+
+  /** Configuration, groups, and what they are on. */
+  group(at: number): At<{ group: Group }>[] {
+    const known = this.groupsAt.get(at);
+    if (known) return known;
+    const out: At<{ group: Group }>[] = [];
+    this.groupsAt.set(at, out);
+    const marks = this.words.marks(at);
+    if (marks) {
+      this.reach(marks.end);
+      for (const g of this.group(marks.end)) out.push({ end: g.end, group: { ...g.group, stereo: [...marks.marks, ...g.group.stereo] } });
+    }
+    for (const w of this.words.at(at, "stereo")) {
+      this.reach(w.end);
+      for (const g of this.group(w.end)) out.push({ end: g.end, group: { ...g.group, stereo: [{ word: w.row.word.slice(0, -1) }, ...g.group.stereo] } });
+    }
+    for (const c of this.cores(at, true)) if (!needsGroup(c.core)) out.push({ end: c.end, group: { stereo: [], items: [], core: c.core } });
+    for (const { item, end } of this.item(at))
+      for (const next of this.low[end] === "-" ? [end + 1] : [end]) {
+        for (const c of needy(this.cores(next, false))) if (next === end) out.push({ end: c.end, group: { stereo: [], items: [item], core: c.core } });
+        for (const g of this.group(next)) {
+          // (the configuration stands before the whole of a name, P-91.2.1.1, never between its groups and its parent)
+          if (g.group.stereo.length) continue;
+          out.push({ end: g.end, group: { ...g.group, items: [item, ...g.group.items] } });
+          if (out.length > MOST_TREES) throw new OverBudget();
+        }
+      }
+    return out;
+  }
+
+  /** One substituent, or several alike, with where they are. */
+  private item(at: number): At<{ item: Item }>[] {
+    const known = this.itemsAt.get(at);
+    if (known) return known;
+    const out: At<{ item: Item }>[] = [];
+    this.itemsAt.set(at, out);
+    const list = this.words.locants(at);
+    for (const { locants, from } of list ? [{ locants: list.locants, from: list.end }] : [{ locants: null, from: at }]) {
+      this.reach(from);
+      for (const t of [{ n: 1, end: from }, ...this.words.times(from)]) {
+        if (t.end > from) this.reach(t.end);
+        for (const b of this.body(t.end)) out.push({ end: b.end, item: { from: at, to: b.end, locants, n: t.n, group: b.group } });
+      }
+    }
+    // (a group written without its brackets, P-16.5.1.1: what stands right before another group is taken as on it too)
+    for (let i = 0; i < out.length; i++) {
+      const { item, end } = out[i];
+      for (const c of this.cores(end, false)) {
+        if (roleOf(c.core) !== "substituent") continue;
+        const on = (inner: Item, locants: string[] | null) =>
+          out.push({ end: c.end, item: { from: at, to: c.end, locants, n: 1, group: { stereo: [], items: [inner], core: c.core, ...(needsGroup(c.core) ? {} : { loose: "bracket" as const }) } } });
+        if (!item.locants || !needsGroup(c.core)) on(item, null);
+        if (item.locants) on({ ...item, locants: null }, item.locants);
+        if (out.length > MOST_TREES) throw new OverBudget();
+      }
+    }
+    return out;
+  }
+
+  private body(at: number): At<{ group: Group }>[] {
+    if (this.low[at] === "(") {
+      this.reach(at + 1);
+      return this.group(at + 1).flatMap((g) => {
+        if (this.low[g.end] !== ")" || roleOf(g.group.core) !== "substituent") return [];
+        this.reach(g.end + 1);
+        return [{ end: g.end + 1, group: g.group }];
+      });
+    }
+    return this.cores(at, false).flatMap((c) => (roleOf(c.core) === "substituent" && !needsGroup(c.core) ? [{ end: c.end, group: { stereo: [], items: [], core: c.core } }] : []));
+  }
+
+  /** A parent with its endings; `lead`: locants may stand before it (the place they had in 1979). */
+  private cores(at: number, lead: boolean): At<{ core: Core }>[] {
+    const out: At<{ core: Core }>[] = [];
+    const before = lead ? this.words.locants(at) : null;
+    if (before) for (const c of this.cores(before.end, false)) out.push(...led(c, before.locants, at));
+    for (const f of this.words.at(at, "prefix")) {
+      this.reach(f.end);
+      out.push({ end: f.end, core: { from: at, to: f.end, base: { row: f.row }, unsaturated: [], end: null } });
+    }
+    for (const f of this.words.at(at, "parent")) {
+      this.reach(f.end);
+      out.push(...this.ended({ from: at, to: f.end, base: { row: f.row }, unsaturated: [], end: null }, f.end, !f.elided));
+    }
+    const ring = this.words.at(at, "ring")[0];
+    if (ring) this.reach(ring.end);
+    for (const s of this.words.stems(ring ? ring.end : at)) {
+      this.reach(s.end);
+      const core: Core = { from: at, to: s.end, base: { size: s.size, ring: !!ring }, unsaturated: [], end: null };
+      for (const v of this.words.at(s.end, "valence")) {
+        // (only the four smallest chains are contracted with oxygen, P-63.2.2.2)
+        if (v.row.structure && (ring || s.size > 4)) continue;
+        this.reach(v.end);
+        out.push({ end: v.end, core: { ...core, to: v.end, end: { row: v.row, n: 1, locants: null } } });
+      }
+      for (const a of this.words.at(s.end, "saturated")) {
+        this.reach(a.end);
+        out.push(...this.ended({ ...core, to: a.end, onWhole: true }, a.end, !a.elided));
+      }
+      const from = [s.end, ...this.words.at(s.end, "joiner").map((j) => j.end)];
+      for (const first of from.flatMap((p) => this.ending(p, "unsaturated"))) {
+        const one = { ...core, to: first.end, unsaturated: [first.ending] };
+        out.push(...this.ended(one, first.end, this.low[first.end - 1] === "e"));
+        if (first.ending.row.value !== 2) continue;
+        for (const second of this.ending(first.end, "unsaturated"))
+          if (second.ending.row.value === 3) out.push(...this.ended({ ...one, to: second.end, unsaturated: [first.ending, second.ending] }, second.end, this.low[second.end - 1] === "e"));
+      }
+    }
+    return out;
+  }
+
+  /** A parent as it stands (`whole`: its last vowel is there), and with each suffix or free valence that follows it. */
+  private ended(core: Core, at: number, whole: boolean): At<{ core: Core }>[] {
+    const out = this.ending(at, "suffix", "ester", "valence").flatMap((e) => (e.ending.row.structure && e.ending.row.kind === "valence" ? [] : [{ end: e.end, core: { ...core, to: e.end, end: e.ending } }]));
+    return whole ? [{ end: at, core }, ...out] : out;
+  }
+
+  private ending(at: number, ...kinds: Row["kind"][]): At<{ ending: Ending }>[] {
+    const list = this.low[at] === "-" ? this.words.locants(at + 1) : null;
+    if (list) this.reach(list.end);
+    const from = list ? list.end : at;
+    return [{ n: 1, end: from }, ...this.words.times(from)].flatMap((t) =>
+      this.words.at(t.end, ...kinds).flatMap((f) => {
+        this.reach(f.end);
+        return list && list.locants.length !== t.n ? [] : [{ end: f.end, ending: { row: f.row, n: t.n, locants: list ? list.locants : null } }];
+      }),
+    );
+  }
+}
+
+const needsGroup = (c: Core): boolean => "row" in c.base && !!c.base.row.needs;
+const needy = (cores: At<{ core: Core }>[]) => cores.filter((c) => needsGroup(c.core));
+
+/** Locants before the parent belong to the first of its endings that has none. */
+function led({ core, end }: At<{ core: Core }>, locants: string[], from: number): At<{ core: Core }>[] {
+  const fits = (e: Ending) => !e.locants && e.n === locants.length;
+  const k = core.unsaturated.findIndex((e) => !e.locants);
+  if (k >= 0) {
+    if (!fits(core.unsaturated[k])) return [];
+    return [{ end, core: { ...core, from, unsaturated: core.unsaturated.map((e, i) => (i === k ? { ...e, locants } : e)) } }];
+  }
+  return core.end && fits(core.end) ? [{ end, core: { ...core, from, end: { ...core.end, locants } } }] : [];
+}

@@ -1,0 +1,108 @@
+/**
+ * A name's text and the words found in it: every word of the table at every place, its left out vowels restored (P-16.7), numerical
+ * terms put together (P-14.2.1.2), locants (P-14.3) and the letters of a configuration (P-91.2.1.1). Nothing is chosen here.
+ */
+import { finderOf, type Found, type Kind } from "./table";
+import { TABLE } from "./table/index";
+
+/** The text as it is read: one character for each written, so a place in it is a place in what was typed. `low` is it in lower case. */
+export type Text = { as: string; low: string };
+
+const SAME: Record<string, string> = { "[": "(", "{": "(", "]": ")", "}": ")", "\u00b9": "1", "\u00b2": "2", "\u00b3": "3", "\u3000": " ", "\u00a0": " ", "\u3001": ",", "\u30fc": "-", "\u00ad": "-" };
+
+export function textOf(typed: string): Text {
+  const as = Array.from({ length: typed.length }, (_, i) => {
+    let c = typed[i];
+    const code = c.charCodeAt(0);
+    if (code >= 0xff01 && code <= 0xff5e) c = String.fromCharCode(code - 0xfee0);
+    if (/[\u2010-\u2015\u2212]/.test(c)) return "-";
+    if (/[\u2032\u2019\u02b9`]/.test(c)) return "'";
+    return SAME[c] ?? c;
+  }).join("");
+  // (a letter whose lower case is two characters would move every place after it)
+  return { as, low: Array.from({ length: as.length }, (_, i) => (as[i].toLowerCase().length === 1 ? as[i].toLowerCase() : as[i])).join("") };
+}
+
+const finder = finderOf(TABLE);
+
+/** The words found in one text, each place asked once; `far` is how far any word of it has reached. */
+export class Words {
+  private readonly known = new Map<number, Found[]>();
+  private readonly numbers = new Map<number, Numeral[]>();
+  constructor(readonly text: Text) {}
+
+  at(place: number, ...kinds: Kind[]): Found[] {
+    let all = this.known.get(place);
+    if (!all) this.known.set(place, (all = finder(this.text.low, place)));
+    return all.filter((f) => kinds.includes(f.row.kind));
+  }
+
+  /** The numerical terms at a place: a basic one, or smaller before larger joined (P-14.2.1.2). */
+  numerals(place: number): Numeral[] {
+    const known = this.numbers.get(place);
+    if (known) return known;
+    const out: Numeral[] = [];
+    const more = (from: number, sum: number, last: number, count: number) => {
+      for (const { row, end } of finder(this.text.low, from)) {
+        if (row.kind !== "numeral") continue;
+        const value = row.value!;
+        const rank = Math.floor(Math.log10(value) + 1e-9);
+        // ("hen" and "do" are for a number put together, "di" for two alone; eleven is a word of its own)
+        if (rank <= last || (count && !elidable(this.text.low, from, row.word))) continue;
+        if (row.joined !== "only") out.push({ value: sum + value, end, whole: this.text.low[end - 1] === "a" });
+        if (row.joined !== "never") more(end, sum + value, value === 11 ? 1 : rank, count + 1);
+      }
+    };
+    more(place, 0, -1, 0);
+    this.numbers.set(place, out);
+    return out;
+  }
+
+  /** The stems of a chain's name at a place (P-21.2.1): a numerical term stands without its last vowel. */
+  stems(place: number): { size: number; end: number }[] {
+    const small = this.at(place, "stem").map((f) => ({ size: f.row.value!, end: f.end }));
+    const large = this.numerals(place).flatMap((n) => (n.value >= 5 ? [{ size: n.value, end: n.whole ? n.end - 1 : n.end }] : []));
+    return [...small, ...large.filter((n, i) => large.findIndex((m) => m.size === n.size && m.end === n.end) === i)];
+  }
+
+  /** How many times what follows is there (P-14.2, P-16.3); a term that goes on as a larger number is that number only (P-16.3.6). */
+  times(place: number): { n: number; end: number; compound: boolean }[] {
+    const alone = this.at(place, "times").flatMap((f) => (f.row.value ? [{ n: f.row.value, end: f.end, compound: true }] : []));
+    const terms = this.numerals(place);
+    const longest = Math.max(0, ...terms.map((t) => t.end));
+    return [
+      ...alone,
+      ...terms.flatMap((t) => {
+        if (t.value < 2) return [];
+        const kis = t.whole ? this.at(t.end, "times").filter((f) => !f.row.value) : [];
+        if (kis.length) return [{ n: t.value, end: kis[0].end, compound: true }];
+        return t.end === longest ? [{ n: t.value, end: t.end, compound: false }] : [];
+      }),
+    ];
+  }
+
+  /** A list of locants and the hyphen after it (P-14.3.3). */
+  locants(place: number): { locants: string[]; end: number } | null {
+    const list = /(?:(?:[NOSPn](?:\^?\d+)?'*|\d+(?:[a-z](?=[,'-]))?'*(?:\(\d+\))?)(?:, ?|(?=-)))+-/y;
+    list.lastIndex = place;
+    const m = list.exec(this.text.as);
+    return m && !/,-$/.test(m[0]) ? { locants: m[0].slice(0, -1).split(/, ?/).map((l) => l.replace("^", "").replace(/^n/, "N")), end: place + m[0].length } : null;
+  }
+
+  /** Descriptors in brackets before a name: "(2R,3S)-", "(E)-". */
+  marks(place: number): { marks: { label: string; locant: string }[]; end: number } | null {
+    const list = /\((?:\d*[RSrsEZ])(?:, ?\d*[RSrsEZ])*\)-?/y;
+    list.lastIndex = place;
+    const m = list.exec(this.text.as);
+    if (!m) return null;
+    return { marks: m[0].replace(/[()\- ]/g, "").split(",").map((d) => ({ label: d.slice(-1), locant: d.slice(0, -1) })), end: place + m[0].length };
+  }
+}
+
+export type Numeral = { value: number; end: number; whole: boolean };
+
+/** Whether a term may stand there inside a longer one: "cosa" is "icosa" after a vowel, and "icosa" stands after none (P-14.2.1.2). */
+function elidable(text: string, at: number, word: string): boolean {
+  const vowel = /[aeiou]/.test(text[at - 1]);
+  return word.startsWith("cos") ? vowel : word.startsWith("icos") ? !vowel : true;
+}
