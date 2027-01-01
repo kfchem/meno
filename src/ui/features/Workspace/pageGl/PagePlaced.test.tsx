@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { act } from "react";
 import { _roots, createRoot, extend } from "@react-three/fiber";
-import { EditorProvider } from "../store";
+import { EditorProvider, useEditor, useEditorStore, type EditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
 import type { PageText } from "./texts";
 import type { Region } from "./hits";
@@ -38,12 +38,17 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
+let store: EditorStore;
+/** A page that has nothing of what was placed on the one before. */
+const GONE_ON = "another without it";
 const ANCHOR = new THREE.Object3D();
 /** What of the page was in view, each time the chip was drawn. */
 const seen: (SeenBox | null)[] = [];
 /** A chip saying `says`, under the key `k`; none, where it says nothing. */
 function Chip({ k, says }: { k: string; says: string | null }) {
-  usePlaced(says == null ? null : { key: k, anchor: ANCHOR, eased: "whole", draw: (at, view) => (seen.push(view.seen ?? null), { shapes: [], regions: [{ key: k } as unknown as Region], texts: [{ key: k, x: at.x, y: at.y, text: says } as unknown as PageText] }) });
+  store = useEditorStore();
+  const goes = useEditor((s) => s.pageKey === GONE_ON);
+  usePlaced(says == null || goes ? null : { key: k, anchor: ANCHOR, eased: "whole", draw: (at, view) => (seen.push(view.seen ?? null), { shapes: [], regions: [{ key: k } as unknown as Region], texts: [{ key: k, x: at.x, y: at.y, text: says } as unknown as PageText] }) });
   return null;
 }
 
@@ -68,7 +73,13 @@ const frame = async () => {
   const st = [..._roots.values()].pop()!.store.getState();
   await act(async () => st.advance(st.clock.elapsedTime + 1 / 60, true));
 };
-/** The page there for a second already: what comes now is seen to come. */
+/** The page another than it was opened: its molecules changed, as an edit, an undo or a step's results change them. */
+const edited = () => act(async () => store.setState({ molecules3d: [] }));
+/** As many frames as one takes to go, and more. */
+const gonePast = async () => {
+  for (let k = 0; k < 12; k++) await frame();
+};
+/** A while gone by. */
 const aWhile = () => vi.spyOn(performance, "now").mockReturnValue(performance.now() + 1000);
 
 describe("a thing placed on the page", () => {
@@ -76,13 +87,17 @@ describe("a thing placed on the page", () => {
     const put = await page();
     expect(await put({ k: "stack:1", says: "1 / 3" })).toEqual(["1 / 3"]);
     expect(await put({ k: "stack:2", says: "2 / 3" })).toEqual(["2 / 3"]);
-    expect(await put(null)).toEqual([]);
+    await put(null);
+    await gonePast();
+    expect(strong()).toEqual([]);
   });
 
   it("is gone while it gives nothing, and back as it gives something", async () => {
     const put = await page();
     await put({ k: "a", says: "here" });
-    expect(await put({ k: "a", says: null })).toEqual([]);
+    await put({ k: "a", says: null });
+    await gonePast();
+    expect(strong()).toEqual([]);
     expect(await put({ k: "a", says: "again" })).toEqual(["again"]);
   });
 
@@ -95,8 +110,8 @@ describe("a thing placed on the page", () => {
 
   it("comes and goes evenly, the same share in every frame, and takes the pointer from the first till it goes", async () => {
     const put = await page();
-    await put(null);
-    aWhile();
+    await put({ k: "a", says: null });
+    await edited();
     await put({ k: "a", says: "1 / 3" });
     const share = 1 / 60 / 0.16;
     const from = strong()[0][1] as number;
@@ -129,7 +144,7 @@ describe("a thing placed on the page", () => {
   it("whose key becomes another while the page is looked at stays as strong as it is, and stands there once", async () => {
     const put = await page();
     await put({ k: "stack:1", says: "1 / 3" });
-    aWhile();
+    await edited();
     await put({ k: "stack:2", says: "2 / 3" });
     expect(strong()).toEqual([["2 / 3", 1]]);
   });
@@ -138,5 +153,38 @@ describe("a thing placed on the page", () => {
     const put = await page();
     await put({ k: "a", says: "here" });
     expect(strong()).toEqual([["here", 1]]);
+  });
+
+  it("is there at once with the page it is on however late it comes, and eased once the page is changed", async () => {
+    const put = await page();
+    await put({ k: "a", says: null });
+    aWhile();
+    await put({ k: "a", says: "late" });
+    expect(strong()).toEqual([["late", 1]]);
+    await put({ k: "b", says: null });
+    await gonePast();
+    await edited();
+    await put({ k: "b", says: "made" });
+    expect(strong()[0][1]).toBeLessThan(0.2);
+  });
+
+  it("is gone at once with the page it was on, in the middle of its going too", async () => {
+    const put = await page();
+    await put({ k: "a", says: "1 / 3" });
+    aWhile();
+    await put({ k: "a", says: null });
+    await frame();
+    expect(strong()[0][0]).toBe("1 / 3");
+    await act(async () => store.setState({ pageKey: "another" }));
+    await frame();
+    expect(strong()).toEqual([]);
+  });
+
+  it("is gone at once as another page is opened without it", async () => {
+    const put = await page();
+    await put({ k: "a", says: "1 / 3" });
+    await act(async () => store.setState({ pageKey: GONE_ON }));
+    await frame();
+    expect(strong()).toEqual([]);
   });
 });

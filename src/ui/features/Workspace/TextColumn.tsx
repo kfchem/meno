@@ -14,6 +14,7 @@ import { useRefused } from "../../controls/refused";
 import { columnText, markdownReaderOf, setShowsSource, useShowsSource } from "../TextEditor/columnText";
 import MarkdownBody from "../TextEditor/MarkdownBody";
 import { useLeaving } from "../../theme/leaving";
+import { bringTab } from "./utils/tabInView";
 import { DURATION, EASE_SLIDE, FADE, LEAVE } from "../../theme/motion";
 import { documentOf, useEditor, useEditorStore } from "./store";
 import { useLocked } from "../../../lib/doc/locked";
@@ -296,6 +297,9 @@ function Column({
   // (the tabs' row, and its ends faded where tabs lie past them)
   const tabRow = useRef<HTMLDivElement>(null);
   const tabsFade = useTabsFade(tabRow);
+  // (after its tabs' first look at where they are: what is chosen from then on is eased to)
+  const opened = useRef(false);
+  useEffect(() => void (opened.current = true), []);
   // (the text shown, a step's log of several jobs: its jobs and the one it shows)
   const jobsSeen = useEditor((st) => st.jobsSeen);
   const logOf = shown?.of && "step" in shown.of ? shown.of : null;
@@ -349,19 +353,19 @@ function Column({
           {texts
             .filter((t) => t.reading !== false)
             .map((t) => (
-              <Name key={`text-${t.id}`} name={t.name} title={t.path ?? t.name} chosen={t.id === shown?.id} onShow={() => showText(t.id)} onClose={() => stopReadingText(t.id)} />
+              <Name opened={opened} key={`text-${t.id}`} name={t.name} title={t.path ?? t.name} chosen={t.id === shown?.id} onShow={() => showText(t.id)} onClose={() => stopReadingText(t.id)} />
             ))}
           {/* (those that could not be read, after them: named as what they are, and taken away only by the chemist) */}
           {lost.map((t) => (
-            <Name key={`lost-${t.id}`} name={t.name} title={lostSaid(t.name)} chosen={t.id === lostShown?.id} onShow={() => showText(t.id)} onClose={() => removeLostText(t.id)} unread />
+            <Name opened={opened} key={`lost-${t.id}`} name={t.name} title={lostSaid(t.name)} chosen={t.id === lostShown?.id} onShow={() => showText(t.id)} onClose={() => removeLostText(t.id)} unread />
           ))}
           {read.map((p) => (
-            <Name key={`pdf-${p.id}`} name={p.name} title={p.name} chosen={p.id === pdf?.id} onShow={() => showPdf(p.id)} onClose={() => stopReadingPdf(p.id)} />
+            <Name opened={opened} key={`pdf-${p.id}`} name={p.name} title={p.name} chosen={p.id === pdf?.id} onShow={() => showPdf(p.id)} onClose={() => stopReadingPdf(p.id)} />
           ))}
-          {conversations && talk && <Name key={`talk-${talk.id}`} name={conversations.COLUMN_TAB.name} title={conversations.COLUMN_TAB.title} icon={<ChatBubbleLeftRightIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />} chosen onShow={() => {}} onClose={() => store.getState().stopReadingConversation()} />}
-          {listed && <Name key="steps" name="Steps" title="The steps of the talk's slides" icon={<PresentationChartBarIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />} chosen onShow={() => {}} onClose={() => store.getState().showStepList(false)} />}
+          {conversations && talk && <Name opened={opened} key={`talk-${talk.id}`} name={conversations.COLUMN_TAB.name} title={conversations.COLUMN_TAB.title} icon={<ChatBubbleLeftRightIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />} chosen onShow={() => {}} onClose={() => store.getState().stopReadingConversation()} />}
+          {listed && <Name opened={opened} key="steps" name="Steps" title="The steps of the talk's slides" icon={<PresentationChartBarIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />} chosen onShow={() => {}} onClose={() => store.getState().showStepList(false)} />}
           {tables.map((b) => (
-            <Name key={`set-${b.id}`} name={setName(b, steps)} title={setName(b, steps)} chosen={b.id === table?.id} onShow={() => showSetTable(b.id)} onClose={() => stopReadingSetTable(b.id)} />
+            <Name opened={opened} key={`set-${b.id}`} name={setName(b, steps)} title={setName(b, steps)} chosen={b.id === table?.id} onShow={() => showSetTable(b.id)} onClose={() => stopReadingSetTable(b.id)} />
           ))}
           </AnimatePresence>
         </div>
@@ -605,7 +609,7 @@ function FoundList() {
 const FOUND_LISTED = 50;
 const AROUND = 40;
 
-/** A text's or a PDF's name along the column's top: shown by a click, closed by its cross. */
+const lessMotion = () => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** The room between two tabs of the row (its `gap-1`), in pixels. */
 const TABS_GAP_PX = 4;
 /** How far a row's end fades where more lies past it, in pixels. */
@@ -617,7 +621,7 @@ const FADE_PX = 16;
  */
 function useTabsFade(row: React.RefObject<HTMLDivElement | null>): React.CSSProperties {
   const [past, setPast] = useState({ left: false, right: false });
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = row.current;
     if (!el) return;
     const look = () => {
@@ -647,20 +651,15 @@ function useTabsFade(row: React.RefObject<HTMLDivElement | null>): React.CSSProp
 }
 
 /** A tab: a text's or a PDF's name, shown when pressed, closed by its cross - one that could not be read (`unread`) marked so. */
-function Name({ name, title, icon, chosen, onShow, onClose, unread = false }: { name: string; title: string; icon?: ReactNode; chosen: boolean; onShow: () => void; onClose: () => void; unread?: boolean }) {
-  // (chosen - a log just opened, say, its tab past the row's end - its row scrolled, eased, until it is seen whole: the row alone, nothing round it)
+function Name({ name, title, icon, chosen, onShow, onClose, opened, unread = false }: { opened: React.RefObject<boolean>; name: string; title: string; icon?: ReactNode; chosen: boolean; onShow: () => void; onClose: () => void; unread?: boolean }) {
+  // (chosen - by a click, the keys, a file or a log just opened - its row moved until it is seen whole: at once as the column opens)
   const tab = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  const bring = useCallback(() => {
     const el = tab.current;
     const row = el?.parentElement;
-    if (!chosen || !el || !row) return;
-    // (by the boxes on screen, not offsetLeft: holds if anything between them is positioned)
-    const at = el.getBoundingClientRect();
-    const left = at.left - row.getBoundingClientRect().left - row.clientLeft + row.scrollLeft;
-    const right = left + at.width;
-    const to = left < row.scrollLeft ? left - 4 : right > row.scrollLeft + row.clientWidth ? right - row.clientWidth + 4 : null;
-    if (to != null) row.scrollTo({ left: Math.max(0, to), behavior: "smooth" });
-  }, [chosen]);
+    if (el && row) return bringTab(row, el, FADE_PX, !opened.current || lessMotion());
+  }, [opened]);
+  useLayoutEffect(() => (chosen ? bring() : undefined), [chosen, bring]);
   // (closed, it gives its room up as it fades, as a tab of the title bar does, and is no tab any more)
   const { leaving, held } = useLeaving();
   return (
@@ -679,7 +678,13 @@ function Name({ name, title, icon, chosen, onShow, onClose, unread = false }: { 
         leaving && "overflow-hidden",
       )}
     >
-      <button onClick={onShow} className="min-w-0 h-full flex items-center gap-1 pl-2 pr-1">
+      <button
+        onClick={() => {
+          onShow();
+          // (the chosen one pressed again, the row scrolled away from it by hand)
+          if (chosen) bring();
+        }}
+        className="min-w-0 h-full flex items-center gap-1 pl-2 pr-1">
         {unread && <ExclamationTriangleIcon aria-label="Could not be read" className="h-3.5 w-3.5 shrink-0 text-accel-accent" />}
         {icon}
         {name && <span className="truncate">{name}</span>}

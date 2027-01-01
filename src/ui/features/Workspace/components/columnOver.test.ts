@@ -115,6 +115,19 @@ describe("what the column shows, another tab chosen", () => {
     expect(c.over.picture()).toBe(0);
   });
 
+  it("is done as its page is put away on the way, the picture let go, and nothing of it is left to go on", () => {
+    const c = column();
+    c.press("a");
+    c.press("b");
+    c.over.step(F);
+    expect(c.over.picture()).toBeGreaterThan(0);
+    c.over.putAway();
+    expect(c.over.going).toBe(false);
+    expect(c.over.picture()).toBe(0);
+    expect(c.log.filter((l) => l === "picture dropped").length).toBe(1);
+    expect(c.over.step(F)).toBe(false);
+  });
+
   it("begins anew once the column has shut, and is done as its canvas goes", () => {
     const c = column();
     c.press("a");

@@ -84,6 +84,11 @@ export class ColumnOver {
     if (!canvas) this.end();
   }
 
+  /** The page put away, no frame of it drawn till it is back: what is on its way is where it is to be, and the picture kept let go. */
+  putAway(): void {
+    if (this.going) this.end();
+  }
+
   /** The column taken off the page: what it shows next is its first. */
   shut(): void {
     this.chosen = null;
