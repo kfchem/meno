@@ -88,6 +88,8 @@ Where the name begins with "N-" and the acyl group has more than one place for t
 
 "Acetylacetone", "acetoacetate" and "acetylsalicylic acid" are words in use that begin with an acyl word, and a group before one is on the whole of it: "chloroacetylacetone" is 3-chloropentane-2,4-dione first and the 1-chloro compound after, "3-chloroacetylacetone" the first alone. Three halogens are on one end, as in "trifluoroacetylacetone", and six on both.
 
+"Sulfolane" and "saccharin" are read, with groups at their places ("3-methylsulfolane", "N-methylsaccharin"), and never written.
+
 Two readings in use are both given: a group on the chain and a group on the nitrogen for "phenylethylamine" and the like (a plain alkyl group stays on the nitrogen), and the ring's places and those of phthalic acid for "4-nitrophthalimide". In rings fused together, hydrogen that is not said goes only where the double bonds stay aromatic all round ("benzotriazole" is 1H or 2H); another form is read where the name states it ("4H-"). R or S without a place beside the L or D of an amino acid has to agree with it. A name that asks for more than `MOST_ATOMS` atoms to be put down in its readings is refused, as is a word that says no one compound ("amine").
 
 ## What is written
