@@ -254,6 +254,13 @@ function written(g: LayoutInput): Identity {
   return found.complete && filled.complete ? { text: found.text, complete: true } : { text: found.text, complete: false, cut: cutText(g) };
 }
 
+/**
+ * What `identity` says of a structure as its `cut` where its search runs out of steps, whether or not it does: for a key made by a
+ * version whose search did, of a structure whose search is now done to its end. None where its AND or OR groups, or ligands not stated,
+ * are written otherwise.
+ */
+export const identityCut = (input: IdentityInput): string | undefined => (input.groups?.length || notStated(input) ? undefined : cutText(compared(input)));
+
 /** What is written of a structure whose search ran out of steps, the same whatever order its atoms are in: by its atoms' classes, as it is given (perception/symmetry `classesWritten`). */
 function cutText(g: LayoutInput): string {
   const { whole, each } = classesWritten(g);
