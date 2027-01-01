@@ -100,6 +100,16 @@ describe("a mark's coming, going and changing", () => {
       expect(p.paints(1, 1.25 * QUICK)).toEqual([{ color: "#000000", there: 1 }, { color: "#ffd54a", there: 0.75 }]);
     });
 
+    it("one that goes over to another form by itself - an arrow with branches - goes over to another colour too, given alone or with it", () => {
+      for (const now of [{ id: 1, line: "#ff0000" }, { id: 1, line: "#ff0000", kind: "b" }]) {
+        const p = boxes({ id: 1, line: "#000000" });
+        p.step([now], 0, { ...OWN, same: () => true });
+        expect(p.going(0)).toEqual([]);
+        expect(p.strength(1, 0)).toBe(1);
+        expect(p.paints(1, QUICK / 2)![0].color).toBe("#800000");
+      }
+    });
+
     it("changed again in the middle, it goes on from the colour it is drawn in; by a hand on it, it is that at once", () => {
       const p = boxes({ id: 1, line: "#000000" });
       p.step([{ id: 1, line: "#ff0000" }], 0, OWN);
