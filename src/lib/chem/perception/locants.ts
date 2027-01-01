@@ -1356,9 +1356,9 @@ const MOST_LAID_RINGS = 40;
 export function laidOut(c: Pick<Ctx, "input" | "rings">, sys: { atoms: readonly number[]; rings: readonly number[] }): LaidOut | null {
   if (sys.rings.length > MOST_LAID_RINGS) return null;
   const said: { cands: Candidate[]; key: string; open: number }[] = [];
-  for (const free of [false, true]) {
-    const all = orientations(sys.rings.map((r) => c.rings[r]), (a) => c.input.atoms[a].el === "C", free);
-    if (!all) return null;
+  const ways = [false, true].map((free) => orientations(sys.rings.map((r) => c.rings[r]), (a) => c.input.atoms[a].el === "C", free));
+  if (ways.some((w) => !w)) return null;
+  for (const all of ways.flatMap((w) => w!)) {
     const ruled = (ways: readonly Numbered[]) => fusedRules(c as Ctx, ways.map((w) => {
       const order = w.atoms.map((_, k) => k).sort((p, q) => compareKeys(keyOfText(w.locants[p].base, w.locants[p].sup), keyOfText(w.locants[q].base, w.locants[q].sup)));
       return { atoms: order.map((k) => w.atoms[k]), locants: order.map((k) => w.locants[k]), keys: order.map((k) => keyOfText(w.locants[k].base, w.locants[k].sup)) };
@@ -1372,8 +1372,8 @@ export function laidOut(c: Pick<Ctx, "input" | "rings">, sys: { atoms: readonly 
     const settled = before.findIndex(same);
     said.push({ cands, key, open: settled < 0 ? OPEN.length : settled });
   }
-  if (said[0].key !== said[1].key) return null;
-  return { cands: said[0].cands, by: OPEN[Math.max(said[0].open, said[1].open) - 1] ?? null };
+  if (said.some((s) => s.key !== said[0].key)) return null;
+  return { cands: said[0].cands, by: OPEN[Math.max(...said.map((s) => s.open)) - 1] ?? null };
 }
 const written = (l: Locant) => l.base + (l.sup ? `^${l.sup}` : "");
 
