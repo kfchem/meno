@@ -21,6 +21,7 @@ import { factsOf } from "./facts";
 import { valencesAt } from "./hydrogens";
 import { kekuleOrders, AROMATIC_BOND } from "./kekule";
 import { LOCANT_PARENTS, type EntryLocant } from "./locantParents";
+import { orientations } from "./locantFusion";
 import { vonBaeyer } from "./vonBaeyer";
 import { sharesThreeAtoms } from "./rings";
 import { CLASS, groupsOf, type Group } from "./locantGroups";
@@ -1236,6 +1237,51 @@ export function fusedNumberings(input: LocantsInput): { atoms: number[]; locants
   if (c.systems.length !== 1 || c.systems[0].rings.length < 2 || c.systems[0].atoms.length !== input.atoms.length) return null;
   const n = systemNumbering(c, 0);
   return n.ownAll || !n.mancude ? null : n.cands.map((cd) => ({ atoms: cd.atoms, locants: cd.locants.map(written) }));
+}
+
+/**
+ * The numbering of a fused system that is named from its parts (P-25.3.1.3), its atoms in the order of their locants: by the rule, or the
+ * table's where its entry has the very `name`. "own": it has a name whose numbers go against the rule (carbazole, purine), so that
+ * a locant beside the name from its parts could be either's. Null where it is not numbered.
+ */
+export function fusionNumbering(input: LocantsInput, name: string): { atoms: number[]; locants: string[] } | "own" | null {
+  const c = contextOf(input);
+  if (c.systems.length !== 1 || c.systems[0].rings.length < 2 || c.systems[0].atoms.length !== input.atoms.length) return null;
+  const table = tableCandidates(c, c.systems[0].atoms)[0];
+  const by = (cd: Candidate) => ({ atoms: cd.atoms, locants: cd.locants.map(written) });
+  if (table && LOCANT_PARENTS.some((e) => e.name === name && e.atoms.length === input.atoms.length)) return by(table);
+  const own = laidOut(c, c.systems[0]);
+  if (!own) return null;
+  if (!table) return by(own[0]);
+  const of = ({ atoms, locants }: Candidate) => atoms.map((a, k) => `${input.atoms[a].el}${written(locants[k])}:${c.around[a].map((b) => written(locants[atoms.indexOf(b)])).sort().join()}`).sort().join(" ");
+  return of(table) === of(own[0]) ? by(own[0]) : "own";
+}
+
+/**
+ * A fused system of any rings of three to eight atoms numbered by its orientation (P-25.3.2.3, P-25.3.3.1): for the names that say what it is
+ * fused from. Null where the rules built leave two numberings of different compounds, or the shapes its rings are given decide.
+ */
+export function laidOut(c: Pick<Ctx, "input" | "rings">, sys: { atoms: readonly number[]; rings: readonly number[] }): Candidate[] | null {
+  const said: { cands: Candidate[]; key: string }[] = [];
+  for (const free of [false, true]) {
+    const all = orientations(sys.rings.map((r) => c.rings[r]), (a) => c.input.atoms[a].el === "C", free);
+    if (!all) return null;
+    const cands = all.map((w) => {
+      const order = w.atoms.map((_, k) => k).sort((p, q) => compareKeys(keyOfText(w.locants[p].base, w.locants[p].sup), keyOfText(w.locants[q].base, w.locants[q].sup)));
+      return { atoms: order.map((k) => w.atoms[k]), locants: order.map((k) => w.locants[k]), keys: order.map((k) => keyOfText(w.locants[k].base, w.locants[k].sup)) };
+    });
+    // (the last rule built: a heteroatom where rings meet before another of its kind, P-25.3.3.1.2 (d))
+    const meets = sys.atoms.filter((a) => c.input.atoms[a].el !== "C" && sys.rings.filter((r) => c.rings[r].includes(a)).length > 1);
+    const left = keepLeast(fusedRules(c as Ctx, cands, sys.atoms), (cd) => { const k = keyIn(cd); return meets.map((a) => k.get(a)!); }, compareSets);
+    const bonds = c.input.bonds;
+    const keys = left.map((cd) => {
+      const at = new Map(cd.atoms.map((a, k) => [a, k]));
+      return `${cd.atoms.map((a, k) => `${c.input.atoms[a].el}${written(cd.locants[k])}`).join()} ${bonds.map((b) => [at.get(b.a)!, at.get(b.b)!].sort((p, q) => p - q).join("-")).sort().join()}`;
+    });
+    if (new Set(keys).size !== 1) return null;
+    said.push({ cands: left, key: keys[0] });
+  }
+  return said[0].key === said[1].key ? said[0].cands : null;
 }
 const written = (l: Locant) => l.base + (l.sup ? `^${l.sup}` : "");
 
