@@ -231,7 +231,11 @@ export class Builder {
       }
     }
     const close = g.items.findIndex((i) => i.close);
-    if (close > 0) out = out.map((p) => ({ ...p, faults: withFault(p.faults, this.apart(g, close, p)) }));
+    if (close > 0) out = out.map((p) => {
+      const onAmide = this.onAmide(g, close, p);
+      // (the amide's nitrogen being said, the acyl group is on the one carbon there is)
+      return { ...p, faults: withFault(onAmide && p.open.length === 1 ? new Set([...p.faults].filter((f) => f !== "place")) : p.faults, onAmide ? "apart" : this.apart(g, close, p)) };
+    });
     // (three alike and more are not meant for the middle of such a word: "trifluoroacetylacetone" is CF3's)
     else if ("row" in g.core.base && g.core.base.row.begins && g.items.length && !g.items.some((i) => !i.locants && i.n > 2)) out = out.map((p) => ({ ...p, faults: withFault(p.faults, "word") }));
     return out.map((p) => {
@@ -259,6 +263,18 @@ export class Builder {
       if (p.open.filter((a) => p.atoms[a].h > 0).length > 1) return isHydrocarbon(before.group) ? "apart" : "beside";
     }
     return meantApart(g, close, made.even) ? "beside" : "parted";
+  }
+
+  /**
+   * Whether the group said to be on "N-" is on an amide's own nitrogen and the acyl word after it on the amide's carbon: "N-phenylbenzoylacetamide".
+   * For a hydrocarbon group, and for one in brackets of its own.
+   */
+  private onAmide({ core, items }: Group, close: number, made: Piece): boolean {
+    const [before, { group }] = [items[close - 1], items[close]];
+    if (close !== 1 || !("row" in core.base) || core.base.row.amino || core.end || before.group === "acid hydrogen" || group === "acid hydrogen") return false;
+    if (!before.locants?.every((l) => l === "N") || !(isHydrocarbon(before.group) || this.name[before.to - 1] === ")")) return false;
+    const [n, [p]] = [made.places.get("N"), this.core(group)];
+    return n != null && made.atoms[n].h === 2 - before.n && p.open.filter((a) => p.atoms[a].h > 0).length > 1;
   }
 
   /** What `make` gives for each; one that cannot be made is left out while another can. */

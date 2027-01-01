@@ -30,3 +30,14 @@ describe("groups right before phosphonoacetate (P-65.6.3.3.2)", () => {
     ["triethyl phosphonoacetate", "CCOC(=O)CP(=O)(OCC)OCC"],
   ]);
 });
+
+describe("N- before an acyl word and an amide", () => {
+  first([
+    ["N-phenylbenzoylacetamide", "O=C(CC(=O)c1ccccc1)Nc1ccccc1"],
+    ["N-(4-chlorophenyl)benzoylacetamide", "O=C(CC(=O)c1ccccc1)Nc1ccc(Cl)cc1"],
+    ["N-methylbenzoylacetamide", "CNC(=O)CC(=O)c1ccccc1"],
+    ["N-methylbenzoylglycine", "CN(CC(=O)O)C(=O)c1ccccc1"],
+    ["N-chloroacetylacetamide", "CC(=O)NC(=O)CCl"],
+  ]);
+  alone([["N-benzoylacetamide", "CC(=O)NC(=O)c1ccccc1"]]);
+});
