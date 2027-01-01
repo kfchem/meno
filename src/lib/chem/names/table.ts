@@ -78,6 +78,10 @@ export type Row = {
   value?: number;
   /** The entry of perception/classSkeletons a stereoparent is, and what its name has after the ending: "olide". */
   stereoparent?: string;
+  /** Of a bicyclic lactam's word: the place its double bond is from, and the one that has carbon for the parent's own element. */
+  lactam?: { double?: string; carba?: string };
+  /** Of a stereoparent: the place of its acid's carbon where the name gives none. */
+  acidAt?: string;
   tail?: string;
   /** A SMILES, its rings with single and double bonds; `*` is the parent's atom it is on. */
   structure?: string;

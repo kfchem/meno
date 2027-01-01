@@ -2,6 +2,7 @@
  * How the words of a name stand together (P-16, P-29, P-31.1, P-33, P-65.6.3): every way the kinds of its words allow, as trees. The places of
  * locants are those of 2013 - before the part they belong to - and the older one, before the parent's name, which is only read.
  */
+import { LACTAMS_AND_PROSTANES } from "./table/lactamsAndProstanes";
 import { DEHYDRO, NATURAL_PARENTS } from "./table/naturalParents";
 import { AROMATIC_NAMES } from "./table/aromaticNames";
 import { CAROTENE } from "./table/carotenes";
@@ -11,7 +12,7 @@ import { SIDES_IN_ROW } from "./table/stereo";
 import { BRIDGES, STEREOPARENTS } from "./table/stereoparents";
 import { fragmentOf, type Row } from "./table";
 import { THIO_CHAIN, THIO_WORDS } from "./table/everyday";
-import { FREE_VALENCES } from "./table/parents";
+import { FREE_VALENCES, PARENTS } from "./table/parents";
 import type { Cage } from "./cages";
 import type { Isotope } from "./isotopes";
 import { beforeParent, stereoparentOf, withSides } from "./stereoparents";
@@ -48,7 +49,7 @@ export type Core = {
 };
 const PLACE = "\\d+[a-z]?'*(?:-?(?:alpha|beta)|[\u03b1\u03b2])?";
 const PAIRS = new RegExp(`(${PLACE},${PLACE}:${PLACE},${PLACE})-(?:bis|di)`, "y");
-const STEROID_AFTER = new RegExp([...STEREOPARENTS, ...NATURAL_PARENTS].map((r) => r.word).join("|"));
+const STEROID_AFTER = new RegExp([...STEREOPARENTS, ...NATURAL_PARENTS, ...LACTAMS_AND_PROSTANES].map((r) => r.word).join("|"));
 /** ... and what joins two places of a flavonoid or a lignan too, as their class documents have it ("3',4'-methylenedioxyflavone"). */
 const ON_AROMATIC = Object.keys(BRIDGES).filter((w) => BRIDGES[w] === "*OCO*");
 const AROMATIC_AFTER = new RegExp([...AROMATIC_NAMES.map((r) => r.word.replace(/\(e\)$/, "")), LIGNAN].join("|"));
@@ -497,17 +498,19 @@ export class Grammar {
     const shapes: { end: number; cage?: Cage }[] = [{ end: ring ? ring.end : start }, ...this.words.cages(start)];
     const lead = atoms.length ? null : beforeParent(this.low, start);
     const steroids = (lead ? this.words.at(lead.end, "stereoparent") : []).flatMap((f) => {
-      const parent = stereoparentOf(f.row.stereoparent!, lead!.changes);
-      return parent ? [{ s: { size: parent.els.length, end: f.end }, cage: { size: parent.els.length, bonds: parent.bonds, parent, faces: lead!.faces } as Cage, tail: f.row.tail }] : [];
+      const { carba } = f.row.lactam ?? {};
+      const parent = stereoparentOf(f.row.stereoparent!, [...lead!.changes, ...(carba ? [{ at: carba, el: "C" }] : [])]);
+      return parent ? [{ s: { size: parent.els.length, end: f.end }, cage: { size: parent.els.length, bonds: parent.bonds, parent, faces: lead!.faces } as Cage, tail: f.row.tail, own: f.row }] : [];
     });
-    const named = atoms.length ? [] : this.words.skeletons(start).map(({ cage, end }) => ({ s: { size: cage.size, end }, cage, tail: undefined }));
+    const named = atoms.length ? [] : this.words.skeletons(start).map(({ cage, end }) => ({ s: { size: cage.size, end }, cage, tail: undefined, own: undefined }));
     const hydrides = atoms.length ? [] : this.words.hydrides(shapes[0].end, !!ring).map(({ rows, like, end }) => ({
       s: { size: rows.length, end },
       cage: undefined,
       tail: undefined,
+      own: undefined,
       of: { hydride: like ? ("like" as const) : ("turn" as const), atoms: [...new Set(rows)].map((row) => ({ row, n: rows.filter((r) => r === row).length, locants: rows.flatMap((r, i) => (r === row ? [String(i + 1)] : [])) })) },
     }));
-    for (const { s, cage, tail, of } of [...hydrides, ...[...steroids, ...named, ...shapes.flatMap((x) => this.words.stems(x.end).map((s) => ({ s, cage: x.cage, tail: undefined })))].map((x) => ({ ...x, of: undefined }))]) {
+    for (const { s, cage, tail, own, of } of [...hydrides, ...[...steroids, ...named, ...shapes.flatMap((x) => this.words.stems(x.end).map((s) => ({ s, cage: x.cage, tail: undefined, own: undefined })))].map((x) => ({ ...x, of: undefined }))]) {
       this.reach(s.end);
       // (the descriptor's numbers and the chain's name say one number of atoms, P-23.2.6.1.4)
       if (cage && cage.size !== s.size) continue;
@@ -517,6 +520,13 @@ export class Grammar {
         if (!tail) return this.ended(c, end, whole);
         return this.low.startsWith(tail, end) ? [{ end: end + tail.length, core: { ...c, to: end + tail.length } }] : [];
       };
+      // ("penam", "3-cephem": whole words, the double bond in them)
+      if (own?.lactam) {
+        const { double } = own.lactam;
+        out.push(...this.ended({ ...core, onWhole: true, unsaturated: double ? [{ row: ENE, n: 1, locants: [double] }] : [] }, s.end, true));
+        continue;
+      }
+      const before = out.length;
       // ("ergoline-8-carboxylic acid", "strychnidin-10-one"; "morphinan" has no e to lose, before "ol" and "diol" alike)
       if (tail === "e") out.push(...(this.low[s.end] === "e" ? this.ended({ ...core, to: s.end + 1, onWhole: true }, s.end + 1, true) : this.ended({ ...core, onWhole: true }, s.end, false)));
       if (tail === "" && /^an(?![a-z])/.test(this.low.slice(s.end))) for (const whole of [true, false]) out.push(...this.ended({ ...core, to: s.end + 2, onWhole: true }, s.end + 2, whole));
@@ -546,6 +556,8 @@ export class Grammar {
         for (const second of this.ending(first.end, "unsaturated"))
           if (second.ending.row.value === 3) out.push(...this.ended({ ...one, to: second.end, unsaturated: [first.ending, second.ending] }, second.end, this.low[second.end - 1] === "e"));
       }
+      // ("prostanoic acid", "prost-5-enoate")
+      if (own?.acidAt) for (const o of out.slice(before)) if (o.core.end?.row.at === "end" && !o.core.end.locants && o.core.end.n === 1) o.core = { ...o.core, end: { ...o.core.end, locants: [own.acidAt] } };
     }
     return out;
   }
@@ -600,6 +612,7 @@ function ringed(row: Row, isomer?: string): boolean {
   return f.bonds.length >= f.atoms.length;
 }
 
+const ENE = PARENTS.find((r) => r.kind === "unsaturated" && r.value === 2)!;
 const FREE = FREE_VALENCES.find((r) => r.value === 1 && !r.structure)!;
 const canHaveHydro = (b: Base): boolean => ("rings" in b ? true : "row" in b ? !!b.row.mancude : !!b.ending && !b.ending.full);
 

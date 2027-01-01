@@ -22,6 +22,26 @@ const rhamnosyl = (at: string) => `[${at}-O-(alpha-L-rhamnopyranosyl)-beta-D-glu
 const THIAMINE = "3-[(4-amino-2-methylpyrimidin-5-yl)methyl]-5-(2-hydroxyethyl)-4-methyl-1,3-thiazol-3-ium";
 const thyronine = (iodine: string) => `O-(4-hydroxy-${iodine}phenyl)-3,5-diiodo-L-tyrosine`;
 
+/** The lettered prostaglandins and thromboxanes, on the parents of ./lactamsAndProstanes: the letter says the ring, the number the double bonds of the chains. */
+const FIRST = { 1: "13E,15S", 2: "5Z,13E,15S", 3: "5Z,13E,15S,17Z" };
+const ENES = { 1: "prost-13-en", 2: "prosta-5,13-dien", 3: "prosta-5,13,17-trien" };
+const PROSTANOIDS: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(([1, 2, 3] as const).flatMap((n) => [
+    [`prostaglandin e${n}`, `(${FIRST[n]})-11alpha,15-dihydroxy-9-oxo${ENES[n]}-1-oic acid`],
+    [`prostaglandin f${n}alpha`, `(${FIRST[n]})-9alpha,11alpha,15-trihydroxy${ENES[n]}-1-oic acid`],
+  ])),
+  "prostaglandin a1": "(13E,15S)-15-hydroxy-9-oxoprosta-10,13-dien-1-oic acid",
+  "prostaglandin a2": "(5Z,13E,15S)-15-hydroxy-9-oxoprosta-5,10,13-trien-1-oic acid",
+  "prostaglandin b2": "(5Z,13E,15S)-15-hydroxy-9-oxoprosta-5,8(12),13-trien-1-oic acid",
+  "prostaglandin d2": "(5Z,13E,15S)-9alpha,15-dihydroxy-11-oxoprosta-5,13-dien-1-oic acid",
+  "prostaglandin g2": "(5Z,13E,15S)-9alpha,11alpha-epidioxy-15-hydroperoxyprosta-5,13-dien-1-oic acid",
+  "prostaglandin h2": "(5Z,13E,15S)-9alpha,11alpha-epidioxy-15-hydroxyprosta-5,13-dien-1-oic acid",
+  "prostaglandin i2": "(5Z,13E,15S)-6,9alpha-epoxy-11alpha,15-dihydroxyprosta-5,13-dien-1-oic acid",
+  "prostaglandin j2": "(5Z,13E,15S)-15-hydroxy-11-oxoprosta-5,9,13-trien-1-oic acid",
+  "thromboxane a2": "(5Z,13E,15S)-9alpha,11alpha-epoxy-15-hydroxythromboxa-5,13-dien-1-oic acid",
+  "thromboxane b2": "(5Z,13E,15S)-9alpha,11,15-trihydroxythromboxa-5,13-dien-1-oic acid",
+};
+
 export const KNOWN_NAMES: Readonly<Record<string, string>> = {
   ethinylestradiol: "19-nor-17alpha-pregna-1,3,5(10)-trien-20-yne-3,17-diol",
   methyltestosterone: "17beta-hydroxy-17alpha-methylandrost-4-en-3-one",
@@ -78,9 +98,7 @@ export const KNOWN_NAMES: Readonly<Record<string, string>> = {
   ampicillin: acylated("[(2R)-2-amino-2-phenylacetyl]amino"),
   amoxicillin: acylated("[(2R)-2-amino-2-(4-hydroxyphenyl)acetyl]amino"),
   cephalexin: "(6R,7R)-7-[[(2R)-2-amino-2-phenylacetyl]amino]-3-methyl-8-oxo-5-thia-1-azabicyclo[4.2.0]oct-2-ene-2-carboxylic acid",
-  "prostaglandin e1": "7-[(1R,2R,3R)-3-hydroxy-2-[(1E,3S)-3-hydroxyoct-1-en-1-yl]-5-oxocyclopentyl]heptanoic acid",
-  "prostaglandin e2": "(5Z)-7-[(1R,2R,3R)-3-hydroxy-2-[(1E,3S)-3-hydroxyoct-1-en-1-yl]-5-oxocyclopentyl]hept-5-enoic acid",
-  "prostaglandin f2alpha": "(5Z)-7-[(1R,2R,3R,5S)-3,5-dihydroxy-2-[(1E,3S)-3-hydroxyoct-1-en-1-yl]cyclopentyl]hept-5-enoic acid",
+  ...PROSTANOIDS,
   acyclovir: "2-amino-9-[(2-hydroxyethoxy)methyl]-1,9-dihydro-6H-purin-6-one",
   ...conjugates,
   megestrol: "17-hydroxy-6-methylpregna-4,6-diene-3,20-dione",
@@ -175,7 +193,8 @@ export const KNOWN_TOO: Readonly<Record<string, string>> = {
   "epigallocatechin 3-o-gallate": "epigallocatechin gallate",
   egcg: "epigallocatechin gallate",
   ethynylestradiol: "ethinylestradiol", norethindrone: "norethisterone", taxol: "paclitaxel", "beta-caryophyllene": "caryophyllene", boroxin: "boroxine", taxotere: "docetaxel", aciclovir: "acyclovir", cefalexin: "cephalexin", amoxycillin: "amoxicillin", benzylpenicillin: "penicillin g", phenoxymethylpenicillin: "penicillin v", "6-apa": "6-aminopenicillanic acid",
-  pge1: "prostaglandin e1", alprostadil: "prostaglandin e1", pge2: "prostaglandin e2", dinoprostone: "prostaglandin e2", pgf2alpha: "prostaglandin f2alpha", dinoprost: "prostaglandin f2alpha", "18beta-glycyrrhetinic acid": "glycyrrhetinic acid", enoxolone: "glycyrrhetinic acid",
+  ...Object.fromEntries(Object.keys(PROSTANOIDS).map((w) => [w.replace("prostaglandin ", "pg").replace("thromboxane ", "tx"), w])), prostacyclin: "prostaglandin i2", epoprostenol: "prostaglandin i2",
+  alprostadil: "prostaglandin e1", dinoprostone: "prostaglandin e2", dinoprost: "prostaglandin f2alpha", "18beta-glycyrrhetinic acid": "glycyrrhetinic acid", enoxolone: "glycyrrhetinic acid",
   "ru-486": "mifepristone", artenimol: "dihydroartemisinin", hyoscine: "scopolamine", harmane: "harman", azidothymidine: "zidovudine", azt: "zidovudine", "3tc": "lamivudine", rutoside: "rutin", ursodiol: "ursodeoxycholic acid",
   "d-alpha-tocopherol": "alpha-tocopherol", "vitamin b7": "biotin", "vitamin b6": "pyridoxine", "vitamin b2": "riboflavin", "vitamin b5": "pantothenic acid", "vitamin b9": "folic acid", "d-biotin": "biotin", ...PHOSPHATES_OF_B6, "alpha-tocopherol hydrogen succinate": "alpha-tocopherol succinate", "d-alpha-tocopherol succinate": "alpha-tocopherol succinate",
   "6-propylthiouracil": "propylthiouracil", "6-methylthiouracil": "methylthiouracil", "se-methylselenocysteine": "methylselenocysteine", "se-methyl-l-selenocysteine": "l-methylselenocysteine", "l-se-methylselenocysteine": "l-methylselenocysteine",
