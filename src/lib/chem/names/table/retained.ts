@@ -91,7 +91,6 @@ const ACIDS: Acid[] = [
   ["tartar", "C(=O)C(O)C(O)C(=O)O", ["", "", "2", "", "3", "", "", "", ""], "P-65.1.1.2.3", "general", null, none],
   ["citr", "C(=O)CC(O)(C(=O)O)CC(=O)O", ["", "", "", "", "", "", "", "", "", "", "", ""], "P-65.1.1.2.3", "general", null, none],
   // (kept by use alone: read, never written)
-  ["mal", "C(=O)C(O)CC(=O)O", ["", "", "2", "", "3", "", "", ""], "P-65.1.2.1", "read", null, none],
   ...([["linole", 18, [9, 12]], ["alpha-linolen", 18, [9, 12, 15]], ["gamma-linolen", 18, [6, 9, 12]], ["arachidon", 20, [5, 8, 11, 14]], ["eicosapentaeno", 20, [5, 8, 11, 14, 17]], ["docosahexaeno", 22, [4, 7, 10, 13, 16, 19]]] as const).map(([stem, n, at]) => unsaturated(stem, n, at, "Z")),
   unsaturated("elaid", 18, [9], "E"),
 ];
