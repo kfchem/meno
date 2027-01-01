@@ -3,7 +3,7 @@
  * locants are those of 2013 - before the part they belong to - and the older one, before the parent's name, which is only read.
  */
 import { fragmentOf, type Row } from "./table";
-import { VALENCES } from "./table/parents";
+import { FREE_VALENCES } from "./table/parents";
 import type { Words } from "./words";
 
 /** An ending and where it is: `locants` null where none are given. */
@@ -279,7 +279,7 @@ export class Grammar {
   }
 }
 
-const FREE = VALENCES.find((r) => r.value === 1 && !r.structure)!;
+const FREE = FREE_VALENCES.find((r) => r.value === 1 && !r.structure)!;
 const canHaveHydro = (b: Base): boolean => ("row" in b ? !!b.row.mancude : !!b.ending && !b.ending.full);
 
 /** Whether a ring's ending is the one for the atoms named before it (table 2.5); a ring of six with one nitrogen or oxygen is never named so (P-22.2.2.1.1). */
