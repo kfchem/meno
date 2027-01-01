@@ -99,11 +99,16 @@ export function followNames(doc: Doc, { ask = namesOfParts, busy = () => false, 
   };
 }
 
+/** Whether the chemist is in the midst of something in `store`: a press held, a thing being moved, a label or words being typed. */
+export function busyIn(store: EditorStore): boolean {
+  const { labelEdit, captionEdit } = store.getState();
+  return pressHeld() || movingNow() || labelEdit.active || !!captionEdit;
+}
+
 /** The names on the page of `store` followed while it is edited: of a page only looked at, they stand as they were saved. */
 export function useNamesFollowed(store: EditorStore): void {
   useEffect(() => {
     const doc = documentOf(store);
-    const busy = () => pressHeld() || movingNow() || !!store.getState().labelEdit || !!store.getState().captionEdit;
-    return doc ? followNames(doc, { busy, still: () => lookedAt(store) }) : undefined;
+    return doc ? followNames(doc, { busy: () => busyIn(store), still: () => lookedAt(store) }) : undefined;
   }, [store]);
 }

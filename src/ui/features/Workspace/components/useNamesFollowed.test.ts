@@ -9,7 +9,7 @@ import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Atom, Bond, Model } from "../store/types";
 import { keyOf } from "../utils/nameFollows";
-import { followNames, NAME_RESTS_MS } from "./useNamesFollowed";
+import { busyIn, followNames, NAME_RESTS_MS } from "./useNamesFollowed";
 
 const OPTS = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
 const atom = (id: number, x: number): Atom => ({ id, x, y: id % 2 ? 0 : 0.5, el: "C", r: 0 });
@@ -202,4 +202,20 @@ describe("a name on the page", () => {
     expect([p.text(), lines().length > 1, lines()[0]]).toEqual(["octane in several words", true, expect.closeTo(was, 6)]);
     p.stop();
   });
+});
+
+it("the page is busy while a label or words are typed, and not at rest", () => {
+  const doc = createWorkspaceDocument();
+  doc.reset({ ...doc.getState(), nextId: 10, model: { atoms: [atom(1, 0), atom(2, 1)], bonds: [bond(1, 1, 2)] } });
+  const store = createEditorStore(doc);
+  connectStoreToDocument(store, doc);
+  expect(busyIn(store)).toBe(false);
+  store.getState().beginLabelEdit(1);
+  expect(busyIn(store)).toBe(true);
+  store.getState().cancelLabelEdit();
+  expect(busyIn(store)).toBe(false);
+  store.getState().setCaptionEdit({ id: null, at: { x: 0, y: 0 } });
+  expect(busyIn(store)).toBe(true);
+  store.getState().setCaptionEdit(null);
+  expect(busyIn(store)).toBe(false);
 });
