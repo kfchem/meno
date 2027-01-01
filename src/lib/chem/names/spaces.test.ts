@@ -58,6 +58,10 @@ describe("an ester's name whose space is left out", () => {
   it.each([
     ["2-ethylbutanoate", "CCC(CC)C(=O)[O-]"],
     ["4-methylbenzoate", "Cc1ccc(C(=O)[O-])cc1"],
+    // (the acid's own atom has the group)
+    ["phenylphosphinate", "O=P([O-])c1ccccc1"],
+    ["diphenylphosphinate", "O=P([O-])(c1ccccc1)c1ccccc1"],
+    ["diethylcarbamodithioate", "CCN(CC)C(=S)[S-]"],
     ["4-tert-butylbenzoate", "CC(C)(C)c1ccc(C(=O)[O-])cc1"],
     ["2,2-dimethylsuccinate", "CC(C)(CC(=O)[O-])C(=O)[O-]"],
     ["2-propylpentanoate", "CCCC(CCC)C(=O)[O-]"],

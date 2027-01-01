@@ -5,3 +5,6 @@ export const TAKES_THE_GROUP = /^(?:di|bis)?(?:amino|imino|azani|amido|carbamoyl
 
 /** Anions known by a name that could be an ester's: the detergents. */
 export const ANION_IN_USE = /^(?:(?:n-|p-)?(?:octyl|nonyl|decyl|undecyl|dodecyl|tridecyl|tetradecyl)benzenesulfonate|(?:di)?(?:isopropyl|butyl|nonyl)naphthalenesulfonate)$/;
+
+/** Acids whose atom has the group itself where one is said, and so have no space left out: "phenylphosphinate", "methylphosphonate" (P-67.1.1.1); and those of carbamic acid with sulfur, whose salts are what such a name is used for: "diethyldithiocarbamate". */
+export const HAS_THE_GROUP = /^(?:phosph(?:on|in)|ars(?:on|in)|stib(?:on|in)|bor(?:on|in)|(?:di)?thiocarbam|carbamo(?:di)?thio)/;

@@ -19,7 +19,7 @@ function shown(row: Row): [string, string] | null {
   // (a skeleton is no compound: ./fused.test.ts has these, each by a structure of its own)
   if (row.fused || UNCLEAR.has(row.word)) return null;
   // (those with a configuration of their own: ./naturalNames.test.ts and ./aromaticNames.test.ts, each by its systematic name)
-  if ((NATURAL_NAMES.includes(row) || AROMATIC_NAMES.includes(row)) && row.marks) return null;
+  if ([...NATURAL_NAMES, ...AROMATIC_NAMES].some((r) => r.marks && (r === row || r.word.replace(/sulf/g, "sulph") === row.word))) return null;
   // (a word of two hands: ./naturalNames.test.ts, each of them by its systematic name)
   if (row.related) return null;
   const on = (left: string, right: string) => row.structure!.replace("*", left) + right;

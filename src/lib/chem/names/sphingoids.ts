@@ -7,7 +7,7 @@ import { acidic, choices, linesOf, prefixes } from "./onPlaces";
 import * as say from "./refusals";
 import { closedRings } from "./ringNumbers";
 import { branch, fault, NoSugar, type Of, type Read } from "./sugars";
-import { GLYCOLIPID_CHAINS, HYDROXY, KETONES, ON_FIRST, SPHINGOID_CHAIN, SPHINGOIDS } from "./table/sphingoids";
+import { GLYCOLIPID_CHAINS, HYDROXY, KETONES, NO_CERAMIDE, ON_FIRST, SPHINGOID_CHAIN, SPHINGOIDS } from "./table/sphingoids";
 import { textOf } from "./words";
 
 const oneOf = (words: Readonly<Record<string, unknown>>) => Object.keys(words).sort((a, b) => b.length - a.length).join("|");
@@ -22,7 +22,7 @@ const HANDS = new RegExp(`(^)\\((${LETTERS})\\)-|(-)\\((${LETTERS})\\)-$`);
 
 export function sphingoidNamed(typed: string, of: Of, anion = false): Read | null {
   const m = NAME.exec(textOf(typed).as.replace(/(^|[- (])([A-Z])(?=[a-z]{3})/g, (_, before: string, c: string) => before + c.toLowerCase()));
-  if (!m) return null;
+  if (!m || NO_CERAMIDE.test(m[0])) return null;
   const [, text, geometry, single, number, chainWord, word, places, much, onFirst] = m;
   const kind = SPHINGOIDS[word];
   // ("sphing" is no whole word: its double bonds come after it)

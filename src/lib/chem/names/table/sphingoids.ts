@@ -12,6 +12,8 @@ export const SPHINGOIDS: Readonly<Record<string, Sphingoid>> = {
   sphingomyelin: { ene: true, acyl: true, end: CHOLINE }, dihydrosphingomyelin: { acyl: true, end: CHOLINE },
 };
 export const SPHINGOID_CHAIN = 18;
+/** A word that ends like a ceramide and is none: the amide of lignoceric acid. */
+export const NO_CERAMIDE = /lignoceramide$/;
 /** What stands on O-1 after the name (Lip-2.11, GL-6.4); `~` as in ./cyclitols. */
 export const ON_FIRST: Readonly<Record<string, string>> = { phosphate: "P(=O)(~)~", [CHOLINE]: PHOSPHOCHOLINE.structure, phosphoethanolamine: "P(=O)(~)OCCN" };
 /** The OH at 4, the one group that changes the letter at 3. */

@@ -5,7 +5,7 @@
  */
 import { identity, type IdentityInput } from "../identity";
 import { chargeOf } from "./salts";
-import { ANION_IN_USE, TAKES_THE_GROUP } from "./table/spaces";
+import { ANION_IN_USE, HAS_THE_GROUP, TAKES_THE_GROUP } from "./table/spaces";
 import { textOf } from "./words";
 
 /** The structures a name is read as, none where it is not read; `anion`: as the name of an anion. */
@@ -90,6 +90,7 @@ export function spaceLeftOut(name: string, anions: readonly IdentityInput[], rea
   let second: IdentityInput[] | null = null;
   for (const { group, acid, mark } of all) {
     if (!mark && TAKES_THE_GROUP.test(acid.toLowerCase())) continue;
+    if (anions.length && mark !== "-" && HAS_THE_GROUP.test(acid.toLowerCase())) continue;
     const kind = groupKind(group, read);
     if (!kind || (kind === "aryl" && mark !== "-" && !(anions.length && anions.every(acidOnArene)))) continue;
     // (where the anion is not read and could be what is meant, its name stays refused: "[...pyran-4-yl]acetate")
