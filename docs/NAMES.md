@@ -210,7 +210,7 @@ A salt is written from its ions, each named as its neutral compound with the end
 
 ### A steroid's own name
 
-`writeClassName` (names/write.ts) gives the semisystematic name of a steroid, beside the systematic one of `writeName`, which it does not change; the app gives both by `writeNames`, the one at its head wherever one name is shown, the other to be picked where a name is copied or put on the page (EDITOR-2D.md, *What a right-click gives*). No such name is said to be the preferred one (P-100). The parent is chosen in names/writeStereoparents.ts:
+`writeClassName` (names/write.ts) gives the semisystematic name of a steroid, beside the systematic one of `writeName`, which it does not change; the app gives both by `writeNames`, the one at its head wherever one name is shown, the other to be picked where a name is copied or put on the page (EDITOR-2D.md, *What a right-click gives*). Neither of the two is said to be the preferred one: the rules name none for compounds of these classes (P-100). The parent is chosen in names/writeStereoparents.ts:
 
 - the parent with most of the side chain at 17 (3S-2.7), its numbers from *A natural product's own numbers*;
 - of those, the fewest changes, and "nor" before a group where both are as few (3S-6.3): 19-nor-17α-pregna-1,3,5(10)-trien-20-yne-3,17-diol for ethynylestradiol. Gonane and estrane are parents of their own (3S-6.2); a methyl or a carboxy group on 17 stays a group (3S-6.3, note 1).

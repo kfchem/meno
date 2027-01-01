@@ -1235,11 +1235,14 @@ export const nameByClass = (input: IdentityInput): ByClass | null =>
 /** Whether the name of its class is given before the systematic one: for sugars, nucleosides, amino acids and peptides always, on a parent of Table 10.1 or Appendix 3 with one change of its skeleton at most. */
 export const classFirst = ({ of, operations }: Pick<ByClass, "of" | "operations">): boolean => of === "sugar" || of === "amino acid" || operations <= 1;
 
-/** The names of a structure, that of its class and the systematic one, the one to be given first at the head. */
+/**
+ * The names of a structure, that of its class and the systematic one, the one to be given first at the head. Neither is said to be the
+ * preferred one where there is one of its class: the rules name no preferred one for such compounds (P-100).
+ */
 export function writeNames(input: IdentityInput): NamesWritten {
   const own = nameByClass(input);
   const made = bySystem(input);
-  const system = "name" in made && made.name !== own?.name ? [{ ...made, kind: "systematic" as const }] : [];
+  const system = "name" in made && made.name !== own?.name ? [{ ...made, preferred: made.preferred && !own, kind: "systematic" as const }] : [];
   if (!own) return system.length ? { names: system } : { none: (made as { none: string }).none };
   const byClass = { name: own.name, preferred: false, kind: "class" as const };
   return { names: classFirst(own) ? [byClass, ...system] : [...system, byClass] };

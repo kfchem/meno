@@ -65,7 +65,7 @@ describe("amino acids", () => {
     const read = readName(name);
     expect("stopped" in read ? read.stopped.said : read.readings[0].identity).toBe(identity(m).text);
     expect(names(m)[0]).toEqual({ name, preferred: false, kind: "class" });
-    expect(names(m).slice(1)).toEqual([{ ...writeName(m), kind: "systematic" }]);
+    expect(names(m).slice(1)).toEqual([{ ...writeName(m), preferred: false, kind: "systematic" }]);
   });
   it.each(AMINO_NOT)("%s has its systematic name only", (smiles) => expect(order(smiles)).toEqual(["systematic"]));
   it("says DL of the two hands in equal parts alone", () => {
@@ -96,5 +96,11 @@ describe("the order", () => {
     expect([0, 1, 2].map((operations) => classFirst({ of: "steroid", operations }))).toEqual([true, true, false]);
     expect([0, 1, 2].map((operations) => classFirst({ of: "terpene or alkaloid", operations }))).toEqual([true, true, false]);
     expect((["sugar", "amino acid"] as const).map((of) => classFirst({ of, operations: 2 }))).toEqual([true, true]);
+  });
+  it("says neither to be the preferred name, P-100, where there is one of its class", () => {
+    const thio = smilesInput("CS[C@@H]1O[C@H](CO)[C@@H](O)[C@H](O)[C@H]1O")!;
+    expect(writeName(thio)).toMatchObject({ preferred: true });
+    expect(names(thio).map((n) => [n.kind, n.preferred])).toEqual([["class", false], ["systematic", false]]);
+    expect(names(smilesInput("OC(=O)c1ccccc1")!).map((n) => [n.kind, n.preferred])).toEqual([["systematic", true]]);
   });
 });
