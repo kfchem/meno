@@ -108,7 +108,7 @@ export class Builder {
     let out = this.core(g);
     if (g.loose) out = out.map((p) => ({ ...p, faults: withFault(p.faults, g.loose!) }));
     // (the places that are given first, so that one left out is sought among those still free)
-    for (const item of [...g.items.filter((i) => i.locants), ...g.items.filter((i) => !i.locants)]) out = this.few(out.flatMap((p) => this.item(p, item, g)));
+    for (const item of [...g.items.filter((i) => i.locants), ...g.items.filter((i) => !i.locants)]) out = this.each(out, (p) => this.item(p, item, g));
     return out.map((p) => {
       const scope = { from: 0, to: p.atoms.length };
       const marks = g.stereo.map((s): Mark => {
@@ -120,6 +120,23 @@ export class Builder {
       const aldehyde = p.ketones.some((a) => p.atoms[a].h > 0 && p.atoms.length > 2);
       return { ...p, marks: [...p.marks, ...marks], ketones: [], faults: withFault(p.faults, ...(aldehyde ? (["terminal"] as const) : [])) };
     });
+  }
+
+  /** What `make` gives for each; one that cannot be made is left out while another can. */
+  private each<T, U>(all: T[], make: (x: T) => U[]): U[] {
+    if (all.length === 1) return make(all[0]);
+    let why: NotBuilt | null = null;
+    const out = all.flatMap((x) => {
+      try {
+        return make(x);
+      } catch (e) {
+        if (!(e instanceof NotBuilt)) throw e;
+        why = why ?? e;
+        return [];
+      }
+    });
+    if (!out.length && why) throw why as NotBuilt;
+    return this.few(out);
   }
 
   private few<T>(all: T[]): T[] {
@@ -175,7 +192,7 @@ export class Builder {
     if (!set && hydro.length) this.stop(say.nowhere(this.said(hydro[0].from, hydro[0].to), this.said(core.from, core.to)), hydro[0]);
     if (set) {
       const rings = "row" in base ? [this.ofRing(base.row)] : this.mixed(base, core);
-      return this.few(rings.flatMap((r) => this.withHydrogen(r, core, hydro, "row" in base ? base.row.hydrogen : undefined)));
+      return this.each(rings, (r) => this.withHydrogen(r, core, hydro, "row" in base ? base.row.hydrogen : undefined));
     }
     if ("row" in base) out = (base.isomer ? [base.row.isomers![base.isomer]] : structuresOf(base.row)).map((s) => this.ofRow(base.row, s));
     else if (base.ending) out = this.mixed(base, core).map((r) => pieceOf(r));
@@ -188,7 +205,7 @@ export class Builder {
       const suffix = core.end?.row.kind === "suffix" || core.end?.row.kind === "ester";
       for (const e of core.unsaturated) out = this.few(out.flatMap((p) => this.unsaturated(p, e, core, ring && !base.atoms.length && !suffix && core.unsaturated.length === 1)));
     }
-    return core.end ? this.few(out.flatMap((p) => this.ended(p, core.end!, core))) : out;
+    return core.end ? this.each(out, (p) => this.ended(p, core.end!, core)) : out;
   }
 
   /** A chain or ring with its atoms that are not carbon, where the name puts them; each way where it does not say. */

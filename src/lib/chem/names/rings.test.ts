@@ -32,6 +32,8 @@ const KNOWN: [string, string, ...string[]][] = [
   ["P-22.2.2.1.4", "1,3-dioxole", "C1OC=CO1"],
   ["P-14.7.1", "phosphole", "P1C=CC=C1", "C1C=CC=P1", "C1C=CP=C1"],
   ["P-22.2.2.1.7", "dioxane", "C1CCOOC1", "C1COCOC1", "C1COCCO1"],
+  ["P-22.2.2.1.3", "2-methyldioxolane", "CC1OCCO1"],
+  ["P-22.2.1", "4-methyloxazole", "CC1=COC=N1"],
   ["P-22.2.2.1.7", "triazine", "C1=CN=NN=C1", "C1=CN=CN=N1", "C1=NC=NC=N1"],
   // added hydrogen with a suffix (P-14.7.2)
   ["P-14.7.2", "pyridin-2(1H)-one", "O=C1C=CC=CN1"],
@@ -73,6 +75,7 @@ const KNOWN: [string, string, ...string[]][] = [
   ["P-65.6.3.3.2.1", "diethyl malonate", "CCOC(=O)CC(=O)OCC"],
   ["P-65.6.3.3.5", "methyl hydrogen succinate", "COC(=O)CCC(=O)O"],
   ["P-65.6.3.3.5", "1-methyl hydrogen 4-nitrophthalate", "COC(=O)C1=C(C(=O)O)C=C([N+](=O)[O-])C=C1"],
+  ["P-65.6.3.3.5", "methyl dihydrogen citrate", "COC(=O)CC(O)(C(=O)O)CC(=O)O", "OC(=O)CC(O)(C(=O)OC)CC(=O)O"],
   ["P-65.1.1.2.2", "maleic acid", "OC(=O)/C=C\\C(=O)O"],
   ["P-65.1.7.2", "4-acetylphenol", "CC(=O)C1=CC=C(O)C=C1"],
   ["P-65.6.3.2.3", "4-(acetyloxy)benzoic acid", "CC(=O)OC1=CC=C(C(=O)O)C=C1"],
@@ -106,6 +109,7 @@ describe("kept names and rings with heteroatoms read by the rules", () => {
     ["2,3-dihydropiperidine", 'There is no place for "2,3-dihydro" on "piperidine".'],
     ["3-nitromesitylene", 'Locant 3 is not on "mesitylene".'],
     ["1,7-dioxane", 'Locant 7 is not on "1,7-dioxane".'],
+    ["1,4-dioxinane", 'Not read after "1,4-dioxin": "ane" is no part of a name Meno knows.'],
     ["azine", 'Not read after "az": "ine" is no part of a name Meno knows.'],
     ["methyl ethane-1,2-diyl ether", '"ethane-1,2-diyl" is attached at more than one place, which Meno does not read yet.'],
   ])("says where it stopped: %s", (name, said) => {

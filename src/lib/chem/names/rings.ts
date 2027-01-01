@@ -30,7 +30,10 @@ function numberedByRule(ring: string[]): boolean {
 export function arrangements(size: number, els: string[]): string[][] {
   const out: string[][] = [];
   const put = (ring: string[], left: string[], from: number) => {
-    if (!left.length) return void (numberedByRule(ring) && out.push(ring));
+    if (!left.length) {
+      if (numberedByRule(ring)) out.push(ring);
+      return;
+    }
     for (let i = from; i < size; i++) {
       if (ring[i] !== "C") continue;
       const next = ring.slice();
