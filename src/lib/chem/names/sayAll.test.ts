@@ -35,3 +35,36 @@ describe("a place of a sugar that is taken already", () => {
   });
   it("leaves the sulfur of a glycoside", () => expect(said("methyl 1-thio-\u03b2-D-glucopyranoside")).toBe(is("CS[C@@H]1O[C@H](CO)[C@@H](O)[C@H](O)[C@H]1O")));
 });
+
+describe("two hands for one place", () => {
+  // (testosterone is 17S and 3beta-hydroxy-5alpha-androstan-17-one 3S; 5alpha is 5R where nothing stands on ring A: C6 goes before C4
+  //  by C8 beside C7, which an oxygen at 3 turns round)
+  it.each([
+    ["(17R)-17\u03b2-hydroxyandrost-4-en-3-one", "R and \u03b2 at 17 "],
+    ["(3R)-3\u03b2-hydroxy-5\u03b1-androstan-17-one", "R and \u03b2 at 3 "],
+    ["(5S)-5\u03b1-androstan-17-one", "S and \u03b1 at 5 "],
+    ["(17R)-17\u03be-hydroxyandrost-4-en-3-one", "R and \u03be at 17 "],
+    ["(3R,3S)-3-methylhexane", "R and S at 3 "],
+  ])("%s", (name, begins) => expect(said(name).startsWith(begins)).toBe(true));
+  it.each([
+    ["(17S)-17\u03b2-hydroxyandrost-4-en-3-one", "17\u03b2-hydroxyandrost-4-en-3-one"],
+    ["(3S)-3\u03b2-hydroxy-5\u03b1-androstan-17-one", "3\u03b2-hydroxy-5\u03b1-androstan-17-one"],
+    ["(5R)-5\u03b1-androstan-17-one", "5\u03b1-androstan-17-one"],
+  ])("%s, which agree", (name, plain) => { expect(said(plain)).toMatch(/\|/); expect(said(name)).toBe(said(plain)); });
+});
+
+describe("the ends of a bridge", () => {
+  it("turns all three places of morphinan that are named (P-101.2.6.1.1)", () => {
+    expect(said("3-methoxy-17-methyl-9\u03b1,13\u03b1,14\u03b1-morphinan")).toBe(said("(9S,13S,14S)-3-methoxy-17-methylmorphinan"));
+    expect(said("9\u03b2,13\u03b2,14\u03b2-morphinan")).toBe(said("morphinan"));
+    expect(said("morphinan")).toMatch(/\|/);
+  });
+  it.each([["9\u03b1-morphinan", "9 and 13"], ["13\u03b1-morphinan", "9 and 13"], ["5\u03b2-tropan-3\u03b1-ol", "1 and 5"], ["(1R,5S)-pin-2-ene", "1 and 5"], ["(1R,4S)-bornan-2-one", "1 and 4"]])("%s cannot be built", (name, places) =>
+    expect(said(name)).toBe(`The configurations at ${places} cannot all be as the name says them: no ring system can be built so.`));
+  it.each(["(1R,5R)-pin-2-ene", "(1R,4R)-bornan-2-one"])("%s can", (name) => expect(said(name)).toMatch(/\|/));
+});
+
+describe("why a name is not read", () => {
+  it.each(["6a\u03b1-aporphine", "2\u03b1-bornan-2-ol", "3\u03b2-pinan-3-ol", "3\u03b2-hydroxybornan-2-one"])("%s: no plane for the side", (name) => expect(said(name)).toMatch(/no plane of the rings/));
+  it("says of a word it reads that it is what stands beside it", () => expect(said("uridine 5'-(\u03b1-D-glucopyranosyl dihydrogen diphosphate)")).toMatch(/^"uridine" is a name that Meno reads by itself/));
+});

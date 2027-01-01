@@ -3,7 +3,9 @@ const quoted = (s: string) => `"${s}"`;
 const ELEMENT: Record<string, string> = { C: "Carbon", N: "Nitrogen", O: "Oxygen", S: "Sulfur" };
 
 export const notAWord = (before: string, rest: string) => (before ? `Not read after ${quoted(before)}: ${quoted(rest)} is no part of a name Meno knows.` : `${quoted(rest)} is no part of a name Meno knows.`);
-export const endsEarly = (before: string) => `The name is not whole: something has to follow ${quoted(before)}.`;
+export const notBeside = (word: string) => `${quoted(word)} is a name that Meno reads by itself, but not with what stands beside it here.`;
+export const noSide = (label: string) => `${label} is said where Meno knows no plane of the rings that alpha and beta are told from. R or S says it there.`;
+export const endsEarly = (before: string) => `The name is not whole, or Meno does not know how it ends: ${quoted(before)}.`;
 export const openBracket = (from: string) => `A bracket opened at ${quoted(from)} is not closed.`;
 export const strayBracket = (c: string) => `The bracket ${quoted(c)} closes nothing.`;
 export const aminoOnly = (word: string) => `"${word}" is read before an amino acid only.`;
@@ -15,6 +17,10 @@ export const nowhere = (what: string, on: string) => `There is no place for ${qu
 export const ringTooSmall = (n: number) => `A ring has three atoms or more, not ${n}.`;
 export const groupsForPlaces = (groups: number, places: number, on: string) => `${groups} ${groups === 1 ? "group is" : "groups are"} named for ${places} ${places === 1 ? "place" : "places"} on ${quoted(on)}.`;
 export const twoSides = (locant: string) => `The sides given at ${locant} do not go together.`;
+/** R or S, and alpha or beta, given for one place. */
+export const twoHands = (locant: string, hand: string, side: string) => `${hand} and ${side} at ${locant} do not go together: the one says the other arrangement than the other does.`;
+const listed = (all: readonly string[]) => (all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]}` : all[0]);
+export const cannotStand = (locants: readonly string[]) => `The configurations ${locants.length ? `at ${listed(locants)}` : "given"} cannot all be as the name says them: no ring system can be built so.`;
 export const notACentre = (label: string, locant: string) => `${label} is given ${locant ? `at ${locant}` : "without a place"}, where the structure has nothing it can say.`;
 export const onlyOnCarbon = (group: string) => `${quoted(group)} is two nitrogens on a carbon atom, and here there is none for it.`;
 export const unclear = (word: string) => `${quoted(word)} by itself does not say one compound.`;
