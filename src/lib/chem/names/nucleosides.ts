@@ -29,6 +29,9 @@ const TIMES_FIRST = new RegExp(`^( ${PRIMED}-)(bis|tris)\\((${oneOf(HYDROGENS)})
 const HYPHEN = new RegExp(`(${oneOf(NUCLEOSIDES)})-(?=${PRIMED}-\\(?(?:(?:${oneOf(HYDROGENS)}) )?(?:${oneOf(PHOSPHATES)}))`, "i");
 const SULFUR_FIRST = new RegExp(`^S-([a-z]+)-(\\d')-(?=${THIO})`);
 const SHORT = new RegExp(`(\\d')-(?:O-)?(${oneOf(PHOSPHO)})-?(?=\\d|${oneOf(NUCLEOSIDES)})`, "g");
+/** What is said without a place and means one in general use: "deoxyadenosine" is 2'-, "dideoxycytidine" 2',3'-, "adenosine triphosphate" 5'-. */
+const UNPLACED_DEOXY = new RegExp(`^(.*?)(${oneOf(TIMES)})?${WITHOUT_O}-?$`);
+const UNPLACED_PHOSPHATE = new RegExp(`^ (?=\\(?(?:(?:${oneOf(HYDROGENS)}) )?(?:${oneOf(PHOSPHATES)})\\)?$)`);
 /** A nucleotide in a row of them and the places of the phosphate after it (P-106.3.4), "2'-deoxyguanylyl-(3'->5')-". */
 const IN_ROW = new RegExp(`^((?:(?!-\\(\\d'(?:->|\u2192|-)).)*?)(${oneOf(RESIDUES)})-\\((\\d)'(?:->|\u2192|-)(\\d)'\\)-`, "i");
 /** An amino acid's acyl group, before it what is on its nitrogen: "L-lysyl", "N-formyl-L-methionyl". */
@@ -101,7 +104,11 @@ function named(typed: string, text: string, of: (text: string) => Read | null, a
   const bare = new Set<number>(row.deoxy);
   if (before) sugar.push(`${before.place}-O-${own(before.line)}`);
   if (to) sugar.push(`${to}-O-${own(inputOf(`[${HOLDER.el}H3]P(=O)(O)[${OTHER_END}H3]`))}`);
-  if (!sorted(m[1], sugar, base, bare)) return stop(notRead(typed));
+  const last = nucleotide ? null : UNPLACED_DEOXY.exec(m[1]);
+  const twos = last && /^$|[a-z)]-?$/.test(last[1]) ? [[2], [2, 3]][last[2] ? TIMES[last[2]] - 1 : 0] : undefined;
+  const unplaced = twos && last;
+  for (const p of twos ?? []) bare.add(p);
+  if (!sorted(unplaced ? unplaced[1] : m[1], sugar, base, bare)) return stop(notRead(typed));
   // (an amino acid's group is read by its ester, P-103.2)
   for (const [i, s] of sugar.entries()) {
     const acyl = AMINO_ACYL.exec(s);
@@ -119,7 +126,7 @@ function named(typed: string, text: string, of: (text: string) => Read | null, a
   }
   // (what is an ester's alone: a place, and the acid)
   let charged = false;
-  let rest = nucleotide ? ` ${nucleotide[2]}'-${PHOSPHATE}` : m[3];
+  let rest = nucleotide ? ` ${nucleotide[2]}'-${PHOSPHATE}` : /5'/.test(m[1]) ? m[3] : m[3].replace(UNPLACED_PHOSPHATE, " 5'-");
   while (rest) {
     const oxide = OXIDE.exec(rest);
     if (oxide) {

@@ -105,12 +105,12 @@ describe("a base by its kept name", () => {
 
 describe("a nucleoside by its kept name", () => {
   it.each(answers(2))("%s", (name, smiles) => expect(one(name)).toBe(identity(smilesInput(smiles)).text));
-  it.each(["deoxyadenosine", "2'-deoxy-5-fluoro-3'-S-methyluridine", "7-methylguanosine", "3-methyladenosine", "2'-chloroadenosine", "2'-adenosine"])("is not read: %s", (name) => expect(one(name)).not.toMatch(/\|/));
+  it.each(["trideoxyadenosine", "2'-deoxy-5-fluoro-3'-S-methyluridine", "3-methyladenosine", "2'-chloroadenosine", "2'-adenosine"])("is not read: %s", (name) => expect(one(name)).not.toMatch(/\|/));
 });
 
 describe("a nucleotide by its name", () => {
   it.each(answers(3))("%s", (name, smiles) => expect(one(name)).toBe(identity(smilesInput(smiles)).text));
-  it.each(["adenylic acid", "adenosine monophosphate", "adenosine 5'-(dihydrogen triphosphate)", "disodium adenosine 5'-triphosphate", "adenosine 5'-cyclic phosphate", "adenosine 2',3',5'-diacetate", "ATP", "trisodium adenosine 5'-phosphate"])("is not read: %s", (name) => expect(one(name)).not.toMatch(/\|/));
+  it.each(["adenylic acid", "adenosine cyclic phosphate", "adenosine 5'-(dihydrogen triphosphate)", "disodium adenosine 5'-triphosphate", "adenosine 5'-cyclic phosphate", "adenosine 2',3',5'-diacetate", "ATP", "trisodium adenosine 5'-phosphate"])("is not read: %s", (name) => expect(one(name)).not.toMatch(/\|/));
 });
 
 // (the hands said by R and S: the two nucleosides everyone knows, and the example of P-105.2.1)

@@ -11,8 +11,9 @@ import { blockWritten } from "../smilesBlock";
 import { Builder, NotBuilt, type Fault, type Mark, type Piece, type WordHands } from "./build";
 import { derivedRead, oxidized, type Oxygens } from "./derive";
 import { Grammar, OverBudget, type Whole } from "./grammar";
-import { onlyEsters, onOxygens } from "./glycerides";
+import { onOxygens, onlyEsters } from "./glycerides";
 import { numbered, oneGroupOnly, orIon } from "./ions";
+import { coenzymeNamed } from "./coenzymes";
 import { nucleosideNamed } from "./nucleosides";
 import { peptideNamed } from "./peptides";
 import * as say from "./refusals";
@@ -80,8 +81,12 @@ function readGiven(typed: string): NameRead {
     return "stopped" in r ? r : { ways: r.readings.map((x) => x.input) };
   };
   const derived = (text: string) => derivedRead(text, whole, (of, oxygens) => part(of, "compound", undefined, oxygens));
+  const compound = (text: string): ReturnType<typeof sugarNamed> => {
+    const r = readWhole(text);
+    return "stopped" in r ? r : { ways: r.readings.map((x) => x.input) };
+  };
   const sugar = (text: string, anion?: true): ReturnType<typeof sugarNamed> => {
-    const r = nucleosideNamed(text, (of) => part(of, "compound"), anion) ?? sugarNamed(text, (of) => part(of, "compound"), anion);
+    const r = coenzymeNamed(text, (of) => part(of, "compound"), compound, anion) ?? nucleosideNamed(text, (of) => part(of, "compound"), anion) ?? sugarNamed(text, (of) => part(of, "compound"), anion);
     if (!r || "stopped" in r) return r;
     // (its groups were read each by itself: what their letters mean is settled here, where the compound is whole)
     const made = r.ways.map(settledInWhole);
