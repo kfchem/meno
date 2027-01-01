@@ -7,32 +7,21 @@
 import { cipLabels } from "../cip";
 import { symmetryOrbits, type IdentityInput } from "../identity";
 import type { Way } from "../perception/locants";
+import { ringParts } from "../perception/rings";
 import { OXIDE } from "./table/everyday";
 import { partsOf } from "./writeSalts";
 import * as say from "./refusals";
 
-/** The name of `m`; `within`: the atoms of the ring that is its parent whatever the others are, every group then a prefix. */
+/** The name of `m`; `within`: an atom of the ring system that is its parent whatever the others are, every group then a prefix. */
 type Draft = (m: IdentityInput, within?: readonly number[]) => { name: string; sure: boolean; way?: Way } | { none: string };
-
-/** The atoms joined to `x` by bonds in rings, and theirs in turn: its ring system. */
-function systemOf(m: IdentityInput, x: number): number[] {
-  const near = (a: number, but = -1) => m.bonds.flatMap((b, i) => (i === but ? [] : b.a === a ? [{ to: b.b, i }] : b.b === a ? [{ to: b.a, i }] : []));
-  const ringed = (a: number, to: number, i: number) => {
-    const seen = new Set([a]);
-    for (const y of seen) for (const n of near(y, i)) seen.add(n.to);
-    return seen.has(to);
-  };
-  const out = new Set([x]);
-  for (const a of out) for (const n of near(a)) if (!out.has(n.to) && ringed(a, n.to, n.i)) out.add(n.to);
-  return [...out];
-}
 
 /** The pairs of a ring's nitrogen and the oxygen on it that `m` has, each by index. */
 function oxidesIn(m: IdentityInput): { n: number; o: number }[] {
+  const ringed = new Set(ringParts(m.atoms.length, m.bonds.map((b) => [b.a, b.b] as const)).flatMap((r) => r.atoms));
   return m.bonds.flatMap((b) => [[b.a, b.b], [b.b, b.a]].flatMap(([n, o]) => {
     const [N, O] = [m.atoms[n], m.atoms[o]];
     const pair = b.order === 1 && N.el === "N" && N.charge === 1 && !N.hs && O.el === "O" && O.charge === -1 && !O.hs && m.bonds.filter((x) => x.a === o || x.b === o).length === 1;
-    return pair && systemOf(m, n).length > 2 ? [{ n, o }] : [];
+    return pair && ringed.has(n) ? [{ n, o }] : [];
   }));
 }
 
@@ -54,7 +43,7 @@ export function oxideWritten(m: IdentityInput, draft: Draft, many: (n: number) =
   const first = draft(rest);
   const has = (d: typeof first) => "name" in d && !!d.way && held.every((i) => d.way!.atoms.includes(i));
   const plain = has(first) && "way" in first && !first.way!.principal.length;
-  const ring = plain ? first : draft(rest, systemOf(rest, held[0]));
+  const ring = plain ? first : draft(rest, held.slice(0, 1));
   const made = has(ring) ? ring : first;
   if ("none" in made) return made;
   if (!has(made)) return { none: say.noRing };
