@@ -6,13 +6,13 @@
  *   3D (utils/drawnLink), that molecule's own number for it - a file's order, gaps and all where its hydrogens stand between its heavy
  *   atoms. So a drawing and its molecules in 3D agree by construction.
  * - *Atom map*: its map number (`Atom.map`), written by the maps that stand (document `mapsWritten`).
- * - *Locants* (`drawnLocants`): its locant in the parent of its molecule's name (lib/chem/perception/locants, level 2, as
- *   configuration/names reads it); none for an atom of no parent.
+ * - *Locants* (`drawnLocants`): the number its class gives it where its molecule is a natural product's, else its locant in the parent of
+ *   its molecule's name (lib/chem/perception/classLocants, as configuration/names reads it); none for an atom of no parent.
  * A group (`numberGroups`) is a structure, the molecules in 3D still its drawing's, and every structure a standing map joins to it,
  * with theirs: what it shows is one kind (`numbersSettled`). The kinds never stand in for each other: where the kind shown gives an
  * atom no number, it shows none.
  */
-import { locants } from "../../../../lib/chem/perception/locants";
+import { handsDrawn, moleculeLocants } from "../../../../lib/chem/perception/classLocants";
 import { heavyOrbits, mapStanding, NUMBERING_ATOMS_BUDGET } from "../chem/atomMap";
 import { atomOrder } from "../chem/atomOrder";
 import { structuresIn } from "../chem/structuresIn";
@@ -74,11 +74,15 @@ function piecesOf(part: Model): Model[] {
 const LOCANTS_KEPT = 200;
 const locantsKept = new Map<string, Map<number, NumberText>>();
 
-/** What a molecule's locants depend on: its atoms - element, charge, isotope - and its bonds, by id. */
+/** What a molecule's locants depend on: its atoms - element, charge, isotope - and its bonds, by id; and, where it says any configuration, its marks, what it keeps of it and where its atoms lie (which of two like methyls is which). */
 function keyOf(piece: Model): string {
   const atoms = piece.atoms.map((a) => `${a.id}${a.el}${a.charge ?? ""}${a.isotope ? `i${a.isotope}` : ""}${a.abbrev ? "g" : ""}`).join(",");
   const bonds = piece.bonds.map((b) => `${b.a}-${b.b}-${b.order}${b.endpoints?.length ? `e${b.endpoints.join("/")}` : ""}`).join(",");
-  return `${atoms};${bonds}`;
+  if (!piece.atoms.some((a) => a.config != null) && !piece.bonds.some((b) => b.config != null || (b.stereo && b.stereo !== "none"))) return `${atoms};${bonds}`;
+  const [o] = piece.atoms;
+  const places = piece.atoms.map((a) => `${(a.x - o.x).toFixed(2)},${(a.y - o.y).toFixed(2)}${a.config != null ? JSON.stringify(a.config) : ""}`).join(" ");
+  const marks = piece.bonds.map((b) => `${b.stereo ?? ""}${b.narrow ?? ""}${b.config != null ? JSON.stringify(b.config) : ""}`).join(",");
+  return `${atoms};${bonds};${places};${marks}`;
 }
 
 /** A molecule's parent's atoms by their locants, by id (lib/chem/perception/locants, level 2); none past the numbering's budget, or where the rules read none. */
@@ -93,7 +97,7 @@ function locantsOfPiece(piece: Model): Map<number, NumberText> {
       const { input } = identityInputOf(piece);
       const atoms = input.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}), hs: a.hs }));
       const bonds = input.bonds.map((b) => ({ a: b.a, b: b.b, order: b.order }));
-      const r = locants({ atoms, bonds, orbits: heavyOrbits({ atoms, bonds }) }, 2);
+      const r = moleculeLocants({ atoms, bonds, orbits: heavyOrbits({ atoms, bonds }) }, handsDrawn(input));
       r.locant.forEach((l, i) => {
         const a = piece.atoms[i];
         if (a && l) out.set(a.id, l.sup ? { base: l.base, sup: l.sup } : { base: l.base });
