@@ -9,6 +9,7 @@ import { editorLayoutOptions, layoutBonds } from "../layoutOptions";
 import type { Model } from "../store/types";
 import { complexesKept, unpacked } from "./complexesKept";
 import { namedArriving } from "./namedArriving";
+import { liesOnItself } from "./namedWhereCrossed";
 import { piecesOf } from "./pieces";
 import { smilesLaidOut } from "./smilesLaidOut";
 
@@ -78,6 +79,20 @@ describe("a salt put down from a SMILES", () => {
     for (const g of put.gaps) expect(g).toBeGreaterThan(BETWEEN_STRUCTURES - near(S));
   });
 
+  // (the row is set again once its groups are drawn out and each ion laid out once more: saltRowSet)
+  it.each([
+    ["TBAT", "CCCC[N+](CCCC)(CCCC)CCCC.F[Si-](F)(c1ccccc1)(c1ccccc1)c1ccccc1"],
+    ["BOP", "CN(C)[P+](N(C)C)(N(C)C)ON1N=NC2=CC=CC=C21.F[P-](F)(F)(F)(F)F"],
+    ["Umemoto reagent IV", "FC(F)(F)Oc1ccc2c(c1)-c1cc(OC(F)(F)F)ccc1[S+]2C(F)(F)F.[O-]S(=O)(=O)C(F)(F)F"],
+    ["HATU in its O form", "CN(C)C(=[N+](C)C)On1nnc2cccnc12.F[P-](F)(F)(F)(F)F"],
+  ])("keeps the gap, and no ion on the other, where its groups drawn out make the cation wider: %s", async (_what, smiles) => {
+    const m = await smilesLaidOut(smiles, MENO);
+    const { row, gaps } = rowIn(m);
+    expect(row.map((r) => Math.sign(chargeOf(r)))).toEqual([1, -1]);
+    expect(Math.abs(gaps[0] - I), gaps[0].toFixed(2)).toBeLessThan(0.1);
+    expect(liesOnItself(m)).toEqual([]);
+  });
+
   it("leaves a zwitterion, one piece, alone", async () => {
     expect((await putDown("[NH3+]CC(=O)[O-]")).row).toEqual(["CCNOO0"]);
   });
@@ -117,7 +132,7 @@ describe("a salt whose finished drawing is kept", () => {
   ])("is set out by its name as its SMILES is: %s", async (name, smiles) => {
     const [named, pasted] = [rowIn(await namedArriving(name, MENO)), await putDown(smiles)];
     expect(named.row).toEqual(pasted.row);
-    // (pasted, each ion is laid out once more where it stands: a nitrate is turned a little, its ink with it)
+    // (pasted, ceric ammonium nitrate has its nitrates turned a little, its gaps 0.1 of a bond wider)
     named.gaps.forEach((g, i) => expect(Math.abs(g - pasted.gaps[i])).toBeLessThan(0.15));
   });
 });

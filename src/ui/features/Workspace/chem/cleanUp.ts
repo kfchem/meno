@@ -22,6 +22,7 @@ import { partFormula } from "./formulasWritten";
 import { sameAtomsHeld } from "./atomsHeld";
 import { laidApart, unitsApart } from "./complexesApart";
 import { alike, fewestNamed, liesOnItself, type NamedOf } from "./namedWhereCrossed";
+import { saltRowSet } from "./saltRowSet";
 import { complexKeptOf, keptIdentity, lettersTakeMore, unpacked, type KeptComplex } from "./complexesKept";
 import { matchesOf, type Matched } from "./keptMatched";
 import { clearingAtMetals, fourForms, inputLaid, layoutJob, movedBy, overlapsMade, OverlapsRefused, relayingFrom, segmentsCross, statedOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
@@ -2074,7 +2075,7 @@ async function laidOutOnce(model: Model, from: From, style: DrawingStyle): Promi
   return eachAgain(whole, options, style, signal);
 }
 
-/** `whole` with each of its pieces laid out once more where it stands, as the key lays each out; a structure of one piece the key refuses, as it is. */
+/** `whole` with each of its pieces laid out once more where it stands, as the key lays each out, and a salt's ions then set in their row (./saltRowSet); a structure of one piece the key refuses, as it is. */
 async function eachAgain(whole: Model, options: CleanUpOptions, style: DrawingStyle, signal?: AbortSignal): Promise<Model> {
   const alone = piecesOf(whole).length < 2;
   // (each piece read from the drawing just made, as the key reads it - what was given is drawn there)
@@ -2086,7 +2087,7 @@ async function eachAgain(whole: Model, options: CleanUpOptions, style: DrawingSt
     });
   const pieces = (await Promise.all(fragmentsOf(whole, false).map(again))).flatMap((p) => p ?? []);
   if (!pieces.length) return whole;
-  return relayout({ ...emptyWorkspaceDocument(), model: whole, nextId: nextFree(whole) }, allOf(pieces.map((p) => p.change))).model;
+  return saltRowSet(relayout({ ...emptyWorkspaceDocument(), model: whole, nextId: nextFree(whole) }, allOf(pieces.map((p) => p.change))).model);
 }
 
 /**
