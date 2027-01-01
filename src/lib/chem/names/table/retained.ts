@@ -57,6 +57,7 @@ export const KEPT: Row[] = [
   row("benzaldehyde", "functional", `O=C${RING}`, "P-66.6.1.2.1", "preferred", ["", "", ...SIX]),
   row("methanediimin(e)", "functional", "N=C=N", "P-62.3.1.4", "preferred", ["N", "", "N'"]),
   row("urea", "functional", "NC(=O)N", "P-66.1.6.1.1.1", "preferred", ["N", "", "", "N'"], { also: { "1": "N", "3": "N'" } }),
+  row("thiourea", "functional", "NC(=S)N", "P-66.1.6.1.3.1", "preferred", ["N", "", "", "N'"], { also: { "1": "N", "3": "N'" } }),
   // (guanidine's places, P-66.4.1.2.1.1; by numbers in 1979)
   row("guanidin(e)", "functional", "NC(=N)N", "P-34.1.1.5", "preferred", ["N", "", "N''", "N'"], { also: { "1": "N", "2": "N''", "3": "N'" } }),
   row("formazan", "functional", "N=NC=NN", "P-34.1.1.5", "preferred"),

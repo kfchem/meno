@@ -62,7 +62,7 @@ export const nothing = "There is no name to read.";
 /** Why a structure has no name: each sentence once. */
 const CLASSES: Record<string, string> = {
   "peroxy acid": "peroxy acids", anhydride: "anhydrides", "acid halide": "acid halides", hydrazide: "hydrazides", carbonic: "carbonates, carbamates and ureas", cyanate: "cyanates and cyanamides",
-  thio: "thio acids and their kin", thioester: "thio acids and their kin", thioketone: "thioketones", amidine: "amidines", "sulfur acid": "acids of sulfur and their kin", "sulfur oxoacid": "acids of sulfur and their kin",
+  thio: "thio acids and their kin", thiourea: "thioureas", thioester: "thio acids and their kin", thioketone: "thioketones", amidine: "amidines", "sulfur acid": "acids of sulfur and their kin", "sulfur oxoacid": "acids of sulfur and their kin",
   oxoacid: "acids of phosphorus, boron and arsenic", pseudoester: "esters of other acids than carboxylic ones and alcohols of carbon", hydroperoxide: "peroxides", hydroxylamine: "hydroxylamines", "N-halo amine": "amines with a halogen on nitrogen",
   "hydroxy on a heteroatom": "OH groups on other atoms than carbon", ester: "esters whose acids are not one parent",
 };

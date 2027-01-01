@@ -136,7 +136,6 @@ const CARBONYL: Row[] = [
   old("thiobenzamide", "functional", "NC(=S)c1ccccc1", "P-66.1.4.1.2", ["N", "", "", "1", "2", "3", "4", "5", "6"]),
   old("semicarbazide", "functional", "NNC(=O)N", "P-68.3.1.2.4", ["1", "2", "3", "", "4"]),
   old("thiosemicarbazide", "functional", "NNC(=S)N", "P-68.3.1.2.4", ["1", "2", "3", "", "4"]),
-  old("thiourea", "functional", "NC(=S)N", "P-66.1.6.1.3", ["N", "", "", "N'"], { also: { "1": "N", "3": "N'" } }),
   old("oxalyl chlorid(e)", "functional", "ClC(=O)C(=O)Cl", "P-65.5.1", undefined, none),
   old("tosyl chlorid(e)", "functional", "ClS(=O)(=O)C1=CC=C(C)C=C1", "P-65.5.1", undefined, none),
   // (drawn from its middle carbon, where a group without a number is first meant)
