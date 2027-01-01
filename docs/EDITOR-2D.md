@@ -6332,10 +6332,13 @@ All hover-based, as above.
     plain words and follows no more; *Remove name* takes it off. R and S
     stand in it because the name was asked for: nothing is put on the
     drawing.
-    - Lines: no wider than its structure is drawn, or than twelve times its
-      letters' size where that is more, a name is one line; longer, it goes on
-      in lines of that width, worked out as the name is written and not again
-      as the structure is only turned or moved. A line ends at a space the
+    - Lines: a name's room is the width its structure is drawn in, twelve
+      times its letters' size or its longest piece, whichever is most, and a
+      quarter more. In that room it is one line; longer, it goes on in as few
+      lines as the room lets it have, no wider than so many lines need, so
+      that they are of like length and no "acid" stands alone. This is worked
+      out as the name is written and not again as the structure is only turned
+      or moved. A line ends at a space the
       name has, after a hyphen it has, after a comma between locants, or
       between a closing and an opening bracket, and nowhere else: no hyphen is
       added, and a piece with none of these runs over the width whole

@@ -1,6 +1,6 @@
 /** A name on the page in lines and italics, what stands under it, and which is left out of what goes out (docs/EDITOR-2D.md, *Text*). */
 import { describe, expect, it } from "vitest";
-import { wordsSet } from "../../../../lib/chem/captions";
+import { captionLines, wordsFontPx, wordsSet } from "../../../../lib/chem/captions";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { createWorkspaceDocument, updateCaption, type WorkspaceDocument } from "../document";
@@ -35,6 +35,15 @@ describe("a name's lines", () => {
     expect(captionBounds(of(long)).lines).toBeGreaterThan(1);
     expect(of(follow(long, "propane")).width).toBeUndefined();
     expect(of(follow(named("propane"), LONG)).width).toBeCloseTo(of(long).width!, 9);
+  });
+  it("are few and of like length, and no short word is left on one of its own", () => {
+    const linesOf = (name: string) => {
+      const c = of(named(name));
+      return captionLines(c.text, wordsFontPx(c, opts), labelSetOf(opts), c.width, "name");
+    };
+    expect(linesOf("(2S)-2-[4-(2-methylpropyl)phenyl]propanoic acid")).toEqual(["(2S)-2-[4-(2-", "methylpropyl)phenyl]propanoic acid"]);
+    expect(linesOf("(2S)-2-(4-propylphenyl)propanoic acid")).toEqual(["(2S)-2-(4-", "propylphenyl)propanoic acid"]);
+    expect(linesOf("4-methoxy-3-methyl-2-phenylpyridine-5-carbonitrile")).toEqual(["4-methoxy-3-methyl-2-", "phenylpyridine-5-carbonitrile"]);
   });
   it("keep the width a hand gave them, until that is taken back", () => {
     const wide = updateCaption(named(LONG), 1, { width: 20 });

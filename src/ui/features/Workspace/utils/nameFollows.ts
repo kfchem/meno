@@ -2,7 +2,7 @@
  * A structure's name on the page (docs/EDITOR-2D.md, *Text*): words that belong to it and say its name, `Caption.name`, as it is changed.
  * Which there are, the key of the structure each is the name of, and which are behind; pure. What asks the names: components/useNamesFollowed.
  */
-import { marksOf, stylesOf, wordsFontPx, wordsSet, type WordsMark, type WordsStyle } from "../../../../lib/chem/captions";
+import { captionLines, marksOf, stylesOf, wordsFontPx, wordsSet, type WordsMark, type WordsStyle } from "../../../../lib/chem/captions";
 import { nameItalics } from "../../../../lib/chem/names/italics";
 import { labelSetOf, type LayoutOptions } from "../../../../lib/chem/layout2d";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
@@ -19,6 +19,8 @@ export type NamedHere = { atom: number; name: string; key: string };
 type Page = Parameters<typeof numberPlace>[0];
 /** How many of its letters' sizes a name may be wide in one line, where its structure is drawn narrower. */
 const NAME_EMS = 12;
+/** How much wider than its room a name may be, to have a line fewer: no short word ("acid") is left on a line of its own. */
+const NAME_OVER = 1.25;
 
 /** The name on the page that follows the structure the atom `atom` is in. */
 export function nameOn(page: { captions?: readonly Caption[]; model: { bonds: readonly Bond[] } }, atom: number): Follows | undefined {
@@ -38,14 +40,34 @@ function linesHalf(c: Caption, opts: LayoutOptions): { w: number; h: number } {
   return { w: halfW, h: opts.fontPx / 2 + (ys.length ? (Math.max(...ys) - Math.min(...ys)) / 2 : 0) };
 }
 
-/** The name `c` in one line, or - wider than its structure as drawn, and than `NAME_EMS` - in lines as wide as the wider of those: as it is where a hand made it as wide as it is. */
+/** The lines the name `c` has at the width `width`, and the widest of them: a part that may not be broken is wider than a width it does not go into. */
+function linesAt(c: Caption, width: number, opts: LayoutOptions): { many: number; widest: number } {
+  const set = labelSetOf(opts);
+  const lines = captionLines(c.text, wordsFontPx(c, opts), set, width, "name");
+  return { many: lines.length, widest: Math.max(...lines.map((text) => 2 * wordsSet({ ...c, text, marks: undefined }, opts, set).halfW)) };
+}
+
+/**
+ * The name `c` in one line, or - wider than its structure as drawn, than `NAME_EMS` and than its longest part, by more than `NAME_OVER` - in as few lines
+ * as that room lets it have, and no wider than so many lines need, so that they are of like length: as it is where a hand made it as wide as it is.
+ */
 export function nameInLines<C extends Caption>(page: Page, c: C): C {
   if (!isFollowing(c) || c.name.wide) return c;
   const { width: _width, ...one } = c;
   const opts = optsOf(page);
+  const em = wordsFontPx(c, opts);
   const box = drawnStructureBox(page.model, structureOf(page.model.bonds, c.of.atom), page.style);
-  const room = Math.max(box ? box.x1 - box.x0 : 0, NAME_EMS * wordsFontPx(c, opts));
-  return (2 * wordsSet(one, opts, labelSetOf(opts)).halfW > room ? { ...one, width: room } : one) as C;
+  const room = NAME_OVER * Math.max(box ? box.x1 - box.x0 : 0, NAME_EMS * em, linesAt(one, em, opts).widest);
+  if (2 * wordsSet(one, opts, labelSetOf(opts)).halfW <= room) return one as C;
+  const { many } = linesAt(one, room, opts);
+  let [less, enough] = [0, room];
+  while (enough - less > em / 8) {
+    const width = (less + enough) / 2;
+    const at = linesAt(one, width, opts);
+    if (at.many <= many && at.widest <= width) enough = width;
+    else less = width;
+  }
+  return { ...one, width: enough } as C;
 }
 
 /** The italics of the name `text`, and with them the look all the letters of `was` had alike. */
