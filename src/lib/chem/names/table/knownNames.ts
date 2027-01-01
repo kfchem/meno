@@ -149,6 +149,11 @@ export const KNOWN_NAMES: Readonly<Record<string, string>> = {
   desogestrel: "13-ethyl-11-methylidene-18,19-dinor-17alpha-pregn-4-en-20-yn-17-ol",
   exemestane: "6-methylideneandrosta-1,4-diene-3,17-dione",
   abiraterone: "17-(pyridin-3-yl)androsta-5,16-dien-3beta-ol",
+  // (the ethyl and methyl groups of these are on the chain, not on nitrogen)
+  ethylnorepinephrine: "4-(2-amino-1-hydroxybutyl)benzene-1,2-diol", ethylnoradrenaline: "4-(2-amino-1-hydroxybutyl)benzene-1,2-diol",
+  "uric acid": "7,9-dihydro-1H-purine-2,6,8(3H)-trione",
+  methylsynephrine: "4-[1-hydroxy-2-(methylamino)propyl]phenol", oxilofrine: "4-[1-hydroxy-2-(methylamino)propyl]phenol",
+  ...Object.fromEntries([["phenindione", "phenyl"], ["clorindione", "4-chlorophenyl"], ["chlorindione", "4-chlorophenyl"], ["fluindione", "4-fluorophenyl"], ["bromindione", "4-bromophenyl"]].map(([w, r]) => [w, `2-(${r})-1H-indene-1,3(2H)-dione`])),
   "abiraterone acetate": "17-(pyridin-3-yl)androsta-5,16-dien-3beta-yl acetate",
   // (both hands of hyoscyamine, as the label means; homatropine's mandelic acid has its hand left open)
   atropine: "rac-tropan-3alpha-yl (2S)-3-hydroxy-2-phenylpropanoate",

@@ -138,6 +138,8 @@ const OTHERS: Row[] = [
   row("carnitin(e)", "functional", CARNITINE("C"), "P-74.1.1", AT),
   row("l-carnitin(e)", "functional", CARNITINE("[C@H]"), "P-74.1.1", AT, { spatial: true }),
   row("d-carnitin(e)", "functional", CARNITINE("[C@@H]"), "P-74.1.1", AT, { spatial: true }),
+  // (the amine in place of its hydroxy group, not a second group beside it)
+  row("aminocarnitin(e)", "functional", "C[N+](C)(C)CC(N)CC(=O)[O-]", "P-74.1.1", ["", "", "", "", "4", "3", "N", "2", "1", "", ""]),
   row("keto", "prefix", "*=O", "P-64.5", undefined),
   row("mercaptan", "class", "*S", "P-63.1.5", undefined),
   ...[["fluoranyl", "F"], ["chloranyl", "Cl"], ["bromanyl", "Br"], ["iodanyl", "I"]].map(([w, el]) => row(w, "prefix", `*${el}`, "P-29.3.1", undefined)),

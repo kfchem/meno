@@ -33,7 +33,7 @@ import { sugarNamed } from "./sugars";
 import { sugarNucleotideNamed } from "./sugarNucleotides";
 import { AROMATIC_NAMES } from "./table/aromaticNames";
 import { ALKALOIDS } from "./table/alkaloids";
-import { ANION_OF_ACID, MEANT_FIRST, THIO_EITHER_WAY, TOLUENE, UNCLEAR, WHOLE_ON_EACH } from "./table/everyday";
+import { ANION_OF_ACID, MEANT_FIRST, THIO_EITHER_WAY, TOLUENE, UNCLEAR, WHOLE_ON_EACH, WORDS_MEANT_FIRST } from "./table/everyday";
 import { STEROID_NAMES } from "./table/steroidNames";
 import { KEPT_CAPITALS } from "./table/nucleosides";
 import { HANDS_OF_ACIDS } from "./table/sugars";
@@ -108,7 +108,9 @@ const DEUTERIO = /^deuteri?o(?=[a-z])/;
 /** Every reading, and before them what the name is in general use for, where the table says that. */
 function readWhole(typed: string): NameRead {
   const low = textOf(typed.trim()).low;
-  const known = Object.prototype.hasOwnProperty.call(MEANT_FIRST, low) ? readWhole(MEANT_FIRST[low]) : null;
+  const word = WORDS_MEANT_FIRST.find(([written]) => written.test(typed.trim()));
+  const meant = Object.prototype.hasOwnProperty.call(MEANT_FIRST, low) ? MEANT_FIRST[low] : word ? typed.trim().replace(...word) : null;
+  const known = meant === null ? null : readWhole(meant);
   const all = wholeOnEach(typed, readGiven(typed));
   if (!known || "stopped" in known) return all;
   return { readings: eachOnce([...known.readings, ...("stopped" in all ? [] : all.readings)].map((r) => r.input)) };

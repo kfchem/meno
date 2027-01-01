@@ -267,7 +267,30 @@ export const MEANT_FIRST: Readonly<Record<string, string>> = {
   phenylethanolamine: "2-amino-1-phenylethan-1-ol", "n-methylphenylethanolamine": "2-(methylamino)-1-phenylethan-1-ol", chloroethylcyclohexylnitrosourea: "lomustine", phenylmethylpyrazolone: "5-methyl-2-phenyl-2,4-dihydro-3H-pyrazol-3-one", "octyl methoxycinnamate": "2-ethylhexyl 4-methoxycinnamate",
   diethylthiourea: "1,3-diethylthiourea", dibutylthiourea: "1,3-dibutylthiourea", diphenylthiourea: "1,3-diphenylthiourea",
   trioxazine: "trimetozine", thioxolone: "tioxolone", dithianone: "dithianon",
+  methylumbelliferone: "4-methylumbelliferone", "2,6-dioxopurine": "xanthine", "2,6,8-trioxopurine": "uric acid",
+  kaurene: "ent-kaur-16-ene", "(-)-kaurene": "ent-kaur-16-ene", "kaurenoic acid": "ent-kaur-16-en-19-oic acid", "kauren-19-oic acid": "ent-kaur-16-en-19-oic acid", kaurenol: "ent-kaur-16-en-19-ol",
+  // (a pentose's phosphate at place 1, as the cell makes it, is the furanose's)
+  ...Object.fromEntries(["", "d-"].flatMap((d) => [[`${d}ribose 1-phosphate`, "D-ribofuranose 1-phosphate"], [`deoxy-${d}ribose 1-phosphate`, "2-deoxy-D-ribofuranose 1-phosphate"], [`2-deoxy-${d}ribose 1-phosphate`, "2-deoxy-D-ribofuranose 1-phosphate"]])),
+  "deoxyribose 1-phosphate": "2-deoxy-D-ribofuranose 1-phosphate", "2-deoxyribose 1-phosphate": "2-deoxy-D-ribofuranose 1-phosphate",
+  // (made from glyoxylate and the thioester, whose own carbonyl group keeps the CoA)
+  "malyl-coa": "(3-carboxy-3-hydroxypropanoyl)-CoA", "beta-methylmalyl-coa": "(3-carboxy-3-hydroxy-2-methylpropanoyl)-CoA",
+  "dibutyryladenosine 3',5'-cyclic monophosphate": "N6,2'-O-dibutyryladenosine 3',5'-cyclic monophosphate",
 };
+/**
+ * The same for a word inside a name, whatever stands beside it: what is written, and what is meant first. "Tiglyl" is the acyl group, and before an
+ * ester's acid or "alcohol" the alcohol's; an alcohol that is a base as well gives with these acids its esters, not salts; (-)-kaurane compounds are
+ * those of the ent series; and a trichothecene has the double bond and the epoxide they all have.
+ */
+export const WORDS_MEANT_FIRST: readonly (readonly [written: RegExp, meant: string])[] = [
+  [/^tiglyl (?=alcohol$|\S+ate$)/i, "(2E)-2-methylbut-2-en-1-yl "],
+  [/^tropine (?=(?:benzo|mandel|trop|benzil|cinnam|tigl|phenylacet|diphenylacet)ate$)/i, "tropan-3alpha-yl "],
+  [/^abiraterone (?=\S+anoate$)/i, "17-(pyridin-3-yl)androsta-5,16-dien-3beta-yl "],
+  [/^\(-\)-kaur-16-en/i, "ent-kaur-16-en"],
+  [/^trichothecene$/i, "12,13-epoxytrichothec-9-ene"],
+  [/(yl|oxy|hydroxy|oxo)trichothecene$/i, "$1-12,13-epoxytrichothec-9-ene"],
+  [/(^|[a-z(]|[a-z)]-|(?:^|-)[NOS]\d*-)dinitrophenyl/i, "$1(2,4-dinitrophenyl)"],
+  [/(^|[a-z(]|[a-z)]-|(?:^|-)[NOS]\d*-)trinitrophenyl/i, "$1(2,4,6-trinitrophenyl)"],
+];
 /** A group and "thio" with no bracket, before a name whose oxygen "thio" changes too: "propylthiouracil" is propyl on thiouracil, and could be propylthio on uracil (P-16.5.1.1). */
 export const THIO_EITHER_WAY = /(?:yl|amino|fluoro|chloro|bromo|iodo|hydroxy)thiouracil/;
 /** Names of their own that begin with "thio" (P-66.1.4.1.2, P-66.1.6.1.3): a group before one is on it, as another on its "thio" would have brackets (P-16.5.1.1). */
