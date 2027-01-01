@@ -82,11 +82,31 @@ export class Words {
   }
 
   /** A list of locants and the hyphen after it (P-14.3.3). */
-  locants(place: number): { locants: string[]; end: number } | null {
-    const list = /(?:(?:[NOSPn](?:\^?\d+)?'*|\d+(?:[a-z](?=[,'-]))?'*(?:\(\d+\))?)(?:, ?|(?=-)))+-/y;
+  locants(place: number): { locants: string[]; added: string[]; end: number } | null {
+    const list = /(?:(?:[NOSPn](?:\^?\d+)?'*|\d+(?:[a-z](?=[,'-]))?'*(?:\(\d+\)|\(\d+H(?:, ?\d+H)*\))?)(?:, ?|(?=-)))+-/y;
     list.lastIndex = place;
     const m = list.exec(this.text.as);
-    return m && !/,-$/.test(m[0]) ? { locants: m[0].slice(0, -1).split(/, ?/).map((l) => l.replace("^", "").replace(/^n/, "N")), end: place + m[0].length } : null;
+    if (!m || /,-$/.test(m[0])) return null;
+    // (hydrogen added for a suffix, P-14.7.2: "2(1H)-")
+    const added: string[] = [];
+    const plain = m[0].slice(0, -1).replace(/\((\d+H(?:, ?\d+H)*)\)/g, (_, h: string) => (added.push(...h.replace(/[H ]/g, "").split(",")), ""));
+    return { added, locants: plain.split(/, ?/).map((l) => l.replace("^", "").replace(/^n/, "N")), end: place + m[0].length };
+  }
+
+  /** Indicated hydrogen before a ring's name (P-14.7.1): "2H-", "1H,3H-". */
+  hydrogens(place: number): { locants: string[]; end: number } | null {
+    const list = /\d+H(?:, ?\d+H)*-/y;
+    list.lastIndex = place;
+    const m = list.exec(this.text.as);
+    return m ? { locants: m[0].replace(/[H -]/g, "").split(","), end: place + m[0].length } : null;
+  }
+
+  /** What says which isomer a word is: "1,2-", "o-". */
+  isomer(place: number): { key: string; end: number } | null {
+    const list = /(\d+(?:,\d+)*|[omp])-/y;
+    list.lastIndex = place;
+    const m = list.exec(this.text.low);
+    return m ? { key: m[1], end: place + m[0].length } : null;
   }
 
   /** Descriptors in brackets before a name: "(2R,3S)-", "(E)-". */

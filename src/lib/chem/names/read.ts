@@ -74,7 +74,7 @@ function byTheRules(pieces: Piece[]): Piece[] {
     const kept = all.filter((p) => !faults.some((f) => p.faults.has(f)));
     return kept.length ? kept : all;
   };
-  const kept = without(without(pieces, "longer"), "ketone");
+  const kept = without(without(pieces, "longer"), "terminal");
   const single = kept.filter((p) => !(p.faults.has("place") && p.faults.has("bracket")));
   return without(single.length ? single : kept, "place", "bracket");
 }

@@ -3,6 +3,7 @@
 Meno reads the name of an organic compound by the 2013 recommendations of IUPAC (Nomenclature of Organic Chemistry), cited here and in the code by rule number. The code is `src/lib/chem/names`, pure: text in, structures out.
 
 - `table.ts`, `table/`: the one table. Every word of nomenclature is a row there, with its structure, its rule and its status (`preferred`, `general`, or `read` for an older form), and stands nowhere else.
+- `rings.ts`: where the atoms that are not carbon stand in a ring, and where its double bonds go by the hydrogen given.
 - `words.ts`: the words found at every place of the text, left out vowels restored (P-16.7), numerical terms put together (P-14.2.1.2), locants.
 - `grammar.ts`: every way those words stand together, as trees.
 - `build.ts`: each tree made into structures, one for each way the name leaves open.
@@ -13,10 +14,18 @@ Meno reads the name of an organic compound by the 2013 recommendations of IUPAC 
 
 Chains of any length and rings of carbon (P-21.2.1, P-22.1.1), double and triple bonds (P-31.1), benzene; alkyl groups and the other simple, compound and complex groups on them (P-29, P-35.2, P-63.2.2), one suffix of the kinds of table 3.3 from acids to imines but sulfonic acids, hydrazides and peroxols; esters, each group named before the acid (P-65.6.3); amines on ammonia as the parent (P-62.2.1.2); locants before the part they belong to, and before the parent as they stood in 1979; R, S, r, s, E, Z, rac, rel, and cis or trans where they can speak of one pair only.
 
+Parents that keep a name (P-22.1.3, P-34.1, P-62.2.1.1, P-63.1.1, P-64.2.1.2): phenol, aniline, toluene, xylene, anisole, acetone and the others of `table/retained.ts`; the kept acids with their esters and acyl groups (P-65.1.1, P-65.1.7), acyl groups by the rule (`-oyl`, `-carbonyl`, `-sulfonyl`), sulfonic and sulfinic acids and their esters, the hydrogen an acid keeps in an ester; benzyl, acetoxy, anilino and the other kept groups.
+
+Rings with heteroatoms: the kept names of P-22.2.1, the names made from the atoms and the size of the ring for three to ten members (P-22.2.2), and atoms in place of carbon in any ring or chain (P-22.2.3, P-15.4). A ring with as many double bonds as it can have gets them anew from the hydrogen its name gives: indicated ("2H-"), added for a suffix ("2(1H)-one"), and the `hydro` prefixes with or without places (P-14.7, P-31.2).
+
+Functional class names with groups of one free valence (P-15.2): ethers, sulfides, selenides, peroxides, disulfides, sulfoxides, sulfones, ketones, alcohols, halides, azides, isocyanates.
+
+A row also says what the rules let be put on it (`substitution`). That is for writing: a name that goes past it is read where the places are known, as such names were allowed before, and only a word without places ("mesitylene") takes nothing.
+
 ## What a name leaves open
 
-A name whose places are left out (P-14.3.4) is read every way it can be; the ways that are one compound are one reading, the others are all given and none is chosen. Three things narrow them, each only while another way stays: a chain on a chain that would have made the parent longer (P-44.3), a ketone at a chain's end (P-64.1.1), and a reading that leaves out a place or a compound group's brackets (P-16.5.1.1) beside one that does not. A descriptor is set on the structure and worked out again from it: one that the structure cannot have stops the reading.
+A name whose places are left out (P-14.3.4) is read every way it can be; the ways that are one compound are one reading, the others are all given and none is chosen. Three things narrow them, each only while another way stays: a chain on a chain that would have made the parent longer (P-44.3), a ketone at a chain's end (P-64.1.1), and a reading that leaves out a place or a compound group's brackets (P-16.5.1.1) beside one that does not. Hydrogen that is not said is where the rules say it is understood (pyrrole is 1H-pyrrole, P-14.7.1), else at every place it can be: pyran is 2H or 4H. A descriptor is set on the structure and worked out again from it: one that the structure cannot have stops the reading.
 
 ## What is not read yet
 
-Retained parents but benzene (phenol, aniline, acetic acid), rings with heteroatoms, fused, bridged, spiro and joined rings, `hydro`, skeletal replacement, groups with two free valences between two parents, other functional class names (chlorides, ethers, ketones), ions, isotopes, and names turned round as in an index.
+Fused, bridged, spiro and joined rings; parents of atoms other than carbon (silane, azane, disulfane); groups with two free valences between two parents or on two places, so neither "ethane-1,2-diyl diacetate" nor "4,4'-methylenediphenol"; annulenes; `dehydro`; anhydrides, peroxy acids, thio and imide forms of acids, diacyl halides; the locant alpha on anisole and toluene; the kept amides, nitriles and aldehydes (acetamide, benzonitrile, benzaldehyde), and what may be put on urea, guanidine and hydroxylamine, whose chapters have not been read; amino acids by their plain names; ions, isotopes, and names turned round as in an index.

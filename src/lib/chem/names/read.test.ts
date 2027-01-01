@@ -106,7 +106,7 @@ describe("a name read by the rules", () => {
     ["2,2,2-trichlorobutane", "Carbon 2 would have too many bonds.", 0, 15],
     ["(2-chlorobutane", 'A bracket opened at "(2-chlorobut" is not closed.', 0, 1],
     ["2-chloro]butane", 'The bracket "]" closes nothing.', 8, 9],
-    ["ethyl methyl propanoate", "2 groups are named for 1 place of the ester.", 0, 12],
+    ["ethyl methyl propanoate", '2 groups are named for 1 place on "propanoate".', 0, 12],
     ["(2R)-propan-2-ol", "R is given at 2, where the structure has nothing it can say.", 0, 16],
     ["(R)-2,3-dichloropentane", "R is given without a place, and it could stand at several.", 0, 23],
     ["cis-hexa-2,4-diene", '"cis" does not say which two groups it is about here.', 0, 18],

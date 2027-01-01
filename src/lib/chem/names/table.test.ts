@@ -12,13 +12,28 @@ const whole = (row: Row) => formsOf(row)[0].text;
 /** A name with the row's word in it, and the SMILES it is by the row: on a ring of five, whose every place is alike. */
 function shown(row: Row): [string, string] | null {
   const on = (left: string, right: string) => row.structure!.replace("*", left) + right;
-  if (row.kind === "prefix") return row.needs ? [`[(1-chloroethyl)${row.word}]cyclopentane`, `${row.structure!.replace("*", "C1(CCCC1)")}`.replace(/(C|O|S)(=O)?$/, "$1$2").concat(row.structure!.endsWith("=O") ? "" : "").replace(/C=O$/, "C(=O)C(Cl)C").replace(/\)(O|S)$/, ")$1C(Cl)C")] : [`${row.word}cyclopentane`, /^\*=/.test(row.structure!) ? row.structure!.replace("*", "C1(CCCC1)") : on("C1(CCCC1)", "")];
+  if (row.kind === "prefix" && row.isomers) return null;
+  if (row.kind === "prefix" && row.needs) {
+    const [, atom, rest] = /^\*(\[\w+\]|[A-Z])(.*)$/.exec(row.structure!)!;
+    return [`[(1-chloroethyl)${row.word}]cyclopentane`, `C1(CCCC1)${atom.replace("H]", "]")}(C(C)Cl)${rest}`];
+  }
+  if (row.kind === "prefix" && row.structure?.startsWith("*#")) return [`${row.word}methane`, row.structure.replace("*", "C")];
+  if (row.kind === "prefix") return [`${row.word}cyclopentane`, row.structure!.replace("*", "C1(CCCC1)").replace(/^C1\(CCCC1\)([=#])/, "C1(CCCC1)$1")];
   if (row.kind === "suffix") return row.at === "end" ? [`pentane${row.word}`, `CCCC${row.structure!.slice(1).replace(/^/, "C")}`] : [`cyclopentane${row.word}`, row.structure!.replace("*", "C1(CCCC1)")];
-  if (row.kind === "ester") return row.at === "end" ? [`methyl pentane${row.word}`.replace("aneo", "ano"), "CCCCC(=O)OC"] : [`methyl cyclopentane${row.word}`, "C1(CCCC1)C(=O)OC"];
+  if (row.kind === "ester") return row.at === "end" ? [`methyl pentane${row.word}`.replace("aneo", "ano"), "CCCCC(=O)OC"] : [`methyl cyclopentane${row.word}`, `${on("C1(CCCC1)", "C")}`];
   if (row.kind === "stem") return [`${row.word}ane`, "C".repeat(row.value!)];
-  if (row.kind === "parent") return [whole(row), row.structure!];
+  if (row.kind === "functional" && row.ester) return null;
+  if (row.attached) return [`(2-${row.word})cyclopentane`, row.structure!.replace(/^(.)(\d)(=?)C/, "$1$2$3C(C3CCCC3)")];
+  if ((row.kind === "parent" || row.kind === "functional") && row.structure) return [whole(row), row.marks ? withMark(row) : row.structure];
   return null;
 }
+/** The structure of a word that says a configuration itself: both groups of its double bond on one side (Z) or not. */
+const withMark = (row: Row) => row.structure!.replace(/C=C(.)/, (_, next) => (row.marks!.endsWith("E") ? `/C=C/${next}` : `/C=C\\${next}`));
+
+const read = (name: string) => {
+  const r = readName(name);
+  return "readings" in r ? r.readings.map((x) => x.identity) : [`${name}: ${r.stopped.said}`];
+};
 
 describe("the one table of nomenclature", () => {
   it("has a rule and what its kind needs for every row", () => {
@@ -32,13 +47,31 @@ describe("the one table of nomenclature", () => {
 
   it.each(TABLE.flatMap((r) => (shown(r) ? [[r.word, ...shown(r)!]] : [])))("%s reads to its structure: %s", (_word, name, smiles) => {
     const r = readName(name);
-    expect("readings" in r ? r.readings.map((x) => x.identity) : r.stopped.said).toEqual([key(smiles)]);
+    // (a pyran without its hydrogen said is 2H or 4H)
+    const other = /pyran$/.test(name) ? [key(smiles.replace("CC=CC=C1", "C=CCC=C1"))] : [];
+    expect("readings" in r ? r.readings.map((x) => x.identity) : r.stopped.said).toEqual([key(smiles), ...other]);
   });
 
   it("reads each numerical term as its number (P-14.2.1)", () => {
     for (const r of TABLE.filter((x) => x.kind === "numeral" && x.value! >= 5 && x.value! <= 400 && !x.word.startsWith("cos"))) {
       const read = readName(`${whole(r).replace(/a$/, "")}ane`);
       expect("readings" in read ? read.readings.map((x) => x.input.atoms.length) : read.stopped.said, r.word).toEqual([r.value]);
+    }
+  });
+
+  it("gives each isomer by what stands before the word, and all of them without it", () => {
+    for (const r of TABLE.filter((x) => x.isomers && x.kind !== "prefix")) {
+      for (const [which, structure] of Object.entries(r.isomers!)) expect(read(`${which}-${whole(r)}`), r.word).toEqual([key(structure)]);
+      expect(read(whole(r)).sort(), r.word).toEqual([...new Set(Object.values(r.isomers!).map(key))].sort());
+    }
+  });
+
+  it("gives the ester of each kept acid its groups (P-65.6.3.2.1)", () => {
+    for (const r of TABLE.filter((x) => x.ester)) {
+      // (the first acid group is written from its oxygen, every other ends in one)
+      const acids = 1 + (r.structure!.match(/C\(=O\)O(?!C)/g) ?? []).length;
+      const methylated = `C${(r.marks ? withMark(r) : r.structure!).replace(/C\(=O\)O(?=\)|$)/g, "C(=O)OC")}`;
+      expect(read(`${["", "", "di", "tri"][acids]}methyl ${whole(r)}`), r.word).toEqual([key(methylated)]);
     }
   });
 
