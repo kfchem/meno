@@ -136,6 +136,10 @@ export const FUSED: Row[] = [
   entered("phenazin(e)", "phenazine"),
   ...LAID.map(([w, structure, rule]) => fused(w, { ...HYDROCARBON, structure, ...(rule ? { rule } : {}) })),
   ...series(),
+  ...[6, 7].flatMap((n) => {
+    const kept = `${NUMBERS.find((r) => r.kind === "numeral" && r.value === n)!.word.replace(/[()]/g, "")}helicene`;
+    return [entered(kept.replace(/e$/, "(e)"), kept, { rule: "P-25.1.2.6" }), entered(`(${n})helicen(e)`, kept, { rule: "P-25.1.2.6", status: "read" })];
+  }),
   entered("naphthacen(e)", "tetracene", { rule: "P-25.1.2.1", status: "read" }),
   ...others(),
   fused("perimidin(e)", { structure: "N1CNC2CCCC3CCCC1C23", hydrogen: "1" }),
@@ -167,6 +171,7 @@ export const FUSED: Row[] = [
   // (the one way two benzene rings can be on the ring, so that it is said without letters)
   entered("dibenzofuran", "dibenzo[b,d]furan", { rule: "P-25.3.6", status: "read" }),
   entered("dibenzothiophen(e)", "dibenzo[b,d]thiophene", { rule: "P-25.3.6", status: "read" }),
+  ...["dibenzo-p-dioxin", "dibenzo-1,4-dioxin"].map((w) => fused(w, { structure: between("O", "O"), rule: "P-25.2.2.2", status: "read" })),
   // (attached by the place that stands before them)
   ...([["naphthyl", "C1CCC2CCCCC2C1"], ["quinolyl", "N1CCCC2C1CCCC2"], ["isoquinolyl", "C1NCCC2C1CCCC2"]] as const).map(([w, structure]) => fused(w, { structure, attached: true, rule: "P-29.6.2.3", ...general })),
 ];
