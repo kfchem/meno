@@ -194,7 +194,7 @@ export function hydrogenOf({ word, able, single, held, many, locants, bonds, fus
   // (no places where every atom has hydrogen that can: decahydronaphthalene, P-14.4)
   const all = !!fused && single.length === able.length;
   return {
-    before: (hydro.length ? `${all ? "" : `${hydro.map((i) => locants[i]).join(",")}-`}${whole(many(hydro.length))}${HYDRO}${own || /^\d/.test(word) ? "-" : ""}` : "") + (own ? `${h(indicated).join(",")}-` : ""),
+    before: (hydro.length ? `${all ? "" : `${hydro.map((i) => locants[i]).join(",")}-`}${whole(many(hydro.length))}${HYDRO}${own || /^(?:\d|a?s-)/.test(word) ? "-" : ""}` : "") + (own ? `${h(indicated).join(",")}-` : ""),
     word,
     added: added.length ? h(added) : null,
     // (one of each, in fused rings: 1H-isoindole-1,3(2H)-dione; more, and how they are shared out is not settled here)

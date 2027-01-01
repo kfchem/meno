@@ -560,7 +560,7 @@ class Writer {
       });
       return [...(own ? [{ locant, l: own, out: false }] : []), ...sides];
     }).sort((p, q) => byLocant(p.locant || "1", q.locant || "1"));
-    const between = text && /^[\d\u03bb]/.test(core) ? "-" : "";
+    const between = text && /^(?:[\d\u03bb]|a?s-)/.test(core) ? "-" : "";
     const hand = marks.length ? `(${marks.map((k) => k.locant + k.l).join(",")})-` : "";
     const grouped = items.length > 0;
     return {
@@ -955,7 +955,7 @@ class Writer {
     ].sort((p, q) => byLocant(p.locant, q.locant));
     const { text } = cited(items, () => true);
     const core = s.before + joined(s.word, endings, true);
-    const name = (marks.length ? `(${marks.map((k) => k.locant + k.l).join(",")})-` : "") + text + (text && /^\d/.test(core) ? "-" : "") + core;
+    const name = (marks.length ? `(${marks.map((k) => k.locant + k.l).join(",")})-` : "") + text + (text && /^(?:\d|a?s-)/.test(core) ? "-" : "") + core;
     if (esters.length) {
       const acid = acids[every.indexOf(esters[0])];
       const grouped = !/^[a-z]+$/.test(acid);

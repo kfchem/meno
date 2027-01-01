@@ -45,6 +45,83 @@ function benzo(): Row[] {
   return [...words.values()];
 }
 
+const closing = (n: number) => (n > 9 ? `%${n}` : String(n));
+/** Rings of six one after the other: of each but the first and the last, whether the next is straight on ("s") or to one side ("l", "r"). */
+function chain(turns: string): string {
+  const next = (left: string, n: number): string => {
+    if (!left) return "CCCC";
+    const on = `C${closing(n)}${next(left.slice(1), n + 1)}C${closing(n)}`;
+    return left[0] === "s" ? `C${on}C` : left[0] === "l" ? `${on}CC` : `CC${on}`;
+  };
+  return `C12${next(turns, 3)}C1CCCC2`;
+}
+/** Parts alike joined in a ring, each by two atoms side by side (P-25.1.2.4, P-25.1.2.5); `part`: the atoms of one between those two. */
+const about = (n: number, part: string) => `C12${part}C1${`C3${part}C3`.repeat(n - 2)}C3${part}C32`;
+/** Two benzene rings on a ring of six with an atom of each kind between them (P-25.2.2.2, P-25.2.2.3). */
+const between = (one: string, other: string) => `C12${one}C3CCCCC3${other}C1CCCC2`;
+
+/** The hydrocarbons of table 2.7 that have no entry in perception/locantParents: their numbers are the rule's (P-25.3.3.1). */
+const LAID: [string, string, string?][] = [
+  ["ovalen(e)", "C1C2CCC3CCC4CCC5CC6CCC7CCC8CCC1C9C8C7C6C%10C5C4C3C2C9%10"],
+  ["pyranthren(e)", "C1CC2CC3C4CCCCC4CC5CCC6CC7C8CCCCC8CC1C7C2C6C35"],
+  ["coronen(e)", "C1CC2CCC3CCC4CCC5CCC6CCC1C7C2C3C4C5C67"],
+  ["rubicen(e)", "C1CCC2C3C1C1CCCCC1C3C1CCCC3C1C2C1CCCCC13"],
+  ["picen(e)", chain("lrl")],
+  ["pleiaden(e)", "C1CC2CC3CCCCC3CC4CCCC(C1)C24"],
+  ["fluoranthen(e)", "C1CC2C3CCCCC3C4CCCC(C1)C24"],
+  ["s-indacen(e)", "C1CC2CC3CCCC3CC2C1"],
+  ["as-indacen(e)", "C1CC2CCC3CCCC3C2C1"],
+  ["biphenylen(e)", "C12CCCCC1C3CCCCC32", "P-25.1.2.4"],
+  ["aceanthrylen(e)", "C1CC2CCCC3CC4CCCCC4C1C23", "P-25.1.2.7"],
+  ["acephenanthrylen(e)", "C1CC2CCCC3C4CCCCC4CC1C23", "P-25.1.2.7"],
+];
+
+/** The series of P-25.1.2, by the numeral before the ending: pentacene, pentaphene, heptalene, tetraphenylene, trinaphthylene. */
+function series(): Row[] {
+  const word = (n: number, end: string) => (NUMBERS.find((r) => r.kind === "numeral" && r.value === n)!.word + end).replace("(a)", "a").replace("aa", "a");
+  const many = (from: number, to: number, make: (n: number) => [string, string, string]) => Array.from({ length: to - from + 1 }, (_, i) => make(from + i));
+  return [
+    ...many(5, 9, (n) => [word(n, "acen(e)"), chain("s".repeat(n - 2)), "P-25.1.2.1"]),
+    ...many(4, 9, (n) => [word(n, "phen(e)"), chain(`${"s".repeat(Math.floor(n / 2) - 1)}l${"s".repeat(n - 2 - Math.floor(n / 2))}`), "P-25.1.2.2"]),
+    ...[5, 7, 8].map((n) => [word(n, "alen(e)"), `C12${"C".repeat(n - 2)}C1${"C".repeat(n - 3)}C2`, "P-25.1.2.3"]),
+    ...many(4, 4, (n) => [word(n, "phenylen(e)"), about(n, "CCCC"), "P-25.1.2.4"]),
+    ...many(3, 3, (n) => [word(n, "naphthylen(e)"), about(n, "CC4CCCCC4C"), "P-25.1.2.5"]),
+  ].map(([w, structure, rule]) => fused(w, { structure, rule, source: "calculated" }));
+}
+
+/** Phosphorus and arsenic in place of nitrogen (table 2.9); two atoms between two benzene rings (P-25.2.2.2, P-25.2.2.3), and the older words. */
+function others(): Row[] {
+  const swapped = ([["P", "phosphin", "phosphind", "acridophosphin(e)", "phosphanthridin(e)"], ["[As]", "arsin", "arsind", "acridarsin(e)", "arsanthridin(e)"]] as const).flatMap(([el, six, five, acridine, phenanthridine]): [string, string, string?][] => [
+    [`${six}olin(e)`, `${el}1CCCC2C1CCCC2`],
+    [`iso${six}olin(e)`, `C1${el}CCC2C1CCCC2`],
+    [`${six}olizin(e)`, `C1CCCC2${el}1CCCC2`, "4"],
+    [`${five}ol(e)`, `${el}1CCC2C1CCCC2`, "1"],
+    [`iso${five}ol(e)`, `C1${el}CC2C1CCCC2`, "2"],
+    [`${five}olizin(e)`, `C1CC${el}2C1CCCC2`],
+    [acridine, between(el, "C")],
+    [phenanthridine, `C1CCCC2${el}CC3CCCCC3C12`],
+  ]);
+  const alike = [["ox", "O"], ["thi", "S"], ["selen", "[Se]"], ["tellur", "[Te]"], ["phosph", "P"], ["ars", "[As]"], ["bor", "B"], ["sil", "[Si]"]].map(([w, el]): [string, string] => [`${w}anthren(e)`, between(el, el)]);
+  const unlike: [string, string, string, string?, string?][] = [
+    ["phenoselenazin(e)", "[Se]", "N", "10"], ["phenotellurazin(e)", "[Te]", "N", "10"],
+    ["phenazaphosphinin(e)", "N", "P", undefined, "phenophosphazin(e)"], ["phenazarsinin(e)", "N", "[As]", undefined, "phenarsazin(e)"],
+    ["phenoxathiin(e)", "O", "S"], ["phenoxaselenin(e)", "O", "[Se]"], ["phenoxatellurin(e)", "O", "[Te]"],
+    ["phenoxaphosphinin(e)", "O", "P", "10", "phenoxaphosphin(e)"], ["phenoxarsinin(e)", "O", "[As]", "10", "phenoxarsin(e)"],
+    ["phenoxastibinin(e)", "O", "[Sb]", "10", "phenoxantimonin(e)"], ["phenothiarsinin(e)", "S", "[As]", "10", "phenothiarsin(e)"],
+  ];
+  return [
+    ...swapped.map(([w, structure, hydrogen]) => fused(w, { structure, ...(hydrogen ? { hydrogen } : {}) })),
+    ...alike.map(([w, structure]) => fused(w, { structure, rule: "P-25.2.2.2" })),
+    ...unlike.flatMap(([w, one, other, hydrogen, older]) => [w, ...(older ? [older] : [])].map((word) => fused(word, { structure: between(one, other), rule: "P-25.2.2.3", ...(hydrogen ? { hydrogen } : {}), ...(word === w ? {} : general) }))),
+  ];
+}
+/** The places of the nitrogens of the phenanthrolines (table 2.8). */
+const PHENANTHROLINES = ["1,7", "1,8", "1,9", "1,10", "2,7", "2,8", "2,9", "3,7", "3,8", "4,7"];
+const phenanthroline = (places: string) => {
+  const [a, b, c, d, e, f, g, h] = [1, 2, 3, 4, 7, 8, 9, 10].map((n) => (places.split(",").includes(String(n)) ? "N" : "C"));
+  return `${a}1${b}${c}${d}C2CCC3${e}${f}${g}${h}C3C12`;
+};
+
 /** Rings fused together with a name of their own (tables 2.7 and 2.8, P-25.1.2, P-25.2.2.4), and the older names beside them. */
 export const FUSED: Row[] = [
   ...["anthracen(e)", "phenanthren(e)", "pyren(e)", "chrysen(e)", "perylen(e)"].map((w) => entered(w, w.replace(/[()]/g, ""), HYDROCARBON)),
@@ -57,7 +134,12 @@ export const FUSED: Row[] = [
   fused("naphthalen(e)", { ...HYDROCARBON, structure: "C1CCC2CCCCC2C1" }),
   fused("inden(e)", { ...HYDROCARBON, structure: "C1CCC2CCCCC12", hydrogen: "1" }),
   entered("phenazin(e)", "phenazine"),
-  fused("phenanthrolin(e)", { isomers: { "1,7": "1,7-phenanthroline", "1,10": "1,10-phenanthroline" } }),
+  ...LAID.map(([w, structure, rule]) => fused(w, { ...HYDROCARBON, structure, ...(rule ? { rule } : {}) })),
+  ...series(),
+  entered("naphthacen(e)", "tetracene", { rule: "P-25.1.2.1", status: "read" }),
+  ...others(),
+  fused("perimidin(e)", { structure: "N1CNC2CCCC3CCCC1C23", hydrogen: "1" }),
+  fused("phenanthrolin(e)", { isomers: Object.fromEntries(PHENANTHROLINES.map((p) => [p, phenanthroline(p)])) }),
   entered("acridin(e)", "acridine"),
   entered("phenanthridin(e)", "phenanthridine"),
   entered("carbazol(e)", "9H-carbazole", { hydrogen: "9" }),
@@ -79,7 +161,7 @@ export const FUSED: Row[] = [
   fused("indolizin(e)", { structure: "C1CCN2C1CCCC2" }),
   fused("pyrrolizin(e)", { structure: "C1CCN2C1CCC2", hydrogen: "1" }),
   ...["xanthen(e)", "thioxanthen(e)", "selenoxanthen(e)", "telluroxanthen(e)"].map((w) => entered(w, `9H-${w.replace(/[()]/g, "")}`, { hydrogen: "9" })),
-  ...([["chromen(e)", "O"], ["thiochromen(e)", "S"], ["selenochromen(e)", "[Se]"]] as const).flatMap(([w, el]) => [fused(w, { structure: `${el}1CCCC2C1CCCC2`, ...general }), fused(`iso${w}`, { structure: `C1${el}CCC2C1CCCC2`, ...general })]),
+  ...([["chromen(e)", "O"], ["thiochromen(e)", "S"], ["selenochromen(e)", "[Se]"], ["tellurochromen(e)", "[Te]"]] as const).flatMap(([w, el]) => [fused(w, { structure: `${el}1CCCC2C1CCCC2`, ...general }), fused(`iso${w}`, { structure: `C1${el}CCC2C1CCCC2`, ...general })]),
   fused("isobenzofuran", { structure: "C1OCC2C1CCCC2", rule: "P-25.2.2.4", ...general }),
   ...benzo(),
   // (the one way two benzene rings can be on the ring, so that it is said without letters)

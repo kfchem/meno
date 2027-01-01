@@ -92,10 +92,6 @@ export class Fusions {
           }
           continue;
         }
-        if (n > 3) {
-          for (const base of this.base(how.end)) this.stop(say.fusedMany(this.text(how.end, base.end)), place, base.end);
-          continue;
-        }
         if (n > 1) {
           const sides = how.said.split(how.said.includes(":") ? ":" : ",");
           for (const base of this.base(how.end)) out.push(...this.fused(place, base, sides.map((side) => ({ part: first.part, side })), n));
