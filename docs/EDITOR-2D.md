@@ -712,6 +712,16 @@ and 3 set its kind, and a key pressed again goes on round:
     copied label text still.
   - **A look, never chemistry**: no molfile, SMILES or name has it, and no
     reading of a structure looks at it.
+
+  **Ctrl/Cmd+B** sets the words of what is selected bold: the labels of its
+  atoms, and the texts selected with them - an arrow's words, a text, a table
+  whole. Where any is not bold all become so; where all are, all become
+  regular again. One undo step, the selection kept. What shows no word (a
+  bond alone, a corner, a molecule in 3D) is left as it is, and the key is
+  then not used, so that a page Meno is an element of keeps its own. While a
+  label is typed the key sets that label; in a text being written, the letters
+  selected, as before. On a page only looked at and in a slide show it sets
+  nothing (`utils/boldKey.ts`). The menu's *Bold* names the key.
 - **1** makes a double or triple bond single; on a single bond it goes round
   - wedge, hashed wedge, plain with the other end narrow (`singleRoundPatch`;
   a click again on a bond selected alone goes this round too).
