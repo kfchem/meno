@@ -17,7 +17,7 @@ import { letterIsOf, placesOf, type Hand3 } from "./stereoparents";
 import type { Hand } from "./words";
 import { isAlkyl, onParent, onRing, OverBudget, rowOnPhenyl } from "./grammar";
 import { HYDRONATED, recharged, YLIUM } from "./ions";
-import type { Centre, Ending, Group, Hydro, Item, Joint, Whole } from "./grammar";
+import type { Centre, Ending, Group, Hydro, Item, Joint, Stereo, Whole } from "./grammar";
 import { arrangements, benzenes, bondsOf, paired, understood } from "./rings";
 import { meantPlace } from "./meantPlaces";
 import type { Meant } from "./meantPlaces";
@@ -26,7 +26,7 @@ import * as say from "./refusals";
 export type Atom = { el: string; charge: number; h: number; isotope?: number };
 export type Bond = { a: number; b: number; order: number };
 /** What a name says of a configuration, for the atoms from `from` to `to`; `atom` and `next` where it gives the place. */
-export type Mark = { label: string; locant: string; atom?: number; next?: number; from: number; to: number; /** What is said is an isotope (./isotopes). */ isotope?: IsotopeMark };
+export type Mark = { label: string; locant: string; atom?: number; next?: number; from: number; to: number; /** Said before like parents, in one bracket for all of them. */ ofAll?: true; /** What is said is an isotope (./isotopes). */ isotope?: IsotopeMark };
 /**
  * How a structure goes against the rules its name was read by: a place left out that had a choice, brackets left out, a place where groups
  * would have made the parent's chain longer (P-44.3), a ketone at a chain's end (P-64.1.1, P-66.6.1). "parted" and "beside": a group and the
@@ -113,6 +113,19 @@ const bare = (els: string[], bonds: { a: number; b: number }[], locants = els.ma
 };
 /** The place after one, with its primes: 6' after 5'. */
 const oneOn = (locant: string) => locant.replace(/^\d+/, (n) => String(Number(n) + 1));
+/** The numbers below `n` in every order. */
+const orders = (n: number): number[][] => (n ? orders(n - 1).flatMap((o) => Array.from({ length: n }, (_, i) => [...o.slice(0, i), n - 1, ...o.slice(i)])) : [[]]);
+/** Whether a letter can be said of its place at all: E and Z of a double bond in no ring, R and S of an atom with four others, one hydrogen at the most. `taken`: atoms that lose a hydrogen yet. */
+const canSay = (p: Piece, { label, atom }: Mark, taken: readonly number[]): boolean => {
+  const near = p.bonds.filter((b) => b.a === atom || b.b === atom);
+  if (!/^[EZ]$/.test(label)) return near.every((b) => b.order === 1) && p.atoms[atom!].h - taken.filter((a) => a === atom).length < 2;
+  const ring = (a: number, b: number) => {
+    const seen = new Set([a]);
+    for (const x of seen) for (const o of p.bonds) if ((o.a === x || o.b === x) && !(x === a && (o.a === b || o.b === b))) seen.add(o.a === x ? o.b : o.a);
+    return seen.has(b);
+  };
+  return near.some((b) => b.order === 2 && !ring(b.a, b.b));
+};
 const round = (size: number, ring: boolean) => Array.from({ length: ring ? size : size - 1 }, (_, i) => ({ a: i, b: (i + 1) % size }));
 /** Whether the groups on a ring differ once it is turned about its axis: on neither side of it, or alike on both, they do not. */
 const lopsided = (ring: readonly string[], items: Group["items"], core: Group["core"]): boolean => {
@@ -290,7 +303,7 @@ export class Builder {
   }
 
   /** Like parents about one centre (P-15.3.2.1): a copy on each of its free valences, by the locant with as many primes as copies went before. */
-  private multiplied(name: Group, { centre, n, locants, ester, hydrogens = 0 }: NonNullable<Whole["many"]>, free?: true): Piece[] {
+  private multiplied(name: Group, { centre, n, locants, stereo = [], ester, hydrogens = 0 }: NonNullable<Whole["many"]>, free?: true): Piece[] {
     const on = this.said(name.core.from, name.core.to);
     const where = { from: centre.from, to: centre.to };
     if (locants && locants.length !== n) this.stop(say.nowhere(this.said(centre.from, centre.to), on), where);
@@ -302,13 +315,44 @@ export class Builder {
       if (ester) at = p.esters.length === 1 + hydrogens ? Array.from({ length: n }, () => p.esters[0].atom) : this.stop(say.groupsForPlaces(1 + hydrogens, p.esters.length, on), where);
       else if (locants) at = locants.map((l, k) => p.places.get(/^(.*?)('*)$/.exec(l)![2].length === k ? l.replace(/'+$/, "") : "") ?? this.stop(say.noPlace(l, on), where));
       else at = meant.length === 1 || p.even ? Array.from({ length: n }, () => meant[0] ?? p.open[0]) : this.stop(say.nowhere(this.said(centre.from, centre.to), on), where);
-      // (copies held by different places go on the centre's two ends either way)
-      const ways = at.every((a) => a === at[0]) ? [at] : n === 2 ? [at, [at[1], at[0]]] : this.stop(say.nowhere(this.said(centre.from, centre.to), on), where);
       return this.centre(centre).flatMap((c) => {
         if (c.arms!.length !== n) this.stop(say.groupsForPlaces(n, c.arms!.length, this.said(centre.from, centre.to)), where);
-        return ways.map((way) => way.reduce((out, a, k) => this.joined(out, this.held(a === p.formyl ? { ...p, faults: new Set([...p.faults].filter((f) => f !== "terminal" && f !== "aldehyde")) } : p, a, where), [c.arms![k]], where, []), c));
+        const { own, ofCentre, ofWhole } = this.handsOf(stereo, p, at, c, on, where);
+        const alike = at.every((a, k) => a === at[0] && own[k].map((m) => `${m.atom}${m.label}`).sort().join() === own[0].map((m) => `${m.atom}${m.label}`).sort().join());
+        // (copies that differ, by the place that holds them or by a hand, go on the centre's ends any way round)
+        const ways = alike ? [at.map((_, k) => k)] : n < 4 ? orders(n) : this.stop(say.nowhere(this.said(centre.from, centre.to), on), where);
+        const marked = { ...c, marks: [...c.marks, ...ofCentre] };
+        return ways.map((way) => {
+          const made = way.reduce((out, i, k) => this.joined(out, this.held({ ...p, marks: [...p.marks, ...own[i]], ...(at[i] === p.formyl ? { faults: new Set([...p.faults].filter((f) => f !== "terminal" && f !== "aldehyde")) } : {}) }, at[i], where), [c.arms![k]], where, []), marked);
+          return { ...made, marks: [...made.marks, ...ofWhole.map((m) => ({ ...m, to: made.atoms.length }))] };
+        });
       });
     });
+  }
+
+  /**
+   * The letters before like parents, each where it belongs (P-15.3.2.1, P-91.3): with no prime it is the first parent's, with one the second's. One
+   * that says what that place of a parent cannot have is the centre's, where the same place of the centre can: "(1E)-1,1'-(but-1-ene-1,4-diyl)bis...".
+   */
+  private handsOf(stereo: readonly Stereo[], p: Piece, at: readonly number[], centre: Piece, on: string, where: { from: number; to: number }): { own: Mark[][]; ofCentre: Mark[]; ofWhole: Mark[] } {
+    const own = at.map((): Mark[] => []), ofCentre: Mark[] = [], ofWhole: Mark[] = [];
+    for (const s of stereo) {
+      if ("word" in s || !s.locant) {
+        ofWhole.push({ label: "word" in s ? s.word : s.label, locant: "", from: 0, to: 0 });
+        continue;
+      }
+      const [, place, primes] = /^(.*?)('*)$/.exec(s.locant)!;
+      const onIt = (q: Piece): Mark | null => {
+        const atom = q.places.get(place);
+        return atom == null ? null : { label: s.label, locant: s.locant, from: 0, to: q.atoms.length, ofAll: true, atom, next: q.places.get(oneOn(place)) };
+      };
+      const copy = primes.length < at.length ? onIt(p) : null;
+      const other = primes ? null : onIt(centre);
+      if (copy && !(other && !canSay(p, copy, [at[0]]) && canSay(centre, other, centre.arms!))) own[primes.length].push(copy);
+      else if (other) ofCentre.push(other);
+      else this.stop(say.noPlace(s.locant + s.label, on), where);
+    }
+    return { own, ofCentre, ofWhole };
   }
 
   /** A parent held by one of its atoms. */
