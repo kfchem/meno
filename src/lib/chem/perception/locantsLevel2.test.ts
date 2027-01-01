@@ -110,6 +110,11 @@ describe("ketones (class 16)", () => {
     expect(locantOf(smiles, 4)).toEqual([null]);
   });
 
+  it("pyrrolidine-2-thione and butanethioamide (M): numbered as with oxygen, P-64.6.1, P-66.1.4.1.1", () => {
+    expect(at("S=C1CCCN1", 5, 1, 2)).toEqual(["1", "2", "3"]);
+    expect(at("CCCC(N)=S", 3, 2, 1, 0)).toEqual(at("CCCC(N)=O", 3, 2, 1, 0));
+  });
+
   it("pyrrolidin-2-one: N 1, C=O 2", () => {
     expect(at("O=C1CCCN1", 5, 1, 2)).toEqual(["1", "2", "3"]);
   });
@@ -649,7 +654,7 @@ describe("own at level 2: each said, none numbered as something else", () => {
       "OB(O)c1ccccc1", // phenylboronic acid (M)
       "CCOP(C)(=O)OCC", // diethyl methylphosphonate, a dialkyl phosphonate (M)
       "CC(=O)O[Si](C)(C)C", // trimethylsilyl acetate, a pseudoester
-      "S=C1CCCN1", // pyrrolidine-2-thione, a thiolactam (M)
+      "CC(=S)S", // ethanedithioic acid (M)
       "CC=C=S", // prop-1-ene-1-thione, a thioketene (M)
     ])
       allOwn(smiles);

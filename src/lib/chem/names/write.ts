@@ -939,7 +939,7 @@ class Writer {
     return (
       (rank === CLASS.nitrile && groups.some((g) => this.near[g.carbon!].some((n) => n.order === 1 && this.near[n.to].some((o) => o.order === 2 && this.m.atoms[o.to].el === "O")))) ||
       ns.some((x) => this.acyls(x).length > 1) ||
-      (rank === CLASS.carboxamide && new Set(groups.map((g) => g.at)).size < groups.length && ns.some((x) => (this.m.atoms[x].hs ?? 0) < 2)) ||
+      ((rank === CLASS.carboxamide || rank === CLASS.thioAmide) && new Set(groups.map((g) => g.at)).size < groups.length && ns.some((x) => (this.m.atoms[x].hs ?? 0) < 2)) ||
       (rank === CLASS.urea && count === 1) ||
       // (the senior of two hydrazides on one N-N is not looked for: P-66.3.3.3)
       (rank === CLASS.hydrazide && groups.some((g) => this.acyls(g.atoms[3]).length > 0)) ||

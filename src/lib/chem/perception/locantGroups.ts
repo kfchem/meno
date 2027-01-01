@@ -41,7 +41,8 @@ export const CLASS = {
   sulfonamide: 43,
   sulfinamide: 44,
   urea: 45,
-  amidine: 46,
+  thioUrea: 46,
+  amidine: 47,
   nitrile: 50,
   aldehyde: 60,
   ketone: 70,
@@ -83,6 +84,16 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
   const isOH = (o: number, on: number) => el(o) === "O" && hs(o) >= 1 && singles(o).every((x) => x === on) && (atoms[o].charge ?? 0) === 0;
   const isOminus = (o: number, on: number) => el(o) === "O" && (atoms[o].charge ?? 0) === -1 && singles(o).every((x) => x === on);
 
+  /** The N of a hydrazine that a carbonic C has on it, and the C's other N: both out of rings and without charge, and the other with C and H only. */
+  const onHydrazine = (c: number, hetero: readonly number[]): { at: number; beside: number } | null => {
+    if (hetero.length !== 2 || !hetero.every((x) => el(x) === "N" && !inRing[x] && !atoms[x].charge && around[x].every((y) => y.order === 1))) return null;
+    const next = (x: number) => around[x].map((y) => y.to).filter((y) => y !== c && el(y) !== "C" && el(y) !== "H");
+    const at = hetero.find((x) => next(x).length === 1);
+    const beside = hetero.find((x) => x !== at);
+    if (at == null || beside == null || next(beside).length) return null;
+    const far = next(at)[0];
+    return el(far) === "N" && !inRing[far] && !atoms[far].charge && around[far].every((y) => y.to === at || /^[CH]$/.test(el(y.to))) ? { at, beside } : null;
+  };
   for (let c = 0; c < n; c++) {
     if (used.has(c)) continue;
     const e = el(c);
@@ -131,6 +142,12 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
               add({ rank: CLASS.carboxylicAcid, name: "carboxylic acid", built: true, at: ringN, carbon: c, atoms: [c, oxo, beside] });
               continue;
             }
+          }
+          // (semicarbazide and its hydrazones: the amide of hydrazine, hydrazinecarboxamide, P-68.3.1.2.4)
+          const hydrazine = onHydrazine(c, acyclicHetero);
+          if (hydrazine) {
+            add({ rank: CLASS.carboxamide, name: "amide", built: true, at: hydrazine.at, carbon: c, atoms: [c, oxo, hydrazine.beside] });
+            continue;
           }
           // (urea is a parent of its own, P-66.1.6.1.1: a name is built on it, `carbon` set, and its atoms have no numbers)
           if (kinds === "NN" && acyclicHetero.every((x) => !inRing[x] && singles(x).every((y) => el(y) === "C" || el(y) === "S" || el(y) === "H"))) {
@@ -224,7 +241,19 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
       }
       if (thio != null) {
         const thioHetero = hetero.filter((x) => !inRing[x]);
-        if (carbons.length === 2 && !thioHetero.length) add({ rank: CLASS.thioketone, name: "thioketone", built: true, at: c, atoms: [c, thio] });
+        const simple = (x: number) => el(x) === "N" && !inRing[x] && !atoms[x].charge && around[x].every((y) => y.order === 1 && /^[CH]$/.test(el(y.to)));
+        const ringN = inRing[c] ? undefined : hetero.find((x) => el(x) === "N" && inRing[x]);
+        const beside = hetero.find((x) => x !== ringN);
+        const hydrazine = inRing[c] ? null : onHydrazine(c, hetero);
+        // (in a ring beside its N, O or S, and an acyl group on the N of a ring: a thione as with oxygen a ketone, P-64.6.1, P-66.1.4.3)
+        if ((carbons.length === 2 || inRing[c]) && !thioHetero.length) add({ rank: CLASS.thioketone, name: "thioketone", built: true, at: c, atoms: [c, thio] });
+        else if (ringN != null && hetero.length === 1 && carbons.length === 1) add({ rank: CLASS.thioketone, name: "thioketone", built: true, at: c, atoms: [c, thio] });
+        // (an amide with S for its O, P-66.1.4.1.1; on the N of a ring or on hydrazine the amide of that, P-68.3.1.2.4)
+        else if (!inRing[c] && hetero.length === 1 && simple(hetero[0])) add({ rank: CLASS.thioAmide, name: "thioamide", built: true, at: carbons[0] ?? c, carbon: c, atoms: [c, thio, hetero[0]] });
+        else if (ringN != null && beside != null && hetero.length === 2 && simple(beside)) add({ rank: CLASS.thioAmide, name: "thioamide", built: true, at: ringN, carbon: c, atoms: [c, thio, beside] });
+        else if (hydrazine) add({ rank: CLASS.thioAmide, name: "thioamide", built: true, at: hydrazine.at, carbon: c, atoms: [c, thio, hydrazine.beside] });
+        // (thiourea, a parent of its own as urea is: P-66.1.6.1.3.1)
+        else if (!inRing[c] && hetero.length === 2 && hetero.every(simple)) add({ rank: CLASS.thioUrea, name: "thiourea", built: false, at: c, carbon: c, atoms: [c, thio, ...hetero] });
         else add({ rank: CLASS.thioAcid, name: "thio", built: false, at: c, atoms: [c, thio] });
         continue;
       }
