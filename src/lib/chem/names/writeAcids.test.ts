@@ -150,3 +150,5 @@ test.each([
 ])("-CN in place of -OH on phosphorus is in the acid's word, P-67.1.2.3.2: %s", (s, name) => expect(named(s)).toEqual({ name, preferred: true }));
 
 test.each(["N#CB(O)O", "CCOP(C#N)OCC", "CCOP(=O)(Cl)C#N", "CCOP(=O)(OCC)N=[N+]=[N-]", "CCOP(=O)(OCC)SC#N"])("one that is not built is refused: %s", (s) => expect(named(s)).toHaveProperty("none"));
+
+test("a cyanide where no OH is left is no acid's word, and its name is not said to be the preferred one", () => expect(named("CP(C)(=O)C#N")).toEqual({ name: "dimethyl(oxo)-\u03bb5-phosphanecarbonitrile", preferred: false }));

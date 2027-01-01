@@ -55,7 +55,6 @@ export function atomParent(m: IdentityInput): AtomParent | null {
   const chlorides = replaced("Cl");
   // (-CN in place of -OH is said in the acid's own word, P-67.1.2.3.2: no group of carbon on it)
   const cyanides = near[x].filter((n) => el(n.to) === "C" && n.order === 1 && near[n.to].some((c) => c.order === 3 && el(c.to) === "N"));
-  if (cyanides.length && (el(x) !== "P" || cyanides.length > 1 || amides.length || chlorides.length)) return null;
   const thio = el(x) === "P" && oxygens(x).length === 3 ? near[x].filter((n) => el(n.to) === "S" && n.order === 2 && plain(n.to)) : [];
   const groups = near[x].filter((n) => el(n.to) !== "O" && ![...amides, ...chlorides, ...cyanides, ...thio].includes(n));
   // (a group held by a C=O, C=N or C=S of its own is an acyl group's: its anhydride or its amide. In a ring it depends on how the double bonds are drawn)

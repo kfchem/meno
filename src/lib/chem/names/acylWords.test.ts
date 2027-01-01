@@ -31,6 +31,11 @@ describe("a group right before an acyl word is on the acyl group", () => {
   });
 });
 
+it("has a number that the acyl group's own ring needs: 4-nitrobenzoyl, on each place of the parent", () => {
+  const on = ["N1CCCCC1", "C1CCCCN1", "C1CCCNC1", "C1CCNCC1"];
+  expect(read("4-nitrobenzoylpiperidine")).toEqual(of(...on.map((ring) => `O=[N+]([O-])c2ccc(cc2)C(=O)${ring}`)));
+});
+
 describe("both groups on the parent", () => {
   it("is how a name with brackets, places or hyphens says it", () => {
     for (const name of ["N-acetyl-N-chloroglycine", "N-chloro-N-acetylglycine"]) expect(read(name)).toEqual(of("OC(=O)CN(Cl)C(C)=O"));
