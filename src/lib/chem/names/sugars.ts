@@ -7,7 +7,7 @@ import { identity, type IdentityInput } from "../identity";
 import { inputOf, lineFrom } from "./letters";
 import * as say from "./refusals";
 import { closedRings, ownRing, ownRings } from "./ringNumbers";
-import { ACETO, ANHYDRO, ETHER, HOW_OFTEN, URONIDES, ASCORBIC, ASCORBIC_NAME, GLUCITOL, GLYCALS, ACETOHALO, AT_ANOMER, CHAIN_ONLY, CHAINS, COMMON_RINGS, DISACCHARIDES, HOLDER, HOLDERS, type Holder, IN_PLACE_OF_O, INORGANIC, NEURAMINIC, NEURAMINIC_ENDS, NEURAMINIC_NAME, KEPT_SUGARS, PHOSPHATE, PREFIXES, SIX_IN_CHAINS, SUGAR_ESTERS, SUGAR_RINGS, TIMES, TRIOSE_WORD, TWO_IN_GLYCOSIDES, WITHOUT_O } from "./table/sugars";
+import { ACETO, ANHYDRO, ETHER, HOW_OFTEN, URONIDES, ASCORBIC, ASCORBIC_NAME, GLUCITOL, GLYCALS, ACETOHALO, AT_ANOMER, CHAIN_ONLY, CHAINS, COMMON_RINGS, DISACCHARIDES, HOLDER, HOLDERS, type Holder, IN_PLACE_OF_O, INORGANIC, NEURAMINIC, NEURAMINIC_ENDS, NEURAMINIC_NAME, KEPT_SUGARS, PHOSPHATE, PREFIXES, SIX_IN_CHAINS, SUGAR_ESTERS, SUGAR_RINGS, TIMES, TRIOSE_WORD, TWO_IN_GLYCOSIDES, OSULOSE, WITHOUT_2H, WITHOUT_O } from "./table/sugars";
 import { ACID_OF, ALCOHOLS_ACIDS, HOW_MANY } from "./table/ketals";
 import { textOf } from "./words";
 
@@ -19,11 +19,11 @@ const oneOf = (words: Readonly<Record<string, unknown>>) => Object.keys(words).s
 const ANOMER = "(?:(alpha|beta|[\u03b1\u03b2ab])[- ]?|(?:alpha|\u03b1),(?:beta|\u03b2)-)?";
 const HANDED = `[DL][- ]?(?:${oneOf(PREFIXES)})-`;
 /** An alditol's end (P-102.5.6.5), and those of the acids (P-102.5.6.6) with their salts, esters, amides and lactones; "ic_acid" is one word here. */
-const ACID_ENDS = "osyl(?:ur)?onic_acid|(?:os)?(?:ur)?onosyl|itol|(?:osid)?uron(?:ic_acid|ate|amide)|uronide|(?:os(?:id)?)?on(?:ic_acid|ate|amide)|ono-1,\\d-lactone|ar(?:ic_acid|ate)";
+const ACID_ENDS = "osyl(?:ur)?on(?:ic_acid|ate)|(?:os)?(?:ur)?onosyl|itol|(?:osid)?uron(?:ic_acid|ate|amide)|uronide|(?:os(?:id)?)?on(?:ic_acid|ate|amide)|ono-1,\\d-lactone|ar(?:ic_acid|ate)";
 const ENDS = `(?:o(${oneOf(SUGAR_RINGS)}))?(os(?:e|ide|yl(?:amine)?)|osamin(?:e|ide|yl)|${ACID_ENDS})`;
 const END = `${ENDS}$`;
 /** An acid's group, by the name of the rule and by the shorter one (the acids: P-102.5.6.6.3, P-102.5.6.6.4): "glucopyranosyluronic acid" and "glucopyranuronosyl". */
-const ACID_GROUP = /^(?:osyl(?:ur)?onic_acid|(?:os)?(?:ur)?onosyl)$/;
+const ACID_GROUP = /^(?:osyl(?:ur)?on(?:ic_acid|ate)|(?:os)?(?:ur)?onosyl)$/;
 const KEPT = new RegExp(`(?:^|[- ])${ANOMER}([DL])[- ]?(${oneOf(KEPT_SUGARS)})${END}`);
 const MADE = new RegExp(`(?:^|[- ])((?:${HANDED})*?)${ANOMER}((?:${HANDED})+)(${oneOf(CHAINS)})(?:-(\\d)-en)?(?:-(\\d)-ul|(ul))?${END}`);
 const ESTERS: Readonly<Record<string, string>> = { ...SUGAR_ESTERS, ...INORGANIC };
@@ -35,14 +35,20 @@ const PLAIN = oneOf(KEPT_SUGARS).split("|").filter((w) => !w.startsWith(WITHOUT_
 const STEM = new RegExp(`(${oneOf(KEPT_SUGARS)})(?=${ENDS}(?![a-z]))`);
 const AFTER_HAND = new RegExp(`(^|[- ])((?:(?:alpha|beta|[\u03b1\u03b2ab])[- ]?)?[DL]-)((?:\\d+(?:[,:]\\d+)*-|${oneOf(IN_PLACE_OF_O)})(?:(?![DL]-)[^ >])*?)-?(?=(?:${PLAIN})${ENDS}(?![a-z]))`);
 const TRIOSE = new RegExp(`(?:^|-)([DL])[- ]?${TRIOSE_WORD}$`);
+/** A place of a CHOH that is C=O, among the prefixes. */
+const DEHYDRO = new RegExp(`(?:^|-)\\d(?:,\\d-di)?-?${WITHOUT_2H}(?=-|$)`);
 /** A ring that has a second carbonyl group, as it is without that (P-102.5.2.4): "hexopyranos-2-ulose", "hexopyranosid-3-ulose", "hexopyranosyl-3-ulose". */
 const KETO_OPEN = new RegExp(`^(.+-(?:${oneOf(CHAINS)})os)-(\\d)-ulose$`);
+const DIKETO = new RegExp(`^(.+-(?:${oneOf(CHAINS)}))o-(\\d),(\\d)-di(ulose)$`);
 const KETO = /^(.+(?:pyran|furan)os)(id|yl)?-(\d)-ulos(e|yl)$/;
 /** An ester's or a group's place on a sugar said as in general use: "1,5-diphosphate" is two phosphates, "5-phospho" the phosphono group on O. */
-const IN_USE: readonly (readonly [RegExp, string])[] = [
+const IN_USE: readonly (readonly [RegExp, string | ((...found: string[]) => string)])[] = [
   [/([ -]\d,\d-)diphosphate$/, "$1bisphosphate"],
   [/([ -](?:\d-)?)monophosphate$/, "$1phosphate"],
-  [/(^|[-(])(\d)-(?:O-)?phospho-(?=(?:alpha-|beta-|[\u03b1\u03b2]-)?[DL]-)/g, "$1$2-O-phosphono-"],
+  [new RegExp(`(^|[-(])(\\d)-(?:O-)?phospho(?:no)?(-|nato-)(?=(?:(?:\\d-(?:${WITHOUT_2H}|${WITHOUT_O})|alpha|beta|[\u03b1\u03b2])-)*[DL]-)`, "g"), (_, before: string, at: string, end: string) => `${before}${at}-O-phospho${end === "-" ? "no-" : end}`],
+  // (the acid's anion in words of its own: "4-O-(beta-D-galactopyranosyl uronate)-")
+  [/osyl uronate(?=\)?-)/g, "osyluronate"],
+  [new RegExp(`(-(?:${oneOf(CHAINS)}))${OSULOSE}$`), "$1os-2-ulose"],
   [/\((\d)-> (?=\d\))/g, "($1->"],
   // ("L-xylo-2-hexulose", "5-desoxy-", "O(6)-methyl-", "6-O-acetyl beta-D-glucose")
   [new RegExp(`((?:${oneOf(PREFIXES)})-)(\\d)-(${oneOf(CHAINS)})ul(?=os|opyran|ofuran)`, "g"), "$1$3-$2-ul"],
@@ -58,7 +64,7 @@ const IN_USE: readonly (readonly [RegExp, string])[] = [
   [/^([^ ]+(?:ose|oside|ic_acid)), (.+-)$/, "$2$1"],
 ];
 /** A word of the name begun with a capital: at the head, in brackets, after D and L and after a prefix, "L-threo-Pentulose", "1-(2-Deoxy-...". */
-const CAPITAL = new RegExp(`((?:^|[([{])(?:\\d+(?:,\\d+)*-)?|[DL]-(?:(?:${oneOf(PREFIXES)})-)?)([A-Z])(?=[a-z]{2})`, "g");
+const CAPITAL = new RegExp(`((?:^|[([{])(?:\\d+(?:,\\d+)*-)?|[DL]-(?:(?:${oneOf(PREFIXES)})-(?:\\d-)?)?)([A-Z])(?=[a-z]{2})`, "g");
 const ARROWS = /->|\u2192/;
 const DIESTER = /^([^ ]+yl) ([^ ]+yl)(?: hydrogen)?$/;
 const LINK = /-\((\d)(?:->|\u2192|-)(\d)\)-/g;
@@ -91,13 +97,15 @@ function parent(text: string): Sugar | null {
   }
   const keto = KETO.exec(text);
   if (keto) {
-    const s = parent(`${keto[1]}${keto[2] ?? ""}${keto[4]}`);
+    const s = parent(`${keto[1]}${keto[2] === "yl" ? "yl" : `${keto[2] ?? ""}${keto[4]}`}`);
     return s && s.ring && +keto[3] > s.carbonyl && +keto[3] < s.carbonyl + SUGAR_RINGS[s.ring] ? { ...s, text, oxo: +keto[3] } : null;
   }
   const chain2 = KETO_OPEN.exec(text);
-  if (chain2) {
-    const s = parent(`${chain2[1]}e`);
-    return s && +chain2[2] > s.carbonyl && +chain2[2] < s.chain ? { ...s, text, oxo: +chain2[2] } : null;
+  const two = DIKETO.exec(text);
+  if (chain2 || two) {
+    const s = parent(chain2 ? `${chain2[1]}e` : `${two![1]}-${two![2]}-${two![4]}`);
+    const oxo = +(chain2 ? chain2[2] : two![3]);
+    return s && oxo > s.carbonyl && oxo < s.chain ? { ...s, text, oxo } : null;
   }
   const triose = TRIOSE.exec(text);
   const k = triose ? null : KEPT.exec(text);
@@ -149,7 +157,7 @@ const some = (lines: string[]) => (lines.length ? lines : null);
 export function sugarNamed(typed: string, of: Of, anion = false, plain: Of = of): Read | null {
   // (a name as it begins a line, "D-Glucose", "Sucrose": D, L, O and N stay as they are)
   let text = sialic(textOf(typed).as.replace(/^\(([DL])\)-/, "$1-").replace(CAPITAL, (_, before: string, c: string) => before + c.toLowerCase()).replace(/ic acid(?=$|\)?-\(\d->|\)?-\(\d\u2192)|(?<=osyluron)ic acid(?=\)-)/g, "ic_acid").replace(new RegExp(`-?(?:([DL])-)?${GLUCITOL}$`), (_, hand: string | undefined, at: number) => `${at ? "-" : ""}${hand ?? "D"}-glucitol`));
-  text = IN_USE.reduce((t, [as, is]) => t.replace(as, is), text);
+  text = IN_USE.reduce((t, [as, is]) => t.replace(as, is as string), text);
   many = (text.match(UNRINGED) ?? []).length >= MANY_SUGARS;
   try {
     const meso = text.startsWith("meso-") ? text.slice(5) : null;
@@ -459,7 +467,7 @@ function forms(s: Sugar, front: string, of: Of, made: Made): string[] | null {
   const rest = open ? `${front.slice(0, open.index)}${open.index ? "-" : ""}${front.slice(open.index + open[0].length)}` : front;
   if (open && (closed || s.ring)) fault(say.sugarOpen(s.text));
   if (!s.carbonyl && (open || s.anomer)) return null;
-  const rings = !s.carbonyl ? ["none"] : s.ring ? [s.ring] : open ? ["none"] : closed ? (many && s.six ? COMMON_RINGS.slice(0, 1) : COMMON_RINGS) : s.en || s.oxo ? ["none", ...COMMON_RINGS] : [...COMMON_RINGS, "none"];
+  const rings = !s.carbonyl ? ["none"] : s.ring ? [s.ring] : open ? ["none"] : closed ? (many && s.six ? COMMON_RINGS.slice(0, 1) : COMMON_RINGS) : s.en || s.oxo || DEHYDRO.test(rest) ? ["none", ...COMMON_RINGS] : [...COMMON_RINGS, "none"];
   const lines: string[] = [];
   let why: NoSugar | null = null;
   for (const ring of rings) {
@@ -556,6 +564,16 @@ function placed(s: Sugar, front: string, size: number | null, of: Of, made: Made
     if (!start[+i] || !ways[0][+i].free || +i === carbonyl) fault(say.noPlace(i, s.text));
     for (const w of ways) bare(w[+i]);
   }
+  for (const [, at, times, letter, word] of items) if (word === WITHOUT_2H && !letter) {
+    const spots = at?.split(/[,:]/).map(Number) ?? [];
+    // (at two places side by side it may be a double bond: 2-Carb-17.3)
+    if (spots.length !== (TIMES[times ?? ""] ?? 1) || spots.some((i) => spots.includes(i + 1))) fault(say.sugarPlaces(word, s.text));
+    for (const i of spots) for (const w of ways) {
+      if (!w[i]?.free || i <= 1 || i >= chain || i === carbonyl) fault(say.noPlace(String(i), s.text));
+      bare(w[i]);
+      w[i].held = "(=O)";
+    }
+  }
   /** Two OH groups less water (P-102.5.6.7.1): the oxygen stays on the first, or on the anomeric atom of a ring. */
   const bridged = (pair: readonly number[]) => {
     const [a, b] = pair[1] === carbonyl ? [pair[1], pair[0]] : pair;
@@ -576,7 +594,7 @@ function placed(s: Sugar, front: string, size: number | null, of: Of, made: Made
   // (an "N-" speaks of the nitrogen that another prefix may bring, an "S-" of the sulfur that "thio" puts in place of oxygen)
   const turn = ([, , , letter, word]: RegExpExecArray) => (letter === "N" ? 2 : IN_PLACE_OF_O[word] && !letter ? 0 : 1);
   for (const [, at, times, letter, word] of [0, 1, 2].flatMap((n) => items.filter((m) => turn(m) === n))) {
-    if ((word === WITHOUT_O || word === ANHYDRO) && !letter) continue;
+    if ((word === WITHOUT_O || word === ANHYDRO || word === WITHOUT_2H) && !letter) continue;
     const spots = at?.split(/[,:]/).map(Number) ?? [];
     const number = times === "per" ? 0 : TIMES[times ?? ""] ?? 1;
     const element = IN_PLACE_OF_O[word];
@@ -705,7 +723,7 @@ function line(s: Sugar, w: readonly Place[], size: number | null, made: Made): s
   const at = (i: number, down: boolean): string => {
     const p = w[i];
     kept(s, p, i, ...(i === closes ? ["o" as const, "groups" as const] : i === s.oxo ? ["held" as const] : p.held !== undefined ? ["held" as const] : s.acids.includes(i) ? [] : p.bare ? ["groups" as const] : ["o" as const, "on" as const]));
-    const held = i === closes ? `${ring}${p.groups.map((g) => `(${g})`).join("")}` : p.held !== undefined ? p.held : s.acids.includes(i) ? `(=O)(${made.acyl ?? "O"})` : p.bare ? p.groups.map((g) => `(${g})`).join("") : `(${p.o}${p.on})`;
+    const held = i === closes ? `${ring}${p.groups.map((g) => `(${g})`).join("")}` : p.held !== undefined ? p.held : s.acids.includes(i) ? `(=O)(${made.acyl ?? (ACID_GROUP.test(s.end) && s.end.endsWith("ate") ? "[O-]" : "O")})` : p.bare ? p.groups.map((g) => `(${g})`).join("") : `(${p.o}${p.on})`;
     const more = p.c ? `(${p.c})` : "";
     if (!spoken(s, w, i) || !side(i)) return `${s.en && i === (down ? s.en + 1 : s.en) ? "=" : ""}${p.letter ? `[C@H:${p.letter}]` : "C"}${held}${more}`;
     // (a group in place of the hydrogen where the ring closes stands after the ring's bond, not before it)
