@@ -30,10 +30,12 @@ import { phospholipidNamed } from "./phospholipids";
 import { invertedRead } from "./inverted";
 import { sphingoidNamed } from "./sphingoids";
 import { sugarNamed } from "./sugars";
+import { sugarNucleotideNamed } from "./sugarNucleotides";
 import { AROMATIC_NAMES } from "./table/aromaticNames";
 import { ALKALOIDS } from "./table/alkaloids";
 import { ANION_OF_ACID, MEANT_FIRST, THIO_EITHER_WAY, UNCLEAR } from "./table/everyday";
 import { STEROID_NAMES } from "./table/steroidNames";
+import { KEPT_CAPITALS } from "./table/nucleosides";
 import { HANDS_OF_ACIDS } from "./table/sugars";
 import { handOfSide } from "./stereoparents";
 import { MIRROR } from "./table/naturalParents";
@@ -56,15 +58,25 @@ export function readName(typed: string): NameRead {
   // (each table, as any object of the language, answers to these)
   const own = /constructor|__proto__/i.exec(typed);
   if (own) return { stopped: { said: say.notAWord(typed.slice(0, own.index).trim(), own[0]), at: own.index, to: own.index + own[0].length } };
-  const typedSo = lettered(typed);
-  const read = ("stopped" in typedSo ? invertedRead(typed.trim(), lettered) : null) ?? typedSo;
+  const first = inWords(typed);
+  const low = "stopped" in first ? fromCapitals(typed) : null;
+  const again = low === null ? first : inWords(low);
+  // (what is said of a name that is not read speaks of it as it was typed)
+  const read = "stopped" in again ? first : again;
   return "stopped" in read ? read : { readings: read.readings.map((r) => (r.input.groups ? { ...r, ...sayingGroups(leastGroups(r.input)) } : r)) };
+}
+/** The name as it stands, or as an index has it, the parent first. */
+function inWords(typed: string): NameRead {
+  const read = lettered(typed);
+  return ("stopped" in read ? invertedRead(typed.trim(), lettered) : null) ?? read;
 }
 /** The name as it stands, or with the letters in front of it as they are meant. */
 function lettered(typed: string): NameRead {
   const read = withIsotopes(typed);
   return ("stopped" in read ? lettersMeant(typed, read.stopped.said, withIsotopes) : null) ?? read;
 }
+/** A name all in capitals, "BETA-D-GLUCOSE", in small letters but for its hands and the short names of nucleotides; null for any other. */
+const fromCapitals = (typed: string) => (/[a-z]/.test(typed) || !/[A-Z]{4}/.test(typed) ? null : typed.replace(/[A-Z]{2,}/g, (w) => (KEPT_CAPITALS.test(w) ? w : w.toLowerCase())));
 const sayingGroups = (input: IdentityInput) => ({ input, smiles: smilesOf(input) });
 
 /** A name that is not read and says isotopes of the whole is that compound's without them, and they are put on it. */
@@ -146,7 +158,7 @@ function readGiven(typed: string, signed = true): NameRead {
       groups.set(word, r);
       return r;
     };
-    return coenzymeNamed(text, of, compound, anion) ?? nucleosideNamed(text, of, anion) ?? phospholipid(text, of, anion) ?? inositolNamed(text, of, anion) ?? sphingoidNamed(text, of, anion) ?? sugarNamed(text, of, anion, (word) => (anion ? part(word, "anion") : byItself(word)));
+    return coenzymeNamed(text, of, compound, anion) ?? sugarNucleotideNamed(text, of, anion) ?? nucleosideNamed(text, of, anion) ?? phospholipid(text, of, anion) ?? inositolNamed(text, of, anion) ?? sphingoidNamed(text, of, anion) ?? sugarNamed(text, of, anion, (word) => (anion ? part(word, "anion") : byItself(word)));
   };
   const sugar = (text: string, anion?: true): ReturnType<typeof sugarNamed> => {
     const r = natural(text, anion);

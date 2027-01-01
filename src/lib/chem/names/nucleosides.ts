@@ -42,6 +42,8 @@ const ACYL_WITHIN = new RegExp(`^(\\d-(?:O-)?)(\\(.*?)${ACYLS}(?=\\)?(?:oxy|amin
 /** An oxide of the base, said after the name: "adenosine 1-oxide". */
 const OXIDE = new RegExp(`^ N?\\(?(\\d)\\)?-${RING_WORDS.oxide}(?= |$)`);
 const SUGARS_GROUP = /^[^ ]*osyl$/;
+/** A sugar acid\'s group, which has no name with "-ose" to be read by: "glucopyranuronosyl". */
+const ACIDS_GROUP = /onosyl$/;
 /** The other end of a group that is between two: the sugar has HOLDER's. */
 const { el: OTHER_END, group: OTHER_GROUP } = HOLDERS[1];
 /** A prefix begins after a hyphen where its places do: numbers, with a prime or without, or a letter. */
@@ -143,7 +145,7 @@ function named(typed: string, text: string, of: (text: string) => Read | null, a
       const o = left ? "O" : "[O-]";
       const acid = (end: string) => inputOf(`[${HOLDER.el}H3]${`P(=O)(${o})O`.repeat(n - 1)}P(=O)(${o})${end}`);
       let way: IdentityInput;
-      if (SUGARS_GROUP.test(two[3])) {
+      if (SUGARS_GROUP.test(two[3]) && !ACIDS_GROUP.test(two[3])) {
         const word = `qz${lines.size}`;
         const joined = sugarNamed(`1-O-${word}-${two[3].replace(/yl$/, "e")}`, (w) => (w === `(${word})${HOLDER.word}` ? { ways: [acid(`[${OTHER_END}H3]`)] } : of(w)));
         if (!joined || "stopped" in joined || joined.ways.length !== 1) return stop(say.nucleosideEster(typed));

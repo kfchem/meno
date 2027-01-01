@@ -634,7 +634,7 @@ export const isAlkyl = ({ base, end }: Core): boolean => (!end || (end.row.kind 
 /** "phenyl" by itself, and a group on places that are its own. */
 export const isPhenyl = ({ base, end }: Core): boolean => !end && "row" in base && base.row.structure === "*C1=CC=CC=C1";
 export const onRing = ({ locants, bridge }: Item): boolean => !!locants?.length && !bridge && locants.every((l) => /^[2-6]$/.test(l));
-const acylWord = ({ base, end }: Core): boolean => (end ? end.row.kind === "acyl" && !end.row.structure!.includes("N") : "row" in base && !!base.row.acyl);
+const acylWord = ({ base, end }: Core): boolean => (end ? end.row.kind === "acyl" && !/(?:^|[^=])N/.test(end.row.structure!) : "row" in base && !!base.row.acyl);
 /** Whether a group is a chain's on a sulfonyl or sulfinyl group: what stands right before "methylsulfonyl" is on its carbon, as before an acyl word. */
 const onSulfur = ({ core, items }: Group): boolean => "row" in core.base && needsGroup(core) && /^\*S\(?=O/.test(core.base.row.structure ?? "") && items.length === 1 && items[0].group !== "acid hydrogen" && "size" in items[0].group.core.base && !items[0].group.core.base.ring && !items[0].group.items.length;
 /** "Methoxyimino", "hydroxyimino", "aminooxyimino": one group, =N-O-R (P-68.3.1.1.2), never one group and "imino" beside each other. */
