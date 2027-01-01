@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { act } from "react";
 import { createRoot, extend } from "@react-three/fiber";
@@ -10,6 +10,7 @@ import { EVERYTHING } from "../../../test/everyAbility";
 import { readClipboard, writeClipboard } from "../../../lib/clipboard";
 import { SEVERAL_SMILES } from "./chem/fromClipboard";
 import { resolve } from "./chem/resolve";
+import { namesRead } from "./chem/patternOff";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { styleOf } from "../../../lib/chem/style";
 import { editorLayoutOptions } from "./layoutOptions";
@@ -38,6 +39,9 @@ vi.mock("./utils/pictures", async (original) => ({
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 extend(THREE as never);
+
+// (a paste waits a moment for a name and no longer: the words of names are made before, as by a worker that has started)
+beforeAll(async () => void (await namesRead(["ethane"])));
 
 const unmounts: (() => Promise<void>)[] = [];
 afterEach(async () => {
