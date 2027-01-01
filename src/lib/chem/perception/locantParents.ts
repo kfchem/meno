@@ -69,3 +69,12 @@ export const LOCANT_PARENTS: readonly LocantParent[] = [
   // (every atom a plain number; the fusion atoms 5 and 10, 8 and 9, 13 and 14: the ring system's numbering, read on P-101's skeleton)
   entry("cyclopenta[a]phenanthrene", "1 2 3 4 5 6 7 8 14 15 16 17 13 12 11 9 10", "", "5-10 8-9 13-14"),
 ];
+
+/** An entry's atoms by element and its bonds by index: its periphery's, then those across it. */
+export function skeletonOf(e: LocantParent): { els: string[]; bonds: { a: number; b: number }[] } {
+  const label = (l: EntryLocant) => (l.sup ? `${l.base}^${l.sup}` : l.base);
+  const index = new Map(e.atoms.map((l, k) => [label(l), k]));
+  const round = e.atoms.filter((l) => !l.sup).length;
+  const edge = Array.from({ length: round }, (_, k) => ({ a: k, b: (k + 1) % round }));
+  return { els: e.atoms.map((l) => l.el ?? "C"), bonds: [...edge, ...e.across.map(([p, q]) => ({ a: index.get(p)!, b: index.get(q)! }))] };
+}

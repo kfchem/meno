@@ -3,6 +3,8 @@
  * `table/` and nowhere else; the reader (./read) finds its words here, and a writer takes its words from the same rows. Rule numbers are
  * those of the 2013 recommendations of IUPAC (Nomenclature of Organic Chemistry).
  */
+import { fusedNumberings } from "../perception/locants";
+import { LOCANT_PARENTS, skeletonOf } from "../perception/locantParents";
 import { readSmiles } from "../smiles";
 
 /** `preferred`: used in preferred names. `general`: allowed beside them. `read`: older forms, read and never written. */
@@ -61,6 +63,12 @@ export type Row = {
   isomers?: Readonly<Record<string, string>>;
   /** A ring with as many double bonds as it can have: they are set anew for the hydrogen its name gives (P-14.7, P-31.2.2). */
   mancude?: true;
+  /**
+   * Rings fused together: `structure`, or the entry `skeleton` of perception/locantParents, (an entry's name too where it has isomers) is the bare skeleton, and its locants are those
+   * perception/locants gives it. With `isomers`, `structure` is the one meant where the name does not say.
+   */
+  fused?: true;
+  skeleton?: string;
   /** Where its hydrogen is when the name does not say (P-14.7.1). */
   hydrogen?: string;
   /** It is a group, attached by the place that stands before it: "2-pyridyl". */
@@ -103,6 +111,11 @@ export function fragmentOf(row: Row, structure = row.structure ?? ""): Fragment 
   if (!made.has(row)) made.set(row, new Map());
   const known = made.get(row)!.get(structure);
   if (known) return known;
+  if (row.fused) {
+    const f = fusedFragment(row, structure);
+    made.get(row)!.set(structure, f);
+    return f;
+  }
   const s = readSmiles(structure);
   const place = new Map<number, number>();
   s.atoms.forEach((a, i) => a.el !== "*" && place.set(i, place.size));
@@ -116,8 +129,19 @@ export function fragmentOf(row: Row, structure = row.structure ?? ""): Fragment 
   return f;
 }
 
+/** A fused system's skeleton with its atoms in the order of their locants. */
+function fusedFragment(row: Row, structure: string): Fragment {
+  const entry = LOCANT_PARENTS.find((e) => e.name === (row.skeleton ?? structure));
+  const read = entry ? null : readSmiles(structure);
+  const { els, bonds } = entry ? skeletonOf(entry) : { els: read!.atoms.map((a) => a.el), bonds: read!.bonds.map((b) => ({ a: b.a1, b: b.a2 })) };
+  const way = fusedNumberings({ atoms: els.map((el) => ({ el })), bonds: bonds.map((b) => ({ ...b, order: 1 })) })?.[0];
+  if (!way) throw new Error(`${row.word}: a fused system without a numbering`);
+  const at = (i: number) => way.atoms.indexOf(i);
+  return { atoms: way.atoms.map((i, k) => ({ el: els[i], charge: 0, h: 0, locant: way.locants[k] })), bonds: bonds.map((b) => ({ a: at(b.a), b: at(b.b), order: 1 })), joins: [] };
+}
+
 /** The structures a row's word can be: one, or its isomers, each once. */
-export const structuresOf = (row: Row): string[] => (row.isomers ? [...new Set(Object.values(row.isomers))] : row.structure ? [row.structure] : []);
+export const structuresOf = (row: Row): string[] => (row.isomers ? [...new Set(Object.values(row.isomers))] : row.structure || row.skeleton ? [row.structure ?? ""] : []);
 
 /** What is wrong with a row, or null. */
 export function rowFault(row: Row): string | null {
@@ -146,7 +170,7 @@ export type Found = { row: Row; end: number; elided: boolean };
 
 /** Whether a vowel comes next in the name, its locants passed over: "butan-2-ol" (P-16.7.1 (a)). */
 function beforeVowel(text: string, at: number): boolean {
-  const next = /(?:-[\d,' ()h]*[\d')]-)?[aeiouy]/y;
+  const next = /(?:-\d[\d,' ()a-h]*-)?[aeiouy]/y;
   next.lastIndex = at;
   return next.test(text);
 }

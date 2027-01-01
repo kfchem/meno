@@ -200,7 +200,9 @@ export class Grammar {
       for (const f of this.words.at(which.end, "parent", "functional", "prefix")) {
         if (!f.row.isomers?.[which.key]) continue;
         this.reach(f.end);
-        if (!f.elided) out.push({ end: f.end, core: { from: at, to: f.end, base: { row: f.row, isomer: which.key }, unsaturated: [], end: null } });
+        const core: Core = { from: at, to: f.end, base: { row: f.row, isomer: which.key }, unsaturated: [], end: null };
+        if (f.row.fused) out.push(...this.ended(core, f.end, !f.elided));
+        else if (!f.elided) out.push({ end: f.end, core });
       }
     if (before) for (const c of this.cores(before.end, false)) out.push(...led(c, before.locants, at));
     for (const f of this.words.at(at, "prefix")) {

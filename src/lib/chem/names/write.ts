@@ -10,7 +10,8 @@ import { namingOf, type Naming, type Way } from "../perception/locants";
 import { CLASS, type Group } from "../perception/locantGroups";
 import { readName } from "./read";
 import * as say from "./refusals";
-import { bondsOf, replacing, ringWord } from "./rings";
+import { fusedNumberings } from "../perception/locants";
+import { bondsOf, hydrogenOf, replacing, ringWord } from "./rings";
 import { fragmentOf, structuresOf, type Kind, type Row } from "./table";
 import { KEPT_PARENTS, KEPT_PREFIXES, type Kept } from "./table/kept";
 import { TABLE } from "./table/index";
@@ -50,6 +51,22 @@ function numeral(n: number): string {
   }, "");
 }
 
+/** A fused system by its atoms and bonds in the order of its locants. */
+const fusedKey = (els: readonly string[], bonds: readonly { a: number; b: number }[]) => `${els.join(" ")} ${bonds.map((b) => `${Math.min(b.a, b.b)}-${Math.max(b.a, b.b)}`).sort().join(" ")}`;
+let fusedNames: Map<string, string> | null = null;
+/** The word of each fused system there is a preferred one for, the places of its atoms before it: "1,3-benzothiazol(e)". */
+function fusedWords(): ReadonlyMap<string, string> {
+  if (fusedNames) return fusedNames;
+  fusedNames = new Map();
+  for (const row of ROWS)
+    if (row.fused)
+      for (const [places, structure] of row.isomers ? Object.entries(row.isomers) : [["", row.structure ?? ""]]) {
+        const f = fragmentOf(row, structure);
+        fusedNames.set(fusedKey(f.atoms.map((a) => a.el), f.bonds), (places ? `${places}-` : "") + row.word);
+      }
+  return fusedNames;
+}
+
 /** How many there are of a group (P-14.2, P-16.3): of one with groups on it, the other terms. */
 function times(n: number, grouped: boolean): string {
   if (n === 1) return "";
@@ -63,7 +80,7 @@ function bracketed(text: string): string {
   let deep = 0;
   let most = 0;
   // (the brackets of added hydrogen do not count, P-16.5.4)
-  for (const c of text.replace(/\((?:\d+H,?)+\)/g, "")) {
+  for (const c of text.replace(/\((?:\d+[a-z]?H,?)+\)/g, "")) {
     if (/[([{]/.test(c)) most = Math.max(most, ++deep);
     if (/[)\]}]/.test(c)) deep--;
   }
@@ -72,11 +89,11 @@ function bracketed(text: string): string {
 }
 
 /** What a group is put in order by: its letters, then its numbers (P-14.5); a configuration and "tert" do not count. */
-const letters = (p: Part) => p.text.replace(/\((?:\d*[RSrsEZ],?)+\)-/g, "").replace(/tert-/g, "").replace(/[^a-z]/g, "");
-const numbers = (p: Part) => (p.text.replace(/\((?:\d*[RSrsEZ],?)+\)-/g, "").match(/\d+/g) ?? []).map(Number);
+const letters = (p: Part) => p.text.replace(/\((?:(?:\d+[a-z]?)?[RSrsEZ],?)+\)-/g, "").replace(/tert-/g, "").replace(/[^a-z]/g, "");
+const numbers = (p: Part) => (p.text.replace(/\((?:(?:\d+[a-z]?)?[RSrsEZ],?)+\)-/g, "").match(/\d+/g) ?? []).map(Number);
 
 /** A letter before any number, N before N' and N1 before N2 (P-14.3.5). */
-const rank = (l: string): number[] => (/^[A-Z]/.test(l) ? [0, l.charCodeAt(0), Number(/\d+/.exec(l)?.[0] ?? 0), l.length] : [1, Number(/\d+/.exec(l)?.[0] ?? 0), 0]);
+const rank = (l: string): number[] => (/^[A-Z]/.test(l) ? [0, l.charCodeAt(0), Number(/\d+/.exec(l)?.[0] ?? 0), l.length] : [1, Number(/\d+/.exec(l)?.[0] ?? 0), /[a-z]/.exec(l)?.[0].charCodeAt(0) ?? 0]);
 function compare(p: readonly number[], q: readonly number[]): number {
   for (let i = 0; i < Math.min(p.length, q.length); i++) if (p[i] !== q[i]) return p[i] - q[i];
   return p.length - q.length;
@@ -339,6 +356,7 @@ class Writer {
   /** The word of a ring with atoms that are not carbon, its hydrogen with it, by ./rings. `held`: the ring's atoms with a suffix or free valence that a double bond has no room beside. */
   private ringOf(w: Way, held: ReadonlySet<number>, alone: boolean): { word: string; before: string; added: string[] | null; unsaturated: boolean; sure: boolean } {
     const els = w.atoms.map((a) => this.m.atoms[a].el);
+    if (this.fused(w)) return { ...this.fusedOf(w, held), unsaturated: false };
     const one = w.atoms.every((a, i) => w.locants[i] === String(i + 1) && this.near[a].some((n) => n.to === w.atoms[(i + 1) % els.length]) && this.near[a].filter((n) => w.atoms.includes(n.to)).length === 2);
     const usual = w.atoms.every((a) => !this.m.atoms[a].charge && (this.m.atoms[a].hs ?? 0) + this.near[a].reduce((n, b) => n + b.order, 0) === bondsOf(this.m.atoms[a].el));
     if (!one || !usual) throw new NoName(say.noRing);
@@ -347,6 +365,29 @@ class Writer {
     const made = els.length > 10 ? { before: replacing(els, numeral, alone), word: word("ring") + bare(numeral(els.length)), added: null, sure: true } : ringWord(els, single, on, numeral);
     if (!made || this.unsaturated(w).some((u) => u.order > 2)) throw new NoName(say.noRing);
     return { ...made, unsaturated: els.length > 10 };
+  }
+
+  /** Whether the rings of `w` share bonds. */
+  private fused(w: Way): boolean {
+    return w.kind === "ring" && w.atoms.some((a) => this.near[a].filter((n) => w.atoms.includes(n.to)).length > 2);
+  }
+  private inside(w: Way): { a: number; b: number }[] {
+    return this.m.bonds.flatMap((b) => (w.atoms.includes(b.a) && w.atoms.includes(b.b) ? [{ a: w.atoms.indexOf(b.a), b: w.atoms.indexOf(b.b) }] : []));
+  }
+
+  /** The word of a fused system that has one (P-25.1, P-25.2), its hydrogen with it. */
+  private fusedOf(w: Way, held: ReadonlySet<number>): { word: string; before: string; added: string[] | null; sure: boolean } {
+    const els = w.atoms.map((a) => this.m.atoms[a].el);
+    const bonds = this.inside(w);
+    const name = fusedWords().get(fusedKey(els, bonds));
+    const own = (a: number) => this.near[a].filter((n) => w.atoms.includes(n.to));
+    const able = w.atoms.flatMap((a, i) => (bondsOf(els[i]) > own(a).length ? [i] : []));
+    const single = able.filter((i) => !own(w.atoms[i]).some((n) => n.order === 2));
+    const usual = w.atoms.every((a) => !this.m.atoms[a].charge && (this.m.atoms[a].hs ?? 0) + this.near[a].reduce((n, b) => n + b.order, 0) === bondsOf(this.m.atoms[a].el)) && !w.atoms.some((a) => own(a).some((n) => n.order > 2));
+    const made = name && usual ? hydrogenOf({ word: name, able, single, held: single.filter((i) => held.has(w.atoms[i])), many: numeral, locants: w.locants, bonds, fused: true }) : null;
+    // (an atom inside, its place a superscript: not built)
+    if (!made || /\^/.test(made.before + (made.added ?? []).join())) throw new NoName(say.noRing);
+    return made;
   }
 
   private unsaturated(w: Way): { order: number; locant: string }[] {
@@ -404,7 +445,8 @@ class Writer {
     const groups = end ? [] : w.principal;
     const principal = new Set(groups.flatMap((g) => g.atoms));
     const size = w.atoms.length;
-    const mixed = w.kind === "ring" && w.atoms.some((a) => this.m.atoms[a].el !== "C");
+    const fused = this.fused(w);
+    const mixed = fused || (w.kind === "ring" && w.atoms.some((a) => this.m.atoms[a].el !== "C"));
     // (a parent with a word of its own, its principal groups in it or not)
     let own: Own | null = null;
     for (const row of mixed ? [] : ROWS) {
@@ -447,7 +489,7 @@ class Writer {
     // (the double bonded oxygen of an acyl group is in its ending)
     if (acyl && end.at === "end") for (const n of this.near[w.atoms[0]]) if (n.order === 2 && this.m.atoms[n.to].el === "O") inside.add(n.to);
     const hung = (a: number) => (from != null ? this.near[a].find((n) => n.to === from) : groups.length ? this.near[a].find((n) => principal.has(n.to) && !w.atoms.includes(n.to)) : undefined);
-    const held = new Set(w.atoms.filter((a) => { const n = hung(a); return !!n && (n.order > 1 || this.m.atoms[a].el !== "C"); }));
+    const held = new Set(w.atoms.filter((a) => { const n = hung(a); return !!n && (n.order > 1 || this.m.atoms[a].el !== "C" || (fused && this.near[a].filter((o) => w.atoms.includes(o.to)).length > 2)); }));
     const ring = mixed ? this.ringOf(w, held, !end && !groups.length && !w.atoms.some((a) => this.near[a].some((n) => !w.atoms.includes(n.to))) && !this.unsaturated(w).length) : null;
     const unsaturated = own || (ring && !ring.unsaturated) ? [] : this.unsaturated(w);
     const on = spots.flatMap((s) => this.near[s.atom].filter((n) => !inside.has(n.to)).map((n) => ({ ...s, to: n.to })));
@@ -457,7 +499,7 @@ class Writer {
     const first = end && from != null ? w.locants[w.atoms.findIndex((a) => this.near[a].some((n) => n.to === from))] : null;
     const all = numbered.length + unsaturated.length + ends + (end ? 1 : 0);
     // (every place of it alike: a chain of two, or a ring of one kind of atom)
-    const even = own?.row.kind === "functional" ? false : size <= 2 || (ring ? !end && this.oneKind(w) : w.kind === "ring" && w.atoms.every((a) => this.m.atoms[a].el === this.m.atoms[w.atoms[0]].el && this.near[a].filter((n) => w.atoms.includes(n.to)).length === 2));
+    const even = own?.row.kind === "functional" ? false : size <= 2 || (ring ? !fused && !end && this.oneKind(w) : w.kind === "ring" && w.atoms.every((a) => this.m.atoms[a].el === this.m.atoms[w.atoms[0]].el && this.near[a].filter((n) => w.atoms.includes(n.to)).length === 2));
     const left = (a: number) => this.m.atoms[a].hs ?? 0;
     const free = w.atoms.filter((a) => (!own || !!own.row.locants?.[own.at.indexOf(a)]) && left(a) + numbered.filter((o) => o.atom === a).length > 0 && !((atEnd || acyl) && groups.some((g) => g.carbon === a)));
     const alike = numbered.length > 1 && w.atoms.every((a) => !left(a) || (atEnd && groups.some((g) => g.carbon === a))) && new Set(numbered.map((o) => this.part(o.to, o.atom).text)).size === 1 && !unsaturated.length;
@@ -501,7 +543,7 @@ class Writer {
     // (all places of a parent alike, and its suffix beside them: whether the places go is not settled here)
     // (the one place of a dialdehyde: P-14.3.4.1 and P-14.3.4.6 would leave it out, and no name of the text shows it)
     const dial = atEnd && groups[0].rank === CLASS.aldehyde && suffix.n === 2 && on.length > 0 && size < 5;
-    const doubt = dial || (!!ring && groups.length > 0 && /hydro/.test(ring.before) && /\dH-/.test(ring.before + ring.word) && this.otherSide(w, groups));
+    const doubt = dial || (!!ring && groups.length > 0 && /hydro/.test(ring.before) && /\dH-/.test(ring.before + ring.word) && this.otherSide(w, groups)) || (fused && from != null && /hydro/.test(ring!.before) && /\dH-/.test(ring!.before));
     return { ...made, sure: made.sure && !doubt && !kept && !(alike && (ring || (ends > 0 && !silent))) && (ring?.sure ?? true) && !(ring && even && silent && on.length + groups.length > 0) && !(ring?.added && silent) && !this.unsettled(groups, on.length) && !(w.kind === "chain" && w.atoms.some((x) => this.unread(x, from ?? undefined))) && !this.replaced(w, groups) };
   }
 
@@ -509,6 +551,11 @@ class Writer {
   private otherSide(w: Way, groups: readonly Group[]): boolean {
     const n = w.atoms.length;
     const on = groups.map((g) => w.atoms.indexOf(g.at));
+    if (this.fused(w)) {
+      const ways = fusedNumberings({ atoms: w.atoms.map((a) => ({ el: this.m.atoms[a].el })), bonds: this.inside(w).map((b) => ({ ...b, order: 1 })) }) ?? [];
+      const places = (way: readonly number[]) => on.map((i) => way.indexOf(i)).sort((a, b) => a - b);
+      return ways.some((way) => compare(places(way.atoms), places(w.atoms.map((_, i) => i))) < 0);
+    }
     const turns = w.atoms.flatMap((_, t) => [w.atoms.map((_, i) => (i + t) % n), w.atoms.map((_, i) => (t - i + n) % n)]);
     const alike = turns.filter((to) => to.every((k, i) => this.m.atoms[w.atoms[k]].el === this.m.atoms[w.atoms[i]].el));
     const sorted = (p: number[]) => [...p].sort((a, b) => a - b);
@@ -559,7 +606,7 @@ class Writer {
 
   /** Where the preferred name may be of a kind not built: every bond of a ring double, two N on one carbon (P-62.3.1.4). */
   private replaced(w: Way, groups: readonly Group[]): boolean {
-    return (w.kind === "ring" && this.unsaturated(w).length === w.atoms.length) || (groups.length > 1 && groups[0].rank === CLASS.amine && w.atoms.length === 1) || (groups[0]?.rank === CLASS.imine && this.near[groups[0].at].filter((n) => n.order === 2).length > 1);
+    return (w.kind === "ring" && !this.fused(w) && this.unsaturated(w).length === w.atoms.length) || (groups.length > 1 && groups[0].rank === CLASS.amine && w.atoms.length === 1) || (groups[0]?.rank === CLASS.imine && this.near[groups[0].at].filter((n) => n.order === 2).length > 1);
   }
 
   /** The row of the principal groups on a unit: one that holds the chain's own end, or one that hangs on it (P-33.2.1). */
@@ -641,7 +688,12 @@ class Writer {
   }
 }
 
-/** Whether it is a sugar of four carbons or more, or a peptide: the chapter on natural products gives them names of their own and says none preferred (P-100, P-102.1.2, P-103.3). */
+/** How many rings there are. */
+const rings = (m: IdentityInput) => m.bonds.length - m.atoms.length + 1;
+/** A phenyl group on the oxygen's ring of 1-benzopyran: a flavonoid, a natural product's skeleton with a name of its own (P-101.2). */
+const FLAVONOID = /(?:^|[-(,])[234]-[([{]?(?:[\d,]+-)?[a-z\d,()-]*phenyl\b.*1-benzopyran/;
+
+/** Whether it is a sugar of four carbons or more, a peptide, or has the skeleton of a steroid or terpene: the chapter on natural products gives them names of their own and says none preferred (P-100, P-102.1.2, P-103.3). */
 function natural(m: IdentityInput): boolean {
   const near = m.atoms.map((_, i) => m.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : [])));
   const el = (i: number) => m.atoms[i].el;
@@ -659,7 +711,15 @@ function natural(m: IdentityInput): boolean {
     return row.size > 3;
   };
   const residue = (n: number, from: number) => near[n].some((a) => a.to !== from && el(a.to) === "C" && near[a.to].some((c) => acyl(c.to) && near[c.to].some((x) => x.order === 1 && /^[ON]$/.test(el(x.to)))));
-  return m.atoms.some((_, i) => sugar(i) || (acyl(i) && near[i].some((n) => el(n.to) === "N" && residue(n.to, i)) && near[i].some((a) => el(a.to) === "C" && near[a.to].some((n) => n.order === 1 && el(n.to) === "N"))));
+  // (a methyl on a carbon that three rings' bonds meet in: the skeleton of a steroid or a terpene, P-101.2)
+  const angular = (i: number) => {
+    const on = near[i].map((n) => n.to).filter((x) => near[x].length > 1);
+    if (el(i) !== "C" || on.length !== 3 || !near[i].some((n) => near[n.to].length === 1 && el(n.to) === "C")) return false;
+    const seen = new Set([on[0]]);
+    for (const x of seen) for (const n of near[x]) if (n.to !== i) seen.add(n.to);
+    return on.every((x) => seen.has(x));
+  };
+  return m.atoms.some((_, i) => (rings(m) > 2 && angular(i)) || sugar(i) || (acyl(i) && near[i].some((n) => el(n.to) === "N" && residue(n.to, i)) && near[i].some((a) => el(a.to) === "C" && near[a.to].some((n) => n.order === 1 && el(n.to) === "N"))));
 }
 
 /** What a name cannot say here, told before any is sought. */
@@ -709,5 +769,5 @@ export function writeName(input: IdentityInput): NameWritten {
   if ("none" in made) return made;
   const read = readName(made.name);
   if ("stopped" in read || read.readings.length !== 1 || read.readings[0].identity !== identity(input).text) return { none: say.noName };
-  return { name: made.name, preferred: made.sure && !natural(input) };
+  return { name: made.name, preferred: made.sure && !natural(input) && !FLAVONOID.test(made.name) };
 }

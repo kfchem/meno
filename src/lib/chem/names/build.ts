@@ -191,7 +191,7 @@ export class Builder {
     const set = "row" in base ? !!base.row.mancude : !!base.ending && !base.ending.full;
     if (!set && hydro.length) this.stop(say.nowhere(this.said(hydro[0].from, hydro[0].to), this.said(core.from, core.to)), hydro[0]);
     if (set) {
-      const rings = "row" in base ? [this.ofRing(base.row)] : this.mixed(base, core);
+      const rings = "row" in base ? (base.isomer ? [base.row.isomers![base.isomer]] : base.row.structure ? [base.row.structure] : structuresOf(base.row)).map((s) => this.ofRing(base.row, s)) : this.mixed(base, core);
       return this.each(rings, (r) => this.withHydrogen(r, core, hydro, "row" in base ? base.row.hydrogen : undefined));
     }
     if ("row" in base) out = (base.isomer ? [base.row.isomers![base.isomer]] : structuresOf(base.row)).map((s) => this.ofRow(base.row, s));
@@ -227,8 +227,8 @@ export class Builder {
     return ways.map((els) => bare(els, round(size, ring)));
   }
 
-  private ofRing(row: Row): Bare {
-    const f = fragmentOf(row);
+  private ofRing(row: Row, structure: string): Bare {
+    const f = fragmentOf(row, structure);
     return bare(f.atoms.map((a) => a.el), f.bonds, f.atoms.map((a) => a.locant));
   }
 
@@ -350,7 +350,7 @@ export class Builder {
       const out = copy(p);
       const fault: Fault[] = ways.length > 1 ? ["place"] : [];
       way.forEach((a, k) => {
-        const locant = String(p.open.indexOf(a) + 1);
+        const locant = [...p.places].find(([l, i]) => i === a && /^\d/.test(l))?.[0] ?? String(p.open.indexOf(a) + 1);
         this.take(out, a, need, core, locant);
         if (!f || valence) {
           const at = f ? out.atoms.push({ el: f.atoms[0].el, charge: f.atoms[0].charge, h: f.atoms[0].h - need }) - 1 : a;

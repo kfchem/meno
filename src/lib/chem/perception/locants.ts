@@ -1226,6 +1226,19 @@ function systemNumbering(c: Ctx, k: number): SystemNumbering {
   return { cands: inOrder(), mancude: false, indicated: 0, ownAll: "not built" };
 }
 
+/**
+ * The numberings of a fused ring system given alone, by the table or by the rules for two rings, whatever double bonds it has: each its
+ * atoms in the order of their locants. The one place that says them, for the page's numbers and for names (lib/chem/names). Null where
+ * Meno does not number such a system.
+ */
+export function fusedNumberings(input: LocantsInput): { atoms: number[]; locants: string[] }[] | null {
+  const c = contextOf(input);
+  if (c.systems.length !== 1 || c.systems[0].rings.length < 2 || c.systems[0].atoms.length !== input.atoms.length) return null;
+  const n = systemNumbering(c, 0);
+  return n.ownAll || !n.mancude ? null : n.cands.map((cd) => ({ atoms: cd.atoms, locants: cd.locants.map(written) }));
+}
+const written = (l: Locant) => l.base + (l.sup ? `^${l.sup}` : "");
+
 /** A locant primed `primes` times (P-28.2.1, P-15.3: an assembly's second ring, a multiplied parent's second). */
 function primed(cands: Candidate[], primes: number): Candidate[] {
   if (!primes) return cands;
@@ -1302,6 +1315,10 @@ function numberUnit(c: Ctx, unit: Unit, parent: ReadonlySet<number>, attach?: nu
     cands = chainCandidates(unit.atoms);
   }
   cands = primed(cands, primes);
+  // (a fused system's indicated hydrogen goes before its free valence, P-31.1.4.2.4: 1H-inden-3-yl, not 3H-inden-1-yl)
+  if (attach != null && mancude && indicated && unit.kind === "ring" && c.systems[unit.ringSystem!].rings.length > 1) {
+    cands = keepLeast(cands, (cd) => indicatedSet(c, unit.atoms, cd, indicated), (p, q) => (p && q ? compareSets(p, q) : p ? -1 : q ? 1 : 0));
+  }
   if (attach != null && cands.length > 1) cands = keepLeast(cands, (cd) => [keyIn(cd).get(attach)!], compareSets);
   // (the link low, unless the unit holds a principal group: that comes first - 4,4'-azanediyldibenzonitrile, P-14.4 (c) - and the link
   //  then as a substituent)
@@ -1485,7 +1502,7 @@ export function namingOf(input: LocantsInput): Naming | { stopped: Group | "char
       c.principal = parent ? top.filter((g) => heldIn(c, g, set) != null && (u.kind === "ring" || !inside || g.carbon == null || set.has(g.carbon))) : undefined;
       const n = numberUnit(c, u, set, attach);
       if (n.own && n.own.why !== "needs the name") return n.own.why;
-      for (const cd of n.left) out.push({ kind: u.kind, atoms: cd.atoms, locants: cd.locants.map((l) => l.base + (l.sup ? `^${l.sup}` : "")), principal: c.principal ?? [] });
+      for (const cd of n.left) out.push({ kind: u.kind, atoms: cd.atoms, locants: cd.locants.map(written), principal: c.principal ?? [] });
     }
     return out;
   };
