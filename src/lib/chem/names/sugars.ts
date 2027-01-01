@@ -16,9 +16,14 @@ type Of = (text: string) => Read | null;
 const oneOf = (words: Readonly<Record<string, unknown>>) => Object.keys(words).sort((a, b) => b.length - a.length).join("|");
 const ANOMER = "(?:(alpha|beta|[\u03b1\u03b2ab])[- ]?|(?:alpha|\u03b1),(?:beta|\u03b2)-)?";
 const HANDED = `[DL][- ]?(?:${oneOf(PREFIXES)})-`;
-const END = `(?:o(${oneOf(SUGAR_RINGS)}))?(os(?:e|ide|yl(?:amine)?)|osamin(?:e|ide|yl))$`;
+const ENDS = `(?:o(${oneOf(SUGAR_RINGS)}))?(os(?:e|ide|yl(?:amine)?)|osamin(?:e|ide|yl))`;
+const END = `${ENDS}$`;
 const KEPT = new RegExp(`(?:^|[- ])${ANOMER}([DL])[- ]?(${oneOf(KEPT_SUGARS)})${END}`);
 const MADE = new RegExp(`(?:^|[- ])((?:${HANDED})*?)${ANOMER}((?:${HANDED})+)(${oneOf(CHAINS)})(?:-(\\d)-ul)?${END}`);
+/** A kept name's stem where D or L may be missing before it; and groups after D or L, "beta-D-1-thiogalacto-". */
+const PLAIN = oneOf(KEPT_SUGARS).split("|").filter((w) => !w.startsWith(WITHOUT_O)).join("|");
+const STEM = new RegExp(`(${oneOf(KEPT_SUGARS)})(?=${ENDS}(?![a-z]))`);
+const AFTER_HAND = new RegExp(`(^|[- ])((?:(?:alpha|beta|[\u03b1\u03b2ab])[- ]?)?[DL]-)((?:\\d+(?:[,:]\\d+)*-|${oneOf(IN_PLACE_OF_O)})(?:(?![DL]-)[^ >])*?)-?(?=(?:${PLAIN})${ENDS}(?![a-z]))`);
 const TRIOSE = new RegExp(`(?:^|-)([DL])[- ]?${TRIOSE_WORD}$`);
 const LINK = /-\((\d)(?:->|\u2192|-)(\d)\)-/g;
 const PLACES = "(\\d+(?:[,:]\\d+)*)";
@@ -64,11 +69,34 @@ export function sugarNamed(typed: string, of: Of): Read | null {
   const text = textOf(typed).as.replace(/(^|[DL]-)([A-Z])(?=[a-z]{2})/g, (_, before: string, c: string) => before + c.toLowerCase());
   label = 10;
   try {
-    const lines = whole(text, of);
-    if (!lines) return null;
-    return { ways: lines.map(inputOf) };
+    const lines = whole(inOrder(text), of) ?? eitherHand(text, of);
+    return lines && { ways: lines.map(inputOf) };
   } catch (e) {
     if (e instanceof NoSugar) return { stopped: { said: e.message, at: 0, to: typed.length } };
+    throw e;
+  }
+}
+
+/** Groups said after D or L, put before alpha and beta where the rule has them: "beta-D-1-thiogalacto-" is "1-thio-beta-D-galacto-". */
+const inOrder = (text: string) =>
+  text.replace(AFTER_HAND, (_, before: string, hand: string, groups: string) => `${before}${groups}-${hand}`);
+
+/**
+ * A kept name without D or L, as both: the rules ask for the letter (P-102.3.2), and only the short symbols of a sequence may leave it out
+ * (2-Carb-38.4). D is first.
+ */
+function eitherHand(text: string, of: Of): string[] | null {
+  const m = STEM.exec(text);
+  if (!m || /(?:^|[^A-Za-z])[DL]+-/.test(text)) return null;
+  // ("2-deoxyribose" has its place said: the group is before the name, not in it)
+  const inside = m[1].startsWith(WITHOUT_O) && /\d-$/.test(text.slice(0, m.index)) ? WITHOUT_O.length : 0;
+  const before = text.slice(0, m.index + inside);
+  const both = ["D", "L"].map((hand) => `${before}${/[^- ]$/.test(before) ? "-" : ""}${hand}-${text.slice(m.index + inside)}`);
+  try {
+    const [d, l] = both.map((name) => whole(name, of));
+    return d && l && [...d, ...l];
+  } catch (e) {
+    if (e instanceof NoSugar) return null;
     throw e;
   }
 }
@@ -209,11 +237,12 @@ function placed(s: Sugar, front: string, size: number | null, of: Of): Place[][]
     const number = times === "per" ? 0 : TIMES[times ?? ""] ?? 1;
     const element = IN_PLACE_OF_O[word];
     if (element && !letter) {
-      for (const i of spots) for (const w of ways) {
+      // ("thiogalactoside": the one oxygen that a glycoside is named for)
+      for (const i of spots.length || !/(?:ide|yl)$/.test(s.end) ? spots : [carbonyl]) for (const w of ways) {
         if (!w[i] || w[i].bare || !(w[i].free || i === closes)) fault(say.noPlace(String(i), s.text));
         w[i].o = element;
       }
-      if (!spots.length) return null;
+      if (!spots.length && !/(?:ide|yl)$/.test(s.end)) return null;
       continue;
     }
     if (letter === "N") {

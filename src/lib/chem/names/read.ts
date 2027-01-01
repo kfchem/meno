@@ -36,12 +36,13 @@ export function readName(typed: string): NameRead {
     return "stopped" in r ? r : { ways: r.readings.map((x) => x.input) };
   };
   const derived = (text: string) => derivedRead(text, whole, (of, oxygens) => part(of, "compound", undefined, oxygens));
+  const sugar = (text: string) => sugarNamed(text, (of) => part(of, "compound"));
   /** What a name of several words is of, or null where it is no such name. */
-  const several = (text: string): ReturnType<typeof derivedRead> => derived(text) ?? saltRead(text, (of, role, plain) => (role === "compound" && derived(of)) || part(of, role, plain));
+  const several = (text: string): ReturnType<typeof derivedRead> => derived(text) ?? saltRead(text, (of, role, plain) => (role === "compound" && (sugar(of) ?? derived(of))) || part(of, role, plain));
   const whole = (text: string) => peptide(text) ?? several(text) ?? part(text, "compound");
   /** A peptide, residue by residue: each is read as the amino acid's own name. */
   const peptide = (text: string): ReturnType<typeof peptideNamed> => peptideNamed(text, whole);
-  const made = sugarNamed(name, (of) => part(of, "compound")) ?? peptide(name) ?? several(name);
+  const made = sugar(name) ?? peptide(name) ?? several(name);
   const read = !made ? handedPart(name, "compound") : "stopped" in made ? made : { readings: eachOnce(made.ways) };
   return "stopped" in read ? stopped(read.stopped.said, read.stopped.at, read.stopped.to) : read;
 }
