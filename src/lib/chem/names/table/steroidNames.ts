@@ -25,12 +25,33 @@ const B = { before: "5beta-" };
 const ESTRA = "estra-1,3,5(10)-trien";
 
 export const STEROID_NAMES: Readonly<Record<string, SteroidName>> = {
+  // corticoids, sex hormones, sterols and aglycones by the names on their bottles (P-101.1)
+  prednisolone: s("pregna-1,4-dien", "11beta 17 21", "3 20", { acetate: "21" }),
+  prednisone: s("pregna-1,4-dien", "17 21", "3 11 20", { acetate: "21" }),
+  dexamethasone: s("pregna-1,4-dien", "11beta 17 21", "3 20", { before: "9-fluoro-16alpha-methyl", acetate: "21" }),
+  betamethasone: s("pregna-1,4-dien", "11beta 17 21", "3 20", { before: "9-fluoro-16beta-methyl", acetate: "21" }),
+  triamcinolone: s("pregna-1,4-dien", "11beta 16alpha 17 21", "3 20", { before: "9-fluoro" }),
+  fludrocortisone: s("pregn-4-en", "11beta 17 21", "3 20", { before: "9-fluoro", acetate: "21" }),
+  ...Object.fromEntries(["methylprednisolone", "6alpha-methylprednisolone"].map((w) => [w, s("pregna-1,4-dien", "11beta 17 21", "3 20", { before: "6alpha-methyl", acetate: "21" })])),
+  ...Object.fromEntries(["cortodoxone", "11-deoxycortisol"].map((w) => [w, s("pregn-4-en", "17 21", "3 20")])),
+  ...Object.fromEntries(["dehydroepiandrosterone", "prasterone", "dhea"].map((w) => [w, s("androst-5-en", "3beta", "17")])),
+  pregnenolone: s("pregn-5-en", "3beta", "20"),
+  androstenedione: s("androst-4-en", "", "3 17"),
+  ...Object.fromEntries(["dihydrotestosterone", "5alpha-dihydrotestosterone", "androstanolone", "stanolone"].map((w) => [w, s("androstan", "17beta", "3", A)])),
+  nandrolone: s("estr-4-en", "17beta", "3"),
+  medroxyprogesterone: s("pregn-4-en", "17", "3 20", { before: "6alpha-methyl" }),
+  ...Object.fromEntries(["beta-sitosterol", "sitosterol"].map((w) => [w, s("stigmast-5-en", "3beta")])),
+  stigmasterol: s("stigmasta-5,22-dien", "3beta", "", { lead: "(22E)-" }),
+  campesterol: s("campest-5-en", "3beta"),
+  "7-dehydrocholesterol": s("cholesta-5,7-dien", "3beta"),
+  cholestanol: s("cholestan", "3beta", "", A),
   // (the lactol, as the table has it: not the aldehyde it opens to)
   aldosterone: s("pregn-4-en", "18 21", "3 20", { before: "11beta,18-epoxy-" }),
   androsterone: s("androstan", "3alpha", "17", A),
   cholesterol: s("cholest-5-en", "3beta"),
   corticosterone: s("pregn-4-en", "11beta 21", "3 20"),
   cortisol: s("pregn-4-en", "11beta 17 21", "3 20", { acetate: "21" }),
+  hydrocortisone: s("pregn-4-en", "11beta 17 21", "3 20", { acetate: "21" }),
   cortisone: s("pregn-4-en", "17 21", "3 11 20", { acetate: "21" }),
   deoxycorticosterone: s("pregn-4-en", "21", "3 20"),
   ecdysone: s("cholest-7-en", "2beta 3beta 14alpha 22 25", "6", { ...B, lead: "(22R)-" }),
@@ -64,13 +85,14 @@ export const STEROID_NAMES: Readonly<Record<string, SteroidName>> = {
 export const STEROID_ACIDS: Readonly<Record<string, SteroidName>> = {
   chol: s("cholan-24-o", "3alpha 7alpha 12alpha", "", B),
   deoxychol: s("cholan-24-o", "3alpha 12alpha", "", B),
+  ursodeoxychol: s("cholan-24-o", "3alpha 7beta", "", B),
   chenodeoxychol: s("cholan-24-o", "3alpha 7alpha", "", B),
   lithochol: s("cholan-24-o", "3alpha", "", B),
 };
 /** The group a sterol's name makes (note 2 of 3S-4.3), and the sterol. */
 export const STERYLS: Readonly<Record<string, string>> = { cholesteryl: "cholesterol", ergosteryl: "ergosterol", lanosteryl: "lanosterol" };
 /** A word for an ester's acid that these names alone are met with, and the acid's own. */
-export const ESTER_WORDS: Readonly<Record<string, string>> = { enanthate: "heptanoate", oenanthate: "heptanoate" };
+export const ESTER_WORDS: Readonly<Record<string, string>> = { enanthate: "heptanoate", oenanthate: "heptanoate", caproate: "hexanoate" };
 /** What takes atoms, hydrogen or bonds away or puts them in, before a kept name: not read there, but for "nor" and "epi". */
 export const CHANGES_PARENT = /hydro(?!xy|per)|deoxy|homo|seco|cyclo(?!prop|but|pent|hex|hept|oct)|abeo|keto|iso(?!prop|but|pent|hex)|ent-|des-|retro/;
 /** The words the semisystematic name is put together with: how many, the groups, and the ester whose place the table has. */

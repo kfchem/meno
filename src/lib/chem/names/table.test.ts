@@ -27,7 +27,7 @@ function shown(row: Row): [string, string] | null {
     return [`[(1-chloroethyl)${row.word}]cyclopentane`, `C1(CCCC1)${atom.replace("H]", "]")}(C(C)Cl)${rest}`];
   }
   if (row.kind === "prefix" && row.structure?.startsWith("*#")) return [`${row.word}methane`, row.structure.replace("*", "C")];
-  if (row.kind === "prefix") return [`${row.word}cyclopentane`, row.structure!.replace("*", "C1(CCCC1)").replace(/^C1\(CCCC1\)([=#])/, "C1(CCCC1)$1")];
+  if (row.kind === "prefix") return [`${row.word}cyclopentane`, (row.marks ? withMark(row) : row.structure!).replace("*", "C1(CCCC1)").replace(/^C1\(CCCC1\)([=#])/, "C1(CCCC1)$1")];
   if (row.kind === "suffix") return row.at === "end" ? [`pentane${row.word}`, `CCCC${row.structure!.slice(1).replace(/^/, "C")}`] : [`cyclopentane${row.word}`, row.structure!.replace("*", "C1(CCCC1)")];
   if (row.kind === "ester") return row.at === "end" ? [`methyl pentane${row.word}`.replace("aneo", "ano"), "CCCCC(=O)OC"] : [`methyl cyclopentane${row.word}`, `${on("C1(CCCC1)", "C")}`];
   if (row.kind === "stem") return [`${row.word}ane`, "C".repeat(row.value!)];

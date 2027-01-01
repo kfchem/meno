@@ -36,3 +36,6 @@ export const WITHOUT_N_METHYL: Readonly<Record<string, readonly [at: string, nam
   codeine: ["17", "7,8-didehydro-4,5alpha-epoxy-3-methoxymorphinan-6alpha-ol"],
   cocaine: ["8", "methyl (1R,2R,3S,5S)-3-(benzoyloxy)-8-azabicyclo[3.2.1]octane-2-carboxylate"],
 };
+
+/** How many molecules of a base are on one of an acid, by the acid's anion, the salt that is sold first; of any other acid one, or as many as it has hydrogens. */
+export const BASES_ON_ACID: Readonly<Record<string, readonly number[]>> = { sulfate: [2], sulphate: [2], phosphate: [1], tartrate: [2, 1] };

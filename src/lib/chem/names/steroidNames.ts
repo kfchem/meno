@@ -12,6 +12,8 @@ const LESS = new RegExp(`^(\\d+(?:,\\d+)*-(?:di|tri)?${TAKEN_OUT})-?`);
 /** "3-O-acetyl", "17-O-methyl": the group on the oxygen at a place. */
 const ON_OXYGEN = /^(\d+)-o-(\((?:[^()]+)\)|[a-z]+yl)-?/;
 
+const PUT_ON = new RegExp(`(?<=^|-)(\\d+${SIDE}?)-${GROUPS.oh}(?:-|$)`, "g");
+
 const group = (places: readonly string[], word: string) => (places.length ? `${places.join(",")}-${MANY[places.length]}${word}-` : "");
 const number = (place: string) => String(parseInt(place, 10));
 
@@ -51,6 +53,8 @@ function said(of: SteroidName, typedBefore: string, ester: string | null, end?: 
     }
     before = before.slice(m[0].length);
   }
+  // (an OH the name puts on is one the ester can be of: "17alpha-hydroxyprogesterone caproate")
+  if (ester) before = before.replace(PUT_ON, (_, place: string) => (hydroxy.push(place), ""));
   if (before && (!/^[\d(]/.test(before) || CHANGES_PARENT.test(before))) return null;
   if (of.lead && (less || (before && !of.takes?.test(before)))) return null;
   const groups = before ? `${before.replace(/-$/, "")}-` : "";

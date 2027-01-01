@@ -101,3 +101,6 @@ export const noLactone = (of: string) => `${quoted(of)} does not have one acid a
 export const noLactoneThere = (of: string) => `The two places do not both have a hydrogen on ${quoted(of)} and one atom between them, as the lactone of a ring of five needs.`;
 export const noEsterThere = (of: string) => `Not every place the acid of ${quoted(of)} is said to be on has one hydroxy group.`;
 export const noKetal = (of: string) => `The name does not say surely which oxygens of ${quoted(of)} the ketal is on, or that place has none for it.`;
+export const nucleosideOxygen = (name: string) => `${quoted(name)} does not say which oxygen of the sugar is not there: the place is missing, as in "2'-deoxy".`;
+export const nucleosideNitrogen = (at: string, name: string) => `The nitrogen at ${at} of ${quoted(name)} has no hydrogen: with a group there the base is a cation or another form, which the name does not say.`;
+export const signAgainstHand = (hand: string, name: string, sign: string) => `Hand and sign do not go together: ${quoted(`${hand}-${name}`)} is the (${sign}) one.`;
