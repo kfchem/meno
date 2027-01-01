@@ -16,7 +16,7 @@ import { benzenes } from "./rings";
 import * as say from "./refusals";
 import { beside, structureOf } from "./salts";
 import { fragmentOf, type Row } from "./table";
-import { ACID_SIDES, AMIDE_OF, ENDS_IN_ACID, GREEK_LETTERS, TWO_SIDED } from "./table/amino";
+import { ACID_SIDES, AMIDE_OF, ENDS_IN_ACID, GREEK_LETTERS, HALIDE_OF, ON_GROUPS, TWO_SIDED } from "./table/amino";
 import { ALCOHOL, ANHYDRIDE, ENDS_TODAY, ESTER, HYDRATE, HYDROXAMIC, isAcetal, MADE_WITH, MONOHYDRATE, N_OXIDE, OXIDE, PINACOL_ESTER } from "./table/everyday";
 import { textOf, Words } from "./words";
 
@@ -433,6 +433,10 @@ const AMMONIA: IdentityInput = { atoms: [{ el: "N", hs: 3 }], bonds: [] };
 /** "L-leucine 4-nitroanilide", "L-glutamic acid gamma-(4-nitroanilide)": the amide of an amino acid or a peptide with the amine the last word names; null for any other name. */
 function amideRead(name: string, last: number, read: (text: string) => Read): Read | null {
   const [before, word] = [name.slice(0, last - 1).replace(/,$/, ""), name.slice(last)];
+  if (/ acid$/i.test(before)) {
+    const ofAll = ofWholeAcid(before, word, read);
+    if (ofAll) return ofAll;
+  }
   if (!ENDS_IN_ACID.test(before)) return null;
   const amine = (text: string): Read | null => {
     const said = text.replace(/^\((.*)\)$/, "$1");
@@ -454,9 +458,37 @@ function amideRead(name: string, last: number, read: (text: string) => Read): Re
   return ways.length ? { ways: once(ways) } : { stopped: { said: say.noDerivative(word, before), at: last, to: name.length } };
 }
 
+/** "Benzoic acid hydrazide", "phthalic acid diamide", "4-cyanobenzoic acid chloride": made of as many acid groups as the word says, where the acid has no others. */
+function ofWholeAcid(before: string, word: string, read: (text: string) => Read): Read | null {
+  const many = ON_GROUPS.find(([said]) => said.test(word));
+  const one = (many ? word.replace(many[0], "") : word).replace(/^\((.*)\)$/, "$1");
+  const halogen = HALIDE_OF[one.toLowerCase()];
+  const end = halogen ? undefined : AMIDE_OF.find(([e]) => one.toLowerCase().endsWith(e));
+  if (!halogen && !end) return null;
+  const group = end ? one.slice(0, -end[0].length) : "";
+  const amine: Read = !end || (!group && end[2] === "ammonia") ? { ways: [AMMONIA] } : read(group + end[1]);
+  const acid = read(before);
+  if ("stopped" in amine || "stopped" in acid) return null;
+  const ways = acid.ways.flatMap((m) => {
+    const groups = acidic(m);
+    if (groups.length !== (many?.[1] ?? 1)) return [];
+    if (halogen) return [{ ...m, atoms: m.atoms.map((a, i) => (groups.includes(i) ? { el: halogen, hs: 0 } : a)) }];
+    return amine.ways.flatMap((a) => groups.reduceRight<IdentityInput | null>((made, oh) => made && amideOf(made, oh, a, end?.[2] === "two nitrogens" ? hydrazideOn(a, /\d/.test(group)) : undefined), m) ?? []);
+  });
+  return ways.length ? { ways: once(ways) } : null;
+}
+
+/** The nitrogen of a hydrazine the acid is on: its first by the places said (P-66.3.1), and where none is said the one without a group. */
+function hydrazideOn(m: IdentityInput, placed: boolean): number | null {
+  const two = all(m, (i) => m.atoms[i].el === "N" && near(m, i).some((n) => m.atoms[n.to].el === "N"));
+  const free = two.filter((i) => m.atoms[i].hs === 2);
+  if (two.length !== 2) return null;
+  return free.length === 2 || (!placed && free.length) ? free[0] : placed && m.atoms[two[0]].hs ? two[0] : null;
+}
+
 /** The amine's nitrogen in place of the OH of one acid group. */
-function amideOf(m: IdentityInput, oh: number | null, amine: IdentityInput): IdentityInput | null {
-  const n = only(all(amine, (i) => amine.atoms[i].el === "N" && !!amine.atoms[i].hs && !amine.atoms[i].charge && near(amine, i).every((x) => x.order === 1 && !near(amine, x.to).some((y) => y.order === 2 && amine.atoms[y.to].el === "O"))));
+function amideOf(m: IdentityInput, oh: number | null, amine: IdentityInput, by?: number | null): IdentityInput | null {
+  const n = by !== undefined ? by : only(all(amine, (i) => amine.atoms[i].el === "N" && !!amine.atoms[i].hs && !amine.atoms[i].charge && near(amine, i).every((x) => x.order === 1 && !near(amine, x.to).some((y) => y.order === 2 && amine.atoms[y.to].el === "O"))));
   if (oh == null || n == null) return null;
   const made = condensed(beside([m, amine]), [oh, m.atoms.length + n]);
   return { ...made, atoms: made.atoms.map((a, i) => (i === oh ? { el: "N", hs: amine.atoms[n].hs! - 1 } : a)) };

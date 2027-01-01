@@ -77,11 +77,15 @@ function acidOf(m: IdentityInput): IdentityInput | null {
 
 const ESTER_CATION = /ium.*ate$/;
 const MOST_WAYS = 64;
+/** "Aniline maleate (1:1)", "calcium citrate (3:2)": how many there are of each, the base or the metal first. */
+const RATIO = / \(([1-9])[:/]([1-9])\)$/;
 const across = (parts: readonly Part[]): IdentityInput[] =>
   parts.reduce<IdentityInput[][]>((all, p) => all.flatMap((a) => p.ways.map((w) => [...a, ...Array.from({ length: p.n }, () => w)])).slice(0, MOST_WAYS), [[]]).map(beside);
 
 /** The salt a name is of, or null where it is no salt's name. `read`: a name on its own, with the structures it can be of. */
-export function saltRead(name: string, read: (text: string, role: Role, whole?: true) => { ways: IdentityInput[] } | { stopped: Stop }): Salt | null {
+export function saltRead(name: string, read: (text: string, role: Role, whole?: true) => { ways: IdentityInput[] } | { stopped: Stop }, ratio?: readonly [number, number]): Salt | null {
+  const after = ratio ? null : RATIO.exec(name);
+  if (after) return saltRead(name.slice(0, after.index), read, [+after[1], +after[2]]);
   const text = textOf(name).as;
   const last = text.lastIndexOf(" ") + 1;
   if (!last) return null;
@@ -101,7 +105,7 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
   if (acid) {
     const base = read(name.slice(0, last - 1), "compound");
     if ("stopped" in base) return base;
-    return { ways: across([{ n: 1, counted: false, ways: base.ways, kind: "base" }, acid]) };
+    return { ways: across([{ n: ratio?.[0] ?? 1, counted: false, ways: base.ways, kind: "base" }, ratio && !acid.counted ? { ...acid, n: ratio[1] } : acid]) };
   }
   /** An ion by its name, or its number and its name: in brackets where it has groups of its own. */
   const ionAt = (from: number, to: number, role: "cation" | "anion"): Part | { stopped: Stop } => {
@@ -157,23 +161,33 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
     const ways = acid.ways.flatMap((w) => acidOf(w) ?? []);
     const most = -chargeOf(acid.ways[0]);
     const word = text.slice(from).toLowerCase().replace(/^.*-/, "");
-    const made = (BASES_ON_ACID[word] ?? (most > 1 ? [1, most] : [1])).flatMap((n) => across([{ n, counted: false, ways: base.ways, kind: "base" }, { ...acid, ways }]));
+    const made = (ratio ? [ratio[0]] : BASES_ON_ACID[word] ?? (most > 1 ? [1, most] : [1])).flatMap((n) => across([{ n, counted: false, ways: base.ways, kind: "base" }, { ...acid, n: ratio?.[1] ?? acid.n, ways }]));
     return made.length ? { ways: made } : beside;
   }
   if (!cations.length) {
     // (the name of a base and that of an acid's anion, as on labels: "guanidine acetate" is the salt with one of each, P-77.1.1 has "guanidinium")
     const acid = ionAt(last, name.length, "anion");
-    if ("stopped" in acid || acid.counted || acid.ways.some((w) => chargeOf(w) !== -1)) return null;
+    if ("stopped" in acid || /^(?:di|pyro|tri)phosphate$/i.test(name.slice(last))) return null;
     const base = read(name.slice(0, last - 1), "compound");
     if ("stopped" in base || !base.ways.every(onlyBase)) return null;
     const acids = acid.ways.flatMap((w) => acidOf(w) ?? []);
-    return acids.length ? { ways: across([{ n: 1, counted: false, ways: base.ways, kind: "base" }, { ...acid, ways: acids }]) } : null;
+    const most = -chargeOf(acid.ways[0]);
+    const amines = base.ways[0].atoms.filter((a) => a.el === "N").length;
+    // (an acid of two groups takes one base or two: on sulfuric acid a base with one nitrogen is there twice, on the acids of carbon and on phosphoric acid once)
+    const bases = ratio ? [ratio[0]] : acid.counted || most !== 2 ? [1] : /sul(?:f|ph)ate$/i.test(name.slice(last)) && amines < 2 ? [2, 1] : [1, 2];
+    const made = bases.flatMap((n) => across([{ n, counted: false, ways: base.ways, kind: "base" }, { ...acid, n: ratio?.[1] ?? acid.n, ways: acids }]));
+    return acids.length && made.length ? { ways: made } : null;
   }
   const anion = ionAt(at, name.length, "anion");
   if ("stopped" in anion) return anion;
   const parts = [...cations, anion];
   const first: IdentityInput[] = [];
-  if (cations.length === 1 && !anion.counted) {
+  if (ratio && cations.length === 1 && !parts.some((p) => p.counted)) {
+    [cations[0].n, anion.n] = ratio;
+    const left = -chargeOf(anion.ways[0]) * anion.n - chargeOf(cations[0].ways[0]) * cations[0].n;
+    // (what the metal leaves of one acid's groups keeps its hydrogen: "carbonic acid sodium salt (1:1)")
+    if (left > 0 && anion.n === 1) anion.ways = anion.ways.flatMap((w) => acidsLeft(w, left));
+  } else if (cations.length === 1 && !anion.counted) {
     const [plus, minus] = parts.map((p) => Math.abs(chargeOf(p.ways[0])));
     const said = cations[0].n * plus;
     // (a number of metal ions that leaves acid groups over: "monosodium", "disodium citrate")
@@ -182,7 +196,7 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
     else if (!cations[0].counted && minus === 2 && LEAVES_ONE_ACID.test(text.slice(at))) first.push(...across([cations[0], { ...anion, n: plus, ways: anion.ways.flatMap((w) => acidsLeft(w, 1, true)) }]));
   }
   // (where no number is given and there is one kind of each, the charges alone say how many: "calcium acetate")
-  if (cations.length === 1 && !parts.some((p) => p.counted)) {
+  if (!ratio && cations.length === 1 && !parts.some((p) => p.counted)) {
     const [plus, minus] = parts.map((p) => Math.abs(chargeOf(p.ways[0])));
     for (let k = 1; k <= plus; k++)
       if (minus && (k * minus) % plus === 0) {
