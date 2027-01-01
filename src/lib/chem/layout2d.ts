@@ -2939,7 +2939,7 @@ function specialLabel(a: Atom, fromRight: boolean, orders: number, held: (text: 
   const italic = italicUnits(units);
   // (an onium's charge at the onium, where the label turned round goes on from it to the bond: CH2NMe3+ as Me3N+H2C, no charge on its C)
   const onium = turned && at > 0 && (charge === "+" || (!charge && a.charge === 1)) ? oniumUnit(charge ? a.el.slice(0, -1) : a.el, units) : -1;
-  // (an acid's minus at the acid, whose end is the label's first there: CH2SO3- as -O3SH2C, no carbanion; OSO3- as -O3SO)
+  // (an acid's minus at the acid, whose end is the label's first there: CO2- as -O2C, CH2SO3- as -O3SH2C, no carbanions; OSO3- as -O3SO)
   const chargeFirst = turned && at > 0 && minusBeyond(a.el, orders, a.charge);
   const plus = onium >= 0 ? unitRuns(units.slice(0, onium + 1), italic.slice(0, onium + 1), held) : [];
   const before = [...plus, ...(onium >= 0 && charge ? [chargeRun(charge)] : []), ...unitRuns(units.slice(onium + 1, at), italic.slice(onium + 1, at), held)];

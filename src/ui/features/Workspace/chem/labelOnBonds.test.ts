@@ -772,6 +772,8 @@ describe("a charge set at a label", () => {
     ["Ph3P+", "C[P+](c1ccccc1)(c1ccccc1)c1ccccc1", "C19H18P+"],
     ["O3S-", "CS(=O)(=O)[O-]", "CH3O3S-"],
     ["-O2C", "CC(=O)[O-]", "C2H3O2-"],
+    ["-O3S", "CS(=O)(=O)[O-]", "CH3O3S-"],
+    ["(2-)O3P", "CP(=O)([O-])[O-]", "CH3O3P-2"],
     ["PO3(2-)", "CP(=O)([O-])[O-]", "CH3O3P-2"],
     ["CH2SO3-", "CCS(=O)(=O)[O-]", "C2H5O3S-"],
     ["-O2CCH2", "CCC(=O)[O-]", "C3H5O2-"],

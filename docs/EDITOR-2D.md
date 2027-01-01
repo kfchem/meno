@@ -4393,17 +4393,22 @@ All hover-based, as above.
   unit. A prefix stays before its group, never turned: P(o-Tol)3 is
   (o-Tol)3P at a left end (`turnedLabel`). An ion's label is the group it
   is with its charge, written last or set at it: NMe3+ is Me3N+ at a left
-  end, SO3- O3S-, PO3 with two minus O3P, the charge last and raised as it
-  was typed (`readsFromFirst`). Behind an ion's square brackets the figure
+  end, BF3- F3B-, the charge last and raised as it was typed
+  (`readsFromFirst`): it is the N's, the B's, the atom at the bond. An
+  acid's minus is its O's or its S's, and is drawn there, first: CO2- is
+  -O2C at a left end, SO3- -O3S, PO3H- -HO3P, PO3(2-) (2-)O3P, CS2- -S2C,
+  not beside the bond, where it would be the C's (`minusBeyond`). A charge
+  put beside its label by hand stays where it was put. Behind an ion's square brackets the figure
   is the charge's, no count: [Re2Cl8]2-, typed so or with ^2- or -2, has
   its 2 and its minus raised together (`chargedBrackets`). Two ions drawn as written though they
   read as no structure are turned so too, on one bond: BF3K is KF3B at a
   left end, and PF5- F5P-. An onium beyond the atom at the bond keeps its
   charge at its own atom: CH2NMe3+ is Me3N+H2C, typed or set at the label
-  (`oniumUnit`). So does a minus on an acid beyond it: CH2SO3- is -O3SH2C
+  (`oniumUnit`). So does a minus on an acid beyond it, as on one at the bond: CH2SO3- is -O3SH2C
   at a left end, OSO3- -O3SO, OCH2CO2- -O2CH2CO, its minus first, at the
-  acid (`minusBeyond`). Typed so, with the sign first or after the onium, at
-  a left end - -O2CCH2, Me3N+CH2 -, it is the same label (`turnedWithSign`). A metal with its ligands,
+  acid. Typed so, with the sign first or after the onium, at a left end -
+  -O2C, (2-)O3P, -O2CCH2, Me3N+CH2 -, it is the same label
+  (`turnedWithSign`), and so is one read from a figure. A metal with its ligands,
   another formula and words are turned as before; so is a label whose atom is neither its
   first unit nor its last, and one Meno does not read (Me2N, Ph2P, MeO),
   drawn as typed with its last letter on the bond at a left end.
