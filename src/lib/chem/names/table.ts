@@ -188,9 +188,9 @@ export function fragmentOf(row: Row, structure = row.structure ?? ""): Fragment 
   return f;
 }
 
-/** A row for rings fused together by a name that says of what (./fusion): `word` is that name, and the skeleton is given. */
-export function rowOfFusion(word: string, skeleton: Fragment): Row {
-  const row: Row = { word, kind: "parent", mancude: true, fused: true, structure: word, rule: "P-25.3.1.3", status: "general", source: "calculated" };
+/** A row for rings put together by a name that says of what (./fusion, ./spiroFused): `word` is that name, and the skeleton is given. */
+export function rowOfFusion(word: string, skeleton: Fragment, more: Partial<Row> = {}): Row {
+  const row: Row = { word, kind: "parent", mancude: true, fused: true, structure: word, rule: "P-25.3.1.3", status: "general", source: "calculated", ...more };
   made.set(row, new Map([[word, skeleton]]));
   return row;
 }
