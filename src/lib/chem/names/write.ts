@@ -1001,8 +1001,14 @@ class Writer {
     const kind = groups[0].away != null ? "ester" : "suffix";
     const held = groups.map((g) => (g.carbon != null && w.atoms.includes(g.carbon) ? g.carbon : w.atoms.includes(g.at) ? g.at : w.atoms.find((a) => this.near[a].some((n) => g.atoms.includes(n.to)))!));
     const end = groups[0].carbon != null && w.atoms.includes(groups[0].carbon);
-    for (const row of ROWS) {
-      if (row.kind !== kind || (row.at === "end") !== end) continue;
+    const thio = groups[0].rank === CLASS.thioAcid || groups[0].rank === CLASS.thioEster;
+    // (two of them are "bis(thioate)", and that is not written)
+    if (thio && groups.length > 1) throw new NoName(say.noClass(groups[0].name));
+    for (const r of ROWS) {
+      // (an ester's row is for its group on either element; an acid's word without a letter does not say where the hydrogen is: P-65.1.5.1)
+      if (r.kind !== kind || (r.at === "end") !== end || (thio && kind === "suffix" && r.swapped)) continue;
+      const other = thio && groups[0].away != null && !this.placed(r, held[0], groups[0]) ? r.swapped?.[0].structure : undefined;
+      const row: Row = { ...r, ...(other ? { structure: other } : {}), ...(thio ? { word: r.word.replace(/ [so]-acid$/, (w) => w.slice(0, 2).toUpperCase() + w.slice(2)) } : {}) };
       const f = fragmentOf(row);
       // (the row's own atoms laid on the group's: an N and an ester's oxygen may hold more)
       const laid = groups.map((g, i) => this.placed(row, held[i], g));
@@ -1122,7 +1128,11 @@ class Writer {
     // (an ester's groups are words of their own before the acid's, in alphanumerical order: P-65.6.3.3)
     const items = esters.map((g): Item => {
       const held = g.carbon != null && w.atoms.includes(g.carbon) ? g.carbon : w.atoms.find((a) => a === g.at)!;
-      return { locant: w.locants[w.atoms.indexOf(held)], part: this.part(g.away!, g.atoms.find((x) => this.near[x].some((n) => n.to === g.away))!) };
+      const link = g.atoms.find((x) => this.near[x].some((n) => n.to === g.away))!;
+      const part = this.part(g.away!, link);
+      // (S in place of one O: a letter says which of the two the group is on, P-65.6.3.3.7.1)
+      const elements = new Set(g.atoms.filter((x) => x !== g.carbon).map((x) => this.m.atoms[x].el));
+      return { locant: w.locants[w.atoms.indexOf(held)], part: g.rank === CLASS.thioEster && elements.size > 1 ? { ...part, text: `${this.m.atoms[link].el}-${part.plain ? part.text : bracketed(part.text)}` } : part };
     });
     const words = apart(items, best.count > 0 || w.kind === "ring" || /\d/.test(best.text));
     return { name: `${words} ${best.text}`, sure: sure && items.every((i) => i.part.sure), way: w };

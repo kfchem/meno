@@ -95,6 +95,16 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
     const far = next(at)[0];
     return el(far) === "N" && !inRing[far] && !atoms[far].charge && around[far].every((y) => y.to === at || /^[CH]$/.test(el(y.to))) ? { at, beside } : null;
   };
+  /** An acid with S for one of its O or both, or its ester, on the carbon `c` held at `at`: a name is built on it, its ester's group no acyl group (P-65.1.5.1, P-65.6.3.3.7.1). */
+  const thioic = (c: number, twice: number, x: number | undefined, at: number): boolean => {
+    if (x == null || inRing[c] || inRing[x] || atoms[x].charge || !/^[OS]$/.test(el(x))) return false;
+    const away = singles(x).filter((y) => y !== c && el(y) !== "H");
+    const atomsOf = [c, twice, x];
+    if (!away.length && hs(x) >= 1) add({ rank: CLASS.thioAcid, name: "thio", built: false, at, carbon: c, atoms: atomsOf });
+    else if (away.length === 1 && el(away[0]) === "C" && !around[away[0]].some((y) => y.order > 1 && /^[NOS]$/.test(el(y.to)) && !inRing[away[0]])) add({ rank: CLASS.thioEster, name: "thio", built: false, at, carbon: c, atoms: atomsOf, away: away[0] });
+    else return false;
+    return true;
+  };
   for (let c = 0; c < n; c++) {
     if (used.has(c)) continue;
     const e = el(c);
@@ -138,6 +148,7 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
               add({ rank: CLASS.carboxylicEster, name: "ester", built: true, at: ringN, carbon: c, atoms: [c, oxo, beside], away: away[0] });
               continue;
             }
+            if (el(beside) === "S" && thioic(c, oxo, beside, ringN)) continue;
             // (piperidine-1-carboxylic acid)
             if (isOH(beside, c)) {
               add({ rank: CLASS.carboxylicAcid, name: "carboxylic acid", built: true, at: ringN, carbon: c, atoms: [c, oxo, beside] });
@@ -206,7 +217,7 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
             continue;
           }
           if (el(x) === "S") {
-            add({ rank: CLASS.thioEster, name: "thioester", built: false, at: c, atoms: [c, oxo, x] });
+            if (!thioic(c, oxo, x, on ?? c)) add({ rank: CLASS.thioEster, name: "thioester", built: false, at: c, atoms: [c, oxo, x] });
             continue;
           }
           if (el(x) === "N" && inRing[x]) {
@@ -252,6 +263,8 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
         else if (hydrazine) add({ rank: CLASS.thioAmide, name: "thioamide", built: true, at: hydrazine.at, carbon: c, atoms: [c, thio, hydrazine.beside] });
         // (thiourea, a parent of its own as urea is: P-66.1.6.1.3.1)
         else if (!inRing[c] && hetero.length === 2 && hetero.every(simple)) add({ rank: CLASS.thioUrea, name: "thiourea", built: false, at: c, carbon: c, atoms: [c, thio, ...hetero] });
+        else if (hetero.length === 1 && carbons.length <= 1 && thioic(c, thio, hetero[0], carbons[0] ?? c)) continue;
+        else if (ringN != null && beside != null && hetero.length === 2 && !carbons.length && thioic(c, thio, beside, ringN)) continue;
         else add({ rank: CLASS.thioAcid, name: "thio", built: false, at: c, atoms: [c, thio] });
         continue;
       }
