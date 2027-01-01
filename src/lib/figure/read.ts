@@ -1281,8 +1281,9 @@ export function figureBond(shapes: Shapes, letters: readonly FigureLetter[]): nu
   const labelSizes = (byEnd.length ? byEnd : letters).map((l) => l.size).sort((a, b) => a - b);
   const most = labelSizes.length ? 6 * BOND_PER_SIZE * labelSizes[Math.floor(labelSizes.length / 2)] : Infinity;
   // (lines meeting, every one of them square - a frame, a graph's axes - and no wedge: no structure is drawn, no bond; a cyclobutane
-  // drawn alone, a square, is so too)
-  if (joined.length && !angled.length && !shapes.wedges.length) return 0;
+  // drawn alone, a square, is so too - but not one with a double bond at a corner, whose two lines may end wider of it than a line that meets it)
+  const allSquare = joined.length > 0 && !angled.length && !shapes.wedges.length;
+  if (allSquare && !doubleAtCorner(shapes.strokes, joined)) return 0;
   const pieces = jointPieces(shapes);
   const lengths = [...(joined.length ? joined : shapes.strokes).map(len), ...shapes.wedges.filter((w) => !pieces.has(w)).map((w) => dist(w.tip, w.base))].filter((l) => l <= most);
   let found = bondLength(lengths, least);
@@ -1294,7 +1295,7 @@ export function figureBond(shapes: Shapes, letters: readonly FigureLetter[]): nu
     return met.length > 0 && met.every(({ p, t, q }) => square(s, p, t, q));
   };
   const ofFound = joined.filter((s) => Math.abs(len(s) - found) <= found / 8);
-  if (found && ofFound.length && ofFound.every(squareOnly)) found = bondLength(lengths.filter((l) => Math.abs(l - found) > found / 8), least);
+  if (!allSquare && found && ofFound.length && ofFound.every(squareOnly)) found = bondLength(lengths.filter((l) => Math.abs(l - found) > found / 8), least);
   // (most of the lines of the length found cut back at a label - a peptide's, a polyol's - are drawn shorter than their bonds: the bonds are as
   // long as those drawn from corner to corner, two of them or more, no more than a label at both ends would cut away. Drawn as those are, that is:
   // a bar of a chart or a frame's side, thicker or of another colour, is none)
@@ -1326,6 +1327,26 @@ export function figureBond(shapes: Shapes, letters: readonly FigureLetter[]): nu
     least,
   );
   return Math.max(found, toLetters);
+}
+
+/**
+ * Whether a double bond leaves a corner of `joined`, lines that meet square: two lines alike, side by side no further apart than a double bond's
+ * (`multiples`), the middle between their ends no further from the corner than they are apart - each ends on a line of the corner's, the further
+ * along it the wider the bond is drawn - and square to neither. A frame's ticks and a table's rules are square to it.
+ */
+function doubleAtCorner(strokes: readonly Stroke[], joined: readonly Stroke[]): boolean {
+  const corners = joined.flatMap((s) => [s.a, s.b].filter((p) => joined.some((t) => t !== s && [t.a, t.b].some((q) => dist(p, q) < 0.12 * len(s)))).map((p) => ({ p, s })));
+  return strokes.some((s, i) =>
+    strokes.slice(i + 1).some((t) => {
+      if (Math.abs(len(s) - len(t)) > 0.05 * len(s) || Math.abs(cross(unit(s.a, s.b), unit(t.a, t.b))) > JOINT_SINE / 2) return false;
+      return ([[s.a, s.b], [s.b, s.a]] as const).some(([p, far]) => {
+        const q = dist(p, t.a) < dist(p, t.b) ? t.a : t.b;
+        const gap = dist(p, q);
+        const by = corners.filter((c) => dist(c.p, mid(p, q)) <= gap);
+        return gap > 0.06 * len(s) && gap <= 0.4 * len(s) && by.length > 1 && by.every((c) => c.s !== s && c.s !== t && !square(s, p, c.s, c.p)) && dist(far, mid(p, q)) > gap;
+      });
+    }),
+  );
 }
 
 /**
