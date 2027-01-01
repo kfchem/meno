@@ -917,6 +917,26 @@ describe("a charge set at a label", () => {
     expect(valenceMessage("NHBoc", marksOf(over).valence.get(3)!)).toBe("Too many bonds: a valence of 3, where nitrogen takes at most 2.");
   });
 
+  it("the keys on a complete label give the ion it means: CO2H the carboxylate, its charge on the acid's O, and back", () => {
+    for (const [el, step, ion, smiles] of [
+      ["CO2H", -1, "CO2-", "CC(=O)[O-]"],
+      ["SO3H", -1, "SO3-", "CS(=O)(=O)[O-]"],
+      ["CH2NH2", 1, "CH2NH3+", "CC[NH3+]"],
+      ["N", 1, "N", "C[NH3+]"],
+      ["O", -1, "O", "C[O-]"],
+    ] as const) {
+      const { s } = page(chain("C", el));
+      const was = keyOf(s().model);
+      s().stepCharge(2, step);
+      expect(s().model.atoms.find((a) => a.id === 2)!.el).toBe(ion);
+      expect(keyOf(s().model)).toBe(keyOf(drawnOut(smiles)));
+      expect(said()).toEqual([]);
+      s().stepCharges([2], -step as 1 | -1);
+      expect(s().model.atoms.find((a) => a.id === 2)!.el).toBe(el);
+      expect(keyOf(s().model)).toBe(was);
+    }
+  });
+
   it("a group with a charge of its own takes no other: words, said", () => {
     const { s } = page(chain("C", "C", "NO2"));
     s().stepCharges([3], 1);

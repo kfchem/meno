@@ -3842,7 +3842,15 @@ All hover-based, as above.
   Circled or plain, and a charged carbon's C, are the style's. Set by
   typing - N+, NH3+, O-, Fe2+, 13C, or a charge alone - by + and - over
   an atom, or from its menu, which also gives or takes an unpaired
-  electron. A number before a symbol is a mass number where the element has
+  electron. On a complete label on one single bond the two keys give the
+  ion a chemist means by it, the charge on the group's own acidic or basic
+  atom and its H gone from it or come to it (`lib/chem/chargedLabel`):
+  CO2H with a minus is CO2-, SO3H SO3-, PO3H2 PO3H-, CH2OH CH2O-, CONH2
+  CONH-; CH2NH2 with a plus CH2NH3+; and the other key gives the label
+  back. An acid's OH comes before another OH, and that before an amide's
+  NH. Where the group has no such atom, two that differ, or no label that
+  says the ion, the charge is at the atom the label is bound by, as on any
+  atom. A number before a symbol is a mass number where the element has
   that isotope (`lib/chem/isotopes` `isotopeMass`), else words: 80C, 24h.)
 - **One drawing writes a charge one way** (the maintainer, 2026-12-26). A
   charge of one written in a label - BF4-, NMe3+, CO2-, [Cu(MeCN)4]+,
