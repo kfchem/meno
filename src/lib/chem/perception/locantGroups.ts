@@ -99,7 +99,9 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
       if (nitrileN != null) {
         // (C#N on carbon: a nitrile; N-C#N, O-C#N, S-C#N are cyanamides and cyanates, not built)
         const on = carbons[0];
-        if (hetero.length) add({ rank: CLASS.nitrile, name: "cyanate", built: false, at: c, atoms: [c, nitrileN] });
+        // (on a ring's N it is that ring's suffix: piperidine-1-carbonitrile, P-66.5.1.1.3)
+        if (hetero.length === 1 && el(hetero[0]) === "N" && inRing[hetero[0]]) add({ rank: CLASS.nitrile, name: "nitrile", built: true, at: hetero[0], carbon: c, atoms: [c, nitrileN] });
+        else if (hetero.length) add({ rank: CLASS.nitrile, name: "cyanate", built: false, at: c, atoms: [c, nitrileN] });
         else add({ rank: CLASS.nitrile, name: "nitrile", built: true, at: on ?? c, carbon: c, atoms: [c, nitrileN] });
         continue;
       }
@@ -108,6 +110,25 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
         // (two single-bonded heteroatoms on a C=O outside a ring: the carbonic family - carbonates, carbamates, ureas, chloroformates)
         if (!inRing[c] && acyclicHetero.length >= 2) {
           const kinds = acyclicHetero.map(el).sort().join("");
+          // (one of the two an N of a ring: the ring's amide, piperidine-1-carboxamide, P-66.1.1.1.1.3, or its ester)
+          const ringN = acyclicHetero.find((x) => el(x) === "N" && inRing[x]);
+          const beside = acyclicHetero.find((x) => x !== ringN);
+          if (ringN != null && beside != null && acyclicHetero.length === 2 && !inRing[beside]) {
+            const away = singles(beside).filter((y) => y !== c);
+            if (el(beside) === "N" && away.every((y) => el(y) === "C" || el(y) === "H")) {
+              add({ rank: CLASS.carboxamide, name: "amide", built: true, at: ringN, carbon: c, atoms: [c, oxo, beside] });
+              continue;
+            }
+            if (el(beside) === "O" && away.length === 1 && el(away[0]) === "C" && doubleTo(away[0], "O") == null) {
+              add({ rank: CLASS.carboxylicEster, name: "ester", built: true, at: ringN, carbon: c, atoms: [c, oxo, beside], away: away[0] });
+              continue;
+            }
+          }
+          // (urea is a parent of its own, P-66.1.6.1.1: a name is built on it, `carbon` set, and its atoms have no numbers)
+          if (kinds === "NN" && acyclicHetero.every((x) => !inRing[x] && singles(x).every((y) => el(y) === "C" || el(y) === "S" || el(y) === "H"))) {
+            add({ rank: CLASS.urea, name: "carbonic", built: false, at: c, carbon: c, atoms: [c, oxo, ...acyclicHetero] });
+            continue;
+          }
           const rank = kinds === "NN" ? CLASS.urea : acyclicHetero.some((x) => isOH(x, c)) ? CLASS.carbonicAcid : CLASS.carbonicEster;
           add({ rank, name: "carbonic", built: false, at: c, atoms: [c, oxo, ...acyclicHetero] });
           continue;
@@ -147,6 +168,11 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
             continue;
           }
           if (el(x) === "N" && inRing[x]) {
+            // (with no carbon on it, the ring's aldehyde: piperidine-1-carbaldehyde, P-66.6.1.1.3)
+            if (!carbons.length && hs(c)) {
+              add({ rank: CLASS.aldehyde, name: "aldehyde", built: true, at: x, carbon: c, atoms: [c, oxo] });
+              continue;
+            }
             // (an acyl group on a ring N: a ketone on the chain - P-64; 1-(piperidin-1-yl)propan-1-one)
             add({ rank: CLASS.ketone, name: "ketone", built: true, at: c, atoms: [c, oxo] });
             continue;
@@ -265,7 +291,9 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
       const toHalogen = s1.some((y) => HALOGEN.has(el(y)));
       const acylOrSulfonyl = s1.some((y) => (el(y) === "C" && doubleTo(y, "O") != null) || (el(y) === "S" && doubleTo(y, "O") != null));
       const onCarbon = s1.filter((y) => el(y) === "C");
-      if (acylOrSulfonyl || toN) continue;
+      // (NH2 on an N of a ring is that ring's amine: piperidin-1-amine, P-62.2.1.3)
+      const ringN = s1.filter((y) => el(y) === "N" && inRing[y]).length;
+      if (acylOrSulfonyl || (toN && !(ringN === 1 && s1.every((y) => el(y) === "C" || el(y) === "H" || (el(y) === "N" && inRing[y]))))) continue;
       if (toHalogen) {
         add({ rank: CLASS.amine, name: "N-halo amine", built: false, at: c, atoms: [c] });
         continue;
@@ -275,7 +303,7 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
         add({ rank: CLASS.amine, name: "hydroxylamine", built: false, at: c, atoms: [c] });
         continue;
       }
-      if (onCarbon.length || s1.some((y) => el(y) === "Si" || el(y) === "B")) add({ rank: CLASS.amine, name: "amine", built: true, at: c, atoms: [c] });
+      if (onCarbon.length || ringN || s1.some((y) => el(y) === "Si" || el(y) === "B")) add({ rank: CLASS.amine, name: "amine", built: true, at: c, atoms: [c] });
     }
   }
   return out;

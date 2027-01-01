@@ -27,6 +27,7 @@ export const PREFIXES: Row[] = [
   prefix("thioxo", "*=S", "P-35.2.2", "general"),
   prefix("formyl", "*C=O", "P-65.1.1.1"),
   prefix("carbamoyl", "*C(=O)N", "P-65.2.1.5", "preferred", { locants: ["", "", "N"] }),
+  prefix("sulfamoyl", "*S(=O)(=O)N", "P-65.3.2.3", "preferred", { locants: ["", "", "", "N"] }),
   prefix("oxy", "*O", "P-63.2.2.1.1", "preferred", { needs: "a group", locants: ["*"] }),
   prefix("thio", "*S", "P-63.2.2.1.2", "general", { needs: "a group", locants: ["*"] }),
   prefix("carbonyl", "*C=O", "P-65.6.3.2.3", "preferred", { needs: "a group", locants: ["*", ""] }),
@@ -67,6 +68,8 @@ export const SUFFIXES: Row[] = [
   suffix("imine", "*=N"),
   suffix("sulfonic acid", "*S(=O)(=O)O"),
   suffix("sulfinic acid", "*S(=O)O"),
+  suffix("sulfonamide", "*S(=O)(=O)N", { rule: "P-66.1.1.2" }),
+  suffix("sulfinamide", "*S(=O)N", { rule: "P-66.1.1.2" }),
   suffix("sulfonate", "*S(=O)(=O)O", { kind: "ester", rule: "P-65.6.3.2.1" }),
   suffix("sulfinate", "*S(=O)O", { kind: "ester", rule: "P-65.6.3.2.1" }),
   // (the acyl groups: what is put on the parent's atom, and the atom it is attached by is the carbon or sulfur of the acid)
@@ -74,6 +77,8 @@ export const SUFFIXES: Row[] = [
   suffix("carbonyl", "*C=O", { kind: "acyl", rule: "P-65.1.7.4.1" }),
   suffix("sulfonyl", "*S(=O)=O", { kind: "acyl", rule: "P-65.3.2.2.2" }),
   suffix("sulfinyl", "*S=O", { kind: "acyl", rule: "P-65.3.2.2.2" }),
+  // (an amide's group held by its N: the last "e" of the amide's name turned into "o")
+  ...([["amido", "*(=O)N", { at: "end" }], ["carboxamido", "*C(=O)N", {}], ["sulfonamido", "*S(=O)(=O)N", {}], ["sulfinamido", "*S(=O)N", {}]] as const).map(([w, s, more]) => suffix(w, s, { kind: "acyl", rule: "P-66.1.1.4.3", ...more })),
   suffix("oate", "*(=O)O", { kind: "ester", at: "end", rule: "P-65.6.3.2.1" }),
   suffix("carboxylate", "*C(=O)O", { kind: "ester", rule: "P-65.6.3.2.1" }),
 ];
