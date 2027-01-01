@@ -78,6 +78,8 @@ export type Row = {
   locants?: readonly string[];
   /** It cannot be without a group of its own: "-oxy", "-carbonyl". */
   needs?: "a group";
+  /** With "di" before it, it would be another group's name: "bis" (P-16.3.6). */
+  apart?: true;
   /** A suffix that stands at the end of a chain only, or never there where the name leaves its place out (a ketone: P-64.1.1). */
   at?: "end" | "within";
   /** A numerical term that stands only inside a longer one, or never begins one (P-14.2.1.1.1). */

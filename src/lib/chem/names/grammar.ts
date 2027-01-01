@@ -154,7 +154,9 @@ export class Grammar {
       this.reach(from);
       for (const t of [{ n: 1, end: from }, ...this.words.times(from)]) {
         if (t.end > from) this.reach(t.end);
-        for (const b of this.body(t.end)) out.push({ end: b.end, item: { from: at, to: b.end, locants, n: t.n, group: b.group } });
+        // (a hyphen parts the number from a word that begins in italics: "di-tert-butyl")
+        for (const start of t.end > from && this.low[t.end] === "-" ? [t.end + 1] : [t.end])
+          for (const b of this.body(start)) out.push({ end: b.end, item: { from: at, to: b.end, locants, n: t.n, group: b.group } });
       }
     }
     // (a group written without its brackets, P-16.5.1.1: what stands right before another group is taken as on it too)
