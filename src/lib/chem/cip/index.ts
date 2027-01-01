@@ -339,6 +339,17 @@ function agreed(p: Prepared, unit: (q: Prepared) => Said, variants: (systems: nu
   return said.size === 1 ? plain(results[0]) : no("unsure");
 }
 
+/** The tied centres of a cage or a small fused bicycle that are given the way round no ring system can take: every one `cipLabels` calls `impossible`. */
+export function impossibleCentres(input: IdentityInput): Set<number> {
+  const impossible = new Set<number>();
+  if (input.atoms.filter((a) => a.tetra).length < 2) return impossible;
+  for (const t of tiesOf(input)) {
+    const [ta, tb] = [input.atoms[t.a]?.tetra, input.atoms[t.b]?.tetra];
+    if (ta && tb && volumeOfThree(ta.neighbours, ta.volume, t.ta) === volumeOfThree(tb.neighbours, tb.volume, t.tb)) impossible.add(t.a).add(t.b);
+  }
+  return impossible;
+}
+
 /**
  * The descriptors of a structure's configured centres (by atom index),
  * double bonds (by bond index), axes (by their index in `axes`) and odd
@@ -389,11 +400,7 @@ export function cipLabels(
   const atomsAsked = ask?.centres ? [...ask.centres] : input.atoms.map((_, i) => i);
   const bondsAsked = ask?.bonds ? [...ask.bonds] : input.bonds.map((_, i) => i);
   // (a tied pair - a cage's bridgeheads, a small fused bicycle's junctions - both given, the impossible way round: neither labelled, said)
-  const impossible = new Set<number>();
-  for (const t of tiesOf(input)) {
-    const [ta, tb] = [input.atoms[t.a]?.tetra, input.atoms[t.b]?.tetra];
-    if (ta && tb && volumeOfThree(ta.neighbours, ta.volume, t.ta) === volumeOfThree(tb.neighbours, tb.volume, t.tb)) impossible.add(t.a).add(t.b);
-  }
+  const impossible = impossibleCentres(input);
   for (const c of atomsAsked) {
     if (!input.atoms[c]?.tetra) continue;
     centres.set(c, impossible.has(c) ? no("impossible") : onUnit(agreed(p, (q) => centre(q, c), variants), { kind: "centre", at: c }));

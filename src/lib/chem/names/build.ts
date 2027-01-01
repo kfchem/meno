@@ -128,6 +128,17 @@ function choices(room: number[], n: number, from = 0): number[][] {
 
 /** The ring carbons that the groups at these places leave without hydrogen: no double bond of the ring can be there. */
 const fullOf = (r: Bare, places: readonly string[]) => r.atoms.flatMap((a, i) => (a.el === "C" && a.h > 0 && r.locants[i] && places.filter((l) => l === r.locants[i]).length >= a.h ? [i] : []));
+/** Whether the bridge that leaves the rings at `from` by `first` ends, by a carbon, at an atom of them that is not beside `from`. */
+function bridgedToCarbon({ els, bonds, rings }: NonNullable<Cage["parent"]>, from: number, first: number): boolean {
+  const near = (x: number) => bonds.flatMap(({ a, b }) => (a === x ? [b] : b === x ? [a] : []));
+  const inRing = (x: number) => rings.some((r) => r.includes(x));
+  const way = new Set([first]);
+  for (const x of way) for (const n of near(x)) {
+    if (!inRing(n)) way.add(n);
+    else if (n !== from && els[x] === "C" && !near(n).includes(from)) return true;
+  }
+  return false;
+}
 const sided = (all: NonNullable<Piece["steroids"]>, more: NonNullable<Piece["steroids"]>[number]["sides"][number]) => all.map((s, i) => (i ? s : { ...s, sides: [...s.sides, more] }));
 
 export class Builder {
@@ -483,12 +494,14 @@ export class Builder {
     });
     const said = faces.map(({ locant, side }) => {
       const atom = made.places.get(locant);
-      if (atom == null || !parent!.rings.some((r) => r.includes(atom))) this.stop(say.noPlace(locant, this.said(core.from, core.to)), core);
+      if (atom == null) this.stop(say.noPlace(locant, this.said(core.from, core.to)), core);
+      if (!parent!.rings.some((r) => r.includes(atom!))) this.stop(say.noSide(`${locant}${side}`), core);
       // (of a chain or methyl of the parent the letter is the chain's own, P-101.2.6.1.1)
       const out = parent!.bonds.flatMap(({ a, b }) => (a === atom ? [b] : b === atom ? [a] : [])).filter((n) => !parent!.rings.some((r) => r.includes(n)) && !parent!.open?.includes(n));
       const closed = parent!.closed?.find((c) => c.atom === atom);
       if (closed) return { atom: atom!, next: closed.next, side, locant };
-      return { atom: atom!, next: out.length === 1 && parent!.els[out[0]] === "C" ? out[0] : null, side, locant };
+      // (of morphinan's 9 too: its nitrogen is the one end of the bridge whose other end, at 13, is a carbon)
+      return { atom: atom!, next: out.length === 1 && (parent!.els[out[0]] === "C" || bridgedToCarbon(parent!, atom!, out[0])) ? out[0] : null, side, locant };
     });
     return { ...made, steroids: [{ own: sides, open: parent!.open, hands: parent!.hands, rings: parent!.rings, bonds: parent!.bonds, sides: [...(parent!.closed ?? []).map((c) => ({ ...c, locant: parent!.locants[c.atom] })), ...said] }] };
   }

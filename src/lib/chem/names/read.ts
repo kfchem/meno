@@ -2,7 +2,7 @@
  * A name read: every structure it can be the name of, none chosen, or what stopped the reading and where. The one entry for reading.
  * Two readings that are one compound (`identity`) are one reading.
  */
-import { cipLabels } from "../cip";
+import { cipLabels, impossibleCentres } from "../cip";
 import { identity, type IdentityGroup, type IdentityInput } from "../identity";
 import { smilesWritten } from "../smiles";
 import { Builder, NotBuilt, type Fault, type Mark, type Piece } from "./build";
@@ -106,6 +106,8 @@ function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens | K
     const at = grammar.far;
     if (at >= name.length) return stopped(say.endsEarly(name), at, at);
     const to = at + Math.max(1, /^[^\s()[\]{}-]*/.exec(name.slice(at))![0].length);
+    const word = name.slice(at, to);
+    if (word.length < name.length && word.length > 3 && !("stopped" in readName(word))) return stopped(say.notBeside(word), at, to);
     return stopped(say.notAWord(name.slice(0, at), name.slice(at, to)), at, to);
   }
   const builder = new Builder(name);
@@ -233,20 +235,22 @@ function configured(p: Piece, name: string): IdentityInput {
   for (const { hand, centres } of p.acids ?? []) if (hand) for (const c of centres) draft.atoms[c.atom].volume = (hand === "D" ? -ofL(c) : ofL(c)) as 1 | -1;
   // (a steroid's name implies the hands of its parent; what it says of a side goes before them, P-101.2.6)
   const implied: number[] = [];
+  const sidesSaid = new Map<number, { side: string; locant: string; volume: 1 | -1 | 0 }>();
   for (const s of p.steroids ?? []) {
     for (const h of s.hands) if (centre(h.atom)) { draft.atoms[h.atom].volume = ofL(h); implied.push(h.atom); }
     const said = new Map<number, 1 | -1 | 0>();
     for (const { atom, next, side, locant } of s.sides) {
-      const label = `${locant.replace(/[^\d].*$/, "")}${side}`;
+      const label = `${/^\d*/.exec(locant)![0]}${side}`;
       if (!centre(atom)) stop(say.notACentre(side, label));
       const others = near[atom].filter((n) => !s.bonds.some((b) => (b.a === atom && b.b === n) || (b.b === atom && b.a === n)));
       if (next == null && others.length > 1) stop(say.notACentre(side, label));
       const drawn = s.hands.find((h) => h.atom === atom && h.side);
       const hand = drawn ? { ...drawn, volume: (drawn.side === side ? drawn.volume : -drawn.volume) as 1 | -1 } : handOfSide(s.rings, atom, next ?? others[0] ?? -1, side, near[atom]);
-      if (!hand) return stop(s.open?.includes(atom) ? say.openedSide(label) : say.notACentre(side, label));
+      if (!hand) return stop(s.open?.includes(atom) ? say.openedSide(label) : !s.rings.some((r) => r.includes(atom)) ? say.noSide(label) : say.notACentre(side, label));
       const volume = side === "\u03be" ? 0 : ofL(hand);
       if (said.has(atom) && said.get(atom) !== volume) stop(say.twoSides(String(parseInt(locant, 10))));
       said.set(atom, volume);
+      sidesSaid.set(atom, { side, locant: locant.replace(/[^\da-z'].*$/, ""), volume });
       if (volume) draft.atoms[atom].volume = volume;
       else delete draft.atoms[atom].volume;
     }
@@ -268,6 +272,8 @@ function configured(p: Piece, name: string): IdentityInput {
       found = all[0];
     }
     if (!found) return stop(say.notACentre(m.label, m.locant));
+    const twice = set.find((s) => s.atom === found!.atom && s.bond === found!.bond && s.m.label !== m.label);
+    if (twice) stop(say.twoHands(m.locant, twice.m.label, m.label));
     set.push(found);
   }
   for (const s of set) {
@@ -298,10 +304,18 @@ function configured(p: Piece, name: string): IdentityInput {
         found = !wrongNow().length;
       }
       const hand = wrong.map((s) => fixed.get(s.atom ?? -1)).find((h) => h);
-      if (!found) stop(hand ? say.handUnfit(hand) : say.notACentre(wrong[0].m.label, wrong[0].m.locant));
+      if (!found) {
+        const empty = set.find((s) => !says(s.atom != null ? { atom: s.atom } : { bond: s.bond! }));
+        stop(hand ? say.handUnfit(hand) : empty ? say.notACentre(empty.m.label, empty.m.locant) : say.cannotStand(wrong.map((s) => s.m.locant).filter((l) => l)));
+      }
       break;
     }
     for (const s of wrong) turn(s);
+  }
+  // (a side is said of what stands there, a hand of the same: two that differ are of two compounds, and neither goes before the other)
+  for (const s of set) {
+    const side = s.atom != null && sidesSaid.get(s.atom);
+    if (side && side.volume !== draft.atoms[s.atom!].volume) stop(say.twoHands(side.locant, s.m.label, side.side));
   }
   // (a place of the parent that its groups have made two alike is no centre any more: 20 of a pregnane with a methyl on 20)
   for (const i of implied) if (draft.atoms[i].volume && !says({ atom: i })) delete draft.atoms[i].volume;
@@ -330,6 +344,12 @@ function configured(p: Piece, name: string): IdentityInput {
     }
   }
   const made = input();
+  // (asked only where there are two rings or more)
+  const cannot = made.bonds.length > made.atoms.length ? impossibleCentres(made) : null;
+  if (cannot?.size) {
+    const own = new Map([...p.places].reverse().map(([l, a]) => [a, l]));
+    stop(say.cannotStand([...cannot].flatMap((a) => own.get(a) ?? set.find((s) => s.atom === a)?.m.locant ?? [])));
+  }
   // (relative: one hand or the other, not known which; racemic: both. A structure that is its own mirror image is neither)
   const kind = p.marks.some((m) => /^(rac|\(\u00b1\))$/.test(m.label)) ? "and" : p.marks.some((m) => m.label === "rel") || (sides.length && !fixed.size) ? "or" : null;
   const atoms = draft.atoms.flatMap((a, i) => (a.volume ? [i] : []));

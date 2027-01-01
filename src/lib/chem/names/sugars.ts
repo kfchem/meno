@@ -266,7 +266,7 @@ function forms(s: Sugar, front: string, of: Of, made: Made): string[] | null {
   let why: NoSugar | null = null;
   for (const ring of rings) {
     try {
-      const places = placed(s, rest, ring === "none" ? null : SUGAR_RINGS[ring], of);
+      const places = placed(s, rest, ring === "none" ? null : SUGAR_RINGS[ring], of, made);
       if (!places) return null;
       lines.push(...places.map((p) => line(s, p, ring === "none" ? null : SUGAR_RINGS[ring], made)));
     } catch (e) {
@@ -279,10 +279,12 @@ function forms(s: Sugar, front: string, of: Of, made: Made): string[] | null {
 }
 
 /** The chain's places with all the prefixes on them, one for each way a group can be read; null where a prefix is no group. */
-function placed(s: Sugar, front: string, size: number | null, of: Of): Place[][] | null {
+function placed(s: Sugar, front: string, size: number | null, of: Of, made: Made): Place[][] | null {
   const { chain, carbonyl } = s;
   const start = Array.from({ length: chain + 1 }, (): Place => ({ o: "O", on: "", free: true, bare: false, groups: [] }));
-  if (size === null) start[carbonyl].free = false;
+  // (a glycoside, a halide and a glycosyl group have used the anomeric OH up)
+  const used = made.exo !== undefined || made.group !== undefined;
+  if (size === null || used) start[carbonyl].free = false;
   const closes = size === null ? 0 : carbonyl + size;
   if (closes > chain || s.acids.includes(closes)) fault(say.sugarRing(s.text));
   if (closes) start[closes].free = false;
@@ -348,7 +350,7 @@ function placed(s: Sugar, front: string, size: number | null, of: Of): Place[][]
     const [a, b] = pair[1] === carbonyl ? [pair[1], pair[0]] : pair;
     const ring = ++label;
     for (const w of ways) {
-      if (a === b || !w[b]?.free || !b) fault(say.noPlace(`O${b}`, s.text));
+      if (a === b || !w[b]?.free || !b) unplaced(s, w[b], `O${b}`);
       onOxygen(s, w, a, `%${ring}`);
       w[b].free = false;
       w[b].held = `%${ring}`;
@@ -368,7 +370,7 @@ function placed(s: Sugar, front: string, size: number | null, of: Of): Place[][]
     if (element && !letter) {
       // ("thiogalactoside": the one oxygen that a glycoside is named for)
       for (const i of spots.length || !/(?:ide|yl)$/.test(s.end) ? spots : [carbonyl]) for (const w of ways) {
-        if (!w[i] || w[i].bare || !(w[i].free || i === closes)) fault(say.noPlace(String(i), s.text));
+        if (!w[i] || w[i].bare || w[i].o !== "O" || !(w[i].free || i === closes || (i === carbonyl && made.group !== undefined))) unplaced(s, w[i], String(i));
         w[i].o = element;
       }
       if (!spots.length && !/(?:ide|yl)$/.test(s.end)) return null;
@@ -416,8 +418,11 @@ function placed(s: Sugar, front: string, size: number | null, of: Of): Place[][]
 
 const branch = (line: string) => (line.startsWith("%") ? line : `(${line})`);
 
+/** Nothing can stand there: the place has lost its oxygen or never was, or something has it already. */
+const unplaced = (s: Sugar, p: Place | undefined, locant: string) => fault(p && !p.bare && !/^O?0$/.test(locant) ? say.taken(locant.replace("O", ""), s.text) : say.noPlace(locant, s.text));
+
 function onOxygen(s: Sugar, w: Place[], i: number, line: string): void {
-  if (!w[i]?.free || i === 0) fault(say.noPlace(`O${i}`, s.text));
+  if (!w[i]?.free || i === 0) unplaced(s, w[i], `O${i}`);
   w[i].on = branch(line);
   w[i].free = false;
 }
@@ -447,6 +452,12 @@ function checked(s: Sugar, w: readonly Place[]): void {
   if (w.slice(1).filter((_, i) => spoken(s, w, i + 1)).length !== s.hands.length) fault(say.sugarPrefixes(s.text));
 }
 
+/** What a name puts on a place of the sugar is in the line made of it, or the name is not read: `written` is what of the place is. */
+function kept(s: Sugar, p: Place, i: number, ...written: ("o" | "on" | "held" | "groups")[]): void {
+  const lost = (["o", "on", "held", "groups"] as const).filter((k) => !written.includes(k) && (k === "o" ? p.o !== "O" : p[k]?.length));
+  if (lost.length) fault(say.taken(String(i), s.text));
+}
+
 /**
  * The line of one form. In a ring the anomeric atom has the ring's oxygen at the top and the chain going on at the bottom; alpha has its own
  * oxygen on the side of the reference atom's, beta on the other (P-102.3.4.2.2, P-102.5.1.1.4).
@@ -461,6 +472,7 @@ function line(s: Sugar, w: readonly Place[], size: number | null, made: Made): s
   const closes = size === null ? 0 : carbonyl + size;
   const at = (i: number, down: boolean): string => {
     const p = w[i];
+    kept(s, p, i, ...(i === closes ? ["o" as const] : p.held !== undefined ? ["held" as const] : s.acids.includes(i) ? [] : p.bare ? ["groups" as const] : ["o" as const, "on" as const]));
     const held = i === closes ? `%${ring}` : p.held !== undefined ? p.held : s.acids.includes(i) ? `(=O)(${made.acyl ?? "O"})` : p.bare ? p.groups.map((g) => `(${g})`).join("") : `(${p.o}${p.on})`;
     if (!spoken(s, w, i) || !side(i)) return `${s.en && i === s.en + 1 ? "=" : ""}C${held}`;
     return `[C@${(side(i) === "R") === down ? "" : "@"}H]${held}`;
@@ -468,6 +480,7 @@ function line(s: Sugar, w: readonly Place[], size: number | null, made: Made): s
   const run = (from: number, to: number) => (from <= to ? Array.from({ length: to - from + 1 }, (_, i) => at(from + i, true)).join("") : "");
   const up = Array.from({ length: carbonyl - 1 }, (_, i) => at(carbonyl - 1 - i, false)).join("");
   if (!carbonyl) return run(1, chain);
+  kept(s, w[carbonyl], carbonyl, ...(!closes ? ["o" as const] : made.exo !== undefined ? [] : made.group ? ["o" as const] : ["o" as const, "on" as const]));
   if (!closes) return `${run(1, carbonyl - 1)}C(=${w[carbonyl].o})${run(carbonyl + 1, chain)}`;
   const alpha = /^[a\u03b1]/.test(s.anomer);
   if (s.anomer && !reference) fault(say.sugarAnomer(s.text));

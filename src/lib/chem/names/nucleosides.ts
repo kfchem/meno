@@ -96,7 +96,9 @@ export function nucleosideNamed(typed: string, of: (text: string) => Read | null
   };
   const read = sugarNamed(name, asked);
   if (!read) return stop(say.nucleosideGroup(typed));
-  return "stopped" in read ? stop(read.stopped.said) : { ways: once(read.ways) };
+  // (in the words typed: the sugar is asked for under a name made here, its places without their primes)
+  const inWords = (said: string) => (said.includes(ribosyl.slice(1, -1)) ? said.replace(ribosyl.slice(1, -1), typed).replace(/^(At \d|Locant O?\d|"[^"]*" at \d)/, "$1'") : said);
+  return "stopped" in read ? stop(inWords(read.stopped.said)) : { ways: once(read.ways) };
 }
 
 /** The prefixes of a name to the sugar or the base they are on; false where one is on neither. */
