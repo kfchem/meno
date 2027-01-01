@@ -4,6 +4,7 @@
  */
 import { fragmentOf, structuresOf, type Fragment, type Row } from "./table";
 import type { Hand } from "./words";
+import { OverBudget } from "./grammar";
 import type { Ending, Group, Hydro, Item, Whole } from "./grammar";
 import { arrangements, benzenes, bondsOf, paired } from "./rings";
 import * as say from "./refusals";
@@ -44,6 +45,8 @@ export type Piece = {
 };
 
 export const MOST_PIECES = 256;
+/** Atoms put down for one name, over all its trees: what the building and the telling apart of its structures take time by. */
+export const MOST_ATOMS = 30_000;
 /** What stopped the building, with the place in the name. */
 export class NotBuilt extends Error {
   constructor(said: string, readonly at: number, readonly to: number) {
@@ -89,6 +92,7 @@ function choices(room: number[], n: number, from = 0): number[][] {
 }
 
 export class Builder {
+  private atoms = 0;
   constructor(private readonly name: string) {}
 
   private said(from: number, to: number) {
@@ -212,6 +216,7 @@ export class Builder {
       out.marks.push(...q.marks.map((m) => ({ ...m, from: m.from + from, to: m.to + from, ...(m.atom != null ? { atom: m.atom + from } : {}), ...(m.next != null ? { next: m.next + from } : {}) })));
       if (q.acids) out.acids = [...(out.acids ?? []), ...q.acids.map((x) => ({ ...x, centres: x.centres.map((c) => ({ ...c, atom: c.atom + from, neighbours: c.neighbours.map((n) => (n < 0 ? n : n + from)) })) }))];
     });
+    if ((this.atoms += out.atoms.length) > MOST_ATOMS) throw new OverBudget();
     return { ...out, faults: withFault(withFault(p.faults, ...q.faults), ...faults) };
   }
 

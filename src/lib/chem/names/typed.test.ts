@@ -82,3 +82,11 @@ describe("words of several compounds, joined", () => {
   reads([["bitolyl", "Cc1ccc(cc1)-c1ccc(C)cc1", "Cc1cccc(c1)-c1cccc(C)c1", "Cc1ccccc1-c1ccccc1C"]]);
   refuses([["bixylenol", /not whole/]]);
 });
+
+describe("a name of many parts without brackets", () => {
+  refuses([
+    [`${"phenyl".repeat(7)}ethane`, /more ways than Meno tries/],
+    [`methyl${"phenyl".repeat(5)}benzene`, /more ways than Meno tries/],
+  ]);
+  it("leaves room for the names of real mixtures", () => expect(read("pentachlorobiphenyl")).toHaveLength(46));
+});

@@ -73,7 +73,14 @@ function readPart(name: string, role: Role, plain = false): NameRead {
       return [];
     }
   };
-  const pieces = trees.flatMap((t) => settled(tried(() => builder.whole(t)), trees.length > 1));
+  let pieces: Piece[];
+  try {
+    const made = trees.map((t) => tried(() => builder.whole(t)));
+    pieces = made.flatMap((all) => settled(all, trees.length > 1));
+  } catch (e) {
+    if (e instanceof OverBudget) return stopped(say.overBudget, 0, name.length);
+    throw e;
+  }
   const readings = eachOnce(byTheRules(pieces).flatMap((p) => tried(() => [configured(p, name)])));
   if (readings.length) return { readings };
   const e = why! as NotBuilt;
