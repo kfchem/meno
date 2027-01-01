@@ -6,7 +6,7 @@ import { shuffled } from "../layout/testdata/shuffled";
 import type { LayoutInput } from "../layout/perceive";
 import { identity } from "./identity";
 import { canonicalSearched } from "./perception/symmetry";
-import { CAGES_IN_A_ROW } from "./testdata/likeArms";
+import { cagesOnTwoSilicons } from "./testdata/likeArms";
 
 const peptide = (n: number, sides: readonly string[]) => Array.from({ length: n }, (_, i) => `N[C@@H](${sides[i % sides.length]})C(=O)`).join("") + "O";
 const MIXED = ["C(C)C", "CC(C)C", "C", "CO", "Cc1ccccc1"];
@@ -70,7 +70,7 @@ describe("a structure with many alike groups", () => {
   });
 
   it("has, where even so its search is cut, a text that is the same however it is numbered, and is no other's", { timeout: 60_000 }, () => {
-    const cage = fromSmiles(CAGES_IN_A_ROW);
+    const cage = cagesOnTwoSilicons();
     const found = [cage, ...[7919, 104729].map((seed) => shuffled(cage, seed))].map(identity);
     expect(found.map((f) => f.complete)).toEqual([false, false, false]);
     expect(new Set(found.map((f) => f.cut)).size).toBe(1);
@@ -88,8 +88,8 @@ describe("a structure with many alike groups", () => {
     expect([layout.complete, layout.text, layout.steps]).toEqual([true, identity.text, identity.steps]);
     // (its methyls are put in order without a step: the two phosphines, their tert-butyls)
     expect(layout.steps).toBeLessThan(20);
-    // (a chain of six such cages: 3,276 steps, past the 1,280 of the layout, within identity's 4,196)
-    const six = fromSmiles("[U]6789%10%11%12(C12C36C47C38C29C5%10C4%11C51%12)".repeat(6));
-    expect([canonicalSearched(six).complete, canonicalSearched({ ...six, alikeByFirst: true }).complete]).toEqual([false, true]);
+    // (five cages on two silicons: 1,834 steps, past the 1,140 of the layout, within identity's 3,349)
+    const five = cagesOnTwoSilicons(5);
+    expect([canonicalSearched(five).complete, canonicalSearched({ ...five, alikeByFirst: true }).complete]).toEqual([false, true]);
   });
 });

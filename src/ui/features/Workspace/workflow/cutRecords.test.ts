@@ -1,15 +1,14 @@
 // A record of a structure whose identity is not worked out in full (lib/chem/identity `identity`): of it still where it is drawn afresh,
 // its atoms listed in another order; of another once an atom of it is.
 import { describe, expect, it } from "vitest";
-import { CAGES_IN_A_ROW } from "../../../../lib/chem/testdata/likeArms";
-import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
+import { cagesOnTwoSilicons } from "../../../../lib/chem/testdata/likeArms";
 import { identityOfStructure } from "../chem/identityOf";
 import type { DrawnRecord, Model } from "../store/types";
 import { drawnHash, recordNow } from "./entries";
 
 /** The cage drawn with its atoms along rows of `wide`, their ids and their places in the list first to last or last to first. */
 const cage = (wide: number, backwards = false): Model => {
-  const { atoms, bonds } = fromSmiles(CAGES_IN_A_ROW);
+  const { atoms, bonds } = cagesOnTwoSilicons();
   const id = (i: number) => (backwards ? atoms.length - i : i + 1);
   const drawn: Model = {
     atoms: atoms.map(({ el }, i) => ({ id: id(i), x: (i % wide) * 2, y: Math.floor(i / wide) * 2, r: 0.9, el })),
