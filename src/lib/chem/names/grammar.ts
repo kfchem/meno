@@ -7,7 +7,7 @@ import { BRIDGES, STEREOPARENTS } from "./table/stereoparents";
 import { fragmentOf, type Row } from "./table";
 import { FREE_VALENCES } from "./table/parents";
 import type { Cage } from "./cages";
-import { beforeParent, stereoparentOf } from "./stereoparents";
+import { beforeParent, stereoparentOf, withSides } from "./stereoparents";
 import { Fusions } from "./fusion";
 import type { Hand, Words } from "./words";
 
@@ -34,6 +34,8 @@ export type Core = {
   /** The free valence is on the saturated parent's whole name ("propanyl"): its place is not said by the form (P-29.2 (2)). */
   onWhole?: true;
 };
+const PLACE = "\\d+[a-z]?(?:-?(?:alpha|beta)|[\u03b1\u03b2])?";
+const PAIRS = new RegExp(`(${PLACE},${PLACE}:${PLACE},${PLACE})-(?:bis|di)`, "y");
 const STEROID_AFTER = new RegExp([...STEREOPARENTS, ...NATURAL_PARENTS].map((r) => r.word).join("|"));
 export type Item = { from: number; to: number; locants: string[] | null; n: number; group: Group | "acid hydrogen"; /** What joins two places of a steroid: its word. */ bridge?: string; /** An acyl word right after another group, and whether the two stand in the order of their letters (P-14.5). */ close?: { ordered: boolean } };
 export type Hydro = { from: number; to: number; locants: string[] | null; n: number };
@@ -231,6 +233,18 @@ export class Grammar {
     const out: At<{ item: Item }>[] = [];
     this.itemsAt.set(at, out);
     const list = this.words.locants(at);
+    // ("3,3:17,17-bis(ethylenedioxy)", "6beta,7beta:15beta,16beta-dimethylene": one after the other)
+    PAIRS.lastIndex = at;
+    const pairs = PAIRS.exec(this.low);
+    if (pairs) {
+      const word = Object.keys(BRIDGES).find((w) => this.low.startsWith(w, PAIRS.lastIndex));
+      const from = PAIRS.lastIndex + (word?.length ?? 0);
+      if (word && STEROID_AFTER.test(this.low.slice(from))) {
+        const end = from + (this.low[from] === "-" ? 1 : 0);
+        this.reach(end);
+        out.push({ end, item: { from: at, to: end, locants: pairs[1].split(/[,:]/).map(withSides), n: 2, bridge: word, group: "acid hydrogen" } });
+      }
+    }
     // ("n-butyl" is a group too, not only a place on nitrogen; and some words begin with a place of their own: "2-naphthoyl")
     const unbranched = this.words.text.as.startsWith("n-", at) || (!!list && this.words.at(at, "prefix").length > 0);
     for (const { locants, from } of [...(list ? [{ locants: list.locants, from: list.end }] : []), ...(!list || unbranched ? [{ locants: null, from: at }] : [])]) {

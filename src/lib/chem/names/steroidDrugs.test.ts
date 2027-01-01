@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { identity } from "../identity";
 import { smilesInput } from "../../layout/smilesInput";
-import { VITAMINS_D } from "./steroidDrugs.fixtures";
+import { STEROID_KETALS, VITAMINS_D } from "./steroidDrugs.fixtures";
 import { readName } from "./read";
 
 const one = (name: string) => {
@@ -19,4 +19,7 @@ const check = (name: string, said: string) => {
 };
 describe("the vitamins D, ring A with the sides it had in the steroid", () => {
   it.each(VITAMINS_D)("%s", check);
+});
+describe("ketals said by words, and one carbon between two places", () => {
+  it.each(STEROID_KETALS)("%s", check);
 });

@@ -21,3 +21,22 @@ export const VITAMINS_D: readonly (readonly [string, string])[] = [
   ["5,6-secocholestan-3beta-ol", "-"],
   ["1-hydroxycalciol", "-"],
 ];
+export const STEROID_KETALS: readonly (readonly [string, string])[] = [
+  ["androst-4-ene-3,17-dione 17-(ethylene ketal)", "SMILES C[C@]12CCC(=O)C=C1CC[C@@H]3[C@@H]2CC[C@]4([C@H]3CCC45OCCO5)C"],
+  ["androst-4-ene-3,17-dione 17-ethylene acetal", "SMILES C[C@]12CCC(=O)C=C1CC[C@@H]3[C@@H]2CC[C@]4([C@H]3CCC45OCCO5)C"],
+  ["androst-4-ene-3,17-dione cyclic 17-(1,2-ethanediyl acetal)", "SMILES C[C@]12CCC(=O)C=C1CC[C@@H]3[C@@H]2CC[C@]4([C@H]3CCC45OCCO5)C"],
+  ["androst-4-ene-3,17-dione 17-(dimethyl ketal)", "SMILES C[C@]12CCC(=O)C=C1CC[C@@H]3[C@@H]2CC[C@]4([C@H]3CCC4(OC)OC)C"],
+  ["3,3-(ethylenedioxy)androst-5-en-17-one", "SMILES C[C@]12CC[C@H]3[C@H]([C@@H]1CCC2=O)CC=C4[C@@]3(CCC5(C4)OCCO5)C"],
+  ["3,3:17,17-bis(ethylenedioxy)androst-5-ene", "SMILES C[C@]12CC[C@H]3[C@H]([C@@H]1CCC26OCCO6)CC=C4[C@@]3(CCC5(C4)OCCO5)C"],
+  ["androst-5-ene-3,17-dione cyclic bis(ethylene ketal)", "SMILES C[C@]12CC[C@H]3[C@H]([C@@H]1CCC26OCCO6)CC=C4[C@@]3(CCC5(C4)OCCO5)C"],
+  ["androst-5-ene-3,17-dione cyclic 3,17-bis(1,2-ethanediyl acetal)", "SMILES C[C@]12CC[C@H]3[C@H]([C@@H]1CCC26OCCO6)CC=C4[C@@]3(CCC5(C4)OCCO5)C"],
+  ["pregn-4-ene-3,20-dione cyclic 3-(1,2-ethanediyl acetal)", "SMILES CC(=O)[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2CCC4=CC5(CC[C@]34C)OCCO5)C"],
+  ["progesterone 3-(ethylene ketal)", "SMILES CC(=O)[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2CCC4=CC5(CC[C@]34C)OCCO5)C"],
+  ["17-acetyloxy-6-chloro-1alpha,2alpha-methylenepregna-4,6-diene-3,20-dione", "SMILES CC(=O)[C@]1(CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2C=C(C4=CC(=O)[C@@H]5C[C@@H]5[C@]34C)Cl)C)OC(=O)C"],
+  ["9-fluoro-11beta,16alpha,17,21-tetrahydroxypregna-1,4-diene-3,20-dione cyclic 16,17-acetal with acetone", "SMILES C[C@]12C[C@@H]([C@]3([C@H]([C@@H]1C[C@@H]4[C@]2(OC(O4)(C)C)C(=O)CO)CCC5=CC(=O)C=C[C@@]53C)F)O"],
+  ["androst-4-ene-3,17-dione cyclic ethylene ketal", "-"],
+  ["androst-4-ene-3,17-dione 11-(ethylene ketal)", "-"],
+  ["androst-4-ene-3,17-dione 17-bis(ethylene ketal)", "-"],
+  ["16alpha,17-dihydroxypregn-4-ene-3,20-dione cyclic 3,17-acetal with acetone", "-"],
+  ["6,7-methylene-5alpha-androstane", "-"],
+];

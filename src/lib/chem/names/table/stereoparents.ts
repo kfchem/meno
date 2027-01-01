@@ -11,6 +11,8 @@ export const STEREOPARENTS: readonly Row[] = [
   ...["furost", "spirost"].map((w) => parent(w, `${w}an`, { tail: "" })),
   ...["card", "buf"].map((w) => parent(w, w === "buf" ? "bufanolide" : "cardanolide", { tail: "olide" })),
 ];
+/** A word of a steroid's own, before its ending. */
+export const STEROIDS_ONLY = `(?:${STEREOPARENTS.map((r) => r.word).join("|")})(?:an|a?-\\d)`;
 /** The rings A to D as the steroid stands in its figure, each anticlockwise seen from above, the beta side (P-101.2.6). */
 export const STEROID_RINGS = { a: [1, 2, 3, 4, 5, 10], b: [5, 6, 7, 8, 9, 10], c: [8, 14, 13, 12, 11, 9], d: [13, 14, 15, 16, 17] };
 /** The atom a ring loses by "A-nor", and after which it gains one by "D-homo" (3S-7.1, 3S-7.3). */
@@ -26,6 +28,9 @@ export const BRIDGES: Readonly<Record<string, string>> = {
   epoxy: "*O*",
   epidioxy: "*OO*",
   "(methylenedioxy)": "*OCO*",
+  // (one carbon between two places, 3S-10.1, and its older word)
+  methano: "*C*",
+  methylene: "*C*",
   ...Object.fromEntries(["(isopropylidenedioxy)", "isopropylidenedioxy", "(propane-2,2-diyldioxy)"].map((w) => [w, "*OC(C)(C)O*"])),
   ...Object.fromEntries(["(ethylenedioxy)", "ethylenedioxy", "(ethane-1,2-diyldioxy)"].map((w) => [w, "*OCCO*"])),
 };
