@@ -242,7 +242,9 @@ function configured(p: Piece, name: string): IdentityInput {
     for (const { atom, next, side, locant } of s.sides) {
       const label = `${/^\d*/.exec(locant)![0]}${side}`;
       if (!centre(atom)) stop(say.notACentre(side, label));
-      const others = near[atom].filter((n) => !s.bonds.some((b) => (b.a === atom && b.b === n) || (b.b === atom && b.a === n)));
+      const all = near[atom].filter((n) => !s.bonds.some((b) => (b.a === atom && b.b === n) || (b.b === atom && b.a === n)));
+      // (of two groups, the one no other letter is said of: "17beta-hydroxy...-17alpha-yl")
+      const others = all.length > 1 ? all.filter((n) => !s.sides.some((x) => x.atom === atom && x.next === n)) : all;
       if (next == null && others.length > 1) stop(say.notACentre(side, label));
       const drawn = s.hands.find((h) => h.atom === atom && h.side);
       const hand = drawn ? { ...drawn, volume: (drawn.side === side ? drawn.volume : -drawn.volume) as 1 | -1 } : handOfSide(s.rings, atom, next ?? others[0] ?? -1, side, near[atom]);
