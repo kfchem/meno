@@ -58,14 +58,12 @@ const SAME: [known: string, systematic: string][] = [
   ["d-limonene", "(4R)-1-methyl-4-(prop-1-en-2-yl)cyclohex-1-ene"],
   ["(-)-carvone", "(5R)-2-methyl-5-(prop-1-en-2-yl)cyclohex-2-en-1-one"],
   ["(S)-(+)-carvone", "(5S)-2-methyl-5-(prop-1-en-2-yl)cyclohex-2-en-1-one"],
-  ["menthol", "5-methyl-2-(propan-2-yl)cyclohexan-1-ol"],
   ["(-)-menthol", "(1R,2S,5R)-5-methyl-2-(propan-2-yl)cyclohexan-1-ol"],
   ["L-menthol", "(1R,2S,5R)-5-methyl-2-(propan-2-yl)cyclohexan-1-ol"],
   ["(1R,2S,5R)-(-)-menthol", "(1R,2S,5R)-5-methyl-2-(propan-2-yl)cyclohexan-1-ol"],
   ["(\u2212)-menthyl chloroformate", "(1R,2S,5R)-5-methyl-2-(propan-2-yl)cyclohexyl chloroformate"],
   ["(E,E)-farnesyl bromide", "(2E,6E)-1-bromo-3,7,11-trimethyldodeca-2,6,10-triene"],
   ["(+)-neomenthol", "(1S,2S,5R)-5-methyl-2-(propan-2-yl)cyclohexan-1-ol"],
-  ["8-phenylmenthol", "5-methyl-2-(2-phenylpropan-2-yl)cyclohexan-1-ol"],
   ["(-)-menthone", "(2S,5R)-5-methyl-2-(propan-2-yl)cyclohexan-1-one"],
   ["(+)-isomenthone", "(2R,5R)-5-methyl-2-(propan-2-yl)cyclohexan-1-one"],
   ["(R)-(+)-pulegone", "(5R)-5-methyl-2-(propan-2-ylidene)cyclohexan-1-one"],
@@ -85,7 +83,6 @@ const SAME: [known: string, systematic: string][] = [
   ["(-)-fenchone", "(1R,4S)-1,3,3-trimethylbicyclo[2.2.1]heptan-2-one"],
   ["(-)-borneol", "(1S,2R,4S)-1,7,7-trimethylbicyclo[2.2.1]heptan-2-ol"],
   ["(-)-isoborneol", "(1R,2R,4R)-1,7,7-trimethylbicyclo[2.2.1]heptan-2-ol"],
-  ["bornyl acetate", "1,7,7-trimethylbicyclo[2.2.1]heptan-2-yl acetate"],
   ["(R)-muscone", "(3R)-3-methylcyclopentadecan-1-one"],
   ["cis-jasmone", "3-methyl-2-[(2Z)-pent-2-en-1-yl]cyclopent-2-en-1-one"],
   ["(S)-nicotine", "3-[(2S)-1-methylpyrrolidin-2-yl]pyridine"],
@@ -128,7 +125,56 @@ describe("terpenes, bases and scents by the names they are known by (P-101.1)", 
     expect(read("(-)-citronellyl bromide")).toEqual(read("1-bromo-3,7-dimethyloct-6-ene"));
     expect(read("(+)-2-methylbutan-1-ol")).toEqual(read("2-methylbutan-1-ol"));
     expect(read("(+)-butan-2-ol")).toEqual(read("butan-2-ol"));
-    expect(read("(\u00b1)-menthol")).toEqual(read("menthol"));
+    expect(read("(\u00b1)-menthol")).toEqual(read("rac-(1R,2S,5R)-5-methyl-2-(propan-2-yl)cyclohexan-1-ol"));
     for (const name of ["(S)-(-)-linalool", "(1S,2R,5S)-(-)-menthol", "(2Z)-geraniol"]) expect(typeof read(name), name).toBe("string");
+  });
+});
+
+/**
+ * A word whose centres stand to each other in one way, and the systematic name of the one met in nature without its descriptors, which are beside it.
+ * The four menthols are the four arrangements of one formula.
+ */
+const TWO_HANDS: [word: string, met: string, systematic: string][] = [
+  ["menthol", "1R,2S,5R", "5-methyl-2-(propan-2-yl)cyclohexan-1-ol"],
+  ["neomenthol", "1S,2S,5R", "5-methyl-2-(propan-2-yl)cyclohexan-1-ol"],
+  ["isomenthol", "1S,2R,5R", "5-methyl-2-(propan-2-yl)cyclohexan-1-ol"],
+  ["neoisomenthol", "1R,2R,5R", "5-methyl-2-(propan-2-yl)cyclohexan-1-ol"],
+  ["8-phenylmenthol", "1R,2S,5R", "5-methyl-2-(2-phenylpropan-2-yl)cyclohexan-1-ol"],
+  ["menthyl acetate", "1R,2S,5R", "5-methyl-2-(propan-2-yl)cyclohexyl acetate"],
+  ["menthone", "2S,5R", "5-methyl-2-(propan-2-yl)cyclohexan-1-one"],
+  ["isomenthone", "2R,5R", "5-methyl-2-(propan-2-yl)cyclohexan-1-one"],
+  ["isopulegol", "1R,2S,5R", "5-methyl-2-(prop-1-en-2-yl)cyclohexan-1-ol"],
+  ["borneol", "1R,2S,4R", "1,7,7-trimethylbicyclo[2.2.1]heptan-2-ol"],
+  ["isoborneol", "1R,2R,4R", "1,7,7-trimethylbicyclo[2.2.1]heptan-2-ol"],
+  ["bornyl acetate", "1R,2S,4R", "1,7,7-trimethylbicyclo[2.2.1]heptan-2-yl acetate"],
+  ["isobornyl acetate", "1R,2R,4R", "1,7,7-trimethylbicyclo[2.2.1]heptan-2-yl acetate"],
+  ["ephedrine", "1R,2S", "2-(methylamino)-1-phenylpropan-1-ol"],
+  ["pseudoephedrine", "1S,2S", "2-(methylamino)-1-phenylpropan-1-ol"],
+  ["N-methylephedrine", "1R,2S", "2-(dimethylamino)-1-phenylpropan-1-ol"],
+  ["catechin", "2R,3S", "2-(3,4-dihydroxyphenyl)-3,4-dihydro-2H-chromene-3,5,7-triol"],
+  ["epicatechin", "2R,3R", "2-(3,4-dihydroxyphenyl)-3,4-dihydro-2H-chromene-3,5,7-triol"],
+  ["gallocatechin", "2R,3S", "2-(3,4,5-trihydroxyphenyl)-3,4-dihydro-2H-chromene-3,5,7-triol"],
+  ["epigallocatechin", "2R,3R", "2-(3,4,5-trihydroxyphenyl)-3,4-dihydro-2H-chromene-3,5,7-triol"],
+  ["taxifolin", "2R,3R", "2-(3,4-dihydroxyphenyl)-3,5,7-trihydroxy-2,3-dihydro-4H-chromen-4-one"],
+];
+
+describe("a word whose centres stand to each other in one way", () => {
+  const mirror = (hand: string) => hand.replace(/[RS]/g, (c) => (c === "R" ? "S" : "R"));
+
+  it.each(TWO_HANDS)("%s is the one met in nature, %s, and then its mirror image", (word, met, systematic) => {
+    const hands = [met, mirror(met)].map((hand) => read(`(${hand})-${systematic}`));
+    expect(hands.map((h) => Array.isArray(h) && h.length)).toEqual([1, 1]);
+    expect(read(word)).toEqual(hands.flat());
+  });
+
+  it("is the one that a sign, R and S or one centre alone says, and racemic where that is said", () => {
+    const [met, other] = read("ephedrine");
+    for (const name of ["(-)-ephedrine", "(1R,2S)-ephedrine", "(2S)-ephedrine"]) expect(read(name), name).toEqual([met]);
+    for (const name of ["(+)-ephedrine", "(1S,2R)-ephedrine", "(1S)-ephedrine"]) expect(read(name), name).toEqual([other]);
+    expect(read("(\u00b1)-ephedrine")).toEqual(read("rac-(1R,2S)-2-(methylamino)-1-phenylpropan-1-ol"));
+  });
+
+  it("is not read with the configuration of another word", () => {
+    for (const name of ["(1S,2S)-ephedrine", "(1S,2S,5R)-menthol", "(2R,3R)-catechin", "(2R,3S)-epicatechin"]) expect(typeof read(name), name).toBe("string");
   });
 });

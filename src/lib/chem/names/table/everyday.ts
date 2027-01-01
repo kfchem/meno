@@ -8,6 +8,13 @@ type More = Partial<Row>;
 export const old = (word: string, kind: Row["kind"], structure: string, rule: string, locants?: readonly string[], more: More = {}): Row => ({ word, kind, structure, rule, status: "read", source: "calculated", ...(locants ? { locants } : {}), ...more });
 export const none = { substitution: "none" } as const;
 
+/** Drugs that are a base on a sugar, the sugar's places primed: the base's places take no group here. */
+const ON_SUGAR: Row[] = [
+  old("cytarabin(e)", "functional", "NC1=NC(=O)N(C=C1)C1OC(CO)C(O)C1O", "P-101.1", ["", "", "", "", "", "", "", "", "1'", "", "4'", "5'", "", "3'", "", "2'", ""], { marks: "1'R,2'S,3'S,4'R", ...none }),
+  old("gemcitabin(e)", "functional", "NC1=NC(=O)N(C=C1)C1OC(CO)C(O)C1(F)F", "P-101.1", ["", "", "", "", "", "", "", "", "1'", "", "4'", "5'", "", "3'", "", "2'", "", ""], { marks: "1'R,3'R,4'R", ...none }),
+  old("ribavirin", "functional", "NC(=O)C1=NN(C=N1)C1OC(CO)C(O)C1O", "P-101.1", ["", "", "", "", "", "", "", "", "1'", "", "4'", "5'", "", "3'", "", "2'", ""], { marks: "1'R,2'R,3'S,4'R", ...none }),
+];
+
 const HYDROCARBONS: Row[] = [
   old("ethylen(e)", "functional", "C=C", "P-31.1.2.1", undefined, none),
   old("propylen(e)", "functional", "C=CC", "P-31.1.2.1", undefined, none),
@@ -243,4 +250,4 @@ export const DERIVATIVES: Row[] = [
   MONOHYDRATE,
 ];
 
-export const EVERYDAY: Row[] = [...HYDROCARBONS, BITOLYL, ...PART, ...ALCOHOLS, ...AMINES, ...CARBONYL, ...ACIDS, ...OTHER_ACIDS, ...OTHER_PARENTS, ...GROUPS, ...CLASSES, ...IONS, ...DERIVATIVES];
+export const EVERYDAY: Row[] = [...ON_SUGAR, ...HYDROCARBONS, BITOLYL, ...PART, ...ALCOHOLS, ...AMINES, ...CARBONYL, ...ACIDS, ...OTHER_ACIDS, ...OTHER_PARENTS, ...GROUPS, ...CLASSES, ...IONS, ...DERIVATIVES];

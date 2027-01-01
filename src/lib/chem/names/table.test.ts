@@ -18,6 +18,8 @@ function shown(row: Row): [string, string] | null {
   if (row.fused || UNCLEAR.has(row.word)) return null;
   // (those with a configuration of their own: ./naturalNames.test.ts and ./aromaticNames.test.ts, each by its systematic name)
   if ((NATURAL_NAMES.includes(row) || AROMATIC_NAMES.includes(row)) && row.marks) return null;
+  // (a word of two hands: ./naturalNames.test.ts, each of them by its systematic name)
+  if (row.related) return null;
   const on = (left: string, right: string) => row.structure!.replace("*", left) + right;
   if (row.kind === "prefix" && row.isomers) return null;
   if (row.kind === "prefix" && row.needs) {

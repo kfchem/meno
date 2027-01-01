@@ -1,7 +1,8 @@
 /**
  * Terpenes, bases and scents by the names they are known by (P-101.1): read, and never written. Each structure is the compound's own, drawn from
  * its systematic name. A hand is there where the name itself is one compound's (geraniol's 2E, phytol's three), and otherwise only where a word
- * before the name says it and it is settled which hand that word is (`hands`); "menthol" alone leaves its centres open.
+ * before the name says it and it is settled which hand that word is (`hands`); "carvone" alone leaves its
+ * centre open. A word that says how its centres stand to each other ("menthol" beside "neomenthol") is both hands when alone (`related`).
  */
 import type { Row } from "../table";
 
@@ -11,8 +12,11 @@ const whole = (word: string, structure: string, locants: readonly string[] | nul
 const group = (word: string, structure: string, locants: readonly string[], more: Partial<Row> = {}) => row(word, "prefix", structure, locants, more);
 /** A name with a Greek letter before it, as the letter and spelled. */
 const lettered = (letter: string, spelled: string, r: Row): Row[] => [letter, spelled].map((l) => ({ ...r, word: `${l}-${r.word}` }));
+const mirror = (hand: string) => hand.replace(/[RS]/g, (c) => (c === "R" ? "S" : "R"));
 /** The two hands by the sign of (+)- and the other one. */
-const signs = (plus: string): Partial<Row> => ({ hands: { "+": plus, "-": plus.replace(/[RS]/g, (c) => (c === "R" ? "S" : "R")) } });
+const signs = (plus: string): Partial<Row> => ({ hands: { "+": plus, "-": mirror(plus) } });
+/** ... of a word whose centres stand to each other in one way, and the sign of the one met in nature. */
+const met = (sign: "+" | "-", plus: string): Partial<Row> => ({ ...signs(plus), related: sign === "+" ? plus : mirror(plus) });
 
 /** Nerolidol's two hands by a sign, before or after the word for its double bond: "(+)-trans-", "trans-(+)-". */
 const signedBefore = (word: string, marks: string) =>
@@ -68,9 +72,9 @@ const POLYENES: Row[] = [
 const RINGED: Row[] = [
   whole("limonen(e)", "CC1=CCC(CC1)C(C)=C", ["7", "1", "2", "3", "4", "5", "6", "8", "10", "9"], signs("4R")),
   whole("carvone", "CC1=CCC(CC1=O)C(C)=C", ["", "2", "3", "4", "5", "6", "1", "", "", "", ""], signs("5S")),
-  ...([["menthol", "1S,2R,5S"], ["neomenthol", "1S,2S,5R"], ["isomenthol", "1S,2R,5R"]] as const).map(([w, plus]) => whole(w, "CC1CCC(C(C)C)C(O)C1", ["", "5", "4", "3", "2", "8", "", "", "1", "", "6"], signs(plus))),
-  group("menthyl", "*C1CC(C)CCC1C(C)C", ["1", "6", "5", "", "4", "3", "2", "8", "", ""], signs("1S,2R,5S")),
-  ...([["menthone", "2R,5S"], ["isomenthone", "2R,5R"]] as const).map(([w, plus]) => whole(w, "CC1CCC(C(C)C)C(=O)C1", ["", "5", "4", "3", "2", "8", "", "", "1", "", "6"], signs(plus))),
+  ...([["menthol", "-", "1S,2R,5S"], ["neomenthol", "+", "1S,2S,5R"], ["isomenthol", "+", "1S,2R,5R"], ["neoisomenthol", "+", "1R,2R,5R"]] as const).map(([w, sign, plus]) => whole(w, "CC1CCC(C(C)C)C(O)C1", ["", "5", "4", "3", "2", "8", "", "", "1", "", "6"], met(sign, plus))),
+  group("menthyl", "*C1CC(C)CCC1C(C)C", ["1", "6", "5", "", "4", "3", "2", "8", "", ""], met("-", "1S,2R,5S")),
+  ...([["menthone", "-", "2R,5S"], ["isomenthone", "+", "2R,5R"]] as const).map(([w, sign, plus]) => whole(w, "CC1CCC(C(C)C)C(=O)C1", ["", "5", "4", "3", "2", "8", "", "", "1", "", "6"], met(sign, plus))),
   whole("pulegone", "CC1CCC(=C(C)C)C(=O)C1", ["", "5", "4", "3", "2", "", "", "", "1", "", "6"], signs("5R")),
   ...lettered("\u03b1", "alpha", whole("terpineol", "CC1=CCC(CC1)C(C)(C)O", ["7", "1", "2", "3", "4", "5", "6", "8", "9", "10", ""], signs("4R"))),
   whole("terpinen-4-ol", "CC1=CCC(CC1)(O)C(C)C", ["7", "1", "2", "3", "4", "5", "6", "", "8", "9", "10"], signs("4S")),
@@ -89,8 +93,9 @@ const BRIDGED: Row[] = [
   whole("camphen(e)", "C=C1C2CCC(C2)C1(C)C", ["", "3", "4", "5", "6", "1", "7", "2", "", ""], signs("1R,4S")),
   whole("camphor", "CC1(C)C2CCC1(C)C(=O)C2", ["8", "7", "9", "4", "5", "6", "1", "10", "2", "", "3"], signs("1R,4R")),
   whole("fenchone", "CC1(C)C(=O)C2(C)CCC1C2", ["", "3", "", "2", "", "1", "", "6", "5", "4", "7"], signs("1S,4R")),
-  ...([["borneol", "1R,2S,4R"], ["isoborneol", "1S,2S,4S"]] as const).map(([w, plus]) => whole(w, "OC1CC2CCC1(C)C2(C)C", ["", "2", "3", "4", "5", "6", "1", "10", "7", "8", "9"], signs(plus))),
-  ...["bornyl", "isobornyl"].map((w) => group(w, "*C1CC2CCC1(C)C2(C)C", ["2", "3", "4", "5", "6", "1", "10", "7", "8", "9"])),
+  ...([["borneol", "+", "1R,2S,4R"], ["isoborneol", "-", "1S,2S,4S"]] as const).map(([w, sign, plus]) => whole(w, "OC1CC2CCC1(C)C2(C)C", ["", "2", "3", "4", "5", "6", "1", "10", "7", "8", "9"], met(sign, plus))),
+  // (no hand by a sign: the acetate of (+)-borneol is not known to be (+) here)
+  ...([["bornyl", "1R,2S,4R"], ["isobornyl", "1R,2R,4R"]] as const).map(([w, related]) => group(w, "*C1CC2CCC1(C)C2(C)C", ["2", "3", "4", "5", "6", "1", "10", "7", "8", "9"], { related })),
   whole("muscone", `CC1${"C".repeat(12)}C(=O)C1`, ["", ...upTo(3, 15), "1", "", "2"], signs("3S")),
   whole("jasmone", "CC1=C(CC=CCC)C(=O)CC1"),
 ];
@@ -104,8 +109,8 @@ const BASES: Row[] = [
   whole("caffein(e)", "CN1C=NC2=C1C(=O)N(C)C(=O)N2C", ["", "7", "8", "9", "4", "5", "6", "", "1", "", "2", "", "3", ""]),
   whole("theophyllin(e)", "CN1C(=O)C2=C(N=CN2)N(C)C1=O", ["", "1", "6", "", "5", "4", "9", "8", "7", "3", "", "2", ""]),
   whole("theobromin(e)", "CN1C=NC2=C1C(=O)NC(=O)N2C", ["", "7", "8", "9", "4", "5", "6", "", "1", "2", "", "3", ""]),
-  whole("ephedrin(e)", `CNC(C)C(O)${PHENYL}`, ["", "N", "2", "3", "1", "", "", "", "", "", "", ""], signs("1S,2R")),
-  whole("pseudoephedrin(e)", `CNC(C)C(O)${PHENYL}`, ["", "N", "2", "3", "1", "", "", "", "", "", "", ""], signs("1S,2S")),
+  whole("ephedrin(e)", `CNC(C)C(O)${PHENYL}`, ["", "N", "2", "3", "1", "", "", "", "", "", "", ""], met("-", "1S,2R")),
+  whole("pseudoephedrin(e)", `CNC(C)C(O)${PHENYL}`, ["", "N", "2", "3", "1", "", "", "", "", "", "", ""], met("+", "1S,2S")),
   ...["adrenalin(e)", "epinephrin(e)"].map((w) => whole(w, `CNCC(O)${DIOL}`, ["", "N", "2", "1", "", "", "", "", "", "", "", "", ""], signs("1S"))),
   ...["noradrenalin(e)", "norepinephrin(e)"].map((w) => whole(w, `NCC(O)${DIOL}`, ["N", "2", "1", "", "", "", "", "", "", "", "", ""], signs("1S"))),
   whole("dopamin(e)", `NCC${DIOL}`, ["N", "", "", "", "", "", "", "", "", "", ""]),

@@ -122,6 +122,11 @@ export type Row = {
   marks?: string;
   /** The configuration by a word right before its own, where it is settled which that is: by the sign of "(-)-" and "l-" (./table/naturalNames SIGNS), or by the word itself, "9-cis-". */
   hands?: Readonly<Record<string, string>>;
+  /**
+   * The configuration within the molecule belongs to the word, and the hand does not: "epicatechin" is cis and "catechin" trans, of two mirror images
+   * each. The one that is met in nature is given; the word alone is that one and then the other.
+   */
+  related?: string;
   /** What the rules let be put on it: nothing, or the groups of P-15.1.8.2.2 only. Read all the same where its atoms have locants; for writing. */
   substitution?: "none" | "listed";
   /** Of a ring's ending: saturated; the nitrogen it asks for; the atoms one of which is named last. Of a skeleton: the last atom of its ring, whose double bond goes back to 1. */
