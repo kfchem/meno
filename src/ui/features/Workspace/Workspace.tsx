@@ -4252,6 +4252,8 @@ function WorkspaceContent({
             onCut: () => void clip.cut(),
             onCopy: () => void clip.copy(),
             onCopySmiles: () => void clip.copySmiles(),
+            onCopyName: () => void clip.copyName(),
+            nameOf: clip.nameOf,
             onPaste: () => {
               askedNext();
               void whileOnItsWay(tabId, () => clip.paste(menu.at));

@@ -3402,6 +3402,10 @@ V, as everywhere, and the same from the menus.
   menus above); the selection's menu has *Cut*, *Copy* and *Copy as
   SMILES*, and *Paste* when it was opened on empty space.
 
+Each compound a name can be of has a row of its own over the field's width: its drawing, the name Meno writes for it, whole, and its formula; past eight it is said how many more there are. A paste waits at most 300 ms for a name to be read; then it is words, and nothing is said of a compound missing.
+
+*Copy as name*, under *Copy as SMILES*, copies the names of the structures selected, one a line in the order of the SMILES. Under the item stands, once it is known, that a name is right but may not be the preferred one, or why there is none; where one of several structures has no name, none is copied. It puts no R or S on the drawing.
+
 ## Who does what
 
 - **TypeScript** holds the model, the gestures and the drawing - everything

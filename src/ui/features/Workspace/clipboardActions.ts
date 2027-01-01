@@ -44,6 +44,7 @@ import { tableAsText } from "./utils/tableOnClipboard";
 import { smilesListIn, type ListedSmiles, type SmilesList } from "./utils/smilesList";
 import { askedOf, doorFor } from "./parts/asked";
 import { toCome } from "./parts/registry";
+import { namesOfDrawn } from "./chem/namesOfDrawn";
 import { NameOfSeveral, namesListed } from "./chem/namesTyped";
 import { smilesListDrawn } from "./utils/smilesListDrawn";
 import { pastePut, smilesListPasted, type TextPut } from "./utils/textOnPage";
@@ -607,8 +608,26 @@ export function useClipboardActions(
     [part, onError, putNow],
   );
 
+  /** The names Copy as name would write, or why there are none: asked as its menu opens, and let go of with it (`signal`). */
+  const nameOf = useCallback(async (signal: AbortSignal) => namesOfDrawn(part()?.part ?? { atoms: [], bonds: [] }, signal), [part]);
+  const copyName = useCallback(
+    () =>
+      copying(async () => {
+        const p = part()?.part;
+        if (!p?.atoms.length) return;
+        try {
+          const written = await namesOfDrawn(p);
+          if ("why" in written) onError(`Copy as name: ${written.why}`);
+          else await putNow([{ flavor: "text", text: written.text }]);
+        } catch (e) {
+          onError(`Copy as name failed: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }),
+    [part, onError, putNow],
+  );
+
   // (what a copy would take - the selection, as it is seen - for Export to write)
-  return useMemo(() => ({ copy, cut, paste, pasteList, dropPaste, copySmiles, copyTable, part }), [copy, cut, paste, pasteList, dropPaste, copySmiles, copyTable, part]);
+  return useMemo(() => ({ copy, cut, paste, pasteList, dropPaste, copySmiles, copyName, nameOf, copyTable, part }), [copy, cut, paste, pasteList, dropPaste, copySmiles, copyName, nameOf, copyTable, part]);
 }
 
 export { copiedMolecules } from "./utils/partTaken";
