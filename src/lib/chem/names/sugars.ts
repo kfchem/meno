@@ -10,9 +10,9 @@ import { closedRings, ownRing, ownRings } from "./ringNumbers";
 import { ACETO, ANHYDRO, ASCORBIC, ASCORBIC_NAME, GLUCITOL, GLYCALS, ACETOHALO, AT_ANOMER, CHAIN_ONLY, CHAINS, COMMON_RINGS, DISACCHARIDES, HOLDER, HOLDERS, type Holder, IN_PLACE_OF_O, INORGANIC, NEURAMINIC, NEURAMINIC_ENDS, NEURAMINIC_NAME, KEPT_SUGARS, PREFIXES, SIX_IN_CHAINS, SUGAR_ESTERS, SUGAR_RINGS, TIMES, TRIOSE_WORD, WITHOUT_O } from "./table/sugars";
 import { textOf } from "./words";
 
-type Read = { ways: IdentityInput[] } | { stopped: { said: string; at: number; to: number } };
+export type Read = { ways: IdentityInput[] } | { stopped: { said: string; at: number; to: number } };
 type Side = "L" | "R";
-type Of = (text: string) => Read | null;
+export type Of = (text: string) => Read | null;
 
 const oneOf = (words: Readonly<Record<string, unknown>>) => Object.keys(words).sort((a, b) => b.length - a.length).join("|");
 const ANOMER = "(?:(alpha|beta|[\u03b1\u03b2ab])[- ]?|(?:alpha|\u03b1),(?:beta|\u03b2)-)?";
@@ -38,8 +38,8 @@ const LINK = /-\((\d)(?:->|\u2192|-)(\d)\)-/g;
 const PLACES = "(\\d+(?:[,:]\\d+)*)";
 
 const other = (s: Side): Side => (s === "R" ? "L" : "R");
-class NoSugar extends Error {}
-const fault = (said: string): never => {
+export class NoSugar extends Error {}
+export const fault = (said: string): never => {
   throw new NoSugar(said);
 };
 
@@ -460,7 +460,7 @@ function placed(s: Sugar, front: string, size: number | null, of: Of, made: Made
   return ways;
 }
 
-const branch = (line: string) => (line.startsWith("%") ? line : `(${line})`);
+export const branch = (line: string) => (line.startsWith("%") ? line : `(${line})`);
 
 /** Nothing can stand there: the place has lost its oxygen or never was, or something has it already. */
 const unplaced = (s: Sugar, p: Place | undefined, locant: string) => fault(p && !p.bare && !/^O?0$/.test(locant) ? say.taken(locant.replace("O", ""), s.text) : say.noPlace(locant, s.text));
@@ -472,7 +472,7 @@ function onOxygen(s: Sugar, w: Place[], i: number, line: string): void {
 }
 
 /** The prefixes before the sugar, each with its places: a hyphen parts two of them where a place or a letter follows, outside brackets. */
-function split(text: string): string[] {
+export function split(text: string): string[] {
   const parts: string[] = [];
   let depth = 0;
   let from = 0;

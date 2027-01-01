@@ -79,6 +79,8 @@ export const noPeptideLink = (word: string) => `"${word}" has no place in this p
 export const sugarPrefixes = (name: string) => `The prefixes of ${quoted(name)} speak of another number of centres than its chain has.`;
 export const sugarRing = (name: string) => `The chain of ${quoted(name)} cannot close such a ring.`;
 export const sugarOpen = (name: string) => `${quoted(name)} is said to be a chain and a ring at once.`;
+export const groupOn = (group: string, name: string) => `What ${quoted(group)} puts on ${quoted(name)} is not read.`;
+export const openAcyl = (name: string) => `${quoted(name)} is a class of compounds: the acid on its nitrogen is not said.`;
 export const sugarPlaces = (group: string, name: string) => `${quoted(group)} is named for another number of places than it is given in ${quoted(name)}.`;
 export const sugarDeoxy = (group: string, locant: string, name: string) => `${quoted(group)} at ${locant} of ${quoted(name)} needs "deoxy" there, or an O before it.`;
 export const sugarAnomer = (name: string) => `The centre that alpha and beta of ${quoted(name)} are told by is not there.`;
