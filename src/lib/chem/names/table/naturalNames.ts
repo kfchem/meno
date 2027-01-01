@@ -68,7 +68,6 @@ const POLYENES: Row[] = [
   whole("retinoic acid", `OC(=O)${RING_END}`, ["", "15", "", ...AFTER], RETINOID),
   whole("retinoat(e)", `OC(=O)${RING_END}`, ["", "15", "", ...AFTER], { ...RETINOID, ester: true }),
   group("retinyl", `*C${RING_END}`, ["15", ...AFTER], RETINOID),
-  ...lettered("\u03b2", "beta", whole("caroten(e)", "CC1=C(C(C)(C)CCC1)C=CC(C)=CC=CC(C)=CC=CC=C(C)C=CC=C(C)C=CC1=C(C)CCCC1(C)C", [...BARE, "7", "8", "9", "19", "10", "11", "12", "13", "20", "14", "15", "15'", "14'", "13'", "20'", "12'", "11'", "10'", "9'", "19'", "8'", "7'", ...BARE], { marks: [7, 9, 11, 13].flatMap((i) => [`${i}E`, `${i}'E`]).join() + ",15E", marksYield: true, substitution: "none" })),
 ];
 
 /** Of a ring with a methyl and an isopropyl group. Menthol, menthone and carvone have the places of their systematic names, and 8 is the isopropyl group's. */
