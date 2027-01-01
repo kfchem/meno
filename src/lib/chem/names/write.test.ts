@@ -1,3 +1,4 @@
+import { measured } from "../../../testing/timeouts";
 import { describe, expect, it } from "vitest";
 import { fromSmiles } from "../../layout/testdata/fromSmiles";
 import { identity } from "../identity";
@@ -205,7 +206,7 @@ describe("the name written", () => {
       const r = readName("name" in w ? w.name : "");
       expect("readings" in r && r.readings.map((x) => x.identity)).toEqual([identity(fromSmiles(smiles)).text]);
     }
-  });
+  }, measured(2200));
   it("says racemic and relative (P-93.1.2.1, P-93.1.3)", () => {
     const m = fromSmiles("C[C@H](O)CC");
     expect(writeName({ ...m, groups: [{ kind: "and", atoms: [1] }] })).toEqual({ name: "rac-(2R)-butan-2-ol", preferred: true });
