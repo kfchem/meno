@@ -53,7 +53,9 @@ describe("Calculations in Settings, Meno's Energy window", () => {
     expect(defaultsKept("conformers", rounds, values, undefined)).toEqual(rest);
     expect(defaultsKept("conformers", rounds, values, { within: 3 })).toEqual(rest);
     expect(defaultsKept("conformers", rounds, { ...values, within: 3 }, undefined)).toEqual({ ...rest, within: 3 });
-    // (the same number, kept as the chemist's when Meno had none: theirs still)
+    // (the same number where the page's own is another, which a step would start from: the chemist's)
+    expect(defaultsKept("conformers", soughtOptions("needed", 200, { within: 3 }), values, undefined)).toEqual(values);
+    // (or kept as the chemist's when Meno had none: theirs still)
     expect(defaultsKept("conformers", rounds, values, { within: WITHIN_3D })).toEqual(values);
     // (an Energy window's Within is another option, kept as it is set)
     expect(defaultsKept("energy-window", options, { window: 2.5, within: "each value" }, undefined)).toEqual({ window: 2.5, within: "each value" });

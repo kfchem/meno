@@ -220,13 +220,15 @@ export const windowMenos = (step: Pick<WorkflowStep, "kind" | "options">, by: st
 /**
  * What Settings, Calculations, keeps of `values`, the defaults of `kind` as
  * the chemist set them, `was` those it kept: all but what is never
- * remembered (options `rememberable`), and Meno's window for new conformers,
- * which is none of the chemist's own - so that another default set beside it
- * changes no step that ran with none (`windowMenos`).
+ * remembered (options `rememberable`), and Meno's window for new conformers
+ * where a step starts from it anyway, which is none of the chemist's own -
+ * so that another default set beside it changes no step that ran with none
+ * (`windowMenos`).
  */
 export function defaultsKept(kind: StepKind, options: readonly Option[], values: OptionValues, was: Readonly<Record<string, unknown>> | undefined): OptionValues {
   const { within, ...rest } = rememberable(options, values);
-  return within === undefined || (kind === "conformers" && "first" in rest && within === WITHIN_3D && was?.within !== within) ? rest : { ...rest, within };
+  const menos = kind === "conformers" && "first" in rest && within === WITHIN_3D && options.find((o) => o.id === "within")?.default === within;
+  return within === undefined || (menos && was?.within !== within) ? rest : { ...rest, within };
 }
 
 /** Whether step `s` is done by a plugin that cannot be had here: one Meno knows nothing of, in a shell that has no plugins (a page in a browser). */
