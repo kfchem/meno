@@ -741,6 +741,11 @@ function configured(p: Piece, name: string): Lettered {
       for (const [a, b, ta, tb] of [[t.a, t.b, t.ta, t.tb], [t.b, t.a, t.tb, t.ta]] as const)
         if (told(a) && centre(b) && !draft.atoms[b].volume && !set.some((s) => s.atom === b) && !sidesSaid.has(b) && !groups.some((g) => g.atoms.includes(b)))
           draft.atoms[b].volume = ofL({ atom: b, neighbours: [...tb], volume: ofL({ atom: a, neighbours: [...ta], volume: 1 }) === draft.atoms[a].volume ? -1 : 1 });
+  // ("rac-" before a whole whose one centre has no letter: both hands of it, P-93.1.3)
+  if (p.marks.length === 1 && p.marks[0].label === "rac" && OF_WHOLE.test(name) && draft.atoms.every((a) => !a.volume)) {
+    const [only, ...more] = draft.atoms.flatMap((_, i) => (centre(i) && says({ atom: i }) ? [i] : []));
+    if (only != null && !more.length) draft.atoms[only].volume = 1;
+  }
   const letters = set.map(({ m, atom, bond }) => ({ label: m.label, ...(atom != null ? { atom } : { bond }) }));
   const made: Lettered = { ...input(), ...(letters.length ? { letters } : {}) };
   if (unplaced.length && identity(made).text !== identity({ ...made, atoms: made.atoms.map((a, i) => (a.tetra && unplaced.includes(i) ? { ...a, tetra: { ...a.tetra, volume: -a.tetra.volume as 1 | -1 } } : a)) }).text)

@@ -62,6 +62,8 @@ export const OLDER_WORDS: readonly Older[] = [
   [/^(\((?:RS|[RS])\)-)(\S+yl\)?) (\S+yl\)?) sulfoxide$/i, (_, hand, a, b) => `${hand}(${a})(${b})-lambda4-sulfanone`],
   // (in general use, of 2-methylpropane-2-sulfinic acid)
   [/tert-?but(?:ane|yl ?)sulfinamide$/i, "2-methylpropane-2-sulfinamide"],
+  // (P-93.1.3, P-93.1.2: said of the whole, whose first word is in brackets of its own, "rel-[(1R,2R)-2-methylcyclohexyl] acetate")
+  [/^((?:rel|rac)-)[[(]([^[\]]+(?:\[[^[\]]*\][^[\]]*)*yl)[\])](?= \S)/i, "$1$2"],
   // (P-64.2.2.1)
   [/([a-z)]yl)-?((?:di)?ketone)$/i, "$1 $2"],
   // (P-64.3: the quinones by their rings' places)
