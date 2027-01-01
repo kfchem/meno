@@ -1,4 +1,4 @@
-import { FEWEST_HASHES, type LayoutOptions } from "./layout2d";
+import { FEWEST_HASHES, type LabelWeight, type LayoutOptions } from "./layout2d";
 
 /**
  * How a structure is drawn: every width, spacing, size, angle and colour the
@@ -127,6 +127,11 @@ export type DrawingStyle = {
   fontFamily: string;
   /** The size of an atom label. */
   fontSize: Length;
+  /**
+   * How heavy labels are set: bold, or regular - each atom's own weight
+   * (docs/EDITOR-2D.md, *Label weight*) stands over it. Left unset, regular.
+   */
+  labelWeight?: LabelWeight;
   /** The colour labels are drawn in, as CSS. */
   labelColor: string;
   /** How far a bond stops short of a label's letters. */
@@ -401,6 +406,39 @@ export const MENO: DrawingStyle = {
   reactionArrowHeadInset: 0.2,
 };
 
+/**
+ * For talks: ACS 1996 drawn heavier, so that it reads from the back of a
+ * room. Its bond length is kept, so a structure drawn in the one takes the
+ * same room in the other; lines are 1.1 pt and labels 8.5 pt Arial bold,
+ * and what ACS 1996 has in the measure of its thinner line - hashes,
+ * dashes, waves and arrowheads - grows with the line.
+ */
+export const SLIDES: DrawingStyle = {
+  ...ACS_1996,
+  lineThickness: pt(1.1),
+  doubleGap: ofBond(0.22),
+  // (a bold bond, and a hashed one's hashes, well over twice the line)
+  boldThickness: pt(2.6),
+  wedgeBroadEnd: pt(3.0),
+  hashInterval: pt(3.0),
+  // (three hashes on a short bond to a label: two such heavy ones read as an equals sign)
+  shortHashes: "three",
+  dashLength: pt(2.2),
+  dashGap: pt(1.8),
+  arrowheadLength: pt(4.6),
+  arrowheadWidth: pt(3.8),
+  reactionArrowHeadLength: pt(7.5),
+  reactionArrowHeadWidth: pt(5.6),
+  electronArrowHeadLength: pt(4.4),
+  electronArrowHeadWidth: pt(3.6),
+  // (half circles, as ACS 1996's)
+  waveAmplitude: pt(1.5),
+  wavelength: pt(6.0),
+  fontSize: pt(8.5),
+  labelWeight: "bold",
+  labelClearance: pt(1.1),
+};
+
 /** A style that can be picked by name. */
 export type StylePreset = {
   id: string;
@@ -440,6 +478,12 @@ export const STYLE_PRESETS: StylePreset[] = [
     name: "Nature",
     description: "Nature and the Nature journals.",
     style: NATURE,
+  },
+  {
+    id: "slides",
+    name: "Slides",
+    description: "ACS 1996, heavier, with bold labels, for talks.",
+    style: SLIDES,
   },
 ];
 
@@ -559,6 +603,7 @@ export function layoutOptionsFor(
     wavyAmpPx: at(style.waveAmplitude),
     wavyPeriodPx: at(style.wavelength),
     fontPx: at(style.fontSize),
+    ...(style.labelWeight === "bold" ? { labelWeight: "bold" as const } : {}),
     pointPx: L / style.bondLengthPt,
     fontFamily: style.fontFamily,
     labelMarginPx: at(style.labelClearance),

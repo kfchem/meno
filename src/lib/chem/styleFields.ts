@@ -357,6 +357,19 @@ export const STYLE_FIELDS: StyleField[] = [
     kind: length(3, 30, 0.5),
   },
   {
+    key: "labelWeight",
+    group: "Labels",
+    label: "Label weight",
+    description: "How heavy atom labels are set. A label given a weight of its own on the page keeps it.",
+    kind: {
+      type: "choice",
+      options: [
+        { value: "regular", label: "Regular" },
+        { value: "bold", label: "Bold" },
+      ],
+    },
+  },
+  {
     key: "labelColor",
     group: "Labels",
     label: "Label colour",
@@ -581,6 +594,8 @@ export function automaticValue(
       return "spaced";
     case "hashedWedgeEnd":
       return "short";
+    case "labelWeight":
+      return "regular";
     case "reactionArrowThickness":
       return style.lineThickness;
     case "linkArrowColor":

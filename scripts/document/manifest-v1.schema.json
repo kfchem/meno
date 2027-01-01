@@ -10,7 +10,7 @@
     "version": { "const": 1, "description": "The manifest's version. Left out, it is 1." },
     "title": { "type": "string", "pattern": "\\S", "title": "the words over everything" },
     "out": { "type": "string", "pattern": "\\.[Mm][Ee][Nn][Oo]$", "title": "the path of a .meno file", "description": "The workspace written; left out, the manifest's name with .meno, beside it." },
-    "style": { "enum": ["meno", "acs1996", "rsc", "wiley", "nature"], "description": "The workspace's drawing style, by its name in this list; left out, \"meno\"." },
+    "style": { "enum": ["meno", "acs1996", "rsc", "wiley", "nature", "slides"], "description": "The workspace's drawing style, by its name in this list; left out, \"meno\"." },
     "width": { "type": "number", "exclusiveMinimum": 0, "title": "a number of bond lengths over 0", "description": "How wide a row grows; left out, 100." },
     "entries": { "type": "array", "minItems": 1, "title": "a list of at least one entry", "description": "In reading order.", "items": { "$ref": "#/definitions/entry" } }
   },

@@ -98,7 +98,7 @@ export type Atom = AtomChem & {
   color?: string;
   /** The colour it is highlighted in, behind the drawing, where it is: drawn in it exactly. */
   highlight?: string;
-  /** Its label - its charge with it - set bold, for emphasis: a look, no chemistry. Unset, regular. */
+  /** Its label - its charge with it - set bold, for emphasis, or regular: a look, no chemistry. Unset, as the style sets labels (`LayoutOptions.labelWeight`). */
   weight?: LabelWeight;
   /** How large its structure is shown: laid out in the style so many times over (layoutStructures `magnifiedOptions`). Unset, 1. */
   magnified?: number;
@@ -232,6 +232,8 @@ export type LayoutOptions = {
   /** How long a point is, in the same units: what words on the page given a size of their own in points are set at (lib/chem/captions `wordsFontPx`). */
   pointPx?: number;
   fontPx: number;
+  /** How heavy the labels of the atoms with no weight of their own are set; regular when unset. */
+  labelWeight?: LabelWeight;
   /**
    * How far a bond stops short of a label's letters. Left unset, it is 16%
    * of the font size - ACS 1996's 1.6 pt at 10 pt.
@@ -1205,6 +1207,9 @@ export function unpairedDots(t: TextItem, fontSize: number, set: LabelSet, lineW
   return dots;
 }
 
+/** The heaviest a charge's circle and its sign are drawn, of the circle's radius: a style of heavy lines would fill it. */
+const MARK_LINE_MOST = 0.38;
+
 /**
  * The marks of the labels, drawn: a charge of one as its sign in a circle,
  * a radical as a dot, or two for a carbene's pair - in lines, shapes and
@@ -1236,8 +1241,8 @@ function labelMarks(
     for (const run of placeLabel(t, fontSize, set)) {
       if (!run.mark) continue;
       const { c, r } = markCircle(run);
-      // (a bold label's as heavy as a bond's line)
-      const light = run.bold ? 1 : 0.8;
+      // (a bold label's as heavy as a bond's line - never so heavy that the circle closes on its sign)
+      const light = Math.min(run.bold ? 1 : 0.8, (MARK_LINE_MOST * r) / lineWorld);
       const w = lineWorld * light;
       // (in its label's colour, where it has one)
       const color = t.color ? { color: t.color } : {};
@@ -3354,8 +3359,11 @@ function lineOnLetter(p: Vec2, q: Vec2, hull: readonly Vec2[], room: number): bo
 /** The elements whose hydrides are written hydrogens first: groups 16 and 17. */
 const HYDROGENS_FIRST = new Set(["O", "S", "Se", "Te", "Po", "F", "Cl", "Br", "I", "At"]);
 
-/** How heavy an atom's label is set (`Atom.weight`): bold; unset, regular. */
-export type LabelWeight = "bold";
+/** How heavy a label is set: an atom's own (`Atom.weight`), or the style's (`LayoutOptions.labelWeight`). */
+export type LabelWeight = "regular" | "bold";
+
+/** Whether the label of `a` is set bold: by its own weight, or where it has none by the style's. */
+export const setBold = (a: Pick<Atom, "weight"> | undefined, opts: Pick<LayoutOptions, "labelWeight">): boolean => (a?.weight ?? opts.labelWeight) === "bold";
 
 /** How far a bold letter's ink stands out past the regular one's, in ems: the outline the page draws a bold label with (the canvas's textBatch `BOLD`). */
 export const BOLD_GROWS = 0.035;
@@ -3766,7 +3774,7 @@ export function buildTextLabels(
     out = parts;
   }
   // (a label set bold: every run of it, its charge or numbers beside it with it - a drawn mark's own strokes: `labelMarks`)
-  return atoms.some((a) => a.weight === "bold") ? out.map((t) => (atoms[t.atom ?? t.markOf ?? -1]?.weight === "bold" ? boldLabel(t) : t)) : out;
+  return atoms.some((a) => setBold(a, opts)) ? out.map((t) => (setBold(atoms[t.atom ?? t.markOf ?? -1], opts) ? boldLabel(t) : t)) : out;
 }
 
 /**
@@ -3847,7 +3855,7 @@ export function labelTrims(
   // (how far a round end reaches back past where the line stops: none for a flat one)
   const cap = (opts.joinStyle ?? "round") === "round" ? lineHalfOf(opts, zoom) : 0;
   // (a bold label's letters stand out past the outlines measured, the same all round: kept clear of by as much more)
-  const heavier = (at: Atom) => (at.weight === "bold" ? BOLD_GROWS * fontWorld : 0);
+  const heavier = (at: Atom) => (setBold(at, opts) ? BOLD_GROWS * fontWorld : 0);
   /** Where a bond stops, leaving the atom along `towards`, its ink from `lo` to `hi` along `n`. */
   const reach = (idx: number, at: Atom, towards: Vec2, lo: number, hi: number, margined: number) => {
     // (a label being written: on its way from what its bonds stopped short of before, `k` of the way)
