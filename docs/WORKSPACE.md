@@ -3797,6 +3797,16 @@ is asked, at hand or not. Pure logic in
     the drawing's own with each wedge turned over (`chem/blocks3d`
     `mirrorBlockOf`): a cage drawn in perspective states its centres in
     both, by the wedges that say its depth.
+  - **By relation, not by label.** What a stereoisomer is asked by, and
+    held to, is how its centres stand to each other. In the trans
+    1,3,5-trimethylcyclohexane, one methyl across from two, either of the
+    two turned alone gives the same compound, so neither has a sense of its
+    own to keep; both turned give the cis one. So the three are held: a
+    centre is left free only where no way of turning it, alone or with the
+    other free ones, makes another compound (an isopropyl's CH; the C3 of a
+    pentane-2,3,4-triol whose C2 and C4 are alike) - `lib/chem/identity`
+    `tellingTogether`, asked by `chem/menoIsomers` `asGiven` and by
+    `chem/pageMirror` `elementsOf`.
   - **Which face of a ring in 3D.** A structure drawn with its metal on one
     of a ring's two unlike faces is made in 3D with it there. The toolkit
     that makes conformers has no word for it and gives both, so each that

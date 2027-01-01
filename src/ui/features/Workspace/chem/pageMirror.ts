@@ -13,7 +13,7 @@
  * turned.
  */
 import { pairingIn3d, pairsOf } from "../../../../lib/chem/arrangement";
-import { identityKey, type IdentityInput } from "../../../../lib/chem/identity";
+import { identityKey, tellingTogether, type IdentityInput } from "../../../../lib/chem/identity";
 import { identitiesAsked } from "./identityOff";
 import type { IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
@@ -148,11 +148,15 @@ export function notKept(c: Pick<Conformers, "frames">, part: Model, isomer: Isom
 export function elementsOf(part: Model, isomer: IsomerConfiguration): AskedElement[] | null {
   const own = withConfiguration(identityInputOf(part).input, isomer);
   if (!own) return null;
-  const none = tellsNothing(own);
+  // (with the axes and runs chosen of it, which tell the two sides of a centre between them apart)
+  const none = tellsNothing({ ...own, axes: [...(own.axes ?? []), ...(isomer.axes ?? [])], cumulated: [...(own.cumulated ?? []), ...(isomer.cumulated ?? [])] });
   return elementsAsked(none.size ? { ...own, atoms: own.atoms.map((a, i) => (none.has(i) ? { ...a, tetra: undefined } : a)) } : own, isomer);
 }
 
-/** The centres of `own` given a configuration that says nothing, by place: two of their neighbours alike, and the structure's identity the same without it. */
+/**
+ * The centres of `own` given a configuration that says nothing, by place: two of their neighbours alike, and the structure's identity the same
+ * without it - and without those of all the others that are so (lib/chem/identity `tellingTogether`).
+ */
 function tellsNothing(own: IdentityInput): Set<number> {
   const out = new Set<number>();
   if (!own.atoms.some((a) => a.tetra)) return out;
@@ -166,6 +170,7 @@ function tellsNothing(own: IdentityInput): Set<number> {
   } catch {
     // (an identity that cannot be worked out tells of none: every centre is asked, as drawn)
   }
+  for (const i of tellingTogether(own, [...out])) out.delete(i);
   return out;
 }
 
