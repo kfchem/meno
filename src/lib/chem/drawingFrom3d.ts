@@ -13,6 +13,7 @@ import { arrangementsIn3d, shapedIn3d } from "./arrangement";
 import { allylDoubles, allylSides } from "./perception/allylEnds";
 import { ACROSS, boundThrough, degreesAt, facesOf, heldAxes, metalsIn, type Around, type Bound, type FaceApart } from "./heldIn3d";
 import { identity, type IdentityInput } from "./identity";
+import { oneQuestion, ranOut } from "./perception/symmetry";
 import { disagreement, lengthsOff } from "./lengthsOff";
 import { loneIons } from "./loneIons";
 import { neutralCount, neutralState, nitrosylCation } from "./metalStates";
@@ -47,7 +48,7 @@ export type ReadBond = { a: number; b: number; order: 1 | 2 | 3; coordination?: 
 export type Run = { charge?: number; multiplicity?: number };
 
 /** What a molecule in 3D has that its drawing does not say: bonds that hold two rings turned, metals by element, metals on one face of a ring or chain whose two differ, metals whose charge no file of coordinates gives and the rest of the molecule asks for one, a net charge its reading needs and no file gives (`charge`), a molecule of oxygen, O=O, whose two unpaired electrons no bond's order says (`oxygen`: not where its calculation says its multiplicity), the charge and multiplicity its calculation was run at where it has not those. */
-export type Unsaid = { axes: number; metals: string[]; hands: string[]; faces: FaceApart[]; ions: string[]; charge: NetCharge | null; oxygen: boolean; ran: Run | null };
+export type Unsaid = { axes: number; metals: string[]; hands: string[]; faces: FaceApart[]; ions: string[]; charge: NetCharge | null; oxygen: boolean; ran: Run | null; cut?: true };
 /** The charge a molecule is read with (`read`) where the file gives another (`given`; 0, none); `radical`: with the file's, its electrons are odd. */
 export type NetCharge = { read: number; given: number; radical: boolean };
 
@@ -141,6 +142,10 @@ const CARBONYL = 1.2;
 
 /** The molecule read (see above): `marked`, said by the chemist to have every hydrogen it has; `run`, what its calculation says of it. */
 export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly SolidBond[], xyz: readonly number[], marked = false, run: Run = {}): DrawingFrom3d {
+  return oneQuestion(() => readNow(given, bondsIn, xyz, marked, run));
+}
+
+function readNow(given: readonly SolidAtom[], bondsIn: readonly SolidBond[], xyz: readonly number[], marked: boolean, run: Run): DrawingFrom3d {
   // (deuterium and tritium, D and T in 3D, are H's of their masses, as a drawing and a SMILES have them)
   const all = given.map((a) => (a.el === "D" || a.el === "T" ? { ...a, el: "H", isotope: a.el === "D" ? 2 : 3 } : a));
   const place = (i: number): Place => [xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2]];
@@ -481,6 +486,8 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
     doubtful.push(...(off?.bonds.flatMap(({ bond }) => [out[bonds[bond].a].from, out[bonds[bond].b].from]) ?? []), ...bent, ...looseOxygens(atoms, read.list));
   }
   const input = tiedDropped(alikeDropped({ ...folded, atoms: folded.atoms.map((a, k) => ({ ...a, hs: hydrogens[k] })) }));
+  let untold = 0;
+  const faces = facesOf(input, bound.map((r) => ({ metal: to.get(r.metal)!, atoms: r.atoms.map((i) => to.get(i)!) })), from.map(place), () => void untold++);
   return {
     atoms: out,
     bonds,
@@ -491,7 +498,7 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
     unbonded,
     doubtful: ordersUnknown ? [] : from.flatMap((i, k) => (doubtful?.includes(i) ? [k] : [])),
     clear: !ordersUnknown && !doubtful?.length,
-    unsaid: { axes: heldAxes(input, from.map(place)).length, metals: arranged.unsaid, hands: arranged.hands, faces: facesOf(input, bound.map((r) => ({ metal: to.get(r.metal)!, atoms: r.atoms.map((i) => to.get(i)!) })), from.map(place)), ions, charge, oxygen, ran },
+    unsaid: { axes: heldAxes(input, from.map(place)).length, metals: arranged.unsaid, hands: arranged.hands, faces, ions, charge, oxygen, ran, ...(untold || ranOut() ? { cut: true as const } : {}) },
   };
 }
 
