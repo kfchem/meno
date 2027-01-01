@@ -1924,8 +1924,8 @@ beside its edge - being drawn over all of it.
   window, in kcal/mol"), and the step does not run; run without one, its line says the same. Put down
   from Quick Add with none, its card opens at once with that field
   focused, so that the ask is seen as it is put down - as does any step
-  that still needs a value of its options (a Conformers step's window for
-  new conformers: PLUGINS.md); opened later, its card focuses the field
+  that still needs a value of its options; a Conformers step's window for
+  new conformers starts from Meno's (PLUGINS.md). Opened later, its card focuses the field
   too. No window
   has a basis that holds for every set of energies, so none stands as a
   default. The field gives a guide, not a default: at 298.15 K a

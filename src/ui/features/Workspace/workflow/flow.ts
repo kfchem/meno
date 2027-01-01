@@ -20,7 +20,7 @@ import { moleculesAsTable, WHAT_COLUMN, type ConstitutionOf, type Table } from "
 import { levelOf } from "../../../../lib/calc/output";
 import { orderSaid } from "../../../../lib/chem/perception/graph";
 import { comeTogether, exitOf, ONE_INPUT, readsAsTable, RESTRAINTS_INPUT, severalInputs, takenBy, takesNothing, type SetHolds, type SetKind, type ValueKind, isSetKind } from "./kinds";
-import { beyondReach, byOf, doerStamp, inputsFor, optionsFor, presetsStamp, setName, stepValues, takesBy, takesNothingBy } from "./doers";
+import { beyondReach, byOf, doerStamp, inputsFor, optionsFor, presetsStamp, setName, stepValues, takesBy, takesNothingBy, windowMenos } from "./doers";
 import { motionsKey } from "../utils/motions";
 import { holdsCompounds, rowCheck } from "../utils/rowCheck";
 import { answersStamp, ASK, SEVERAL, type RowIn } from "./asked";
@@ -685,6 +685,8 @@ export function inputKey(doc: Flow, step: WorkflowStep, by: string, faces = true
   // (and the options taken from a property, each by the property's name: what each entry takes is in its properties, keyed below)
   // (nor where several match on a property, or electrons in no bond may be paired or not, or a file does not place an H, done with as they are unless it is to ask: a run made before that could be chosen is one of the same)
   const said = Object.fromEntries(Object.entries(values).filter(([o, v]) => v === ASK || (o !== SEVERAL && o !== UNSAID && o !== CARRIER)));
+  // (the window for new conformers said as none where it is only the one Meno starts from, as when it had none: why, and what it costs, at doers `windowMenos`)
+  if (windowMenos(step, by, values)) said.within = Number.NaN;
   const options = JSON.stringify(said) + looks + (step.bound && Object.keys(step.bound).length ? `|bound${JSON.stringify(Object.entries(step.bound).sort())}` : "") + answersStamp(step, values);
   // (a step that takes nothing in runs on its options alone, and who does it)
   // (and what of its plugin the results hang on: its version, the files it was set up with - another prior is another run)
