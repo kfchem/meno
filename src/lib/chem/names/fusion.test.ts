@@ -120,6 +120,11 @@ const ALIKE: [string, string][] = [
 ];
 
 describe("rings fused by a name that says of what (P-25.3.1.3)", () => {
+  // (numbers of its own: the same name, its final e dropped before a vowel; testosterone, cholesterol, each hand written down from its known descriptors)
+  it.each([
+    ["(8R,9S,10R,13S,14S,17S)-17-hydroxy-10,13-dimethyl-1,2,6,7,8,9,10,11,12,13,14,15,16,17-tetradecahydro-3H-cyclopenta[a]phenanthren-3-one", "C[C@]12CC[C@H]3[C@H]([C@@H]1CC[C@@H]2O)CCC4=CC(=O)CC[C@]34C"],
+    ["(3S,8S,9S,10R,13R,14S,17R)-10,13-dimethyl-17-[(2R)-6-methylheptan-2-yl]-2,3,4,7,8,9,10,11,12,13,14,15,16,17-tetradecahydro-1H-cyclopenta[a]phenanthren-3-ol", "C[C@H](CCCC(C)C)[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2CC=C4[C@@]3(CC[C@@H](C4)O)C)C"],
+  ])("with numbers of their own before a suffix: %s", (name, smiles) => expect(read(name)).toEqual([of(smiles)]));
   it.each(KNOWN)("%s", (name, smiles) => expect(read(name)).toEqual([of(smiles)]));
   it.each(NUMBERED)("%s: %s", (_, name, smiles) => expect(read(name)).toEqual([of(smiles)]));
   it.each(DEEPER)("one on another, P-25.3.4.1.1: %s", (name, smiles) => expect(read(name)).toEqual([of(smiles)]));
