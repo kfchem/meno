@@ -92,7 +92,7 @@ const AMINES: Row[] = [
 ];
 
 const CARBONYL: Row[] = [
-  old("vanillin", "functional", "O=CC1=CC(OC)=C(O)C=C1", "P-66.6.1.2.1", undefined, none),
+  old("vanillin", "functional", "O=CC1=CC(OC)=C(O)C=C1", "P-66.6.1.2.1", ["", "", "1", "2", "3", "", "", "4", "", "5", "6"], none),
   old("propionaldehyd(e)", "functional", "O=CCC", "P-66.6.1.2.1", ["", "1", "2", "3"]),
   old("butyraldehyd(e)", "functional", "O=CCCC", "P-66.6.1.2.1", ["", "1", "2", "3", "4"]),
   old("isobutyraldehyd(e)", "functional", "O=CC(C)C", "P-66.6.1.2.1", undefined, none),
