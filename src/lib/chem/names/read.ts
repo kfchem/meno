@@ -11,11 +11,11 @@ import { blockWritten } from "../smilesBlock";
 import { Builder, NotBuilt, type Fault, type Mark, type Piece, type WordHands } from "./build";
 import { derivedRead, oxidized, type Oxygens } from "./derive";
 import { Grammar, OverBudget, type Whole } from "./grammar";
-import { orIon } from "./ions";
+import { numbered, orIon } from "./ions";
 import { nucleosideNamed } from "./nucleosides";
 import { peptideNamed } from "./peptides";
 import * as say from "./refusals";
-import { chargeOf, saltRead, type Role } from "./salts";
+import { chargeOf, saltRead, withCharge, type Role } from "./salts";
 import { signRead } from "./signs";
 import { steroidSaid } from "./steroidNames";
 import { ketalized, type Ketals } from "./ketals";
@@ -91,6 +91,12 @@ function readGiven(typed: string): NameRead {
   const whole = (text: string) => peptide(text) ?? several(text) ?? part(text, "compound");
   /** A peptide, residue by residue: each is read as the amino acid's own name. */
   const peptide = (text: string): ReturnType<typeof peptideNamed> => peptideNamed(text, whole);
+  const ofCharge = numbered(name);
+  if (ofCharge) {
+    const ion = (ofCharge.charge < 0 ? sugar(ofCharge.name, true) : null) ?? part(ofCharge.name, ofCharge.charge < 0 ? "anion" : "cation");
+    const ways = "stopped" in ion ? [] : ion.ways.flatMap((w) => withCharge(w, ofCharge.charge));
+    if (ways.length) return { readings: eachOnce(ways) };
+  }
   const made = sugar(name) ?? peptide(name) ?? several(name);
   const read = !made ? orIon(name, handedPart(name, "compound"), (r) => ({ net: r.readings.every((x) => chargeOf(x.input) !== 0), plus: r.readings.some((x) => x.input.atoms.some((a) => (a.charge ?? 0) > 0)) }), (role) => handedPart(name, role)) : "stopped" in made ? made : { readings: eachOnce(made.ways) };
   return "stopped" in read ? stopped(read.stopped.said, read.stopped.at, read.stopped.to) : read;

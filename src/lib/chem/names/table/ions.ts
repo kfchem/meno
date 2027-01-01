@@ -37,6 +37,10 @@ export const HYDROHALIDES: Row[] = ([["hydrofluoride", "F"], ["hydrochloride", "
 
 const CHROMENYLIUM = "[O+]1=CC=CC2=CC=CC=C12";
 const ON_CHROMENE = ["1", "2", "3", "4", "4a", "5", "6", "7", "8", "8a"];
+const ISOCHROMENYLIUM = "C1=[O+]C=CC2=CC=CC=C12";
+const ON_ISOCHROMENE = ON_CHROMENE;
+const XANTHYLIUM = "C1=CC=CC2=[O+]C3=CC=CC=C3C=C12";
+const ON_XANTHENE = ["1", "2", "3", "4", "4a", "10", "10a", "5", "6", "7", "8", "8a", "9", "9a"];
 
 const charged = (word: string, structure: string, rule: string, more: More = {}): Row => ({ word, kind: "prefix", structure, rule, status: "preferred", source: "read", ...more });
 const onAtom = (atom: string, status: Row["status"] = "preferred"): More => ({ locants: [atom], status });
@@ -73,6 +77,18 @@ export const IONS: Row[] = [
   ion("aminide", "anion", "ion", "*[NH-]", "P-72.2.2.2.3"),
   ion("olate", "anion", "ion", "*[O-]", "P-72.2.2.2.2"),
   ion("thiolate", "anion", "ion", "*[S-]", "P-72.2.2.2.2"),
+  // (table 7.4: the suffixes of amides, imines and amidines with a hydron)
+  ion("iminium", "cation", "ion", "*=[NH2+]", "P-73.1.2.1"),
+  ion("amidium", "cation", "ion", "*(=O)[NH3+]", "P-73.1.2.1", { at: "end" }),
+  ion("carboxamidium", "cation", "ion", "*C(=O)[NH3+]", "P-73.1.2.1"),
+  ion("imidamidium", "cation", "ion", "*(=[NH2+])N", "P-73.1.2.1", { at: "end" }),
+  ion("carboximidamidium", "cation", "ion", "*C(=[NH2+])N", "P-73.1.2.1"),
+  ion("carboxamidinium", "cation", "ion", "*C(=[NH2+])N", "P-73.1.2.1", { status: "general" }),
+  ion("guanidinium", "cation", "functional", "NC(=[NH2+])N", "P-73.1.2.1", { locants: ["1", "", "2", "3"], also: { N: "1", "N'": "3", "N''": "2" } }),
+  ion("uronium", "cation", "functional", "OC(=[NH2+])N", "P-73.1.2.2", { locants: ["O", "", "N'", "N"], also: { "1": "N", "2": "O", "3": "N'" } }),
+  ion("thiouronium", "cation", "functional", "SC(=[NH2+])N", "P-73.1.2.2", { locants: ["S", "", "N'", "N"], also: { "1": "N", "2": "S", "3": "N'" } }),
+  ion("isothiouronium", "cation", "functional", "SC(=[NH2+])N", "P-73.1.2.2", { locants: ["S", "", "N'", "N"], also: { "1": "N", "2": "S", "3": "N'" }, status: "general" }),
+  ion("benzamidinium", "cation", "functional", "NC(=[NH2+])C1=CC=CC=C1", "P-73.1.2.1", { locants: ["N", "", "N'", ...ACROSS], status: "general" }),
   ion("ammonium", "cation", "functional", "[NH4+]", "P-73.1.1.1", { locants: ["N"] }),
   ion("azanium", "cation", "functional", "[NH4+]", "P-73.1.1.2", { locants: ["N"], status: "general" }),
   ion("phosphanium", "cation", "functional", "[PH4+]", "P-73.1.1.2", { locants: ["P"] }),
@@ -83,7 +99,14 @@ export const IONS: Row[] = [
   ion("thiopyrylium", "cation", "parent", "[S+]1=CC=CC=C1", "P-73.3.2", { locants: ACROSS }),
   ion("chromenylium", "cation", "parent", CHROMENYLIUM, "P-73.3.2", { locants: ON_CHROMENE }),
   ion("flavylium", "cation", "parent", "[O+]1=C(C2=CC=CC=C2)C=CC3=CC=CC=C13", "P-73.3.2", { locants: ["1", "2", "1'", "2'", "3'", "4'", "5'", "6'", "3", "4", "4a", "5", "6", "7", "8", "8a"], status: "general" }),
-  ion("xanthylium", "cation", "parent", "C1=CC=CC2=[O+]C3=CC=CC=C3C=C12", "P-73.3.2", { locants: ["1", "2", "3", "4", "4a", "10", "10a", "5", "6", "7", "8", "8a", "9", "9a"] }),
+  ion("xanthylium", "cation", "parent", XANTHYLIUM, "P-73.3.2", { locants: ON_XANTHENE }),
+  ion("isochromenylium", "cation", "parent", ISOCHROMENYLIUM, "P-73.3.2", { locants: ON_ISOCHROMENE }),
+  ion("thiochromenylium", "cation", "parent", CHROMENYLIUM.replace("O", "S"), "P-73.3.2", { locants: ON_CHROMENE }),
+  ion("thioxanthylium", "cation", "parent", XANTHYLIUM.replace("O", "S"), "P-73.3.2", { locants: ON_XANTHENE }),
+  // (the same rings by words that are in use)
+  ion("1-benzopyrylium", "cation", "parent", CHROMENYLIUM, "P-73.3.2", { locants: ON_CHROMENE, status: "read" }),
+  ion("benzopyrylium", "cation", "parent", CHROMENYLIUM, "P-73.3.2", { locants: ON_CHROMENE, status: "read" }),
+  ion("2-benzopyrylium", "cation", "parent", ISOCHROMENYLIUM, "P-73.3.2", { locants: ON_ISOCHROMENE, status: "read" }),
   ion("anilinium", "cation", "functional", "[NH3+]C1=CC=CC=C1", "P-73.1.2.1", { locants: ["N", ...ACROSS] }),
   ion("methoxide", "anion", "functional", "[O-]C", "P-72.2.2.2.2"),
   ion("ethoxide", "anion", "functional", "[O-]CC", "P-72.2.2.2.2", { locants: ["", "1", "2"] }),
@@ -100,3 +123,5 @@ export const CHOLINE_ESTERS: Readonly<Record<string, string>> = { sulfate: "C[N+
 /** The hydrogen an anion keeps, a word of its own (P-65.6.2.3), and the ending of an amide that is a metal's. */
 export const HYDROGEN = "hydrogen ";
 export const METAL_AMIDE = "amide";
+/** The charge of an ion in brackets at the end of its name: "(2-)". */
+export const CHARGE_NUMBER = /\((\d)([+-])\)$/;

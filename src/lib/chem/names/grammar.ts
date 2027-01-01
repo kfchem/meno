@@ -29,6 +29,8 @@ export type Core = {
   /** The bonding numbers that are not the usual ones, each with its place in the ring (P-14.1.3). */
   high?: [string, number][];
   unsaturated: Ending[];
+  /** A positive charge of the parent's own atoms, named before its suffix or free valence (P-73.5.3.1, P-73.6, P-74.1.2). */
+  ium?: Ending;
   /** Its suffix, its free valence, or neither: a parent as it is. */
   end: Ending | null;
   /** Its last vowel is left out before a bracket: "[1,1'-bi(cyclohexan)]-1-ol". */
@@ -90,11 +92,11 @@ export class Grammar {
     const end = this.low.length;
     const named = this.group(0).filter((g) => g.end === end && roleOf(g.group.core) === "compound");
     const out = [...named.map((g) => ({ groups: [], name: g.group })), ...this.esters(0, [])];
-    return out.length ? out : this.multiplied();
+    return out.length ? out : this.multiplied("compound");
   }
 
   /** Like parents, or like ester groups, about one centre (P-15.3.2.1, P-65.6.3): "4,4'-oxydianiline", "ethane-1,2-diyl diacetate". */
-  private multiplied(): Whole[] {
+  private multiplied(role: "compound" | "cation" | "anion"): Whole[] {
     const list = this.words.locants(0);
     return [...(list ? [{ locants: list.locants, from: list.end }] : []), { locants: null, from: 0 }].flatMap(({ locants, from }) =>
       this.centres(from).flatMap(({ centre, end }) => {
@@ -104,9 +106,11 @@ export class Grammar {
           const open = this.low[t.end] === "(" ? 1 : 0;
           this.reach(t.end + open);
           return this.group(t.end + open).flatMap((g): Whole[] => {
-            if (roleOf(g.group.core) !== (ester ? "ester" : "compound") || (open && this.low[g.end] !== ")") || g.end + open !== this.low.length) return [];
+            const is = roleOf(g.group.core);
+            const free = !ester && role === "anion" && is === "ester";
+            if ((is !== (ester ? "ester" : role) && !free) || (open && this.low[g.end] !== ")") || g.end + open !== this.low.length) return [];
             this.reach(g.end + open);
-            return [{ groups: [], name: g.group, many: { centre, n: t.n, locants, ...(ester ? { ester: true as const } : {}) } }];
+            return [{ groups: [], name: g.group, ...(free ? { free } : {}), many: { centre, n: t.n, locants, ...(ester ? { ester: true as const } : {}) } }];
           });
         });
       }),
@@ -133,8 +137,9 @@ export class Grammar {
 
   /** An ion of a salt (P-65.6.2, P-73, P-77.1): the whole text is its name. */
   ion(charge: "cation" | "anion"): Whole[] {
-    const named = this.group(0).filter((g) => g.end === this.low.length && roleOf(g.group.core) === charge).map((g): Whole => ({ groups: [], name: g.group }));
-    return charge === "cation" ? named : [...named, ...this.esters(0, [], true).filter((w) => !("row" in w.name.core.base && w.name.core.base.row.kind === "class" && !(w.groups.length && partial(w.name.core.base.row)))).map((w): Whole => ({ ...w, free: true }))];
+    const named = this.group(0).filter((g) => g.end === this.low.length && (roleOf(g.group.core) === charge || (charge === "cation" && !!g.group.core.ium && roleOf(g.group.core) === "compound"))).map((g): Whole => ({ groups: [], name: g.group }));
+    const out = charge === "cation" ? [...named, ...this.esters(0, []).filter((w) => w.name.core.ium)] : [...named, ...this.esters(0, [], true).filter((w) => !("row" in w.name.core.base && w.name.core.base.row.kind === "class" && !(w.groups.length && partial(w.name.core.base.row)))).map((w): Whole => ({ ...w, free: true }))];
+    return out.length ? out : this.multiplied(charge);
   }
 
   /** The groups of an ester, each a word of its own, then the acid (P-65.6.3.2.1). */
@@ -342,7 +347,10 @@ export class Grammar {
     for (const f of this.words.at(at, "functional", "class")) {
       if (f.row.handed) continue;
       this.reach(f.end);
-      if (!f.elided) out.push({ end: f.end, core: { from: at, to: f.end, base: { row: f.row }, unsaturated: [], end: null } });
+      const core: Core = { from: at, to: f.end, base: { row: f.row }, unsaturated: [], end: null };
+      if (!f.elided) out.push({ end: f.end, core });
+      // ("hydrazinium", "hydrazin-1-ium-2-sulfonate": a chain with a charge, P-73.1.1.2)
+      else if (CHARGED_CHAIN.test(f.row.structure ?? "")) for (const e of this.ending(f.end, "ion")) if (onParent(e.ending)) out.push({ end: e.end, core: { ...core, to: e.end, end: e.ending } }, ...this.ended({ ...core, to: e.end, ium: e.ending }, e.end, false));
     }
     const kept = this.words.at(at, "parent");
     for (const f of kept) {
@@ -477,7 +485,8 @@ export class Grammar {
   /** A parent as it stands (`whole`: its last vowel is there), and with each suffix or free valence that follows it. */
   private ended(core: Core, at: number, whole: boolean): At<{ core: Core }>[] {
     const out = this.ending(at, "suffix", "ester", "valence", "acyl", "ion").flatMap((e) => (e.ending.row.structure && e.ending.row.kind === "valence" ? [] : [{ end: e.end, core: { ...core, to: e.end, end: e.ending } }]));
-    return whole ? [{ end: at, core }, ...out] : out;
+    const charged = core.ium || !CHARGED.test(this.low) ? [] : this.ending(at, "ion").flatMap((e) => (onParent(e.ending) ? this.ended({ ...core, to: e.end, ium: e.ending }, e.end, false) : []));
+    return [...(whole ? [{ end: at, core }] : []), ...out, ...charged];
   }
 
   private ending(at: number, ...kinds: Row["kind"][]): At<{ ending: Ending }>[] {
@@ -493,6 +502,11 @@ export class Grammar {
     );
   }
 }
+
+/** Whether an ending puts a positive charge on an atom of the parent: "ium", "ylium"; and a name with more after one. */
+export const onParent = ({ row }: Ending): boolean => row.kind === "ion" && !row.structure && row.value !== -1;
+const CHARGED_CHAIN = /^NN$/;
+const CHARGED = /ium(?![\s)]|$)/;
 
 /** Whether a row is a ring to join to others like it: not a word of several compounds without which one ("tolyl", "xylenol"). */
 function ringed(row: Row, isomer?: string): boolean {
