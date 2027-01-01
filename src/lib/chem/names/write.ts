@@ -441,6 +441,8 @@ class Writer {
 
   /** An amide held by its N (P-66.1.1.4.3): "acetamido", "N-methylpropanamido", "benzenesulfonamido". Two acids on the N, and which comes first is not settled here. */
   private amido(x: number, from: number): Part | null {
+    // (an N with a charge is an azaniumyl with an acyl group on it, no amide)
+    if (this.m.atoms[x].charge) return null;
     const acids = this.acyls(x, from);
     if (!acids.length) return null;
     const c = acids[0];
@@ -1439,7 +1441,7 @@ function ionByClass(m: IdentityInput, own: (part: IdentityInput, fourOnN?: Charg
     const made = own(part, fourOnN);
     if (!("none" in made)) found = made;
     return made;
-  }, (n, grouped = false) => times(n, grouped));
+  }, (n, grouped = false) => times(n, grouped), true);
   const of = found as ByClass | null;
   return "none" in ion || !of ? { none: say.noIons } : { ...of, name: ion.name };
 }
