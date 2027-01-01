@@ -213,6 +213,8 @@ class Writer {
       for (const [i, r] of map) {
         const l = stated(r);
         if (l && i < own) to.set(i, other[l] ?? l);
+        // (a hand drawn whose letter hangs on one not drawn: a name without it would leave it out)
+        if (i < own && "why" in r && r.why === "open") throw new NoName(say.noConfiguration);
       }
     const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: this.centres, bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants));
     const why = "stopped" in naming ? (typeof naming.stopped === "object" ? say.noClass(naming.stopped.name) : naming.stopped === "charge" ? say.noIons : naming.stopped === "not built" ? say.noRing : say.tooLarge) : null;

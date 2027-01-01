@@ -45,9 +45,8 @@ const KNOWN: [rule: string, smiles: string, name: string, preferred: boolean][] 
   ["P-44.4.1.12.3", "Cl[C@H](C)/C(=C/C)[C@H](C)Cl", "(2E,4R)-4-chloro-3-[(1S)-1-chloroethyl]pent-2-ene", true],
   ["P-44.4.1.12", "CC[C@H](C)C([C@@H](C)CC)C(C)CC", "(3S)-4-[(2S)-butan-2-yl]-3,5-dimethylheptane", false],
   ["P-44.4.1.12", "CC[C@H](C)C(C(C)CC)C(C)CC", "4-[(2S)-butan-2-yl]-3,5-dimethylheptane", false],
-  // (a centre whose two like branches differ only in that one is stated)
-  ["P-92", "O[C@H]([C@H](C)Cl)C(C)Cl", "(2S,3S)-2,4-dichloropentan-3-ol", false],
-  ["P-92", "[C@@H]1(Cl)[C@H](Cl)[C@H](Cl)C1Cl", "(1R,2s,3S)-1,2,3,4-tetrachlorocyclobutane", false],
+  // (a pseudoasymmetric centre between two hands)
+  ["P-92", "O[C@H]([C@H](C)Cl)[C@@H](C)Cl", "(2R,3r,4S)-2,4-dichloropentan-3-ol", true],
   // (the double bonds of a ring of ten are stated, and the name does not say them)
   ["P-93.5", "C1=C\\C=C/C=C\\C=C/C=C/1", "cyclodeca-1,3,5,7,9-pentaene", false],
   ["P-93.5", "C1=CC=CC=CC=CC=C1", "cyclodeca-1,3,5,7,9-pentaene", true],
