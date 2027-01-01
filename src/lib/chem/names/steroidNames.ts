@@ -1,13 +1,12 @@
 /** A steroid's kept name, with its groups, esters and salts, said as the semisystematic name it stands for (3S-4.3, 3S-4.9): the text the reader then reads. */
-import { CHANGES_PARENT, ESTER_WORDS, INVERTED, STEROID_ACIDS, STEROID_NAMES, STERYLS, type SteroidName } from "./table/steroidNames";
+import { CHANGES_PARENT, ESTER_WORDS, GROUPS, INVERTED, MANY, OLDER_SPELLING, PLACED_ESTER, STEROID_ACIDS, STEROID_NAMES, STERYLS, type SteroidName } from "./table/steroidNames";
 import { TAKEN_OUT } from "./table/stereoparents";
 
-const MANY = ["", "", "di", "tri", "tetra", "penta"];
 const longest = (words: Readonly<Record<string, unknown>>) => Object.keys(words).sort((a, b) => b.length - a.length).join("|");
 const SIDE = "(?:alpha|beta)";
 const NAMES = new RegExp(`^(\\S*?)(${longest(STEROID_NAMES)})(?: (.+))?$`);
 const ACIDS = new RegExp(`^((?:\\S+ )*?)(\\S*?)(${longest(STEROID_ACIDS)})(ic acid(?: .+)?|ate)$`);
-const GROUPS = new RegExp(`(^|[ (\\[-])(${longest(STERYLS)})(?![a-z])`, "g");
+const STERYL_WORDS = new RegExp(`(^|[ (\\[-])(${longest(STERYLS)})(?![a-z])`, "g");
 const INVERT = new RegExp(`^(\\d+)-${INVERTED}-?`);
 const LESS = new RegExp(`^(\\d+(?:,\\d+)*-(?:di|tri)?${TAKEN_OUT})-?`);
 /** "3-O-acetyl", "17-O-methyl": the group on the oxygen at a place. */
@@ -18,7 +17,7 @@ const number = (place: string) => String(parseInt(place, 10));
 
 /** The semisystematic name of a name with a kept one in it; null where it has none, or none that is read; "unclear" where it leaves open where an ester is. */
 export function steroidSaid(typed: string): string | "unclear" | null {
-  const low = typed.trim().toLowerCase().replace(/\u03b1/g, "alpha").replace(/\u03b2/g, "beta").replace(/\s+/g, " ").replace(/\b(estradiol) (?=17-?(?:alpha|beta)$)/, "$1-");
+  const low = typed.trim().toLowerCase().replace(/\u03b1/g, "alpha").replace(/\u03b2/g, "beta").replace(/\s+/g, " ").replace(...OLDER_SPELLING).replace(/\b(estradiol) (?=17-?(?:alpha|beta)$)/, "$1-");
   const name = NAMES.exec(low);
   if (name) return said(STEROID_NAMES[name[2]], name[1], name[3] ?? null);
   const acid = ACIDS.exec(low);
@@ -27,13 +26,13 @@ export function steroidSaid(typed: string): string | "unclear" | null {
     return of && acid[1] + of;
   }
   const sterol = (word: string) => said(STEROID_NAMES[STERYLS[word]], "", "")!;
-  const as = low.replace(GROUPS, (_, before: string, word: string, at: number) => before + (at || before ? `(${sterol(word)})` : sterol(word)));
+  const as = low.replace(STERYL_WORDS, (_, before: string, word: string, at: number) => before + (at || before ? `(${sterol(word)})` : sterol(word)));
   return as === low ? null : as;
 }
 
 /** `ester`: the words after the name, "" for the group at its one OH; `end`: an acid's ending. */
 function said(of: SteroidName, typedBefore: string, ester: string | null, end?: string): string | "unclear" | null {
-  let [before, hydroxy, less, onOxygen] = [typedBefore.replace(/^o(?=estr)/, ""), [...of.hydroxy], "", ""];
+  let [before, hydroxy, less, onOxygen] = [typedBefore, [...of.hydroxy], "", ""];
   for (;;) {
     const invert = INVERT.exec(before);
     const nor = LESS.exec(before);
@@ -55,7 +54,7 @@ function said(of: SteroidName, typedBefore: string, ester: string | null, end?: 
   if (before && (!/^[\d(]/.test(before) || CHANGES_PARENT.test(before))) return null;
   if (of.lead && (before || less)) return null;
   const groups = before ? `${before.replace(/-$/, "")}-` : "";
-  const made = (left: readonly string[], tail: string) => `${of.lead ?? ""}${groups}${onOxygen}${group(left, "hydroxy")}${group(of.oxo ?? [], "oxo")}${of.before ?? ""}${less}${of.parent}${tail}`;
+  const made = (left: readonly string[], tail: string) => `${of.lead ?? ""}${groups}${onOxygen}${group(left, GROUPS.oh)}${group(of.oxo ?? [], GROUPS.o)}${of.before ?? ""}${less}${of.parent}${tail}`;
   if (end) return made(hydroxy, end);
   if (ester == null) return made(hydroxy, /an$|en$/.test(of.parent) && !/^spiro/.test(of.parent) ? "e" : "");
   const words = /^(?:(\d+)(?:alpha|beta)?-)?(di|tri)?(?=.)([a-z0-9,()' -]*(?:ate|ite))$/.exec(ester);
@@ -63,7 +62,7 @@ function said(of: SteroidName, typedBefore: string, ester: string | null, end?: 
   let at = hydroxy;
   if (words?.[1]) at = hydroxy.filter((h) => number(h) === words[1]);
   else if (words?.[2] && MANY[hydroxy.length] !== words[2]) return "unclear";
-  else if (!words?.[2] && hydroxy.length > 1) at = ester === "acetate" && of.acetate ? [of.acetate] : [];
+  else if (!words?.[2] && hydroxy.length > 1) at = ester === PLACED_ESTER && of.acetate ? [of.acetate] : [];
   if (!at.length) return "unclear";
   const many = words?.[1] && words[2] ? null : at.length;
   if (!many) return null;
