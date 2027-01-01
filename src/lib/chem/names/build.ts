@@ -54,7 +54,7 @@ export type Piece = {
    * The steroids in it, its own parent first: the hands the name implies, the rings A to D, the sides said (`next`: the group a side is said
    * of, null for whatever is there beside the parent's own atoms) and, of its own parent only, the side each way of writing a place says.
    */
-  steroids?: { own?: Map<string, string>; hands: Hand3[]; rings: number[][]; bonds: { a: number; b: number }[]; sides: { atom: number; next: number | null; side: string; locant: string }[] }[];
+  steroids?: { own?: Map<string, string>; open?: number[]; hands: Hand3[]; rings: number[][]; bonds: { a: number; b: number }[]; sides: { atom: number; next: number | null; side: string; locant: string }[] }[];
   acids?: { hand: Hand | null; centres: NonNullable<Fragment["centres"]> }[];
 };
 
@@ -388,6 +388,8 @@ export class Builder {
     for (const [k, x] of [a, b].entries()) this.take(out, x, 1, item, item.locants![k]);
     const from = out.atoms.length;
     const f = fragmentOf({ word, kind: "prefix", structure: BRIDGES[word] } as Row);
+    // (one atom between has no place for both its bonds on one carbon)
+    if (a === b && f.joins[0].atom === f.joins[1].atom) return this.stop(say.nowhere(word, on), item);
       out.atoms.push(...f.atoms.map(({ el, charge, h }) => ({ el, charge, h })));
     out.bonds.push(...f.bonds.map((x) => ({ a: x.a + from, b: x.b + from, order: x.order })), ...f.joins.map((j, k) => ({ a: k ? b : a, b: j.atom + from, order: 1 })));
     if (a === b) return out;
@@ -482,10 +484,12 @@ export class Builder {
       const atom = made.places.get(locant);
       if (atom == null || !parent!.rings.some((r) => r.includes(atom))) this.stop(say.noPlace(locant, this.said(core.from, core.to)), core);
       // (of a chain or methyl of the parent the letter is the chain's own, P-101.2.6.1.1)
-      const out = parent!.bonds.flatMap(({ a, b }) => (a === atom ? [b] : b === atom ? [a] : [])).filter((n) => !parent!.rings.some((r) => r.includes(n)));
+      const out = parent!.bonds.flatMap(({ a, b }) => (a === atom ? [b] : b === atom ? [a] : [])).filter((n) => !parent!.rings.some((r) => r.includes(n)) && !parent!.open?.includes(n));
+      const closed = parent!.closed?.find((c) => c.atom === atom);
+      if (closed) return { atom: atom!, next: closed.next, side, locant };
       return { atom: atom!, next: out.length === 1 && parent!.els[out[0]] === "C" ? out[0] : null, side, locant };
     });
-    return { ...made, steroids: [{ own: sides, hands: parent!.hands, rings: parent!.rings, bonds: parent!.bonds, sides: said }] };
+    return { ...made, steroids: [{ own: sides, open: parent!.open, hands: parent!.hands, rings: parent!.rings, bonds: parent!.bonds, sides: [...(parent!.closed ?? []).map((c) => ({ ...c, locant: parent!.locants[c.atom] })), ...said] }] };
   }
 
   /** A chain or ring with its atoms that are not carbon, where the name puts them; each way where it does not say. */

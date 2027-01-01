@@ -31,5 +31,11 @@ export const BRIDGES: Readonly<Record<string, string>> = {
 };
 export const TAKEN_OUT = "nor";
 export const PUT_IN = "homo";
+/** A ring opened (3S-8.1), a ring at the end taken off (3S-7.2), and one more bond (3S-2.10). */
+export const OPENED = "seco";
+export const OFF = "des";
+export const CLOSED = "cyclo";
+/** The methyls between two rings, on the beta side (P-101.2.6): what goes from one of them to a ring goes there from that side. */
+export const ANGULAR = ["18", "19"];
 /** Of two parents that differ in the hand at 24 alone, the one a name is made on where that carbon has none comes first: "ergosta-5,24(28)-diene" (3S-2.4). */
 export const LATER_AT_24 = ["ergostane", "stigmastane", "campestane", "poriferastane"];

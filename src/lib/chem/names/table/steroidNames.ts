@@ -14,6 +14,7 @@ export type SteroidName = {
   acetate?: string;
 };
 const s = (parent: string, hydroxy: string, oxo = "", more: Partial<SteroidName> = {}): SteroidName => ({ parent, hydroxy: hydroxy ? hydroxy.split(" ") : [], ...(oxo ? { oxo: oxo.split(" ") } : {}), ...more });
+const calciol = (words: string[], hydroxy: string, lead: string, parent = "9,10-secocholesta-5,7,10(19)-trien") => Object.fromEntries(words.map((w) => [w, s(parent, hydroxy, "", { lead })]));
 const A = { before: "5alpha-" };
 const B = { before: "5beta-" };
 const ESTRA = "estra-1,3,5(10)-trien";
@@ -42,6 +43,14 @@ export const STEROID_NAMES: Readonly<Record<string, SteroidName>> = {
   smilagenin: s("spirostan", "3beta", "", { ...B, lead: "(25R)-" }),
   testosterone: s("androst-4-en", "17beta", "3"),
   tigogenin: s("spirostan", "3beta", "", { ...A, lead: "(25R)-" }),
+  // (the D vitamins, table 3 of 3S-9.1, with the other names its first column has)
+  ...calciol(["calciol", "cholecalciferol", "vitamin d3"], "3", "(5Z,7E)-(3S)-"),
+  ...calciol(["calcidiol", "25-hydroxycholecalciferol"], "3 25", "(5Z,7E)-(3S)-"),
+  ...calciol(["calcitriol", "1,25-dihydroxycholecalciferol"], "1 3 25", "(5Z,7E)-(1S,3R)-"),
+  ...calciol(["alfacalcidol"], "1 3", "(5Z,7E)-(1S,3R)-"),
+  ...calciol(["ercalciol", "ergocalciferol", "vitamin d2"], "3", "(5Z,7E,22E)-(3S)-", "9,10-secoergosta-5,7,10(19),22-tetraen"),
+  ...calciol(["tacalciol"], "3", "(6E)-(3S)-", "9,10-secocholesta-5(10),6,8-trien"),
+  ...calciol(["(6z)-tacalciol"], "3", "(6Z)-(3S)-", "9,10-secocholesta-5(10),6,8-trien"),
 };
 /** The acids, by what stands before "ic acid" and "ate". The two deoxy ones are no rows of the table: they are cholic acid without the OH at 7, and at 12. */
 export const STEROID_ACIDS: Readonly<Record<string, SteroidName>> = {

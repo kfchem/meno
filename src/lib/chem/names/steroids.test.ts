@@ -42,6 +42,6 @@ describe("a steroid's name, each way it is written", () => {
     ["ergosta-5,24(28)-dien-3beta-ol", "ergosta-5,24(24^1)-dien-3beta-ol"],
   ])("%s = %s", same);
   it("says nothing of 5 where the name does not", () => { const r = one("androstane"); expect(typeof r === "string" ? r : r.input.atoms[4].tetra).toBeUndefined(); });
-  it.each(["17alpha-ethynyl-17alpha-hydroxyandrost-4-en-3-one", "5alpha-androst-4-ene", "20beta-hydroxy-5beta-pregnane", "9,10-secocholestane"])("is not read: %s", (n) => expect(typeof one(n)).toBe("string"));
+  it.each(["17alpha-ethynyl-17alpha-hydroxyandrost-4-en-3-one", "5alpha-androst-4-ene", "20beta-hydroxy-5beta-pregnane", "2,10-secocholestane"])("is not read: %s", (n) => expect(typeof one(n)).toBe("string"));
   it.each(["5beta-cardanolide", "3beta,14-dihydroxy-5beta-card-20(22)-enolide", "bufa-20,22-dienolide", "(25R)-5alpha-spirostan-3beta-ol", "5alpha-furostan", "gonane", "D-homo-5alpha-androstane", "A-nor-5alpha-androstane"])("is read: %s", (n) => expect(typeof one(n)).toBe("object"));
 });
