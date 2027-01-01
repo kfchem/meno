@@ -173,6 +173,19 @@ function isHydrocarbon({ core: { base, end }, items }: Group): boolean {
 }
 /** A group held by a carbon that has carbon and hydrogen only beside it: what an acid's oxygen holds in an ester, not an acyl group or a cyano group. */
 const byCarbon = ({ atoms, bonds, join }: Piece): boolean => !!join && atoms[join.atom].el === "C" && bonds.every(({ a, b }) => (a !== join.atom && b !== join.atom) || atoms[a === join.atom ? b : a].el === "C");
+/** An acyl group of a carboxylic acid, held by its carbon: "acetyl", not "carboxy" or "carbamoyl"; nor "formyl", which is as often an aldehyde's. */
+const ofAcyl = ({ atoms, bonds, join }: Piece): boolean => {
+  if (!join || join.order !== 1 || atoms[join.atom].el !== "C") return false;
+  const beside = bonds.flatMap(({ a, b, order }) => (a === join.atom ? [{ el: atoms[b].el, order }] : b === join.atom ? [{ el: atoms[a].el, order }] : []));
+  return beside.length === 2 && beside.some((x) => x.el === "O" && x.order === 2) && beside.every((x) => x.el === "C" || (x.el === "O" && x.order === 2));
+};
+/** The oxygens of the hydroxy groups of a carboxylic acid or its anion; none where the parent is no such acid. */
+function hydroxyOfAcid({ atoms, bonds }: Piece): number[] {
+  const near = (i: number) => bonds.flatMap(({ a, b, order }) => (a === i ? [{ i: b, order }] : b === i ? [{ i: a, order }] : []));
+  const carboxyl = (c: number) => atoms[c].el === "C" && near(c).some((x) => atoms[x.i].el === "O" && x.order === 2) && near(c).some((x) => atoms[x.i].el === "O" && x.order === 1);
+  if (!atoms.some((_, i) => carboxyl(i))) return [];
+  return atoms.flatMap((a, i) => (a.el === "O" && a.h === 1 && !a.charge && near(i).length === 1 && atoms[near(i)[0].i].el === "C" && !carboxyl(near(i)[0].i) ? [i] : []));
+}
 /** What atoms with hydrogen hold in a name whose brackets are left out: carbon any group, nitrogen one by C, O or S, sulfur one by C; an OH is never meant for it. */
 const HOLDS: Readonly<Record<string, RegExp>> = { C: /./, N: /^(C|O|S)$/, S: /^C$/ };
 /** The group whose word comes first in an item: what stands right before the item is on this one, if on any. */
@@ -632,6 +645,12 @@ export class Builder {
         const nitrogens = [...new Set(p.places.values())].filter((a) => p.atoms[a].el === "N" && p.atoms[a].h > 0).sort((a, b) => a - b);
         const ways = choices(nitrogens.map((a) => p.atoms[a].h), item.n);
         if (ways.length) return this.few(ways).map((w) => this.joined(p, q, w.map((k) => nitrogens[k]), item, ways.length > 1 ? ["place"] : []));
+      }
+      // (an acyl group before an acid that has a hydroxy group by its own name is that group's ester: "acetylcarnitine", "benzoylglycolic acid")
+      if ("row" in g.core.base && !g.core.base.row.amino && g.core.base.row.kind === "functional" && !g.core.end && ofAcyl(q)) {
+        const oxygens = hydroxyOfAcid(p);
+        const ways = choices(oxygens.map(() => 1), item.n);
+        if (ways.length) return this.few(ways).map((w) => this.joined(p, q, w.map((k) => oxygens[k]), item, ways.length > 1 ? ["place"] : []));
       }
       // (the O of an amino acid's carboxyl group holds a group only where the name says its place: "O4-")
       const said = "row" in g.core.base && g.core.base.row.amino ? [...p.places].filter(([l]) => /^O\d$/.test(l)).map(([, a]) => a) : [];
@@ -1098,7 +1117,9 @@ export class Builder {
     if (first && e.n === 1) return [raised([0], [])];
     const ways = this.few(choices(p.bonds.map((b) => (full.includes(b.a) || full.includes(b.b) ? 0 : 1)), e.n)).filter((w) => p.atoms.every((a, i) => a.h >= more * w.filter((k) => p.bonds[k].a === i || p.bonds[k].b === i).length));
     if (!ways.length) this.stop(say.nowhere(e.row.word.replace(/[()]/g, ""), this.said(core.from, core.to)), core);
-    return ways.map((w) => raised(w, ways.length > 1 ? ["place"] : []));
+    // (two double bonds on one carbon are the last that are meant: "hexadienoic acid")
+    const cumulated = (w: readonly number[]) => w.some((k, i) => w.some((l, j) => j > i && [p.bonds[l].a, p.bonds[l].b].some((a) => a === p.bonds[k].a || a === p.bonds[k].b)));
+    return [...ways.filter((w) => !cumulated(w)), ...ways.filter(cumulated)].map((w) => raised(w, ways.length > 1 ? ["place"] : []));
   }
 
   /**
