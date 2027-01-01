@@ -73,7 +73,7 @@ describe("words on their way", () => {
 });
 
 describe("words changed where they stand, by no hand", () => {
-  const here = (a: Words, b: Words, by: "words" | "letters" | "lines" = "words") => wordsBetween(a, b, sizes, ACS_LABEL_SET, by);
+  const here = (a: Words, b: Words) => wordsBetween(a, b, sizes, ACS_LABEL_SET, "words");
 
   it("a word written otherwise keeps its letters; one that is another goes whole", () => {
     const comma = here(words("reflux"), words("refluxed, 4 h"));

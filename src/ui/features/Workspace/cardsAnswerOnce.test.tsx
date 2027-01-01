@@ -8,7 +8,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MotionGlobalConfig, PresenceContext } from "motion/react";
 import { inventedChain } from "../../../testing/inventedChain";
-import type { PythonPlugin } from "../../../lib/plugins";
+import type { PythonPlugin } from "../../../lib/calc/catalog";
 import type { Molecule3D } from "./store/types";
 import { WRITERS } from "../../../lib/io/writers";
 import { chainsAsked } from "./chem/chainProtonation";

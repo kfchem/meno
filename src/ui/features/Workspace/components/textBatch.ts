@@ -439,7 +439,7 @@ export class TextBatch {
       t.fillOpacity = 0;
       // (by naught, it would be no outline at all)
       t.outlineWidth = (out + at.out || 1e-6) * t.fontSize;
-      t.outlineColor = t.color;
+      t.outlineColor = t.color ?? t.outlineColor;
       t.outlineOpacity = w.level * at.strength;
       const px = x + (other ? other.x - x : 0) * over + ((1 - kx) * w0) / 2;
       const py = y + (other ? other.y - y : 0) * over + ((1 - ky) * h0) / 2;
