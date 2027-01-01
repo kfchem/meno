@@ -61,10 +61,10 @@ const joinedBefore = (word: string, rest: string) => STEROID_AFTER.test(rest) ||
 const wordAfter = (words: readonly string[]) => new RegExp(`^(?:${words.join("|")})(?:[)\\]} ]|$)`);
 const ONE_PLACE_AFTER = wordAfter(ONE_PLACE);
 const RING_AFTER = wordAfter(ONE_PLACE_FOR_RING);
-export type Item = { /** A "phenyl" that begins a word of the parent's as well. */ held?: boolean; from: number; to: number; locants: string[] | null; n: number; group: Group | "acid hydrogen"; /** What joins two places, or one more bond between them: its word. */ bridge?: string; /** ... of a parent that is no steroid, flavonoid or lignan. */ anyParent?: true; /** An acyl word right after another group, and whether the two stand in the order of their letters (P-14.5). */ close?: { ordered: boolean }; /** Said to be on the parent's nitrogen, and only tried on the group after it. */ apart?: boolean; /** As `close`, of any other word without brackets or a place. */ strung?: { ordered: boolean } };
+export type Item = { /** It stands before the "perfluoro" of its parent, and keeps its hydrogens. */ beforePerfluoro?: true; /** A "phenyl" that begins a word of the parent's as well. */ held?: boolean; from: number; to: number; locants: string[] | null; n: number; group: Group | "acid hydrogen"; /** What joins two places, or one more bond between them: its word. */ bridge?: string; /** ... of a parent that is no steroid, flavonoid or lignan. */ anyParent?: true; /** An acyl word right after another group, and whether the two stand in the order of their letters (P-14.5). */ close?: { ordered: boolean }; /** Said to be on the parent's nitrogen, and only tried on the group after it. */ apart?: boolean; /** As `close`, of any other word without brackets or a place. */ strung?: { ordered: boolean } };
 export type Hydro = { from: number; to: number; locants: string[] | null; n: number };
 export type Stereo = { word: string } | { label: string; locant: string };
-export type Group = { /** "perfluoro" before it: fluorine for every hydrogen on its carbon atoms. */ perfluoro?: true; stereo: Stereo[]; items: Item[]; core: Core; /** Said before its groups, of them and of the parent. */ isotopes?: Isotope[]; /** Its group stands right before it without brackets: "row" where it is a word that stands alone too, and can be meant to hold it. */ loose?: "bracket" | "acyl" | "row"; hydro?: Hydro[] };
+export type Group = { /** "perfluoro" in it, and where: fluorine for every hydrogen on carbon of what stands after it. */ perfluoro?: number; stereo: Stereo[]; items: Item[]; core: Core; /** Said before its groups, of them and of the parent. */ isotopes?: Isotope[]; /** Its group stands right before it without brackets: "row" where it is a word that stands alone too, and can be meant to hold it. */ loose?: "bracket" | "acyl" | "row"; hydro?: Hydro[] };
 /** `free`: the acid groups that no group is named for have lost their hydrogen: an anion. */
 /** What joins like parents: a word of the table or a group with several free valences, and what each of those has at its end: "ethane-1,2-diylbis(oxy)". */
 export type Centre = { from: number; to: number; of: Joint; /** What is on each of its ends, from the centre outwards: "oxy" and "ethane-2,1-diyl" of "bis(oxyethane-2,1-diyl)". */ arms?: { of: Joint[]; n: number }[] };
@@ -225,7 +225,7 @@ export class Grammar {
       const from = at + PERFLUORO.length + (this.low[at + PERFLUORO.length] === "-" ? 1 : 0);
       this.reach(from);
       // (not before a group without a place: "perfluorohexyloctane" has its fluorine on the hexyl, "perfluoromethylcyclohexane" on all of it)
-      for (const g of this.group(from)) if (!g.group.items.some((i) => !i.locants)) out.push({ end: g.end, group: { ...g.group, perfluoro: true } });
+      for (const g of this.group(from)) if (!g.group.items.some((i) => !i.locants)) out.push({ end: g.end, group: { ...g.group, perfluoro: at } });
     }
     const marks = this.words.marks(at);
     if (marks) {

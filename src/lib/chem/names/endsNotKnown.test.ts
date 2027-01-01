@@ -37,6 +37,12 @@ describe("names whose end was not known", () => {
       ["perfluorobenzene", "Fc1c(F)c(F)c(F)c(F)c1F"],
     ]);
     expect(readName("perfluorohexyloctane")).toHaveProperty("stopped");
+    // (what stands before the word keeps its hydrogens)
+    same([
+      ["2,2-bis(4-hydroxyphenyl)perfluoropropane", "Oc1ccc(cc1)C(c1ccc(O)cc1)(C(F)(F)F)C(F)(F)F"],
+      ["N-ethylperfluorobutane-1-sulfonamide", "CCNS(=O)(=O)C(F)(F)C(F)(F)C(F)(F)C(F)(F)F"],
+      ["perfluoro-2-methylpropane", "FC(C(F)(F)F)(C(F)(F)F)C(F)(F)F"],
+    ]);
   });
   it("reads the amide of beta-alanine, N being the amide's (P-66.1.1.3.1.1)", () => {
     same([

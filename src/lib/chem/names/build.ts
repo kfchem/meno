@@ -23,7 +23,7 @@ import { meantPlace } from "./meantPlaces";
 import type { Meant } from "./meantPlaces";
 import * as say from "./refusals";
 
-export type Atom = { el: string; charge: number; h: number; isotope?: number };
+export type Atom = { el: string; charge: number; h: number; isotope?: number; /** Of a group before "perfluoro". */ hydrogensStay?: true };
 export type Bond = { a: number; b: number; order: number };
 /** What a name says of a configuration, for the atoms from `from` to `to`; `atom` and `next` where it gives the place. */
 export type Mark = { label: string; locant: string; atom?: number; next?: number; from: number; to: number; /** Said before like parents, in one bracket for all of them. */ ofAll?: true; /** What is said is an isotope (./isotopes). */ isotope?: IsotopeMark };
@@ -186,7 +186,7 @@ function perfluorinated(p: Piece): Piece {
   p.atoms.forEach((a, i) => {
     const aldehyde = p.bonds.some((b) => b.order === 2 && (b.a === i || b.b === i) && p.atoms[b.a === i ? b.b : b.a].el === "O");
     const n = a.h - (p.arms ?? []).filter((x) => x === i).length;
-    if (a.el !== "C" || aldehyde || n < 1) return;
+    if (a.el !== "C" || a.hydrogensStay || aldehyde || n < 1) return;
     out.atoms[i].h -= n;
     for (let k = 0; k < n; k++) out.bonds.push({ a: i, b: out.atoms.push({ el: "F", charge: 0, h: 0 }) - 1, order: 1 });
   });
@@ -524,7 +524,8 @@ export class Builder {
   }
 
   group(said: Group): Piece[] {
-    if (said.perfluoro) return this.group({ ...said, perfluoro: undefined }).map(perfluorinated);
+    const { perfluoro } = said;
+    if (perfluoro != null) return this.group({ ...said, perfluoro: undefined, items: said.items.map((i) => (i.from < perfluoro ? { ...i, beforePerfluoro: true as const } : i)) }).map(perfluorinated);
     const g = inItsForm(placedByHands(said));
     const filled = "row" in g.core.base ? g.core.base.row.filled : undefined;
     const count = g.items.reduce((n, i) => n + i.n, 0);
@@ -766,7 +767,8 @@ export class Builder {
   private item(p: Piece, item: Item, g: Group): Piece[] {
     if (item.bridge) return [this.bridged(p, item, item.bridge, this.said(g.core.from, g.core.to), new Map(g.stereo.flatMap((s) => ("label" in s ? [[s.locant, s.label] as const] : []))))];
     const on = this.said(g.core.from, g.core.to);
-    const made = item.group === "acid hydrogen" ? [] : this.group(item.group);
+    const all = item.group === "acid hydrogen" ? [] : this.group(item.group);
+    const made = item.beforePerfluoro ? all.map((q) => ({ ...q, atoms: q.atoms.map((a) => ({ ...a, hydrogensStay: true as const })) })) : all;
     const short = item.group !== "acid hydrogen" && "row" in item.group.core.base && item.group.core.base.row.onAmino;
     if (short && !("row" in g.core.base && g.core.base.row.amino)) this.stop(say.aminoOnly(this.said(item.from, item.to)), item);
     // ("1,1-dioxidopenam": the charge on oxygen is the older way to write S=O, P-65.6.3.5.2)
