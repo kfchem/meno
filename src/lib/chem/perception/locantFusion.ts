@@ -5,7 +5,8 @@
  *
  * A ring is laid out by the directions its bonds face, in degrees. A ring of six has one shape. Those of other sizes have several, and how far
  * a ring may be drawn out of shape is a matter of the eye (P-25.3.2.3.2): the two sets here (`free`) are both to be tried, and a system
- * that they number differently is not numbered.
+ * that they number differently is not numbered. Three rings about one of seven or eight cannot be drawn with
+ * the first set at all: then the smallest ring is the one out of shape (P-25.3.2.3.2), a ring of six on its side (`TURNED`).
  */
 import * as ownMath from "../../ownMath";
 
@@ -34,6 +35,8 @@ const FREE: Record<number, number[][]> = {
   5: every(...SHAPES[5], [60, 120, 180, 240, 300], [0, 60, 120, 180, 240]),
   7: every(...SHAPES[7], [0, 60, 90, 120, 180, 240, 300], [0, 30, 60, 120, 180, 240, 300]),
 };
+
+const TURNED: Record<number, number[][]> = { ...SHAPES, 6: [HEXAGON, HEXAGON.map((d) => d + 30)] };
 
 /** The rings with every bond two of them share run the other way round in each, as on a page; null where they cannot be. */
 function oriented(rings: readonly (readonly number[])[]): number[][] | null {
@@ -178,10 +181,16 @@ export type Oriented = [Numbered[] | null, Numbered[] | null, Numbered[]];
 export function orientations(rings: readonly (readonly number[])[], carbon: (a: number) => boolean, free: boolean): Oriented | null {
   const way = oriented(rings);
   if (!way || way.some((r) => r.length > 8)) return null;
+  // (whether there is a way at all is the same for its mirror image)
+  const usual = layouts(way, SHAPES);
+  const turned = !!usual && !usual.length;
+  const shapes = turned ? TURNED : free ? FREE : SHAPES;
+  // (a ring smaller than six would be the one out of shape, and which way is open)
+  if (turned && (way.length !== 4 || way.some((r) => r.length < 6))) return null;
   let best: number[] | null = null;
   let kept: { laid: Laid; counted: number[] }[] = [];
   for (const side of [way, way.map((r) => r.slice().reverse())]) {
-    const all = layouts(side, free ? FREE : SHAPES);
+    const all = layouts(side, shapes);
     if (!all) return null;
     for (const laid of all) {
       const counted = counts(laid);
@@ -192,6 +201,8 @@ export function orientations(rings: readonly (readonly number[])[], carbon: (a: 
       kept.push({ laid, counted });
     }
   }
+  // (with fewer in a row another ring out of shape might give more)
+  if (turned && best?.[0] !== -3) return null;
   const ways = kept.map(({ laid, counted }) => ({ way: numbered(laid, carbon), counted }));
   const [two, three, four] = [2, 3, 4].map((n) => {
     const left = ways.filter((w) => !ways.some((o) => less(o.counted.slice(0, n), w.counted.slice(0, n)))).map((w) => w.way);
