@@ -25,6 +25,8 @@ const whole = (word: string, p: Parent, more: Partial<Row> = {}): Row => ({ word
 /** The hand of each sign, (-)- being the mirror image of (+)-. */
 const mirror = (hand: string) => hand.replace(/[RS]/g, (c) => (c === "R" ? "S" : "R"));
 const signs = (plus: string): Partial<Row> => ({ hands: { "+": plus, "-": mirror(plus) } });
+/** ... of a word whose centres stand to each other in one way, and the sign of the one met in nature. */
+const met = (sign: "+" | "-", plus: string): Partial<Row> => ({ ...signs(plus), related: sign === "+" ? plus : mirror(plus) });
 /** E where the name is alone. */
 const trans = (place: string): Partial<Row> => ({ marks: `${place}E`, hands: { "trans-": `${place}E`, "cis-": `${place}Z`, "(E)-": `${place}E`, "(Z)-": `${place}Z` } });
 
@@ -37,6 +39,7 @@ const FLAVAN = parent(`C1CC(OC2=CC=CC=C12)${PHENYL}`, `4 3 2 1 8a 8 7 6 5 4a ${P
 const COUMARIN = parent("O=C1C=CC2=CC=CC=C2O1", "- 2 3 4 4a 5 6 7 8 8a 1");
 const STILBENE = parent(`C(=C${PHENYL})${PHENYL}`, `\u03b1' \u03b1 1 2 3 4 5 6 ${PRIMED}`);
 const CATECHIN = bearing(FLAVAN, "3 5 7 3' 4'");
+const GALLOCATECHIN = bearing(FLAVAN, "3 5 7 3' 4' 5'");
 
 const CLASSES: Row[] = [
   whole("flavone", FLAVONE),
@@ -64,9 +67,11 @@ const PHENOLS: Row[] = [
   whole("galangin", bearing(FLAVONE, "3 5 7")),
   whole("naringenin", bearing(FLAVANONE, "5 7 4'"), signs("2R")),
   whole("hesperetin", bearing(FLAVANONE, "5 7 3'", "4'"), signs("2R")),
-  whole("taxifolin", bearing(FLAVANONE, "3 5 7 3' 4'"), signs("2R,3R")),
-  whole("catechin", CATECHIN, signs("2R,3S")),
-  whole("epicatechin", CATECHIN, signs("2S,3S")),
+  whole("taxifolin", bearing(FLAVANONE, "3 5 7 3' 4'"), met("+", "2R,3R")),
+  whole("catechin", CATECHIN, met("+", "2R,3S")),
+  whole("epicatechin", CATECHIN, met("-", "2S,3S")),
+  whole("gallocatechin", GALLOCATECHIN, met("+", "2R,3S")),
+  whole("epigallocatechin", GALLOCATECHIN, met("-", "2S,3S")),
   whole("genistein", bearing(ISOFLAVONE, "5 7 4'")),
   whole("daidzein", bearing(ISOFLAVONE, "7 4'")),
   whole("resveratrol", bearing(STILBENE, "3 5 4'"), trans("\u03b1")),
@@ -85,7 +90,7 @@ const OTHERS: Row[] = [
   whole("capsaicin", parent("O=C(CCCCC=CC(C)C)NCC1=CC(OC)=C(O)C=C1", "- 1 2 3 4 5 6 7 8 - - - - - - - - - - - - -"), { marks: "6E" }),
   whole("piperine", parent("O=C(C=CC=CC1=CC2=C(C=C1)OCO2)N1CCCCC1", "- 1 2 3 4 5 - - - - - - - - - - - - - - -"), { marks: "2E,4E" }),
   whole("estragole", parent("COC1=CC=C(CC=C)C=C1", "- - - - - - - - - - -")),
-  whole("isopulegol", parent("CC1CCC(C(C)=C)C(O)C1", "- 5 4 3 2 - - - 1 - 6"), signs("1S,2R,5S")),
+  whole("isopulegol", parent("CC1CCC(C(C)=C)C(O)C1", "- 5 4 3 2 - - - 1 - 6"), met("-", "1S,2R,5S")),
   whole("perillyl alcohol", parent(`OC${CYCLOHEXENE}`, "- 7 1 2 3 4 5 6 8 9 10"), signs("4R")),
   whole("perillyl", parent(`*C${CYCLOHEXENE}`, "7 1 2 3 4 5 6 8 9 10"), { kind: "prefix" }),
   whole("perillaldehyde", parent(`O=C${CYCLOHEXENE}`, "- 7 1 2 3 4 5 6 8 9 10"), signs("4R")),

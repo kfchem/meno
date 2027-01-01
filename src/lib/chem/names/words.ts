@@ -36,6 +36,8 @@ const SAID = new Map<string, Map<Row, Row>>();
 for (const row of TABLE)
   for (const [key, marks] of Object.entries(row.hands ?? {}))
     for (const word of SIGNS[key] ?? [key.toLowerCase()]) SAID.set(word, (SAID.get(word) ?? new Map<Row, Row>()).set(row, { ...row, marks }));
+/** The configuration and its mirror image. */
+const bothOf = (hand: string) => [hand, hand.replace(/[RS]/g, (c) => (c === "R" ? "S" : "R"))];
 /** A place with a bonding number behind it: "1\u03bb6", "1lambda^6". */
 const BONDED = new RegExp(`(\\d+)(?:(?:${LAMBDAS.map((l) => l.replace("^", "\\^")).join("|")})(\\d))?([,-])`, "y");
 
@@ -58,6 +60,11 @@ export class Words {
   constructor(readonly text: Text) {}
 
   at(place: number, ...kinds: Kind[]): Found[] {
+    return this.found(place, kinds).flatMap((f) => (f.row.related ? bothOf(f.row.related).map((marks) => ({ ...f, row: { ...f.row, marks } })) : [f]));
+  }
+
+  /** ... as the table has them: a word of two mirror images is one row. */
+  private found(place: number, kinds: readonly Kind[]): Found[] {
     let all = this.known.get(place);
     if (!all) this.known.set(place, (all = finder(this.text.low, place)));
     return all.filter((f) => kinds.includes(f.row.kind));
@@ -176,7 +183,7 @@ export class Words {
   /** A known compound or its group with a word before it that says its configuration: "(-)-menthol", "l-menthyl", "9-cis-retinal". */
   said(place: number): Found[] {
     return [...SAID].flatMap(([word, rows]) =>
-      this.text.low.startsWith(word, place) ? this.at(place + word.length, "functional", "prefix").flatMap((f) => (rows.has(f.row) && !f.elided ? [{ ...f, row: rows.get(f.row)! }] : [])) : [],
+      this.text.low.startsWith(word, place) ? this.found(place + word.length, ["functional", "prefix"]).flatMap((f) => (rows.has(f.row) && !f.elided ? [{ ...f, row: rows.get(f.row)! }] : [])) : [],
     );
   }
 
