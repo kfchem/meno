@@ -23,6 +23,8 @@ const NAMES: [string, string, string][] = [
   ["a ring of carbon, P-25.3.8.1", "7H-benzo[7]annulene", "C1C=Cc2ccccc2C=C1"],
   ["and two on it", "5H-dibenzo[a,d][7]annulene", "C1c2ccccc2C=Cc2ccccc12"],
   ["hydrogen that a suffix asks for", "pyrido[2,3-d]pyrimidin-7(8H)-one", "O=C1C=Cc2cncnc2N1"],
+  ["its own brackets do not count among those round a group, P-16.5.4.1.2", "(imidazo[1,2-a]pyridin-3-yl)methanol", "OCc1cnc2ccccn12"],
+  ["nor in the next pair", "4-[(dibenzo[b,d]furan-4-yl)methyl]pyridine", "C(c1ccncc1)c1cccc2c1oc1ccccc12"],
 ];
 
 describe("a fused system named from its parts", () => {
