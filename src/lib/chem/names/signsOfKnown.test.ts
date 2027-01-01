@@ -33,8 +33,6 @@ describe("a known name after its sign", () => {
     ["(-)-quinidine", mirror(QUINIDINE)],
     ["(-)-cocaine", COCAINE],
     ["(+)-cocaine", mirror(COCAINE)],
-    ["(+)-testosterone", TESTOSTERONE],
-    ["(-)-testosterone", mirror(TESTOSTERONE)],
     // a capital beside the sign says no more than the sign
     ["D-(-)-morphine", MORPHINE],
     ["L-(-)-cocaine", COCAINE],
@@ -53,17 +51,20 @@ describe("a known name after its sign", () => {
     expect(read("(+)-pseudoephedrine hydrochloride")).toEqual([id("C[C@H](NC)[C@@H](O)c1ccccc1.Cl")]);
   });
 
-  it("is an ester's own, where that is known", () => {
-    expect(read("(+)-testosterone propionate")).toEqual([id(`${TESTOSTERONE}C(=O)CC`)]);
-    expect(read("(-)-testosterone propionate")).toEqual([id(`${mirror(TESTOSTERONE)}C(=O)CC`)]);
-    expect(read("(-)-testosterone butanoate")).toEqual([TESTOSTERONE, mirror(TESTOSTERONE)].map((s) => id(`${s}C(=O)CCC`)));
+  it("gives both hands where the sign is not known here, the word's own first", () => {
+    const both = [TESTOSTERONE, mirror(TESTOSTERONE)];
+    for (const sign of ["(+)", "(-)"]) {
+      expect(read(`${sign}-testosterone`), sign).toEqual(both.map(id));
+      expect(read(`${sign}-testosterone butanoate`), sign).toEqual(both.map((s) => id(`${s}C(=O)CCC`)));
+      expect(read(`${sign}-strychnine`), sign).toHaveLength(2);
+    }
   });
 
   it("says D or L before a sugar with its sign", () => {
-    expect(read("D-(+)-sucrose")).toEqual(read("sucrose"));
-    expect(read("L-(-)-sucrose")).toEqual(read("(-)-sucrose"));
-    expect(read("(-)-sucrose")).not.toEqual(read("sucrose"));
-    expect(read("L-(+)-sucrose")).toBe('Hand and sign do not go together: "L-sucrose" is the (-) one.');
+    expect(read("D-(+)-maltose")).toEqual(read("maltose"));
+    expect(read("L-(-)-maltose")).toEqual(read("(-)-maltose"));
+    expect(read("(-)-maltose")).not.toEqual(read("maltose"));
+    expect(read("L-(+)-maltose")).toBe('Hand and sign do not go together: "L-maltose" is the (-) one.');
   });
 
   it("has each word of the table read by itself, and both of its hands", () => {
@@ -81,6 +82,11 @@ describe("a known name after its sign", () => {
     expect([...SIGN_OF_KNOWN.keys()].filter((w) => settled.has(w))).toEqual([]);
     expect([...OF_D_SUGARS].filter((w) => !SIGN_OF_KNOWN.has(w))).toEqual([]);
   });
+});
+
+it("answers a word that every table of the program has of its own", () => {
+  expect(read("constructor")).toBe('"constructor" is no part of a name Meno knows.');
+  expect(read("methyl constructor")).toBe('Not read after "methyl": "constructor" is no part of a name Meno knows.');
 });
 
 describe("a sign inside a name", () => {

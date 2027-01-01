@@ -163,13 +163,15 @@ const SAID = /\(\d*[a-z]?'*[RS](?:[,)\d])|,\d*[a-z]?'*[RS]\)|alpha|beta|\u03b1|\
  * it may be the mirror image that is meant, so both are given, the word's own first. Only a sign before the whole name: one inside it is a part's,
  * and says nothing of the hands of the rest ("quinine (+)-2-chloropropanoate").
  */
-function ofUnknownSign(name: string, read: (name: string) => NameRead, reading: (m: IdentityInput) => Reading): NameRead | null {
+function ofUnknownSign(name: string, read: (name: string) => NameRead, whole: (name: string) => NameRead, reading: (m: IdentityInput) => Reading): NameRead | null {
   const m = SIGNED.exec(name);
   const unsigned = name.slice(m?.[0].length);
   if (!m || m.index || m[1] || SAID.test(unsigned)) return null;
-  const r = read(name);
-  const contrary = `(${m[2] === "+" ? "-" : "+"})-${unsigned}`;
-  if ("stopped" in r || ids(r) !== ids(read(contrary))) return null;
+  const written = read(name);
+  const contrary = read(`(${m[2] === "+" ? "-" : "+"})-${unsigned}`);
+  // (a known name is read by itself only, and not with a sign: "(-)-strychnine")
+  const r = "stopped" in written && "stopped" in contrary ? whole(unsigned) : written;
+  if ("stopped" in r || (r === written && ids(r) !== ids(contrary))) return null;
   const made = new Map(r.readings.map((x) => [x.identity, x]));
   for (const { input } of r.readings) if (input.atoms.some((a) => a.tetra)) { const x = reading(mirrored(input)); made.set(x.identity, made.get(x.identity) ?? x); }
   return made.size > r.readings.length ? { readings: [...made.values()] } : null;
@@ -183,5 +185,5 @@ export function signRead(typed: string, read: (name: string) => NameRead, readin
     const r = read(other);
     return "stopped" in r ? { stopped: { ...r.stopped, at: 0, to: name.length } } : r;
   }
-  return ofKnownName(name, read, reading) ?? bySign(name, read) ?? meso(name, read, reading) ?? (asWritten && ofUnknownSign(name, asWritten, reading));
+  return ofKnownName(name, read, reading) ?? bySign(name, read) ?? meso(name, read, reading) ?? (asWritten && ofUnknownSign(name, asWritten, read, reading));
 }
