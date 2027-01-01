@@ -58,3 +58,25 @@ describe("a space that a line break left after a hyphen", () => {
   // (a name turned round has its groups after a comma, and its spaces are its own)
   refused(["acetic acid, chloro- 2-"]);
 });
+
+const ado = (x: string) => `Nc1ncnc2c1ncn2[C@@H]1O[C@H](C${x})[C@@H](O)[C@H]1O`;
+// The adenosyl amino acids: the hand of the L-amino acid where none is said, that of the sulfonium sulfur left open
+describe("an adenosyl group on the sulfur or selenium of an amino acid", () => {
+  const acid = (x: string) => ado(`${x}CC[C@H](N)C(=O)O`);
+  only([
+    ["S-adenosylhomocysteine", acid("S")],
+    ["S-(5'-adenosyl)-L-homocysteine", acid("S")],
+    ["S-adenosylcysteine", ado("SC[C@H](N)C(=O)O")],
+    ["S-adenosylmethionine", acid("[S+](C)")],
+    ["S-adenosylmethioninamine", ado("[S+](C)CCCN")],
+    ["Se-adenosyl-L-selenomethionine", acid("[Se+](C)")],
+    ["Se-adenosylselenohomocysteine", acid("[Se]")],
+  ]);
+});
+
+describe("a small d before mannitol, and nitric acid by itself", () => {
+  only([
+    ["d-mannitol", "OC[C@@H](O)[C@@H](O)[C@H](O)[C@H](O)CO"],
+    ["nitric acid", "O=[N+]([O-])O"], // P-67.1.1.1
+  ]);
+});
