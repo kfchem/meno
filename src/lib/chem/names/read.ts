@@ -214,6 +214,12 @@ function readGiven(typed: string, signed = true): NameRead {
   const groups = new Map<string, NonNullable<ReturnType<typeof sugarNamed>>>();
   /** What bears a sugar; the coloured cations do too: "cyanidin 3-O-beta-D-glucopyranoside". */
   const byItself = (word: string) => part(word, CATION_NAMED.test(word) ? "cation" : "compound");
+  /** What bears a sugar's group may be an ion by its own ending, "1-(beta-D-ribofuranosyl)pyridin-1-ium", as a whole name may (orIon). */
+  const orCation = (word: string) => {
+    const plain = byItself(word);
+    const ion = "stopped" in plain ? part(word, "cation") : plain;
+    return "stopped" in ion ? plain : ion;
+  };
   const ofGroup = (word: string): NonNullable<ReturnType<typeof sugarNamed>> => {
     const known = groups.get(word);
     if (known) return known;
@@ -225,7 +231,7 @@ function readGiven(typed: string, signed = true): NameRead {
   };
   const natural = (text: string, anion?: true): ReturnType<typeof sugarNamed> => {
     try {
-      return coenzymeNamed(text, ofGroup, compound, anion) ?? sugarNucleotideNamed(text, ofGroup, anion) ?? nucleosideNamed(text, ofGroup, anion) ?? phospholipid(text, ofGroup, anion) ?? inositolNamed(text, ofGroup, anion) ?? sphingoidNamed(text, ofGroup, anion) ?? sugarNamed(text, ofGroup, anion, (word) => (anion ? part(word, "anion") : byItself(word)));
+      return coenzymeNamed(text, ofGroup, compound, anion) ?? sugarNucleotideNamed(text, ofGroup, anion) ?? nucleosideNamed(text, ofGroup, anion) ?? phospholipid(text, ofGroup, anion) ?? inositolNamed(text, ofGroup, anion) ?? sphingoidNamed(text, ofGroup, anion) ?? sugarNamed(text, ofGroup, anion, (word) => (anion ? part(word, "anion") : orCation(word)));
     } catch (e) {
       // (a sugar's group inside another class's name, in which a part says what cannot be: "UDP-2,3-bis(beta-hydroxymyristoyl)-D-glucosamine")
       if (e instanceof NoSugar) return { stopped: { said: e.message, at: 0, to: text.length } };
@@ -247,7 +253,12 @@ function readGiven(typed: string, signed = true): NameRead {
     return ion && !("stopped" in ion) ? ion : read;
   };
   /** What a name of several words is of, or null where it is no such name. */
-  const several = (text: string): ReturnType<typeof derivedRead> => derived(text) ?? saltRead(text, (of, role, plain) => (role === "compound" || (role === "cation" && CATION_NAMED.test(of.replace(/ .*$/, ""))) ? sugar(of) ?? derived(of) : role === "anion" && !plain ? sugar(of, true) : null) ?? part(of, role, plain));
+  const several = (text: string): ReturnType<typeof derivedRead> => derived(text) ?? saltRead(text, (of, role, plain) => (role === "compound" || (role === "cation" && CATION_NAMED.test(of.replace(/ .*$/, ""))) ? sugar(of) ?? derived(of) : role === "anion" && !plain ? sugar(of, true) : null) ?? orSugar(part(of, role, plain), of, role));
+  /** A salt's cation that bears a sugar's group: a reading of it that has no charge is no cation. */
+  const orSugar = (read: ReturnType<typeof part>, of: string, role: Role): ReturnType<typeof part> => {
+    const borne = role === "cation" && "stopped" in read ? sugar(of) : null;
+    return borne && "ways" in borne && borne.ways.every((w) => chargeOf(w) > 0) ? borne : read;
+  };
   const whole = (text: string) => peptide(text) ?? several(text) ?? part(text, "compound");
   /** A peptide, residue by residue: each is read as the amino acid's own name. */
   const peptide = (text: string): ReturnType<typeof peptideNamed> => peptideNamed(text, whole);

@@ -97,6 +97,9 @@ export const SIX_IN_CHAINS: readonly string[] = ["gluc", "galact", "mann", "fuc"
 export const CHAIN_ONLY: readonly string[] = ["aldehydo", "keto"];
 export const TRIOSE_WORD = "glyceraldehyde";
 export const WITHOUT_O = "deoxy";
+/** Two hydrogens less at a CHOH, which is then C=O (2-Carb-12.2); and the 2-ulose of an aldose, said without its place (2-Carb-12.1). */
+export const WITHOUT_2H = "dehydro";
+export const OSULOSE = "osulose";
 export const ACETO = "aceto";
 /** D-Glucitol by the name that is no longer recommended (2-Carb-19.1): always this one where no letter is before it. */
 export const GLUCITOL = "sorbitol";
