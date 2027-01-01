@@ -1124,7 +1124,7 @@ the order of their locants (naphthalene's 4a ninth, 8a tenth; biphenyl's
 1' to 6' seventh to twelfth); then each group hanging from the parent,
 whole, in the order of the locants it hangs from - two on one atom, a ring
 before a chain, the larger first - each numbered from its point of
-attachment (P-29.2), after a ring's indicated hydrogen (P-31.1.4.2.4:
+attachment (P-29.2), after a ring's indicated hydrogen (P-14.4:
 1H-pyrazol-5-yl). The export carries these numbers.
 
 **Not built, and said** (the menu's line names the atoms whose numbers are
