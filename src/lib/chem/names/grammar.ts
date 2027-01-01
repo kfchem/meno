@@ -36,6 +36,8 @@ export type Group = { stereo: Stereo[]; items: Item[]; core: Core; loose?: "brac
 /** `free`: the acid groups that no group is named for have lost their hydrogen: an anion. */
 /** What joins like parents: a word of the table or a group with several free valences, and what each of those has at its end: "ethane-1,2-diylbis(oxy)". */
 export type Centre = { from: number; to: number; of: Group | { row: Row; isomer?: string }; arms?: { row: Row; n: number } };
+/** A word for an acid's esters that loses every hydrogen in a salt (P-67.1.3.2): "phosphate" and "sulfate". "Phosphite" is read with one hydrogen kept, on P and on O. */
+const partial = (row: Row) => row.rule === "P-67.1.3.2" && (row.fewer?.length ?? 0) < 2;
 /** `many`: `name` is there as often as the centre asks, joined to it at `locants`, or, of an ester, by its acid's oxygen. */
 export type Whole = { groups: Item[]; name: Group; free?: true; many?: { centre: Centre; n: number; locants: string[] | null; ester?: true } };
 
@@ -121,7 +123,7 @@ export class Grammar {
   /** An ion of a salt (P-65.6.2, P-73, P-77.1): the whole text is its name. */
   ion(charge: "cation" | "anion"): Whole[] {
     const named = this.group(0).filter((g) => g.end === this.low.length && roleOf(g.group.core) === charge).map((g): Whole => ({ groups: [], name: g.group }));
-    return charge === "cation" ? named : [...named, ...this.esters(0, [], true).filter((w) => !("row" in w.name.core.base && w.name.core.base.row.kind === "class")).map((w): Whole => ({ ...w, free: true }))];
+    return charge === "cation" ? named : [...named, ...this.esters(0, [], true).filter((w) => !("row" in w.name.core.base && w.name.core.base.row.kind === "class" && !partial(w.name.core.base.row))).map((w): Whole => ({ ...w, free: true }))];
   }
 
   /** The groups of an ester, each a word of its own, then the acid (P-65.6.3.2.1). */

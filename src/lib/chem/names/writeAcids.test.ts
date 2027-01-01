@@ -1,6 +1,8 @@
 /** Acids of phosphorus, boron and sulfur and their esters, oxides of phosphane and disiloxanes: each name as its rule gives it, and what is not built. */
 import { expect, test } from "vitest";
 import { fromSmiles } from "../../layout/testdata/fromSmiles";
+import { identity } from "../identity";
+import { readName } from "./read";
 import { writeName } from "./write";
 
 const named = (s: string) => writeName(fromSmiles(s) as never);
@@ -34,6 +36,17 @@ test.each([
   ["P-67.1.3.2", "COB(OC)OC", "trimethyl borate"],
   ["P-67.1.3.2", "CC(C)OB(OC(C)C)OC(C)C", "tri(propan-2-yl) borate"],
   ["P-67.1.3.2", "COB(OC)c1ccccc1", "dimethyl phenylboronate"],
+  ["P-67.1.3.2", "COP(=O)(O)O", "methyl dihydrogen phosphate"],
+  ["P-67.1.3.2", "CCOP(=O)(O)OCC", "diethyl hydrogen phosphate"],
+  ["P-67.1.3.2", "CCOP(=O)(O)OC", "ethyl methyl hydrogen phosphate"],
+  ["P-67.1.3.2", "COS(=O)(=O)O", "methyl hydrogen sulfate"],
+  ["P-67.1.3.2", "CCOP(C)(=O)O", "ethyl hydrogen methylphosphonate"],
+  ["P-67.1.3.2", "COP(=O)(O)[O-].[Na+]", "sodium methyl hydrogen phosphate"],
+  ["P-67.1.3.2", "[O-]P(=O)([O-])Oc1ccccc1.[Na+].[Na+]", "disodium phenyl phosphate"],
+  ["P-67.1.3.2", "CCOS(=O)(=O)[O-].[K+]", "potassium ethyl sulfate"],
+  ["P-67.1.3.1", "CP(=O)([O-])[O-].[Na+].[Na+]", "disodium methylphosphonate"],
+  ["P-67.1.3.1", "OP(=O)([O-])c1ccccc1.[Na+]", "sodium hydrogen phenylphosphonate"],
+  ["P-67.1.3.1", "CP(C)(=O)[O-].[K+]", "potassium dimethylphosphinate"],
   ["P-21.2.3.1", "C[Si](C)(C)O[Si](C)(C)C", "hexamethyldisiloxane"],
   ["P-21.2.3.1", "C[SiH](C)O[SiH](C)C", "1,1,3,3-tetramethyldisiloxane"],
   ["P-41", "OB(O)c1ccc(cc1)C(N)=O", "(4-carbamoylphenyl)boronic acid"],
@@ -44,10 +57,14 @@ test.each([
   ["P-41", "CP(C)(=O)CO", "(hydroxymethyl)di(methyl)-\u03bb5-phosphanone"],
 ])("%s: %s is written", (_, s, name) => expect(named(s)).toEqual({ name, preferred: true }));
 
-// (a senior acid or ester beside it, an OH left beside an ester, an anhydride, two such atoms, a ketone beside an oxide, a charge)
-test.each(["OC(=O)c1ccc(cc1)B(O)O", "CCOP(=O)(OCC)CC(=O)OCC", "CCOP(=O)(O)OCC", "CC(=O)OP(=O)(O)O", "OP(O)(=O)CP(O)(O)=O", "CC(=O)CP(C)(C)=O", "COP(=O)(OC)N(C)C", "CC(=O)OP(=O)(OC)OC", "CP(C)(=O)CP(C)C"])("%s is refused in words", (s) => expect(named(s)).toHaveProperty("none"));
+// (a senior acid or ester beside it, an ester of carbon beside an acid that keeps an OH, an anhydride, two such atoms, a ketone beside an oxide, a charge)
+test.each(["OC(=O)c1ccc(cc1)B(O)O", "CCOP(=O)(OCC)CC(=O)OCC", "CCOP(=O)(O)CC(=O)OC", "CC(=O)OP(=O)(O)O", "OP(O)(=O)CP(O)(O)=O", "CC(=O)CP(C)(C)=O", "COP(=O)(OC)N(C)C", "CC(=O)OP(=O)(OC)OC", "CP(C)(=O)CP(C)C"])("%s is refused in words", (s) => expect(named(s)).toHaveProperty("none"));
 
 // (N is senior to Si, and the group is a disiloxane's, P-21.2.3.1: its name is not built)
 test("a disiloxane on a ring with nitrogen is a group, and its name is not said preferred", () => expect(named("C[SiH2]O[SiH2]c1ccccn1")).toEqual({ name: "2-{[(methylsilyl)oxy]silyl}pyridine", preferred: false }));
 
-test("an ester that keeps an OH is refused as what it is", () => expect(named("CCOP(=O)(O)OCC")).toEqual({ none: "Meno does not name acids of phosphorus, boron and arsenic yet." }));
+test("a salt of a partial ester is read, and a phosphite gives both of its structures (P-67.1.3.2)", () => {
+  const read = (name: string) => { const r = readName(name); return "stopped" in r ? r.stopped.said : r.readings.map((x) => x.identity); };
+  expect(read("sodium dibenzyl phosphate")).toEqual([identity(fromSmiles("O=P([O-])(OCc1ccccc1)OCc1ccccc1.[Na+]") as never).text]);
+  expect(read("sodium ethyl phosphite")).toEqual(["CCO[PH](=O)[O-].[Na+]", "CCOP(O)[O-].[Na+]"].map((s) => identity(fromSmiles(s) as never).text));
+});

@@ -82,6 +82,8 @@ export const ATOM_ACIDS: Record<string, readonly [string, string]> = {
   "B 0 2": ["boronic acid", "boronate"],
   "S 2 2": ["sulfuric acid", "sulfate"],
 };
+/** What an ester or an anion says of the OH it keeps, with its number before it (P-67.1.3.1, P-67.1.3.2). */
+export const KEPT_HYDROGEN = "hydrogen";
 /** An oxide of phosphane, with the ending of a ketone (P-74.2.1.4), and the row Si-O-Si (P-21.2.3.1), as they are written. */
 export const PHOSPHANE_OXIDE = "\u03bb5-phosphanone";
 export const SILOXANE = "disiloxane";

@@ -10,6 +10,7 @@ import { namingOf, type Naming, type Way } from "../perception/locants";
 import { CLASS, type Group } from "../perception/locantGroups";
 import { readName } from "./read";
 import { atomParent, type AtomParent } from "./writeAcids";
+import { KEPT_HYDROGEN } from "./table/others";
 import { hydrideUnsettled } from "./writeHydrides";
 import { saltWritten } from "./writeSalts";
 import * as say from "./refusals";
@@ -868,7 +869,7 @@ class Writer {
     const set = (w: (typeof ways)[number]) => w.items.map((i) => Number(i.locant)).sort((a, b) => a - b);
     const { items, text } = ways.sort((a, b) => compare(set(a), set(b)) || compare(a.order.map(Number), b.order.map(Number)))[0];
     const esters = p.esters.map(({ o, r }): Item => ({ locant: "", part: this.part(r, o) }));
-    return { name: (esters.length ? `${apart(esters, false)} ` : "") + text + (text && /^\W/.test(p.word) ? "-" : "") + p.word, sure: links < 4 && [...items, ...esters].every((i) => i.part.sure) };
+    return { name: (esters.length ? `${apart(esters, false)} ` : "") + (p.kept ? `${times(p.kept, false)}${KEPT_HYDROGEN} ` : "") + text + (text && /^\W/.test(p.word) ? "-" : "") + p.word, sure: links < 4 && [...items, ...esters].every((i) => i.part.sure) };
   }
 }
 

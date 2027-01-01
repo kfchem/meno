@@ -8,6 +8,7 @@ import { readName } from "./read";
 import * as say from "./refusals";
 import { chargeOf, structureOf } from "./salts";
 import { TABLE } from "./table/index";
+import { anionOf } from "./writeAcids";
 import type { Row } from "./table";
 
 type Draft = (input: IdentityInput, fourOnN?: boolean, seen?: IdentityInput) => { name: string; sure: boolean } | { none: string };
@@ -98,7 +99,7 @@ function lower(p: string, q: string): boolean {
 }
 
 /** An ion's name, and whether it is the preferred one. `readsAs`: whether a name is that of an ion. */
-function ionNamed(m: IdentityInput, draft: Draft, readsAs: (ion: IdentityInput, word: string) => boolean, turned = false): Named | null {
+function ionNamed(m: IdentityInput, draft: Draft, readsAs: (ion: IdentityInput, word: string) => boolean, times: (n: number) => string, turned = false): Named | null {
   const reads = (word: string) => readsAs(m, word);
   const same = identity(m).text;
   const row = SALT.find((r) => identity(structureOf(r)).text === same) ?? TABLE.find((r) => r.ion && r.kind === "functional" && r.status === "preferred" && identity(structureOf(r)).text === same);
@@ -111,6 +112,8 @@ function ionNamed(m: IdentityInput, draft: Draft, readsAs: (ion: IdentityInput, 
   const { seen, all } = chargedFirst(plain, charged, ringed);
   const made = draft(plain, four, seen);
   if ("none" in made) return null;
+  const anion = charged.every((i) => m.atoms[i].el === "O" && m.atoms[i].charge === -1) ? anionOf(made.name, charged.length, times) : null;
+  if (anion && reads(anion)) return { word: anion, sure: made.sure && all };
   for (const { from, to } of ENDINGS) {
     if (!made.name.endsWith(from)) continue;
     const word = made.name.slice(0, -from.length) + full(to.word);
@@ -123,7 +126,7 @@ function ionNamed(m: IdentityInput, draft: Draft, readsAs: (ion: IdentityInput, 
     const others = m.atoms.filter((a, i) => a.el === "N" && ringed[i] && !held[i]).length;
     // (a charge that two N of a ring share is drawn on one of them: the preferred name has it where the locants are lowest)
     const way = others === 1 && !turned && charged.length === 1 ? drawnOtherWay(m, charged[0], ringed) : null;
-    const back = way && ionNamed(way, draft, readsAs, true);
+    const back = way && ionNamed(way, draft, readsAs, times, true);
     return { word, sure: made.sure && all && charged.length === 1 && (!others || turned || (!!back && back.sure && lower(word, back.word))) };
   }
   return null;
@@ -155,7 +158,7 @@ export function saltWritten(m: IdentityInput, draft: Draft, times: (n: number, g
       const r = readName(`${c} ${a}`);
       return "readings" in r && r.readings.length === 1 && partsOf(r.readings[0].input).some((p) => identity(p).text === key);
     };
-    return { k, ion: ionNamed(k.m, draft, reads) };
+    return { k, ion: ionNamed(k.m, draft, reads, (n) => times(n, false)) };
   });
   if (named.some((x) => !x.ion)) return { none: say.noIons };
   const said = named.map(({ k, ion }) => {

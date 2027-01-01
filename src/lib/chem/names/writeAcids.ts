@@ -6,12 +6,14 @@
  */
 import type { IdentityInput } from "../identity";
 import { CLASS } from "../perception/locantGroups";
-import { ATOM_ACIDS, PHOSPHANE_OXIDE, SILOXANE } from "./table/others";
+import { ATOM_ACIDS, KEPT_HYDROGEN, PHOSPHANE_OXIDE, SILOXANE } from "./table/others";
 
 export interface AtomParent {
   /** What the name ends with, and with groups before it in words of their own. */
   word: string;
   esters: { o: number; r: number }[];
+  /** How many OH an ester keeps (P-67.1.3.2). */
+  kept: number;
   /** The atoms groups stand on, and each one's groups. */
   on: { atom: number; groups: number[] }[];
   /** How many groups the parent has room for. */
@@ -36,7 +38,7 @@ export function atomParent(m: IdentityInput): AtomParent | null {
     if (silicon.length !== 2 || m.atoms.some((a) => !/^(C|Si|O|S|F|Cl|Br|I)$/.test(a.el) || a.charge)) return null;
     const on = silicon.map((atom) => ({ atom, groups: near[atom].filter((n) => n.to !== between).map((n) => n.to) }));
     if (silicon.some((s) => near[s].some((n) => n.order > 1 || (n.to !== between && /^[OS]$/.test(el(n.to))))) || joined(near, silicon[0], between, silicon[1])) return null;
-    return { word: SILOXANE, esters: [], on, room: 6, seen: like(new Map([[between, { el: "C", hs: 2 }]])), after: CLASS.amine };
+    return { word: SILOXANE, esters: [], kept: 0, on, room: 6, seen: like(new Map([[between, { el: "C", hs: 2 }]])), after: CLASS.amine };
   }
   const oxygens = (i: number) => near[i].filter((n) => el(n.to) === "O");
   const centres = m.atoms.flatMap((a, i) => (/^[PB]$/.test(a.el) || (a.el === "S" && oxygens(i).length === 4) ? [i] : []));
@@ -48,14 +50,33 @@ export function atomParent(m: IdentityInput): AtomParent | null {
   const once = oxygens(x).filter((n) => n.order === 1);
   if (twice.length + once.length !== oxygens(x).length || oxygens(x).some((n) => !plain(n.to))) return null;
   const esters = once.flatMap(({ to: o }) => near[o].filter((n) => n.to !== x).map((n) => ({ o, r: n.to })));
-  // (an ester with an OH left is another name, and a group held by its C=O an anhydride's)
-  if ((esters.length && esters.length !== once.length) || esters.some(({ r }) => el(r) !== "C" || near[r].some((n) => n.order > 1 && el(n.to) !== "C"))) return null;
+  // (a group held by its C=O is an anhydride's)
+  if (esters.some(({ r }) => el(r) !== "C" || near[r].some((n) => n.order > 1 && el(n.to) !== "C"))) return null;
   const bonds = (m.atoms[x].hs ?? 0) + groups.length + once.length + 2 * twice.length;
   const acid = ATOM_ACIDS[`${el(x)} ${twice.length} ${once.length}`];
   const oxide = el(x) === "P" && twice.length === 1 && !once.length;
   if (!(acid || oxide) || bonds !== (el(x) === "B" ? 3 : el(x) === "S" ? 6 : twice.length ? 5 : 3)) return null;
-  const seen = like(new Map([[x, { el: "Si", hs: 0 }], ...twice.map((n) => [n.to, { el: "F", hs: 0 }] as const), ...once.map((n) => [n.to, esters.length ? { el: "C", hs: 2 } : { el: "F", hs: 0 }] as const)]));
-  return { word: oxide ? PHOSPHANE_OXIDE : acid[esters.length ? 1 : 0], esters, on: [{ atom: x, groups: groups.map((n) => n.to) }], room: 0, seen, after: oxide ? CLASS.ketone : esters.length ? CLASS.carbonicEster : CLASS.oxoacid };
+  const seen = like(new Map([[x, { el: "Si", hs: 0 }], ...twice.map((n) => [n.to, { el: "F", hs: 0 }] as const), ...once.map((n) => [n.to, esters.some((e) => e.o === n.to) ? { el: "C", hs: 2 } : { el: "F", hs: 0 }] as const)]));
+  return { word: oxide ? PHOSPHANE_OXIDE : acid[esters.length ? 1 : 0], esters, kept: esters.length ? once.length - esters.length : 0, on: [{ atom: x, groups: groups.map((n) => n.to) }], room: 0, seen, after: oxide ? CLASS.ketone : esters.length ? CLASS.carbonicEster : CLASS.oxoacid };
+}
+
+/**
+ * The name of an anion by the neutral name of such an acid or its ester, `lost` of the hydrogens gone: the acid's word is its ester's, and the
+ * hydrogens left are said before it (P-67.1.3.1). Null where the name is no such acid's, or has fewer.
+ */
+export function anionOf(name: string, lost: number, times: (n: number) => string): string | null {
+  const said = (left: number) => (left > 0 ? `${times(left)}${KEPT_HYDROGEN} ` : "");
+  for (const [key, [acid, ester]] of Object.entries(ATOM_ACIDS)) {
+    if (name.endsWith(ester)) {
+      for (const n of [1, 2]) {
+        const [before, after] = name.split(` ${said(n)}`);
+        if (after != null && n >= lost) return `${before} ${said(n - lost)}${after}`;
+      }
+    }
+    const left = Number(key[key.length - 1]) - lost;
+    if (name.endsWith(acid) && left >= 0) return said(left) + name.slice(0, -acid.length) + ester;
+  }
+  return null;
 }
 
 /** Whether `a` comes back to `x` (or to `end`) by another way: the parent would be in a ring. */
