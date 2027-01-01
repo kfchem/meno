@@ -45,3 +45,6 @@ src-tauri/pdfium/
 # What the type check keeps between runs (tsconfig.json, tsBuildInfoFile);
 # deleting it makes the next check start from nothing
 .cache/
+
+# The Mac build's configuration, written by each release run (scripts/release-config.mjs)
+/.release-config.json
