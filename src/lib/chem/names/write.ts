@@ -995,9 +995,10 @@ function peptideDrafted(input: IdentityInput): string | null {
   const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;
   const m: IdentityInput = orders ? { ...folded, bonds: folded.bonds.map((b, i) => ({ ...b, order: orders[i] })) } : folded;
   if (unsaid(m)) return null;
-  const writer = new Writer(m);
+  let writer: Writer;
   const placed = (items: Parameters<Groups["cited"]>[0]) => cited(items.map(({ locant, x, from, text }) => ({ locant, part: text ? { text, plain: false, grouped: true, sure: false } : writer.part(x, from) })), () => true).text;
   try {
+    writer = new Writer(m);
     return peptideWritten(m, { name: (x, from) => writer.part(x, from).text, cited: placed });
   } catch (e) {
     if (e instanceof NoName) return null;

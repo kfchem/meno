@@ -15,7 +15,7 @@ type Item = { locant: string; x: number; from: number; text?: string };
 
 export function peptideWritten(m: IdentityInput, groups: Groups): string | null {
   const near = m.atoms.map((): { to: number; order: number }[] => []);
-  for (const b of m.bonds) near[b.a].push({ to: b.b, order: b.order }), near[b.b].push({ to: b.a, order: b.order });
+  for (const b of m.bonds) for (const [p, q] of [[b.a, b.b], [b.b, b.a]]) near[p].push({ to: q, order: b.order });
   const carboxyl = (i: number) => m.atoms[i].el === "C" && near[i].some((n) => n.order === 2 && m.atoms[n.to].el === "O");
   if (!m.atoms.some((a, i) => a.el === "N" && near[i].some((n) => carboxyl(n.to))) || m.groups?.length) return null;
 

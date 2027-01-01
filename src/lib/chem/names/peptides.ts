@@ -9,7 +9,7 @@ import { movedAtom } from "../structureBonds";
 import { MOST_ATOMS, MOST_PIECES } from "./build";
 import * as say from "./refusals";
 import { fragmentOf, type Row } from "./table";
-import { ACID_SIDES, AMINO_ACIDS, AMINO_ACYLS, GREEK_LETTERS, GREEK_NITROGEN, LAST_WORDS, type AminoAcyl } from "./table/amino";
+import { ACID_SIDES, AMINO_ACIDS, AMINO_ACYLS, COMMON_LAST, GREEK_LETTERS, GREEK_NITROGEN, LAST_WORDS, type AminoAcyl } from "./table/amino";
 
 type Read = { ways: IdentityInput[] } | { stopped: { said: string; at: number; to: number } };
 /** A residue, its own amino acid's atoms first and in the order of its row, and the nitrogens already acylated. */
@@ -56,7 +56,7 @@ export function peptideNamed(name: string, read: (text: string) => Read | null):
 
 /** The last residue's word: after every acyl group, and nothing after it but a word for its ester or amide. */
 function lastOf(seen: string): { at: number; word: string } | null {
-  const after = [...seen.matchAll(ACYL)].reduce((e, m) => m.index! + m[0].length, 0);
+  const after = [...seen.matchAll(ACYL)].reduce((_, m) => m.index! + m[0].length, 0);
   const found = [...seen.slice(after).matchAll(LAST)].map((m) => ({ at: after + m.index!, word: m[0] })).pop();
   const tail = found && seen.slice(found.at + found.word.length);
   return found && (!tail || LAST_WORDS.test(tail)) ? found : null;
@@ -97,8 +97,7 @@ function chained(text: string, at: number, last: { at: number; word: string } | 
   const units = [...seen.slice(0, last?.at).matchAll(ACYL)].map((m) => unitOf(m.index!, m[0], AMINO_ACYLS.find((a) => a.word === m[0].toLowerCase())!));
   let head = "";
   if (last) {
-    const common = AMINO_ACYLS.some((a) => a.common && (a.acid === rowOf(last.word).word || rowOf(last.word).word.startsWith(a.acid.replace(/(?:ic acid|e)$/, "")) && !a.front && a.acid !== "tryptophan") || /^tryptophan/i.test(last.word));
-    units.push(unitOf(last.at, last.word, { word: last.word, acid: last.word, common }));
+    units.push(unitOf(last.at, last.word, { word: last.word, acid: last.word, common: COMMON_LAST.has(last.word.toLowerCase()) }));
     // (an ester's group is a word of its own before the whole name, and is the last residue's)
     const space = outermost(units[0].front).lastIndexOf(" ") + 1;
     head = units[0].front.slice(0, space);

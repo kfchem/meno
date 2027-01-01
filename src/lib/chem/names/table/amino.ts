@@ -80,3 +80,5 @@ export const GREEK_LETTERS: Readonly<Record<string, string>> = { alpha: "\u03b1"
 export const GREEK_NITROGEN: Readonly<Record<string, string>> = { "\u03b1": "N2", "\u03b4": "N5", "\u03b5": "N6" };
 /** What follows a peptide's name and is its last residue's (P-103.2.6). */
 export const LAST_WORDS = / (?:ester|amide)$/i;
+/** The last words of a peptide whose L is not said (P-103.3.4): the acids of Table 10.4, their esters and amides. */
+export const COMMON_LAST: ReadonlySet<string> = new Set([...AMINO.filter((a) => !a.rule), { stem: "glycin", acid: undefined }, { stem: "prolin", acid: undefined }].flatMap(({ stem, acid = `${stem}e` }) => [acid, `${stem}ate`, `${stem}amide`]));
