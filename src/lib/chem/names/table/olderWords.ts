@@ -28,7 +28,7 @@ export const OLDER_WORDS: readonly Older[] = [
   // (the small letter of older names, where it is the D of today: of mannitol, as its bottles and its nitrate have it)
   [/^d-(?=mannitol(?: |$))/, "D-"],
   // (a space after a hyphen, as a line break leaves it, before a place, a bracket or a sugar: it says nothing; a name turned round has a comma, and keeps its own)
-  [/^(?!.*, )(.*[a-z\d)\]]-) +(?=\d+[,'a-z]*-|\d+'|[([{]|[a-z]+(?:pyranos|furanos))/i, "$1"],
+  [/^(?!.*, )(.*[a-z\d)\]]-) +(?=\d[\d,'a-z]*-|[([{]|[a-z]+(?:pyranos|furanos))/i, "$1"],
   // (the trans acids whose word is the trans form by itself, P-65.1.1.2.3: said once more after a group on their oxygen)
   [/^(.*\d-O-.*)-(?:trans-|\(?E\)?-)(?=(?:caffe|ferul|sinap|[4p]-coumar)(?:ic acid|ate)$)/i, "$1-"],
   // (a sugar's group on the side chain of an amino acid, its brackets left out, P-102.5.6.2)

@@ -53,6 +53,7 @@ describe("a sugar on an amino acid's side chain, without brackets", () => {
 describe("a space that a line break left after a hyphen", () => {
   only([
     ["4-(beta-D- glucopyranosyloxy)benzoic acid", glc("Oc2ccc(C(=O)O)cc2")],
+    ["3-[(alpha-D-galactopyranosyloxy)methyl]- 4,5-dihydroxybenzoic acid", aGal("OCc2cc(C(=O)O)cc(O)c2O")],
     ["3-[(alpha-D-galactopyranosyloxy)methyl]- 4-hydroxybenzoic acid", aGal("OCc2cc(C(=O)O)ccc2O")],
   ]);
   // (a name turned round has its groups after a comma, and its spaces are its own)
