@@ -2258,8 +2258,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   // read where only that clears it - HO for OH - chairTurns)
   let chairFaults = 0;
   const chairReads = new Array<LabelSide | undefined>(mol.n).fill(undefined);
-  // the largest piece first, the rest after it to the right, a salt's ions in order and closer together (../chem/saltRow): a complex and
-  // its counter-ions excepted, and a metal ion that goes to the middle of a tetrapyrrole (`seats`, below)
+  // the largest piece first, the rest after it to the right, a salt's ions in order and closer together (../chem/saltRow) - a complex and
+  // its counter-ions in order, and as far apart as two structures; a metal ion that goes to the middle of a tetrapyrrole (`seats`, below) is of no salt
   const bySize = [...mol.pieces].sort((p, q) => q.length - p.length);
   const squares = bySize.map((piece) => tetrapyrroleIn(mol, new Set(piece))).filter((t) => t != null);
   const seats = bySize.filter((piece) => squares.length && piece.length === 1 && metalElement.has(mol.el[piece[0]])).slice(0, squares.length);
@@ -2267,7 +2267,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     mol.pieces.map((piece) => ({
       charge: piece.reduce((sum, a) => sum + mol.charge[a], 0),
       size: piece.length,
-      apart: seats.includes(piece) || (piece.length > 1 && piece.some((a) => isMetal(mol.el[a]))),
+      apart: seats.includes(piece),
+      complex: piece.length > 1 && piece.some((a) => isMetal(mol.el[a])),
     })),
   );
   const pieces = row.map(({ piece }) => mol.pieces[piece]);

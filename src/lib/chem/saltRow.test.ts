@@ -38,6 +38,13 @@ describe("structures set side by side", () => {
     expect(row([1, 1], [-1, 1], [1, 1])).toEqual([[0, 0], [1, I], [2, S]]);
   });
 
+  it("sets a salt of a complex in order too, its ions as far apart as structures", () => {
+    // K3[Fe(CN)6], its anion first in the text; [Co(NH3)6]Cl3
+    const complex = (charge: number, size: number) => ({ charge, size, complex: true });
+    expect(row(complex(-3, 13), [1, 1], [1, 1], [1, 1])).toEqual([[1, 0], [2, S], [3, S], [0, S]]);
+    expect(row([-1, 1], [-1, 1], [-1, 1], complex(3, 7))).toEqual([[3, 0], [0, S], [1, S], [2, S]]);
+  });
+
   it("leaves a piece set apart, and the ions that would cancel it, as they were", () => {
     expect(row([-1, 1], { charge: 1, size: 9, apart: true })).toEqual([[1, 0], [0, S]]);
   });

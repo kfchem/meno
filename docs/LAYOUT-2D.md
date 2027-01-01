@@ -4120,8 +4120,9 @@ writes them where a placement has the groups (`namesStanding`).
   *Several complexes in one text* are each laid out so alone - its groups by
   name, its faults, its eight layouts its own - with those alike laid out
   once, and then set beside each other as the engine sets a mixture's
-  pieces: the largest on the left, a bond and a half from ink to ink, their
-  middles on one line (`chem/complexesApart`). So each is drawn as it is
+  pieces: the largest on the left - of two whose charges cancel, the cation
+  before its anion -, a bond and a half from ink to ink, their middles on
+  one line (`chem/complexesApart`). So each is drawn as it is
   where it comes alone, and seven take as long as the seven do one after
   another. What is no complex among them - ions, a solvent - is laid out
   together, as a mixture is, and set beside them; a salt of one complex is
@@ -4496,9 +4497,11 @@ to 1.2 ulps off and its hypot up to 1.8 (measured). `x ** 2` is written `ownMath
    are alike; between two structures a label's width is counted roughly
    (`inkReach`).
    One salt is ions whose charges cancel, those nearest each other in the
-   text first (`lib/chem/salts` `saltsByNearest`). Ions that do not cancel
-   stand as two compounds do, and so do a complex and its counter-ions; a
-   metal ion given with a tetrapyrrole goes to the middle of its four N.
+   text first (`lib/chem/salts` `saltsByNearest`). A salt with a metal
+   bonded in one of its ions - KMnO4, K3[Fe(CN)6], [Co(NH3)6]Cl3 - is set in
+   the same order, its ions as far apart as two structures. Ions that do not
+   cancel stand as two compounds do; a metal ion given with a tetrapyrrole
+   goes to the middle of its four N.
    This is where nobody has placed the ions: Clean up keeps each on the
    side it stands on (docs/EDITOR-2D.md, `chem/ionsBeside`).
 7. Put the stereo on (section 6).

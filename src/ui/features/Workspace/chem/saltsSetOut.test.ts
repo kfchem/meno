@@ -58,6 +58,19 @@ describe("a salt put down from a SMILES", () => {
     expect(Math.max(...gaps) - Math.min(...gaps), gaps.map((g) => g.toFixed(2)).join(" ")).toBeLessThan(0.1);
   });
 
+  it.each([
+    ["potassium permanganate", "[O-][Mn](=O)(=O)=O.[K+]", [1, -1]],
+    ["potassium dichromate", "[O-][Cr](=O)(=O)O[Cr](=O)(=O)[O-].[K+].[K+]", [1, 1, -2]],
+    ["sodium tungstate", "[O-][W](=O)(=O)[O-].[Na+].[Na+]", [1, 1, -2]],
+    ["potassium ferricyanide", "N#C[Fe-3](C#N)(C#N)(C#N)(C#N)C#N.[K+].[K+].[K+]", [1, 1, 1, -3]],
+    ["hexaamminecobalt(III) chloride", "[Cl-].[Cl-].[Cl-].[NH3][Co+3]([NH3])([NH3])([NH3])([NH3])[NH3]", [3, -1, -1, -1]],
+    ["a salt of two complexes", "N#C[Cr-3](C#N)(C#N)(C#N)(C#N)C#N.[NH3][Co+3]([NH3])([NH3])([NH3])([NH3])[NH3]", [3, -3]],
+  ] as const)("sets a salt with a metal bonded in an ion cation first, its gaps those of structures: %s", async (_what, smiles, charges) => {
+    const put = await putDown(smiles);
+    expect(put.row.map((r) => Number(/-?\d+$/.exec(r)![0]))).toEqual(charges);
+    for (const g of put.gaps) expect(g).toBeGreaterThan(BETWEEN_STRUCTURES - near(S));
+  });
+
   it("leaves a zwitterion, one piece, alone", async () => {
     expect((await putDown("[NH3+]CC(=O)[O-]")).row).toEqual(["CCNOO0"]);
   });

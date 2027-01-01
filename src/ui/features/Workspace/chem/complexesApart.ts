@@ -7,7 +7,7 @@
  */
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { DrawingStyle } from "../../../../lib/chem/style";
-import { BETWEEN_STRUCTURES } from "../../../../lib/chem/saltRow";
+import { BETWEEN_STRUCTURES, setInRow } from "../../../../lib/chem/saltRow";
 import { isMetal } from "../../../../lib/layout/perceive";
 import type { Model } from "../store/types";
 import { movedBy, onNumbers } from "../utils/renumbered";
@@ -21,7 +21,7 @@ type Unit = { ids: ReadonlySet<number>; size: number };
 /**
  * What of `pieces`, a model's, is laid out as one where two of them or more are complexes: each complex, and all the rest - the ions, a
  * solvent - together, set out among themselves as a mixture is; atoms alone, where no other piece is there to lay out, each by itself. The
- * largest first. Null where fewer than two are complexes: a salt is laid out as one.
+ * largest first, those whose charges cancel together, the cation first (lib/chem/saltRow). Null where fewer than two are complexes: a salt is laid out as one.
  */
 export function unitsApart(model: Model, pieces: readonly (readonly number[])[]): Unit[] | null {
   const metals = new Set(model.atoms.flatMap((a) => (isMetal(readAs(a)) ? [a.id] : [])));
@@ -29,7 +29,9 @@ export function unitsApart(model: Model, pieces: readonly (readonly number[])[])
   if (complexes.length < 2) return null;
   const rest = pieces.filter((p) => !complexes.includes(p));
   const together = rest.some((p) => p.length > 1) ? [{ ids: new Set(rest.flat()), size: Math.max(...rest.map((p) => p.length)) }] : rest.map((p) => ({ ids: new Set(p), size: 1 }));
-  return [...complexes.map((p) => ({ ids: new Set(p), size: p.length })), ...together].sort((p, q) => q.size - p.size);
+  const units: Unit[] = [...complexes.map((p) => ({ ids: new Set(p), size: p.length })), ...together];
+  const charge = ({ ids }: Unit) => model.atoms.reduce((t, a) => t + (ids.has(a.id) ? (a.charge ?? 0) : 0), 0);
+  return setInRow(units.map((u) => ({ charge: charge(u), size: u.size, complex: true }))).map(({ piece }) => units[piece]);
 }
 
 /** What a part is told from another by, atom for atom and bond for bond in their order: two alike are drawn alike. `said`: what is given of it. Of a part nobody has drawn (`unplaced`), only where its metals' donors were set round them is a place that says something. */

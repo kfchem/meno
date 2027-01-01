@@ -1,7 +1,6 @@
 /**
  * How the structures of one text are set side by side, where nobody has placed them: a salt's ions in the order its name and its formula give
- * them - the cations, then the anions (IUPAC Nomenclature of Inorganic Chemistry 2005, IR-4.4.3.4: NaN3, CaCl2) - and nearer one another than
- * two compounds are.
+ * them - a cation is written before its anion: NaN3, CaCl2, KMnO4 - and nearer one another than two compounds are.
  *
  * Pure: charges and sizes in, the order and the gaps out. What is a salt is ./salts' to say; how wide a piece is, the layout's.
  */
@@ -12,8 +11,11 @@ export const BETWEEN_STRUCTURES = 1.5;
 /** And from one ion of a salt to the next. */
 export const BETWEEN_IONS = 0.75;
 
-/** A piece of a text, in the text's order: its charge, how many atoms it has, and whether it is set as one of no salt whatever its charge (`apart`: a complex, a metal ion that goes into another piece's ring). */
-export type RowPiece = { charge: number; size: number; apart?: boolean };
+/**
+ * A piece of a text, in the text's order: its charge, and how many atoms it has; `apart`, of no salt whatever its charge: a metal ion that
+ * goes into another piece's ring; `complex`, an ion with a metal bonded in it: a salt with one is set in order, as far apart as structures are.
+ */
+export type RowPiece = { charge: number; size: number; apart?: boolean; complex?: boolean };
 
 /** A piece as it is set in the row: which one, and how far from the one before it, in bond lengths (the first: none). */
 export type SetInRow = { piece: number; gap: number };
@@ -37,7 +39,8 @@ export function setInRow(pieces: readonly RowPiece[]): SetInRow[] {
     .sort((p, q) => size(q) - size(p) || first(p) - first(q))
     .flatMap((of) => {
       const inOrder = [...of].sort((p, q) => Number(pieces[p].charge < 0) - Number(pieces[q].charge < 0) || p - q);
-      return inOrder.map((piece, k) => ({ piece, gap: k ? BETWEEN_IONS : BETWEEN_STRUCTURES }));
+      const within = of.some((i) => pieces[i].complex) ? BETWEEN_STRUCTURES : BETWEEN_IONS;
+      return inOrder.map((piece, k) => ({ piece, gap: k ? within : BETWEEN_STRUCTURES }));
     })
     .map((one, k) => (k ? one : { ...one, gap: 0 }));
 }
