@@ -17,6 +17,7 @@ import { hydrideUnsettled } from "./writeHydrides";
 import { aminoAcidWritten, peptideWritten, type Groups } from "./writePeptides";
 import { ionWritten, saltWritten, type Charges, type Likeness } from "./writeSalts";
 import { inositolDrafted } from "./writeInositols";
+import { lipidNamed } from "./writeLipids";
 import { sugarDrafted } from "./writeSugars";
 import { ON_OXYGEN } from "./table/sugars";
 import { glycosylDrafted, type Whole } from "./writeGlycosyls";
@@ -1298,11 +1299,14 @@ export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: L
   const hands = m.atoms.flatMap((a, i) => (a.tetra ? [i] : []));
   const groups = m.groups ?? [];
   if (groups.length > 1 || (groups.length && hands.some((i) => !groups[0].atoms.includes(i)))) return { none: say.noConfiguration };
+  // (beside an acid of phosphorus the cations of a zwitterion stay out of sight too: "2-azaniumylethyl ... phosphate" with esters of carboxylic acids in it)
+  const cations = fourOnN === "cations" ? seen : undefined;
+  const beside = (own: IdentityInput): IdentityInput => (cations ? { ...own, atoms: own.atoms.map((a, i) => (a.el === m.atoms[i].el && a.hs === m.atoms[i].hs ? cations.atoms[i] : a)), bonds: cations.bonds } : own);
   try {
     let own = groups.length || light ? null : atomParent(m);
-    let writer = new Writer(m, false, own?.seen ?? seen, false, whole, light?.heavy);
+    let writer = new Writer(m, false, own ? beside(own.seen) : seen, false, whole, light?.heavy);
     if (own?.group && (writer.principal?.rank ?? Infinity) < own.group.before) {
-      writer = new Writer(m, false, own.group.seen);
+      writer = new Writer(m, false, beside(own.group.seen));
       own = null;
     }
     let { name, sure } = own ? writer.onAtoms(own) : writer.name();
@@ -1338,12 +1342,13 @@ const readsBack = (name: string, input: IdentityInput): boolean => {
   return !("stopped" in read) && read.readings.length === 1 && read.readings[0].identity === identity(input).text;
 };
 
+const groups = (of: IdentityInput) => {
+  const w = new Writer(of, false, undefined, true);
+  return { part: (x: number, from: number) => w.part(x, from), times, bracketed, letters: (p: { text: string; plain: boolean; grouped: boolean }) => letters({ ...p, sure: false }) };
+};
+
 /** The names of a carbohydrate before they are read back, or null where there is no sugar. */
 const carbohydrateDrafted = (m: IdentityInput) => {
-  const groups = (of: IdentityInput) => {
-    const w = new Writer(of, false, undefined, true);
-    return { part: (x: number, from: number) => w.part(x, from), times, bracketed, letters: (p: { text: string; plain: boolean; grouped: boolean }) => letters({ ...p, sure: false }) };
-  };
   const made = nucleosideDrafted(m, groups) ?? sugarDrafted(m, () => groups(m));
   if (made && !("none" in made)) return made;
   try {
@@ -1354,8 +1359,8 @@ const carbohydrateDrafted = (m: IdentityInput) => {
   }
 };
 
-/** A name of a structure's class: on the parent of a steroid, or of a terpene or an alkaloid, with how many changes of its skeleton; of a sugar or nucleoside; or of an amino acid or peptide. */
-type ByClass = { name: string; sure: boolean; of: "steroid" | "terpene or alkaloid" | "sugar" | "amino acid"; operations: number };
+/** A name of a structure's class: on the parent of a steroid, or of a terpene or an alkaloid, with how many changes of its skeleton; of a sugar or nucleoside; of an amino acid or peptide; or of a phospholipid or an ester of coenzyme A. */
+type ByClass = { name: string; sure: boolean; of: "steroid" | "terpene or alkaloid" | "sugar" | "amino acid" | "lipid or coenzyme"; operations: number };
 
 /** A salt's name with the class's names of its parts, `own` giving these and `none` where a part has none of its class; null where no part has one. */
 function saltByClass(m: IdentityInput, own: (part: IdentityInput, fourOnN?: Charges) => ByClass | { none: string }, without: string): ByClass | { none: string } | null {
@@ -1389,6 +1394,29 @@ function aminoDrafted(input: IdentityInput, fourOnN: Charges = false): ByClass |
   if (unsaid(m) === say.noIons && !fourOnN) return ionByClass(m, aminoDrafted);
   const name = peptideDrafted(input) ?? peptideDrafted(input, aminoAcidWritten);
   return name ? { name, sure: false, of: "amino acid", operations: 0 } : { none: say.noName };
+}
+
+/** The name of a phospholipid, or of coenzyme A with what is on its sulfur, or of an ion or a salt of one, before it is read back. */
+function lipidDrafted(input: IdentityInput): ByClass | { none: string } {
+  if (!input.atoms.some((a) => a.el === "P")) return { none: say.noName };
+  const folded = hydrogensFolded(input);
+  const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;
+  const m: IdentityInput = orders ? { ...folded, bonds: folded.bonds.map((b, i) => ({ ...b, order: orders[i] })) } : folded;
+  const none = unsaid(m, "cations");
+  if (none === say.noSeveral) return saltByClass(m, lipidDrafted, say.noName) ?? { none: say.noName };
+  if (none || m.groups?.length) return { none: none ?? say.noConfiguration };
+  try {
+    const name = lipidNamed(m, groups);
+    if (name) return { name, sure: false, of: "lipid or coenzyme", operations: 0 };
+    // (every acid of the compound as its anion, the charge said behind the name as of the nucleotides)
+    const minus = new Set(m.atoms.flatMap((a, i) => (a.charge === -1 && !m.bonds.some((b) => (b.a === i && m.atoms[b.b].charge) || (b.b === i && m.atoms[b.a].charge)) ? [i] : [])));
+    const acid = minus.size ? lipidNamed({ ...m, atoms: m.atoms.map((a, i) => (minus.has(i) ? { ...a, charge: 0, hs: (a.hs ?? 0) + 1 } : a)) }, groups) : null;
+    if (acid) return { name: `${acid}(${minus.size}-)`, sure: false, of: "lipid or coenzyme", operations: 0 };
+  } catch (e) {
+    if (e instanceof NoName) return { none: e.message };
+    throw e;
+  }
+  return { none: say.noName };
 }
 
 /** A steroid's name before it is read back, or a sugar's or a nucleoside's. */
@@ -1445,7 +1473,7 @@ function bySystem(input: IdentityInput): NameWritten {
   if ("none" in made) return made;
   const light = withoutIsotopes(hydrogensFolded(input));
   if (!readsBack(made.name, input)) return { none: light ? say.noIsotopes : say.noName };
-  return { name: made.name, preferred: made.sure && !natural(light?.plain ?? input) && !FLAVONOID.test(made.name) };
+  return { name: made.name, preferred: made.sure && !natural(light?.plain ?? input) && !FLAVONOID.test(made.name) && !("name" in lipidDrafted(input)) };
 }
 
 /** Of the names of a structure, which way it is made: by the systematic rules, or by those of its class (steroids, sugars, peptides and the others of P-100). */
@@ -1455,13 +1483,13 @@ export type NamesWritten = { names: readonly { name: string; preferred: boolean;
 
 /** The name of a structure's class that reads back to it, and what it is made on; null where there is none. */
 export const nameByClass = (input: IdentityInput): ByClass | null =>
-  [steroidDrafted, aminoDrafted].reduce<ByClass | null>((found, draft) => {
+  [steroidDrafted, aminoDrafted, lipidDrafted].reduce<ByClass | null>((found, draft) => {
     const made = found ? null : draft(input);
     return made && "name" in made && readsBack(made.name, input) ? made : found;
   }, null);
 
 /** Whether the name of its class is given before the systematic one: for sugars, nucleosides, amino acids and peptides always, on a parent of Table 10.1 or Appendix 3 with one change of its skeleton at most. */
-export const classFirst = ({ of, operations }: Pick<ByClass, "of" | "operations">): boolean => of === "sugar" || of === "amino acid" || operations <= 1;
+export const classFirst = ({ of, operations }: Pick<ByClass, "of" | "operations">): boolean => of === "sugar" || of === "amino acid" || of === "lipid or coenzyme" || operations <= 1;
 
 /**
  * The names of a structure, that of its class and the systematic one, the one to be given first at the head. Neither is said to be the
