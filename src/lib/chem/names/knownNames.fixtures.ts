@@ -35,7 +35,7 @@ const CAROTENOIDS_AND_LIGNANS: readonly (readonly [string, string])[] = [
   ["all-trans-phytoene", HYDRO_PSI + "/CC/C(C)=C/C=C/C=C(\\C)CC/C=C(\\C)CC/" + PSI_END],
   ["15-cis-phytofluene", HYDRO_PSI + "/CC/C(C)=C/C=C\\C=C(/C)\\C=C\\C=C(/C)CC/" + PSI_END],
   ["all-trans-phytofluene", HYDRO_PSI + "/CC/C(C)=C/C=C/C=C(\\C)/C=C/C=C(\\C)CC/" + PSI_END],
-  ["norbixin", "OC(=O)/C=C/C(C)=C/C=C/C(C)=C/C=C/C=C(C)/C=C/C=C(C)\\C=C\\C(=O)O"],
+  ["cis-norbixin", "OC(=O)/C=C/C(C)=C/C=C/C(C)=C/C=C/C=C(C)/C=C/C=C(C)\\C=C\\C(=O)O"],
   ["trans-norbixin", "OC(=O)" + POLYENE + "C(=O)O"],
   ["bixin", "OC(=O)/C=C/C(C)=C/C=C/C(C)=C/C=C/C=C(C)/C=C/C=C(C)\\C=C\\C(=O)OC"],
   ["trans-bixin", "OC(=O)" + POLYENE + "C(=O)OC"],

@@ -45,7 +45,7 @@ describe("a known name and the structure written by hand are one compound", () =
     expect(read("enterolactone")).toBe(read("rac-(8S,8'S)-3,3'-dihydroxylignano-9,9'-lactone"));
     expect(read("enterolactone")).not.toBe(read("3,3'-dihydroxylignano-9,9'-lactone"));
   });
-  it("a name in use for two compounds is not read as one of them", () => expect(read("phytofluene")).toContain("phytofluene"));
+  it.each(["phytofluene", "norbixin"])("%s, in use for a cis compound and a trans one, is not read as one of them", (name) => expect(read(name)).toContain(name));
   it("a sign before a lignan is its hand", () => {
     expect(read("(+)-pinoresinol")).toBe(read("pinoresinol"));
     expect(read("(-)-matairesinol")).toBe(read("matairesinol"));

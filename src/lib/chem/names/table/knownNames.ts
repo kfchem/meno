@@ -35,9 +35,9 @@ const TRANS_CAROTENOIDS: Readonly<Record<string, string>> = {
 const HYDRO_15 = "7,8,11,12,7',8',11',12'-octahydro-psi,psi-carotene", HYDRO_12 = "7,8,11,12,7',8'-hexahydro-psi,psi-carotene";
 const CIS_CAROTENOIDS: Readonly<Record<string, string>> = {
   phytoene: `(15Z)-${HYDRO_15}`, "all-trans-phytoene": HYDRO_15,
-  // (phytofluene alone is not here: the name is in use for the 15-cis compound and for the trans one)
+  // (phytofluene and norbixin alone are not here: each name is in use for the cis compound of nature and for the trans one; Car-12.3 settles phytoene and bixin)
   "15-cis-phytofluene": `(15Z)-${HYDRO_12}`, "all-trans-phytofluene": HYDRO_12,
-  norbixin: "(9Z)-6,6'-diapocarotene-6,6'-dioic acid", "trans-norbixin": "6,6'-diapocarotene-6,6'-dioic acid",
+  "cis-norbixin": "(9Z)-6,6'-diapocarotene-6,6'-dioic acid", "trans-norbixin": "6,6'-diapocarotene-6,6'-dioic acid",
   // (the cis bond is the one by the ester)
   bixin: "(2E,4E,6E,8E,10E,12E,14E,16Z,18E)-20-methoxy-4,8,13,17-tetramethyl-20-oxoicosa-2,4,6,8,10,12,14,16,18-nonaenoic acid",
   "trans-bixin": "(2E,4E,6E,8E,10E,12E,14E,16E,18E)-20-methoxy-4,8,13,17-tetramethyl-20-oxoicosa-2,4,6,8,10,12,14,16,18-nonaenoic acid",
@@ -210,7 +210,7 @@ const ALL_TRANS = Object.fromEntries(["lycopene", ...Object.keys(TRANS_CAROTENOI
 /** Other names of one and the same compound. */
 export const KNOWN_TOO: Readonly<Record<string, string>> = {
   ...SIGNED, ...ALL_TRANS, cryptoxanthin: "beta-cryptoxanthin", "all-trans-cryptoxanthin": "beta-cryptoxanthin", "15-cis-phytoene": "phytoene", "trans-phytoene": "all-trans-phytoene", "trans-phytofluene": "all-trans-phytofluene",
-  "cis-bixin": "bixin", "cis-norbixin": "norbixin", "all-trans-bixin": "trans-bixin", "all-trans-norbixin": "trans-norbixin",
+  "cis-bixin": "bixin", "all-trans-bixin": "trans-bixin", "all-trans-norbixin": "trans-norbixin",
   "epicatechin 3-gallate": "epicatechin gallate",
   "epicatechin 3-o-gallate": "epicatechin gallate",
   "epigallocatechin 3-gallate": "epigallocatechin gallate",
