@@ -3189,7 +3189,8 @@ chem/cleanUp `hydrogensReferredTo`).
 - It carries the centre's mark only where the layout would put the mark on
   it anyway. Where the mark goes on another bond, it is drawn plain, and
   that mark is taken only where it says the centre with the H drawn there
-  too. A centre shown by a cage's solid or by a ring system's forms, which
+  too. With the H across from it, a wedge on an OH is hashes for the same
+  centre (butan-2-ol's). A centre shown by a cage's solid or by a ring system's forms, which
   draws no H, has it drawn plain all the same.
 - Every option of Clean-up leaves it, and so do a part cleaned up between
   fixed neighbours (where its centre is with the rest, it stays where it
