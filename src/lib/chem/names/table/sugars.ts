@@ -62,9 +62,9 @@ export const TIMES: Readonly<Record<string, number>> = { di: 2, tri: 3, tetra: 4
 export const HOLDER = { word: "germane", group: "germyl", el: "Ge" };
 /** What a group's name has after it where it is joined by an oxygen, "glucopyranosyloxy" (P-102.6.1.2). */
 export const ON_OXYGEN = "oxy";
-/** The leaves that stand for a sugar's group in another compound's name, one for each group in it. */
-export type Holder = { group: string; el: string };
-export const HOLDERS: readonly Holder[] = [HOLDER, { group: "stannyl", el: "Sn" }, { group: "plumbyl", el: "Pb" }];
+/** The leaves that stand for a sugar's group in another compound's name, one for each group in it, with their hydrogens; none is HOLDER, which may hold that compound itself. */
+export type Holder = { group: string; el: string; h: number };
+export const HOLDERS: readonly Holder[] = [{ group: "stannyl", el: "Sn", h: 3 }, { group: "plumbyl", el: "Pb", h: 3 }, { group: "stibanyl", el: "Sb", h: 2 }];
 /** The rings a name without one may be of, in the order they are given; the prefixes that say there is none; the sugar of one centre; H in place of OH; all OH acetylated, with a halogen. */
 export const COMMON_RINGS: readonly string[] = ["pyran", "furan"];
 /** The sugars that are met in chains in rings of six, where a long chain's name says no ring (the short symbols' own rule, 2-Carb-38.4). */

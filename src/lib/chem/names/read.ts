@@ -116,11 +116,23 @@ function readGiven(typed: string): NameRead {
     const r = readWhole(text);
     return "stopped" in r ? r : { ways: r.readings.map((x) => x.input) };
   };
+  /** The groups read so far: a long chain of sugars asks for the same one many times. */
+  const groups = new Map<string, NonNullable<ReturnType<typeof sugarNamed>>>();
+  const natural = (text: string, anion?: true): ReturnType<typeof sugarNamed> => {
+    const of = (word: string) => {
+      const known = groups.get(word);
+      if (known) return known;
+      // (the coloured cations carry sugars too: "cyanidin 3-O-beta-D-glucopyranoside")
+      const plain = part(word, CATION_NAMED.test(word) ? "cation" : "compound");
+      // (a group that has a sugar in it itself, "4-(beta-D-glucopyranosyloxy)phenyl")
+      const r = "stopped" in plain && /osyl/.test(word) ? natural(word) ?? plain : plain;
+      groups.set(word, r);
+      return r;
+    };
+    return coenzymeNamed(text, of, compound, anion) ?? nucleosideNamed(text, of, anion) ?? inositolNamed(text, of, anion) ?? sphingoidNamed(text, of, anion) ?? sugarNamed(text, of, anion, (word) => part(word, anion ? "anion" : "compound"));
+  };
   const sugar = (text: string, anion?: true): ReturnType<typeof sugarNamed> => {
-    const of = (word: string) => part(word, "compound");
-    // (the coloured cations carry sugars too: "cyanidin 3-O-beta-D-glucopyranoside")
-    const aglycone = (word: string) => part(word, CATION_NAMED.test(word) ? "cation" : "compound");
-    const r = coenzymeNamed(text, of, compound, anion) ?? nucleosideNamed(text, of, anion) ?? inositolNamed(text, of, anion) ?? sphingoidNamed(text, of, anion) ?? sugarNamed(text, aglycone, anion);
+    const r = natural(text, anion);
     if (!r || "stopped" in r) return r;
     // (its groups were read each by itself: what their letters mean is settled here, where the compound is whole)
     const made = r.ways.map(settledInWhole);

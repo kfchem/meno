@@ -97,7 +97,7 @@ describe("names that say one compound and gave another", () => {
     ["1-phenylheptan-1-one", "CCCCCCC(=O)c1ccccc1"],
     ["diphenylmethanone", "O=C(c1ccccc1)c1ccccc1"],
     // (a lactone's, with a group beside it whose place is left open)
-    ["2-[(4Z)-undecenyl]-4,5-dihydro-1,3-oxazol-5-one", "O=C1CN=C(CC/C=C\\CCCCCCC)O1"],
+    ["2-[(4Z)-undecenyl]-4,5-dihydro-1,3-oxazol-5-one", "O=C1CN=C(CCC/C=C\\CCCCCC)O1"],
   ])("%s keeps its one", (name, smiles) => expect(first(name)).toBe(same(smiles)));
 
   it.each(["11alpha-hydroxycorticosterone", "11beta-hydroxycortisol", "3-hydroxycholesterol", "3-hydroxycholic acid", "17-methoxyestradiol"])("%s puts no second oxygen on a carbon", (name) => expect(first(name)).toMatch(/already has a hydroxy group at/));

@@ -127,6 +127,15 @@ function longerBy(p: Piece, tail: number, k: number): Fault | null {
 }
 const copy = (p: Piece): Piece => ({ ...p, atoms: p.atoms.map((a) => ({ ...a })), bonds: p.bonds.slice(), places: new Map(p.places), marks: p.marks.slice(), esters: p.esters.slice(), ketones: p.ketones.slice() });
 
+/** A chain whose double bonds have no places of their own but hands with places: each is the lower place of its double bond (P-31.1.4.3.4), "(9Z)-octadecenoic acid". */
+function placedByHands(g: Group): Group {
+  const { base, unsaturated } = g.core;
+  const [e] = unsaturated;
+  if (!("size" in base) || base.ring || base.atoms.length || unsaturated.length !== 1 || e.locants || e.row.value !== 2) return g;
+  const places = g.stereo.flatMap((s) => ("label" in s && /^[EZ]$/.test(s.label) && /^\d+$/.test(s.locant) && +s.locant < base.size ? [s.locant] : []));
+  return places.length === e.n ? { ...g, core: { ...g.core, unsaturated: [{ ...e, locants: places }] } } : g;
+}
+
 /**
  * "phenylethylamine": by P-16.5.1.1 a group on a group has brackets, so that without them both are on the nitrogen; but the word is in use for
  * (phenylethyl)amine too, and neither reading goes before the other. A plain alkyl group stays on the nitrogen: "methylethylamine".
@@ -353,7 +362,8 @@ export class Builder {
     return this.few(out);
   }
 
-  group(g: Group): Piece[] {
+  group(said: Group): Piece[] {
+    const g = placedByHands(said);
     const filled = "row" in g.core.base ? g.core.base.row.filled : undefined;
     const count = g.items.reduce((n, i) => n + i.n, 0);
     if (filled && count !== filled) this.stop(say.groupsForPlaces(count, filled, this.said(g.core.from, g.core.to)), g.core);

@@ -3,6 +3,7 @@
  * "1-O-hexadecyl-sn-glycero-3-phosphocholine". A group's place is a carbon's, and the group is on the oxygen there: the name is read
  * with the letter said ("O1,O2-di..."), and refused where anything else than carbon or phosphorus would come to stand on an oxygen.
  */
+import { HOLDERS } from "./table/sugars";
 import type { IdentityInput } from "../identity";
 import { ALONE, HAND_UNKNOWN, LIPIDS, NUMBERED_IN_SPACE, PHOSPHATE_AFTER, PHOSPHATE_WITHIN, PLACED } from "./table/lipids";
 import { textOf } from "./words";
@@ -33,10 +34,10 @@ export function onOxygens(typed: string): { name: string; from: number; acyl: bo
   return { name: said + word, from: Math.min(from, typed.length), acyl, placed: said !== front };
 }
 
-/** Whether what a name so read has on its oxygens is carbon or phosphorus, and where `acyl`, a carbon with =O: "2-methylglycerol" has its methyl group on carbon. */
+/** Whether what a name so read has on its oxygens is carbon or phosphorus (or the leaf a sugar's group is put in for), and where `acyl`, a carbon with =O: "2-methylglycerol" has its methyl group on carbon. */
 export function onlyEsters({ atoms, bonds }: IdentityInput, acyl: boolean): boolean {
   const near = (i: number) => bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : []));
   const carbonyl = (i: number) => atoms[i].el !== "C" || near(i).some((n) => n.order === 2 && atoms[n.to].el === "O");
   const glycerol = atoms.slice(0, 6);
-  return glycerol.every((a, i) => a.el !== "O" || near(i).every(({ to }) => (to < 6 ? true : /^(C|P|S)$/.test(atoms[to].el) && (!acyl || carbonyl(to)))));
+  return glycerol.every((a, i) => a.el !== "O" || near(i).every(({ to }) => (to < 6 ? true : (/^(C|P|S)$/.test(atoms[to].el) || HOLDERS.some((h) => h.el === atoms[to].el)) && (!acyl || carbonyl(to)))));
 }
