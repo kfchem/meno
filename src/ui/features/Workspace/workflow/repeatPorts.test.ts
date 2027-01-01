@@ -36,10 +36,12 @@ describe("Repeat's ports for what its steps give (docs/WORKFLOWS.md, *Repeat*)",
       const both = connect(doc, { set: last }, repeat.id, "again");
       const frame = frameAt(repeat.x, repeat.y, repeat.frame!.w, repeat.frame!.h);
       const card = cardFrameOf(repeat);
+      const outOf = (way: readonly Pt[]) => way.filter((p) => p.x < frame.x0 + PX || p.x > frame.x1 - PX || p.y < frame.y0 + PX || p.y > frame.y1 - PX).length;
+      // (and This pass's own wire, back round to the first step's left side)
+      expect(outOf(into(both, repeat.holds![0], inputsOf("optimise")[0].id)), `This pass, ${inside} inside`).toBe(0);
       for (const port of ["again", "done"]) {
         const way = into(both, repeat.id, port);
-        const out = way.filter((p) => p.x < frame.x0 + PX || p.x > frame.x1 - PX || p.y < frame.y0 + PX || p.y > frame.y1 - PX);
-        expect(out.length, `${port}, ${inside} inside`).toBe(0);
+        expect(outOf(way), `${port}, ${inside} inside`).toBe(0);
         const [end, before] = [way[way.length - 1], way[way.length - 2]];
         expect(end.x, port).toBeCloseTo(card.x1, 9);
         expect(before.x, port).toBeGreaterThan(end.x);

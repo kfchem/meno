@@ -511,7 +511,7 @@ new kind comes with Meno, as a new role does (PLUGINS.md, *Roles*).
 | Populations | a pie, one slice drawn out (drawn) | a conformer set, with energies | each with its Boltzmann population within its compound - each by its energy and by how much it counts: its symmetry, its mirror image where that is counted in, or as many times as its search found it alike, where it said (CREST's degeneracy) (*How much a conformer counts*, below) |
 | Filter | a funnel | molecules in 3D, or a conformer set | those whose properties meet its conditions - each a property, a comparison and a value with its unit, or another of its properties ("its product"); all of them, or any; the rest out of its second exit, *The rest*, each saying why - one with no value for a property named, that it has none (*Filter*, below) |
 | Rank | a numbered list | molecules in 3D, or a conformer set | the first N by a value they carry - lowest or highest first - in each group, in each value of a property (*path*, *species*), or of all together; the rest out of its second exit, *The rest*, each saying its place, or why it was not ranked (*Rank*, below) |
-| Take frames | frames taken along a path (drawn) | molecules in 3D with frames - a path a step found, an optimisation's way down, a scan | **molecules in 3D**: the frames asked for, each a molecule of its one geometry - the highest in energy, the first, the last, its entry frame (what a set takes of it otherwise: a path's last), or the highest and as many either side - each with all its frame held (its energy, marks, properties) and the molecule and frame it came from - and, of what its molecule holds (on its entry frame), only what *Keep from its molecule* names, one name to a line, as it is: none, unless named, so that a value worked out for the molecule never reaches its frames unasked; a frame that holds one of them itself, of another value, keeps its own, the line saying so once; a name a molecule does not hold, said, with how many ("path not on 2 molecules", "pc not on any molecule") (2026-10-30); the highest of a molecule whose frames do not all have an energy refused, naming it, never the highest of those that do; of frames equally high the first taken, the step's line naming them all - nothing chosen silently (`workflow/takeFrames.ts`) |
+| Take frames | frames taken along a path (drawn) | molecules in 3D with frames - a path a step found, an optimisation's way down, a scan | **molecules in 3D**: the frames asked for, each a molecule of its one geometry - the highest in energy, the first, the last, its entry frame (what a set takes of it otherwise: a path's last), or the highest and as many either side - each with all its frame held (its energy, marks, properties) and the molecule and frame it came from - and, of what its molecule holds (on its entry frame), only what *Keep from its molecule* names, one name to a line, its value as it is: none, unless named, so that a value worked out for the molecule never reaches its frames unasked; a frame that holds one of them itself, of another value, keeps its own, the line saying so once; a name a molecule does not hold, said, with how many ("path not on 2 molecules", "pc not on any molecule") (2026-10-30); the highest of a molecule whose frames do not all have an energy refused, naming it, never the highest of those that do; of frames equally high the first taken, the step's line naming them all - nothing chosen silently (`workflow/takeFrames.ts`) |
 | As conformers | a ring, the others behind it, kept together in a bracket (drawn) | a compound set of molecules in 3D | **a conformer set**: entries of the same constitution, as *Group* by constitution takes one - the same atoms, bonded the same way, however numbered (a ring drawn in either of its Kekule structures one), of the same charge and spin - and the same stereoisomer, read from each one's own geometry before it runs (an entry whose stereoisomer is not known - not asked, not perceived, or left unspecified - is asked about and waits, the rest going on, *A step that asks*; where none is known, or inside a Repeat, the step makes no set, saying which: constitution alone would sum diastereomers), as conformers of one compound; only where each compound's entries come from one calculation, with energies from one source and the same stereo labels, else not at all and why (one list of energies at two levels means nothing). An entry whose atoms are listed in another order than its compound's first is put in the first's, everything it keeps by atom with it, and counted (*One compound, one atom order*, below); where which atom is which is not certain, no set is made and why is said. What its entries keep - the drawing each was made from, how - goes with the compound only where all keep it alike |
 | Choose one | a pointer choosing | a conformer set | **a compound set**: one conformer of each compound - its lowest in energy, or one by its number, in the order the step before gave them (a conformer search's, as its program made them; a *Rank* step's, as it ranked them); the rest out of its second exit, *The rest* - a conformer set |
 | Check structures | a ring, ticked (drawn) | structures drawn | each kept as drawn - never one changed - or set aside out of its second exit, *Set aside*, saying why: more than one part (a salt, an adduct, a mixture), an atom with more bonds than it can have, a part with no electrons (H+), a radical; each looked for unless the step's options keep it. All of it is Meno's own reading of the drawing, with no plugin (*What Check structures counts*, below) |
@@ -5904,10 +5904,40 @@ it.
   says so on the card, before the run, with the names there are, twelve of
   them and how many more - and the step does not run; of a number the
   *Descriptors* step works out (MW, logP), that it gives it. Nothing is said of
-  the names while nothing comes in yet, or while a step before it is to
-  run again: what will come in is not known then. A name of Meno's own
+  the names while nothing comes in yet. While a step before it is to run
+  first, only what is sure is said (workflow/comingIn): a number of
+  *Descriptors*' that no entry the chain starts from has and no step before
+  the Filter gives - "No entry has "MW": the Descriptors step gives it" -
+  so that it is not found out at the end of a long run. Any other name is
+  one a program or a model may give, and nothing is said of it; a *Tag*, a
+  *Filter*, a *Rank* and an *Energy window* hand their entries on as they
+  came, so behind those alone every name is known. A name of Meno's own
   that says something where no entry has one - a second imaginary
   frequency, why one failed - is never refused so.
+- **Every step told to read a property by its name says the same**
+  (workflow/comingIn `propertyNeeds`), in a Filter's words and with the same
+  limit: *Rank*'s and *Ensemble energy*'s value, a property they, an *Energy
+  window* or *Duplicates* group by, a *Merge*'s *One of each*, whose rows a
+  table of restraints holds, and an option taken from a property. Said where
+  no entry of any of its inputs has it, for its run keeps nothing then, or
+  refuses every entry.
+- **One rule finds a property by the name typed, in every step**
+  (lib/nodes/names, workflow/namesRead): the name as it stands first; else
+  whatever its capitals or as its head, where one of the entries' names alone
+  fits; where two do, the step does not run and asks which, in a Filter's
+  words. So a *Rank* by MW behind *Descriptors* ranks by `mw`. It holds for
+  what *Rank*, *Ensemble energy*, *Add* and *Barrier* take, what a step groups
+  or matches by, a *Merge*'s *One of each*, what a *Join* puts on,
+  whose rows a table of restraints holds, the rows of a table
+  *Measure* and *Mode on atoms* read, an *Energy diagram*'s *Levels by* and
+  *Joined by*, and an option taken from a property. Two inputs matched on a
+  property share one name, looked for among the entries of both. What comes
+  out names the property as the entries hold it, never a second one beside
+  it, and the step's line says which was read: "MW read as mw". A name that is
+  there as it is typed gives what it always gave, and nothing is said of it;
+  one that no entry has is said to be missing as it was typed, and an entry
+  that lacks what others have, by the name they hold. *Take frames* alone
+  keeps from its molecule the names as they are typed.
 - **A property against another of the same entry** (2026-10-30): "its"
   and a property's name, in place of a value, is that entry's own ("last
   end = its product": a saddle point kept where its path came down at the

@@ -227,7 +227,9 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   "+", a shape, an electron-pushing arrow, an arrow between atoms and an
   orbital put down come from nothing to their strength over `base`, at
   their size and in their place, eased out (`easeOut`); taken off, they go
-  the same way back, as words do. One changed where it lies - an arrow's
+  evenly in as long, the same share in every frame, as words do, their
+  light and shade with them: the way they came backwards, the last frame
+  took more than a quarter of them. One changed where it lies - an arrow's
   kind, its dashes, its weight, its place where no hand is on it - goes
   over there: what it was goes as what it is comes, the two together never
   fainter than either; a colour alone, a shape's fill, in `quick`. Words
@@ -316,6 +318,13 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   All of it goes by the frames drawn, one change in the middle of another on
   from what is drawn. There at once is what a file opened or a tab chosen
   shows.
+- **A step's card that says something else** (`pageGl/cardWay`), as it is
+  wired, set, run, failed or undone: its new words come as the last ones go,
+  its state's icon, its log's line and its bar with them, and its height and
+  what stands under a longer setting go along, all evenly over `base`, also
+  of what a step asks under its card. A line that stays the same stays as it
+  is. What only counts on, a run's seconds or how many of its jobs have
+  ended, is written at once, as on the opened card.
 - **A drawing style chosen** goes over in `move` as one movement: the
   bonds, the labels and the words, and with them every gap and arrow, by
   one ratio about the middle of the view (`styleEase`; docs/WORKSPACE.md,
@@ -423,6 +432,17 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   where the system is asked for less motion.
 - **A tab chosen** fades in over the one left, which stays under it till
   then (`ui/views/Deck`) - Settings, closed, too.
+- **A tab of the column**, chosen, or come to as the shown one is closed
+  (`components/columnOver`): what it shows is there from the first frame, to
+  be read, scrolled and clicked, and what was shown lies over it and goes in
+  `quick`, by the same share in every frame, taking no click and no key. It
+  is one rule whatever draws the two, the canvas a text or a PDF, the page's
+  HTML a table, a conversation or the slides' steps: each has a share of what
+  is seen, and all are stepped by the frames the canvas draws. Of what the
+  canvas drew one picture is kept meanwhile, never more. Another tab pressed
+  on the way: on from what is seen to that one, none between waited for. The
+  first the column opens with is simply there, and the last one closed goes
+  with the column.
 - **Fit asked for by hand** (its key, the menu) is always gone to, eased
   over `move`, the first of a page too; what is opened is simply there,
   shown whole (`components/FitToContent2D`).

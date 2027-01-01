@@ -247,7 +247,7 @@ describe("a new canvas opened with a drawing its reader gives", () => {
   it("has all of it as a page it is opened onto has it: in the workspace's style, its middle at the page's, seen whole", async () => {
     const got = await opened();
     const by = await canvas(null, ({ events }) => events.openFilesAt([fileOf("a drawing's file")], { x: 0, y: 0 }, undefined, { free: true }));
-    const { model, captions, arrows, relations, fitNonce } = got.st();
+    const { model, captions, arrows, relations, fitNonce, openedFit } = got.st();
     const other = by.st();
     const places = (l: readonly { x: number; y: number }[]) => l.flatMap((p) => [p.x, p.y]).map((n) => Number(n.toFixed(6)));
     expect(places(model.atoms)).toEqual(places(other.model.atoms));
@@ -256,7 +256,9 @@ describe("a new canvas opened with a drawing its reader gives", () => {
     expect(captions[0].size).toBeCloseTo((10 * bondPtOf(got.st().docStyle)) / 28.8, 1);
     expect(captions[0].size).toBe(other.captions[0].size);
     expect(relations[0].ends).toEqual([{ bond: model.bonds[0].id }, { atom: model.atoms[1].id }]);
-    expect(fitNonce).toBe(1);
+    // (seen by the rule of every file on an empty page: components/openingFit `openedView`)
+    expect(openedFit).toEqual({ n: fitNonce, at: null });
+    expect(other.openedFit).toEqual({ n: other.fitNonce, at: null });
   });
 
   it("says what of the file is not on the page", async () => {
