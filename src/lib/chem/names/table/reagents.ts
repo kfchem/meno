@@ -54,7 +54,14 @@ const RINGS: Row[] = [
   whole("indole-3-acetonitril(e)", "N#CCC1=CNC2=CC=CC=C12", "P-15.6.1", ["", "", "", "3", "2", "1", "7a", "7", "6", "5", "4", "3a"]),
 ];
 
+/** Indole with N in place of the CH at a place of its six-membered ring, by indole's numbers (P-15.4); the fused name has the same ones. */
+const AZAINDOLES: Row[] = ([["4", "C1CNC2CCCNC12"], ["5", "C1CNC2CCNCC12"], ["6", "C1CNC2CNCCC12"], ["7", "C1CNC2NCCCC12"]] as const).map(([l, s]) =>
+  old(`${l}-azaindol(e)`, "parent", s, "P-15.4", undefined, { mancude: true, fused: true, hydrogen: "1" }),
+);
+
 const OTHERS: Row[] = [
+  // (older: boronic acid as an ending, P-68.1.4.1)
+  old("boronic acid", "suffix", "*B(O)O", "P-68.1.4.1"),
   whole("phosphonoacetic acid", "OC(=O)CP(=O)(O)O", "P-65.1.2.4"),
   whole("phosphonoacetat(e)", "OC(=O)CP(=O)(O)O", "P-65.6.3.3.2", undefined, { ester: true }),
   // (on a bottle the ester of diphenyl phosphate; by its words, two phenyl groups on phosphorus: both are read)
@@ -90,4 +97,4 @@ const IONS: Row[] = [
   old("dihydrogen phosphat(e)", "salt", "OP(=O)(O)[O-]", "P-67.1.3.1", undefined, { ion: "anion", apart: true }),
 ];
 
-export const REAGENTS: Row[] = [...HALIDES, ...SILICON_BORON, ...RINGS, ...OTHERS, ...GROUPS, ...SULFONATES, ...IONS];
+export const REAGENTS: Row[] = [...HALIDES, ...SILICON_BORON, ...RINGS, ...AZAINDOLES, ...OTHERS, ...GROUPS, ...SULFONATES, ...IONS];

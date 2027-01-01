@@ -68,6 +68,7 @@ Everyday names are read, and never written; where the rules of 2013 no longer ha
 - Words of bottles and experimental parts (`table/reagents.ts`): halides of boron, phosphorus and sulfur, silyl triflates, lactones by their Greek letter, oxindole, isatin, coumarin, the tetralones, cis- and trans-decalin, acids on a ring by both names ("indole-3-acetic acid"), and Boc, Cbz and Fmoc as groups.
 - An ester named after its acid ("L-alanine methyl ester") or after its alcohol ("ethylene glycol diacetate"), and the acetal of one aldehyde or ketone ("benzaldehyde dimethyl acetal"): only where the number of groups is the number of places. Hydrates with their number ("sulfate pentahydrate", P-14.8.2); "hydrate" alone does not say how many and is refused.
 - (+)-, (-)- and (+/-)- written as one sign before a name say nothing of the configuration, and none is given; D,L- is DL-.
+- Boronic acid as the ending of a parent ("pyridine-3-boronic acid"), 4-, 5-, 6- and 7-azaindole by the numbers of indole, N and O as places of hydroxylamine, and isothiocyanate as a word of its own.
 
 A name in use for two compounds gives both: "diethyl phosphite" the compound with hydrogen on phosphorus and the one with an OH, "diphenylphosphoryl azide" the one with phenoxy groups and the one with phenyl groups. "Diethyl phosphate" keeps one OH; "ethyl phosphate" is refused.
 

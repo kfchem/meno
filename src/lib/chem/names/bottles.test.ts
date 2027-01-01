@@ -60,4 +60,20 @@ describe("names on bottles that leave out what everyone knows", () => {
   ] as [string, string[]][])("a ring and a chain with its group, each by its own name (P-15.6.1): %s", (name, structures) => {
     expect(read(name)).toEqual(structures.map(key));
   });
+
+  it.each([
+    ["isoxazole-4-boronic acid", ["OB(O)c1cnoc1"]],
+    ["pyridine-3-boronic acid", ["OB(O)c1cccnc1"]],
+    ["7-azaindole", ["c1cnc2[nH]ccc2c1"]],
+    ["4-azaindole", ["c1cnc2cc[nH]c2c1"]],
+    ["5-azaindole", ["c1cc2[nH]ccc2cn1"]],
+    ["6-azaindole", ["c1cc2cc[nH]c2cn1"]],
+    ["3-bromo-7-azaindole", ["Brc1c[nH]c2ncccc12"]],
+    ["N,O-dimethylhydroxylamine", ["CNOC"]],
+    ["phenyl isothiocyanate", ["S=C=Nc1ccccc1"]],
+    ["methyl isothiocyanate", ["CN=C=S"]],
+    ["4-chlorophenyl isocyanate", ["O=C=Nc1ccc(Cl)cc1"]],
+  ] as [string, string[]][])("boronic acid as an ending, the azaindoles, and words of their own: %s", (name, structures) => {
+    expect(read(name)).toEqual(structures.map(key));
+  });
 });

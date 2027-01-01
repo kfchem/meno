@@ -50,7 +50,7 @@ export const KEPT: Row[] = [
   // (written whole as they stand; guanidine's places are those of 1979, by numbers)
   row("guanidin(e)", "functional", "NC(=N)N", "P-34.1.1.5", "preferred", ["1", "", "2", "3"], none),
   row("formazan", "functional", "N=NC=NN", "P-34.1.1.5", "preferred"),
-  row("hydroxylamin(e)", "functional", "NO", "P-34.1.1.5", "preferred"),
+  row("hydroxylamin(e)", "functional", "NO", "P-34.1.1.5", "preferred", ["N", "O"]),
 ];
 
 const GENERAL = "P-65.1.1.2.2";
@@ -142,5 +142,6 @@ export const CLASSES: Row[] = [
   ...[["fluoride", "F"], ["chloride", "Cl"], ["bromide", "Br"], ["iodide", "I"]].map(([w, el]) => word(w, `*${el}`, "P-15.2")),
   word("azide", "*N=[N+]=[N-]", "P-15.2"),
   word("isocyanate", "*N=C=O", "P-15.2"),
+  word("isothiocyanate", "*N=C=S", "P-15.2"),
   { word: "hydrogen", kind: "acid hydrogen", rule: "P-65.6.3.3.5", status: "preferred", source: "read" },
 ];
