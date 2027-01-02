@@ -34,7 +34,7 @@ const { connectStoreToDocument, storeOf } = await import("../store");
 const { cardRect } = await import("../pageGl/conversationCard");
 const { compoundsAsSet, forgetCompoundFills } = await import("../utils/compoundSetFill");
 const { fillOf, useCompoundFills } = await import("../utils/compoundFills");
-const { forgetIndex, indexGoing, indexPdf, indexProgress, stopIndex } = await import("../utils/compoundIndex");
+const { forgetIndex, indexGoing, indexPdf, indexProgress, leaveIndex, stopIndex } = await import("../utils/compoundIndex");
 const { useNotices } = await import("../../../notices");
 const { noteBusy } = await import("../../../../lib/core/calm");
 const { setConnectionMaker } = await import("./connections");
@@ -355,6 +355,21 @@ describe("a PDF's pages read first, as the person's Compounds as a set reads the
     await going;
     expect((answers(p)[0] as { compoundsFrom: string }).compoundsFrom).toBe("the figures analyzed so far, the person having stopped the analysis of the rest");
     expect(answers(p)[1]).toContain('The person stopped the analysis of the PDF at 50 %, and Meno has found no compound numbered "4"');
+    expect([indexGoing(SHA), indexProgress(SHA)?.read]).toEqual([false, 1]);
+  });
+
+  it("a PDF deleted from the page while a call waits for it is said not to be there: never that it has no such compound", async () => {
+    twoPages();
+    let release = () => {};
+    const held1 = new Promise<void>((go) => (release = go));
+    readFirst = (page) => (page === 0 ? held1 : Promise.resolve());
+    const p = page();
+    const going = sent(p, put(["4"]));
+    await vi.waitFor(() => expect(indexGoing(SHA)).toBe(true));
+    leaveIndex(SHA);
+    release();
+    await going;
+    expect(answers(p)[0]).toContain("There is no such object");
     expect([indexGoing(SHA), indexProgress(SHA)?.read]).toEqual([false, 1]);
   });
 

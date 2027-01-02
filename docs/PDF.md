@@ -3266,7 +3266,9 @@ it says where the chemist reads.
   - *Opened again at once*, the page under way not read yet: the same going,
     no page read twice.
   - *Deleted from the page*: shut, where no other tab has it; the deletion
-    undone, open again.
+    undone, open again. A conversation's call that waited for its pages is
+    told that there is no such object, never that the PDF has no such
+    compound.
   - *Pictures cut from it and sets of its compounds* do not hold it: what
     they show they have. A set being filled as its PDF is deleted keeps its
     rows, and its table's head says how far it had come ("12 compounds · the
