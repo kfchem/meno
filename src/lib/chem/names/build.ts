@@ -1201,8 +1201,12 @@ export class Builder {
       const given = new Set([...said, ...hydro.flatMap((h) => h.locants ?? [])].map(at));
       for (const l of forced(locants ?? [])) given.add(at(l));
       const loose = hydro.reduce((n, h) => n + (h.locants ? 0 : h.n), 0);
+      // (they are added in pairs, P-31.1.4.2.4: one without a place would be lost in the ring's own)
+      if (loose === 1) this.stop(say.hydrogenUnfit(this.said(core.from, core.to)), core);
       const sets = (n: number, beside: ReadonlySet<number> = given): Way[] => {
         const free = can.filter((i) => !beside.has(i));
+        // (more hydrogens than places: only where those said elsewhere in the name are counted with them, "tetrahydrofuran-2(3H)-one")
+        if (n > free.length && n !== free.length + beside.size) return [];
         return choices(free.map(() => 1), Math.min(n, free.length)).flatMap((w) => {
           const without = new Set([...beside, ...w.map((k) => free[k])]);
           const doubled = paired(new Set(can.filter((i) => !without.has(i))), r.bonds.slice(0, r.able));

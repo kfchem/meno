@@ -9,7 +9,7 @@ export const KETALS: Readonly<Record<string, { carbons: string[]; ring: boolean 
 /** By the word after "with", the chains on the carbon between the two oxygens, by their lengths. */
 export const ON_DIOLS: Readonly<Record<string, readonly number[]>> = { acetone: [1, 1], formaldehyde: [], butyraldehyde: [3] };
 /** Acids of sulfur and phosphorus after an alcohol's name, as its esters: "phenol sulfate", "cyclohexanol dihydrogen phosphate", "ethane-1,2-diol bis(hydrogen sulfate)" (the esters of P-67.1.3.2 by the older way of naming). */
-export const ON_ALCOHOL = /^(.*ol) (?:(mono|bis|tris|di|tri)?\(?(?:di)?(?:hydrogen )?(sulfate|sulphate|phosphate|acetate|formate|propionate|butyrate|benzoate))\)?$/i;
+export const ON_ALCOHOL = /^(.*ol) (?:(mono|bis|tris|(?:di|tri)(?!hydrogen))?\(?(?:(?:hydrogen )?(?=sul)|(?:(?:di)?hydrogen )?(?=phos)|(?=[afpb]))(sulfate|sulphate|phosphate|acetate|formate|propionate|butyrate|benzoate))\)?$/i;
 /** How many of them a word before the acid's says. */
 export const ACIDS_SAID: Readonly<Record<string, number>> = { mono: 1, di: 2, bis: 2, tri: 3, tris: 3 };
 /** "quinine methyl carbonate": the half ester of carbonic acid, which has no salts to be met, on a compound's one hydroxy group (P-65.6.3.3.1). */
