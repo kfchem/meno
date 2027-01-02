@@ -74,6 +74,8 @@ describe("N, O or S before a compound whose group is a prefix", () => all([
 ]));
 
 describe("what says its places by itself stays as it was", () => {
+  // (a letter for the group's own place is settled before N is asked for: the amide's nitrogen stays among the two)
+  first([["N-(beta-naphthyl)-L-serinamide", "N[C@@H](CO)C(=O)Nc1ccc2ccccc2c1", 2], ["(R,R)-4-dodecyl-2,6-dimethylmorpholine", "CCCCCCCCCCCCN1C[C@@H](C)O[C@H](C)C1", 1]]);
   all([
     ["glycyl-4-aminobenzoic acid", "NCC(=O)Nc1ccc(cc1)C(=O)O"],
     ["ethyl-4-aminobenzoate", "CCOC(=O)c1ccc(N)cc1"],

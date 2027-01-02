@@ -112,6 +112,8 @@ export function onTheirNitrogen(name: string, all: NameRead, read: Read, once: (
     const group = groupOf(word, read);
     const r = group && read(front + rest);
     if (!group || !r || "stopped" in r) continue;
+    // (a number before an alkyl group is a place on what follows: "4-dodecyl-2,6-dimethylmorpholine")
+    if (!letter && group.kind !== "acyl" && /^(?:\([^)]*\)-)?\d/.test(word)) continue;
     if (group.kind === "residue" && has.length) continue;
     const bases = r.readings.map((x) => x.input);
     const on = (places: (m: IdentityInput) => Place[]) => once(bases.flatMap((m) => byRank(places(m)).map((atom) => put(m, atom, group, n))));

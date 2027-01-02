@@ -213,9 +213,12 @@ function wholeNow(typed: string): NameRead {
   const of = (r: NameRead) => ("stopped" in r ? [] : r.readings);
   const meant = [...(first === null ? [] : [first]), ...names].flatMap((name) => of(readWhole(name)));
   if (meant.length && !others) return { readings: eachOnce(meant.map((r) => r.input)) };
-  const all = onTheirNitrogen(typed.trim(), glycosidesMeant(typed.trim(), wholeOnEach(typed, readGiven(typed))), readWhole, eachOnce);
+  const given = glycosidesMeant(typed.trim(), wholeOnEach(typed, readGiven(typed)));
+  const placed = () => onTheirNitrogen(typed.trim(), given, readWhole, eachOnce);
+  const all = "stopped" in given ? given : placed();
   const older = "stopped" in all && !meant.length && !THIOL_OF_NOTHING.test(low) ? otherwise(typed.trim(), readWhole) : null;
   if (older) return older;
+  if ("stopped" in all && !meant.length) return placed();
   return meant.length ? { readings: eachOnce([...meant, ...of(all)].map((r) => r.input)) } : all;
 }
 
