@@ -3,6 +3,8 @@
  * hangs under it, clear of what is not its own there (`propertiesSteps`). Said once, for the chip as it is drawn (components/PropertyChips2D) and for what is put down clear of it (./freePlace).
  */
 import { drawnBox } from "../../../../utils/importers";
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { greatest, least } from "../../../../lib/chem/lists";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
 import { CHIP, rowsMeasured } from "../pageGl/chips";
@@ -14,7 +16,7 @@ import { chipsRoom, seenFrame } from "../workflow/selectionSet";
 import { wordsAsLaid } from "./arrowWordsLaid";
 import { drawnIn } from "./chipsPlace";
 import type { Box } from "./extent";
-import { groupBoxes, labelBoxes, labelledPart } from "./labelBoxes";
+import { groupBoxes, labelBoxesIn, labelledPart } from "./labelBoxes";
 import { FRAMES_CHIP_GAP } from "./molecule3d";
 import { PAGE_PX } from "./pageScale";
 import { propertiesReader, type PropertiesChip } from "./propertiesSaid";
@@ -50,7 +52,7 @@ type Thing = { p: Pt; q: Pt; line?: true; of?: number };
 const boxed = (b: Box, of?: number): Thing => ({ p: { x: b.x0, y: b.y0 }, q: { x: b.x1, y: b.y1 }, of });
 
 /** All on `page` that a chip of properties stands clear of: structures by their bonds and labels, words, molecules in 3D, and the chips of these and of stacks. */
-function thingsMet(page: Page, style: DrawingStyle): Thing[] {
+function thingsMet(page: Page, style: DrawingStyle, chips: readonly Box[]): Thing[] {
   const { model, captions = [], arrows = [], texts = [], molecules3d = [], frames3d = {}, turns3d = {} } = page;
   const opts = editorLayoutOptions(style);
   const out: Thing[] = [];
@@ -58,10 +60,18 @@ function thingsMet(page: Page, style: DrawingStyle): Thing[] {
   const labels: Box[] = [];
   for (const s of structuresApart(model)) {
     const of = s.atoms.find((a) => a.propertiesShown)?.id;
+    // (one that no chip could come to, aside or down, is not set out in letters: a label reaches less than a bond's length for each of its own)
+    const far = s.atoms.reduce((n, a) => Math.max(n, a.el.length), 0) * NOMINAL_BOND_LENGTH + 4 * NOMINAL_BOND_LENGTH;
+    const [xs, ys] = [s.atoms.map((a) => a.x), s.atoms.map((a) => a.y)];
+    const [x0, x1, y0] = [least(xs) - far, greatest(xs) + far, least(ys) - far];
+    if (!molecules3d.length && !chips.some((b) => x0 < 2 * b.x1 - b.x0 && x1 > 2 * b.x0 - b.x1 && y0 < b.y1)) {
+      if (of != null) for (const a of s.atoms) saidBy.set(a.id, of);
+      continue;
+    }
     const at = new Map(s.atoms.map((a) => [a.id, a]));
     if (of != null) for (const a of s.atoms) saidBy.set(a.id, of);
     for (const b of s.bonds) out.push({ p: at.get(b.a)!, q: at.get(b.b)!, line: true, of });
-    const own = labelBoxes(labelledPart(s), style);
+    const own = labelBoxesIn(labelledPart(s), opts);
     labels.push(...own);
     for (const b of [...own, ...groupBoxes(s, style)]) out.push(boxed(b, of));
   }
@@ -142,7 +152,7 @@ export function propertiesSteps(page: Page, chips: readonly PropertiesChip[], st
   });
   const apart = (d: number) => (Math.abs(d) < SAME ? 0 : d);
   under.sort((a, b) => apart(b.box.y1 - a.box.y1) || apart(a.x - b.x) || a.atom - b.atom);
-  const things = thingsMet(page, style);
+  const things = thingsMet(page, style, under.map((u) => u.box));
   for (const { atom, wide, box } of under) {
     const step = stepClear(box, wide, things.filter((t) => t.of !== atom));
     out.set(atom, { box, step });
