@@ -44,6 +44,9 @@ const IONS: [name: string, ...drawings: string[]][] = [
   // (the free valence of a prefix has the low place before its charge, P-73.6 (1))
   ["N,N,N-trimethyl-2-(pyrazin-4-ium-2-yl)ethan-1-aminium", "C[N+](C)(C)CCc1c[nH+]ccn1"], ["N,N,N-trimethyl-2-(pyrazin-1-ium-2-yl)ethan-1-aminium", "C[N+](C)(C)CCc1cncc[nH+]1"],
   ["N,N,N-trimethyl-2-(3-methylpyrimidin-3-ium-4-yl)ethan-1-aminium", "C[N+](C)(C)CCc1ccnc[n+]1C"],
+  // (an acid with its hydrogen beside the anions of others stays an acid, P-72.6.1)
+  ["2-{5-[1-(5-carboxypentyl)-3,3-dimethyl-5-sulfonato-1,3-dihydro-2H-indol-2-ylidene]penta-1,3-dien-1-yl}-1-ethyl-3,3-dimethyl-3H-indol-1-ium-5-sulfonate",
+    "CC1(C)C(=CC=CC=CC2=[N+](CCCCCC(=O)O)c3ccc(cc3C2(C)C)S(=O)(=O)[O-])N(CC)c2ccc(cc12)S(=O)(=O)[O-]", "CC1(C)C(C=CC=CC=C2N(CCCCCC(=O)O)c3ccc(cc3C2(C)C)S(=O)(=O)[O-])=[N+](CC)c2ccc(cc12)S(=O)(=O)[O-]"],
   // (a charge in a row of N: low before the groups, each of which has its place said)
   ["2-ethyl-1-methyldiazen-1-ium", "C[NH+]=NCC"], ["1-ethyl-2-methyldiazen-1-ium", "CC[NH+]=NC"], ["1,2-diphenyldiazen-1-ium", "c1ccccc1[NH+]=Nc1ccccc1"],
   ["2-[4-(dimethylamino)phenyl]-1-phenyldiazen-1-ium", "C[N+](C)=C1C=CC(C=C1)=NNc1ccccc1", "CN(C)c1ccc(cc1)N=[NH+]c1ccccc1"],
@@ -60,5 +63,6 @@ describe("an anion beside a ring's cation, and a charge in a row of N", () => {
     for (const [step, from] of ORDERS) expect(said(reordered(input(drawings[drawings.length - 1]), step, from))).toBe(name);
   }, 30_000);
   it("and the acid of the same ion has its drawing", () => expect(said(input("CCN(CC)c1ccc2c(-c3ccccc3C(=O)O)c3ccc(=[N+](CC)CC)cc3oc2c1"))).toBe("9-(2-carboxyphenyl)-3,6-bis(diethylamino)xanthylium"));
+  it("and with an acid kept beside a metal", () => expect(said(input("CC1(C)C(=CC=CC=CC2=[N+](CCCCCC(=O)O)c3ccc(cc3C2(C)C)S(=O)(=O)[O-])N(CC)c2ccc(cc12)S(=O)(=O)[O-].[Na+]"))).toBe(`sodium ${IONS.find(([name]) => name.includes("carboxypentyl"))![0]}`), 30_000);
   it("and beside a metal", () => expect(said(input("CCN(CC)c1ccc2c(-c3ccc(cc3S(=O)(=O)[O-])S(=O)(=O)[O-])c3ccc(=[N+](CC)CC)cc3oc2c1.[Na+]"))).toBe("sodium 4-[3,6-bis(diethylamino)xanthylium-9-yl]benzene-1,3-disulfonate"));
 });

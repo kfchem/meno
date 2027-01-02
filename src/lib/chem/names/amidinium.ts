@@ -244,7 +244,9 @@ export function drawingsOf(m: IdentityInput): { named: IdentityInput[]; others: 
   }
   const all = [...found.values()], named = plainest(all, within);
   const sorted = (ways: readonly IdentityInput[]) => (ways.length < 2 ? [...ways] : [...new Map(ways.map((w) => [identity(w).text, w]))].sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0)).map(([, w]) => w));
-  return { named: sorted(named), others: sorted(all.filter((w) => !named.includes(w))) };
+  // (the rest is seldom asked for)
+  let others: IdentityInput[] | null = null;
+  return { named: sorted(named), get others() { return (others ??= sorted(all.filter((w) => !named.includes(w)))); } };
 }
 /** Whether two structures are one but for the N on which such a charge is drawn. */
 export function sameButForCharge(p: IdentityInput, q: IdentityInput): boolean {
