@@ -1128,20 +1128,31 @@ function parentOf2(c: Ctx, atoms: readonly number[]): ParentPick {
   const hung = carbons.size ? chainPaths(c, atoms, (a) => el(a) === "C" && !c.inRing[a] && !notChain.has(a) && !carbons.has(a)) : [];
   const chains = [...ends, ...hung];
   // (A3 step 0 among those holding the most: an acyclic chain of the senior element - 2-(2-carboxyethyl)disilane-1-carboxylic acid)
-  const elements = [...new Set(atoms.filter((a) => !c.inRing[a] && ACYCLIC_PARENT.has(el(a))).map(el))];
-  const senior = PARENT_ELEMENTS.find((e) => elements.includes(e));
-  const elementChains = senior ? chainPaths(c, atoms, (a) => el(a) === senior && !c.inRing[a]) : [];
+  const elements = PARENT_ELEMENTS.filter((e) => ACYCLIC_PARENT.has(e) && atoms.some((a) => el(a) === e && !c.inRing[a]));
+  const elementChains = elements.flatMap((e) => chainPaths(c, atoms, (a) => el(a) === e && !c.inRing[a]));
   const elementCounts = elementChains.map(holds);
   const ringCounts = ringUnits.map(holds);
   const chainCounts = [...ends.map(holds), ...hung.map((p) => { const n = heldBy(p, true).length; return n >= 3 ? n : 0; })];
   const most = Math.max(0, ...elementCounts, ...ringCounts, ...chainCounts);
   if (!most) return parentOf(c, atoms);
-  const elementBest = elementChains.filter((_, i) => elementCounts[i] === most);
-  if (elementBest.length) {
+  // (a ring with an atom as senior comes first, P-44.1.2: a pyridine before a silane)
+  const atomRank = (a: number) => PARENT_ELEMENTS.indexOf(el(a));
+  const elementBest = elementChains.filter((p, i) => elementCounts[i] === most && !elementChains.some((q, k) => elementCounts[k] === most && atomRank(q[0]) < atomRank(p[0])));
+  if (elementBest.length && !ringUnits.some((u, i) => ringCounts[i] === most && u.some((a) => atomRank(a) <= atomRank(elementBest[0][0])))) {
     const longestE = Math.max(...elementBest.map((p) => p.length));
-    const e = elementBest.find((p) => p.length === longestE)!;
+    const kind = longestE > 1 ? "chain" : "atom";
+    const equal = elementBest.filter((p) => p.length === longestE).filter((p, i, all) => all.findIndex((q) => q.every((a) => p.includes(a))) === i);
+    const e = equal[0];
+    // (a chain of alternating atoms, a disiloxane, is a parent of its own and not built; an amine's N between two Si makes none, P-68.2.5)
+    const ofGroups = new Set(principal.flatMap((g) => g.atoms));
+    const alternating = principal[0].carbon == null && equal.some((p) => p.some((a) => c.around[a].some((b) => el(b) !== el(a) && el(b) !== "C" && !ofGroups.has(b) && c.around[b].some((x) => x !== a && el(x) === el(a)))));
+    if (equal.length > 1 && !alternating) {
+      const tied = tiedParents(c, equal.map((atoms) => ({ kind, atoms }) as Unit), true);
+      c.principal = (tied.multiplied ?? [tied.unit]).flatMap((u) => heldBy(u.atoms));
+      return tied;
+    }
     c.principal = heldBy(e);
-    return { unit: { kind: e.length > 1 ? "chain" : "atom", atoms: e }, own: null };
+    return { unit: { kind, atoms: e }, own: alternating ? "not built" : null };
   }
   // (the groups the parent chosen holds are its principal groups, numbered as such; any other of their class is a substituent)
   const chosen = (unit: readonly number[]) => {

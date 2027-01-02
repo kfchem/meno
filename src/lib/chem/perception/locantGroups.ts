@@ -413,7 +413,11 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
         const on = s1[0];
         // (on a ring's P with =O or =S it is a prefix always: that is a heterone, before any OH)
         const phosphorus = el(on) === "P" && inRing[on] && oxoBonding(atoms, on, around[on]) > 0;
-        if (!(el(on) === "N" && !inRing[on])) add({ rank: CLASS.hydroxy, name: phosphorus ? "hydroxy" : "hydroxy on a heteroatom", built: phosphorus, at: on, atoms: [c] });
+        // (on an acyclic Si a suffix as on carbon, P-68.2.5; four O on it are silicic acid's, P-67.1.1.1, and not built are a halogen on it and a siloxane's chain, P-21.2.3.1)
+        const onSi = el(on) === "Si" && !inRing[on] && !atoms[on].charge && around[on].every((x) => x.order === 1 && !HALOGEN.has(el(x.to)));
+        const silanol = onSi && around[on].filter((x) => el(x.to) === "O").length < 4 && !around[on].some((x) => !/^(C|H|Si)$/.test(el(x.to)) && around[x.to].some((y) => y.to !== on && el(y.to) === "Si"));
+        const built = phosphorus || silanol;
+        if (!(el(on) === "N" && !inRing[on])) add({ rank: CLASS.hydroxy, name: built ? "hydroxy" : "hydroxy on a heteroatom", built, at: on, atoms: [c] });
       }
     }
     if (e === "N" && !inRing[c]) {
