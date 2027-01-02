@@ -22,6 +22,7 @@ import { runsThrough } from "../perception/stereo/runs";
 import { candidates, smallRingSidesDropped } from "../perception/stereo/candidates";
 import type { Place as OpenPlace } from "../perception/stereo/open";
 import { cageAtoms } from "../perception/cages";
+import { endsAlike } from "../perception/chalcogenEnds";
 import { tiesOf, volumeOfThree } from "../perception/stereo/ties";
 
 /**
@@ -491,12 +492,13 @@ export function cipLabels(
   };
   const whole = working(input);
   // (the places a configuration can stand at, by the atoms a ranking reads them at: asked for only where one has read a place for none.
-  //  One tied to a centre given - a cage's other bridgehead, its N - is not open, and is read as it was: none)
+  //  One tied to a centre given - a cage's other bridgehead, its N - is not open, and is read as it was: none; nor is a
+  //  phosphate diester's P, between its =O and its O-H)
   let open: Map<number, OpenPlace> | undefined;
   const openAt = () => {
     if (open) return open;
     const given = new Set(tiesOf(input).flatMap((t) => (input.atoms[t.a]?.tetra ? [t.b] : input.atoms[t.b]?.tetra ? [t.a] : [])));
-    return (open = new Map(candidates(input).flatMap((x): [number, OpenPlace][] => (x.kind === "centre" ? (given.has(x.at) ? [] : [[x.at, { kind: "centre", at: x.at }]]) : x.kind === "axis" || x.kind === "cumulated" ? x.ends.map((e): [number, OpenPlace] => [e, { kind: x.kind, ends: [x.ends[0], x.ends[1]] }]) : []))));
+    return (open = new Map(candidates(input).flatMap((x): [number, OpenPlace][] => (x.kind === "centre" ? (given.has(x.at) || endsAlike(input, x.at) ? [] : [[x.at, { kind: "centre", at: x.at }]]) : x.kind === "axis" || x.kind === "cumulated" ? x.ends.map((e): [number, OpenPlace] => [e, { kind: x.kind, ends: [x.ends[0], x.ends[1]] }]) : []))));
   };
   // (a label only on a unit: a configuration that sets nothing - turned over, the same identity - is alike, whatever the ranking
   //  says. Asked only of a place the ranking labels. A cage's atom is left to the ranking alone: turned alone it makes no
