@@ -29,10 +29,11 @@ describe("names of thioamides, thioureas and thiones beside a ring's nitrogen", 
     expect(written(smiles)).toMatchObject({ name });
   });
 
-  it("does not say a thiosemicarbazide's or semicarbazide's name on urea is the preferred one (P-68.3.1.2.4)", () => {
-    for (const smiles of ["NNC(N)=S", "CC(C)=NNC(N)=S", "NNC(=O)Nc1ccccc1", "CN(N)C(=O)NC", "CN(N)C(=S)N(C)C", "CN(C)N(C)C(=O)N(C)C"]) {
-      const made = written(smiles);
-      expect("name" in made && !made.preferred, smiles).toBe(true);
-    }
-  });
+  it.each([
+    // (hydrazinecarboxamide is the preferred name of semicarbazide, and so for its kin: P-68.3.1.2.4)
+    ["NNC(N)=S", "hydrazinecarbothioamide", true],
+    ["CC(C)=NNC(N)=S", "2-(propan-2-ylidene)hydrazine-1-carbothioamide", true],
+    ["NNC(=O)Nc1ccccc1", "N-phenylhydrazinecarboxamide", true],
+    ["CN(N)C(=S)N(C)C", "N,N,1-trimethylhydrazine-1-carbothioamide", true],
+  ])("names a semicarbazide on hydrazine: %s is %s", (smiles, name, preferred) => expect(written(smiles)).toEqual({ name, preferred }));
 });

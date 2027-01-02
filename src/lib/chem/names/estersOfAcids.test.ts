@@ -38,6 +38,10 @@ const NAMES: [rule: string, name: string, ...smiles: string[]][] = [
   ["P-65.1.5.1", "butanethioic acid", "CCCC(=O)S", "CCCC(O)=S"],
   ["P-65.1.5.1", "cyclopentanecarbodithioic acid", "SC(=S)C1CCCC1"],
   ["P-65.1.5.1", "pentanedithioic acid", "CCCCC(=S)S"],
+  // (the two S of one group, in brackets, P-13.2.2.2: without them it would be two groups)
+  ["P-13.2.2.2", "pentane(dithioic acid)", "CCCCC(=S)S"],
+  ["P-65.1.5.1", "3-chloroprop-2-ene(dithioic acid)", "ClC=CC(=S)S"],
+  ["P-65.6.3.3.7.1", "propyl butane(dithioate)", "CCCC(=S)SCCC"],
   ["P-65.1.5.1", "pentanebis(thioic acid)", "O=C(S)CCCC(=O)S", "OC(=S)CCCC(O)=S"],
   ["P-65.6.3.3.7.1", "S-propyl butanethioate", "CCCC(=O)SCCC"],
   ["P-65.6.3.3.7.1", "O-propyl butanethioate", "CCCC(=S)OCCC"],

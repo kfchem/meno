@@ -60,7 +60,7 @@ export type Piece = {
   faults: ReadonlySet<Fault>;
   marks: Mark[];
   /** The oxygen atoms that take an ester's groups, and the locants of its acid groups. */
-  esters: { atom: number; locant: string }[];
+  esters: { atom: number; locant: string; /** The letter alone, where the parent has several such acids: "S" of "S1" (P-65.6.3.3.7.1). */ letter?: string }[];
   /** A ketone's carbon whose place was not given. */
   ketones: number[];
   /** The one of them that has a hydrogen, an aldehyde's until what links it to another of its kind is put there: "1,1'-(1,4-phenylene)bis(ethan-1-one)". */
@@ -511,17 +511,22 @@ export class Builder {
       let ways: { p: Piece; left: number[] }[] = [{ p, left: p.esters.map((_, i) => i) }];
       for (const item of groups)
         ways = ways.flatMap(({ p: q, left }) => {
-          const free = left.slice();
           // (an acid with S in place of one O: whether the groups are on O or S has to be said, P-67.1.3.2)
           if (!item.locants && q.esters.some((e) => eitherWay(q, e.atom, p.atoms.length))) this.stop(say.nowhere(this.said(item.from, item.to), this.said(on.from, on.to)), item);
-          const named = item.locants?.map((l) => {
-            const k = free.findIndex((i) => q.esters[i].locant === l);
-            return k < 0 ? this.stop(say.noPlace(l, this.said(on.from, on.to)), item) : free.splice(k, 1)[0];
-          });
-          if (named && named.length !== item.n) this.stop(say.nowhere(this.said(item.from, item.to), this.said(on.from, on.to)), item);
+          // (a letter without its number is any acid's of that element: "S,S-dimethyl ethanebis(thioate)", P-65.6.3.3.7.1)
+          const named = item.locants?.reduce<number[][]>((all, l) => {
+            const next = all.flatMap((taken) => {
+              const open = left.filter((i) => !taken.includes(i));
+              // (its place alone, where the acid has no other element to hold a group: "1-ethyl 4-methyl ...dicarbodithioate")
+              const own = open.filter((i) => q.esters[i].locant === l || (q.esters[i].letter && q.esters[i].locant === q.esters[i].letter + l && !eitherWay(q, q.esters[i].atom, p.atoms.length))).slice(0, 1);
+              return (own.length ? own : open.filter((i) => q.esters[i].letter === l)).map((i) => [...taken, i].sort((x, y) => x - y));
+            });
+            return next.length ? next.filter((w, i) => next.findIndex((v) => v.join() === w.join()) === i) : this.stop(say.noPlace(l, this.said(on.from, on.to)), item);
+          }, [[]]);
+          if (named && item.locants!.length !== item.n) this.stop(say.nowhere(this.said(item.from, item.to), this.said(on.from, on.to)), item);
           if (item.group === "acid hydrogen") return choices(left.map(() => 1), item.n).map((c) => ({ p: c.length < left.length ? { ...q, faults: withFault(q.faults, "place") } : q, left: left.filter((_, i) => !c.includes(i)) }));
           const inner = item.group;
-          const picks = named ? [named] : choices(left.map(() => 1), item.n).map((c) => c.map((k) => left[k]));
+          const picks = named ?? choices(left.map(() => 1), item.n).map((c) => c.map((k) => left[k]));
           return picks.flatMap((pick) => this.group(inner).map((g) => ({ p: this.joined(q, g, pick.map((i) => q.esters[i].atom), item, picks.length > 1 ? ["place"] : []), left: left.filter((i) => !pick.includes(i)) })));
         });
       return ways.map(({ p: q, left }) => {
@@ -1468,7 +1473,7 @@ export class Builder {
         if (e.row.kind === "ester") {
           const acid = f.atoms.findIndex((x) => (x.el === "O" || x.el === "S") && x.h > 0);
           // (of an acid with S for O the place is the letter, with the chain's place where there are two: "S1", P-65.6.3.3.7.1)
-          out.esters.push({ atom: from + acid, locant: e.row.rule === "P-65.6.3.3.7.1" ? f.atoms[acid].el + (e.n > 1 ? locant : "") : locant });
+          out.esters.push({ atom: from + acid, ...(e.row.rule !== "P-65.6.3.3.7.1" ? { locant } : e.n > 1 ? { locant: f.atoms[acid].el + locant, letter: f.atoms[acid].el } : { locant: f.atoms[acid].el }) });
         }
         // (the suffix's own atoms have letter locants: N, N' for a second, and with the parent's locant, N1: P-62.2.4.1.2)
         f.atoms.forEach((x, i) => {

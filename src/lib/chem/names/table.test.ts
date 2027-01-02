@@ -34,6 +34,7 @@ function shown(row: Row): [string, string] | null {
   if (row.kind === "prefix") return [`${row.amino && row.structure!.includes("@") ? "L-" : ""}${row.word}cyclopentane`, (row.marks ? withMark(row) : row.structure!).replace("*", "C1(CCCC1)").replace(/^C1\(CCCC1\)([=#])/, "C1(CCCC1)$1")];
   // (S or O by the letter in the name: ./thioEsters.test.ts)
   if (row.swapped || (row.kind === "ester" && row.rule === "P-65.6.3.3.7.1")) return null;
+  if (row.only) return [`cyclopentane-1,2-di${row.word}`, row.structure!.replace(/^\*(.*)$/, "C1(CCCC1$1)$1")];
   if (row.kind === "suffix") return row.at === "end" ? [`pentane${row.word}`, `CCCC${row.structure!.slice(1).replace(/^/, "C")}`] : [`cyclopentane${row.word}`, row.structure!.replace("*", "C1(CCCC1)")];
   if (row.kind === "ester") return row.at === "end" ? [`methyl pentane${row.word}`.replace("aneo", "ano"), "CCCCC(=O)OC"] : [`methyl cyclopentane${row.word}`, `${on("C1(CCCC1)", "C")}`];
   if (row.kind === "stem") return [`${row.word}ane`, "C".repeat(row.value!)];

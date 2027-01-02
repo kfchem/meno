@@ -84,11 +84,11 @@ export const SUFFIXES: Row[] = [
   suffix("peroxoic acid", "*(=O)OO", { at: "end", rule: "P-65.1.4.1" }),
   // (S for one O: on which the hydrogen is, or an ester's group, a letter says; an acid without it is given both ways)
   ...([["thioic ", "*(=O)S", "*(=S)O", "end"], ["carbothioic ", "*C(=O)S", "*C(=S)O", undefined]] as const).flatMap(([w, s, o, at]) =>
-    ([["acid", s, { swapped: [{ structure: o }] }], ["s-acid", s, {}], ["o-acid", o, {}]] as const).map(([end, x, more]) => suffix(w + end, x, { at, rule: "P-65.1.5.1", ...(at ? { apart: true as const } : {}), ...more }))),
-  suffix("dithioic acid", "*(=S)S", { at: "end", rule: "P-65.1.5.1" }),
+    ([["acid", s, { swapped: [{ structure: o }] }], ["s-acid", s, {}], ["o-acid", o, {}], ...(at ? [] : ([["s,s-acid", s, { only: 2, status: "read" }], ["o,o-acid", o, { only: 2, status: "read" }]] as const))] as const).map(([end, x, more]) => suffix(w + end, x, { at, rule: "P-65.1.5.1", ...(at ? { apart: true as const } : {}), ...more }))),
+  suffix("dithioic acid", "*(=S)S", { at: "end", apart: true, enclosed: true, rule: "P-65.1.5.1" }),
   suffix("carbodithioic acid", "*C(=S)S", { rule: "P-65.1.5.1" }),
   ...([["thioate", "*(=O)S", "*(=S)O", "end"], ["dithioate", "*(=S)S", undefined, "end"], ["carbothioate", "*C(=O)S", "*C(=S)O", undefined], ["carbodithioate", "*C(=S)S", undefined, undefined],
-    ["sulfonothioate", "*S(=O)(=O)S", "*S(=O)(=S)O", undefined], ["sulfinothioate", "*S(=O)S", "*S(=S)O", undefined]] as const).map(([w, s, o, at]) => suffix(w, s, { kind: "ester", at, rule: "P-65.6.3.3.7.1", ...(o ? { swapped: [{ structure: o }] } : {}), ...(w === "thioate" ? { apart: true as const } : {}) })),
+    ["sulfonothioate", "*S(=O)(=O)S", "*S(=O)(=S)O", undefined], ["sulfinothioate", "*S(=O)S", "*S(=S)O", undefined]] as const).map(([w, s, o, at]) => suffix(w, s, { kind: "ester", at, rule: "P-65.6.3.3.7.1", ...(o ? { swapped: [{ structure: o }] } : {}), ...(at ? { apart: true as const } : {}), ...(w === "dithioate" ? { enclosed: true as const } : {}) })),
   suffix("carbonitrile", "*C#N"),
   suffix("nitrile", "*#N", { at: "end" }),
   suffix("carbaldehyde", "*C=O"),
