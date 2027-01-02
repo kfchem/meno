@@ -833,7 +833,7 @@ class Writer {
       plain: !grouped && !hand && !/\d/.test(core) && (prefix || !/[\s-]/.test(core)),
       grouped,
       // (of an amide without a place no name of the text shows the brackets)
-      sure: items.every((i) => i.part.sure) && !(enclosed && [...ending].some((a) => this.m.atoms[a].el === "N")) && !marks.some((k) => k.out) && !(symbol && /hydro|\[|-[\d,]*(?:[ab]\b|bi)/.test(core)),
+      sure: items.every((i) => i.part.sure) && !(enclosed && spots.some((s) => !way?.atoms.includes(s.atom))) && !marks.some((k) => k.out) && !(symbol && /hydro|\[|-[\d,]*(?:[ab]\b|bi)/.test(core)),
       heavy: !!symbol || items.some((i) => i.part.heavy) || [...ending].some((a) => this.heavy?.at.has(a)),
       nuclides,
       count: items.length,
