@@ -1534,9 +1534,8 @@ class Writer {
       atoms: [...kept.map((x) => { const a = this.m.atoms[x]; return a.tetra ? { ...a, tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map(to) } } : a; }), { el: "C", hs: 3 }],
       bonds: [...this.m.bonds.filter((b) => kept.includes(b.a) && kept.includes(b.b)).map((b) => ({ ...b, a: to(b.a), b: to(b.b), ...(b.stereo ? { stereo: { ...b.stereo, refs: [to(b.stereo.refs[0]), to(b.stereo.refs[1])] as [number, number] } } : {}) })), { a: 0, b: kept.length, order: 1 }],
     });
-    const methyl = `${stemOf(1)}${word("valence", 1)} `;
-    if ("none" in made || !made.name.startsWith(methyl)) throw new NoName(say.offSteroid);
-    return made.name.slice(methyl.length);
+    if ("none" in made || !made.name.startsWith(METHYL_GROUP)) throw new NoName(say.offSteroid);
+    return made.name.slice(METHYL_GROUP.length);
   }
 
   /** The name on a parent of ./writeAcids: its groups, and an ester's words before them. */
@@ -1820,13 +1819,17 @@ const REPLACED_RING = /^(?:[\d,]+-)?[a-z]*(?:aza|oxa|thia)[a-z]*cyclo/;
 /** The classes of the esters that are multiplied. */
 const ESTERS: readonly number[] = [CLASS.carboxylicEster, CLASS.sulfonateEster, CLASS.carbonicEster];
 
+/** The alcohol's word of the ester each acid is named as, "methyl ". */
+const METHYL_GROUP = `${stemOf(1)}${word("valence", 1)} `;
+/** The places that a group with two or three free valences says, "propane-1,2-diyl"; none where it has none to say. */
+const placesOfGroup = (group: string): string[] => /(?:^|-)(\d+(?:,\d+)+)-(?:di|tri)yl$/.exec(group)?.[1].split(",") ?? [];
+
 /** The name of an ester of one alcohol with several acids that are all the same (P-65.6.3.3.3.1): the alcohol's group, and the anion as often as it is there. Null where the alcohol's group has no word for all its places. */
 function estersAlike(m: IdentityInput): { name: string; sure: boolean } | null {
   const alike = alikeEsters(m);
   const acid = alike && drafted(alike.acid);
-  const methyl = `${stemOf(1)}${word("valence", 1)} `;
-  if (!alike || !acid || "none" in acid || !acid.name.startsWith(methyl)) return null;
-  const anion = acid.name.slice(methyl.length);
+  if (!alike || !acid || "none" in acid || !acid.name.startsWith(METHYL_GROUP)) return null;
+  const anion = acid.name.slice(METHYL_GROUP.length);
   if (/ /.test(anion)) return null;
   // (with groups of its own "bis"; with places, brackets or a number at its head "di" and brackets, P-16.3.4, P-16.3.5)
   const acids = severalOf(anion, alike.count, !!acid.bare);
@@ -1855,13 +1858,12 @@ function estersMixed(m: IdentityInput): { name: string; sure: boolean } | null {
   const made = drafted(lettered(m, seen));
   const middle = "none" in made ? null : heldWord(made.name, esters.count)?.replace(...METHYLENE_WITH_GROUPS);
   if (!middle || "none" in made) return null;
-  const methyl = `${stemOf(1)}${word("valence", 1)} `;
   const anions = new Map<string, { n: number; bare: boolean }>();
   let sure = made.sure;
   for (const a of esters.acids) {
     const acid = drafted(a);
-    if ("none" in acid || !acid.name.startsWith(methyl) || / /.test(acid.name.slice(methyl.length))) return null;
-    const text = acid.name.slice(methyl.length);
+    if ("none" in acid || !acid.name.startsWith(METHYL_GROUP) || / /.test(acid.name.slice(METHYL_GROUP.length))) return null;
+    const text = acid.name.slice(METHYL_GROUP.length);
     anions.set(text, { n: (anions.get(text)?.n ?? 0) + 1, bare: !!acid.bare });
     sure &&= acid.sure;
   }
@@ -1871,11 +1873,11 @@ function estersMixed(m: IdentityInput): { name: string; sure: boolean } | null {
     return cited.map(([text, { n, bare }]) => (places ? `${left.splice(0, n).sort(byLocant).join(",")}-` : "") + (n > 1 ? severalOf(text, n, bare) : places && !bare ? bracketed(text) : text)).join(" ");
   };
   // (a centre whose hand only the two acids make has no letter in the group's own name)
-  const own = middle.startsWith("(") ? [middle] : [middle, ...handsOfGroup(m, seen, middle)];
-  const places = /(?:^|-)(\d+(?:,\d+)+)-(?:di|tri)yl$/.exec(middle)?.[1].split(",") ?? (/^(?:.*-)?(\d,\d)-phenylene$/.exec(middle)?.[1].split(",") ?? null);
-  const tries = [undefined, ...(places ? inEveryOrder(places).sort((p, q) => p.reduce((d, x, i) => d || byLocant(x, q[i]), 0)) : [])];
+  const groups = middle.startsWith("(") ? [middle] : [middle, ...handsOfGroup(m, seen, middle)];
+  const own = placesOfGroup(middle), places = own.length ? own : /^(?:.*-)?(\d,\d)-phenylene$/.exec(middle)?.[1].split(",") ?? [];
+  const tries = [undefined, ...(places.length ? inEveryOrder(places).sort((p, q) => p.reduce((d, x, i) => d || byLocant(x, q[i]), 0)) : [])];
   for (const at of tries)
-    for (const group of own) {
+    for (const group of groups) {
       const name = `${group} ${said(at)}`;
       // (of a group with an R and an S that mirror each other the letters would turn with the numbers: which goes first is not settled here)
       if (readsBack(name, m)) return { name, sure: sure && !(at && at !== tries[1] && /^\([^)]*R[^)]*S|^\([^)]*S[^)]*R/.test(middle)) };
@@ -1886,8 +1888,7 @@ function estersMixed(m: IdentityInput): { name: string; sure: boolean } | null {
 /** "(1R)-ethane-1,1-diyl", "(2S)-propane-1,2,3-triyl": the group with a letter for the one centre that has a hand in the whole and none in the group alone. */
 function handsOfGroup(m: IdentityInput, seen: Alike, middle: string): string[] {
   if (seen.from.filter((i) => m.atoms[i]?.tetra).length !== 1) return [];
-  const at = [...new Set(/(?:^|-)(\d+(?:,\d+)+)-(?:di|tri)yl$/.exec(middle)?.[1].split(",") ?? [])];
-  return at.flatMap((l) => ["R", "S"].map((hand) => `(${l}${hand})-${middle}`));
+  return [...new Set(placesOfGroup(middle))].flatMap((l) => ["R", "S"].map((hand) => `(${l}${hand})-${middle}`));
 }
 
 /** A word so often: with groups of its own "bis"; with places, brackets or a number at its head "di" and brackets (P-16.3.4, P-16.3.5). */
@@ -1990,9 +1991,9 @@ function multipliedName(m: IdentityInput, writer: Writer): { name: string; sure:
   const name = start + (/^[a-z]+$/.test(word) && middle.bare ? word : bracketed(word)) + severalOf(own.name, count, !!own.bare);
   // (a parent's own groups without their places, or a like ring among the groups of the middle: not settled here)
   const settled = (own.bare || /\d/.test(own.name) || way.atoms.length === 1) && !way.open && (whole.principal.length > 0 || middle.bare || ![...like.middle].some((a) => writer.ringAtom(a)));
-  // (no name of the text shows whether a double bond of ethene between two parts has its place beside E or Z)
   // (an acid with N beside its carboxy group is an amino acid, and those have names of their own, P-103.1)
   const amino = m.atoms[like.links[0].y].el === "N" && whole.principal.some((g) => g.rank === CLASS.carboxylicAcid && g.carbon != null && whole.atoms.includes(g.carbon) && writer.beside(g.carbon, like.links));
+  // (no name of the text shows whether a double bond of ethene between two parts has its place beside E or Z)
   return readsBack(name, m) ? { name, sure: own.sure && middle.sure && !/[EZ]\)-ethene-/.test(word) && settled && !amino && !writer.otherKind(whole.principal) } : null;
 }
 
