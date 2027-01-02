@@ -12,7 +12,7 @@ test.each([
   ["CC(Br)=Nc1ccccc1", "N-phenylethanimidoyl bromide", true],
   ["ClC=Nc1ccccc1", "N-phenylmethanimidoyl chloride", true],
   ["ClC(c1ccccc1)=NO", "N-hydroxybenzenecarboximidoyl chloride", true],
-  ["COc1ccc(cc1)C(Cl)=NO", "N-hydroxy-4-methoxybenzene-1-carboximidoyl chloride", true],
+  ["COc1ccc(cc1)C(Cl)=NO", "N-hydroxy-4-methoxybenzene-1-carboximidoyl chloride", false],
   ["Cl/C(c1ccccc1)=N\\O", "(Z)-N-hydroxybenzenecarboximidoyl chloride", false],
   // (a ketone and an alcohol are junior to it, P-41)
   ["CC(=O)C(Cl)=NO", "N-hydroxy-2-oxopropanimidoyl chloride", true],

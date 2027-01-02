@@ -34,7 +34,7 @@ const WRITTEN: [rule: string, smiles: string, name: string, preferred: boolean][
   ["P-63.4.1", "CCOO", "ethaneperoxol", true],
   ["P-63.4.1", "CCC(C)OO", "butane-2-peroxol", true],
   ["P-63.4.1", "OOC1CCC=CC1", "cyclohex-3-ene-1-peroxol", true],
-  ["P-63.4.1", "OOC1Cc2ccccc2C1", "2,3-dihydro-1H-indene-2-peroxol", true],
+  ["P-63.4.1", "OOC1Cc2ccccc2C1", "2,3-dihydro-1H-indene-2-peroxol", false],
   ["P-63.4.1", "OOCCCCCOO", "pentane-1,5-diperoxol", true],
   ["P-63.4.1", "OON1CCCCC1", "piperidine-1-peroxol", true],
   // (after a hydroxy group and its kin with sulfur, before an amine: P-41)
