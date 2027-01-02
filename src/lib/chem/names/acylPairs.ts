@@ -201,17 +201,39 @@ export function pseudohalideWritten(m: IdentityInput, draft: Draft): Written {
   return made && "name" in made && made.name.endsWith(CHLORIDE) ? { name: `${made.name.slice(0, -CHLORIDE.length)} ${word}`, sure: made.sure } : null;
 }
 
+/** "Butane-2,3-dione bis(O-acetyloxime)", both oximes of one compound and their acyl groups alike, as "pentane-2,4-dione bis(O-phenyloxime)" (P-68.3.1.1.2), a name for general use; without letters for the double bonds, which the text shows on no such name. */
+function twoOximeEsters(m: IdentityInput, on: readonly { at: number; c: number; n: number; o: number; far: number }[], draft: Draft, bracketed: (text: string) => string): Written {
+  if (on.some((x) => m.bonds[x.at].stereo) || seniorTo(m, CLASS.ketone, on.flatMap((x) => [x.n, x.far]))) return null;
+  const [p, q] = on;
+  const one = acidOf(m, p.c, p.n, { el: "O", hs: 0 });
+  // (one acid's two groups on two compounds, or a ring of them all: the second is not left with the first)
+  const [c, n] = [one.from.indexOf(q.c), one.from.indexOf(q.n)];
+  if (c < 0 || n < 0 || one.from.includes(p.far)) return null;
+  const two = acidOf(one.acid, c, n, { el: "O", hs: 0 });
+  const from = two.from.map((i) => one.from[i]);
+  if (from.includes(q.far)) return null;
+  const { oxime } = MADE_WITH;
+  const words = on.map((x) => {
+    const part = acidOf(m, x.o, x.n, { el: "N", hs: 2 });
+    const made = sameLetters(m, part.acid, part.from) ? draft(part.acid) : null;
+    return made && "name" in made && made.name.endsWith(oxime.of) ? made.name.slice(0, -oxime.of.length) : null;
+  });
+  const ketone = words[0] && words[0] === words[1] && sameLetters(m, two.acid, from) ? draft(two.acid) : null;
+  return ketone && "name" in ketone ? { name: `${ketone.name} bis${bracketed(`${words[0]}oxime`)}`, sure: false } : null;
+}
+
 /**
  * "Propan-2-one O-acetyloxime": the ketone's or aldehyde's name and the acyl group's, as it stands on the O of hydroxylamine (P-68.3.1.1.2), a name for
- * general use: by P-65.6.3.4.1 the acyl group's ketone is senior to the imine. Null where there is no such group, more than one, or a ketone or a senior group beside it.
+ * general use: by P-65.6.3.4.1 the acyl group's ketone is senior to the imine. Null where there is no such group, more than two, or a ketone or a senior group beside it.
  */
-export function oximeEsterWritten(m: IdentityInput, draft: Draft): Written {
+export function oximeEsterWritten(m: IdentityInput, draft: Draft, bracketed: (text: string) => string): Written {
   const on = m.bonds.flatMap((b, at) => (b.order === 2 ? [[b.a, b.b], [b.b, b.a]] : []).flatMap(([c, n]) => {
     if (m.atoms[c].el !== "C" || m.atoms[n].el !== "N" || m.atoms[n].charge || near(m, n).length !== 2) return [];
     const o = near(m, n).find((x) => x.to !== c)!.to;
     const far = near(m, o).find((x) => x.to !== n)?.to;
     return m.atoms[o].el === "O" && far != null && acyl(m, far, o) && !reached(m, c, [n, o]).includes(o) ? [{ at, c, n, o, far }] : [];
   }));
+  if (on.length === 2) return twoOximeEsters(m, on, draft, bracketed);
   if (on.length !== 1) return null;
   const [{ at, c, n, o, far }] = on;
   if (seniorTo(m, CLASS.ketone, [n, far])) return null;

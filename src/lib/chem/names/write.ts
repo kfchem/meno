@@ -1745,7 +1745,7 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
   if (none) return { none };
   const oxide = light || fourOnN || seen || whole ? null : oxideWritten(m, (rest, within, only) => draftedOnce(rest, apart, false, only != null ? { ...rest, only } : within && { ...rest, within, prefixed: true, ...(within.length === 2 ? { placed: within[0] } : {}) }), (n) => full(numeral(n)), byLocant);
   if (oxide) return oxide;
-  const acyls = light || fourOnN || seen || whole || m.groups?.length ? null : (anhydrideWritten(m, drafted, (p, q) => byLetters({ text: p } as Part, { text: q } as Part)) ?? dihalideWritten(m, drafted) ?? pseudohalideWritten(m, drafted) ?? oximeEsterWritten(m, drafted));
+  const acyls = light || fourOnN || seen || whole || m.groups?.length ? null : (anhydrideWritten(m, drafted, (p, q) => byLetters({ text: p } as Part, { text: q } as Part)) ?? dihalideWritten(m, drafted) ?? pseudohalideWritten(m, drafted) ?? oximeEsterWritten(m, drafted, bracketed));
   if (acyls) return acyls;
   const hands = m.atoms.flatMap((a, i) => (a.tetra ? [i] : []));
   const groups = m.groups ?? [];
