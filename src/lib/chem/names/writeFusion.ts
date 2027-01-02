@@ -84,10 +84,11 @@ export function fusionWord(els: readonly string[], bonds: readonly Bond[], words
     const atoms = [...new Set(set.flatMap((r) => rings[r]))];
     const at = new Map(atoms.map((a, i) => [a, i]));
     const own = [...new Set(set.flatMap((r) => [...sides[r]]))].map((s) => s.split("-").map(Number)).map(([a, b]) => ({ a: at.get(a)!, b: at.get(b)!, order: 1 }));
-    const ways = fusedNumberings({ atoms: atoms.map((a) => ({ el: els[a] })), bonds: own }) ?? [];
+    // (by its orientation too where the table of numbers has it not: tetraphene, s-indacene; only the numberings its word goes with)
+    const named = (way: Way) => words(way.atoms.map((i) => els[atoms[i]]), own.map((b) => ({ a: way.atoms.indexOf(b.a), b: way.atoms.indexOf(b.b) })));
+    const ways = (fusedNumberings({ atoms: atoms.map((a) => ({ el: els[a] })), bonds: own }, true) ?? []).filter(named);
     for (const way of ways) {
-      const name = words(way.atoms.map((i) => els[atoms[i]]), own.map((b) => ({ a: way.atoms.indexOf(b.a), b: way.atoms.indexOf(b.b) })));
-      if (!name) continue;
+      const name = named(way)!;
       const [, places, word] = /^(?:([\d,]+)-)?(.*)$/.exec(name)!;
       return { rings: set, atoms, word, places: places ?? "", plain: false, benzo: /^benz/.test(word), ways: ways.map((w) => ({ atoms: w.atoms.map((i) => atoms[i]), locants: w.locants })) };
     }
@@ -102,13 +103,22 @@ export function fusionWord(els: readonly string[], bonds: readonly Bond[], words
   const all = sets.flatMap((s) => partOf(s) ?? []);
   const kept = all.filter((p) => p.rings.length > 1 && !p.benzo);
   const benzene = (r: number) => rings[r].length === 6 && rings[r].every((a) => els[a] === "C");
-  // (benzene and the ring are one part where that benzene is in no part with a name of its own, P-25.3.5.4, and not one of two alike, P-25.3.5)
-  const stands = (p: Part) => {
-    if (!p.benzo) return true;
-    const [ring, side] = benzene(p.rings[0]) ? [p.rings[1], p.rings[0]] : p.rings;
-    return !kept.some((k) => k.rings.includes(side)) && !meet[ring].some((r) => r !== side && benzene(r) && meet[r].length === 1);
-  };
-  const parts = all.filter(stands);
+  // (benzene and the ring are one part where that benzene is a part alone in the name made without such parts, P-25.2.2.4 and P-25.3.5.4, and where that name has no more parts alike, P-25.3.6.1)
+  const sideOf = (p: Part) => p.rings.find(benzene)!;
+  const apart = all.filter((p) => !p.benzo);
+  const without = from(apart);
+  if (apart.length === all.length || without?.twins) return without && { word: without.word, sure: without.sure };
+  // (where no name is made without them: a benzene in no part with a name of its own, and not one of two alike)
+  const inKept = (p: Part) => kept.some((k) => k.rings.includes(sideOf(p)));
+  const alone = (r: number, ring: number) => benzene(r) && meet[r].length === 1 && meet[ring].includes(r);
+  const ofTwo = (p: Part) => p.rings.some((ring) => !benzene(ring) && alone(sideOf(p), ring) && meet[ring].some((r) => r !== sideOf(p) && alone(r, ring)));
+  const parts = all.filter((p) => !p.benzo || (without ? without.alone.includes(sideOf(p)) : !inKept(p) && !ofTwo(p)));
+  const joined = parts.length > apart.length ? from(parts) : null;
+  if (without && (!joined || without.alike > joined.alike)) return { word: without.word, sure: without.sure && (parts.length === apart.length || !!joined) };
+  return joined && { word: joined.word, sure: joined.sure && (without ? without.sure : !all.some((p) => p.benzo && inKept(p))) };
+
+  /** The name from these parts; `alone`: the benzene rings that are parts of it by themselves, `alike`: the most parts alike on the last one, `twins`: several last parts. */
+  function from(parts: readonly Part[]): { word: string; sure: boolean; alone: number[]; alike: number; twins: boolean } | null {
 
   /** Whether the row of a part that was ranked is not known: what is chosen then may be another one's place, and no name is said to be the preferred one. */
   let rowOpen = false;
@@ -183,7 +193,7 @@ export function fusionWord(els: readonly string[], bonds: readonly Bond[], words
       const first = all.filter((p) => !p.benzo).sort(senior)[0];
       // (pairs with more between them than one part, P-25.3.7.3, are not built)
       const more = about.some((a) => a.last.length === most && !(a.middle && partOf(a.middle))) || about.some((a) => a.last.length < most && !built.some((m) => a.last.every((p) => m.last.includes(p))));
-      return { word: said(made[0]) + named, sure: !other && !more && !part.benzo && called(first) === called(core!) && !rowOpen && !doubt(core!) };
+      return { word: said(made[0]) + named, sure: !other && !more && !part.benzo && called(first) === called(core!) && !rowOpen && !doubt(core!), alone: [], alike: most, twins: true };
     }
   }
 
@@ -228,8 +238,10 @@ export function fusionWord(els: readonly string[], bonds: readonly Bond[], words
   if (!best || !best.text) return null;
   const last = top.plain ? `[${rings[top.rings[0]].length}]annulen(e)` : `${top.places ? `[${top.places}]` : ""}${top.word}`;
   const text = top.plain && best.puts.length === 1 && best.puts[0].part.plain ? best.puts[0].part.word : best.text;
-  // (the text shows a place left out between two others only, P-25.3.8.4)
-  return { word: text + last, sure: sure && !rowOpen && !doubt(top) && !best.puts.some((p) => p.bare) };
+  // (the text shows a place left out between two others only, P-25.3.8.4; and a hyphen between a bracket and "s-indacene", P-25.3.4.2.3.1, which is not read yet)
+  const placed = best.puts.flatMap((p) => [p.part, ...(p.outer ? [p.outer.part] : [])]);
+  const alike = Math.max(...best.puts.map(({ part }) => best!.puts.filter((q) => called(q.part) === called(part)).length));
+  return { word: text + last, sure: sure && !rowOpen && !doubt(top) && !best.puts.some((p) => p.bare) && !/\](?:as|s)-/.test(text + last), alone: placed.flatMap((p) => (p.rings.length === 1 && benzene(p.rings[0]) ? p.rings : [])), alike, twins: false };
 
   /** Every way the senior part of a group is on the last one and the rest of the group, one part, on it (P-25.3.4.2.2); none where that is not built. */
   function onPart(base: Part, group: readonly number[]) {
@@ -259,6 +271,7 @@ export function fusionWord(els: readonly string[], bonds: readonly Bond[], words
       }));
     });
   }
+}
 }
 
 /**

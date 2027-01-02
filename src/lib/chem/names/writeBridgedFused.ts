@@ -65,7 +65,7 @@ export function bridgedOver(atoms: readonly number[], el: (a: number) => string,
     const first = all.filter((w) => inOrder(w.order, all[0].order) === 0);
     // (P-44.4.1 for the system's own atoms, then (i) and (j): the lowest places of the bridge, the most double bonds in the system)
     const hetero = sorted(first[0].way.locants.filter((_, i) => el(first[0].way.atoms[i]) !== "C").map(key));
-    return { rank, said: { system: word.word, sure: word.sure && !alone.open, order: [hetero, ...first[0].order, [-bonds.filter((b) => b.order > 1 && of.includes(b.a) && of.includes(b.b)).length]], made: { word: `${first[0].ends.join()}-${bridge.word}${/^\d/.test(word.word) ? "-" : ""}${word.word}`, of, ways: first, sure: true } } };
+    return { rank, said: { system: word.word, sure: word.sure && !alone.open, order: [hetero, ...first[0].order, [-bonds.filter((b) => b.order > 1 && of.includes(b.a) && of.includes(b.b)).length]], made: { word: `${first[0].ends.join()}-${bridge.word}${/^(?:\d|as-|s-)/.test(word.word) ? "-" : ""}${word.word}`, of, ways: first, sure: true } } };
   }
 
   /** The word of a bridge and the ways it is read, from its first place to its second: both where it is the same from either end. */
