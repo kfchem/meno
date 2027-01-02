@@ -7,7 +7,7 @@ import { identity, type IdentityInput } from "../identity";
 import { CLASS, groupsOf } from "../perception/locantGroups";
 import { readName } from "./read";
 import * as say from "./refusals";
-import { amidiniumAt, anionElsewhereToo, chargeWays, ringedOf, sameButForCharge } from "./amidinium";
+import { amidiniumAt, anionElsewhereToo, chargeWays, ringedOf, sameOnLikeAtoms } from "./amidinium";
 import { bracketed } from "./brackets";
 import { bondsOf } from "./rings";
 import { beside, chargeOf, structureOf } from "./salts";
@@ -75,12 +75,12 @@ const HYDRON = TABLE.find((r) => r.kind === "ion" && r.value === 1)!;
 /** The e that an ending which begins with a vowel or y takes away (P-16.7.1), in a spiro name inside its bracket: "...-1'-pyrrolidin]-8-ylium". */
 const LAST_E = /e(?=\]?$)/;
 const YLIUM = TABLE.find((r) => r.kind === "ion" && r.value === 0)!;
-const RAISED = new RegExp(`(?<=\\d)${LAMBDA}5`, "g");
+const RAISED = new RegExp(`(?<=\\d)${LAMBDA}[45]`, "g");
 /**
  * The ending of a charge at place `k` of a name: "ylium" on an atom that the name gives one bond more in its rings than it has there without a
  * charge, "5\u03bb5-azaspiro[4.4]nonan-5-ylium" (P-73.3.1), else "ium".
  */
-const chargeAt = (name: string, k: number): string => (new RegExp(`(?:^|[^\\d'])${k}${LAMBDA}5`).test(name) ? YLIUM : HYDRON).word;
+const chargeAt = (name: string, k: number): string => (new RegExp(`(?:^|[^\\d'])${k}${LAMBDA}[45]`).test(name) ? YLIUM : HYDRON).word;
 /** A name whose rings share an N, and the same without its bonding number, "5-azaspiro[4.4]nonan-5-ium": in use, and where charges of both kinds stand on one parent the form that is read. */
 /** A row of like rings at the end of a name, with the places it is joined at: "4,4'-bipyridine", "2,2':6',2''-terpyridine", "2,3'-bi(1H-indole)". */
 const ROW_OF_RINGS = /(^|.)-?(\d+[a-z]?'*,\d+[a-z]?'+(?::\d+[a-z]?'*,\d+[a-z]?'+)*-(?:bi|ter|quater)(?:\([^()]+\)|[a-z]+))$/;
@@ -235,7 +235,9 @@ export function ionNamed(m: IdentityInput, draft: Draft, readsAs: ReadsAs, times
     const first = made.reduce((p, q) => (p && q ? (lowerOnN(q.word, p.word) ? q : p) : p ?? q), null);
     if (first) return { ...first, sure: first.sure && made.every(Boolean) };
   }
-  const usual = ionBy(m, draft, readsAs, times, turned) ?? asDiazonium(m, draft, (word) => readsAs(m, word), times);
+  // (the O or S of a ring has the ring's own word first, P-73.3.2, then its bonding number, P-73.3.1)
+  const onRing = only.length === 1 && m.atoms[only[0]].charge === 1 && /^(O|S)$/.test(m.atoms[only[0]].el) ? systemOf(m, only[0]) : null;
+  const usual = (onRing && onChalcogen(m, only[0], onRing, draft, (word) => readsAs(m, word))) ?? ionBy(m, draft, readsAs, times, turned) ?? asDiazonium(m, draft, (word) => readsAs(m, word), times);
   const charged = holders(m);
   if (!usual && charged.length > 1) {
     // (beside a senior ring without a charge the parent is one of those with one, P-73.7 (a))
@@ -247,7 +249,7 @@ export function ionNamed(m: IdentityInput, draft: Draft, readsAs: ReadsAs, times
   // (the one cation is the parent whatever the other rings are, P-73.7 (a))
   const ring = systemOf(m, charged[0]);
   if (!ring) return onOnium(m, charged[0], draft, (word) => readsAs(m, word));
-  return /^(O|S)$/.test(m.atoms[charged[0]].el) ? onChalcogen(m, charged[0], ring, draft, (word) => readsAs(m, word)) : ionBy(m, draft, readsAs, times, turned, ring);
+  return ionBy(m, draft, readsAs, times, turned, ring);
 }
 
 /** The cations of one atom with its hydrogens, and the hydride that stands in for each: as many bonds, no charge, and senior to every chain and ring of carbon (P-41). */
@@ -494,7 +496,8 @@ function zwitterionNamed(m: IdentityInput, draft: Draft, reads: (word: string, e
   const of = (charge: number) => held.filter((i) => m.atoms[i].charge === charge);
   const [minus, plus] = [of(-1), of(1)];
   const inRing = plus.filter((i) => ringed[i]);
-  if (!minus.length || inRing.length > 1 || minus.length < plus.length) return null;
+  // (a ring with its charge on O or S is the parent, and the acid's anion a group on it: "3-(carboxylatomethyl)chromenylium")
+  if (!minus.length || inRing.length > 1 || minus.length < plus.length || inRing.some((i) => m.atoms[i].el !== "N")) return null;
   const plain = discharged(m, [...minus, ...inRing]);
   if (ofThioAcid(plain, minus, ringed)) return null;
   const { seen = plain, all } = chargedFirst(plain, minus, ringed);
@@ -638,7 +641,7 @@ function ionAsDrawn(m: IdentityInput, draft: Draft, times: Times, ofClass: boole
   if (m.groups?.length) return { none: say.noConfiguration };
   if (chargeShared(m)) return { none: say.noIons };
   const key = identity(m).text;
-  const same = (word: string) => { const r = readName(word); return "readings" in r && ((r.readings.length === 1 && (r.readings[0].identity === key || sameButForCharge(r.readings[0].input, m))) || drawnTwoWays(r.readings, m)); };
+  const same = (word: string) => { const r = readName(word); return "readings" in r && ((r.readings.length === 1 && (r.readings[0].identity === key || sameOnLikeAtoms(r.readings[0].input, m))) || drawnTwoWays(r.readings, m)); };
   const charge = chargeOf(m);
   // (the word for an ester's anion is a part of many names: the charge is said behind it, P-65.6.2.3.2)
   const number = charge && `(${Math.abs(charge)}${charge < 0 ? "-" : "+"})`;
@@ -696,7 +699,7 @@ function saltAsDrawn(m: IdentityInput, draft: Draft, times: Times, ofClass?: (io
       const [c, a] = k.charge > 0 ? [word, PROBE(-1)] : [PROBE(1), word];
       const r = readName(`${c} ${a}`);
       if (!("readings" in r)) return false;
-      if (r.readings.length === 1) return partsOf(r.readings[0].input).some((p) => identity(p).text === key || sameButForCharge(p, ion));
+      if (r.readings.length === 1) return partsOf(r.readings[0].input).some((p) => identity(p).text === key || sameOnLikeAtoms(p, ion));
       const ions = r.readings.flatMap((x) => partsOf(x.input).filter((p) => chargeOf(p) === k.charge).slice(0, 1)).map((input) => ({ input, identity: identity(input).text }));
       return drawnTwoWays(ions, ion);
     };

@@ -575,9 +575,10 @@ class Writer {
   private raised(a: number): number {
     return oxoBonding(this.m.atoms, a, this.near[a]) || (this.shared(a) ? bondsOf(this.m.atoms[a].el) + 2 : 0);
   }
-  /** An N, P or As, drawn here without its charge, whose four bonds are all in rings: one more there than it has in the ring of a neutral compound (P-73.3.1). */
+  /** An N, P or As, drawn here without its charge, whose four bonds are all in rings, or an O or S with three, a double one of them: one more there than it has in the ring of a neutral compound (P-73.3.1). */
   private shared(a: number): boolean {
-    return /^(N|P|As)$/.test(this.m.atoms[a].el) && this.four(a) && !this.m.atoms[a].hs && this.near[a].every((n) => this.inRing(a, n.to));
+    const el = this.m.atoms[a].el;
+    return (/^(N|P|As)$/.test(el) || (/^(O|S|Se)$/.test(el) && this.near[a].length === 2)) && this.four(a) && !this.m.atoms[a].hs && this.near[a].every((n) => this.inRing(a, n.to));
   }
 
   /** The word of a ring with atoms that are not carbon, its hydrogen with it, by ./rings. `held`: the ring's atoms with a suffix or free valence that a double bond has no room beside. */
@@ -1791,9 +1792,12 @@ export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: L
 function draftedByRule(input: IdentityInput, fourOnN: Charges = false, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean; way?: Way; bare?: boolean } | { none: string } {
   const alone = !fourOnN && !seen && !whole && !cage && input.atoms.some((a) => a.charge === 1);
   const drawn = alone ? doublesDrawn(hydrogensFolded(input)) : input;
-  const ways = alone && input.atoms.some((a) => a.el === "N" && a.charge === 1) ? drawingsOf(drawn) : [];
+  const { named: ways, others } = alone ? drawingsOf(drawn) : { named: [], others: [] };
+  const ofAll = (all: readonly IdentityInput[]) => ofDrawings(all.slice(0, all.length > MOST_DRAWINGS ? 1 : all.length).map((w) => draftedAsDrawn(w)));
   // (one charge outside rings is settled where the ion is named, writeSalts.ts)
-  const made = ways.length > 1 && ways.length <= MOST_DRAWINGS ? ofDrawings(ways.map((w) => draftedAsDrawn(w))) : draftedAsDrawn(ways[0] ?? input, fourOnN, seen, whole, cage);
+  const made = ways.length ? ofAll(ways) : draftedAsDrawn(input, fourOnN, seen, whole, cage);
+  // (an ion that has no name from the drawings it is to be named from has one from the others)
+  if ("none" in made && others.length) { const next = ofAll(others); return "none" in next ? made : { ...next, sure: false }; }
   if ("none" in made || !made.sure || !alone) return made;
   return ways.length > MOST_DRAWINGS || chargeElsewhereToo(ways.length ? ways : [drawn]) ? { ...made, sure: false } : made;
 }
@@ -2518,7 +2522,7 @@ const CATION = TABLE.find((r) => r.kind === "ion" && r.value === 1)!.word;
  * parts of it the rules leave open is not asked, and it is not said to be the preferred one.
  */
 function byRows(input: IdentityInput): string | null {
-  const ways = input.atoms.some((a) => a.el === "N" && a.charge === 1) ? drawingsOf(doublesDrawn(hydrogensFolded(input))) : [];
+  const ways = input.atoms.some((a) => a.charge === 1) ? drawingsOf(doublesDrawn(hydrogensFolded(input))).named : [];
   if (ways.length < 2 || ways.length > MOST_DRAWINGS) return byRowsAsDrawn(ways[0] ?? input);
   const named = ofDrawings(ways.map((w) => { const name = byRowsAsDrawn(w); return name ? { name, sure: false } : { none: say.noName }; }));
   return "name" in named ? named.name : null;

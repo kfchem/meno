@@ -171,6 +171,12 @@ type Ctx = {
   either?: ReadonlySet<string>;
 };
 
+/** The facts of the ring system that an atom is in, by which one is senior to another (P-44.2.1 (a) to (g)), the lower first; null for an atom outside rings. */
+export function ringFactsOf(input: LocantsInput): (atom: number) => number[] | null {
+  const c = contextOf(input);
+  return (a) => (c.systemOf[a] < 0 ? null : ringFacts(c, c.systems[c.systemOf[a]]));
+}
+
 function contextOf(input: LocantsInput): Ctx {
   const f = factsOf(input);
   const heavy = input.atoms.map((a) => a.el !== "H");
