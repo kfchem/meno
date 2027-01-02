@@ -56,6 +56,25 @@ describe("the masses of a structure drawn", () => {
     const hydrate = of(drawn([atom(1, "C"), atom(2, "O"), atom(3, "O", unit("5"))], [{ id: 1, a: 1, b: 2, order: 1 }]));
     expect([hydrate[0], hydrate[3]]).toEqual(["CH14O6", "[M+H]+ 33.0335 of CH4O"]);
   });
+  it("a radical, a dianion, nuclides named, and a complex drawn with its ions, by hand", () => {
+    // 108 + 18 x 1.00782503223 + 14.00307400443 + 15.99491461957 = 156.13883920414
+    expect(smiles("CC1(C)CCCC(C)(C)N1[O]").slice(0, 4)).toEqual(["C9H18NO", "156.25", "156.1388", "[M+H]+ 157.1461"]);
+    // 31.9720711744 + 4 x 15.99491461957 = 95.95172965268, two electrons more, over two
+    expect(smiles("[O-]S(=O)(=O)[O-]")).toEqual(["O4S-2", "96.06", "95.9528", "M2- 47.9764"]);
+    // 12 + 13.00335483507 + 1.00782503223 + 3 x 2.01410177812 + 31.98982923914 = 64.0433144408
+    expect(smiles("[2H]C([2H])([2H])[13C](=O)O").slice(0, 4)).toEqual(["C[13C]HD3O2", "64.06", "64.0433", "[M+H]+ 65.0506"]);
+    // 120 + 14.10955045122 + 62.92959772 + 63.97965847828 = 261.0188066495
+    expect(smiles("[Cu+2].CC([O-])=CC(C)=O.CC([O-])=CC(C)=O")).toEqual(["C10H14CuO4", "261.76", "261.0188", "M- 99.0452 of C5H7O2-"]);
+  });
+  it("a metal's ion and two rings with a charge each, bound by their faces, as one molecule", () => {
+    const at = [0, 1, 2, 3, 4];
+    const ring = (f: number) => at.map((i) => ({ id: 100 + f + i, a: f + i, b: f + ((i + 1) % 5), order: i === 1 || i === 3 ? 2 : 1 }));
+    const carbons = (f: number) => at.map((i) => atom(f + i, "C", i ? {} : { charge: -1 }));
+    const face = (star: number, f: number) => ({ id: star, a: star, b: 20, order: 1, attach: "all", endpoints: at.map((i) => f + i) });
+    const sandwich = drawn([...carbons(1), ...carbons(6), atom(11, "*"), atom(12, "*"), atom(20, "Fe", { charge: 2 })], [...ring(1), ...ring(6), face(11, 1), face(12, 6)]);
+    // 186.0131866523 + 1.00782503223 - 0.00054857991 = 187.02046310462
+    expect(of(sandwich).slice(0, 4)).toEqual(["C10H10Fe", "186.04", "186.0132", "[M+H]+ 187.0205"]);
+  });
   it("says in one sentence why there is none", () => {
     expect(smiles("*C")).toEqual(["R has no formula"]);
     expect(of(drawn([atom(1, "C"), atom(2, "R#", { rgroups: [1] })], [{ id: 1, a: 1, b: 2, order: 1 }]))).toEqual(["R1 has no formula"]);
