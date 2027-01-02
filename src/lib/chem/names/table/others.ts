@@ -197,6 +197,8 @@ export const ALIKE_ACIDS: Readonly<Record<string, string>> = { "P 1 2 O": "dihyd
 /** A sulfonic acid's ending, in the place of which a group held several times has "-yl" (P-29.2), and the two groups with words of their own: methylene and phenylene (P-29.6.1). */
 export const SULFONIC_ENDING = "sulfonic acid";
 export const HELD_TWICE: readonly (readonly [RegExp, string])[] = [[/^methanediyl$/, "methylene"], [/^benzene-(1,[234])-diyl$/, "$1-phenylene"], [/benzene-(1,[234])-diyl$/, "-$1-phenylene"]];
+/** ... and methylene with groups on it, "phenylmethylene". */
+export const METHYLENE_WITH_GROUPS: readonly [RegExp, string] = [/methanediyl$/, "methylene"];
 /** What joins two places of any parent (P-31.1.4.2.4, P-63.2.4.2), or is one more bond between them (P-31.1.4.3.4). */
 export const ON_ANY_PARENT: readonly string[] = ["epoxy", "didehydro"];
 /** The numbers a ring's own word takes right before it (P-29.6.2.3), which are then no places of what it stands on: "2-naphthylmyristate". */

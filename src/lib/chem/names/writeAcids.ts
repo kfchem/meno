@@ -4,7 +4,7 @@
  * The atom numbers of ../perception do not build on them. Here the atoms of such a parent are found, and a likeness of the structure is made
  * in which they belong to no class, so that what is left can be named: its groups, and whether one of them is senior.
  */
-import type { IdentityInput } from "../identity";
+import { identity, type IdentityInput } from "../identity";
 import { CLASS } from "../perception/locantGroups";
 import { ALIKE_ACIDS, ARSANE_OXIDE, ATOM_ACIDS, ATOM_DERIVED, CYANIDIC, HALIDIC, KEPT_HYDROGEN, PHOSPHANE_OXIDE, POLYPHOSPHORIC, SILOXANE, THIO_ACIDS } from "./table/others";
 
@@ -169,8 +169,11 @@ function polyphosphate(m: IdentityInput, near: Near, centres: readonly number[],
   return { word: words[1], esters, kept, on: [{ atom: end, groups: [] }], room: 0, seen, after: kept ? CLASS.oxoacid : CLASS.carbonicEster, group: { seen: like(new Map([...as("Ge"), ...hidden])), before }, ...(alone ? {} : { row: row.length }), ...(acyl ? { unsure: true as const } : {}) };
 }
 
+/** A likeness of a part of a structure, and which atom of the whole each of its first ones is. */
+export type Alike = IdentityInput & { from: readonly number[] };
+
 /** Two or more acids all alike with every hydrogen, held by one group: a likeness with a sulfonic acid in the place of each, and what the acids are called. */
-export interface AlikeAcids { seen: IdentityInput; count: number; word: string; ester: boolean }
+export interface AlikeAcids { seen: Alike; count: number; word: string; ester: boolean }
 
 /** "Ethane-1,2-diyl bis(dihydrogen phosphate)" (P-65.6.3.3.3.1) and "(ethane-1,2-diyl)bis(phosphonic acid)" (P-67.1.1.2); null where the acids are not so. */
 export function alikeAcids(m: IdentityInput): AlikeAcids | null {
@@ -191,12 +194,71 @@ export function alikeAcids(m: IdentityInput): AlikeAcids | null {
     if (el(rest.to) === "O") gone.add(c);
     held.push(el(rest.to) === "O" ? rest.to : c);
   }
-  const kept = m.atoms.flatMap((_, i) => (gone.has(i) ? [] : [i]));
+  return { seen: withSulfonic(m, (i) => !gone.has(i), held), count: centres.length, word: ALIKE_ACIDS[kind], ester: kind.endsWith("O") };
+}
+
+/** The part of a structure that `stays`, its hands and sides kept. */
+function part(m: IdentityInput, stays: (i: number) => boolean): { to: (i: number) => number; atoms: IdentityInput["atoms"][number][]; bonds: IdentityInput["bonds"][number][] } {
+  const kept = m.atoms.flatMap((_, i) => (stays(i) ? [i] : []));
   const to = (i: number) => (i < 0 ? i : kept.indexOf(i));
-  const atoms: IdentityInput["atoms"][number][] = kept.map((i) => { const a = m.atoms[i]; return held.includes(i) ? { el: "S", hs: 0 } : a.tetra ? { ...a, tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map(to) } } : a; });
-  const bonds: IdentityInput["bonds"][number][] = m.bonds.filter((b) => !gone.has(b.a) && !gone.has(b.b)).map((b) => ({ ...b, a: to(b.a), b: to(b.b), ...(b.stereo ? { stereo: { ...b.stereo, refs: [to(b.stereo.refs[0]), to(b.stereo.refs[1])] as [number, number] } } : {}) }));
-  for (const h of held) for (const order of [2, 2, 1]) bonds.push({ a: to(h), b: atoms.push({ el: "O", hs: order === 1 ? 1 : 0 }) - 1, order });
-  return { seen: { atoms, bonds }, count: centres.length, word: ALIKE_ACIDS[kind], ester: kind.endsWith("O") };
+  return {
+    to,
+    atoms: kept.map((i) => { const a = m.atoms[i]; return a.tetra ? { ...a, tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map(to) } } : a; }),
+    bonds: m.bonds.filter((b) => stays(b.a) && stays(b.b)).map((b) => ({ ...b, a: to(b.a), b: to(b.b), ...(b.stereo ? { stereo: { ...b.stereo, refs: [to(b.stereo.refs[0]), to(b.stereo.refs[1])] as [number, number] } } : {}) })),
+  };
+}
+
+/** What `stays` of a structure with a sulfonic acid in the place of each atom of `held`: its name says where the group is held, and how often. */
+function withSulfonic(m: IdentityInput, stays: (i: number) => boolean, held: readonly number[]): Alike {
+  const { to, atoms, bonds } = part(m, stays);
+  for (const h of held) {
+    atoms[to(h)] = { el: "S", hs: 0 };
+    for (const order of [2, 2, 1]) bonds.push({ a: to(h), b: atoms.push({ el: "O", hs: order === 1 ? 1 : 0 }) - 1, order });
+  }
+  return { atoms, bonds, from: m.atoms.flatMap((_, i) => (stays(i) ? [i] : [])) };
+}
+
+/** Two or more esters with one and the same acid on one group: that acid as its methyl ester. `arms`: each is on a chain of so many CH2 of its own, and those are on `seen`, or on one atom of the element `hub`. */
+export interface AlikeEsters { acid: IdentityInput; count: number; ways: { seen: Alike | null; arms: number; hub?: string }[] }
+
+/** "Ethane-1,2-diyl diacetate" and "1,4-phenylenebis(methylene) diacetate" (P-65.6.3.3.3.1): esters of carboxylic, sulfonic and carbamic acids; null where there is another ester in the compound, or the alcohol is not one. */
+export function alikeEsters(m: IdentityInput): AlikeEsters | null {
+  const near = m.atoms.map((_, i) => m.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : [])));
+  const el = (i: number) => m.atoms[i].el;
+  if (m.axes?.length || m.cumulated?.length || m.arrangements?.length || m.shaped?.length || m.groups?.length) return null;
+  const acidic = (i: number) => /^[CS]$/.test(el(i)) && near[i].filter((n) => n.order === 2 && /^[OS]$/.test(el(n.to))).length === (el(i) === "C" ? 1 : 2);
+  // (a lactone's oxygen is in a ring, and that ring a parent like any other)
+  const links = m.atoms.flatMap((a, o) => {
+    if (!/^[OS]$/.test(a.el) || near[o].length !== 2 || near[o].some((n) => n.order !== 1)) return [];
+    const acid = near[o].find((n) => acidic(n.to)), group = near[o].find((n) => n !== acid);
+    return acid && group && !joined(near, acid.to, o) ? [{ o, x: acid.to, r: group.to }] : [];
+  });
+  if (links.length < 2 || links.some(({ o, x, r }) => el(o) !== "O" || el(r) !== "C" || acidic(r) || near[x].some((n) => n.order === 2 && el(n.to) !== "O"))) return null;
+  const acids = links.map(({ o, x }) => { const all = new Set([x]); for (const i of all) for (const n of near[i]) if (n.to !== o) all.add(n.to); return all; });
+  if (acids.some((of) => links.some(({ o }) => of.has(o)))) return null;
+  const methyl = (k: number): IdentityInput => {
+    const { to, atoms, bonds } = part(m, (i) => acids[k].has(i) || i === links[k].o || i === links[k].r);
+    atoms[to(links[k].r)] = { el: "C", hs: 3 };
+    return { atoms, bonds };
+  };
+  const text = identity(methyl(0)).text;
+  if (links.some((_, k) => k > 0 && identity(methyl(k)).text !== text)) return null;
+  const rest = new Set(m.atoms.flatMap((_, i) => (acids.some((of) => of.has(i)) ? [] : [i])));
+  const ways: AlikeEsters["ways"] = [{ seen: withSulfonic(m, (i) => rest.has(i), links.map((l) => l.o)), arms: 0 }];
+  // (each CH2 from the oxygen on, as far as they go)
+  const arms = links.map(({ o, r }) => {
+    const row = [o];
+    for (let x = r; el(x) === "C" && m.atoms[x].hs === 2 && near[x].length === 2 && !joined(near, x, row[row.length - 1]); x = near[x].find((n) => n.to !== row[row.length - 2])!.to) row.push(x);
+    const last = row[row.length - 1];
+    return { row, on: near[last].find((n) => n.to !== row[row.length - 2])?.to ?? -1 };
+  });
+  const long = arms[0].row.length - 1;
+  if (long && arms.every((a) => a.row.length === long + 1 && !arms.some((b) => b.row.includes(a.on)))) {
+    const gone = new Set(arms.flatMap((a) => a.row.slice(0, -1)));
+    const hub = arms.every((a) => a.on === arms[0].on) && near[arms[0].on].length === arms.length && /^[OS]$/.test(el(arms[0].on)) ? el(arms[0].on) : undefined;
+    ways.push({ seen: hub ? null : withSulfonic(m, (i) => rest.has(i) && !gone.has(i), arms.map((a) => a.row[long])), arms: long, ...(hub ? { hub } : {}) });
+  }
+  return { acid: methyl(0), count: links.length, ways };
 }
 
 /**

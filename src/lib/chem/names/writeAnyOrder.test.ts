@@ -35,8 +35,8 @@ describe("one name in every order of the atoms", () => {
     ["COC(=O)c1cc(cc(c1)C(=O)OCC)C(=O)OC", ["1-ethyl 3,5-dimethyl benzene-1,3,5-tricarboxylate (preferred)"]],
     ["COC(=O)[C@H]1CC[C@@H](C1)C(=O)OCC", ["1-ethyl 3-methyl (1S,3S)-cyclopentane-1,3-dicarboxylate"]],
     // (two acids alike)
-    ["CC(=O)OCC(C)OC(C)=O", ["1-(acetyloxy)propan-2-yl acetate"]],
-    ["CS(=O)(=O)OCC(C)OS(C)(=O)=O", ["1-[(methanesulfonyl)oxy]propan-2-yl methanesulfonate"]],
+    ["CC(=O)OCC(C)OC(C)=O", ["propane-1,2-diyl diacetate (preferred)"]],
+    ["CS(=O)(=O)OCC(C)OS(C)(=O)=O", ["propane-1,2-diyl dimethanesulfonate (preferred)"]],
     // (two nitrogens on one carbon)
     ["NCNCNC", ["N-(aminomethyl)-N'-methylmethanediamine"]],
     ["CNCN", ["N-methylmethanediamine"]],
