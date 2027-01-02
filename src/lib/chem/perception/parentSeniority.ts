@@ -52,7 +52,7 @@ function byNuclides(compare: Compare, ending: boolean): Rule[] {
 
 type Reading = { /** Places not drawn count. */ undrawn: boolean; perhaps: boolean; /** More places before fewer; "some", only some before none; "alike", none: parents that differ in nothing but their descriptors are told apart, as in P-44.4.1.12.1 and .2. */ places: "more" | "some" | "alike"; /** All alike before more of R. */ like: boolean };
 
-const READINGS: readonly Partial<Reading>[] = [{ undrawn: true }, { undrawn: true, perhaps: true }, { places: "some" }, { places: "alike" }, { like: false }];
+const READINGS: readonly Partial<Reading>[] = [{ undrawn: true }, { undrawn: true, perhaps: true }, { places: "more" }, { places: "alike" }, { like: false }];
 
 /** P-44.4.1.12.1 to .3: Z, more and low; some double bond or centre that is stereogenic; then like hands, r before s, R before S. */
 function byHands(compare: Compare, how: Reading): Rule[] {
@@ -86,8 +86,9 @@ function first<T>(xs: readonly T[], of: (x: T) => ParentFacts, rules: readonly R
   let left = [...xs];
   for (const rule of rules) {
     if (left.length < 2) break;
-    const best = left.reduce((b, x) => (rule(of(x), of(b)) < 0 ? x : b));
-    left = left.filter((x) => rule(of(x), of(best)) === 0);
+    // (a rule may have nothing to say of two: each is asked against every other, so that their order makes no difference)
+    const among = left;
+    left = among.filter((x) => !among.some((y) => rule(of(y), of(x)) < 0));
   }
   return left;
 }
@@ -98,7 +99,7 @@ function first<T>(xs: readonly T[], of: (x: T) => ParentFacts, rules: readonly R
  */
 export function seniorByHands<T>(xs: readonly T[], of: (x: T) => ParentFacts, compare: Compare, then: (left: T[]) => T[]): { left: T[]; open: boolean } {
   const read = (ending: boolean, how: Reading) => then(first(xs, of, [...byNuclides(compare, ending), ...byHands(compare, how)]));
-  const main: Reading = { undrawn: false, perhaps: false, places: "more", like: true };
+  const main: Reading = { undrawn: false, perhaps: false, places: "some", like: true };
   // (two like centres before two unlike are the text's own example; of three and more it says nothing)
   const several = xs.some((x) => of(x).centres.filter((s) => s.is).length > 2);
   const drawn = xs.some((x) => [...of(x).doubles, ...of(x).centres].some((s) => s.is));
