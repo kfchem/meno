@@ -130,6 +130,8 @@ function chargedFirst(m: IdentityInput, charged: readonly number[], ringed: read
   const own = new Set(every.flatMap((g) => (g.rank === CLASS.carbonicAcid && g.atoms.some((x) => charged.includes(x)) ? g.atoms : [])));
   const others = every.filter((g) => !g.atoms.some((x) => charged.includes(x) || own.has(x)));
   const out = new Set(others.flatMap((g) => g.atoms.filter((x) => !ringed[x] && (m.atoms[x].el !== "C" || (x === g.carbon && (g.rank === CLASS.carboxylicAcid || g.rank === CLASS.nitrile))))));
+  // (the hydroxy of an oxime goes with its N: "(hydroxyimino)methyl", P-68.3.1.1.2)
+  for (const b of m.bonds) for (const [n, o] of [[b.a, b.b], [b.b, b.a]]) if (out.has(n) && m.atoms[n].el === "N" && m.atoms[o].el === "O" && !ringed[o] && !charged.includes(o)) out.add(o);
   const more = m.atoms.map(() => 0);
   // (carboxy and cyano are groups with their carbon, P-65.1.2.2.3: that one is out of the chain too)
   // (a =O on a ring changes where the ring has its hydrogen, which the likeness does not show)

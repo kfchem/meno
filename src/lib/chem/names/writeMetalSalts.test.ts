@@ -41,3 +41,12 @@ describe("salts of anions with their charge on nitrogen, or on groups of two kin
     ["[Na+].[O-]C(=O)CC([NH3+])C(=O)[O-]", "sodium azaniumylbutanedioate"],
   ])("%s: %s", (smiles, name) => expect(written(smiles)).toEqual([name, false]));
 });
+
+describe("cations with an oxime on them", () => {
+  // (the cation is the parent, P-41; the oxime a prefix of it, P-68.3.1.1.2)
+  it.each([
+    ["C[n+]1ccccc1C=NO", "2-[(hydroxyimino)methyl]-1-methylpyridin-1-ium"],
+    ["C[n+]1ccccc1/C=N/O.[I-]", "2-[(E)-(hydroxyimino)methyl]-1-methylpyridin-1-ium iodide"],
+    ["C[N+](C)(C)CC(C)=NO", "2-(hydroxyimino)-N,N,N-trimethylpropan-1-aminium"],
+  ])("%s: %s", (smiles, name) => expect(written(smiles)[0]).toBe(name));
+});
