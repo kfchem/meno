@@ -362,7 +362,7 @@ const SlideFrame = memo(function SlideFrame({
   const store = useEditorStore();
   const { gl, invalidate } = useThree();
   // its line, lit while the pointer is on it, coming and going
-  const round = useMemo(() => roundOf({ most: 0 }), []);
+  const round = useMemo(() => roundOf({ most: 0, square: true }), []);
   const material = useMemo(() => roundLight(new THREE.MeshBasicMaterial({ color: COLORS.base, transparent: true, opacity: REST, depthTest: false, depthWrite: false, toneMapped: false }), round), [round]);
   useEffect(() => () => material.dispose(), [material]);
   // (its handles, as strong as the blue of its line is: one step for the two, coming and going, and none of them pressed on its way out)
@@ -401,7 +401,7 @@ const SlideFrame = memo(function SlideFrame({
     const picks = levelStep(picked.current, selected ? 1 : 0, dt);
     if (!picks && !selected && gripped) setGripped(false);
     material.color.copy(BASE).lerp(HIGHLIGHT, picked.current.at);
-    // (its corners its own at rest, round as it is chosen)
+    // (its corners its own at rest; chosen, round outside by as much as it is wide)
     round.most.value = DISC * picked.current.at;
     grips.ground.opacity = grips.ring.opacity = picked.current.at * strong.current;
     const lights = levelStep(shown.current, to, dt) || picks;

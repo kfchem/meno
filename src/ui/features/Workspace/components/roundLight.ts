@@ -87,7 +87,7 @@ export const ROUND_LINE = ((): THREE.BufferGeometry => {
 export const TEXT_LIT: RoundLook = { text: true };
 /** How a light's corners are, each of it changed at any time: the most their radius is, the most of the shorter side it is - and, of a band, its width, and whether what it goes round is square. */
 export type Round = { most: { value: number }; share: { value: number }; band: { value: number }; square: { value: number } };
-export type RoundLook = { /** The most a corner's radius is, where the light is not drawn in the page's own lengths. */ most?: number; /** Over running text: its ends a little round. */ text?: boolean; /** A band's width. */ band?: number; /** A band round a thing with square corners: its inner side is that thing's edge. */ square?: boolean };
+export type RoundLook = { /** The most a corner's radius is, where the light is not drawn in the page's own lengths. */ most?: number; /** Over running text: its ends a little round. */ text?: boolean; /** A band's width. */ band?: number; /** A band round a thing with square corners: its inner side is that thing's edge, its outer corners as round as it is wide. */ square?: boolean };
 
 /** How the corners of `look` are, for a material's shader. */
 export const roundOf = ({ most, text, band = 0, square }: RoundLook = {}): Round => ({
@@ -99,7 +99,9 @@ export const roundOf = ({ most, text, band = 0, square }: RoundLook = {}): Round
 
 /**
  * Where a point of these shapes is drawn, in a shader's vertex stage: `roundedAt( position.xy, modelMatrix )`, still in a square a
- * side long. The rule is selectionShade `lightCorner`.
+ * side long. The rule is selectionShade `lightCorner`; of a band round a
+ * thing with square corners, the radius is the band's width at most, so
+ * that it is as wide at the corner as along the sides.
  */
 // language=GLSL
 export const ROUNDED_AT = /* glsl */ `
@@ -111,7 +113,7 @@ uniform float roundSquare;
 vec2 roundedAt( vec2 at, mat4 on ) {
   vec2 size = max( vec2( length( on[0].xyz ), length( on[1].xyz ) ), vec2( 1e-6 ) );
   float shorter = min( size.x, size.y );
-  float r = min( roundMost, roundShare * shorter );
+  float r = min( roundSquare > 0.5 ? min( roundMost, roundBand ) : roundMost, roundShare * shorter );
   vec2 corner = sign( at );
   float deep = roundTo.z * min( roundBand, 0.5 * shorter );
   float left = deep > 0.0 ? ( roundSquare > 0.5 ? 0.0 : max( r - deep, 0.0 ) ) : r;
@@ -149,22 +151,3 @@ export function roundLight<M extends THREE.Material>(material: M, look: RoundLoo
 
 /** Whether `material` draws a light's corners round. */
 export const isRoundLight = (material: THREE.Material): boolean => material.customProgramCacheKey().startsWith("roundLight:");
-
-/** The points along the edge of the box with these corners, in order, its corners as round as a light's: for lines written by hand, many boxes' in one. */
-export function roundedEdge(corners: readonly { x: number; y: number }[], r: number): { x: number; y: number }[] {
-  return corners.flatMap((c, k) => {
-    const [p, q] = [corners[(k + corners.length - 1) % corners.length], corners[(k + 1) % corners.length]];
-    const along = (to: { x: number; y: number }) => {
-      const d = Math.hypot(to.x - c.x, to.y - c.y) || 1;
-      return { x: ((to.x - c.x) / d) * r, y: ((to.y - c.y) / d) * r };
-    };
-    const [u, v] = [along(p), along(q)];
-    return Array.from({ length: PIECES + 1 }, (_, i) => {
-      const a = ((i / PIECES) * Math.PI) / 2;
-      const [s, t] = [1 - Math.sin(a), 1 - Math.cos(a)];
-      return { x: c.x + u.x * s + v.x * t, y: c.y + u.y * s + v.y * t };
-    });
-  });
-}
-/** How many points `roundedEdge` gives a box. */
-export const EDGE_POINTS = 4 * (PIECES + 1);

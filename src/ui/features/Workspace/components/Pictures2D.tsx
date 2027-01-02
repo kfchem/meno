@@ -51,8 +51,7 @@ import { dragSelection } from "../utils/dragSelection";
 import { setViewGoal } from "./viewGoal";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { HeldLight } from "./HeldLight";
-import { bandTaken, EDGE_POINTS, ROUND_BAND, roundedEdge, roundLight } from "./roundLight";
-import { lightCorner } from "./selectionShade";
+import { bandTaken, ROUND_BAND, roundLight } from "./roundLight";
 import { heldShows, type Held } from "./held";
 import { spotMoving, spotOn } from "./figureTie";
 import { atomAtSpot } from "../utils/figurePlaces";
@@ -642,7 +641,7 @@ function Frames({ framed, toWorld }: { framed: { p: PictureItem; z: number }[]; 
   const camera = useThree((s) => s.camera);
   const invalidate = useThree((s) => s.invalidate);
   // the edges, as one set of lines
-  const edges = useMemo(() => new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(framed.length * EDGE_POINTS * 6), 3)), [framed]);
+  const edges = useMemo(() => new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(framed.length * 24), 3)), [framed]);
   useEffect(() => () => void edges.dispose(), [edges]);
   // the handles, each corner's an instance - what a press takes, never drawn; its white; its ring - room kept for more as more are selected
   const room = 2 ** Math.ceil(Math.log2(Math.max(4, framed.length * 4)));
@@ -666,13 +665,9 @@ function Frames({ framed, toWorld }: { framed: { p: PictureItem; z: number }[]; 
       framed.forEach(({ p, z }, i) => {
         if (was && was[i] === at[i]) return;
         const c = cornersOf(at[i]);
-        const edge = roundedEdge(c, lightCorner(at[i].w, at[i].h));
-        edge.forEach((a, k) => {
-          const b = edge[(k + 1) % edge.length];
-          (lines.array as Float32Array).set([a.x, a.y, z, b.x, b.y, z], (i * edge.length + k) * 6);
-        });
         for (let k = 0; k < 4; k++) {
-          const a = c[k];
+          const [a, b] = [c[k], c[(k + 1) % 4]];
+          (lines.array as Float32Array).set([a.x, a.y, z, b.x, b.y, z], i * 24 + k * 6);
           m.makeScale(drawn, drawn, 1).setPosition(a.x, a.y, z + 0.001);
           for (const mesh of [fill.current, ring.current]) mesh?.setMatrixAt(i * 4 + k, m);
         }

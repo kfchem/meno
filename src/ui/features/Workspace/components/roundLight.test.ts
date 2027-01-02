@@ -3,13 +3,20 @@ import { join } from "node:path";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { cutOut } from "./cutOut";
-import { bandTaken, isRoundLight, ROUND, ROUND_BAND, ROUND_LINE, ROUNDED_AT, roundedEdge, roundLight, textRound } from "./roundLight";
+import { bandTaken, isRoundLight, ROUND, ROUND_BAND, ROUND_LINE, ROUNDED_AT, roundLight, textRound } from "./roundLight";
 import { DISC, lightCorner } from "./selectionShade";
 
 const HERE = __dirname;
 type Look = { most?: number; share?: number; band?: number; square?: number };
 
-/** Where the shader draws point `i` of `g` on a mesh `w` by `h`: its own GLSL, worked out a coordinate at a time. */
+/**
+ * Where the shader draws point `i` of `g` on a mesh `w` by `h`: its own GLSL,
+ * worked out a coordinate at a time. (Made a function by `new Function`, of
+ * nothing but that text, our own: no graphics card runs here, and the rule
+ * written out a second time in TypeScript would be tested in place of what is
+ * drawn. A change of the GLSL beyond what is put in its place below is an
+ * error here, not a pass.)
+ */
 function drawn(g: THREE.BufferGeometry, i: number, w: number, h: number, { most = DISC, share = 0.5, band = 0, square = 0 }: Look = {}): [number, number] {
   const body = ROUNDED_AT.slice(ROUNDED_AT.indexOf("{") + 1, ROUNDED_AT.lastIndexOf("}"))
     .replace(/vec2 size = .*;/, "")
@@ -49,18 +56,26 @@ describe("the rule of a light's corners", () => {
       expect(Math.min(...xs)).toBeCloseTo(-w / 2, 6);
     }
     for (const p of points(ROUND_LINE, 10, 5)) expect(fromMiddle(p, 10, 5, DISC)).toBeCloseTo(DISC, 6);
-    expect(roundedEdge([{ x: 5, y: 2.5 }, { x: -5, y: 2.5 }, { x: -5, y: -2.5 }, { x: 5, y: -2.5 }], DISC).every((p) => Math.abs(fromMiddle([p.x, p.y], 10, 5, DISC) - DISC) < 1e-9)).toBe(true);
   });
 
-  it("keeps a band as wide all along, its inner corner round about the same middle - or the corner of a square thing it goes round", () => {
+  it("keeps a band as wide all along, its inner corner round about the same middle", () => {
     for (const p of points(ROUND_BAND, 10, 5, { band: 0.1 }, true)) expect(fromMiddle(p, 10, 5, DISC)).toBeCloseTo(DISC - 0.1, 6);
-    for (const [x, y] of points(ROUND_BAND, 10, 5, { band: 0.1, square: 1 }, true)) {
-      expect(Math.abs(x)).toBeCloseTo(4.9, 6);
-      expect(Math.abs(y)).toBeCloseTo(2.4, 6);
+  });
+
+  it("keeps one round a thing with square corners as wide at a corner as along its sides: square where the thing is, round outside by its width", () => {
+    // (a light round a picture, 5 of the page's pixels; a line, 1.5; and one wider than a light's corner is round)
+    for (const band of [(5 * 1.8) / 48, (1.5 * 1.8) / 48, 0.6]) {
+      const look = { band, square: 1 };
+      for (const [x, y] of points(ROUND_BAND, 10, 5, look, true)) {
+        expect(Math.abs(x)).toBeCloseTo(5 - band, 6);
+        expect(Math.abs(y)).toBeCloseTo(2.5 - band, 6);
+      }
+      // (round about the thing's own corner, until no light is as round)
+      const r = Math.min(band, DISC);
+      for (const p of points(ROUND_BAND, 10, 5, look)) expect(fromMiddle(p, 10, 5, r)).toBeCloseTo(r, 6);
     }
-    // (a light as wide as one round a picture, 5 of the page's pixels, is whole at the corners)
-    const pad = (5 * 1.8) / 48;
-    expect(pad * Math.SQRT2 - DISC * (Math.SQRT2 - 1)).toBeGreaterThan(0);
+    // (and square outside too where its corners are not round yet: a sheet at rest)
+    for (const p of points(ROUND_BAND, 10, 5, { band: 0.1, square: 1, most: 0 })) expect([Math.abs(p[0]), Math.abs(p[1])]).toEqual([5, 2.5]);
   });
 
   it("rounds running text a little where it starts and where it ends, and nowhere between", () => {

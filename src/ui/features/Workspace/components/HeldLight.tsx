@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useThree } from "@react-three/fiber";
 import { ALPHA, COLORS } from "../../../theme/colors";
 import { ROUND, ROUNDED_AT, roundOf, roundUniforms } from "./roundLight";
-import { SHADE } from "./selectionShade";
+import { DISC, SHADE } from "./selectionShade";
 import { HELD_FADE_MS, heldShows, type Held } from "./held";
 import { holdProgress } from "../longPress";
 import { NO_RAYCAST, usePartFrame } from "./partFrames";
@@ -43,9 +43,10 @@ void main() {
  * it is taken hold of - and going once it is let go. `b` and `at` are in
  * the frame of what it is drawn in, turned with it; `z`, how far over it;
  * `reach`, how far from `at` the light goes as the hold is done, where it
- * is one of many lit together.
+ * is one of many lit together; `corner`, how round its corners are, where
+ * it reaches out round a thing whose own are square: as far as it does.
  */
-export function HeldLight({ b, at, held, now, z = 0.45, reach }: { b: { x0: number; x1: number; y0: number; y1: number }; at: { x: number; y: number }; held: Held; now: number; z?: number; reach?: number }) {
+export function HeldLight({ b, at, held, now, z = 0.45, reach, corner = DISC }: { b: { x0: number; x1: number; y0: number; y1: number }; at: { x: number; y: number }; held: Held; now: number; z?: number; reach?: number; corner?: number }) {
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -77,6 +78,7 @@ export function HeldLight({ b, at, held, now, z = 0.45, reach }: { b: { x0: numb
   material.uniforms.uMiddle.value.set(middle.x, middle.y);
   material.uniforms.uSize.value.set(b.x1 - b.x0, b.y1 - b.y0);
   material.uniforms.uAt.value.set(at.x, at.y);
+  material.uniforms.roundMost.value = corner;
   material.uniforms.uReach.value = (far + soft) * (1 - (1 - u) ** 3);
   material.uniforms.uSoft.value = soft;
   material.uniforms.uOpacity.value = ALPHA.highlight * SHADE * fade;
