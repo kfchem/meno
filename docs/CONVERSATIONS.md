@@ -1990,7 +1990,7 @@ which its card and its column are built:
   conversation's turn and no other's, where another talks through the same
   plugin (*Talking through a plugin*, *Stopped*).
 - **After *Stop*, nothing more of that reply is done**: no call left in it
-  is made, and one that waits - on a program, a PDF being read, the person -
+  is made, and one that waits - on a program, a PDF being analyzed, the person -
   gives nothing and makes nothing once its wait is over. Each says so on
   the card, and to the model with the next message: *Not done: Stopped
   before this was put on the page*. What was made before *Stop* stays, one
