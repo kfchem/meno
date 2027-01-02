@@ -764,6 +764,16 @@ function hangers(c: Ctx, parent: ReadonlySet<number>): { on: number; first: numb
   return out;
 }
 
+/** What the N of the principal groups of a unit (`unit`) carries besides it and the group itself, by the atom of the unit that holds the group: an amine's and an amide's `N`-substituents. */
+function onNitrogen(c: Ctx, unit: ReadonlySet<number>, parent: ReadonlySet<number>): { on: number; first: number }[] {
+  return (c.principal ?? []).flatMap((g) => {
+    const on = heldIn(c, g, unit);
+    if (on == null) return [];
+    const nitrogens = g.atoms.filter((x) => c.input.atoms[x].el === "N" && !unit.has(x));
+    return nitrogens.flatMap((x) => c.around[x].filter((a) => a !== on && a !== g.at && !g.atoms.includes(a) && !parent.has(a)).map((first) => ({ on, first })));
+  });
+}
+
 /**
  * A5: on the candidates left after a unit's own rules, P-14.4 (b) to (j) - indicated hydrogen, saturation, substituents, (the first-cited
  * prefix: not built), isotopes, configuration. Returns those left and, where they still differ by more than a symmetry, the atoms whose
@@ -822,13 +832,12 @@ function a5(
       : keepLeast(left, (cd) => multipleBonds(c, cd, set), compareMultiple);
   }
   // (what hangs from this unit's atoms: a multiplied parent's twin and what hangs from it are not its own)
-  // (and at level 2 what an amine's N carries besides the parent, as on that N's carbon: N1-(2-aminoethyl)ethane-1,2-diamine)
-  const onN = (c.principal ?? []).filter((g) => g.rank === CLASS.amine).flatMap((g) => {
-    const on = heldIn(c, g, set);
-    return on == null ? [] : c.around[g.at].filter((a) => a !== on && !parent.has(a)).map((first) => ({ on, first }));
-  });
-  const hang = [...hangers(c, parent).filter((h) => set.has(h.on)), ...onN];
-  left = keepLeast(left, (cd) => { const k = keyIn(cd); return hang.map((h) => k.get(h.on)!); }, compareSets);
+  // (and at level 2 what an amine's N carries besides the parent: N1-(2-aminoethyl)ethane-1,2-diamine. The numbers of the parent's own
+  //  atoms first, then those raised on N: N4,2-dimethylpentane-2,4-diamine, P-62.2.4.1.2)
+  const own = hangers(c, parent).filter((h) => set.has(h.on));
+  const onN = onNitrogen(c, set, parent);
+  const hang = [...own, ...onN];
+  for (const of of [own, onN]) left = keepLeast(left, (cd) => { const k = keyIn(cd); return of.map((h) => k.get(h.on)!); }, compareSets);
   if (left.length > 1) {
     // (g) the first-cited prefix: different groups at the tied locants need the alphabet - not built
     const texts = (cd: Candidate) => {
@@ -1233,10 +1242,6 @@ function leastByList(xs: number[][], score: (x: number[]) => number[]): number[]
 }
 
 /**
- * Parents still tied (A3 step 5): P-45.2.1, the one with more substituents; P-45.2.2, the lower locants for them; still tied and the
- * parents one orbit apart, either (the same numbering, the molecule turned); otherwise Meno's own.
- */
-/**
  * How much numbering tied parents may take: each tied parent is numbered with its groups read, at a cost that grows about with the
  * molecule's heavy atoms squared, so the parents times that square. Over it, the first parent is taken and the molecule's numbering is
  * Meno's own (`over the budget`): a long polymer of tied repeat units (poly(ethylene glycol) of fifteen units and more) is left alone at
@@ -1244,19 +1249,27 @@ function leastByList(xs: number[][], score: (x: number[]) => number[]): number[]
  */
 export const TIED_PARENTS_BUDGET = 30_000;
 
+/**
+ * Parents still tied (A3 step 5), each with its own numbering: the lower places of the principal groups (P-44.4.1.8), of two chains those
+ * of the double and triple bonds (P-44.4.1.10.1), more groups (P-45.2.1), the lower set of places for them (P-45.2.2). A group on the N of
+ * a principal group is one of them, and N is lower than any number (P-14.3.5). Still tied and the parents one orbit apart, either (the same
+ * numbering, the molecule turned); otherwise Meno's own.
+ */
 function mostSubstituted(c: Ctx, units: readonly Unit[], attach?: number): { u: Unit }[] {
   const scored = units.map((u) => {
     const set = new Set(u.atoms);
-    const numbered = numberUnit(c, u, set, attach);
-    const hang = hangers(c, set);
-    const key = keyIn(numbered.cand);
-    return { u, n: hang.length, locs: hang.map((h) => key.get(h.on)!) };
+    const cand = numberUnit(c, u, set, attach).cand;
+    const key = keyIn(cand);
+    const places = (atoms: readonly number[]) => atoms.map((a) => key.get(a)!);
+    const own = places(hangers(c, set).map((h) => h.on));
+    const onN = places(onNitrogen(c, set, set).map((h) => h.on));
+    return { u, ending: places((c.principal ?? []).flatMap((g) => heldIn(c, g, set) ?? [])), multiple: u.kind === "chain" ? multipleBonds(c, cand, set) : [], groups: [...onN.map((): Key => [0]), ...own], onN };
   });
-  const most = Math.max(...scored.map((s) => s.n));
-  const left = scored.filter((s) => s.n === most);
-  let best = left[0].locs;
-  for (const s of left) if (compareSets(s.locs, best) < 0) best = s.locs;
-  return left.filter((s) => compareSets(s.locs, best) === 0);
+  let left = keepLeast(scored, (s) => s.ending, compareSets);
+  left = keepLeast(left, (s) => s.multiple, compareMultiple);
+  left = keepLeast(left, (s) => -s.groups.length, (p, q) => p - q);
+  left = keepLeast(left, (s) => s.groups, compareSets);
+  return keepLeast(left, (s) => s.onN, compareSets);
 }
 
 function tiedParents(c: Ctx, units: Unit[], heteroatoms = false): ParentPick {
