@@ -307,9 +307,12 @@ const numberings = (row: Row, items: readonly Item[]): Row[] => {
 };
 
 /** Every way `n` alike go on places that hold `room` of them each, in order. */
-/** The carbon of an acid's group by its number, which takes no group and has no place of its own: 1 of acetic acid, 4 of succinic acid. */
+/** The carbon of an acid's group by its number, which takes no group and has no place of its own: 1 of acetic acid and of formic acid, 4 of succinic acid. */
 function numberedBeside(p: Piece, locant: string): number | undefined {
   const own = new Set(p.places.values());
+  // (and of formic acid and its amide the only one)
+  const carbons = p.atoms.flatMap((a, i) => (a.el === "C" ? [i] : []));
+  if (locant === "1" && carbons.length === 1 && !own.has(carbons[0])) return carbons[0];
   const next = [-1, 1].flatMap((d) => p.places.get(String(Number(locant) + d)) ?? []);
   const found = p.bonds.flatMap(({ a, b }) => (next.includes(a) ? [b] : next.includes(b) ? [a] : [])).filter((i) => p.atoms[i].el === "C" && !own.has(i));
   return found.length === 1 ? found[0] : undefined;

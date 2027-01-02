@@ -133,6 +133,10 @@ const CHANGED: Row[] = [
   cation("prolinium", "[NH2+]1CCC[C@H]1C(=O)O", ["1", "5", "4", "3", "2", "", "", ""]),
   cation("lysinium(1+)", "[NH3+][C@@H](CCCCN)C(=O)O", ["N2", "2", "3", "4", "5", "6", "N6", "", "", ""]),
   cation("lysinium(2+)", "[NH3+][C@@H](CCCC[NH3+])C(=O)O", ["N2", "2", "3", "4", "5", "6", "N6", "", "", ""]),
+  // (strictly two cations and one anion, P-103.2.4.3.2: so are those drawn of which the rules show no drawing; of arginine the acid is not whole beside its guanidine)
+  cation("ornithinium(1+)", "[NH3+][C@@H](CCC[NH3+])C(=O)[O-]", ["N2", "2", "3", "4", "5", "N5", "", "", ""]),
+  cation("argininium(1+)", "[NH3+][C@@H](CCCNC(=[NH2+])N)C(=O)[O-]", ["N2", "2", "3", "4", "5", "N5", "", "", "", "", "", ""]),
+  cation("histidinium(1+)", "[NH3+][C@@H](CC1=CNC=[NH+]1)C(=O)[O-]", ["N\u03b1", "2", "\u03b2", "4", "5", "N\u03c4", "2", "", "", "", ""]),
   cation("ornithinium(2+)", "[NH3+][C@@H](CCC[NH3+])C(=O)O", ["N2", "2", "3", "4", "5", "N5", "", "", ""]),
   cation("argininium(2+)", "[NH3+][C@@H](CCCNC(=[NH2+])N)C(=O)O", ["N2", "2", "3", "4", "5", "N5", "", "", "", "", "", ""]),
   cation("histidinium(2+)", "[NH3+][C@@H](CC1=CNC=[NH+]1)C(=O)O", ["N\u03b1", "2", "\u03b2", "4", "5", "N\u03c4", "2", "", "", "", ""]),

@@ -8,6 +8,12 @@ import { cipLabels } from "../cip";
 import type { IdentityGroup, IdentityInput } from "../identity";
 import { readSmiles, writeSmiles } from "../smiles";
 
+/** An anion of an oxime with its hydrogen again: on its N there is the O and nothing else, and its E or Z is the oxime's, wherever the charge is drawn. */
+export const asOximes = (m: IdentityInput): IdentityInput => {
+  const of = m.atoms.map((a, i) => a.el === "O" && a.charge === -1 && m.bonds.some((b) => b.order === 1 && (b.a === i || b.b === i) && ((n) => m.atoms[n].el === "N" && !m.atoms[n].charge && m.bonds.some((d) => d.order === 2 && (d.a === n || d.b === n)))(b.a === i ? b.b : b.a)));
+  return of.some((o) => o) ? { ...m, atoms: m.atoms.map((a, i) => (of[i] ? { ...a, charge: 0, hs: 1 } : a)) } : m;
+};
+
 export type Letter = { label: string; atom?: number; bond?: number };
 export type Lettered = IdentityInput & { letters?: readonly Letter[] };
 

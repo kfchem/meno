@@ -6,7 +6,7 @@ import type { IdentityInput } from "../identity";
 import { inAlphabet } from "./alphabet";
 import { ringedOf } from "./amidinium";
 import { bracketed } from "./brackets";
-import { ACYL_OF_AMIDINE, AMINOXIDE, AZINATE, SELENO_FOR_THIO, UIDE } from "./table/ions";
+import { ACYL_OF_AMIDINE, AMINEDIIDE, AMINOXIDE, AZINATE, ETHYNEDIIDE, SELENO_FOR_THIO, UIDE } from "./table/ions";
 import { TABLE } from "./table/index";
 import { nearOf } from "./writeMultiplied";
 import { chargedFirst, type Likeness } from "./writeSalts";
@@ -25,16 +25,18 @@ const THIOL = TABLE.find((r) => r.kind === "suffix" && r.structure === "*S")!.wo
 const IDE = full(TABLE.find((r) => r.kind === "ion" && r.value === -1)!.word);
 const noE = (w: string) => w.replace(/e$/, "");
 
-/** The structure without these atoms and their bonds; what was held by them gets the atoms of `more`. */
+/** The structure without these atoms and their bonds; what was held by them gets the atoms of `more`, each in the place of the one that went. */
 function without(m: IdentityInput, out: readonly number[], more: readonly { on: number; el: string; hs: number }[] = []): { m: IdentityInput; at: readonly number[] } | null {
   const kept = m.atoms.flatMap((_, i) => (out.includes(i) ? [] : [i]));
-  const to = (x: number) => (x < 0 ? x : kept.indexOf(x));
-  // (a hand that one of them is part of would be another's)
   const near = nearOf(m);
-  if (out.some((x) => near[x].some((n) => m.atoms[n.to].tetra && !out.includes(n.to)))) return null;
+  const to = (x: number) => (x < 0 ? x : kept.indexOf(x));
+  // (a hand that one of them is part of would be another's, but where a new atom stands in its place)
+  const instead = (on: number) => { const gone = near[on].filter((n) => out.includes(n.to)); const k = more.findIndex((a) => a.on === on); return gone.length === 1 && k >= 0 && more.every((a, i) => i === k || a.on !== on) ? { gone: gone[0].to, now: kept.length + k } : null; };
+  const placed = (on: number, x: number) => { const i = out.includes(x) ? instead(on) : null; return i && i.gone === x ? i.now : to(x); };
+  if (out.some((x) => near[x].some((n) => m.atoms[n.to].tetra && !out.includes(n.to) && !instead(n.to)))) return null;
   const bonds = m.bonds.filter((b) => !out.includes(b.a) && !out.includes(b.b)).map((b) => ({ ...b, a: to(b.a), b: to(b.b), ...(b.stereo ? { stereo: { ...b.stereo, refs: b.stereo.refs.map(to) as [number, number] } } : {}) }));
   if (bonds.some((b) => b.stereo?.refs.some((r) => r === -1))) return null;
-  const atoms: IdentityInput["atoms"][number][] = kept.map((i) => { const a = m.atoms[i]; return a.tetra ? { ...a, tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map(to) } } : a; });
+  const atoms: IdentityInput["atoms"][number][] = kept.map((i) => { const a = m.atoms[i]; return a.tetra ? { ...a, tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map((x) => placed(i, x)) } } : a; });
   const at = more.map(({ on, el, hs }) => { atoms.push({ el, hs }); bonds.push({ a: to(on), b: atoms.length - 1, order: 1 }); return atoms.length - 1; });
   return { m: { ...m, atoms, bonds }, at };
 }
@@ -54,11 +56,22 @@ function onCarbon(m: IdentityInput, charged: readonly number[], draft: Draft, re
   const plain = { ...m, atoms: m.atoms.map((a, i) => (charged.includes(i) ? { ...a, charge: 0 } : a)) };
   const thiols = without(plain, [], charged.map((on) => ({ on, el: "S", hs: 1 })))!;
   const { seen, all } = chargedFirst(thiols.m, thiols.at, ringedOf(thiols.m));
-  const made = draft(thiols.m, false, seen ?? thiols.m);
+  // (an ester of phosphorus or boron is senior to a thiol, but not to an anion, P-41)
+  const made = draft(thiols.m, false, { ...(seen ?? thiols.m), onCarbon: true });
   if ("none" in made || !made.name.endsWith(THIOL)) return null;
   const stem = made.name.slice(0, -THIOL.length);
   const word = (charged.length > 1 ? stem : stem.replace(/e(?=(?:-\d+[a-z]?'*-)?$)/, "")) + IDE;
   return reads(word) ? { word, sure: made.sure && all && charged.length === 1 } : null;
+}
+
+/** An amine's N with both its hydrons gone, by the thiol's name as above (P-72.2.2.2.3): "methanaminediide", "benzenaminediide". */
+function aminediide(m: IdentityInput, at: number, draft: Draft, reads: Reads): Named | null {
+  const thiol = withAtom(m, at, { el: "S", charge: 0, hs: 1 });
+  const { seen, all } = chargedFirst(thiol, [at], ringedOf(thiol));
+  const made = draft(thiol, false, seen ?? thiol);
+  if ("none" in made || !made.name.endsWith(THIOL)) return null;
+  const word = made.name.slice(0, -THIOL.length).replace(/e(?=(?:-\d+[a-z]?'*-)?$)/, "") + AMINEDIIDE;
+  return reads(word) ? { word, sure: made.sure && all } : null;
 }
 
 /** A group on nitrogen: its word, and whether it has groups of its own. */
@@ -106,6 +119,7 @@ function azanide(m: IdentityInput, at: number, parent: string, draft: Draft, rea
 
 /** The anion of a hydroxylamine or an oxime on its oxygen (P-72.2.2.2.2). */
 function aminoxide(m: IdentityInput, at: number, n: number, draft: Draft, reads: Reads): Named | null {
+  if (m.bonds.some((b) => b.stereo && (b.a === n || b.b === n))) return oximate(m, at, draft, reads);
   const kept = without(m, [at]);
   const near = kept && nearOf(m)[n].filter((b) => b.to !== at);
   if (!near || m.atoms[n].charge || near.some((b) => m.atoms[b.to].el === "N")) return null;
@@ -114,6 +128,15 @@ function aminoxide(m: IdentityInput, at: number, n: number, draft: Draft, reads:
   const word = on ? on.before + AMINOXIDE : "";
   if (word && reads(word)) return { word, sure: on!.sure && near.length === 2 && near.every((b) => b.order === 1 && m.atoms[b.to].el === "C") };
   return azanide(kept.m, i, AMINOXIDE, draft, reads);
+}
+
+/** The anion of an oxime drawn as E or Z: the word of its N as its ether has it, "{[(E)-(butan-2-ylidene)amino]oxy}methanol". */
+function oximate(m: IdentityInput, at: number, draft: Draft, reads: Reads): Named | null {
+  const ether = without(withAtom(m, at, { charge: 0 }), [], [{ on: at, el: "C", hs: 2 }])!;
+  const made = draft(without(ether.m, [], [{ on: ether.at[0], el: "O", hs: 1 }])!.m);
+  const inner = "none" in made ? null : /^[[({]{2}(.+)amino[\])}]oxy[\])}]methanol$/.exec(made.name);
+  const word = inner ? inner[1] + AMINOXIDE : "";
+  return word && reads(word) ? { word, sure: false } : null;
 }
 
 /** The anion of an aci-nitro compound (P-67.1.6): R=N(O)-O-. */
@@ -131,10 +154,12 @@ function azinate(m: IdentityInput, n: number, draft: Draft, reads: Reads): Named
 /** An anion with its charge on the chalcogen of an acid that has no other name here, by its ester, whose alkyl word goes (P-65.6.3.3.5, P-65.6.3.3.7, P-67.1.3.2): "O-ethyl carbonothioate". */
 function asEster(m: IdentityInput, charged: readonly number[], draft: Draft, reads: Reads): Named | null {
   const near = nearOf(m);
-  for (const [alkyl, carbons] of [["methyl", 1], ["ethyl", 2]] as const) {
+  // (one that the acid has not as well: "O,O-dimethyl" would not say which of the two was added)
+  for (const [alkyl, carbons] of [["methyl", 1], ["ethyl", 2], ["propyl", 3]] as const) {
     const plain = { ...m, atoms: m.atoms.map((a, i) => (charged.includes(i) ? { ...a, charge: 0 } : a)) };
     const on = without(plain, [], charged.map((x) => ({ on: x, el: "C", hs: carbons === 1 ? 3 : 2 })))!;
-    const ester = carbons === 1 ? on : without(on.m, [], on.at.map((x) => ({ on: x, el: "C", hs: 3 })))!;
+    let ester = on;
+    for (let k = 2; k <= carbons; k++) ester = without(ester.m, [], ester.at.map((x) => ({ on: x, el: "C", hs: k === carbons ? 3 : 2 })))!;
     const made = draft(ester.m);
     if ("none" in made) continue;
     const word = made.name.replace(new RegExp(`(?<=^| )(?:(?:S|O|Se)'*(?:,(?:S|O|Se)'*)*-)?(?:di|tri)?${alkyl} `), "");
@@ -156,6 +181,9 @@ function likeIon(m: IdentityInput, at: number, el: string, [from, to]: readonly 
   return word && reads(word) ? { word, sure: false } : null;
 }
 
+/** Ethyne without its two hydrons. */
+export const isEthynediide = (m: IdentityInput): boolean => m.atoms.length === 2 && m.bonds[0].order === 3 && m.atoms.every((a) => a.el === "C" && a.charge === -1);
+
 /** An anion of the kinds above by its name, or null. `reads`: whether a name, as it stands or with the charge behind it, is the ion's. */
 export function anionNamed(m: IdentityInput, draft: Draft, reads: Reads): Named | null {
   const near = nearOf(m);
@@ -164,6 +192,11 @@ export function anionNamed(m: IdentityInput, draft: Draft, reads: Reads): Named 
   if (net === -1) {
     const aci = m.atoms.findIndex((a, i) => a.el === "N" && a.charge === 1 && near[i].filter((b) => m.atoms[b.to].el === "O" && m.atoms[b.to].charge === -1).length === 2);
     if (aci >= 0) return azinate(m, aci, draft, reads);
+  }
+  if (net === -2) {
+    if (isEthynediide(m)) return reads(ETHYNEDIIDE) ? { word: ETHYNEDIIDE, sure: true } : null;
+    const twice = m.atoms.findIndex((a, i) => a.el === "N" && a.charge === -2 && near[i].length === 1 && near[i][0].order === 1 && m.atoms[near[i][0].to].el === "C");
+    if (twice >= 0 && m.atoms.every((a, i) => !a.charge || i === twice)) return aminediide(m, twice, draft, reads);
   }
   // (a nitro group's two charges cancel each other, and a carbanion beside it has its own)
   const nitro = new Set(m.atoms.flatMap((a, i) => {

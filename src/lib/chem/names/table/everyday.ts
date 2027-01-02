@@ -230,8 +230,9 @@ const IONS: Row[] = [
   old("bitartrat(e)", "salt", "OC(=O)C(O)C(O)C(=O)[O-]", "P-65.6.2.3.2", undefined, { ion: "anion" }),
   ...["hydrogencarbonat(e)", "bicarbonat(e)"].map((w) => old(w, "salt", "[O-]C(=O)O", "P-65.6.2.3.2", undefined, { ion: "anion" })),
   old("hydrid(e)", "salt", "[H-]", "P-77.1.1", undefined, { ion: "anion", status: "general" }),
+  ...([["deuterid(e)", "[2H-]"], ["tritid(e)", "[3H-]"]] as const).map(([w, s]) => old(w, "salt", s, "P-81.3", undefined, { ion: "anion", status: "general" })),
   old("dodecyl sulfat(e)", "salt", "[O-]S(=O)(=O)OCCCCCCCCCCCC", "P-77.1.1", undefined, { ion: "anion" }),
-  old("azid(e)", "salt", "[N-]=[N+]=[N-]", "P-77.1.1", undefined, { ion: "anion", status: "general" }),
+  old("azid(e)", "salt", "[N-]=[N+]=[N-]", "P-77.1.1", ["1", "2", "3"], { ion: "anion", status: "general" }),
   old("cyanid(e)", "salt", "[C-]#N", "P-77.1.1", undefined, { ion: "anion", status: "general" }),
   old("thiocyanat(e)", "salt", "[S-]C#N", "P-77.1.1", undefined, { ion: "anion", apart: true, status: "general" }),
   // (a hydride added to the parent hydride, P-72.3, and the same by its ligands, IR-7.1.4)

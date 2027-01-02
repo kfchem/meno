@@ -20,14 +20,14 @@ import { peptideNamed, residuesApart } from "./peptides";
 import * as say from "./refusals";
 import { AMINOXIDE, ZWITTERION } from "./table/ions";
 import { ADDUCT } from "./table/simple";
-import { beside, chargeOf, saltRead, withCharge, type Role } from "./salts";
+import { beside, chargeOf, onPlacesOfWord, saltRead, withCharge, type Role } from "./salts";
 import { signRead } from "./signs";
 import { simpleNamed } from "./simple";
 import { steroidSaid } from "./steroidNames";
-import { isotopesAt, onWhole, saidOfWhole } from "./isotopes";
+import { heavyWords, isotopesAt, onHydrides, onWhole, saidOfWhole } from "./isotopes";
 import { ketalized, type Ketals } from "./ketals";
 import { leastGroups } from "./leastGroups";
-import { lettersTurned, notAsSaid, settledInWhole, turnedAsSaid, type Lettered } from "./letters";
+import { asOximes, lettersTurned, notAsSaid, settledInWhole, turnedAsSaid, type Lettered } from "./letters";
 import { inRow, lettersMeant } from "./lettersInFront";
 import { onHydroxy, onPlaces, saysPlaces, type OnHydroxy } from "./onHydroxy";
 import { hasNoHand } from "./noHand";
@@ -192,11 +192,22 @@ function withIsotopes(typed: string): NameRead {
     return "stopped" in r ? read : r;
   }
   const words = new Words(textOf(text));
+  // (an ion of one word by itself, with the places of its isotopes: "(1-15N)azide")
+  const placed = isotopesAt(words.text.as, 0);
+  const ion = placed?.isotopes.some((i) => i.locants.length) ? words.at(placed.end, "salt").find((f) => f.end === text.length && f.row.ion) : null;
+  const onIon = ion ? onPlacesOfWord(ion.row, placed!.isotopes) : null;
+  if (onIon) return { readings: eachOnce(onIon) };
+  const heavy = heavyWords(words.text.low);
+  if (heavy) {
+    const of = readWhole(heavy.name);
+    const made = "stopped" in of ? [] : of.readings.map((r) => (heavy.hydrides ? [onHydrides(r.input, heavy.hydrides)] : heavy.each ? onWhole(r.input, heavy.each) : [r.input]));
+    return made.length && made.every((m) => m?.[0]) ? { readings: eachOnce(made.flatMap((m) => m as IdentityInput[])) } : read;
+  }
   const many = [{ n: 1, end: 0 }, ...words.times(0)].find((t) => DEUTERIO.test(words.text.low.slice(t.end)));
   const said: ReturnType<typeof saidOfWhole> = many
-    ? { from: many.end + DEUTERIO.exec(words.text.low.slice(many.end))![0].length, to: text.length, each: [[{ el: "H", mass: 2, n: many.n, locants: [] }]] }
+    ? { spans: [[many.end + DEUTERIO.exec(words.text.low.slice(many.end))![0].length, text.length]], each: [[{ el: "H", mass: 2, n: many.n, locants: [] }]] }
     : saidOfWhole(words.text.as);
-  const of = said ? readWhole(text.slice(said.from, said.to)) : read;
+  const of = said ? readWhole(said.spans.map(([a, b]) => text.slice(a, b)).join("")) : read;
   if (!said || "stopped" in of) return read;
   const made = said.each.flatMap((isotopes) => of.readings.map((r) => onWhole(r.input, isotopes)));
   return made.every((m) => m) && made.length ? { readings: eachOnce(made.flatMap((m) => m!)) } : read;
@@ -732,7 +743,7 @@ function configured(p: Piece, name: string): Lettered {
   const says = (k: { atom: number } | { bond: number }): boolean => {
     if ("bond" in k) {
       draft.bonds[k.bond].cis = true;
-      const r = cipLabels(input(), { centres: [], bonds: [k.bond], anyWay: true }).bonds.get(k.bond);
+      const r = cipLabels(asOximes(input()), { centres: [], bonds: [k.bond], anyWay: true }).bonds.get(k.bond);
       delete draft.bonds[k.bond].cis;
       return !!r && "label" in r;
     }
@@ -871,7 +882,7 @@ function configured(p: Piece, name: string): Lettered {
     if (s.atom != null) draft.atoms[s.atom].volume = -draft.atoms[s.atom].volume! as 1 | -1;
     else draft.bonds[s.bond!].cis = !draft.bonds[s.bond!].cis;
   };
-  const wrong = turnedAsSaid(set, () => notAsSaid(input(), set, (x) => x.m.label), turn, () => notAsSaid(input(), set, (x) => x.m.label, true));
+  const wrong = turnedAsSaid(set, () => notAsSaid(asOximes(input()), set, (x) => x.m.label), turn, () => notAsSaid(asOximes(input()), set, (x) => x.m.label, true));
   if (wrong.length) {
     const hand = wrong.map((s) => fixed.get(s.atom ?? -1)).find((h) => h);
     const empty = set.find((s) => !says(s.atom != null ? { atom: s.atom } : { bond: s.bond! }));

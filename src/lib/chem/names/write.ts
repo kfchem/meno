@@ -20,8 +20,9 @@ import { ofSeniorAcid } from "./writeEsters";
 import { hydrideUnsettled } from "./writeHydrides";
 import { aminoAcidWritten, endOfAminoAcid, peptideWritten, type Groups } from "./writePeptides";
 import { chargeElsewhereToo, drawingsOf, pickedHere, ringedOf, sameButForCharge } from "./amidinium";
+import { beside, chargeOf } from "./salts";
 import { flavyliumPlain, flavyliumWritten } from "./writeFlavylium";
-import { TWO_ACIDS, forgetAsked, partsOf, wordOfCation, chargedFirst, discharged, ownHydrogen, drawnTwoWays, ionNamed, lettersUp, ionWritten, saltWritten, systemOf, type Charges, type Likeness } from "./writeSalts";
+import { TWO_ACIDS, forgetAsked, ofOneCharge, partsOf, wordOfCation, chargedFirst, discharged, ownHydrogen, drawnTwoWays, ionNamed, lettersUp, ionWritten, saltWritten, systemOf, type Charges, type Likeness } from "./writeSalts";
 import { hasRows, withRows } from "./writeRowsReplaced";
 import { aboutOneGroup, centreKey, likeParts, nearOf, stepInwards, type Link, type Split } from "./writeMultiplied";
 import { JOINING } from "./table/centres";
@@ -200,7 +201,7 @@ function apart(items: readonly Item[], placed: boolean | "always"): string {
   return [...alike.values()].sort((p, q) => byLetters(p[0].part, q[0].part)).map((g) => {
     const apart = saidBis(g[0].part.text);
     const many = times(g.length, g[0].part.grouped || apart);
-    return (told ? `${g.map((i) => i.locant).sort(byLocant).join(",")}-` : "") + many + ((many && (!g[0].part.plain || apart || numberAtHead(g[0].part.text))) || (told && (placed === "always" ? g[0].part.grouped || (g[0].lettered && !g[0].part.plain) : !g[0].part.plain)) ? bracketed(g[0].part.text) : (many && /^tert-/.test(g[0].part.text) ? "-" : "") + g[0].part.text);
+    return (told ? `${g.map((i) => i.locant).sort(byLocant).join(",")}-` : "") + many + ((many && (!g[0].part.plain || apart || g[0].part.heavy || numberAtHead(g[0].part.text))) || (told && (placed === "always" ? g[0].part.grouped || (g[0].lettered && !g[0].part.plain) : !g[0].part.plain)) ? bracketed(g[0].part.text) : (many && /^tert-/.test(g[0].part.text) ? "-" : "") + g[0].part.text);
   }).join(" ");
 }
 
@@ -889,7 +890,7 @@ class Writer {
       plain: !grouped && !hand && !/\d/.test(core) && (prefix || !/[\s-]/.test(core)),
       grouped,
       // (of an amide without a place no name of the text shows the brackets)
-      sure: items.every((i) => i.part.sure) && !(enclosed && spots.some((s) => !way?.atoms.includes(s.atom))) && !marks.some((k) => k.out) && !/[(,]N/.test(symbol) && !(symbol && wholly(this.heavy!, own, needed)) && !(symbol && !needed && items.some((i) => placed(i.locant))) && !(symbol && /hydro|\[|-[\d,]*(?:[ab]\b|bi)/.test(core)),
+      sure: items.every((i) => i.part.sure) && !(enclosed && spots.some((s) => !way?.atoms.includes(s.atom))) && !marks.some((k) => k.out) && !/[(,]N/.test(symbol) && (!/[(,][OS]/.test(symbol) || /(?:^|\))acetic acid$/.test(core)) && !(/\(1-\d+H/.test(symbol) && /^form/.test(core)) && !(symbol && wholly(this.heavy!, own, needed)) && !(symbol && !needed && items.some((i) => placed(i.locant))) && !(symbol && /hydro|\[|-[\d,]*(?:[ab]\b|bi)/.test(core)),
       heavy: !!symbol || items.some((i) => i.part.heavy) || [...ending].some((a) => this.heavy?.at.has(a)),
       nuclides,
       masses: own.flatMap((s) => (this.heavy!.at.get(s.atom) ?? []).map((x) => x.mass)).sort((p, q) => q - p),
@@ -914,8 +915,12 @@ class Writer {
   /** The atoms a part's own word stands for, with their places: what its isotopes are said of. */
   private spotted(spots: readonly { atom: number; locant: string }[], inside: ReadonlySet<number>, from: number | null, ending: ReadonlySet<number>): Spot[] {
     const at = new Map(spots.map((s) => [s.atom, s.locant]));
-    const of = (atom: number): Spot => ({ atom, locant: at.get(atom) ?? "", el: this.m.atoms[atom].el, room: ownHydrogen(this.m.atoms[atom]) });
-    return [...new Set([...at.keys(), ...inside])].filter((a) => a !== from && inside.has(a) && !ending.has(a)).map(of);
+    const own = [...new Set([...at.keys(), ...inside])].filter((a) => a !== from && inside.has(a) && !ending.has(a));
+    // (the only O, S or N with hydrogen that a kept name has no place for has its letter: "(O-2H)acetic acid", P-82.2.4)
+    const bare = own.filter((a) => !at.get(a) && /^(?:O|S|N)$/.test(this.m.atoms[a].el) && ownHydrogen(this.m.atoms[a]) > 0);
+    // (and the only carbon of one is its 1, "(1-2H)formic acid", P-82.6.1.4)
+    const carbons = own.filter((a) => this.m.atoms[a].el === "C");
+    return own.map((atom): Spot => ({ atom, locant: at.get(atom) || (bare.length === 1 && bare[0] === atom ? this.m.atoms[atom].el : from == null && own.length > 1 && carbons.length === 1 && carbons[0] === atom ? "1" : ""), el: this.m.atoms[atom].el, room: ownHydrogen(this.m.atoms[atom]) }));
   }
 
   /** Of the ways left, the one the name settles: most groups, lowest locants, then in the order they are cited (P-45.2, P-46.1, P-14.4 (g)), then `seniorChain`, then R before S (P-14.4). */
@@ -1137,11 +1142,17 @@ class Writer {
   /** The symbols before an ending, where each of its groups has the same isotopes (P-82.2.2.2). */
   private endingIsotopes(ending: ReadonlySet<number>, n: number): { heavy?: string } {
     if (!this.heavy || ![...ending].some((a) => this.heavy!.at.has(a))) return {};
-    const groups: number[][] = [];
+    let groups: number[][] = [];
     for (const a of ending) {
       const on = groups.find((g) => g.some((x) => this.near[x].some((y) => y.to === a)));
       if (on) on.push(a);
       else groups.push([a]);
+    }
+    // (the atoms of an acid at the end of a chain hang on a carbon that is the chain's: "pentan(3H)oic acid", P-82.2.4)
+    if (groups.length > n) {
+      const held = new Map<number, number[]>();
+      for (const g of groups) { const at = g.flatMap((x) => this.near[x].map((y) => y.to)).find((x) => !ending.has(x)) ?? g[0]; held.set(at, [...(held.get(at) ?? []), ...g]); }
+      groups = [...held.values()];
     }
     const said = new Set(groups.map((g) => symbols(this.heavy!, g.map((atom) => ({ atom, locant: "", el: this.m.atoms[atom].el, room: this.m.atoms[atom].hs ?? 0 })), false, byLocant)));
     if (groups.length !== n || said.size !== 1) throw new NoName(say.noIsotopes);
@@ -1656,7 +1667,8 @@ class Writer {
       .map((its) => ({ its, set: its.map((i) => Number(i.locant.slice(1))).sort((a, b) => a - b), order: [...its].sort((a, b) => byLetters(a.part, b.part) || byLocant(a.locant, b.locant)).map((i) => Number(i.locant.slice(1))) }))
       .sort((a, b) => (row ? compare(a.set, b.set) || compare(a.order, b.order) : 0)).map((w) => w.its);
     const placed = p.onOxygen || (row > 0 && !(p.kept === 0 && esters.every((e) => e.part.text === esters[0].part.text)));
-    const own = text + (text && /^\W/.test(p.word) ? "-" : "") + p.word;
+    const symbol = this.onHub(p, acid, esters.map((_, i) => p.esters[i].o));
+    const own = text + (text && /^\W/.test(p.word) ? "-" : "") + symbol + p.word;
     // (the letter of phosphorus: before the oxide's name, P-93.2.3, and before the whole of an acid's own words, which are in brackets, P-93.2.4)
     const hydride = p.hydride || p.word === PHOSPHANE_OXIDE;
     const letter = row || !(p.hydride || this.m.atoms[p.on[0].atom].el === "P") ? undefined : this.centres.get(p.on[0].atom);
@@ -1664,7 +1676,17 @@ class Writer {
     // (the rules show it of an ester whose acid has groups of carbon alone)
     // (and no example has a sulfur with =N- and a letter)
     const shown = !letter || p.word === PHOSPHANE_OXIDE || (esters.length > 0 && items.length > 0 && !p.letters && !p.onOxygen);
-    return { name: (esters.length ? `${apart(esters, placed ? "always" : false)} ` : "") + (p.kept ? `${times(p.kept, false)}${KEPT_HYDROGEN} ` : "") + said, sure: !p.unsure && !rowed && shown && [...items, ...esters].every((i) => i.part.sure) };
+    return { name: (esters.length ? `${apart(esters, placed ? "always" : false)} ` : "") + (p.kept ? `${times(p.kept, false)}${KEPT_HYDROGEN} ` : "") + said, sure: !this.heavy && !p.unsure && !rowed && shown && [...items, ...esters].every((i) => i.part.sure) };
+  }
+
+  /** The symbols of the isotopes on the atom that the whole is built on and on the O of its acid, before its word: "methyl(2H2)phosphonic acid", and by its letter one of several, "(O-2H)" (P-82.2.1, P-82.6.2). */
+  private onHub(p: AtomParent, acid: ReadonlySet<number>, esters: readonly number[]): string {
+    const at = this.heavy?.at, marked = at ? [...acid].filter((a) => at.has(a)) : [];
+    if (!marked.length) return "";
+    const named = new Set([...esters, ...p.on.flatMap(({ groups }) => groups)]);
+    if (p.on.length > 1 || p.kept || marked.some((a) => named.has(a))) throw new NoName(say.noIsotopes);
+    const spots = [...acid].filter((a) => !named.has(a)).map((atom): Spot => ({ atom, locant: this.m.atoms[atom].el, el: this.m.atoms[atom].el, room: ownHydrogen(this.m.atoms[atom]) }));
+    return symbols(this.heavy!, spots, placesNeeded(this.heavy!, spots), byLocant);
   }
 }
 
@@ -1911,20 +1933,23 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
   const cations = fourOnN === "cations" ? seen : undefined;
   const beside = (own: IdentityInput): IdentityInput => (cations ? { ...own, atoms: own.atoms.map((a, i) => (a.el === m.atoms[i].el && a.hs === m.atoms[i].hs ? cations.atoms[i] : a)), bonds: cations.bonds } : own);
   const onParent = (p: AtomParent) => {
-    const writer = new Writer(m, false, beside(p.seen), false, whole, undefined, apart, cage);
+    const writer = new Writer(m, false, beside(p.seen), false, whole, light?.heavy, apart, cage);
     if (p.group && (writer.principal?.rank ?? Infinity) < p.group.before) return null;
     return writer.onAtoms(p);
   };
   try {
-    const parents = groups.length || light ? [] : atomParents(m);
-    const alike = parents[0]?.unsure && !cations && !seen ? severalAlike(m) : null;
+    const parents = groups.length ? [] : atomParents(m);
+    const alike = parents[0]?.unsure && !light && !cations && !seen ? severalAlike(m) : null;
     if (alike) return byRoad("several esters of an oxoacid", alike);
     // (of several acids none of which comes first each gives a name, and the shortest is written, then the first by the alphabet)
     const made = parents.length > 1 ? parents.flatMap((p) => { const w = onParent(p); return w ? [w] : []; }) : [];
     if (made.length) return byRoad("one of several oxoacids", made.sort((p, q) => p.name.length - q.name.length || (p.name < q.name ? -1 : 1))[0]);
     let own: AtomParent | null = parents[0] ?? null;
     let writer = new Writer(m, false, own ? beside(own.seen) : seen, false, whole, light?.heavy, apart, cage);
-    if (own?.group && (writer.principal?.rank ?? Infinity) < own.group.before) {
+    if (own?.group && seen?.onCarbon && parents.length === 1) {
+      writer = new Writer(m, false, overlaid(m, seen, own.group.seen), false, undefined, undefined, apart, cage);
+      own = null;
+    } else if (own?.group && (writer.principal?.rank ?? Infinity) < own.group.before) {
       writer = new Writer(m, false, beside(own.group.seen), false, own.group.whole && whole, undefined, apart, cage);
       own = null;
     }
@@ -1944,6 +1969,11 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
     throw e;
   }
 }
+
+/** One likeness of a structure over another: each atom and bond as the one of them has it that changes it. */
+const overlaid = (m: IdentityInput, under: IdentityInput, over: IdentityInput): IdentityInput => ({
+  ...under, atoms: under.atoms.map((a, i) => (over.atoms[i].el === m.atoms[i].el && over.atoms[i].hs === m.atoms[i].hs ? a : over.atoms[i])), bonds: under.bonds.map((b, i) => (over.bonds[i].order === m.bonds[i].order ? b : over.bonds[i])),
+});
 
 /** The name of a structure with several acids all alike on one group: that group's word is the start of the name its likeness with sulfonic acids has. Null where that is no name of one parent with all of them. */
 function severalAlike(m: IdentityInput): { name: string; sure: boolean } | null {
@@ -2389,9 +2419,9 @@ function saltByClass(m: IdentityInput, own: (part: IdentityInput, fourOnN?: Char
     found.push(made);
     return made;
   }, (n, grouped = false) => times(n, grouped), (ion) => {
-    const made = cation?.(ion);
+    const made = oneChargeDrawn(ion) ?? cation?.(ion);
     if (made) found.push(made);
-    return made ? { name: made.name, sure: false } : null;
+    return made ? { name: made.name, sure: false, ...("drawn" in made ? { read: true as const } : {}) } : null;
   }, (by) => {
     const asked: ByClass[] = [];
     const ion = by((part, ...rest) => {
@@ -2422,9 +2452,38 @@ function ionByClass(m: IdentityInput, own: (part: IdentityInput, fourOnN?: Charg
 /** An ion or a zwitterion with no charge: what the hydrons of its acids and amines do not change. */
 const withoutCharge = (m: IdentityInput): IdentityInput => discharged(m, m.atoms.flatMap((a, i) => (a.charge && (a.hs ?? 0) >= a.charge && !m.bonds.some((b) => (b.a === i && m.atoms[b.b].charge) || (b.b === i && m.atoms[b.a].charge)) ? [i] : [])));
 
+/** The ion of an amino acid with two bases or two acids that has one charge in all, by its own word, and as that word is drawn: it says the charge in all, not which of the acids and amines have the hydrons (P-103.2.4.3). Null for every other. */
+function oneChargeDrawn(ion: IdentityInput): (ByClass & { drawn: IdentityInput }) | null {
+  const net = chargeOf(ion);
+  if (Math.abs(net) !== 1 || ion.groups?.length || !ion.atoms.some((a) => a.el === "N") || ion.atoms.some((a) => a.isotope)) return null;
+  // (the charge of a guanidine or an imidazole may be drawn on its other N)
+  const { named, others } = drawingsOf(hydrogensFolded(ion));
+  for (const way of [...named, ...others]) {
+    const plain = withoutCharge(way);
+    const acid = unsaid(plain) ? null : peptideDrafted(plain, aminoAcidWritten);
+    const name = acid && ofOneCharge(acid, net);
+    const read = name ? readName(name) : null;
+    if (name && read && "readings" in read) return { name, sure: false, of: "amino acid", operations: 0, drawn: read.readings[0].input };
+  }
+  return null;
+}
+/** A structure with each such ion as its word is drawn. */
+function oneChargesDrawn(m: IdentityInput): IdentityInput {
+  let other = false;
+  const parts = partsOf(m).map((p) => { const own = p.atoms.some((a) => a.charge) ? oneChargeDrawn(p)?.drawn : null; if (own) other = true; return own ?? p; });
+  return other ? beside(parts) : m;
+}
+/** Whether a name of an amino acid's ion or salt is read as the structure but for the hydrons of which such a word says no place. */
+function readsButForHydrons(name: string, input: IdentityInput): boolean {
+  const own = oneChargesDrawn(input);
+  if (own === input) return false;
+  const read = readName(name), key = identity(own).text;
+  return "readings" in read && read.readings.every((r) => identity(oneChargesDrawn(r.input)).text === key);
+}
+
 /** An amino acid of two acids with one hydron gone beside one cation, which says by its number that one acid is left: "monosodium L-glutamate" (P-103.2.4.3.1). */
 function oneAcidLeft(m: IdentityInput): string | null {
-  const parts = partsOf(m), [anion] = parts.filter((p) => p.atoms.some((a) => a.charge === -1));
+  const parts = partsOf(m), [anion] = parts.filter((p) => chargeOf(p) === -1);
   const cation = parts.length === 2 && anion ? wordOfCation(parts.find((p) => p !== anion)!) : null;
   const acid = cation ? peptideDrafted(withoutCharge(anion), aminoAcidWritten) : null;
   const ends = acid && TWO_ACIDS.find(({ from }) => acid.endsWith(from));
@@ -2437,12 +2496,12 @@ function aminoDrafted(input: IdentityInput, fourOnN: Charges = false): ByClass |
   const named = (name: string): ByClass => ({ name, sure: false, of: "amino acid", operations: 0 });
   if (unsaid(m) === say.noSeveral) {
     const half = oneAcidLeft(m);
-    return saltByClass(m, aminoDrafted, say.noName) ?? (half ? named(half) : { none: say.noName });
+    return half ? named(half) : saltByClass(m, aminoDrafted, say.noName) ?? { none: say.noName };
   }
   if (unsaid(m) === say.noIons && !fourOnN) {
     const plain = withoutCharge(m);
     const acid = m.atoms.reduce((n, a) => n + (a.charge ?? 0), 0) === 0 && !unsaid(plain) ? peptideDrafted(plain, aminoAcidWritten) : null;
-    return acid ? named(`${acid} ${ZWITTERION}`) : ionByClass(m, aminoDrafted);
+    return acid ? named(`${acid} ${ZWITTERION}`) : oneChargeDrawn(m) ?? ionByClass(m, aminoDrafted);
   }
   const name = peptideDrafted(input) ?? peptideDrafted(input, aminoAcidWritten);
   return name ? named(name) : { none: say.noName };
@@ -2479,7 +2538,7 @@ function steroidDrafted(input: IdentityInput, fourOnN: Charges = false): ByClass
   const m = doublesDrawn(hydrogensFolded(input));
   const none = unsaid(m, fourOnN);
   if (none === say.noSeveral) {
-    return saltByClass(m, steroidDrafted, say.noSteroid, flavyliumByClass) ?? { none: say.noSteroid };
+    return saltByClass(m, steroidDrafted, say.noSteroid, (ion) => (chargeOf(ion) > 0 ? flavyliumByClass(ion) : null)) ?? { none: say.noSteroid };
   }
   if (none === say.noIons && !fourOnN) return flavyliumByClass(m) ?? ionByClass(m, steroidDrafted);
   if (none) return { none };
@@ -2681,7 +2740,7 @@ export const nameByClass = (input: IdentityInput): ByClass | null =>
   // (coenzyme A before the nucleoside that is in it; the aldehyde of an amino acid, P-103.2.8, before the open chain of an aminodeoxy sugar)
   (aminoAldehyde(input) ? [lipidDrafted, aminoDrafted, steroidDrafted] : [lipidDrafted, steroidDrafted, aminoDrafted]).reduce<ByClass | null>((found, draft) => {
     const made = found ? null : draft(input);
-    return made && "name" in made && readsBack(made.name, input) ? made : found;
+    return made && "name" in made && (readsBack(made.name, input) || (draft === aminoDrafted && input.atoms.some((a) => a.charge) && readsButForHydrons(made.name, input))) ? made : found;
   }, null);
 
 /** Whether the name of its class is given before the systematic one: for sugars, nucleosides, amino acids, peptides and anthocyanidins always, on a parent of Table 10.1 or Appendix 3 with one change of its skeleton at most. */

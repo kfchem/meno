@@ -7,7 +7,7 @@ import { readSmiles } from "../smiles";
 import type { Row } from "./table";
 import { alkaloidBefore, alkaloidSaid } from "./alkaloids";
 import { esterified, onlyBase } from "./derive";
-import { isotopesAt, onWhole } from "./isotopes";
+import { isotopesAt, onWhole, type Isotope } from "./isotopes";
 import * as say from "./refusals";
 import { AMINOXIDE, CHOLINE, CHOLINE_ESTERS, WITH_HYDRIDE_IONS } from "./table/ions";
 import { BASES_ON_ACID } from "./table/alkaloids";
@@ -32,6 +32,17 @@ export const chargeOf = (m: IdentityInput) => m.atoms.reduce((n, a) => n + (a.ch
 export function structureOf(row: Row): IdentityInput {
   const s = readSmiles(row.structure!);
   return { atoms: s.atoms.map((a, i) => ({ el: a.el, hs: s.hydrogens[i], ...(a.isotope ? { isotope: a.isotope } : {}), ...(a.charge ? { charge: a.charge } : {}) })), bonds: s.bonds.map((b, i) => ({ a: b.a1, b: b.a2, order: s.orders[i] })) };
+}
+
+/** An ion of one word with isotopes at its places, "(1-15N)azide" (P-82.6.2); null where the word has no such place. */
+export function onPlacesOfWord(row: Row, isotopes: readonly Isotope[]): IdentityInput[] | null {
+  const m = structureOf(row), atoms = m.atoms.map((a) => ({ ...a }));
+  for (const { el, mass, n, locants } of isotopes) {
+    const at = locants.map((l) => row.locants?.indexOf(l) ?? -1);
+    if (!at.length || (n ?? 1) !== at.length || at.some((i) => i < 0 || el === "H" || atoms[i].el !== el || atoms[i].isotope)) return null;
+    for (const i of at) atoms[i].isotope = mass;
+  }
+  return [{ ...m, atoms }];
 }
 
 /** Structures side by side as one. */
@@ -118,7 +129,7 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
       // (isotopes of the whole word before it, "(13C)cyanide", P-82.2.1)
       const marks = isotopesAt(words.text.as, t.end + held);
       const f = words.at(marks?.end ?? t.end + held, kind).find((x) => x.end === to - from - held && !(x.row.apart && t.n > 1 && !held));
-      const ways = f && (marks ? (marks.isotopes.some((i) => i.locants.length) ? null : onWhole(structureOf(f.row), marks.isotopes)) : [structureOf(f.row)]);
+      const ways = f && (marks ? (marks.isotopes.some((i) => i.locants.length) ? onPlacesOfWord(f.row, marks.isotopes) : onWhole(structureOf(f.row), marks.isotopes)) : [structureOf(f.row)]);
       if (ways) return { n: t.n, counted: t.end > 0, ways, kind: f!.row.ion ?? kind };
     }
     return null;
