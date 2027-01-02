@@ -11,7 +11,7 @@ describe("a name whose parent the rules choose otherwise", () => {
     ["a longer one (P-66.1.6.1.4)", "N,N'-dicarbamoylurea", "NC(=O)NC(=O)NC(N)=O"],
     ["an ester of a selenoic acid (P-65.6.3.3)", "1-(ethylselanyl)-1-oxopropane", "CC[Se]C(=O)CC"],
     ["the same with the ring as the parent", "(propanoylselanyl)benzene", "CCC(=O)[Se]c1ccccc1"],
-    ["an acid of the inorganic compounds by its own name (P-65.2.2)", "isocyanic acid", "N=C=O"],
+    ["an acid of a small table, by its own name", "isocyanic acid", "N=C=O"],
     ["four units in the chain, the phosphorus one of them (P-51.4.1)", null, "OC(=O)CCC(=O)NCP(=O)(O)OCC(=O)NCC"],
     ["four oxygens in one chain (P-51.4.1.1)", "2-{2-[2-(2-propoxyethoxy)ethoxy]ethoxy}ethan-1-ol", "CCCOCCOCCOCCOCCO"],
     ["a sphinganine (P-107.4.3.1)", "2-aminododecane-1,3-diol", "CCCCCCCCCC(O)C(N)CO"],
