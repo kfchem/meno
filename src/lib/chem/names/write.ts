@@ -1918,7 +1918,10 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
     if (made.length) return byRoad("one of several oxoacids", made.sort((p, q) => p.name.length - q.name.length || (p.name < q.name ? -1 : 1))[0]);
     let own: AtomParent | null = parents[0] ?? null;
     let writer = new Writer(m, false, own ? beside(own.seen) : seen, false, whole, light?.heavy, apart, cage);
-    if (own?.group && (writer.principal?.rank ?? Infinity) < own.group.before) {
+    if (own?.group && seen?.onCarbon && parents.length === 1) {
+      writer = new Writer(m, false, overlaid(m, seen, own.group.seen), false, undefined, undefined, apart, cage);
+      own = null;
+    } else if (own?.group && (writer.principal?.rank ?? Infinity) < own.group.before) {
       writer = new Writer(m, false, beside(own.group.seen), false, own.group.whole && whole, undefined, apart, cage);
       own = null;
     }
@@ -1938,6 +1941,11 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
     throw e;
   }
 }
+
+/** One likeness of a structure over another: each atom and bond as the one of them has it that changes it. */
+const overlaid = (m: IdentityInput, under: IdentityInput, over: IdentityInput): IdentityInput => ({
+  ...under, atoms: under.atoms.map((a, i) => (over.atoms[i].el === m.atoms[i].el && over.atoms[i].hs === m.atoms[i].hs ? a : over.atoms[i])), bonds: under.bonds.map((b, i) => (over.bonds[i].order === m.bonds[i].order ? b : over.bonds[i])),
+});
 
 /** The name of a structure with several acids all alike on one group: that group's word is the start of the name its likeness with sulfonic acids has. Null where that is no name of one parent with all of them. */
 function severalAlike(m: IdentityInput): { name: string; sure: boolean } | null {

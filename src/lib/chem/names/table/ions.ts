@@ -84,6 +84,8 @@ export const IONS: Row[] = [
   ion("aminium", "cation", "ion", "*[NH3+]", "P-73.1.2.1"),
   ion("diazonium", "cation", "ion", "*[N+]#N", "P-73.2.2.3"),
   ion("aminide", "anion", "ion", "*[NH-]", "P-72.2.2.2.3"),
+  // (a nitrogen with two charges, on one group)
+  ion("aminediide", "anion", "ion", "*[N-2]", "P-72.2.2.2.3"),
   ion("olate", "anion", "ion", "*[O-]", "P-72.2.2.2.2"),
   ion("thiolate", "anion", "ion", "*[S-]", "P-72.2.2.2.2"),
   ion("selenolate", "anion", "ion", "*[Se-]", "P-72.2.2.2.2"),
@@ -133,6 +135,9 @@ export const IONS: Row[] = [
 /** The words that `writeAnions.ts` puts in place of a hydride's: for a hydride ion added, for a hydroxylamine without its hydron, and for an aci-nitro compound without its own (P-67.1.6). */
 export const UIDE = "uide";
 export const AMINOXIDE = "aminoxide";
+/** An amine's N with both hydrons gone (P-72.2.2.2.3), and the whole of ethyne (P-72.2.2.1). */
+export const AMINEDIIDE = "aminediide";
+export const ETHYNEDIIDE = "ethynediide";
 export const AZINATE = "azinate";
 /** The ending of an acid's ion with Se for S (P-65.1.5.1), and with S for O in a sulfonate (P-65.3.2.1). */
 export const SELENO_FOR_THIO = { thiolate: ["thiolate", "selenolate"], acid: ["thioate", "selenoate"], sulfonate: ["sulfonate", "sulfonothioate"] } as const;
