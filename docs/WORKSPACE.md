@@ -559,8 +559,8 @@ Taken on 2026-10-07:
     the column opens - the tabs and the column's header kept; *Back beside
     the canvas* (the same button, or the key again, or Esc once Find is
     closed) eases it back to the width it had. It is the tab's while it is
-    open, not saved; hiding the column ends it, and another PDF or text
-    shown in it keeps it.
+    open, not saved; hiding the column ends it, or closing the last of
+    what is read there, and another PDF or text shown in it keeps it.
   - **it is searched** as a PDF read there is: Ctrl/Cmd+F while the column
     has the keys opens the same field over the text's top (the words
     selected in it already there), with the same keys and count. A

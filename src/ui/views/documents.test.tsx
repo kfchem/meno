@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { addAtom, createWorkspaceDocument, opensReadingFilled } from "../features/Workspace/document";
+import { addAtom, addTexts, createWorkspaceDocument, opensReadingFilled } from "../features/Workspace/document";
 import { connectStoreToDocument, createEditorStore, EditorProvider, storeOf } from "../features/Workspace/store";
 import TextColumn from "../features/Workspace/TextColumn";
 import { documentsDestination, openedDocuments, type OpenedDocument } from "./documents";
@@ -63,6 +63,22 @@ describe.each([
     }
   });
 
+  it("shut, leaves its canvas with the file on the page, nothing to undo - and read again is beside the canvas, as any is", () => {
+    const doc = made(document);
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const st = () => store.getState();
+    const { pdfShown, textShown } = st();
+    if (pdfShown != null) st().stopReadingPdf(pdfShown);
+    else st().stopReadingText(textShown!);
+    expect([st().textsOpen, st().pdfShown, st().textShown]).toEqual([false, null, null]);
+    expect([st().pdfs.length + st().texts.length, doc.history().undoDepth, doc.history().dirty]).toEqual([1, 0, false]);
+    expect(st().columnFilled).toBe(false);
+    if (pdfShown != null) st().readPdf(pdfShown);
+    else st().readText(textShown!);
+    expect([st().textsOpen, st().columnFilled]).toEqual([true, false]);
+  });
+
   it("keeps the view the chemist chose where the canvas is made again for the same document", () => {
     const doc = made(document);
     storeOf(doc).getState().setColumnFilled(false);
@@ -86,6 +102,19 @@ describe("documents opened from outside Meno", () => {
     expect(read(a, text("n.md"))).toEqual([[true], [false], 1, null]);
     expect(read(text("n.md"), a, text("m.md"))).toEqual([[false], [true, false], null, 1]);
     expect(openedDocuments([text("n.md"), a]).label).toBe("n.md");
+  });
+
+  it("a workspace's texts, as it is opened: the last one read in the column is there, not one that lies on the page alone", () => {
+    const at = { x: 0, y: 0 };
+    const shown = (...reading: (false | undefined)[]) => {
+      const doc = createWorkspaceDocument({ texts: [] });
+      doc.amend((d) => addTexts(d, reading.map((r, i) => ({ name: `${i}.md`, text: `${i}`, at, ...(r === false ? { reading: r } : {}) }))).doc);
+      const st = createEditorStore(doc).getState();
+      return [st.textShown, st.textsOpen, st.columnFilled];
+    };
+    expect(shown(undefined, false)).toEqual([1, true, false]);
+    expect(shown(false)).toEqual([null, false, false]);
+    expect(shown()).toEqual([null, false, false]);
   });
 
   it("with none to read fill nothing", () => {

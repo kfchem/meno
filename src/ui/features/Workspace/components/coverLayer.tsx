@@ -113,9 +113,11 @@ export function columnAhead(st: Pick<EditorState, "textsOpen" | "stepListShown" 
  * the workspace, what it will cover once it is back beside the canvas - nothing of the page is seen till then. `along`: how far the view
  * fitted for that is to stand further on, in CSS pixels, as the page goes along by half of what the column gives back (../utils/viewRoom).
  */
-export function fitCover(st: Pick<EditorState, "cover" | "columnFilled" | "pdfShown" | "pdfColumnWidth">, width: number): { cover: number; along: number } {
-  const cover = Math.min(st.columnFilled ? columnWidthFor(width, st.pdfShown != null, st.pdfColumnWidth) : st.cover, width * 0.8);
-  return { cover, along: st.columnFilled ? (st.cover - cover) / 2 : 0 };
+export function fitCover(st: Pick<EditorState, "cover" | "textsOpen" | "columnFilled" | "pdfShown" | "pdfColumnWidth">, width: number): { cover: number; along: number } {
+  const pdf = st.pdfShown != null;
+  const filled = st.textsOpen && st.columnFilled;
+  const cover = Math.min(filled ? columnWidthFor(width, pdf, pdf ? st.pdfColumnWidth : null) : st.cover, width * 0.8);
+  return { cover, along: filled ? (st.cover - cover) / 2 : 0 };
 }
 
 /**

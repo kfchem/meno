@@ -404,7 +404,8 @@ export function connectStoreToDocument(
       // (and the list of the slides' steps, until a text or a PDF comes: a slide taken away leaves it open)
       const stepListShown = prev.stepListShown && !texts.open && !pdf.open;
       const textsOpen = (texts.shown != null || pdf.shown != null || setTableShown != null || talk != null || stepListShown) && (texts.open ?? pdf.open ?? prev.textsOpen);
-      return { ...prev, ...mirrored, ...held, textShown: texts.shown, pdfShown: pdf.shown, setsRead, setTableShown, stepListShown, textsOpen };
+      // (the last of what it shows shut, the column shuts, and no longer fills the workspace: what is read next opens beside the canvas)
+      return { ...prev, ...mirrored, ...held, textShown: texts.shown, pdfShown: pdf.shown, setsRead, setTableShown, stepListShown, textsOpen, columnFilled: prev.columnFilled && textsOpen };
     });
     if (lost) sayOfWorkspace({ id: "slide-steps-lost", ...stepsLostSaid(lost) }, undefined, doc);
   };

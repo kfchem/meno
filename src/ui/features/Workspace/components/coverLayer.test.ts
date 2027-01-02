@@ -168,7 +168,7 @@ describe("a page fitted under a column that fills the workspace", () => {
   it.each([["a PDF", 1], ["a text", null]])("has what it shows in the middle of what %s leaves, once back beside the canvas", (_, pdfShown) => {
     const width = 1200;
     const beside = columnWidthFor(width, pdfShown != null, null);
-    const { cover, along } = fitCover({ cover: width, columnFilled: true, pdfShown, pdfColumnWidth: null }, width);
+    const { cover, along } = fitCover({ cover: width, textsOpen: true, columnFilled: true, pdfShown, pdfColumnWidth: null }, width);
     const seen = { zoom: 40, cx: 3, cy: 1 };
     const fitted = middled(seen as never, { w: width, h: 800, cover, lift: 0 } as never);
     const back = viewInRoom({ ...fitted, x: fitted.x + along / fitted.zoom }, { w: width, h: 800, cover: width }, { w: width, h: 800, cover: beside }, null);
@@ -177,7 +177,13 @@ describe("a page fitted under a column that fills the workspace", () => {
   });
 
   it("is fitted beside a column that does not fill it as it always was", () => {
-    expect(fitCover({ cover: 440, columnFilled: false, pdfShown: null, pdfColumnWidth: null }, 1200)).toEqual({ cover: 440, along: 0 });
-    expect(fitCover({ cover: 1000, columnFilled: false, pdfShown: 1, pdfColumnWidth: null }, 1200)).toEqual({ cover: 960, along: 0 });
+    expect(fitCover({ cover: 440, textsOpen: true, columnFilled: false, pdfShown: null, pdfColumnWidth: null }, 1200)).toEqual({ cover: 440, along: 0 });
+    expect(fitCover({ cover: 1000, textsOpen: true, columnFilled: false, pdfShown: 1, pdfColumnWidth: null }, 1200)).toEqual({ cover: 960, along: 0 });
+  });
+
+  it("is fitted in the whole canvas once the column is shut, and beside a text by the text's width, whatever a PDF's was dragged to", () => {
+    expect(fitCover({ cover: 0, textsOpen: false, columnFilled: true, pdfShown: null, pdfColumnWidth: null }, 1200)).toEqual({ cover: 0, along: 0 });
+    expect(fitCover({ cover: 1200, textsOpen: true, columnFilled: true, pdfShown: null, pdfColumnWidth: 700 }, 1200).cover).toBe(COLUMN_WIDTH);
+    expect(fitCover({ cover: 1200, textsOpen: true, columnFilled: true, pdfShown: 1, pdfColumnWidth: 700 }, 1200).cover).toBe(700);
   });
 });
