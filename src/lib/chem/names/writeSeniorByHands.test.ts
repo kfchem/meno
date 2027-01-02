@@ -16,7 +16,7 @@ const smilesInput = (smiles: string): IdentityInput => {
   } as IdentityInput;
 };
 const said = (smiles: string) => { const w = writeName(smilesInput(smiles)); return "name" in w ? [w.name, w.preferred] : w; };
-const again = (name: string) => { const w = writeName(readName(name).readings![0].input); return "name" in w ? [w.name, w.preferred] : w; };
+const again = (name: string) => { const r = readName(name); if ("stopped" in r) throw new Error(name); const w = writeName(r.readings[0].input); return "name" in w ? [w.name, w.preferred] : w; };
 
 describe("like parents: isotopes before the number of groups (P-44.4.1.11, P-45.2.1)", () => {
   it.each([
