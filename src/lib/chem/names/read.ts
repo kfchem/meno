@@ -90,6 +90,14 @@ export function readName(typed: string): NameRead {
     asked = null;
   }
 }
+/** A name whose last word is in brackets as a whole, a letter before it, without these: "methyl (S)-(benzenesulfinate)" (P-93.2.1, P-93.2.4). Null for any other. */
+function insideWhole(typed: string): string | null {
+  const m = /^((?:.* )?\([RS]\)-)([([{])(.+)[)\]}]$/.exec(typed.trim());
+  if (!m) return null;
+  let deep = 1;
+  for (const c of m[3]) if ((deep += /[([{]/.test(c) ? 1 : /[)\]}]/.test(c) ? -1 : 0) === 0) return null;
+  return deep === 1 ? m[1] + m[3] : null;
+}
 function readAsked(typed: string): NameRead {
   // (each table, as any object of the language, answers to these)
   const own = /constructor|__proto__/i.exec(typed);
@@ -99,6 +107,9 @@ function readAsked(typed: string): NameRead {
   const parts = adductRead(typed);
   if (parts) return parts;
   const first = inWords(typed);
+  const inside = "stopped" in first ? insideWhole(typed) : null;
+  const opened = inside === null ? null : readAsked(inside);
+  if (opened && "readings" in opened) return opened;
   const plain = withoutStops(typed);
   const low = "stopped" in first ? fromCapitals(plain) ?? (plain === typed ? null : plain) : null;
   const again = low === null ? first : inWords(low);

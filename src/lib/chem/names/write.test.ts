@@ -219,7 +219,7 @@ describe("the name written", () => {
     expect(none("C[Se+](C)C")).toBe("Meno does not name ions yet.");
     expect(none("CC(=O)OC(=O)CCC(=O)OC(C)=O")).toBe("Meno does not name anhydrides yet.");
     expect(none("C[CH2]")).toBe("Meno does not name radicals and atoms of an unusual valence yet.");
-    expect(none("C[S@](=O)CC")).toBe("The configuration is one that Meno cannot say in a name yet.");
+    expect(none("CC[C@@H](C)[S@](=O)c1ccccc1")).toBe("The configuration is one that Meno cannot say in a name yet.");
     expect(none("Cl[Pt]1(Cl)NCCN1")).toMatch(/^Meno does not name /);
     expect(none("NS(=O)(=O)N1CCCC1")).toBe("Meno does not name acids of sulfur and their kin yet.");
     expect(none("CC(=O)[O-].[Ca+2]")).toBe("Meno does not name salts and structures of several parts yet.");

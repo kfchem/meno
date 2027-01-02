@@ -57,7 +57,7 @@ export type NameWritten = { name: string; preferred: boolean } | { none: string 
 class NoName extends Error {}
 
 /** A piece of a name: `plain` where it is one word without groups or locants, `grouped` where groups are on it. */
-type Part = { text: string; plain: boolean; grouped: boolean; sure: boolean; apart?: true; /** Isotopes are said in it. */ heavy?: boolean };
+type Part = { text: string; plain: boolean; grouped: boolean; sure: boolean; apart?: true; /** Isotopes are said in it. */ heavy?: boolean; /** The letter of the sulfur an acid's group is held by, and its name without it. */ hand?: { l: string; bare: string } };
 type Item = { locant: string; part: Part; /** The locant is the letter of the element an ester's group is on. */ lettered?: boolean };
 type Ending = { word: string; n: number; locants: string[] | null; added?: string[] | null; /** The symbols of its own isotopes, before its word (P-82.2.1). */ heavy?: string };
 
@@ -235,6 +235,11 @@ type Named = Part & { count: number; set: number[][]; order: number[][]; hands: 
 /** More atoms than this are not named: every atom is held against every other to find the like ones. */
 const MOST_ATOMS = 1000;
 
+/** The elements whose centres have a letter in a name (P-93.2, P-93.3.4.1). */
+const LETTERED = /^(C|S|P|N|Si)$/;
+/** Whether a name has a place in it, of a number or of N, O or S (P-93.2.1). */
+const PLACED = /\d|(?:^|[ ,([{])[NOPS]'*-/;
+
 class Writer {
   private readonly near: { to: number; order: number; bond: number }[][];
   readonly centres = new Map<number, string>();
@@ -269,8 +274,8 @@ class Writer {
     const why = "stopped" in naming ? (typeof naming.stopped === "object" ? say.noClass(naming.stopped.name) : naming.stopped === "charge" ? say.noIons : naming.stopped === "not built" ? say.noRing : say.tooLarge) : null;
     // (on a parent of a class the rings need no name of their own, but a group's do)
     if (why && !parented) throw new NoName(why);
-    // (a centre of sulfur or nitrogen has its place inside a group's own word: not built)
-    if ([...this.centres.keys()].some((i) => m.atoms[i].el !== "C")) throw new NoName(say.noConfiguration);
+    // (an N of three bonds outside rings turns over by itself; a letter that no part of the name says is found where the name is read back)
+    if ([...this.centres.keys()].some((i) => !LETTERED.test(m.atoms[i].el) || (m.atoms[i].el === "N" && !m.atoms[i].charge && this.near[i].length < 4 && !this.near[i].some((n) => this.inRing(i, n.to))))) throw new NoName(say.noConfiguration);
     this.naming = "stopped" in naming ? { parents: [], multiplied: false, top: 0, acids: 0, substituent: naming.substituent ?? (() => { throw new NoName(why!); }) } : naming;
   }
 
@@ -461,7 +466,11 @@ class Writer {
       const units = end ? this.naming.substituent(x, from) : this.naming.substituent(r, x);
       if (!units.length) throw new NoName(say.noRing);
       const named = this.best(units.map((w) => this.unit(w, end ? from : x, row, amide == null ? null : { n: from, acyl: x, on: amide })));
-      return { ...named, plain: named.plain && end };
+      const l = end ? undefined : this.centres.get(x);
+      if (!l) return { ...named, plain: named.plain && end };
+      // (the letter of the sulfur stands before its group, P-91.3; beside one of the group's own chain no rule shows the order)
+      if (named.marks) throw new NoName(say.noConfiguration);
+      return { ...named, text: `(${l})-${named.text}`, plain: false, hand: { l, bare: named.text } };
     }
     return null;
   }
@@ -782,7 +791,8 @@ class Writer {
   /** Groups on the atoms of `spots` put before `core`, and the configuration of what it holds before them (P-91.2.1.1). */
   private named(spots: { atom: number; locant: string }[], inside: ReadonlySet<number>, core: string, told: (l: string) => boolean, way: Way | null, from: number | null, prefix = false, ending: ReadonlySet<number> = new Set()): Named {
     const items = spots.flatMap(({ atom, locant }) => this.near[atom].filter((n) => !inside.has(n.to) && n.to !== this.mark).map((n): Item => ({ locant, part: this.part(n.to, atom) })));
-    const { text, order } = cited(items, spots.some((s) => s.atom === this.saidAt) ? () => true : told);
+    const placed = spots.some((s) => s.atom === this.saidAt) ? () => true : told;
+    let { text, order } = cited(items, placed);
     // (an N of its ending or of a word of its own stands outside the chain or ring, and holds its double bond to a group as well)
     const size = way?.atoms.length ?? 0;
     const at = [...(way?.atoms ?? []).map((a, i) => ({ a, locant: way!.locants[i] })), ...spots.filter((s) => !way?.atoms.includes(s.atom)).map((s) => ({ a: s.atom, locant: /^\d/.test(s.locant) ? s.locant : "" }))];
@@ -807,13 +817,28 @@ class Writer {
     const symbol = this.heavy ? symbols(this.heavy, own, needed, byLocant) : "";
     const heavyItems = items.filter((i) => i.part.heavy).map((i) => i.locant);
     const nuclides = (this.heavy ? placesOf(this.heavy, own) : [[]]).map((l, i) => (i ? l : [...l, ...heavyItems]).map(rank).sort(compare));
-    const hand = marks.length ? `(${marks.map((k) => k.locant + k.l).join(",")})-` : "";
+    let hand = marks.length ? `(${marks.map((k) => k.locant + k.l).join(",")})-` : "";
     const grouped = items.length > 0;
+    let enclosed = false;
+    // (the sulfur of its one group, in a name without any place, has its letter before the whole: "(S)-(methanesulfinyl)benzene", P-93.3.4.1)
+    const lone = from == null && items.length === 1 && !marks.length ? items[0].part.hand : undefined;
+    if (lone && !PLACED.test(lone.bare + core) && !placed(items[0].locant)) {
+      text = bracketed(lone.bare);
+      hand = `(${lone.l})-`;
+    }
+    // (the sulfur or phosphorus of the ending: before the name of the acid or its amide, in brackets where no place is in it, P-93.2.1, P-93.2.5, P-93.3.4.1)
+    const ended = [...ending].flatMap((a) => (this.m.atoms[a].el !== "C" && this.centres.get(a)) || []);
+    if (ended.length) {
+      if (marks.length || ended.length > 1 || symbol) throw new NoName(say.noConfiguration);
+      hand = `(${ended[0]})-`;
+      enclosed = !PLACED.test(text + core);
+    }
     return {
-      text: hand + text + (symbol ? symbol + (/^(?:[\d\u03bb]|a?s-)/.test(core) ? "-" : "") : between) + core,
+      text: enclosed ? hand + bracketed(text + between + core) : hand + text + (symbol ? symbol + (/^(?:[\d\u03bb]|a?s-)/.test(core) ? "-" : "") : between) + core,
       plain: !grouped && !hand && !/\d/.test(core) && (prefix || !/[\s-]/.test(core)),
       grouped,
-      sure: items.every((i) => i.part.sure) && !marks.some((k) => k.out) && !(symbol && /hydro|\[|-[\d,]*(?:[ab]\b|bi)/.test(core)),
+      // (of an amide without a place no name of the text shows the brackets)
+      sure: items.every((i) => i.part.sure) && !(enclosed && spots.some((s) => !way?.atoms.includes(s.atom))) && !marks.some((k) => k.out) && !(symbol && /hydro|\[|-[\d,]*(?:[ab]\b|bi)/.test(core)),
       heavy: !!symbol || items.some((i) => i.part.heavy) || [...ending].some((a) => this.heavy?.at.has(a)),
       nuclides,
       count: items.length,
