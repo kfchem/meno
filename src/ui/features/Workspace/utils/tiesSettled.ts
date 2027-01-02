@@ -95,7 +95,8 @@ function signatureNow(was: string, model: Model, ids: readonly number[]): string
   const part = partOf(model, new Set(ids));
   const said = new Set([...now.matchAll(HAND)].map((x) => x[1]));
   const hands = new Set(handsSaidForAnother(identityInputOf(part).input).map((i) => `${part.atoms[i].id}`).filter((id) => !said.has(id)));
-  const bare = was.replace(HAND, (hand, id: string) => (hands.has(id) ? "" : hand));
+  // (a signature with no configuration has no place for them either)
+  const bare = was.replace(HAND, (hand, id: string) => (hands.has(id) ? "" : hand)).replace(/,\|$/, "");
   return bare !== was && signedAs(bare, model, ids) ? now : was;
 }
 
