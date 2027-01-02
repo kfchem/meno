@@ -15,7 +15,8 @@ type Bond = { a: number; b: number };
 type Way = { atoms: number[]; locants: string[] };
 type Part = { rings: number[]; atoms: number[]; word: string; places: string; ways: Way[]; /** Carbon alone, one ring: no places said. */ plain: boolean; /** Benzene and a ring of other atoms (P-25.2.2.4). */ benzo: boolean };
 /** `outer`: a part on this one in turn, the places it is joined by, and those of this one it is joined to. */
-type Put = { part: Part; letters: number[]; at: string[]; outer?: { part: Part; at: string[]; on: string[] } };
+/** `bare`: a place at an end of the run is a fusion carbon atom's and is not said (P-25.3.8.4). */
+type Put = { part: Part; letters: number[]; at: string[]; bare?: boolean; outer?: { part: Part; at: string[]; on: string[] } };
 type Made = { text: string; puts: Put[]; order: number[][] };
 
 /** The order of P-25.3.2.4 (a) and (b), and that of (f): table 2.4, with nitrogen first in the one and in its own place in the other. */
@@ -223,7 +224,8 @@ export function fusionWord(els: readonly string[], bonds: readonly Bond[], words
   if (!best || !best.text) return null;
   const last = top.plain ? `[${rings[top.rings[0]].length}]annulen(e)` : `${top.places ? `[${top.places}]` : ""}${top.word}`;
   const text = top.plain && best.puts.length === 1 && best.puts[0].part.plain ? best.puts[0].part.word : best.text;
-  return { word: text + last, sure: sure && !doubt(top) };
+  // (the text shows a place left out between two others only, P-25.3.8.4)
+  return { word: text + last, sure: sure && !doubt(top) && !best.puts.some((p) => p.bare) };
 
   /** Every way the senior part of a group is on the last one and the rest of the group, one part, on it (P-25.3.4.2.2); none where that is not built. */
   function onPart(base: Part, group: readonly number[]) {
@@ -306,9 +308,9 @@ function putOn(part: Part, edge: readonly number[], sides: readonly ReadonlySet<
   if (!on.length || on.some((l, i) => i > 0 && l !== on[i - 1] + 1) || shared.length !== on.length + 1) return null;
   const run = [...on, on[on.length - 1] + 1].map((l) => edge[l % edge.length]);
   if (!said) return { part, letters: on, at: [] };
-  const ways = by.map((w) => run.map((a) => w.locants[w.atoms.indexOf(a)])).map((at) => (at.length > 2 ? at.filter((l) => /^\d+$/.test(l)) : at));
-  const at = ways.sort((p, q) => order(sorted(p.map(key)), sorted(q.map(key))) || order(p.map(key), q.map(key)))[0];
-  return { part, letters: on, at };
+  const ways = by.map((w) => run.map((a) => w.locants[w.atoms.indexOf(a)])).map((all) => ({ at: all.length > 2 ? all.filter((l) => /^\d+$/.test(l)) : all, bare: all.length > 2 && [all[0], all[all.length - 1]].some((l) => !/^\d+$/.test(l)) }));
+  const { at, bare } = ways.sort((p, q) => order(sorted(p.at.map(key)), sorted(q.at.map(key))) || order(p.at.map(key), q.at.map(key)))[0];
+  return { part, letters: on, at, bare };
 }
 
 /** The parts before the last, alike ones together (P-25.3.4.2.3.2, P-25.3.6.1); empty where a word for several is not built. */
