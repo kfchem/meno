@@ -10,8 +10,8 @@ type Nuclide = { el: string; mass: number };
 /** The isotopes at each atom of the structure without them, and the structure with them, its atoms in the same order and those of hydrogen last. */
 export type Heavy = { at: ReadonlyMap<number, readonly Nuclide[]>; seen: IdentityInput };
 
-/** A structure without its isotopes, or null where it has none or has one that stands alone ([2H][2H]). */
-export function withoutIsotopes(m: IdentityInput): { plain: IdentityInput; heavy: Heavy } | null {
+/** A structure without its isotopes, or null where it has none or has one that stands alone ([2H][2H]); `moved`: where an atom of the structure is in it. */
+export function withoutIsotopes(m: IdentityInput): { plain: IdentityInput; heavy: Heavy; moved: (x: number) => number } | null {
   if (!m.atoms.some((a) => a.isotope)) return null;
   const holder = m.atoms.map((a, i) => {
     const on = a.el === "H" && a.isotope && !a.charge ? m.bonds.filter((b) => b.a === i || b.b === i) : [];
@@ -35,7 +35,7 @@ export function withoutIsotopes(m: IdentityInput): { plain: IdentityInput; heavy
   }) as IdentityInput["atoms"];
   // (a side that only an isotope of hydrogen tells is said by the group across from it, or is none: the labels come from `seen`)
   const without = bonds.filter((b) => b.a < n && b.b < n).map(({ stereo, ...b }) => ({ ...b, ...(stereo && stereo.refs.every((r: number) => r < n) ? { stereo } : {}) })) as IdentityInput["bonds"];
-  return { plain: { ...seen, atoms: plain, bonds: without }, heavy: { at, seen } };
+  return { plain: { ...seen, atoms: plain, bonds: without }, heavy: { at, seen }, moved };
 }
 
 /** An atom of a part with the place it has there, "" for none; `room`: the hydrogen it has without isotopes. */
@@ -47,10 +47,23 @@ export function placesNeeded(heavy: Heavy, spots: readonly Spot[]): boolean {
   return all.some(({ el, mass, s }) => {
     const like = all.filter((x) => x.el === el && x.mass === mass);
     if (el !== "H") return like.length < spots.filter((x) => x.el === el).length;
-    const held = spots.filter((x) => x.room > 0);
-    return s.el !== "C" || (held.length > 1 && like.length < held.reduce((x, h) => x + h.room, 0));
+    const held = spots.filter((x) => x.room > 0), whole = like.length === held.reduce((x, h) => x + h.room, 0);
+    return !whole && (s.el !== "C" || held.length > 1);
   });
 }
+
+/** Whether one isotope is on a parent without groups whose atoms are all alike: no place is said, as in "chloroethane" and "chlorobenzene" (P-82.6.1.1, P-14.3.4.2). */
+export const oneOfLike = (heavy: Heavy, spots: readonly Spot[]): boolean =>
+  spots.reduce((n, s) => n + (heavy.at.get(s.atom)?.length ?? 0), 0) === 1 && spots.every((s) => s.el === spots[0].el && s.room === spots[0].room);
+
+/**
+ * Whether every hydrogen of a part is the same isotope and the text leaves the name open: places said for the part's other groups beside P-82.6.1.3, which says none
+ * ("(1,1,1,3,3,3-2H6)propan-2-one"), or one on O or N counted with those on carbon ("(2H6)phenol"). Right either way, and not said to be the preferred name.
+ */
+export const wholly = (heavy: Heavy, spots: readonly Spot[], needed: boolean): boolean => {
+  const on = spots.filter((s) => heavy.at.get(s.atom)?.some((x) => x.el === "H"));
+  return on.length > 1 && !placesNeeded(heavy, spots) && (needed || on.some((s) => s.el !== "C"));
+};
 
 /** The symbols of a part's isotopes in their brackets, by letter and then by mass (P-82.3), with the places where `told`; "" for none. */
 export function symbols(heavy: Heavy, spots: readonly Spot[], told: boolean, by: (p: string, q: string) => number): string {

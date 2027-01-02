@@ -7,6 +7,7 @@ import { readSmiles } from "../smiles";
 import type { Row } from "./table";
 import { alkaloidBefore, alkaloidSaid } from "./alkaloids";
 import { esterified, onlyBase } from "./derive";
+import { isotopesAt, onWhole } from "./isotopes";
 import * as say from "./refusals";
 import { AMINOXIDE, CHOLINE, CHOLINE_ESTERS, WITH_HYDRIDE_IONS } from "./table/ions";
 import { BASES_ON_ACID } from "./table/alkaloids";
@@ -114,8 +115,11 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
     const words = new Words(textOf(name.slice(from, to)));
     for (const t of [{ n: 1, end: 0 }, ...counts(words)]) {
       const held = t.n > 1 && inMarks(name, from + t.end, to) ? 1 : 0;
-      const f = words.at(t.end + held, kind).find((x) => x.end === to - from - held && !(x.row.apart && t.n > 1 && !held));
-      if (f) return { n: t.n, counted: t.end > 0, ways: [structureOf(f.row)], kind: f.row.ion ?? kind };
+      // (isotopes of the whole word before it, "(13C)cyanide", P-82.2.1)
+      const marks = isotopesAt(words.text.as, t.end + held);
+      const f = words.at(marks?.end ?? t.end + held, kind).find((x) => x.end === to - from - held && !(x.row.apart && t.n > 1 && !held));
+      const ways = f && (marks ? (marks.isotopes.some((i) => i.locants.length) ? null : onWhole(structureOf(f.row), marks.isotopes)) : [structureOf(f.row)]);
+      if (ways) return { n: t.n, counted: t.end > 0, ways, kind: f!.row.ion ?? kind };
     }
     return null;
   };

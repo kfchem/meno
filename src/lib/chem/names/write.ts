@@ -21,7 +21,7 @@ import { hydrideUnsettled } from "./writeHydrides";
 import { aminoAcidWritten, endOfAminoAcid, peptideWritten, type Groups } from "./writePeptides";
 import { chargeElsewhereToo, drawingsOf, ringedOf, sameButForCharge } from "./amidinium";
 import { flavyliumPlain, flavyliumWritten } from "./writeFlavylium";
-import { TWO_ACIDS, forgetAsked, partsOf, wordOfCation, chargedFirst, discharged, drawnTwoWays, ionNamed, lettersUp, ionWritten, saltWritten, systemOf, type Charges, type Likeness } from "./writeSalts";
+import { TWO_ACIDS, forgetAsked, partsOf, wordOfCation, chargedFirst, discharged, ownHydrogen, drawnTwoWays, ionNamed, lettersUp, ionWritten, saltWritten, systemOf, type Charges, type Likeness } from "./writeSalts";
 import { hasRows, withRows } from "./writeRowsReplaced";
 import { aboutOneGroup, centreKey, likeParts, nearOf, stepInwards, type Link, type Split } from "./writeMultiplied";
 import { JOINING } from "./table/centres";
@@ -45,7 +45,7 @@ import { SPIROBI } from "./table/fusion";
 import { BRIDGES } from "./table/stereoparents";
 import { steroidOf, type Steroid, type Way as Laying } from "./writeStereoparents";
 import { chargeKind, endKind, onRoad, prefixKind } from "./writeRoads";
-import { placesNeeded, placesOf, symbols, withoutIsotopes, type Heavy, type Spot } from "./writeIsotopes";
+import { oneOfLike, placesNeeded, placesOf, SYMBOLS, symbols, wholly, withoutIsotopes, type Heavy, type Spot } from "./writeIsotopes";
 import { oxideWritten } from "./writeOxides";
 import { anhydrideWritten, dihalideWritten, oximeEsterWritten, imidoylHalideWritten, pseudohalideWritten } from "./acylPairs";
 import { order as compare } from "./ordered";
@@ -846,7 +846,7 @@ class Writer {
     const between = text && /^(?:[\d\u03bb]|a?s-)/.test(core) ? "-" : "";
     const own = this.heavy ? this.spotted(spots, inside, from, ending) : [];
     // (and all places are said where the part has any without its isotopes, P-82.6.2: "1,1,1-trifluoro(2-2H1)ethane")
-    const needed = !!this.heavy && (/\d/.test(core.replace(/\[[^\]]*\]/g, "")) || items.some((i) => /^\d/.test(i.locant) && placed(i.locant)) || placesNeeded(this.heavy, own));
+    const needed = !!this.heavy && (/\d/.test(core.replace(SYMBOLS, "").replace(/\[[^\]]*\]/g, "")) || items.some((i) => /^\d/.test(i.locant) && placed(i.locant)) || (placesNeeded(this.heavy, own) && !(from == null && !items.length && !ending.size && !marks.length && oneOfLike(this.heavy, own))));
     const symbol = this.heavy ? symbols(this.heavy, own, needed, byLocant) : "";
     const heavyItems = items.filter((i) => i.part.heavy).map((i) => i.locant);
     const nuclides = (this.heavy ? placesOf(this.heavy, own) : [[]]).map((l, i) => (i ? l : [...l, ...heavyItems]).map(rank).sort(compare));
@@ -871,7 +871,7 @@ class Writer {
       plain: !grouped && !hand && !/\d/.test(core) && (prefix || !/[\s-]/.test(core)),
       grouped,
       // (of an amide without a place no name of the text shows the brackets)
-      sure: items.every((i) => i.part.sure) && !(enclosed && spots.some((s) => !way?.atoms.includes(s.atom))) && !marks.some((k) => k.out) && !/[(,]N/.test(symbol) && !(symbol && !needed && items.some((i) => placed(i.locant))) && !(symbol && /hydro|\[|-[\d,]*(?:[ab]\b|bi)/.test(core)),
+      sure: items.every((i) => i.part.sure) && !(enclosed && spots.some((s) => !way?.atoms.includes(s.atom))) && !marks.some((k) => k.out) && !/[(,]N/.test(symbol) && !(symbol && wholly(this.heavy!, own, needed)) && !(symbol && !needed && items.some((i) => placed(i.locant))) && !(symbol && /hydro|\[|-[\d,]*(?:[ab]\b|bi)/.test(core)),
       heavy: !!symbol || items.some((i) => i.part.heavy) || [...ending].some((a) => this.heavy?.at.has(a)),
       nuclides,
       masses: own.flatMap((s) => (this.heavy!.at.get(s.atom) ?? []).map((x) => x.mass)).sort((p, q) => q - p),
@@ -896,7 +896,7 @@ class Writer {
   /** The atoms a part's own word stands for, with their places: what its isotopes are said of. */
   private spotted(spots: readonly { atom: number; locant: string }[], inside: ReadonlySet<number>, from: number | null, ending: ReadonlySet<number>): Spot[] {
     const at = new Map(spots.map((s) => [s.atom, s.locant]));
-    const of = (atom: number): Spot => ({ atom, locant: at.get(atom) ?? "", el: this.m.atoms[atom].el, room: this.m.atoms[atom].hs ?? 0 });
+    const of = (atom: number): Spot => ({ atom, locant: at.get(atom) ?? "", el: this.m.atoms[atom].el, room: ownHydrogen(this.m.atoms[atom]) });
     return [...new Set([...at.keys(), ...inside])].filter((a) => a !== from && inside.has(a) && !ending.has(a)).map(of);
   }
 
@@ -987,7 +987,8 @@ class Writer {
     const hung = (a: number) => (from != null ? this.near[a].find((n) => n.to === from) : groups.length ? this.near[a].find((n) => principal.has(n.to) && !w.atoms.includes(n.to)) : undefined);
     const held = new Set(w.atoms.filter((a) => { const n = hung(a); return !!n && (n.order > 1 || this.m.atoms[a].el !== "C" || (fused && this.near[a].filter((o) => w.atoms.includes(o.to)).length > 2)); }));
     const ring = mixed && !own ? this.ringOf(w, held, !end && !groups.length && !w.atoms.some((a) => this.near[a].some((n) => !w.atoms.includes(n.to))) && !this.unsaturated(w).length) : null;
-    const needed = !!this.heavy && placesNeeded(this.heavy, this.spotted(spots, inside, from, ending));
+    const marked = this.heavy ? this.spotted(spots, inside, from, ending) : [];
+    const needed = !!this.heavy && placesNeeded(this.heavy, marked) && !(from == null && !groups.length && oneOfLike(this.heavy, marked) && !spots.some((s) => this.near[s.atom].some((n) => !inside.has(n.to))));
     const unsaturated = w.spiro ? this.besideSpiro(w) : own || (ring && !ring.unsaturated) ? [] : this.unsaturated(w);
     const on = spots.flatMap((s) => this.near[s.atom].filter((n) => !inside.has(n.to)).map((n) => ({ ...s, to: n.to })));
     const numbered = on.filter((o) => /^\d/.test(o.locant));
@@ -1841,10 +1842,18 @@ function draftedApart(input: IdentityInput, fourOnN: Charges = false, seen?: Lik
   return "name" in made ? { ...made, sure: false } : made;
 }
 
+/** What the choice of a parent sees without its isotopes, the atoms it names in their new order. */
+function likenessFolded(seen: Likeness): Likeness {
+  const light = withoutIsotopes(seen);
+  if (!light) return seen;
+  const { within, low, only, placed, linked } = seen, to = (x?: number) => (x == null ? undefined : light.moved(x));
+  return { ...light.plain, prefixed: seen.prefixed, within: within?.map(light.moved), low: to(low), only: to(only), placed: to(placed), linked: to(linked) };
+}
+
 function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean; way?: Way; bare?: boolean } | { none: string } {
   const light = withoutIsotopes(hydrogensFolded(input));
   // (what the choice of a parent sees has its hydrogen isotopes folded as the structure has)
-  if (light && seen) seen = withoutIsotopes(seen)?.plain ?? seen;
+  if (light && seen) seen = likenessFolded(seen);
   const folded = light?.plain ?? hydrogensFolded(input);
   const m = doublesDrawn(folded);
   const none = unsaid(m, fourOnN);
@@ -1854,8 +1863,7 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
   // (each ion by itself with its isotopes, those of hydrogen last; one on the atom with the charge has no way built, P-82.2.1)
   const marked = light && (none === say.noSeveral || none === say.noIons) ? doublesDrawn(light.heavy.seen) : null;
   if (marked) {
-    const onCharge = marked.bonds.some((b) => [[b.a, b.b], [b.b, b.a]].some(([x, h]) => marked.atoms[h].el === "H" && marked.atoms[x].charge));
-    if (onCharge || fourOnN) return { none: say.noIsotopes };
+    if (fourOnN) return { none: say.noIsotopes };
     const made = (none === say.noSeveral ? saltWritten : ionWritten)(marked, part, (n, grouped = false) => times(n, grouped));
     return "none" in made ? made : { name: made.name, sure: false };
   }

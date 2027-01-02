@@ -4,7 +4,7 @@
  */
 import { inAlphabet } from "./alphabet";
 import { OXALIC_GROUP } from "./table/ions";
-import { identity, type IdentityInput } from "../identity";
+import { hydrogensFolded, identity, type IdentityAtom, type IdentityInput } from "../identity";
 import { CLASS, groupsOf } from "../perception/locantGroups";
 import { readName } from "./read";
 import * as say from "./refusals";
@@ -20,6 +20,7 @@ import { ANOMERS, NEU5AC, SUGAR_ENDS } from "./table/sugarEnds";
 import { anionOf } from "./writeAcids";
 import { anionNamed } from "./writeAnions";
 import { nearOf } from "./writeMultiplied";
+import { symbols, withoutIsotopes } from "./writeIsotopes";
 import { withoutHydrogens } from "./writeNucleosides";
 import { PARENT_ELEMENTS } from "../perception/locants";
 import type { Row } from "./table";
@@ -146,8 +147,13 @@ function firstLower(a: readonly number[], b: readonly number[]): boolean | null 
 }
 /** The atoms that hold a charge by themselves, none beside another's: a nitro group's two cancel each other. */
 const holders = (m: IdentityInput): number[] => { const near = nearOf(m); return m.atoms.flatMap((a, i) => (a.charge && !near[i].some((n) => m.atoms[n.to].charge) ? [i] : [])); };
-/** The structure with the charges of these atoms gone, each by the hydrons that it takes or gives. */
-export const discharged = (m: IdentityInput, off: readonly number[]): IdentityInput => ({ ...m, atoms: m.atoms.map((a, i) => (off.includes(i) ? { ...a, charge: 0, hs: Math.max(0, (a.hs ?? 0) - a.charge!) } : a)) });
+/**
+ * The structure with the charges of these atoms gone, each by the hydrons that it takes or gives. One that an anion takes is `lent`: the ion has
+ * none there, so that no place tells isotopes elsewhere from one on it, "(2H3)acetate" (P-82.6.1.4).
+ */
+export const discharged = (m: IdentityInput, off: readonly number[]): IdentityInput => ({ ...m, atoms: m.atoms.map((a, i) => (off.includes(i) ? ({ ...a, charge: 0, hs: Math.max(0, (a.hs ?? 0) - a.charge!), ...(a.charge === -1 ? { lent: true } : {}) } as IdentityAtom) : a)) });
+/** The hydrogen of an atom that the structure to be named has itself. */
+export const ownHydrogen = (a: IdentityAtom & { lent?: true }): number => (a.hs ?? 0) - Number(!!a.lent);
 /** Of two names of one ion, whether the first has the lower places on N (P-14.4 (f), (g)). */
 function lowerOnN(p: string, q: string): boolean {
   const [a, b] = [p, q].map((w) => (w.match(/(?<![A-Za-z])N'*(?=[,-])/g) ?? []).map((x) => x.length));
@@ -396,11 +402,29 @@ function chargeSettled(m: IdentityInput, charged: readonly number[], ringed: rea
 /** The place of the indicated hydrogen, which comes before that of a charge (P-14.4 (b)). */
 const hydrogenAt = (name: string) => Number([...name.matchAll(/(\d+)[a-z]?'*H-/g)].pop()?.[1] ?? 0);
 
+/**
+ * An ion with isotopes whose name without them is one word, "ammonium", "cyanide", "boranuide": that word and the symbols before it (P-82.2.1),
+ * no place said, for the word has none; where the name could then be another ion's too, as of "(18O)nitrite" with one O charged, it is not given.
+ */
+function markedWord(m: IdentityInput, reads: (word: string) => boolean): Named | null {
+  const light = withoutIsotopes(hydrogensFolded(m));
+  if (!light) return null;
+  const key = identity(light.plain).text;
+  const row = SALT.find((r) => identity(structureOf(r)).text === key) ?? TABLE.find((r) => r.ion && /^(?:functional|parent)$/.test(r.kind) && r.status !== "read" && r.structure && !/[*?]/.test(r.structure) && identity(structureOf(r)).text === key);
+  if (!row) return null;
+  // (before the word that holds them: "hydrogen (13C)carbonate", P-82.2.4)
+  const word = full(row.word), last = word.lastIndexOf(" ") + 1;
+  const said = word.slice(0, last) + symbols(light.heavy, light.plain.atoms.map((a, atom) => ({ atom, locant: "", el: a.el, room: a.hs ?? 0 })), false, () => 0) + word.slice(last);
+  return (!last || !/\dH/.test(said)) && reads(said) ? { word: said, row, sure: false } : null;
+}
+
 function ionBy(m: IdentityInput, draft: Draft, readsAs: ReadsAs, times: Times, turned: boolean, within?: readonly number[]): Named | null {
   const reads = (word: string) => readsAs(m, word);
   const same = identity(m).text;
   const row = SALT.find((r) => identity(structureOf(r)).text === same) ?? TABLE.find((r) => r.ion && r.kind === "functional" && r.status === "preferred" && identity(structureOf(r)).text === same);
   if (row) return { word: full(row.word), row, sure: row.status === "preferred" };
+  const marked = markedWord(m, reads);
+  if (marked) return marked;
   const charged = holders(m);
   const four = charged.some((i) => m.atoms[i].charge === 1 && !m.atoms[i].hs);
   const ringed = ringedOf(m);
@@ -801,7 +825,7 @@ function saltAsDrawn(m: IdentityInput, draft: Draft, times: Times, ofClass?: OfC
     const plain = ion!.row ? !ion!.row.apart : TABLE.some((r) => r.ester && full(r.word) === ion!.word);
     // (bis(methanaminium), P-77.1.1, and tris(3-carboxypropanoate), P-65.6.2.3.1; a plain word of an acid would have "di", P-65.6.3.2.2)
     const brackets = /^\(*\d/.test(ion!.word) || (k.charge > 0 && ion!.word.endsWith(AMINIUM));
-    return { charge: k.charge, word: ion!.word, text: k.n === 1 ? ion!.word : plain ? times(k.n, false) + ion!.word : times(k.n, true) + bracketed(ion!.word), sure: ion!.sure && (!!ion!.row || (!anionElsewhereToo(k.m) && !k.m.atoms.some((a, i) => a.el === "C" && a.charge === -1 && k.m.bonds.every((b) => (b.a !== i && b.b !== i) || !(k.m.atoms[b.a].charge! > 0 || k.m.atoms[b.b].charge! > 0))))) && (k.n === 1 || plain || brackets) };
+    return { charge: k.charge, word: ion!.word, text: k.n === 1 ? ion!.word : plain ? times(k.n, false) + (/^\(/.test(ion!.word) ? bracketed(ion!.word) : ion!.word) : times(k.n, true) + bracketed(ion!.word), sure: ion!.sure && (!!ion!.row || (!anionElsewhereToo(k.m) && !k.m.atoms.some((a, i) => a.el === "C" && a.charge === -1 && k.m.bonds.every((b) => (b.a !== i && b.b !== i) || !(k.m.atoms[b.a].charge! > 0 || k.m.atoms[b.b].charge! > 0))))) && (k.n === 1 || plain || brackets) };
   });
   // (several anions in the order of the alphabet, as P-65.6.2.1 has it for cations: of anions beside one cation the text has no example, and the name is not said to be preferred)
   const inOrder = said.sort((p, q) => Number(p.charge < 0) - Number(q.charge < 0) || inAlphabet(p.word, q.word));
