@@ -89,7 +89,11 @@ const withAndWithout = (name: string): string[] => (name.search(RAISED) < 0 ? [n
 
 /** The prefix of each acid's group, and of a thiol's, and the ion's (P-72.6.1, P-72.6.2): "-" before the word where it is a part of other prefixes too. A thiol's is none beside "carbonyl": that is a thio acid, whose ion has a word of its own. */
 const PREFIXES = TABLE.filter((r) => r.kind === "prefix" && r.status === "preferred" && r.structure !== "*[O-]" && /\[[OS]-\]/.test(r.structure ?? "")).flatMap((to) =>
-  TABLE.filter((from) => from.kind === "prefix" && from.status === "preferred" && from.structure === neutral(to.structure)).map((from) => ({ at: new RegExp(`${from.apart ? "(^|[-([{])" : "()"}${from.word}(?!${to.word.startsWith(from.word) ? `${to.word[from.word.length]}|` : ""}idene${from.structure === "*S" ? "|carbon" : ""})`, "g"), as: `$1${to.word}` })),
+  TABLE.filter((from) => from.kind === "prefix" && from.status === "preferred" && from.structure === neutral(to.structure)).map((from) => ({ at: new RegExp(`${from.apart ? "(^|[-([{])" : "()"}${from.word}(?!${to.word.startsWith(from.word) ? `${to.word[from.word.length]}|` : ""}idene${from.structure === "*S" ? "|carbon" : ""})`, "g"), as: `$1${to.word}`, from: from.word, to: to.word })),
+);
+/** A prefix that stands behind the acid's or thiol's word and before the ion's: "5-sulfanyl-3-sulfanylidene" is "3-sulfanylidene-5-sulfido" (P-14.5). */
+const LATER = PREFIXES.flatMap(({ from, to }) =>
+  TABLE.filter((r) => r.kind === "prefix" && r.status === "preferred" && r.word !== from && r.word.startsWith(from) && r.word < to).map((r) => ({ at: new RegExp(`(\\d[\\d,]*-[a-z]*)${to}-(\\d[\\d,]*-(?:[a-z]+(?=${r.word}))?${r.word})`, "g"), as: `$2-$1${to}` })),
 );
 /** What is left of oxalic acid has no word for its ion in the rules: it is said by its two parts, in brackets, "2-[(carboxylatocarbonyl)amino]benzoate". Left as it is, and so without a name, behind a group that would then stand after it. */
 const OXALO = {
@@ -100,7 +104,7 @@ const OXALO = {
 const NEU5AC_GROUP = new RegExp(`${NEU5AC.before}(${Object.values(ANOMERS).join("|")})${NEU5AC.group}`, "g");
 const ACIDS_IN_ROW = /osyl(ur|)onic acid\)/g;
 /** A name with every acid's group on the parent said as its anion: "3-sulfopropanoate" as "3-sulfonatopropanoate". */
-const withAnions = (name: string) => PREFIXES.reduce((w, { at, as }) => w.replace(at, as), name.replace(OXALO.at, OXALO.as));
+const withAnions = (name: string) => LATER.reduce((w, { at, as }) => w.replace(at, as), PREFIXES.reduce((w, { at, as }) => w.replace(at, as), name.replace(OXALO.at, OXALO.as)));
 
 /** The parts of a structure that hang together, each with its atoms numbered anew. */
 export function partsOf(m: IdentityInput): IdentityInput[] {
