@@ -18,10 +18,10 @@ import { NUMBER_FIRST } from "./table/lipids";
 import { ofSeniorAcid } from "./writeEsters";
 import { hydrideUnsettled } from "./writeHydrides";
 import { aminoAcidWritten, endOfAminoAcid, peptideWritten, type Groups } from "./writePeptides";
-import { sameButForCharge } from "./amidinium";
+import { ringedOf, sameButForCharge } from "./amidinium";
 import { flavyliumPlain, flavyliumWritten } from "./writeFlavylium";
 import { drawnTwoWays, lettersUp, ionWritten, saltWritten, type Charges, type Likeness } from "./writeSalts";
-import { withRows } from "./writeRowsReplaced";
+import { hasRows, withRows } from "./writeRowsReplaced";
 import { aboutOneGroup, centreKey, likeParts, nearOf, stepInwards, type Link, type Split } from "./writeMultiplied";
 import { JOINING } from "./table/centres";
 import { numberAtHead, saidBis } from "./writeSeveral";
@@ -2373,12 +2373,24 @@ function chargesAndHands(m: IdentityInput): boolean {
  */
 function byRows(input: IdentityInput): string | null {
   const m = doublesDrawn(hydrogensFolded(input));
-  if (m.groups?.length || withoutIsotopes(m) || unsaid(m, false)) return null;
-  const made = orNull(() => {
-    const writer = new Writer(m, false, undefined, true, undefined, undefined, false, false, true);
+  const none = m.groups?.length || withoutIsotopes(m) ? say.noName : unsaid(m);
+  const draft = (of: IdentityInput, seen?: Likeness) => orNull(() => {
+    const writer = new Writer(of, false, seen, true, undefined, undefined, false, false, true);
     const { name } = writer.name();
     return writer.rowed ? name : null;
   });
+  let made = none ? null : draft(m);
+  if ((none === say.noIons || none === say.noSeveral) && hasRows(m, nearOf(m), ringedOf(m))) {
+    // (an ion has the name of the compound without its charge, P-73.4, and a salt those of its ions)
+    let rowed = false;
+    const named = none === say.noIons ? ionWritten : saltWritten;
+    const ion = named(m, (of, four, seen) => {
+      const name = unsaid(doublesDrawn(of), four) ? null : draft(doublesDrawn(of), seen);
+      rowed ||= !!name;
+      return name ? { name, sure: false } : drafted(of, four, seen);
+    }, (n, grouped = false) => times(n, grouped));
+    made = rowed && "name" in ion ? ion.name : null;
+  }
   return made && readsBack(made, input) ? made : null;
 }
 

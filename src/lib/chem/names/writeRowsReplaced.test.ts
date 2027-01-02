@@ -49,6 +49,21 @@ describe("a chain with four units of other atoms than carbon or more (P-51.4.1.1
     expect(same((readName(name) as { readings: { smiles: string }[] }).readings[0].smiles, smiles)).toBe(true);
   });
 
+  // (the name of an ion is made from that of the amine or acid, chain and all: P-73.4, P-51.4.1.3)
+  test.each([
+    ["COCCOCCOCCOCC[N+](C)(C)C", "N,N,N-trimethyl-2,5,8,11-tetraoxatridecan-13-aminium"],
+    ["COCCOCCOCCOCC[N+](C)(C)Cc1ccccc1.[Cl-]", "N-benzyl-N,N-dimethyl-2,5,8,11-tetraoxatridecan-13-aminium chloride"],
+    ["C[N+](C)(C)CCOCCOCCOCCOCC[N+](C)(C)C", "N1,N1,N1,N14,N14,N14-hexamethyl-3,6,9,12-tetraoxatetradecane-1,14-bis(aminium)"],
+    ["COCCOCCOCCOCC[n+]1ccccc1", "1-(2,5,8,11-tetraoxatridecan-13-yl)pyridin-1-ium"],
+    ["COCCOCCOCCOCC(=O)[O-].[Na+]", "sodium 2,5,8,11-tetraoxatridecan-13-oate"],
+    ["COCCOCCOCCOCCS(=O)(=O)[O-].[K+]", "potassium 2,5,8,11-tetraoxatridecane-13-sulfonate"],
+    // (the cation is the parent and has three units in each chain: none is named by replacement)
+    ["COCCOCCOCC[N+](C)(C)C", "2-[2-(2-methoxyethoxy)ethoxy]-N,N,N-trimethylethan-1-aminium"],
+  ])("with a charge at its end, %s is %s", (smiles, name) => {
+    expect((named(smiles) as { name: string }).name).toBe(name);
+    expect(same((readName(name) as { readings: { smiles: string }[] }).readings[0].smiles, smiles)).toBe(true);
+  });
+
   test.each([
     ["three units", "COCCOCCOC"],
     ["Si-O-Si one unit, three in all", "C[Si](C)(C)O[Si](C)(C)COCOC"],

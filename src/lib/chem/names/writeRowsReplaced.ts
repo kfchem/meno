@@ -42,17 +42,12 @@ const compare = (p: readonly number[], q: readonly number[]): number => {
   return 0;
 };
 
-/** The units and numbers a name is written from, with the chains named by replacement in their places; null where no such chain is the parent and there is no other. */
-export function withRows(m: IdentityInput, near: Near, inRing: readonly boolean[], naming: Naming): Naming | null {
+/** The chains named by replacement that a structure has, as they are asked for; null where it has none. An atom with a charge is in none of them. */
+function rowsIn(m: IdentityInput, near: Near, inRing: readonly boolean[]) {
   const el = (i: number) => m.atoms[i].el;
   const usual = (i: number) => !m.atoms[i].charge && (m.atoms[i].hs ?? 0) + near[i].reduce((n, b) => n + b.order, 0) === (el(i) === "C" ? 4 : bondsOf(el(i)));
   const able = m.atoms.map((_, i) => !inRing[i] && (el(i) === "C" || ORDER.includes(el(i))) && usual(i));
   if (able.filter(Boolean).length > MOST || able.filter((a, i) => a && el(i) !== "C").length < LEAST) return null;
-  const all = groupsOf(m.atoms.map((a) => ({ ...a, hs: a.hs ?? 0, charge: a.charge ?? 0 })) as never, m.bonds as never, inRing);
-  const first = Math.min(...all.map((g) => g.rank));
-  const top = all.filter((g) => g.rank === first);
-  // (an acid's or a nitrile's carbon in a substituent is in no chain: it is "carboxy", "cyano")
-  const capped = (i: number) => el(i) === "C" && near[i].some((n) => n.order > 1 && el(n.to) !== "C") && (near[i].some((n) => n.order === 3 && el(n.to) === "N") || near[i].filter((n) => el(n.to) !== "C" && n.order === 1).some((n) => near[n.to].length === 1));
 
   // (a group given by its own atom is on the one beside it)
   const beside = (at: number) => (el(at) === "C" ? [] : near[at].map((n) => n.to));
@@ -60,8 +55,8 @@ export function withRows(m: IdentityInput, near: Near, inRing: readonly boolean[
   /** How early the senior one of these atoms comes, where a ring and a chain are chosen between (P-44.1.2). */
   const senior = (atoms: readonly number[]) => Math.min(...atoms.map((a) => PARENT_ELEMENTS.indexOf(el(a))).map((k) => (k < 0 ? PARENT_ELEMENTS.length : k)));
 
-  /** The best chains (with their numbers) whose atoms are all `may`; with `x` those that have it, its free valence counted in the place of a suffix; with `before` those with an atom senior to that one. */
-  const rows = (may: (i: number) => boolean, x: number | null, groups: readonly Group[], before = Infinity): Way[] => {
+  /** The best chains (with their numbers) whose atoms are all `may`; with `x` those that have it, its free valence counted in the place of a suffix; with `before` those with an atom senior to that one. `cut` is what the free valence is on. */
+  const rows = (may: (i: number) => boolean, x: number | null, groups: readonly Group[], { before = Infinity, cut = -1 } = {}): Way[] => {
     let best: { key: number[]; way: Way }[] = [];
     const weigh = (path: readonly number[], others: number) => {
       // (most of the ways through a large molecule have fewer than the best there is: P-44.3.1)
@@ -99,12 +94,25 @@ export function withRows(m: IdentityInput, near: Near, inRing: readonly boolean[
     for (const i of reached) if (may(i) && ENDS.has(el(i))) walk([i], el(i) === "C" ? 0 : 1);
     return best.map((b) => b.way);
   };
-  let cut = -1;
   // (most structures have no such chain anywhere, and nothing more is asked of them)
-  if (!rows((i) => able[i], null, []).length) return null;
+  return rows((i) => able[i], null, []).length ? { el, able, senior, rows } : null;
+}
+
+/** Whether a structure has a chain named by replacement, its ions apart. */
+export const hasRows = (m: IdentityInput, near: Near, inRing: readonly boolean[]): boolean => !!rowsIn(m, near, inRing);
+
+/** The units and numbers a name is written from, with the chains named by replacement in their places; null where no such chain is the parent and there is no other. */
+export function withRows(m: IdentityInput, near: Near, inRing: readonly boolean[], naming: Naming): Naming | null {
+  const found = rowsIn(m, near, inRing);
+  if (!found) return null;
+  const { el, able, senior, rows } = found;
+  const all = groupsOf(m.atoms.map((a) => ({ ...a, hs: a.hs ?? 0, charge: a.charge ?? 0 })) as never, m.bonds as never, inRing);
+  const first = Math.min(...all.map((g) => g.rank));
+  const top = all.filter((g) => g.rank === first);
+  // (an acid's or a nitrile's carbon in a substituent is in no chain: it is "carboxy", "cyano")
+  const capped = (i: number) => el(i) === "C" && near[i].some((n) => n.order > 1 && el(n.to) !== "C") && (near[i].some((n) => n.order === 3 && el(n.to) === "N") || near[i].filter((n) => el(n.to) !== "C" && n.order === 1).some((n) => near[n.to].length === 1));
   const substituent = (x: number, from: number): Way[] => {
-    cut = from;
-    const own = el(x) === "C" && able[x] && near[x].find((n) => n.to === from)?.order === 1 ? rows((i) => able[i] && i !== from && !capped(i), x, []) : [];
+    const own = el(x) === "C" && able[x] && near[x].find((n) => n.to === from)?.order === 1 ? rows((i) => able[i] && i !== from && !capped(i), x, [], { cut: from }) : [];
     return own.length ? own : naming.substituent(x, from);
   };
 
@@ -117,7 +125,7 @@ export function withRows(m: IdentityInput, near: Near, inRing: readonly boolean[
   // (with as many of them the senior atom chooses, a ring before a chain only where they have the same: P-44.1.2, P-52.2.8. Where a chain has it,
   // the parent is the senior one of all chains, P-44.3, though that one has not the atom)
   const ring = other && (other.kind === "ring" || other.kind === "assembly") ? senior(other.principal.length ? other.atoms : [...m.atoms.keys()].filter((i) => inRing[i])) : null;
-  const chosen = (way: Way) => ring == null || senior(way.atoms) < ring || (m.atoms.some((_, i) => free(i) && senior([i]) < ring) && rows(free, null, top, ring).some((w) => w.principal.length === way.principal.length));
+  const chosen = (way: Way) => ring == null || senior(way.atoms) < ring || (m.atoms.some((_, i) => free(i) && senior([i]) < ring) && rows(free, null, top, { before: ring }).some((w) => w.principal.length === way.principal.length));
   const least = other ? other.principal.length : top.length;
   if (parents.length && (parents[0].principal.length > least || (parents[0].principal.length === least && chosen(parents[0])))) return { ...naming, parents, multiplied: false, substituent };
   return other && !naming.multiplied ? { ...naming, substituent } : null;
