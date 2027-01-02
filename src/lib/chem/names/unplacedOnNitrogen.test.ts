@@ -52,8 +52,62 @@ describe("a protecting group's short name is on nitrogen or oxygen only", () => 
   ["4-(Boc-aminomethyl)benzoic acid", "CC(C)(C)OC(=O)NCc1ccc(cc1)C(=O)O"],
 ]));
 
+describe("a mercapto group takes it before a hydroxy group and after an amine", () => {
+  first([
+    ["acetyl-3-mercaptopropionic acid", "CC(=O)SCCC(O)=O", 3],
+    ["trityl-3-mercaptopropionic acid", "OC(=O)CCSC(c1ccccc1)(c1ccccc1)c1ccccc1", 3],
+    ["acetyl-4-mercaptophenol", "CC(=O)Sc1ccc(O)cc1", 4],
+  ]);
+  all([["Boc-2-aminoethanethiol", "CC(C)(C)OC(=O)NCCS", "CC(C)(C)OC(=O)SCCN"]]);
+});
+
+describe("a short name before any compound with N, S or O is on one of them, whether it has a letter or not", () => all([
+  ["Boc-phenol", "CC(C)(C)OC(=O)Oc1ccccc1"],
+  ["Boc-pyrrole", "CC(C)(C)OC(=O)n1cccc1"],
+  ["Boc-piperidin-4-amine", "CC(C)(C)OC(=O)N1CCC(N)CC1", "CC(C)(C)OC(=O)NC1CCNCC1"],
+  ["N-Boc-piperidin-4-amine", "CC(C)(C)OC(=O)NC1CCNCC1", "CC(C)(C)OC(=O)N1CCC(N)CC1"],
+  ["N-Boc-4-aminobenzylamine", "CC(C)(C)OC(=O)NCc1ccc(N)cc1", "CC(C)(C)OC(=O)Nc1ccc(CN)cc1"],
+  ["4-Boc-amino-1-butanol", "CC(C)(C)OC(=O)NCCCCO"],
+  // (an amino acid's letter is its own nitrogen's, P-103.2.1)
+  ["N-Boc-4-amino-L-phenylalanine", "CC(C)(C)OC(=O)N[C@@H](Cc1ccc(N)cc1)C(O)=O"],
+]));
+
+describe("two groups without a place are on the amine, or on the amine and the hydroxy group", () => {
+  first([
+    ["dimethyl-4-aminobenzaldehyde", "CN(C)c1ccc(C=O)cc1", 5],
+    ["dimethyl-4-aminobenzoate", "CN(C)c1ccc(cc1)C([O-])=O", 5],
+    ["dibenzyl-4-aminobenzoic acid", "OC(=O)c1ccc(cc1)N(Cc1ccccc1)Cc1ccccc1", 5],
+    ["diacetyl-4-aminophenol", "CC(=O)Nc1ccc(OC(C)=O)cc1", 6],
+  ]);
+  all([
+    ["di-Boc-4-aminopyridine", "CC(C)(C)OC(=O)N(C(=O)OC(C)(C)C)c1ccncc1"],
+    ["dimethyl-2-aminoterephthalate", "COC(=O)c1ccc(C(=O)OC)c(N)c1"],
+  ]);
+});
+
+describe("a hydrazide without the prime is acylated on its outer nitrogen first (P-66.3.3.1)", () => all([
+  ["N-acetylbenzohydrazide", "CC(=O)NNC(=O)c1ccccc1", "CC(=O)N(N)C(=O)c1ccccc1"],
+  ["N-acetyl-4-aminobenzohydrazide", "CC(=O)NNC(=O)c1ccc(N)cc1", "CC(=O)Nc1ccc(cc1)C(=O)NN", "CC(=O)N(N)C(=O)c1ccc(N)cc1"],
+]));
+
+describe("an alkyl group beside a nitro group or on a sulfonamide", () => all([
+  ["methyl-2-amino-5-nitropyridine", "Cc1cc(cnc1N)[N+](=O)[O-]", "Cc1cc(N)ncc1[N+](=O)[O-]", "Cc1nc(N)ccc1[N+](=O)[O-]", "CNc1ccc(cn1)[N+](=O)[O-]"],
+  ["isopropyl-4-aminobenzenesulfonamide", "CC(C)c1cc(N)ccc1S(N)(=O)=O", "CC(C)c1cc(ccc1N)S(N)(=O)=O", "CC(C)Nc1ccc(cc1)S(N)(=O)=O", "CC(C)NS(=O)(=O)c1ccc(N)cc1"],
+]));
+
+describe("N before an alkyl group that has isomers and an ester's word is the n of that group as well", () => all([
+  ["N-butyl-4-aminobenzoate", "CCCCOC(=O)c1ccc(N)cc1", "CCCCNc1ccc(cc1)C([O-])=O"],
+  ["N-methyl-4-aminobenzoate", "CNc1ccc(cc1)C([O-])=O"],
+]));
+
+describe("three groups and the silicon they are on are one group before a parent without a place", () => {
+  all([["trimethylsilylbenzene", "C[Si](C)(C)c1ccccc1"], ["tributylstannylbenzene", "CCCC[Sn](CCCC)(CCCC)c1ccccc1"], ["trimethylsilyloxybenzene", "C[Si](C)(C)Oc1ccccc1"]]);
+  first([["trimethylsilylimidazole", "C[Si](C)(C)n1ccnc1", 4], ["trimethylsilyl-L-alanine", "C[C@H](N[Si](C)(C)C)C(O)=O", 3]]);
+});
+
 it("where there are more than eight places none is offered, and the place is asked for", () => {
   expect(ways("acetyl-2-aminofluorene")).toMatch(/does not say where "acetyl" is .* number of its place/);
+  expect(ways("cyclohexyl-3-aminopropanesulfonic acid")).toMatch(/does not say where "cyclohexyl" is/);
   expect(ways("N-acetyl-2-aminofluorene")).toEqual([id("CC(=O)Nc1ccc2-c3ccccc3Cc2c1")]);
 });
 

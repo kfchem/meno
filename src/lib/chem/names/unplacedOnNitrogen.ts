@@ -2,7 +2,7 @@
  * Groups that have no place, or only the letter of their atom, before a compound whose own amino or hydroxy group is a prefix:
  * "benzoyl-4-aminophenol", "N-acetyl-p-aminophenol", "O-methyl-4-hydroxybenzoic acid". The rules leave a place out only where no isomer can come of it
  * (P-14.3.4.4), and a letter is a place of the parent's own nitrogen (P-62.2.4.1.2), so that such names follow general use alone: an acyl group is on
- * the nitrogen, where that compound is acylated. Every other place the name can mean is given after it, and none is given where they are very many.
+ * the nitrogen, where that compound is acylated, then on sulfur, then on oxygen. Every other place the name can mean is given after it, and none is given where they are very many.
  */
 import type { IdentityInput } from "../identity";
 import { condensed } from "./derive";
@@ -20,10 +20,14 @@ type Place = { atom: number; rank: number };
 const MOST_OFFERED = 8;
 
 const LETTERED = /^((?:[a-z][a-z-]* )?)([NOS])(,\2)?-(.+)$/;
+/** "N-acetylbenzohydrazide", in one word. */
+const ON_HYDRAZIDE = /^N-((?:[a-z]*oyl|acetyl|formyl|tosyl|mesyl|[a-z]+sulfonyl))([a-z]+hydrazide)$/i;
 const FRONT = /^[a-z][a-z-]* /i;
 /** What a part begins with that is a compound by itself: its first place or hand, or its own amino group. */
 const A_PART = /^(?:\((?:\d*[RS],?)+\)-|[DL]-|DL-)?(?:\d|[omp]-|amino)/;
-const TWICE = /^(?:di-?|bis(?=[([]))/;
+const TWICE = /^(?:di-?|bis(?=[([]))/i;
+/** Chains that have an isomer, whose "n-" is written "N-" on many a bottle. */
+const N_ALKYL = /^(?:prop|but|pent|am|hex|hept|oct|non|dec|undec|dodec|cet|laur)yl$/i;
 
 /** Each way to part a name after a hyphen outside brackets. */
 function parted(text: string): [word: string, rest: string][] {
@@ -39,10 +43,13 @@ function parted(text: string): [word: string, rest: string][] {
 }
 
 function saidOf(name: string): Said[] {
+  const one = ON_HYDRAZIDE.exec(name);
+  if (one) return [{ front: "", letter: "N", n: 1, word: one[1], rest: one[2] }];
   const m = LETTERED.exec(name);
   if (m) return parted(m[4]).flatMap(([word, rest]) => (!m[3] ? [{ front: m[1], letter: m[2], n: 1, word, rest }] : m[2] === "N" && TWICE.test(word) ? [{ front: m[1], letter: m[2], n: 2, word: word.replace(TWICE, ""), rest }] : []));
   const first = FRONT.exec(name)?.[0] ?? "";
-  return (first ? ["", first] : [""]).flatMap((front) => parted(name.slice(front.length)).filter(([, rest]) => A_PART.test(rest)).map(([word, rest]) => ({ front, letter: "", n: 1, word, rest })));
+  return (first ? ["", first] : [""]).flatMap((front) => parted(name.slice(front.length)).filter(([word, rest]) => A_PART.test(rest) || ONLY_ON_HETERO.test(word.replace(TWICE, "")))
+    .flatMap(([word, rest]) => [{ front, letter: "", n: 1, word, rest }, ...(TWICE.test(word) ? [{ front, letter: "", n: 2, word: word.replace(TWICE, ""), rest }] : [])]));
 }
 
 const near = (m: IdentityInput, i: number) => m.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : []));
@@ -95,6 +102,13 @@ const hydroxys = (m: IdentityInput, element: string): Place[] => m.atoms.flatMap
   return a.el !== element || a.charge || hs(m, atom) !== 1 || !c || el(m, c.to) !== "C" || oxo(m, c.to) ? [] : [{ atom, rank: double(m, c.to) ? 4 : 5 }];
 });
 
+/** ... and the nitrogens of an amide, a sulfonamide or a hydrazide that are beside its C=O or SO2. */
+const amides = (m: IdentityInput, n: number): Place[] => m.atoms.flatMap((a, atom) => (a.el === "N" && !a.charge && hs(m, atom) >= n && near(m, atom).some((x) => oxo(m, x.to)) ? [{ atom, rank: 6 }] : []));
+/** An amino acid's own nitrogen, beside the carbon of its acid group or of that one's amide: the one the letter means (P-103.2.1). */
+const ofAminoAcid = (m: IdentityInput): boolean => m.atoms.some((a, i) => a.el === "N" && near(m, i).some((c) => near(m, c.to).some((x) => oxo(m, x.to) && near(m, x.to).filter((y) => /^[NO]$/.test(el(m, y.to))).length === 2)));
+
+const isIon = (m: IdentityInput) => m.atoms.reduce((sum, a) => sum + (a.charge ?? 0), 0) !== 0;
+
 const byRank = (places: Place[]) => [...places].sort((a, b) => a.rank - b.rank).map((p) => p.atom);
 
 function put(m: IdentityInput, atom: number, { of, lost }: Group, n: number): IdentityInput {
@@ -108,7 +122,7 @@ function put(m: IdentityInput, atom: number, { of, lost }: Group, n: number): Id
 export function onTheirNitrogen(name: string, all: NameRead, read: Read, once: (ways: IdentityInput[]) => Extract<NameRead, { readings: unknown }>["readings"]): NameRead {
   const has = "stopped" in all ? [] : all.readings;
   for (const { front, letter, n, word, rest } of saidOf(name)) {
-    if (letter && has.length && !(letter === "N" && /amin/i.test(rest))) continue;
+    if (letter && has.length && !(letter === "N" && /amin|hydrazid/i.test(rest))) continue;
     const group = groupOf(word, read);
     const r = group && read(front + rest);
     if (!group || !r || "stopped" in r) continue;
@@ -117,10 +131,18 @@ export function onTheirNitrogen(name: string, all: NameRead, read: Read, once: (
     if (group.kind === "residue" && has.length) continue;
     const bases = r.readings.map((x) => x.input);
     const on = (places: (m: IdentityInput) => Place[]) => once(bases.flatMap((m) => byRank(places(m)).map((atom) => put(m, atom, group, n))));
+    /** The group twice: on two places first, then twice on one nitrogen. */
+    const onTwo = () => once(bases.flatMap((m) => {
+      const places = byRank([...nitrogens(m, 1), ...hydroxys(m, "S"), ...hydroxys(m, "O")]);
+      const two = places.flatMap((a, i) => places.slice(i + 1).map((b) => put(put(m, a, group, 1), b, group, 1)));
+      return [...two, ...byRank(nitrogens(m, 2)).map((atom) => put(m, atom, group, 2))];
+    }));
     const known = (made: typeof has) => made.length > 0 && made.every((x) => has.some((y) => y.identity === x.identity));
     if (letter && !has.length) {
       const made = on((m) => (letter === "N" ? nitrogens(m, n) : hydroxys(m, letter)));
-      if (made.length && made.length <= MOST_OFFERED) return { readings: made };
+      // (and "N-butyl-" before an ester's word is as often the "n-" of butyl)
+      const ester = letter === "N" && n === 1 && !front && N_ALKYL.test(word) && /ate$/i.test(rest) ? read(`${word} ${rest}`) : null;
+      if (made.length && made.length <= MOST_OFFERED) return { readings: ester && !("stopped" in ester) ? once([...ester.readings.map((x) => x.input), ...made.map((x) => x.input)]) : made };
       continue;
     }
     const onN = on((m) => nitrogens(m, n));
@@ -128,26 +150,48 @@ export function onTheirNitrogen(name: string, all: NameRead, read: Read, once: (
       // (a letter is the place of an amine's, an amide's or an amino acid's nitrogen; a ring's atoms have numbers, and there it may be either)
       const ofRing = once(bases.flatMap((m) => m.atoms.flatMap((a, i) => (a.el === "N" && hs(m, i) >= n && inRing(m, i) ? [put(m, i, group, n)] : []))));
       const ofAmine = on((m) => nitrogens(m, n).filter((p) => !inRing(m, p.atom)));
-      if (!onN.length || ofAmine.some((x) => x.identity === has[0].identity)) continue;
+      if (!onN.length) continue;
+      if (ofAmine.some((x) => x.identity === has[0].identity)) {
+        // (the short names are written with the letter wherever they stand: "N-Boc-4-aminobenzylamine", "N-Boc-piperidin-4-amine")
+        if (!ONLY_ON_HETERO.test(word) || known(onN) || bases.some(ofAminoAcid)) continue;
+        return { readings: once([...has, ...onN].map((x) => x.input)) };
+      }
       if (ofRing.some((x) => x.identity === has[0].identity)) return { readings: once([...(group.kind === "acyl" ? onN : has), ...onN, ...has].map((x) => x.input)) };
       // (an amide that names its amine as a prefix has the letter for its own nitrogen alone, by the rule: "N-acetyl-4-aminobenzamide", P-66.1.1.3.1.1; the short names know no such rule)
-      if (group.kind === "acyl" && (!/amino/i.test(rest) || ONLY_ON_HETERO.test(word))) return { readings: once([...onN, ...has].map((x) => x.input)) };
+      // (a hydrazide is acylated on its outer nitrogen, N' by the rule, and the prime is left out as a rule: P-66.3.3.1)
+      if (group.kind === "acyl" && (!/amino(?!.*hydrazid)/i.test(rest) || ONLY_ON_HETERO.test(word))) return { readings: once([...onN, ...has].map((x) => x.input)) };
       continue;
     }
+    const short = ONLY_ON_HETERO.test(word);
+    const tooMany: NameRead = { stopped: { said: say.whereOn(word, rest), at: 0, to: name.length } };
     if (group.kind === "other") {
       // (an ester's word without its space is the ester; and where the name as it stands is not read, it is not for this to read)
-      if (!has.length || !onN.length || known(onN) || [...bases, ...has.map((x) => x.input)].some((m) => m.atoms.some((a) => a.charge)) || /(?:ate|ite)$/i.test(rest)) continue;
-      const ways = once([...has, ...onN].map((x) => x.input));
-      return ways.length > MOST_OFFERED ? all : { readings: ways };
+      // (two groups on an anion of one acid group are no esters)
+      const ions = has.filter((x) => isIon(x.input)).length;
+      if (!has.length || !onN.length || (/(?:ate|ite)$/i.test(rest) ? n === 1 || ions < has.length : ions || bases.some(isIon))) continue;
+      const more = [...onN, ...(n === 1 ? on((m) => [...hydroxys(m, "S"), ...amides(m, 1)]) : [])];
+      if (known(more)) continue;
+      // (two alkyl groups without a place are on the amine: "dimethyl-4-aminobenzaldehyde"; one may as well be on the ring)
+      const ways = once((n === 2 ? [...more, ...has] : [...has, ...more]).map((x) => x.input));
+      return ways.length > MOST_OFFERED ? tooMany : { readings: ways };
     }
+    // (an amino acid's own word and a peptide's have been read with the group on each of their nitrogens)
+    if (short && has.length && !A_PART.test(rest) && bases.some(ofAminoAcid)) continue;
+    if (group.kind === "held" && /(?:ate|ite)$/i.test(rest)) continue;
+    if (n === 2) {
+      const two = onTwo();
+      if (!two.length || known(two)) continue;
+      const ways = once([...two, ...(short ? [] : has)].map((x) => x.input));
+      return ways.length > MOST_OFFERED ? tooMany : { readings: ways };
+    }
+    const onS = on((m) => hydroxys(m, "S"));
     const onO = on((m) => hydroxys(m, "O"));
-    const first = onN.length ? onN : onO;
-    if (!first.length || (group.kind === "held" && /(?:ate|ite)$/i.test(rest))) continue;
+    const first = [onN, onS, onO].find((made) => made.length);
+    if (!first) continue;
     if (known(first) && has.length === 1) return all;
     // (a short name that stands on nitrogen or oxygen only has no place on carbon to offer)
-    if (known(first) && !ONLY_ON_HETERO.test(word)) return first[0].identity === has[0].identity ? all : { readings: once([...first, ...has].map((x) => x.input)) };
-    const ways = once([...onN, ...onO, ...(ONLY_ON_HETERO.test(word) ? [] : has)].map((x) => x.input));
-    return ways.length > MOST_OFFERED ? { stopped: { said: say.whereOn(word, rest), at: 0, to: name.length } } : { readings: ways };
+    const ways = once([...onN, ...onS, ...onO, ...(onN.length ? [] : on((m) => amides(m, 1))), ...(short ? [] : has)].map((x) => x.input));
+    return ways.length > MOST_OFFERED ? (known(first) && !short ? { readings: once([...first, ...has].map((x) => x.input)) } : tooMany) : { readings: ways };
   }
   return all;
 }
