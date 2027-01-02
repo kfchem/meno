@@ -10,7 +10,7 @@ import { STEROIDS_ONLY } from "./table/stereoparents";
 import { alkaloidSaid } from "./alkaloids";
 import { ACIDS_SAID, ALCOHOLS_ACIDS, ALKYL_CARBONATE, GAMMA_LACTONE, ON_ALCOHOL } from "./table/ketals";
 import { cipLabels } from "../cip";
-import { dihalideOf, dihalideSaid, sameLetters } from "./acylPairs";
+import { dianhydrideSaid, dihalideOf, dihalideSaid, sameLetters } from "./acylPairs";
 import { identity, symmetryOrbits, type IdentityInput } from "../identity";
 import { NotBuilt, type Piece } from "./build";
 import { benzenes } from "./rings";
@@ -280,7 +280,14 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
   const halides = dihalideSaid(name);
   const diacid = halides && read(halides.acid);
   if (diacid && "ways" in diacid) {
-    const ways = diacid.ways.flatMap((m) => dihalideOf(m, halides!.halogen) ?? []);
+    const ways = diacid.ways.flatMap((m) => dihalideOf(m, halides!.words));
+    if (ways.length) return { ways: once(ways) };
+  }
+  const chain = dianhydrideSaid(name)?.map(read);
+  if (chain?.every((r) => "ways" in r)) {
+    const [starts, middles, ends] = chain.map((r) => (r as { ways: IdentityInput[] }).ways);
+    // (the name does not say which group of the middle acid is beside which end: each way round)
+    const ways = middles.flatMap((m) => { const on = acidic(m); return on.length === 2 ? starts.flatMap((p) => ends.flatMap((q) => [on, [on[1], on[0]]].flatMap(([a, b]) => { const one = joined(m, p, ANHYDRIDE, a); return (one && joined(one, q, ANHYDRIDE, b)) ?? []; }))) : []; });
     if (ways.length) return { ways: once(ways) };
   }
   const text = textOf(name);
@@ -539,8 +546,8 @@ function acetalOf(m: IdentityInput, alcohol: IdentityInput, n: number): Identity
   return added(both, [], [{ a: c, b: one.atoms.length + lost, order: 1 }]);
 }
 
-function joined(m: IdentityInput, n: IdentityInput, row: Row): IdentityInput | null {
-  const [p, q] = [only(acidic(m)), only(acidic(n))];
+function joined(m: IdentityInput, n: IdentityInput, row: Row, p: number | null = only(acidic(m))): IdentityInput | null {
+  const q = only(acidic(n));
   if (p == null || q == null) return null;
   const size = m.atoms.length;
   const one = condensed(beside([m, n]), [p, size + q]);

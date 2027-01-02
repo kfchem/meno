@@ -217,7 +217,7 @@ describe("the name written", () => {
     expect(none("C1CC2C(C1)C3CCC2C3")).toBe("octahydro-1H-4,7-methanoindene");
     expect(none("C1COC2(O1)c1ccccc1C1(OCCO1)c1ccccc12")).toBe("Meno does not name this ring system yet.");
     expect(none("C[Se+](C)C")).toBe("Meno does not name ions yet.");
-    expect(none("CC(=O)OC(=O)CCC(=O)OC(C)=O")).toBe("Meno does not name anhydrides yet.");
+    expect(none("CC(=O)OC(=O)CC(CC(=O)OC(C)=O)C(=O)O")).toBe("Meno does not name anhydrides yet.");
     expect(none("C[CH2]")).toBe("Meno does not name radicals and atoms of an unusual valence yet.");
     expect(none("CC[C@@H](C)[S@](=O)c1ccccc1")).toBe("The configuration is one that Meno cannot say in a name yet.");
     expect(none("Cl[Pt]1(Cl)NCCN1")).toMatch(/^Meno does not name /);

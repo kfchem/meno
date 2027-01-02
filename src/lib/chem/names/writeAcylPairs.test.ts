@@ -53,7 +53,7 @@ describe("names of anhydrides and of halides of two acyl groups", () => {
   });
 
   // (an acid is senior to an anhydride and to a halide, an anhydride and an ester to a halide: P-41. Two anhydrides are P-65.7.6)
-  it.each(["CC(=O)OC(=O)CCC(=O)O", "CC(=O)OC(=O)CCC(=O)OC(C)=O", "ClC(=O)CC(C(=O)OC)CC(Cl)=O", "ClC(=O)CC(C(=O)O)CC(Cl)=O"])("%s has no name of this kind", (smiles) => {
+  it.each(["CC(=O)OC(=O)CCC(=O)O", "ClC(=O)CC(C(=O)OC)CC(Cl)=O", "ClC(=O)CC(C(=O)O)CC(Cl)=O"])("%s has no name of this kind", (smiles) => {
     const got = writeName(smilesInput(smiles));
     expect("name" in got ? got.name : "").not.toMatch(/anhydride$|dichloride$/);
   });
@@ -61,5 +61,28 @@ describe("names of anhydrides and of halides of two acyl groups", () => {
   // (the centre is R in the acid, where the ester's CO is before the acid's, and S in the anhydride: P-92.1.4)
   it("says no name where the acid's letter is another one than the compound's", () => {
     expect(writeName(smilesInput("C[C@H](C(=O)OC)C(=O)OC(C)=O"))).toHaveProperty("none");
+  });
+});
+
+/** Dianhydrides of a chain of three acids (P-65.7.6.1), from the end that is first by the alphabet. */
+describe("dianhydrides of chains", () => {
+  it.each([
+    ["CC(=O)OC(=O)CCCC(=O)OC(C)=O", "diacetic pentanedioic dianhydride", true],
+    ["CCCC(=O)OS(=O)(=O)CCS(=O)(=O)OC(C)=O", "acetic ethane-1,2-disulfonic butanoic dianhydride", true],
+    ["CC(=O)OC(=O)CC(=O)OC(=O)c1ccccc1", "acetic propanedioic benzoic dianhydride", true],
+    ["O=C(OC(=O)CC(=O)OC(=O)c1ccccc1)c1ccccc1", "dibenzoic propanedioic dianhydride", true],
+    ["FCC(=O)OC(=O)CCC(=O)OC(=O)CF", "bis(fluoroacetic) butanedioic dianhydride", false],
+    ["CCC[C@H](C)C(=O)OC(=O)CC(=O)OC(=O)[C@@H](C)CCC", "bis[(2S)-2-methylpentanoic] propanedioic dianhydride", false],
+  ] as const)("%s is %s", (smiles, name, preferred) => {
+    expect(writeName(smilesInput(smiles))).toMatchObject({ name, preferred });
+  });
+  it("reads both compounds where the middle acid's groups are not alike, and writes neither", () => {
+    const read = readName("acetic ethylbutanedioic propanoic dianhydride");
+    expect("readings" in read && read.readings.length).toBe(2);
+    expect(writeName(smilesInput("CCC(=O)OC(=O)CC(CC)C(=O)OC(C)=O"))).not.toHaveProperty("name");
+  });
+  it("gives no such name beside a free acid, for a longer chain or for a middle acid of one group", () => {
+    for (const smiles of ["CC(=O)OC(=O)CC(CC(=O)OC(C)=O)C(=O)O", "CC(=O)OC(=O)CCC(=O)OC(=O)CCC(=O)OC(C)=O", "OP(=O)(O)CC(=O)OC(=O)CC(=O)OC(=O)CP(=O)(O)O"]) expect(writeName(smilesInput(smiles))).not.toHaveProperty("name");
+    for (const name of ["diacetic butanoic dianhydride", "acetic butanedioic dianhydride"]) expect("readings" in readName(name), name).toBe(false);
   });
 });
