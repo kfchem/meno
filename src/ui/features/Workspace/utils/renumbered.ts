@@ -24,6 +24,7 @@ export const ATOM: Carried<Atom> = {
   chargeAt: SAME,
   stereoAt: SAME,
   stereoShown: SAME,
+  propertiesShown: SAME,
   typed: SAME,
   color: SAME,
   highlight: SAME,

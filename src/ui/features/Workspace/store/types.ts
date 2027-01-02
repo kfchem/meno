@@ -124,6 +124,8 @@ export type Atom = EditorAtom & {
   stereoAt?: MarkAt;
   /** Its R or S shown, where it is a stereocentre: asked for on it, its structure or a selection holding it (docs/EDITOR-2D.md, *R and S*). */
   stereoShown?: true;
+  /** Its structure's formula, weight and masses shown on a chip under it (docs/WORKSPACE.md, *Properties under a structure*; utils/propertiesShown): said by one of its atoms. */
+  propertiesShown?: true;
   /** What was typed for its label, where it was read as something else (obz, read as OBz): had back from its menu. */
   typed?: string;
   /** The colour its label - its charge too - is drawn in, where it is given one (#rrggbb). */
@@ -3216,6 +3218,8 @@ export type EditorState = {
   setAtomNumbers: (of: readonly { id: number; atoms?: readonly number[] }[], show: boolean, drawn?: readonly number[]) => void;
   /** The kind of number shown by every group holding the molecules in 3D and the drawn atoms given, by id (document `setAtomNumberKind`): one undo step. */
   setAtomNumberKind: (molecules: readonly number[], kind: AtomNumberKind, drawn?: readonly number[]) => void;
+  /** The properties of the structures holding the drawn atoms given shown on a chip under each, or hidden: one undo step (document `setPropertiesShown`). */
+  setPropertiesShown: (atoms: readonly number[], show: boolean) => void;
   setStereoShown: (of: { atoms?: readonly number[]; bonds?: readonly number[]; molecules?: readonly { id: number; atoms?: readonly number[]; bonds?: readonly number[] }[] }, show: boolean) => void;
   /**
    * Metal `metal` bound to a ring through all its atoms - one bond to a star

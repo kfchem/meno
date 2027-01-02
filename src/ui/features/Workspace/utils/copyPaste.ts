@@ -68,6 +68,7 @@ import { writtenTogether } from "./superposition3d";
 import { levelRead, type Levelled } from "../../../../lib/doc/level";
 import { typedAsNumber } from "./numberLook";
 import { namedBy, tiedAmong } from "./tiedCaptions";
+import { propertiesCopied } from "./propertiesShown";
 import { aroundRenumbered } from "./bracketsRound";
 import { mapNumbersWritten } from "./mapNumbersWritten";
 import { readMap, readStructureMaps } from "../chem/structureMaps";
@@ -108,7 +109,7 @@ export function partToCopy(drawn: Drawn, sel: Sel, around: number | null): Drawn
   const circles = fillsAmong(drawn.aromaticRings, atoms);
   const part = {
     // (a part of a repeat unit is none: its brackets stay with the unit it was taken from)
-    ...withWholeUnits(partOf(model, atoms), model),
+    ...propertiesCopied(withWholeUnits(partOf(model, atoms), model), model),
     ...(relations.length ? { relations } : {}),
     ...(Object.keys(fills).length ? { ringFills: fills } : {}),
     ...(Object.keys(circles).length ? { aromaticRings: circles } : {}),
@@ -584,7 +585,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     const q = p as { x?: unknown; y?: unknown } | undefined;
     return q && isNum(q.x) && isNum(q.y) && Math.hypot(q.x, q.y) < MARK_REACH ? { x: q.x, y: q.y } : undefined;
   };
-  const withMarks = <T extends { chargeAt?: unknown; stereoAt?: unknown; stereoShown?: unknown }>(x: T, keys: readonly ("chargeAt" | "stereoAt")[]): T => {
+  const withMarks = <T extends { chargeAt?: unknown; stereoAt?: unknown; stereoShown?: unknown; propertiesShown?: unknown }>(x: T, keys: readonly ("chargeAt" | "stereoAt")[]): T => {
     const out = { ...x };
     for (const k of keys) {
       const at = markAt(x[k]);
@@ -593,6 +594,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     }
     // (its R or S - E or Z - shown: only where it says so plainly)
     if (x.stereoShown !== true) delete out.stereoShown;
+    if (x.propertiesShown !== true) delete out.propertiesShown;
     return out;
   };
   const bondIds = new Set(bonds.map((b) => b.id));

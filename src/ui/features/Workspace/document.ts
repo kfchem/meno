@@ -74,6 +74,7 @@ import { sheetOf, sheetRoom } from "./utils/textSheets";
 import { nameInLines, namesJoined } from "./utils/nameFollows";
 import { mentionsSettled } from "./utils/mentions";
 import { tiedCaptionsSettled } from "./utils/tiedCaptions";
+import { propertiesSettled, withPropertiesShown } from "./utils/propertiesShown";
 import { bracketsSettled, unitRound } from "./utils/bracketsRound";
 import { holdsUnit, isRepeated, withoutUnits } from "../../../lib/chem/repeatCount";
 import { PICTURE_MEDIA, printedSize } from "../../../lib/picture/image";
@@ -321,7 +322,7 @@ export function createWorkspaceDocument(
       // (structures laid on each other, standing as one, as the edit leaves them: utils/superposition3d - before their frames are looked at, which go by where they stand)
       // (and each orbital pointing as its atom's bonds now have it: utils/orbitals)
       const members = repeatsSettled(membersSettled(withOneMagnification(orbitalsDocSettled(superpositionsHeld(held, before), before), before), before));
-      // (and words that belong to a structure where it now is: utils/tiedCaptions)
+      // (and words that belong to a structure where it now is: utils/tiedCaptions; and the chip of its properties said by an atom still there: utils/propertiesShown)
       // (and each label side set by hand that can no longer be drawn let go, as the edit leaves it - not while a move goes on: at its end)
       // (and an arrow between atoms on an H written in a label gone with that H: utils/relations)
       // (and the atom numbers shown, one kind in each group, written as the edit leaves the drawing: utils/drawnNumbers)
@@ -329,7 +330,7 @@ export function createWorkspaceDocument(
       // (and compounds' numbers in words, tied to them, as those compounds are numbered now: utils/mentions)
       // (and one name of a structure joined of two that each had one: utils/nameFollows)
       // (and brackets round what they are round, where the edit leaves it: utils/bracketsRound)
-      const settled = bracketsSettled(mentionsSettled(namesJoined(tiedCaptionsSettled(framesFitted(numbersSettled(mapsSettled(drawn, before), before), before, extentOf), before), before), before), before);
+      const settled = bracketsSettled(mentionsSettled(namesJoined(tiedCaptionsSettled(framesFitted(numbersSettled(mapsSettled(propertiesSettled(drawn, before), before), before), before, extentOf), before), before), before), before);
       // (and each slide's steps on what is still there, last: those on what a step gave, run again, on what it now gives - workflow/inPlace -
       //  and what the edit and its settling took away leaves them - presenting/slideSteps)
       // (and each column as high as what the edit leaves in it: presenting/columnFrame)
@@ -1675,6 +1676,12 @@ export function setForming3d(doc: WorkspaceDocument, id: number, atoms: readonly
     const left = forming!.filter(([p, q]) => formingKey(p, q) !== formingKey(a, b));
     return left.length ? { ...rest, forming: left } : rest;
   });
+}
+
+/** The properties of the structures holding the drawn atoms given shown on a chip under each, or hidden (utils/propertiesShown). */
+export function setPropertiesShown(doc: WorkspaceDocument, atoms: readonly number[], show: boolean): WorkspaceDocument {
+  const model = withPropertiesShown(doc.model, atoms, show);
+  return model === doc.model ? doc : { ...doc, model };
 }
 
 /**
