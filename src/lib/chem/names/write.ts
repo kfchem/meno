@@ -39,6 +39,7 @@ import { bracketed } from "./brackets";
 import { SPIROBI } from "./table/fusion";
 import { BRIDGES } from "./table/stereoparents";
 import { steroidOf, type Steroid, type Way as Laying } from "./writeStereoparents";
+import { chargeKind, endKind, onRoad, prefixKind } from "./writeRoads";
 import { SYMBOLS, placesNeeded, placesOf, symbols, withoutIsotopes, type Heavy, type Spot } from "./writeIsotopes";
 import { oxideWritten } from "./writeOxides";
 import { anhydrideWritten, dihalideWritten, oximeEsterWritten, imidoylHalideWritten, pseudohalideWritten } from "./acylPairs";
@@ -357,7 +358,8 @@ class Writer {
     // (held by a carbon with a double bond to N, it has the name of an imidic acid's acyl group, "ethanimidoyl", "benzenecarboximidoyl", P-65.1.7.2.2:
     // not built; only of an aldehyde's oxime on oxygen does the text show the other way, "(ethoxyimino)methyl", P-68.3.1.1.2)
     const imidic = this.m.atoms[x].el === "C" && order === 1 && !this.inRing(x, from) && /imino/.test(made.text) && this.near[x].some((n) => n.order === 2 && this.m.atoms[n.to].el === "N" && !this.inRing(x, n.to) && !(this.m.atoms[x].hs && this.m.atoms[from].el === "C" && this.near[n.to].some((o) => this.m.atoms[o.to].el === "O")));
-    const part = { ...made, sure: made.sure && !doubt && !imidic && !row && !twin && !ester && !hydrideUnsettled(this.m, x, false, (i) => this.near[i].some((n) => this.inRing(i, n.to))) };
+    const road = onRoad("prefix", prefixKind(this.m.atoms, this.near, x, from, this.near[x].some((n) => n.to !== from && this.inRing(x, n.to))));
+    const part = { ...made, sure: made.sure && road && !doubt && !imidic && !row && !twin && !ester && !hydrideUnsettled(this.m, x, false, (i) => this.near[i].some((n) => this.inRing(i, n.to))) };
     this.parts.set(key, part);
     return part;
   }
@@ -1035,7 +1037,9 @@ class Writer {
     // (trimethylsilanol, dimethylsilanediol, 1,1,1-trimethylsilanamine: P-63.1.3, P-68.2.5, P-62.2.1.2; of several N no name of the text shows both ways of the numbers)
     const onSilicon = w.kind === "atom" && this.m.atoms[w.atoms[0]].el === "Si" && (groups.every((g) => g.rank === CLASS.hydroxy) || (groups.length === 1 && groups[0].rank === CLASS.amine));
     const other = w.kind === "atom" && this.m.atoms[w.atoms[0]].el !== "C" && (!(groups.length === 0 || onSilicon) || hydrideUnsettled(this.m, w.atoms[0], true, () => true));
-    return { ...made, sure: made.sure && !doubt && !other && !kept && !(alike && !onSilicon && (ring || (ends > 0 && !silent))) && (ring?.sure ?? true) && !(row && !hydrazine && this.rowUnsettled(w, diazene ? groups : [])) && !(lettered && (numbered.length > 0 || ends > 1)) && !(ring && even && silent && on.length + groups.length > 0) && !(ring?.added && silent) && !this.unsettled(groups, on.length) && !(w.kind === "chain" && w.atoms.some((x) => this.unread(x, from ?? undefined))) && !this.replaced(w, groups) };
+    const kind = w.rings ? "rings in a row" : w.spiro ? "spiro" : w.kind === "atom" ? `atom ${this.m.atoms[w.atoms[0]].el}` : fused ? (w.open ? "bridged fused" : "fused") : cage ? "cage" : w.kind;
+    const road = (own?.row.rule ? true : onRoad("parent", `${kind}${hetero && w.kind !== "atom" ? " hetero" : ""}${w.kind === "ring" && !fused && !cage && !w.spiro && !w.rings && size > 10 ? " large" : ""}${ring && /hydro/.test(ring.before) ? " hydro" : ""}${ring?.added ? " added" : ""}`)) && groups.every((g) => onRoad("end", endKind(g.rank, w.kind === "ring")));
+    return { ...made, sure: made.sure && road && !doubt && !other && !kept && !(alike && !onSilicon && (ring || (ends > 0 && !silent))) && (ring?.sure ?? true) && !(row && !hydrazine && this.rowUnsettled(w, diazene ? groups : [])) && !(lettered && (numbered.length > 0 || ends > 1)) && !(ring && even && silent && on.length + groups.length > 0) && !(ring?.added && silent) && !this.unsettled(groups, on.length) && !(w.kind === "chain" && w.atoms.some((x) => this.unread(x, from ?? undefined))) && !this.replaced(w, groups) };
   }
 
   /**
@@ -1735,12 +1739,12 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
   const none = unsaid(m, fourOnN);
   // (von Baeyer's name of a bridged fused system is that of its ions and salts too)
   const part: typeof drafted = (of, four, like, all, caged = cage) => drafted(of, four, like, all, caged);
-  if (none === say.noSeveral) return saltWritten(m, part, (n, grouped = false) => times(n, grouped));
-  if (none === say.noIons && !fourOnN) return ionWritten(m, part, (n, grouped = false) => times(n, grouped));
+  if (none === say.noSeveral) return byRoad("salt", saltWritten(m, part, (n, grouped = false) => times(n, grouped)));
+  if (none === say.noIons && !fourOnN) return byRoad("ion", ionWritten(m, part, (n, grouped = false) => times(n, grouped)));
   if (none) return { none };
   const oxide = light || fourOnN || seen || whole ? null : oxideWritten(m, (rest, within, only) => draftedOnce(rest, apart, false, only != null ? { ...rest, only } : within && { ...rest, within, prefixed: true, ...(within.length === 2 ? { placed: within[0] } : {}) }), (n) => full(numeral(n)), byLocant);
-  if (oxide) return oxide;
-  const acyls = light || fourOnN || seen || whole || m.groups?.length ? null : (anhydrideWritten(m, drafted, (p, q) => byLetters({ text: p } as Part, { text: q } as Part)) ?? dihalideWritten(m, drafted) ?? pseudohalideWritten(m, drafted) ?? imidoylHalideWritten(m, drafted) ?? oximeEsterWritten(m, drafted, bracketed));
+  if (oxide) return byRoad("oxide", oxide);
+  const acyls = light || fourOnN || seen || whole || m.groups?.length ? null : (byRoad("anhydride", anhydrideWritten(m, drafted, (p, q) => byLetters({ text: p } as Part, { text: q } as Part))) ?? byRoad("two halides", dihalideWritten(m, drafted)) ?? byRoad("pseudohalide", pseudohalideWritten(m, drafted)) ?? byRoad("imidoyl halide", imidoylHalideWritten(m, drafted)) ?? byRoad("oxime ester", oximeEsterWritten(m, drafted, bracketed)));
   if (acyls) return acyls;
   const hands = m.atoms.flatMap((a, i) => (a.tetra ? [i] : []));
   const groups = m.groups ?? [];
@@ -1756,10 +1760,10 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
   try {
     const parents = groups.length || light ? [] : atomParents(m);
     const alike = parents[0]?.unsure && !cations && !seen ? severalAlike(m) : null;
-    if (alike) return alike;
+    if (alike) return byRoad("several esters of an oxoacid", alike);
     // (of several acids none of which comes first each gives a name, and the shortest is written, then the first by the alphabet)
     const made = parents.length > 1 ? parents.flatMap((p) => { const w = onParent(p); return w ? [w] : []; }) : [];
-    if (made.length) return made.sort((p, q) => p.name.length - q.name.length || (p.name < q.name ? -1 : 1))[0];
+    if (made.length) return byRoad("one of several oxoacids", made.sort((p, q) => p.name.length - q.name.length || (p.name < q.name ? -1 : 1))[0]);
     let own: AtomParent | null = parents[0] ?? null;
     let writer = new Writer(m, false, own ? beside(own.seen) : seen, false, whole, light?.heavy, apart, cage);
     if (own?.group && (writer.principal?.rank ?? Infinity) < own.group.before) {
@@ -1767,15 +1771,16 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
       own = null;
     }
     const first = parents.length || groups.length || light || fourOnN || seen || whole ? undefined : writer.principal;
-    const many = first?.away != null && ESTERS.includes(first.rank) ? estersAlike(m) ?? estersMixed(m) : null;
+    const many = first?.away != null && ESTERS.includes(first.rank) ? byRoad("esters of one diol", estersAlike(m)) ?? byRoad("different esters of one diol", estersMixed(m)) : null;
     if (many) return many;
     const several = parents.length || groups.length || light || fourOnN || seen || whole || apart || cage ? null : orNull(() => multipliedName(m, writer));
-    if (several) return several;
+    if (several) return byRoad("multiplied", several);
     let { name, sure, way, bare }: { name: string; sure: boolean; way?: Way; bare?: boolean } = own ? writer.onAtoms(own) : writer.name();
     // (of its two hands the one whose first centre is R is written, P-93.1.3)
     if (groups.length && /[RS]/.exec(name.replace(/\b[A-QT-Z]\w*/g, ""))?.[0] === "S") ({ name, sure, way, bare } = new Writer(m, true, undefined, false, undefined, light?.heavy, apart, cage).name());
     const kind = groups[0] && ROWS.filter((r) => r.kind === "stereo")[groups[0].kind === "and" ? 0 : 1].word;
-    return { name: (kind ?? "") + name, sure: sure && !writer.unranked(own?.on[0].atom), way, bare };
+    const road = own ? `atom parent ${own.word}` : groups.length ? "racemate" : !first ? "no suffix" : first.away != null ? `ester ${first.name}` : / (?:fluoride|chloride|bromide|iodide)$/.test(name) ? "halide" : "suffix";
+    return byRoad(road, { name: (kind ?? "") + name, sure: sure && !writer.unranked(own?.on[0].atom), way, bare });
   } catch (e) {
     if (e instanceof NoName) return { none: e.message };
     throw e;
@@ -2238,6 +2243,16 @@ export function writeName(input: IdentityInput): NameWritten {
 }
 
 /** The name by the systematic rules, of a peptide too. */
+const byRoad = <T extends { name: string; sure: boolean } | { none: string } | null>(road: string, made: T): T => (made && "name" in made ? { ...made, sure: made.sure && onRoad("whole", road) } : made);
+
+/** Whether each charge and each hand of the whole structure is of a kind that stands on a road. */
+function chargesAndHands(m: IdentityInput): boolean {
+  const near: { to: number; order: number }[][] = m.atoms.map(() => []);
+  for (const { a, b, order } of m.bonds) { near[a].push({ to: b, order }); near[b].push({ to: a, order }); }
+  return m.atoms.every((a, i) => (!a.charge || onRoad("charge", chargeKind(m.atoms, near, i))) && (!a.tetra || onRoad("hand", `${a.el}${a.charge ? "+" : ""}`))) &&
+    m.bonds.every((b) => !b.stereo || onRoad("hand", [m.atoms[b.a].el, m.atoms[b.b].el].sort().join("=")));
+}
+
 function bySystem(input: IdentityInput): NameWritten {
   const first = drafted(input);
   if ("none" in first) return first;
@@ -2252,7 +2267,7 @@ function bySystem(input: IdentityInput): NameWritten {
   }
   if (!made) return { none: light ? say.noIsotopes : say.noName };
   // (no name of a compound without carbon is said to be the preferred one, P-12.2)
-  return { name: made.name, preferred: made.sure && input.atoms.some((a) => a.el === "C") && !oxideBeside(input, made.name) && !("name" in lipidDrafted(input)) && ![natural, ofAminoAcid, onNamedSkeleton, (m: IdentityInput) => endOfAminoAcid(doublesDrawn(m))].some((of) => of(hydrogensFolded(light?.plain ?? input))) };
+  return { name: made.name, preferred: made.sure && chargesAndHands(doublesDrawn(hydrogensFolded(light?.plain ?? input))) && (!light || onRoad("whole", "isotopes")) && input.atoms.some((a) => a.el === "C") && !oxideBeside(input, made.name) && !("name" in lipidDrafted(input)) && ![natural, ofAminoAcid, onNamedSkeleton, (m: IdentityInput) => endOfAminoAcid(doublesDrawn(m))].some((of) => of(hydrogensFolded(light?.plain ?? input))) };
 }
 
 /** Of the names of a structure, which way it is made: by the systematic rules, or by those of its class (steroids, sugars, peptides and the others of P-100). */
