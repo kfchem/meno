@@ -2,13 +2,16 @@
 import { describe, expect, it } from "vitest";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import type { Drawn, Model } from "../store/types";
+import type { Drawn, Model, Molecule3D } from "../store/types";
+import { style3dOf } from "../style3dOf";
+import { seenFrame } from "../workflow/selectionSet";
 import { styleOf } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import type { Box } from "./extent";
 import { drawnFoot, freeRoomFor, pageBoxes, roomByItself, takenBy3d } from "./freePlace";
 import { CHIP_CLEAR, IN_LINE, propertiesBoxes } from "./propertiesPlace";
 import { labelBoxes } from "./labelBoxes";
+import { sheetRoom } from "./textSheets";
 
 const STYLE = styleOf(createEditorStore(createWorkspaceDocument()).getState().docStyle);
 /** Methanol, its middle at (0, 0), its properties shown or not. */
@@ -134,6 +137,32 @@ describe("a chip of properties beside its neighbours", () => {
     const [chip] = propertiesBoxes({ model: drawn(ethanol(0)), captions: words() }, STYLE);
     expect(chip.x0).toBeGreaterThan(b.x0);
     expect(propertiesBoxes({ model: drawn(ethanol(0)), captions: words({ of: { atom: 1 } }) }, STYLE)[0].x0).toBeCloseTo(b.x0, 6);
+  });
+
+  it("stands clear of a sheet of text, a molecule in 3D and the chip of a stack", () => {
+    const b = alone(ethanol(0));
+    const middle = (b.y0 + b.y1) / 2;
+    const model = drawn(ethanol(0));
+    const sheet = { id: 90, at: { x: b.x0 - 2 * L, y: b.y1 }, text: "As it was run on the larger scale." };
+    const [byText] = propertiesBoxes({ model, texts: [sheet] as never }, STYLE);
+    const room = sheetRoom(sheet)!;
+    expect(over(b, room)).toBe(true);
+    expect(Math.max(gapX(byText, room), gapY(byText, room))).toBeGreaterThanOrEqual(CHIP_CLEAR - 1e-6);
+
+    const hcn = { id: 91, at: { x: b.x0, y: middle }, atoms: [{ el: "H", x: -1.066, y: 0, z: 0 }, { el: "C", x: 0, y: 0, z: 0 }, { el: "N", x: 1.153, y: 0, z: 0 }], bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 3 }] } as unknown as Molecule3D;
+    const [by3d] = propertiesBoxes({ model, molecules3d: [hcn] }, STYLE);
+    const seen = seenFrame(hcn, style3dOf({}));
+    expect(over(b, seen)).toBe(true);
+    expect(Math.max(gapX(by3d, seen), gapY(by3d, seen))).toBeGreaterThanOrEqual(CHIP_CLEAR - 1e-6);
+
+    // (a stack beside the structure, at its height: its one line of a chip is met, where there are two records, and its structure is not)
+    const record = (n: number) => drawn(ethanol(0)).atoms.map((a) => ({ ...a, id: a.id + 50 + 10 * n, x: a.x + b.x0 + 0.3 * L, propertiesShown: undefined, stack: { id: 1, record: n } }));
+    const bonds = model.bonds.map((c) => ({ ...c, id: c.id + 50, a: c.a + 50, b: c.b + 50 }));
+    const of = (...atoms: object[]) => ({ atoms: [...model.atoms, ...atoms], bonds: [...model.bonds, ...bonds] }) as unknown as Model;
+    const [alongside] = propertiesBoxes({ model: of(...record(0)) }, STYLE);
+    const [byStack] = propertiesBoxes({ model: of(...record(0)), fullModel: of(...record(0), ...record(1)) as never }, STYLE);
+    expect(alongside).toEqual(b);
+    expect(byStack.x0).toBeGreaterThan(b.x0);
   });
 
   it("is placed after those to its left and above it, whichever was drawn first", () => {
