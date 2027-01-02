@@ -222,7 +222,15 @@ function drawn(way: number[][], free: boolean, own: (shapes: Shapes) => Shapes, 
   const held = choices(way, 2);
   if (held && !held.length) return null;
   const upright = (held ?? [undefined]).map((against): Put => ({ first: 0, against })).filter((put) => layouts(way, own(SHAPES), 0, put, flatFives)?.length);
-  if (upright.length) return upright.map((put) => ({ shapes: own(free ? { ...SHAPES, 4: FREE[4] } : SHAPES), off: 0, puts: [put], turned: false }));
+  if (upright.length) {
+    const ways = upright.map((put): Drawn => ({ shapes: own(free ? { ...SHAPES, 4: FREE[4] } : SHAPES), off: 0, puts: [put], turned: false }));
+    if (ways.length < 2) return ways;
+    // (every side faces its neighbour's in all of them: rings that share an upright side are in a row, whichever side was left open in putting them
+    // down, and a shorter row is one that was broken there)
+    const rows = ways.map((how) => rowOf(way, how, flatFives));
+    const most = Math.max(...rows.map((n) => n ?? 0));
+    return rows.includes(null) ? null : ways.filter((_, i) => rows[i] === most);
+  }
   // (which ring takes up what is out of shape goes by the one each is put down against: every way of it is asked, and all must reach a drawing and
   // say the same. Where no three rings but of six meet, it is enough to ask for each one first)
   const leaned = choices(way, 1);
@@ -282,10 +290,10 @@ export function longestRow(rings: readonly (readonly number[])[]): number | null
 }
 
 /** The longest row of one way of drawing a system; null where that cannot be said. */
-function rowOf(way: number[][], { shapes, off, puts, turned }: Drawn): number | null {
+function rowOf(way: number[][], { shapes, off, puts, turned }: Drawn, flatFives = true): number | null {
   let most = 0;
   for (const put of puts) {
-    const all = layouts(way, shapes, off, put, true);
+    const all = layouts(way, shapes, off, put, flatFives);
     if (!all) return null;
     for (const laid of all) most = Math.max(most, -counts(laid)[0]);
   }
