@@ -106,6 +106,8 @@ const THIO_ESTERS: Row[] = ([
 
 /** Carbonic and carbamic acid with sulfur for oxygen (P-65.2.1.2, P-65.2.1.4): a letter says on which element each hydrogen is where it can be on two, and without it the acid is given both ways. */
 const CARBON_THIOIC: Row[] = [
+  row("carbonazidic acid", "functional", "OC(=O)N=[N+]=[N-]", "P-65.2.1.4"),
+  row("carbonazidat(e)", "functional", "OC(=O)N=[N+]=[N-]", "P-65.2.1.4", "preferred", ["O", "", "", "", "", ""], { ester: true }),
   row("carbamodithioic acid", "functional", "SC(=S)N", "P-65.2.1.2", "preferred", ["", "", "", "N"]),
   row("carbamothioic s-acid", "functional", "SC(=O)N", "P-65.2.1.4", "preferred", ["", "", "", "N"]),
   row("carbamothioic o-acid", "functional", "OC(=S)N", "P-65.2.1.2", "preferred", ["", "", "", "N"]),
