@@ -1,6 +1,6 @@
 /**
  * Names as they stand on bottles and in experimental parts, where no rule makes them from their words or the rule's name has gone out of use:
- * read, and never written.
+ * read, and never written but for the anions without a mark of `OLDER_ANION`.
  */
 import type { Row } from "../table";
 import { none, old } from "./everyday";

@@ -1570,7 +1570,11 @@ function unsaid(m: IdentityInput, fourOnN: Charges = false): string | null {
 /** The name as it is put together, before it is read back: `written` is what there is to give. Where a row of like rings has none, each ring has its own. */
 export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean; bare?: boolean } | { none: string } {
   const small = fourOnN || seen || whole || cage ? null : smallNames(input);
-  return small?.name ? { name: small.name, sure: !!small.preferred } : draftedByRule(input, fourOnN, seen, whole, cage);
+  if (small?.name) return { name: small.name, sure: !!small.preferred };
+  const made = draftedByRule(input, fourOnN, seen, whole, cage);
+  // (heavy water: there is a name, and no way to say the isotopes in it)
+  const light = "none" in made && !fourOnN && !seen ? withoutIsotopes(hydrogensFolded(input)) : null;
+  return light && smallNames(light.plain)?.name ? { none: say.noIsotopes } : made;
 }
 
 /** The same by rule alone, where the compound has a name of its own too. */

@@ -58,6 +58,6 @@ describe("isotopes written before the part that holds them", () => {
   it("is refused in words where the isotopes cannot be said", () =>
     expect(written("CC(=O)O[2H]")).toBe("Meno does not yet know how to say in a name where the isotopes of this structure are."));
 
-  it("water has no name here with or without them, and the sentence is the plain one's", () =>
-    expect(writeNames(input("[2H]O[2H]"))).toEqual(writeNames(input("O"))));
+  it("heavy water has no name, and not that of water", () =>
+    expect(writeNames(input("[2H]O[2H]"))).toEqual({ none: "Meno does not yet know how to say in a name where the isotopes of this structure are." }));
 });

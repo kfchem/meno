@@ -510,7 +510,7 @@ export function saltWritten(m: IdentityInput, draft: Draft, times: Times): { nam
   const all = [...kinds].map(([key, k]) => ({ ...k, key, charge: chargeOf(k.m) }));
   const organic = (k: { m: IdentityInput }) => k.m.atoms.some((a) => a.el === "C");
   // (water beside one compound or salt: its hydrate)
-  const water = all.find((k) => k.m.atoms.length === 1 && k.key === WATER);
+  const water = all.find((k) => k.key === WATER);
   const others = all.filter((k) => k !== water);
   if (water && others.length && (others.some((k) => k.charge) || others.filter((k) => !HALIDES.some((r) => identity(structureOf(r)).text === k.key)).length === 1) && others.some((k) => k.n === 1)) {
     const dry = others.length === 1 ? draft(others[0].m) : saltWritten(beside(others.flatMap((k) => Array.from({ length: k.n }, () => k.m))), draft, times);
