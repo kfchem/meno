@@ -10,6 +10,7 @@ import { STEROIDS_ONLY } from "./table/stereoparents";
 import { alkaloidSaid } from "./alkaloids";
 import { ACIDS_SAID, ALCOHOLS_ACIDS, ALKYL_CARBONATE, GAMMA_LACTONE, ON_ALCOHOL } from "./table/ketals";
 import { cipLabels } from "../cip";
+import { dihalideOf, dihalideSaid, sameLetters } from "./acylPairs";
 import { identity, symmetryOrbits, type IdentityInput } from "../identity";
 import { NotBuilt, type Piece } from "./build";
 import { benzenes } from "./rings";
@@ -17,7 +18,7 @@ import * as say from "./refusals";
 import { beside, structureOf } from "./salts";
 import { fragmentOf, type Row } from "./table";
 import { ACID_SIDES, AMIDE_OF, ENDS_IN_ACID, GREEK_LETTERS, HALIDE_OF, ON_GROUPS, TWO_SIDED } from "./table/amino";
-import { ALCOHOL, ANHYDRIDE, ENDS_TODAY, ESTER, HYDRATE, HYDROXAMIC, isAcetal, MADE_WITH, MONOHYDRATE, N_OXIDE, OXIDE, PINACOL_ESTER } from "./table/everyday";
+import { ALCOHOL, ANHYDRIDE, PEROXYANHYDRIDE, ENDS_TODAY, ESTER, HYDRATE, HYDROXAMIC, isAcetal, MADE_WITH, MONOHYDRATE, N_OXIDE, OXIDE, PINACOL_ESTER } from "./table/everyday";
 import { textOf, Words } from "./words";
 
 type Stop = { said: string; at: number; to: number };
@@ -272,6 +273,12 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
   }
   const today = saidToday(name, read);
   if (today) return today;
+  const halides = dihalideSaid(name);
+  const diacid = halides && read(halides.acid);
+  if (diacid && "ways" in diacid) {
+    const ways = diacid.ways.flatMap((m) => dihalideOf(m, halides!.halogen) ?? []);
+    if (ways.length) return { ways: once(ways) };
+  }
   const text = textOf(name);
   const last = text.as.lastIndexOf(" ") + 1;
   // (a word of the table that has two words itself is that: "Boc anhydride")
@@ -329,7 +336,7 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
     }
     return none;
   }
-  if (row !== ANHYDRIDE) {
+  if (row !== ANHYDRIDE && row !== PEROXYANHYDRIDE) {
     const base = read(before);
     const front = "stopped" in base && row.structure?.startsWith("*=N") ? MADE_BOND.exec(before) : null;
     const bare = front && read(front[2]);
@@ -340,10 +347,10 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
   }
   const acid = (word: string) => read(`${word} acid`);
   const one = acid(before);
-  if (!("stopped" in one)) return given(one.ways.map((m) => (acidic(m).length === 1 ? joined(m, m) : within(m))));
+  if (!("stopped" in one)) return given(one.ways.map((m) => (acidic(m).length === 1 ? joined(m, m, row) : row === ANHYDRIDE ? within(m) : null)));
   for (let k = before.indexOf(" "); k > 0; k = before.indexOf(" ", k + 1)) {
     const [p, q] = [acid(before.slice(0, k)), acid(before.slice(k + 1))];
-    if (!("stopped" in p) && !("stopped" in q)) return given(p.ways.flatMap((m) => q.ways.map((n) => joined(m, n))));
+    if (!("stopped" in p) && !("stopped" in q)) return given(p.ways.flatMap((m) => q.ways.map((n) => joined(m, n, row))));
   }
   return stopped(one);
 }
@@ -526,7 +533,20 @@ function acetalOf(m: IdentityInput, alcohol: IdentityInput, n: number): Identity
   return added(both, [], [{ a: c, b: one.atoms.length + lost, order: 1 }]);
 }
 
-function joined(m: IdentityInput, n: IdentityInput): IdentityInput | null {
+function joined(m: IdentityInput, n: IdentityInput, row: Row): IdentityInput | null {
   const [p, q] = [only(acidic(m)), only(acidic(n))];
-  return p == null || q == null ? null : condensed(beside([m, n]), [p, m.atoms.length + q]);
+  if (p == null || q == null) return null;
+  const size = m.atoms.length;
+  const one = condensed(beside([m, n]), [p, size + q]);
+  const second = one.atoms.length;
+  const theirs = (i: number) => i >= size;
+  // (the second oxygen of a peroxyanhydride takes the first one's place on the second acid)
+  const made = row === ANHYDRIDE ? one : {
+    ...one,
+    atoms: [...one.atoms.map((a, i) => (theirs(i) && a.tetra ? { ...a, tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map((x) => (x === p ? second : x)) } } : a)), { ...one.atoms[p] }],
+    bonds: [...one.bonds.map((b) => (b.a === p && theirs(b.b) ? { ...b, a: second } : b.b === p && theirs(b.a) ? { ...b, b: second } : b)), { a: p, b: second, order: 1 }],
+  };
+  // (the letters of a name are the whole compound's: where one would be another in the acid, the name is not read from it)
+  const own = (i: number) => (i === q ? (row === ANHYDRIDE ? p : second) : size + i - (i > q ? 1 : 0));
+  return sameLetters(made, m, m.atoms.map((_, i) => i)) && sameLetters(made, n, n.atoms.map((_, i) => own(i))) ? made : null;
 }

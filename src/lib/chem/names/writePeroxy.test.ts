@@ -75,8 +75,8 @@ describe("names of hydroperoxides, peroxy acids and their esters written", () =>
     expect("names" in got && got.names.map((n) => n.name)).toEqual(names);
   });
 
-  // (an acyl group at each end is an anhydride's, P-65.7.4, and -OOH on a C=O that holds a second O is a carbonic acid's, P-65.2.1)
-  it.each(["CCC(=O)OOC(=O)CC", "COC(=O)OO"])("%s has no name yet", (smiles) => {
+  // (-OOH on a C=O that holds a second O is a carbonic acid's, P-65.2.1)
+  it.each(["COC(=O)OO"])("%s has no name yet", (smiles) => {
     expect(writeName(smilesInput(smiles))).toHaveProperty("none");
   });
 });

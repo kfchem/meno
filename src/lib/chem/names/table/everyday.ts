@@ -342,6 +342,7 @@ export const MONOHYDRATE = old("monohydrate", "derivative", "O", "P-14.8.2");
 export const OXIDE = old("oxide", "derivative", "*=O", "P-63.5");
 export const N_OXIDE = old("n-oxide", "derivative", "*[O-]", "P-62.5");
 export const ANHYDRIDE = old("anhydride", "derivative", "*O*", "P-65.7.1");
+export const PEROXYANHYDRIDE = old("peroxyanhydride", "derivative", "*OO*", "P-65.7.4");
 /** What is named after the compound it is made from, as a word of its own: `structure` takes the place of a ketone's or an aldehyde's oxygen. */
 export const DERIVATIVES: Row[] = [
   old("oxime", "derivative", "*=NO", "P-68.3.1.1.2"),
@@ -351,6 +352,7 @@ export const DERIVATIVES: Row[] = [
   OXIDE,
   N_OXIDE,
   ANHYDRIDE,
+  PEROXYANHYDRIDE,
   ESTER,
   ...ACETALS,
   HYDRATE,
