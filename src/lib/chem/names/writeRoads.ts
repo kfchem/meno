@@ -124,7 +124,7 @@ const PREFIX: Roads = {
   "P-68.4.3.8": ["S=N(C)"],
   "P-69.1": ["Pb-C()"],
   "P-73.1.2.1": ["P=C()"],
-  "P-73.7": ["C-N+()"],
+  "P-73.7": ["C-N+()", "C-S+(C,C)"],
   "P-92.2.1.1.1": ["C-Ge()"],
 };
 /** A retained parent stands on the rule of its own row in ./table. */
@@ -222,6 +222,7 @@ const CHARGE: Roads = {
   "P-73.2.2.3": ["N+(#N,C)"],
   "P-73.3.2": ["S+(=C,C)"],
   "P-73.4": ["As+(C,C,C,C)"],
+  "P-73.5.1.1": ["P+(C)"],
   "P-74.2.2.1.9": ["N+(=C,C,O-)"],
   "P-93.5.4.1": ["P+(C,C,C,C)"],
 };

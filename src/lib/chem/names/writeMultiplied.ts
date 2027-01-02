@@ -23,7 +23,7 @@ function sideOf(near: Near, x: number, y: number): Set<number> | null {
 
 /** The elements a link is held by while its parent is named alone: one that the parent does not have. */
 const MARKS = ["I", "Br", "Cl", "F"];
-/** An amine is held by a methyl group instead: with a halogen on its nitrogen it is of another class. */
+/** An amine is held by a methyl group instead, and a cation of one atom too: with a halogen on its nitrogen or phosphorus it is of another class. */
 const MARK_ON_AMINE = "C";
 
 /** The first of like parts as a compound of its own, a halogen (its last atom) where the middle was; `from`: the atom of the whole each is. */
@@ -61,7 +61,7 @@ export function likeParts(m: IdentityInput, units: readonly { atoms: readonly nu
       if (order !== 1 || own.has(y) || (!unit.atoms.includes(x) && m.atoms[x].el !== "N") || seen.has(`${x} ${y}`)) continue;
       const side = sideOf(near, x, y);
       const amine = m.atoms[x].el === "N" && !unit.atoms.includes(x) && near[x].every((n) => n.order === 1 && near[n.to].every((o) => o.order === 1 || m.atoms[o.to].el === "C"));
-      const mark = side && (amine ? MARK_ON_AMINE : MARKS.find((el) => ![...side].some((a) => m.atoms[a].el === el)));
+      const mark = side && (amine || (charged && unit.atoms.length === 1 && m.atoms[x].charge) ? MARK_ON_AMINE : MARKS.find((el) => ![...side].some((a) => m.atoms[a].el === el)));
       if (!side || !mark || ![...own].every((a) => side.has(a)) || !charged && [...side].some((a) => m.atoms[a].charge && near[a].every((n) => !m.atoms[n.to].charge))) continue;
       const half = halfOf(m, side, x, mark), { text } = identity(half), kind = kindOf(side);
       const links: Link[] = [{ x, y }], sides = [side];

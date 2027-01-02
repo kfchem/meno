@@ -33,7 +33,7 @@ const SUFFIX: typeof ONIUM = [
 ];
 const SEVERAL: typeof ONIUM = [
   // (P-73.5.1.2)
-  ["N1,N1,N1,N6,N6,N6-hexamethylhexane-1,6-bis(aminium)", "C[N+](C)(C)CCCCCC[N+](C)(C)C", false],
+  ["N1,N1,N1,N6,N6,N6-hexamethylhexane-1,6-bis(aminium)", "C[N+](C)(C)CCCCCC[N+](C)(C)C", true],
   // (P-72.2.2.2.2)
   ["ethane-1,2-bis(thiolate)", "[S-]CC[S-]", false],
   // (on one parent, the charges before the ending: P-73.1.1.2, P-73.5.1.3, P-73.5.3.1)
@@ -71,6 +71,6 @@ describe("names written of cations", () => {
 
   it("names a salt by them", () => {
     expect(written("CC[S+](C)C.[I-]")).toEqual(["ethyldi(methyl)sulfanium iodide", true]);
-    expect(written("C[N+](C)(C)CCCC[N+](C)(C)C.[Br-].[Br-]")).toEqual(["N1,N1,N1,N4,N4,N4-hexamethylbutane-1,4-bis(aminium) dibromide", false]);
+    expect(written("C[N+](C)(C)CCCC[N+](C)(C)C.[Br-].[Br-]")).toEqual(["N1,N1,N1,N4,N4,N4-hexamethylbutane-1,4-bis(aminium) dibromide", true]);
   });
 });
