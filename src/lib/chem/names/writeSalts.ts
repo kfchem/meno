@@ -538,6 +538,21 @@ function* hydronated(word: string): Generator<{ word: string; k: number; at: num
   }
 }
 
+/** Whether these atoms are in one ring system, or in rings joined by single bonds only, as bipyridine's are. */
+function inOneRow(m: IdentityInput, charged: readonly number[], ringed: readonly boolean[]): boolean {
+  const met = new Set([charged[0]]);
+  for (const x of met) for (const b of m.bonds) if ((b.a === x || b.b === x) && ringed[b.a] && ringed[b.b]) met.add(b.a === x ? b.b : b.a);
+  return charged.every((i) => met.has(i));
+}
+
+/** A name with two charges of its rings said, both on one ring or a row of them, "piperazine-1,4-diium-2-carboxylate", or each on its own. */
+function* twiceHydronated(word: string, times: Times, together: boolean): Generator<string> {
+  if (!together) { yield* ringsCharged(word, 2, false); return; }
+  const ends = [...word.matchAll(/[a-z]\]?-\d+'*(?:,\d+'*)*-(?=[a-z])/g)].map((x) => x.index! + x[0].indexOf("-"));
+  // (the e that "-yl" took away is there again before "di", P-16.7.1)
+  for (const at of ends) { const before = word.slice(0, at); for (const pair of pairsOn(before)) yield `${beforeEnding(before.replace(/([^e\]])(\]?)$/, "$1e$2"))}-${pair}-${times(2)}${HYDRON.word}${word.slice(at)}`; }
+}
+
 /**
  * A zwitterion: named as the anion (P-41, P-74.1.2, P-74.1.3), its cations as prefixes, or, where the charge is a ring's, on that ring's name.
  */
@@ -548,7 +563,7 @@ function zwitterionNamed(m: IdentityInput, draft: Draft, reads: (word: string, e
   const [minus, plus] = [of(-1), of(1)];
   const inRing = plus.filter((i) => ringed[i]);
   // (a ring with its charge on O or S is the parent, and the acid's anion a group on it: "3-(carboxylatomethyl)chromenylium")
-  if (!minus.length || inRing.length > 1 || minus.length < plus.length || inRing.some((i) => m.atoms[i].el !== "N")) return null;
+  if (!minus.length || inRing.length > 2 || inRing.some((i) => m.atoms[i].el !== "N")) return null;
   const plain = discharged(m, [...minus, ...inRing]);
   if (ofThioAcid(plain, minus, ringed)) return null;
   const { seen = plain, all } = chargedFirst(plain, minus, ringed);
@@ -563,9 +578,10 @@ function zwitterionNamed(m: IdentityInput, draft: Draft, reads: (word: string, e
   const near = nearOf(m), beside = (x: number) => near[x].map((n) => n.to);
   // (an amino acid has a name of its own, P-103.1; a cation with groups has two, P-73.6)
   const amino = minus.some((o) => beside(o).some((c) => beside(c).some((x) => beside(x).some((n) => plus.includes(n)) && !m.bonds.some((b) => b.order > 1 && (b.a === x || b.b === x)))));
-  const simple = plus.every((i) => inRing.includes(i) || m.atoms[i].hs === 3);
+  const simple = plus.length <= minus.length && inRing.length < 2 && plus.every((i) => inRing.includes(i) || m.atoms[i].hs === 3);
   const settled = (made: { sure: boolean }, to?: Row) => made.sure && all && !amino && simple && (!to || to.kind !== "ion" || (minus.length === 1 && to.structure !== "*[O-]"));
-  for (const made of new Set([low, usual])) {
+  // (two of one ring have the lowest places there are as its atoms do)
+  for (const made of new Set(inRing.length > 1 ? [usual] : [low, usual])) {
     if ("none" in made || hydrogenAt(made.name) > hydrogenAt(usual.name)) continue;
     const words: { word: string; to?: Row }[] = [anionOf(made.name, minus.length, times), withoutHydrogens(made.name, minus.length)].flatMap((word) => (word ? [{ word }] : []));
     for (const { from, to } of ENDINGS) if (made.name.endsWith(from) && to.ion !== "cation") words.push({ word: made.name.slice(0, -from.length) + full(to.word), to });
@@ -574,6 +590,7 @@ function zwitterionNamed(m: IdentityInput, draft: Draft, reads: (word: string, e
       // (a number of charges behind the name would take one of a prefix's away again)
       const exact = ended.has(word) || undefined;
       if (!inRing.length) { if (reads(word, exact)) return { word, sure: !ended.has(word) && settled(made, to) }; continue; }
+      if (inRing.length > 1) { for (const way of twiceHydronated(word, times, inOneRow(m, inRing, ringed))) if (reads(way, exact)) return { word: way, sure: false }; continue; }
       for (const said of withAndWithout(word)) for (const way of hydronated(said)) if (reads(way.word, exact)) return { word: way.word, sure: said === word && !ended.has(word) && settled(made, to) && way.k === 1 && !way.at };
     }
   }
@@ -592,6 +609,8 @@ function severalKinds(m: IdentityInput, draft: Draft, reads: (word: string, exac
   const others = held.filter((i) => m.atoms[i].charge !== -1);
   if (!minus.length || others.some((i) => m.atoms[i].charge !== 1)) return null;
   if (others.some((i) => ringed[i])) {
+    // (beside an acid's anion the ring of a charged N is a prefix, as every cation, P-74.1.3: of such a parent no name)
+    if (others.every((i) => !ringed[i] || m.atoms[i].el === "N")) return null;
     // (the ring with its charge is the parent, and every acid on it is said as its anion)
     const made = draft(discharged(m, minus));
     const word = "none" in made ? "" : withAnions(made.name);
@@ -674,7 +693,7 @@ function anyIon(m: IdentityInput, draft: Draft, reads: (word: string, exact?: tr
   if (charge !== holders(m).reduce((n, i) => n + m.atoms[i].charge!, 0)) return anionNamed(m, draft, reads);
   const signs = new Set(m.atoms.map((a, i) => (near[i].some((c) => c !== 0) ? 0 : Math.sign(a.charge ?? 0))));
   const nitride = m.atoms.findIndex((a, i) => a.el === "N" && a.charge === -1 && near[i].every((c) => !c));
-  return (signs.has(1) && signs.has(-1) ? (charge > 0 ? null : zwitterionNamed(m, draft, reads, times)) : ionNamed(m, draft, readsAs, times)) ?? (near.every((_, i) => !m.atoms[i].charge || i === nitride || near[i].includes(-m.atoms[i].charge!)) && nitride >= 0 ? onNitride(m, nitride, draft, (word) => reads(word, true)) : null) ?? severalKinds(m, draft, reads, times, ofClass) ?? anionNamed(m, draft, reads);
+  return (signs.has(1) && signs.has(-1) ? zwitterionNamed(m, draft, reads, times) : ionNamed(m, draft, readsAs, times)) ?? (near.every((_, i) => !m.atoms[i].charge || i === nitride || near[i].includes(-m.atoms[i].charge!)) && nitride >= 0 ? onNitride(m, nitride, draft, (word) => reads(word, true)) : null) ?? severalKinds(m, draft, reads, times, ofClass) ?? anionNamed(m, draft, reads);
 }
 
 type Written = { name: string; sure: boolean } | { none: string };
