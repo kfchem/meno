@@ -40,6 +40,7 @@ import { useConversationLit } from "./conversationLit";
 import { pairMiddles, ThinStrokes, thinStroke, widensAbout } from "./drawnInk";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { orbitalDrag, type InHand } from "./orbitalDrag";
+import { lineLight } from "./lineLight";
 import { polyTriangles } from "./polyTriangles";
 import { pressHeld } from "./pressHeld";
 import { SHADE } from "./selectionShade";
@@ -502,7 +503,7 @@ function useLobes(d: OrbitalDrawn, width: number): Made {
     return {
       fills: fills.map((f) => geometryOf(f)),
       lines: edges.map((pts) => geometryOf(strokeTriangles(pts, true, width), true)),
-      halo: geometryOf(joined(edges.map((pts) => strokeTriangles(pts, true, HALO * d.bond)))),
+      halo: geometryOf(joined(edges.map((pts) => lineLight(pts, true, HALO * d.bond)))),
       hit: geometryOf(joined(fills)),
     };
   }, [d, width]);
