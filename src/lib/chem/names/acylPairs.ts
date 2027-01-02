@@ -7,7 +7,7 @@ import { cipLabels } from "../cip";
 import type { IdentityInput } from "../identity";
 import { CLASS, groupsOf } from "../perception/locantGroups";
 import { DIACYL, DIHALIDES, PSEUDOHALIDES } from "./table/acylWords";
-import { ANHYDRIDE, PEROXYANHYDRIDE } from "./table/everyday";
+import { ANHYDRIDE, PEROXYANHYDRIDE, THIOANHYDRIDE } from "./table/everyday";
 
 type Draft = (m: IdentityInput) => { name: string; sure: boolean } | { none: string };
 type Written = { name: string; sure: boolean } | null;
@@ -57,13 +57,15 @@ function acidOf(m: IdentityInput, c: number, o: number, as: Partial<IdentityInpu
   return { acid: { atoms, bonds }, from };
 }
 
-/** "Acetic benzoic anhydride", "benzoic peroxyanhydride": null where there is no such group, more than one, or one senior to it. `order`: which of two names is first by the alphabet. */
+/** "Acetic benzoic anhydride", "benzoic peroxyanhydride", "benzoic thioanhydride" (P-65.7.3): null where there is no such group, more than one, or one senior to it. `order`: which of two names is first by the alphabet. */
 export function anhydrideWritten(m: IdentityInput, draft: Draft, order: (p: string, q: string) => number): Written {
-  const bare = (i: number) => m.atoms[i].el === "O" && !m.atoms[i].charge && near(m, i).length === 2 && near(m, i).every((n) => n.order === 1);
+  const bare = (i: number, el = "O") => m.atoms[i].el === el && !m.atoms[i].charge && near(m, i).length === 2 && near(m, i).every((n) => n.order === 1);
   const links = m.atoms.flatMap((_, o) => {
-    if (!bare(o)) return [];
+    const thio = bare(o, "S");
+    if (!thio && !bare(o)) return [];
     const [p, q] = near(m, o).map((n) => n.to);
     if (acyl(m, p, o) && acyl(m, q, o)) return [[p, o, o, q]];
+    if (thio) return [];
     const far = bare(q) ? q : bare(p) ? p : -1;
     const [c, d] = far < o ? [-1, -1] : [far === q ? p : q, near(m, far).find((n) => n.to !== o)!.to];
     return c >= 0 && acyl(m, c, o) && acyl(m, d, far) ? [[c, o, far, d]] : [];
@@ -74,7 +76,7 @@ export function anhydrideWritten(m: IdentityInput, draft: Draft, order: (p: stri
   const made = [acidOf(m, p, o), acidOf(m, q, x)].map(({ acid, from }) => (sameLetters(m, acid, from) ? draft(acid) : { none: "" }));
   const names = made.flatMap((n) => ("name" in n && ACID.test(n.name) ? [n.name.replace(ACID, "$1")] : []));
   if (names.length < 2) return null;
-  return { name: `${[...new Set(names.sort(order))].join(" ")} ${(o === x ? ANHYDRIDE : PEROXYANHYDRIDE).word}`, sure: made.every((n) => "sure" in n && n.sure) };
+  return { name: `${[...new Set(names.sort(order))].join(" ")} ${(m.atoms[o].el === "S" ? THIOANHYDRIDE : o === x ? ANHYDRIDE : PEROXYANHYDRIDE).word}`, sure: made.every((n) => "sure" in n && n.sure) };
 }
 
 /** The two halogens alike of an acid's two acyl groups with an OH in the place of each, or the other way round. */

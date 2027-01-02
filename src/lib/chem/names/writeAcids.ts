@@ -44,18 +44,19 @@ const HYDROXYLAMINE = MADE_WITH.oxime.of;
 
 /**
  * The atoms of H2N-O-C, where that is the parent: "O-methylhydroxylamine" (P-68.3.1.1.1.2), one of them and no group of its class
- * or a senior one beside it (then it is "aminooxy"). An acyl group on the O makes a ketone or an acid's group of it, and is not this.
+ * or a senior one beside it (then it is "aminooxy"). An acyl group on the O gives a name for general use, "O-benzoylhydroxylamine", the preferred one being a ketone's.
  */
-function hydroxylamineOf(m: IdentityInput, near: readonly { to: number; order: number }[][]): { n: number; o: number; on: number } | null {
+function hydroxylamineOf(m: IdentityInput, near: readonly { to: number; order: number }[][]): { n: number; o: number; on: number; acyl: boolean } | null {
   const el = (i: number) => m.atoms[i].el;
   const n = m.atoms.findIndex((a, i) => a.el === "N" && !a.charge && near[i].length === 1 && near[i][0].order === 1 && el(near[i][0].to) === "O" && near[near[i][0].to].length === 2);
   if (n < 0 || m.atoms.some((a) => a.charge && a.el !== "N" && a.el !== "O") || m.atoms.some((a) => !/^(C|H|N|O|S|F|Cl|Br|I)$/.test(a.el))) return null;
   const o = near[n][0].to;
   const on = near[o].find((x) => x.to !== n)!.to;
-  if (el(on) !== "C" || near[on].some((x) => x.order > 1 && el(x.to) !== "C")) return null;
+  const acyl = near[on].some((x) => x.order === 2 && el(x.to) === "O") && near[on].every((x) => x.to === o || (x.order === 2 ? el(x.to) === "O" : x.order === 1 && el(x.to) === "C"));
+  if (acyl ? !/^[CS]$/.test(el(on)) : el(on) !== "C" || near[on].some((x) => x.order > 1 && el(x.to) !== "C")) return null;
   const ringed = m.atoms.map((_, i) => near[i].some((x) => joined(near, x.to, i, i)));
-  const beside = groupsOf(m.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, charge: a.charge })), m.bonds, ringed, true).filter((g) => !g.atoms.includes(n));
-  return beside.some((g) => g.rank <= CLASS.amine) ? null : { n, o, on };
+  const beside = groupsOf(m.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, charge: a.charge })), m.bonds, ringed, true).filter((g) => !g.atoms.includes(n) && !(acyl && g.atoms.includes(on)));
+  return beside.some((g) => g.rank <= CLASS.amine) ? null : { n, o, on, acyl };
 }
 
 /**
@@ -87,7 +88,7 @@ export function atomParents(m: IdentityInput): AtomParent[] {
     bonds: m.bonds.map((b) => (change.has(b.a) && change.has(b.b) ? { ...b, order: 1 } : b)),
   });
   const ether = hydroxylamineOf(m, near);
-  if (ether) return [{ word: HYDROXYLAMINE, esters: [], kept: 0, on: [{ atom: ether.o, groups: [ether.on] }], letters: true, room: 0, seen: like(new Map([[ether.n, { el: "C", hs: 3 }], [ether.o, { el: "C", hs: 2 }]])), after: CLASS.amine }];
+  if (ether) return [{ word: HYDROXYLAMINE, esters: [], kept: 0, on: [{ atom: ether.o, groups: [ether.on] }], letters: true, room: 0, seen: like(new Map([[ether.n, { el: "C", hs: 3 }], [ether.o, { el: "C", hs: 2 }]])), ...(ether.acyl ? { after: CLASS.urea, unsure: true as const } : { after: CLASS.amine }) }];
   const nitrous = nitrousAmideOf(m, near);
   if (nitrous) {
     const { n, x, oxygens: of } = nitrous;
