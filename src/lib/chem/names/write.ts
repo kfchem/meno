@@ -456,8 +456,11 @@ class Writer {
     for (const row of ROWS) {
       if (row.kind !== "acyl") continue;
       const f = fragmentOf(row);
-      if (f.atoms.some((a) => a.el === "N") !== (amide != null)) continue;
-      const on = this.near[x].filter((n) => n.to !== from);
+      // (the =NH of "methanesulfonimidoyl" is no amide's, P-65.3.2.2.2; with a group of its own it is not built, and with no class before a ketone's the sulfur is the parent, P-68.4.3.6)
+      const imidic = f.bonds.some((b) => b.order === 2 && [b.a, b.b].some((a) => f.atoms[a].el === "N")) && this.m.atoms[x].el === "S";
+      const all = this.near[x].filter((n) => n.to !== from);
+      const on = imidic ? all.filter((n) => !(n.order === 2 && this.m.atoms[n.to].el === "N" && this.near[n.to].length === 1 && !this.m.atoms[n.to].charge)) : all;
+      if (imidic ? amide != null || all.length - on.length !== 1 || (this.principal?.rank ?? Infinity) >= CLASS.ketone : f.atoms.some((a) => a.el === "N") !== (amide != null)) continue;
       const rest = on.filter((n) => n.order === 1);
       const oxygens = on.filter((n) => n.order === 2 && this.m.atoms[n.to].el === "O").length;
       if (rest.length !== 1 || oxygens !== on.length - 1 || oxygens !== f.atoms.filter((a) => a.el === "O").length || !/^[CN]$/.test(this.m.atoms[rest[0].to].el)) continue;
@@ -471,10 +474,10 @@ class Writer {
       if (!units.length) throw new NoName(say.noRing);
       const named = this.best(units.map((w) => this.unit(w, end ? from : x, row, amide == null ? null : { n: from, acyl: x, on: amide })));
       const l = end ? undefined : this.centres.get(x);
-      if (!l) return { ...named, plain: named.plain && end };
+      if (!l) return { ...named, plain: named.plain && end, sure: named.sure && !imidic };
       // (the letter of the sulfur stands before its group, P-91.3; beside one of the group's own chain no rule shows the order)
       if (named.marks) throw new NoName(say.noConfiguration);
-      return { ...named, text: `(${l})-${named.text}`, plain: false, hand: { l, bare: named.text } };
+      return { ...named, text: `(${l})-${named.text}`, plain: false, sure: named.sure && !imidic, hand: { l, bare: named.text } };
     }
     return null;
   }
@@ -1537,7 +1540,7 @@ class Writer {
   /** The name on a parent of ./writeAcids: its groups, and an ester's words before them. */
   onAtoms(p: AtomParent): { name: string; sure: boolean } {
     const first = this.principal;
-    if (first && first.rank <= p.after) throw new NoName(say.noClass("oxoacid"));
+    if (first && first.rank <= p.after) throw new NoName(p.hydride ? say.noGroupOn("S") : say.noClass("oxoacid"));
     // (the acid and its esters' atoms are no units of a chain, P-51.4.1.1)
     const acid = new Set(p.on.map(({ atom }) => atom));
     for (const x of acid) for (const n of this.near[x]) if (this.m.atoms[n.to].el !== "C") acid.add(n.to);
@@ -1561,9 +1564,11 @@ class Writer {
     const placed = p.onOxygen || (row > 0 && !(p.kept === 0 && esters.every((e) => e.part.text === esters[0].part.text)));
     const own = text + (text && /^\W/.test(p.word) ? "-" : "") + p.word;
     // (the letter of phosphorus: before the oxide's name, P-93.2.3, and before the whole of an acid's own words, which are in brackets, P-93.2.4)
-    const letter = row || this.m.atoms[p.on[0].atom].el !== "P" ? undefined : this.centres.get(p.on[0].atom);
-    const said = !letter ? own : `(${letter})-${p.word === PHOSPHANE_OXIDE ? own : bracketed(own)}`;
+    const hydride = p.hydride || p.word === PHOSPHANE_OXIDE;
+    const letter = row || !(p.hydride || this.m.atoms[p.on[0].atom].el === "P") ? undefined : this.centres.get(p.on[0].atom);
+    const said = !letter ? own : `(${letter})-${hydride ? own : bracketed(own)}`;
     // (the rules show it of an ester whose acid has groups of carbon alone)
+    // (and no example has a sulfur with =N- and a letter)
     const shown = !letter || p.word === PHOSPHANE_OXIDE || (esters.length > 0 && items.length > 0 && !p.letters && !p.onOxygen);
     return { name: (esters.length ? `${apart(esters, placed ? "always" : false)} ` : "") + (p.kept ? `${times(p.kept, false)}${KEPT_HYDROGEN} ` : "") + said, sure: !p.unsure && !rowed && shown && [...items, ...esters].every((i) => i.part.sure) };
   }
