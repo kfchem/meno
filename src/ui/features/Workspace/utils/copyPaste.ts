@@ -21,6 +21,7 @@ import { electronsSaid, inCurrentForm, pairsSaid, RECORD } from "../../../../lib
 import { arrangementsSettled } from "./arrangementsSettled";
 import { valuesReadAnew } from "./valuesReadAnew";
 import { handsSettled } from "./handsSettled";
+import { tiesSettled } from "./tiesSettled";
 import { circlesOn, fillsAmong, ringKeyReads, ringsOf } from "./rings";
 import { atomsTaken } from "./selection";
 import { energiesFrom } from "./lowest";
@@ -399,7 +400,8 @@ function readRecordNoting(text: string): Drawn | null {
   leftOut("earlier", current.unread ?? 0);
   // (and the values it carries of structures read otherwise now said to be so, and what an earlier form left unsaid of its centres'
   //  arrangements settled: utils/valuesReadAnew, utils/arrangementsSettled)
-  const data = handsSettled(pairsSaid(electronsSaid(arrangementsSettled(valuesReadAnew(current.data, readDrawn).data, readDrawn)).data).data, readDrawn);
+  //  (and last, its keys of small cages made those this Meno gives them: utils/tiesSettled)
+  const data = tiesSettled(handsSettled(pairsSaid(electronsSaid(arrangementsSettled(valuesReadAnew(current.data, readDrawn).data, readDrawn)).data).data, readDrawn), readDrawn);
   const r = data as { pdfs?: unknown; sheets?: unknown; bondPt?: unknown; labelPt?: unknown; structureMaps?: unknown };
   // (the bond's printed length in the style it was copied in, where it says: a record without one pastes as it is)
   const bondPt = isNum(r.bondPt) && r.bondPt > 0 ? r.bondPt : undefined;

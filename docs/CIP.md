@@ -342,7 +342,12 @@ docs/EDITOR-2D.md).
   when either is. They are no place either where both turned over are the
   same compound, though neither has two groups alike: the bridgeheads of
   tropane, of 9-azabicyclo[3.3.1]nonan-3-one and its N-oxyl, of norbornene,
-  which a mirror plane takes onto each other. The two of decalin and
+  which a mirror plane takes onto each other. Identity fills them as one too
+  (lib/chem/perception/stereo/units `tiesFollowed`): one of camphor's drawn
+  is both drawn, and 1-chloro-4-methylbicyclo[2.2.2]octane or norbornene is
+  one compound drawn plain, with one bridgehead marked or with both. Two
+  marked the way no such cage can have (in,out) stay as drawn, another
+  structure, and get no label. The two of decalin and
   hydrindane, joined cis or trans, are open, and so are those of a cage
   with a bridge of four atoms or more, where in,out forms begin.
 - **The donors of a small ring on one side of its metal are tied too**

@@ -35,9 +35,8 @@ function onlyKekule(input: IdentityInput): boolean {
 const besides = new Map<string, string | null>();
 const KEPT = 4096;
 
-/** The compound the structure `ids` is, as a short key: undefined while its identity is not known, null where the drawing does not say it for certain. */
-export function compoundHash(model: Model, ids: readonly number[]): string | null | undefined {
-  const is = drawnHash(model, ids);
+/** The compound the structure `ids` is, as a short key: undefined while its identity is not known, null where the drawing does not say it for certain. `is`: its key, where a file of an older version had another (utils/tiesSettled). */
+export function compoundHash(model: Model, ids: readonly number[], is = drawnHash(model, ids)): string | null | undefined {
   if (is == null) return undefined;
   const drawing = drawingKey(model, ids);
   let said = besides.get(drawing);

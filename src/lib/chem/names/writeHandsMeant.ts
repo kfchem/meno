@@ -14,8 +14,11 @@ function sense(hand: Hand, order: readonly number[]): 1 | -1 {
   return at.reduce((v, a, i) => at.slice(i + 1).reduce((w, b) => (b < a ? -w : w), v), hand.volume as number) as 1 | -1;
 }
 
-/** The hands at the other ends of its cages and small fused rings, each where only one end has its hand. */
-function withTied(m: IdentityInput): IdentityInput {
+/**
+ * The hands at the other ends of its cages and small fused rings, each where only one end has its hand: `m` itself where none is added. The two
+ * are one compound to `identity`, so a name with one letter would read back as well: the name is written from this one, with both.
+ */
+export function withTied(m: IdentityInput): IdentityInput {
   const atoms = m.atoms.slice();
   const near: number[][] = atoms.map(() => []);
   const single = atoms.map(() => true);
