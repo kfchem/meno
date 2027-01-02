@@ -2,21 +2,30 @@
  * What stands at the page's bottom right: one stack, up from the corner
  * (./pageCorner), each thing over the one below it, the same distance
  * apart. At the bottom what a workspace says is under way (`InCorner`,
- * `CornerPill`: a structure made in 3D, atoms mapped), over it the notices
+ * `CornerPill`: a structure made in 3D, atoms mapped) and the PDFs being
+ * analyzed (./AnalysisPills), over it the notices
  * and the network's cards (./network/NetworkToasts). Nothing else is placed
  * there: a thing with a place of its own would lie on these, or under them.
  */
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "motion/react";
-import { usePageCorner } from "./pageCorner";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { cornerEased, usePageCorner } from "./pageCorner";
 import { DURATION, EASE, FADE, LEAVE, RISE } from "./theme/motion";
 
-/** The stack, its right edge `right` from the window's (./pageCorner `cornerRight`): `children` its cards; with `talk`, a talk given in the window, nothing under way is said. */
+/** The stack, its right edge `right` from the window's (./pageCorner `cornerRight`): `children` its cards; with `talk`, a talk given in the window, nothing under way is said. It goes along with a panel as that slides, and eases where it changes sides (./pageCorner `cornerEased`) - not for one who wants less motion. */
 export function CornerStack({ right, talk = false, children }: { right: number; talk?: boolean; children?: ReactNode }) {
   const stands = usePageCorner((s) => s.stands);
+  const less = useReducedMotion();
+  const stack = useRef<HTMLDivElement>(null);
+  const was = useRef(right);
+  useLayoutEffect(() => {
+    const by = right - was.current;
+    was.current = right;
+    if (stack.current && !less) cornerEased(stack.current, by, window.innerWidth);
+  }, [right, less]);
   return (
-    <div className="absolute bottom-3 z-[90] flex flex-col w-80 pointer-events-none" style={{ right }}>
+    <div ref={stack} className="absolute bottom-3 z-[90] flex flex-col w-80 pointer-events-none" style={{ right }}>
       <div className="flex flex-col gap-2">{children}</div>
       {/* (each brings its own distance to what is over it, so that with none here the cards stand in the corner) */}
       <div ref={stands} className={talk ? "hidden" : "flex flex-col items-end"} />
@@ -55,6 +64,15 @@ export function PillWords({ children, of = children }: { children: string; of?: 
         {children}
       </motion.span>
     </AnimatePresence>
+  );
+}
+
+/** A pill's *Stop*, at its right end: the same for whatever is under way. */
+export function PillStop({ onClick }: { onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="shrink-0 rounded-full px-2 py-0.5 text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base">
+      Stop
+    </button>
   );
 }
 

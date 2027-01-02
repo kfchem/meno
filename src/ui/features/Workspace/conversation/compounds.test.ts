@@ -34,7 +34,7 @@ const { connectStoreToDocument, storeOf } = await import("../store");
 const { cardRect } = await import("../pageGl/conversationCard");
 const { compoundsAsSet, forgetCompoundFills } = await import("../utils/compoundSetFill");
 const { fillOf, useCompoundFills } = await import("../utils/compoundFills");
-const { forgetIndex, indexGoing, indexPdf, indexProgress } = await import("../utils/compoundIndex");
+const { forgetIndex, indexGoing, indexPdf, indexProgress, stopIndex } = await import("../utils/compoundIndex");
 const { useNotices } = await import("../../../notices");
 const { noteBusy } = await import("../../../../lib/core/calm");
 const { setConnectionMaker } = await import("./connections");
@@ -298,8 +298,8 @@ describe("a PDF's pages read first, as the person's Compounds as a set reads the
     const read = answers(p)[0] as { compounds: { number: string }[]; compoundsFrom: string };
     expect(read.compounds.map((c) => c.number)).toEqual(["1", "2", "3", "4", "5"]);
     expect(read.compoundsFrom).toBe("the whole PDF");
-    // (said in the corner as the person's reading is, by the PDF's name)
-    expect(useNotices.getState().notices.map((n) => [n.title, n.text])).toEqual([["Finished reading made-up.pdf", "All 2 pages read."]]);
+    // (every page analyzed: nothing said of it, as of the person's own asking)
+    expect(useNotices.getState().notices).toEqual([]);
     // (a put with no read before it reads the pages too)
     forgetIndex(SHA);
     const q = page();
@@ -330,9 +330,9 @@ describe("a PDF's pages read first, as the person's Compounds as a set reads the
       await going;
       const read = answers(p)[0] as { compounds: { number: string }[]; compoundsFrom: string };
       expect(read.compounds.map((c) => c.number)).toEqual(["1", "2", "3"]);
-      expect(read.compoundsFrom).toBe("the figures read so far, the rest of the PDF still being read");
+      expect(read.compoundsFrom).toBe("the figures analyzed so far, the rest of the PDF still being analyzed");
       expect(p.tools()[1].ok).toBe(true);
-      expect(answers(p)[2]).toBe('Meno is still reading the PDF (1 of 2 pages read) and has found no compound numbered "4" in it yet: read it again shortly for the numbers it holds');
+      expect(answers(p)[2]).toBe('Meno is still analyzing the PDF (50 % so far) and has found no compound numbered "4" in it yet: read it again shortly for the numbers it holds');
       expect(held(p, p.sets()[0].id)).toEqual([{ atoms: 4, numbers: ["2"] }]);
       expect(indexGoing(SHA)).toBe(true);
     } finally {
@@ -340,6 +340,22 @@ describe("a PDF's pages read first, as the person's Compounds as a set reads the
       vi.useRealTimers();
     }
     await vi.waitFor(() => expect(indexGoing(SHA)).toBe(false));
+  });
+
+  it("a PDF whose analysis the person stopped is not begun again by a call: what is held is given, and a number not found said so", async () => {
+    twoPages();
+    let release = () => {};
+    const held1 = new Promise<void>((go) => (release = go));
+    readFirst = (page) => (page === 0 ? held1 : Promise.resolve());
+    const p = page();
+    const going = sent(p, { tool: "read", args: { id: "pdf:1" } }, put(["4"]));
+    await vi.waitFor(() => expect(indexGoing(SHA)).toBe(true));
+    stopIndex(SHA);
+    release();
+    await going;
+    expect((answers(p)[0] as { compoundsFrom: string }).compoundsFrom).toBe("the figures analyzed so far, the person having stopped the analysis of the rest");
+    expect(answers(p)[1]).toContain('The person stopped the analysis of the PDF at 50 %, and Meno has found no compound numbered "4"');
+    expect([indexGoing(SHA), indexProgress(SHA)?.read]).toEqual([false, 1]);
   });
 
   it("reads while the hands are busy: hurried, as the menu's reading is, it never waits for them to rest", async () => {

@@ -144,7 +144,7 @@ describe("a PDF's compounds by their numbers", () => {
     expect(figuresRead("pdf").map((f) => f.figure[1])).toEqual([0, 100]);
     expect(indexProgress("pdf")).toBeNull();
     await indexPdf("pdf", 2, async (p) => [{ figure: fig(300 + p), labels: [label(`${p + 5}`)] }], now);
-    expect(indexProgress("pdf")).toEqual({ read: 2, of: 2 });
+    expect(indexProgress("pdf")).toEqual({ read: 2, past: 2, of: 2 });
     expect(told.length).toBeGreaterThanOrEqual(3);
     stop();
     const was = told.length;

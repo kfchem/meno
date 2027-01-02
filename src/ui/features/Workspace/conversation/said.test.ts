@@ -196,7 +196,7 @@ describe("what a call found, unfolded", () => {
     // (a PDF read: its compounds counted by number - a number drawn twice, once - and how much of it they are from)
     const sha = "b".repeat(64);
     const compounds = [{ number: "12", figure: `pdf:${sha}/1/0,0,9,9` }, { number: "12", figure: `pdf:${sha}/3/0,0,9,9` }, { number: "13", figure: `pdf:${sha}/3/0,0,9,9` }];
-    expect(foundRows(tool("read", { ref: "pdf:1", name: "paper.pdf", pages: 4, compounds, compoundsFrom: "the figures read so far" }))).toEqual(["Name: paper.pdf", "2 compounds", "From the figures read so far"]);
+    expect(foundRows(tool("read", { ref: "pdf:1", name: "paper.pdf", pages: 4, compounds, compoundsFrom: "the figures analyzed so far" }))).toEqual(["Name: paper.pdf", "2 compounds", "From the figures analyzed so far"]);
     expect(foundRows(tool("search", { found: ["structure:1", "structure:4"], couldNotTell: ["structure:9"], notLookedAt: 2 }))).toEqual(["2 structures found", "Could not tell for one structure", "2 things not looked at"]);
     expect(foundRows(tool("search", { found: ["molecule:7"] }))).toEqual(["One molecule found"]);
     // (a step read: what a reader is told of it; a field no reader is told of, never shown by its name)

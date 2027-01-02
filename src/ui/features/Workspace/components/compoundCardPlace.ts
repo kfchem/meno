@@ -28,11 +28,15 @@ export function cardPlace(word: PdfLens["word"], card: { width: number; height: 
  * the number is placed in its PDF's index (`placed`) and its structure's box
  * is known (`read`: the structure read, whole or not - only its box is
  * wanted); "reading" while its PDF's pages are still being gone through for
- * numbers (`whole` not yet), or the number placed and its figure's structures
+ * numbers (`going`), or the number placed and its figure's structures
  * still being read; and where the PDF has been gone through whole and the
  * number is drawn nowhere, "none": the card says so in words, never a guess.
+ * Where pages are left and nothing goes on with them, it says that, never
+ * that it waits: "stopped" where the person stopped it, "left" where they
+ * could not be read.
  */
-export function cardHolds(c: { placed: boolean; read: boolean; whole: boolean }): "picture" | "reading" | "none" {
+export function cardHolds(c: { placed: boolean; read: boolean; whole: boolean; going: boolean; stopped: boolean }): "picture" | "reading" | "stopped" | "left" | "none" {
   if (c.placed) return c.read ? "picture" : "reading";
-  return c.whole ? "none" : "reading";
+  if (c.whole) return "none";
+  return c.stopped ? "stopped" : c.going ? "reading" : "left";
 }

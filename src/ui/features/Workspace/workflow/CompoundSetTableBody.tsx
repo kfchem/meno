@@ -12,7 +12,8 @@ import { partOf } from "../chem/structuresIn";
 import { drawnWritten } from "../chem/drawnSmiles";
 import { readerOf } from "../components/pdfColumnReader";
 import { pagesSaid, PDF_GONE, regionOf, rowNumbers, rowPages, rowPdfs, rowsCopied } from "../utils/compoundSet";
-import { fillOf, fillParts, fillPictures, fillWide, fillReading, inPdf, useCompoundFills } from "../utils/compoundFills";
+import { fillOf, fillParts, fillPictures, fillWide, fillReading, fillStopped, inPdf, useCompoundFills } from "../utils/compoundFills";
+import { compoundsGoOn } from "../utils/compoundSetFill";
 import { chosenDrawn } from "../utils/compoundsExported";
 import { rowCheck } from "../utils/rowCheck";
 import { captionSize, lensDpi, lensPictureOf } from "../utils/lensPicture";
@@ -233,6 +234,7 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
   const filledFrom = set.compounds?.pdfs;
   const parts = fillParts(fill, filledFrom);
   const reading = fillReading(fill, filledFrom);
+  const stopped = fillStopped(fill, filledFrom);
   const notRead = parts.filter((p) => p.unread.length);
   const unread = notRead.length ? `${notRead.reduce((k, p) => k + p.unread.length, 0)} not read` : null;
   const pictures = fillPictures(fill, filledFrom);
@@ -247,11 +249,17 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
         <span className="flex-1 min-w-0 truncate text-gh-gray" title={[unreadTitle, picturesTitle, wideTitle].filter(Boolean).join("\n") || name}>
           {picked.length ? `${picked.length.toLocaleString("en-US")} of ${n.toLocaleString("en-US")} chosen` : `${n.toLocaleString("en-US")} ${n === 1 ? "compound" : "compounds"}`}
           {reading ? ` · ${reading}` : ""}
+          {stopped ? ` · ${stopped}` : ""}
           {unread ? ` · ${unread}` : ""}
           {pictures ? ` · ${pictures.said}` : ""}
           {wide ? ` · ${wide.said}` : ""}
         </span>
         {copied && <span className="shrink-0 text-gh-gray">{copied}</span>}
+        {stopped && (
+          <button onClick={() => compoundsGoOn(store, set.id)} title="Analyze the rest of the PDF, from where it was stopped" className={BUTTON}>
+            Go on
+          </button>
+        )}
         <button onClick={putOnPage} disabled={!picked.length} title="The rows chosen, copied as a set of their own beside this one" className={BUTTON}>
           Put on the page
         </button>

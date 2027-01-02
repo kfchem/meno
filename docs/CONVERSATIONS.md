@@ -790,7 +790,7 @@ thing is asked for is refused too: it is read with its structure.
     - *Its SMILES*, as Meno writes it from the drawing, with its atoms in the order it writes them (`smilesOrder`), by name: an atom a label stands for (OMe's methyl, Ph's six carbons) is named by the label's atom, once for each atom written. And what the drawing states that the SMILES does not write (`notInSmiles`), by name: a centre in an AND or OR group, a wedge that states nothing, an axis, a square pyramid. A metal's arrangement is in the SMILES (`@SP`, `@TB`, `@OH`), and at an atom of five or six groups `arrangement` says how they stand in the line its menu has (*Octahedron; mirror image not stated*); the mapped SMILES leaves it out, since a rewrite does not draw it.
   - A molecule in 3D: its formula, its name where it or its compound was given one, and its atoms (up to 2000; past that, its counts alone), how many frames, its energies in hartrees, and its calculation (program, level, charge and multiplicity). Where it has imaginary frequencies, how many each frame has.
   - A text: its name and words, cut after 100,000 characters, saying so.
-  - A PDF: its name and how many pages, and its compounds as Meno holds them now: each number a structure in its figures is set by, with the region of that figure and of the caption that gave the number, up to 200, saying how many more. It says whether they are from the whole PDF or the figures read so far, and where the rest of it is still being read. Its pages are read for their numbers first, as the person's *Compounds as a set* reads them, for up to 30 seconds (*A PDF's compounds as a set*).
+  - A PDF: its name and how many pages, and its compounds as Meno holds them now: each number a structure in its figures is set by, with the region of that figure and of the caption that gave the number, up to 200, saying how many more. It says whether they are from the whole PDF or the figures analyzed so far, and where the rest of it is still being analyzed, or the person stopped that. Its pages are read for their numbers first, as the person's *Compounds as a set* reads them, for up to 30 seconds (*A PDF's compounds as a set*).
   - A reaction arrow: its kind (*reaction arrow*, *equilibrium*, *retrosynthetic*, *no reaction*, *dipole*), its heads and line as its menu names them, which of an equilibrium's two lines is the longer, whether it is dashed, its colour, its tail and its point, the words that go with it by name, and the structures at its tail and past its point, those its *Atom map* takes (ATOM-MAPPING.md, *On a drawn scheme*; none for a dipole arrow, which stands by one molecule); one it leaves out because the drawing does not say whose it is is named apart, `thisArrowsOrAnothers`, and one the next arrow has that this one may have made, `nextArrowsPerhapsMadeHere`. One with several heads: for each head its point, the words by its own line and the structures past it, and that each is a reaction of its own.
   - A reaction arrow lies where it is seen, for all of a conversation's tools: drawn out for its words (EDITOR-2D.md, *Text*), its tail and points are its drawn ends, a next piece of a scheme goes after its drawn point, and words are laid clear of its drawn line; words over it by the middle of the lines they are laid in. No tool sets how long an arrow is made.
   - Words on the page: their text, where their middle lies, the arrow they go with or the structure they belong to - in scope - whether they are its compound's number, and their colour where all of them are one.
@@ -1652,13 +1652,15 @@ compounds it names, under *may propose changes* (`conversation/compounds`).
   reading of the PDF's pages and figures - no plugin, nothing sent - the
   pages left gone through at once, never waiting for the hands to rest,
   said in the window's corner as the menu's reading is (PDF.md, *A PDF
-  being read*). The call waits till every page has been gone through, or
+  being analyzed*). The call waits till every page has been gone through, or
   for 30 seconds - a wait chosen, not measured - then answers from what
   Meno holds; the reading goes on after, as the menu's does. `read` of a
-  PDF in scope reads it so too, saying where the rest is still being read.
+  PDF in scope reads it so too, saying where the rest is still being analyzed.
+  One whose analysis the person stopped is not begun again by a call: what
+  is held is given, saying that they stopped it.
   Nothing of a PDF outside the frame is read. A number Meno does not hold
-  is refused, naming it: while the PDF is still being read, saying so and
-  how many pages are read, to read it again shortly; once it has been,
+  is refused, naming it: while the PDF is still being analyzed, saying so and
+  how much of it has been, to read it again shortly; once it has been,
   with the first it holds in the order `read` gives them, or that it found
   none. A number held whose structure was not read is said in the answer
   (`unread`) and the rest are put; none read, nothing is put.
@@ -1988,7 +1990,7 @@ which its card and its column are built:
   conversation's turn and no other's, where another talks through the same
   plugin (*Talking through a plugin*, *Stopped*).
 - **After *Stop*, nothing more of that reply is done**: no call left in it
-  is made, and one that waits - on a program, a PDF being read, the person -
+  is made, and one that waits - on a program, a PDF being analyzed, the person -
   gives nothing and makes nothing once its wait is over. Each says so on
   the card, and to the model with the next message: *Not done: Stopped
   before this was put on the page*. What was made before *Stop* stays, one

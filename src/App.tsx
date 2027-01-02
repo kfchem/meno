@@ -72,6 +72,7 @@ import { DEPS as FIRST_SET_UP, offerFirstSetUp } from "./lib/plugins/firstSetUp"
 import ConsentDialog from "./ui/network/ConsentDialog";
 import FirstSetUpCard from "./ui/network/FirstSetUpCard";
 import NetworkToasts from "./ui/network/NetworkToasts";
+import AnalysisPills from "./ui/AnalysisPills";
 import { useNotices } from "./ui/notices";
 import UpdateNotice from "./ui/network/UpdateNotice";
 import TextMenuHost from "./ui/features/TextEditor/TextMenuHost";
@@ -1029,6 +1030,8 @@ export default function App({ opened = [] }: { opened?: readonly string[] }) {
           void ctl.openByKind?.("settings", { label: "Settings" });
         }}
       />
+      {/* (the PDFs being analyzed, in the same corner, whichever tab is in front) */}
+      <AnalysisPills />
       <ConsentDialog />
       <FirstSetUpCard />
       <UpdateNotice />

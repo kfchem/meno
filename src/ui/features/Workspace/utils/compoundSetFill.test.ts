@@ -23,9 +23,9 @@ vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.rej
 
 const { connectStoreToDocument, documentOf, storeOf } = await import("../store");
 const { createWorkspaceDocument } = await import("../document");
-const { compoundsAsSet, forgetCompoundFills } = await import("./compoundSetFill");
-const { fillOf, fillPictures, fillWide, fillReading, useCompoundFills } = await import("./compoundFills");
-const { forgetIndex, labelsRead, wideRead } = await import("./compoundIndex");
+const { compoundsAsSet, compoundsGoOn, forgetCompoundFills } = await import("./compoundSetFill");
+const { fillOf, fillPictures, fillWide, fillReading, fillStopped, useCompoundFills } = await import("./compoundFills");
+const { forgetIndex, indexGoing, labelsRead, stopIndex, wideRead } = await import("./compoundIndex");
 const { heard, scrolled } = await import("../components/pressHeld");
 
 const SHA = "e".repeat(64);
@@ -133,6 +133,40 @@ describe("a PDF's compounds as a set, filled as it is read", () => {
     expect(fill(id).wide).toEqual([1]);
   });
 
+  it("stopped: keeps the compounds it has, says so and waits for nothing, begins again by itself never, and goes on from there when asked", async () => {
+    const begun: number[] = [];
+    const waits: (() => void)[] = [];
+    readPage = async (p) => {
+      begun.push(p);
+      await new Promise<void>((go) => waits.push(go));
+      return [{ figure: FIGURE, labels: [drawn(p, String(p + 1))] }];
+    };
+    const turn = async (n: number) => {
+      await vi.waitFor(() => expect(begun).toHaveLength(n));
+      waits[n - 1]();
+    };
+    const { store, pdf, rows, fill } = workspace();
+    const id = compoundsAsSet(store, pdf)!;
+    await turn(1);
+    await vi.waitFor(() => expect(begun).toEqual([0, 1]));
+    stopIndex(SHA);
+    // (said at once; the page under way is read still, and its compound kept)
+    await vi.waitFor(() => expect(fill(id)).toMatchObject({ reading: false, stopped: true }));
+    await turn(2);
+    await vi.waitFor(() => expect(rows(id)).toBe(2));
+    await vi.waitFor(() => expect(indexGoing(SHA)).toBe(false));
+    await vi.waitFor(() => expect(fillStopped(fill(id))).toBe("analysis stopped at 66 %"));
+    expect(fillReading(fill(id))).toBeNull();
+    expect(begun).toEqual([0, 1]);
+    // (the table's Go on: the page left alone)
+    compoundsGoOn(store, id);
+    await turn(3);
+    await vi.waitFor(() => expect(rows(id)).toBe(3));
+    await vi.waitFor(() => expect(fill(id)).toMatchObject({ read: 3, reading: false }));
+    expect(fillStopped(fill(id))).toBeNull();
+    expect(begun).toEqual([0, 1, 2]);
+  });
+
   it("goes through a page that could not be read again when asked for again, and fills to the end", async () => {
     // (a compound on each page; the second page cannot be read the first time it is gone through)
     const failing = new Set([1]);
@@ -144,7 +178,7 @@ describe("a PDF's compounds as a set, filled as it is read", () => {
     const id = compoundsAsSet(store, pdf)!;
     // (its pages being read: said so in its head, from the first)
     expect(fill(id).reading).toBe(true);
-    expect(fillReading(fill(id))).toBe("reading p. 1 of 3");
+    expect(fillReading(fill(id))).toBe("analyzing the PDF, 0 %");
     await vi.waitFor(() => expect(fill(id).reading).toBe(false));
     // (gone through: the first and the third page's compounds in it, the second page's left - and no reading said, none going on)
     expect(rows(id)).toBe(2);
@@ -345,12 +379,12 @@ describe("where the set stands as it grows", () => {
   });
 });
 
-describe("what a set's head says of its PDF being read", () => {
-  const fill = (read: number, of: number, reading: boolean) => ({ sha256: SHA, pdf: 1, read, of, reading, unread: [], pictures: [] });
-  it("says the page being read while its pages are being read, and nothing once none is - one that could not be read included", () => {
-    expect(fillReading(fill(0, 9, true))).toBe("reading p. 1 of 9");
-    expect(fillReading(fill(3, 9, true))).toBe("reading p. 4 of 9");
-    // (its run ended, a page left that could not be read: not reading)
+describe("what a set's head says of its PDF being analyzed", () => {
+  const fill = (read: number, of: number, reading: boolean) => ({ sha256: SHA, pdf: 1, read, past: read, of, reading, unread: [], pictures: [] });
+  it("says how much has been analyzed while its pages are gone through, in percent, and nothing once none is - one that could not be read included", () => {
+    expect(fillReading(fill(0, 9, true))).toBe("analyzing the PDF, 0 %");
+    expect(fillReading(fill(3, 9, true))).toBe("analyzing the PDF, 33 %");
+    // (its run ended, a page left that could not be read: not going on)
     expect(fillReading(fill(8, 9, false))).toBeNull();
     expect(fillReading(fill(9, 9, true))).toBeNull();
     expect(fillReading(fill(9, 9, false))).toBeNull();
