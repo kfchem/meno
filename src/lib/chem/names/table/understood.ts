@@ -193,8 +193,25 @@ const PHOSPHATES_OF_MEDICINES: Understood[] = Object.entries(ONE_HYDROXY).flatMa
 /** An acyl group with two places or more and no brackets, before a ring with one nitrogen: the places are its own, for the ring's would ask for one of its own too (P-14.3.4). */
 const ACYL_ON_RING: Understood[] = [{ at: new RegExp(`^${SIGNED}(\\d[\\d,]*-[^()\\s]*-[2-9]-[a-z]+(?:butyryl|propionyl|valeryl|anoyl))(pyrrolidine|piperidine)$`, "i"), as: ["$11-($2)$3"], others: true }];
 
+/** Names whose letters can be parted in two ways, each as good a compound (P-16.5.1): the one more often meant first, and the other after it. */
+const PARTED_TWICE: readonly Understood[] = [
+  // (nitrooxy on resveratrol, or nitro on the compound called oxyresveratrol)
+  { at: /(?<=^|-)nitrooxyresveratrol$/i, as: ["(nitrooxy)resveratrol"], others: true },
+  // (on the oxygen, as the word "acetylsalicylamide" has it, or on nitrogen or a place of the ring that is not said)
+  { at: /^(?:2-)?((?:di|tri)?(?:fluoro|chloro|bromo|iodo)acetyl)salicylamide$/i, as: ["2-[($1)oxy]benzamide"], others: true },
+  // (a methylthio group on benzoic acid, or the thio acid of 4-methylbenzoic acid)
+  { at: /^([2-4]-)((?:meth|eth|prop|but)yl)(thio)benzoic acid$/i, as: ["$1($2$3)benzoic acid", "$1$2benzene-1-carbo$3ic acid"] },
+  // (two places and two groups: each of them the whole word)
+  { at: /^(\d,\d-)di((?:phenyl|fluoro|chloro|bromo|iodo)acetyl|phenylglycyl|geranylneryl|geranylgeranyl|farnesylgeranyl)benzene$/i, as: ["$1bis($2)benzene"], others: true },
+  // (one group of the dihydro acid, or two of the word without "di")
+  { at: /^dihydro((?:sinap|cinnam|ferul|caffe|coumar)oyl)(?=phosphane$)/i, as: ["(dihydro$1)"], others: true },
+  // (an acid's ester is no ion: the other OH stays)
+  { at: /^(phosphorazid)ic acid,? (?!di|tri|bis)(?:mono-?)?(\S+yl\)?) ester$/i, as: ["$2 hydrogen $1ate"] },
+];
+
 export const UNDERSTOOD: readonly Understood[] = [
   ...ACIDS_IN_USE,
+  ...PARTED_TWICE,
   // (the document on lipids gives vaccenic acid no side, Lip-1 appendix A: by itself the word is the trans acid, on glycerol the cis one of membranes first)
   { at: /^(?=.*glycer)(?!.*vaccen.*vaccen)(.*)(?<!cis-|trans-|[EZ]-|[EZ]\)-)vaccenoyl/i, as: ["$1[(11Z)-octadec-11-enoyl]", "$1[(11E)-octadec-11-enoyl]"] },
   ...ACYL_STEROLS,

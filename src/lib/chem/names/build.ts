@@ -376,6 +376,9 @@ export class Builder {
     const on = this.said(name.core.from, name.core.to);
     const where = { from: centre.from, to: centre.to };
     if (locants && locants.length !== n) this.stop(say.nowhere(this.said(centre.from, centre.to), on), where);
+    // ("ethylene dichloroacetate": dichloroacetic acid is an acid of its own, and two of chloroacetic acid are "bis", P-16.3.5)
+    const first = name.items[0];
+    if (ester && first && !first.locants && first.group !== "acid hydrogen" && /(?:^|[ )])(?:di|tri|tetra)$/i.test(this.name.slice(0, first.from))) this.stop(say.nowhere(this.said(centre.from, centre.to), on), where);
     return this.each(this.group(name).map((p) => (free ? freed(p, p.esters.map((e) => e.atom)) : p)), (p) => {
       let at: number[];
       // (a carbon that has an O, N or S of its own is not the one meant where there is another: "iminodiethanol" is held by carbon 2)
@@ -1201,8 +1204,12 @@ export class Builder {
       const given = new Set([...said, ...hydro.flatMap((h) => h.locants ?? [])].map(at));
       for (const l of forced(locants ?? [])) given.add(at(l));
       const loose = hydro.reduce((n, h) => n + (h.locants ? 0 : h.n), 0);
+      // (they are added in pairs, P-31.1.4.2.4: one without a place would be lost in the ring's own)
+      if (loose === 1) this.stop(say.hydrogenUnfit(this.said(core.from, core.to)), core);
       const sets = (n: number, beside: ReadonlySet<number> = given): Way[] => {
         const free = can.filter((i) => !beside.has(i));
+        // (more hydrogens than places: only where those said elsewhere in the name are counted with them, "tetrahydrofuran-2(3H)-one")
+        if (n > free.length && n !== free.length + beside.size) return [];
         return choices(free.map(() => 1), Math.min(n, free.length)).flatMap((w) => {
           const without = new Set([...beside, ...w.map((k) => free[k])]);
           const doubled = paired(new Set(can.filter((i) => !without.has(i))), r.bonds.slice(0, r.able));

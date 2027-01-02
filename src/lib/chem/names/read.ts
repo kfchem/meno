@@ -75,6 +75,8 @@ let asked: Map<string, NameRead> | null = null;
 function once(key: string, read: () => NameRead): NameRead {
   const known = asked?.get(key);
   if (known) return known;
+  // (a name that is asked for while it is being read is read by nothing but itself: "N-allyl mercaptan", its words apart and together by turns)
+  asked?.set(key, { stopped: { said: say.notBeside(key.replace(/^whole |^given (?:true|false) /, "")), at: 0, to: 0 } });
   const made = read();
   asked?.set(key, made);
   return made;

@@ -7,7 +7,7 @@ import { identity, type IdentityInput } from "../identity";
 import { inputOf, lineFrom } from "./letters";
 import * as say from "./refusals";
 import { closedRings, ownRing, ownRings } from "./ringNumbers";
-import { ACETO, ACETOHALO, ANHYDRO, ASCORBIC, ASCORBIC_NAME, AT_ANOMER, BRIDGING_N, CHAINS, CHAIN_ONLY, COMMON_RINGS, DISACCHARIDES, ETHER, GLUCITOL, GLYCALS, GLYCOSYL_GROUP, HOLDER, HOLDERS, HOW_OFTEN, type Holder, INORGANIC, IN_PLACE_OF_O, KEPT_SUGARS, NEURAMINIC, NEURAMINIC_ENDS, NEURAMINIC_NAME, OSULOSE, PENTOSE_OF_NUCLEOSIDES, PHOSPHATE, PREFIXES, SIX_IN_CHAINS, SUGAR_ESTERS, SUGAR_RINGS, TIMES, TRIOSE_WORD, TWO_IN_GLYCOSIDES, URONIDES, WITHOUT_2H, WITHOUT_O } from "./table/sugars";
+import { ACETO, ACETOHALO, ANHYDRO, ASCORBIC, ASCORBIC_NAME, AT_ANOMER, BRIDGING_N, CHAINS, CHAIN_ONLY, COMMON_RINGS, DISACCHARIDES, ETHER, GLUCITOL, GLYCALS, GLYCOSYL_GROUP, HOLDER, HOLDERS, HOW_OFTEN, INORGANIC, IN_PLACE_OF_O, KEPT_SUGARS, NEURAMINIC, NEURAMINIC_ENDS, NEURAMINIC_NAME, OSULOSE, PENTOSE_OF_NUCLEOSIDES, PHOSPHATE, PREFIXES, SIX_IN_CHAINS, SUGAR_ESTERS, SUGAR_RINGS, TIMES, TOO_MANY_HYDROGENS, TRIOSE_WORD, TWO_IN_GLYCOSIDES, URONIDES, WITHOUT_2H, WITHOUT_O, type Holder } from "./table/sugars";
 import { BASES, NUCLEOSIDES } from "./table/nucleosides";
 import { ACID_OF, ALCOHOLS_ACIDS, HOW_MANY } from "./table/ketals";
 import { textOf } from "./words";
@@ -274,6 +274,7 @@ function whole(text: string, of: Of, anion = false): string[] | null {
     return s && forms(s, `per-O-${SUGAR_ESTERS.acetate}-${s.front}`, of, { exo: AT_ANOMER[ACETOHALO[halo[1]]] });
   }
   // ("6-(dihydrogen phosphate)" is one word of two, and a hyphen may stand before the place)
+  if (TOO_MANY_HYDROGENS.test(text)) return null;
   const acid2 = INORGANIC_ESTER.exec(text);
   const space = acid2 ? acid2[1].length : text.lastIndexOf(" ");
   const last = acid2 ? `${acid2[2] ?? ""}${acid2[3] ?? ""}${acid2[4]}` : text.slice(space + 1);
@@ -428,10 +429,10 @@ const TWO_WORDS = new RegExp(`(?:beta-)?(?:D-)?(${oneOf(TWO_IN_GLYCOSIDES)})(?=i
 /** The places, how often, the letter of the atom, and a sugar's word, "...oside"; or, in the second, what else is on the oxygens: an ether, an acid's ester, a uronic acid's glycoside. */
 const AT_PLACES = `^(.+?)[ -](\\d+'*(?:,\\d+'*)*)-(?:(${oneOf(HOW_OFTEN)})-?)?(?:([OC])-)?`;
 const ON_AGLYCONE = new RegExp(`${AT_PLACES}([^ ]+os)ide(\\)?)$`);
-const ON_OXYGENS = new RegExp(`${AT_PLACES}(?:([^ ]+yl) ${ETHER}|([^ ]+)(${oneOf(URONIDES)})|\\(?(?:(?:mono|di)?hydrogen )?([^ ]+)ate\\)?)$`);
+const ON_OXYGENS = new RegExp(`${AT_PLACES}(?:([^ ]+yl) ${ETHER}|([^ ]+)(${oneOf(URONIDES)})|\\(?((?:mono|di)?hydrogen )?([^ ]+)ate\\)?)$`);
 
 /** The lines of what an acid leaves on an oxygen, "sulfate", "gallate": the acid without its one OH, or without one of an inorganic acid's. */
-function acidsGroup(stem: string, times: string | undefined, of: Of): string[] | null {
+function acidsGroup(stem: string, times: string | undefined, of: Of, kept = false): string[] | null {
   const own = ALCOHOLS_ACIDS[`${stem}ate`];
   const acid = of(own ?? `${stem}${ACID_OF}`);
   // ("3-nitrobenzoate" leaves the place of the nitro group unsaid, or that of the ester)
@@ -443,7 +444,8 @@ function acidsGroup(stem: string, times: string | undefined, of: Of): string[] |
   }
   const lines = acid.ways.flatMap((w) => {
     const oh = w.atoms.flatMap((a, i) => (a.el === "O" && a.hs === 1 && !a.charge && w.bonds.some((b) => (b.a === i || b.b === i) && w.bonds.some((c) => c !== b && c.order === 2 && [c.a, c.b].includes(b.a === i ? b.b : b.a) && w.atoms[w.atoms[c.a].el === "O" ? c.a : c.b].el === "O")) ? [i] : []));
-    return oh.length && (own || oh.length === 1) ? [ownRings(lineFrom(w, oh[0]).replace(/^O/, ""))] : [];
+    // (a hydrogen said to stay is one of an acid with two or more)
+    return oh.length > (kept ? 1 : 0) && (own || oh.length === 1) ? [ownRings(lineFrom(w, oh[0]).replace(/^O/, ""))] : [];
   });
   return some(lines);
 }
@@ -458,9 +460,9 @@ function atPlaces(text: string, of: Of): { name: string; places: string; times?:
     return { name, places, times, link, lines: glycosyl(word.replace(/ide$/, "yl"), of) };
   }
   const m = ON_OXYGENS.exec(text);
-  if (!m || m[4] === "C") return null;
-  const [, name, places, times, link, ether, acid, uronide, stem] = m;
-  return { name, places, times, link, lines: ether ? group(ether, 1, of) : uronide ? glycosyl(`${acid}${URONIDES[uronide]}`, of) : acidsGroup(stem, times, of) };
+  if (!m || m[4] === "C" || TOO_MANY_HYDROGENS.test(text)) return null;
+  const [, name, places, times, link, ether, acid, uronide, kept, stem] = m;
+  return { name, places, times, link, lines: ether ? group(ether, 1, of) : uronide ? glycosyl(`${acid}${URONIDES[uronide]}`, of) : acidsGroup(stem, times, of, !!kept) };
 }
 
 /** "Quercetin 3-sulfate", "quercetin 3,7-dimethyl ether", "kaempferol 3-glucoside 7-sulfate": a compound's own name with groups on its oxygens, where no other way reads it. */

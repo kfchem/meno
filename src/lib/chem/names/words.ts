@@ -244,13 +244,18 @@ export class Words {
   /** A known compound or its group with a word before it that says its configuration: "(-)-menthol", "l-menthyl", "9-cis-retinal". */
   said(place: number): Found[] {
     return [...SAID].flatMap(([word, rows]) =>
-      this.text.low.startsWith(word, place) ? this.found(place + word.length, ["functional", "prefix"]).flatMap((f) => (!rows.has(f.row) || f.elided ? [] : this.ownSign(place, f) ? [{ ...f, row: rows.get(f.row)! }] : bothHands(f))) : [],
+      this.text.low.startsWith(word, place) ? this.found(place + word.length, ["functional", "prefix"]).flatMap((f) => (!rows.has(f.row) || f.elided ? [] : this.ownSign(place, f) ? [{ ...f, row: rows.get(f.row)! }] : this.lettersFirst(place, rows.get(f.row)!, bothHands(f)))) : [],
     );
   }
 
   /** Whether a sign before a group is the alcohol's: inside a name it is, at its front it is the sign of the whole, which is known for some. */
   private ownSign(place: number, f: Found): boolean {
     return !f.row.signedWith || place > 0 || f.row.signedWith.includes(this.text.low.slice(f.end).trim());
+  }
+
+  /** Both hands of a group at the front of a whole name, where a capital before it is more likely the group's: the hand of that letter first, "D-menthylamine". */
+  private lettersFirst(place: number, said: Row, both: Found[]): Found[] {
+    return /[DL]/.test(this.text.as[place]) && both.length === 2 && both[1].row.marks === said.marks ? [both[1], both[0]] : both;
   }
 
   /** The hand of an amino acid (P-103.1.3.1), a capital: a small l or d is the sense light is turned in. */
