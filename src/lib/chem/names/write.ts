@@ -1432,26 +1432,43 @@ function natural(m: IdentityInput): boolean {
   const acyl = (i: number) => el(i) === "C" && near[i].some((n) => n.order === 2 && el(n.to) === "O");
   // (a carbon with one oxygen or nitrogen by a single bond: what each carbon of a sugar has)
   const held = (i: number) => el(i) === "C" && near[i].every((n) => n.order === 1) && near[i].some((n) => /^[ON]$/.test(el(n.to)));
+  const carbons = (i: number) => near[i].filter((n) => el(n.to) === "C");
+  // (whether an atom is in a ring, or in one of carbon atoms only)
+  const ringed = (x: number, through: (i: number) => boolean) => near[x].some((n) => {
+    if (!through(n.to)) return false;
+    const seen = new Set([n.to]);
+    for (const y of seen) for (const o of near[y]) if (o.to !== x && through(o.to)) seen.add(o.to);
+    return near[x].some((o) => o.to !== n.to && seen.has(o.to));
+  });
+  // (how many carbons of a sugar's kind follow one another from here, in no ring; one without O or N may stand between: a sugar with a branch, C-substituted, P-102.5.6.3.1 and P-102.5.6.3.2)
+  const arm = (x: number, from: number, skip: boolean): number => {
+    const bare = near[x].every((n) => n.order === 1 && el(n.to) === "C");
+    if ((!held(x) && !(skip && bare)) || ringed(x, () => true)) return 0;
+    return +held(x) + Math.max(0, ...carbons(x).filter((n) => n.to !== from).map((n) => arm(n.to, x, skip && !bare)));
+  };
+  const branched = (i: number) => carbons(i).some((a) => 1 + arm(a.to, i, true) + Math.max(0, ...carbons(i).filter((b) => b !== a).map((b) => arm(b.to, i, false))) > 3);
   const sugar = (i: number) => {
     // (its carbonyl, free or closed to a ring by an oxygen of its own, and the carbons after it)
     const closed = held(i) && near[i].filter((n) => /^[ON]$/.test(el(n.to))).length === 2 && near[i].some((n) => el(n.to) === "O" && near[n.to].filter((o) => el(o.to) === "C").length === 2);
     const open = acyl(i) && near[i].every((n) => el(n.to) === "C" || n.order === 2);
     if (!closed && !open) return false;
+    if (open && branched(i)) return true;
     const row = new Set([i]);
     // (in a ring a carbon without one may stand between: a deoxy sugar)
     for (const x of row) for (const n of near[x]) for (const y of closed && el(n.to) === "C" ? [n.to, ...near[n.to].map((o) => o.to)] : [n.to]) if (held(y) && near[y].filter((o) => el(o.to) === "C").length < 3) row.add(y);
     return row.size > 3;
   };
-  // (a sugar's alcohol, acid or acid of a ketose: a chain of four carbons or more by itself, an O on each, one N or one CH2 in place of one at the most, P-102.5.6)
+  // (a sugar's alcohol, acid or acid of a ketose, with or without a branch: a chain of four carbons or more from end to end, an O on each, one N or one CH2 in place of one at the most, P-102.5.6)
   const chainOfSugar = (start: number) => {
-    const carbons = (i: number) => near[i].filter((n) => el(n.to) === "C");
-    if (el(start) !== "C" || carbons(start).length !== 1) return false;
-    const row = [start];
-    for (let next = carbons(start).map((n) => n.to); next.length === 1; next = carbons(row[row.length - 1]).map((n) => n.to).filter((x) => !row.includes(x))) row.push(next[0]);
-    if (row.length < 4 || row.some((x) => carbons(x).length > 2)) return false;
-    const bare = row.filter((x) => near[x].every((n) => el(n.to) === "C"));
-    const onN = row.filter((x) => near[x].some((n) => el(n.to) === "N") && !acyl(x));
-    return bare.length < 2 && onN.length < 2 && row.every((x) => near[x].every((n) => (el(n.to) === "C" && n.order === 1) || /^[ON]$/.test(el(n.to)))) && row.filter(held).length > (row.some(acyl) ? 2 : 3);
+    const onward = (row: number[]): boolean => {
+      const x = row[row.length - 1];
+      if (!near[x].every((n) => (el(n.to) === "C" && n.order === 1) || /^[ON]$/.test(el(n.to)))) return false;
+      if (carbons(x).length > 2 && ringed(x, (i) => el(i) === "C")) return false;
+      if (row.filter((y) => near[y].every((n) => el(n.to) === "C")).length > 1 || row.filter((y) => near[y].some((n) => el(n.to) === "N") && !acyl(y)).length > 1) return false;
+      if (row.length > 1 && carbons(x).length === 1) return row.length > 3 && row.filter(held).length > (row.some(acyl) ? 2 : 3);
+      return carbons(x).some((n) => !row.includes(n.to) && onward([...row, n.to]));
+    };
+    return el(start) === "C" && carbons(start).length === 1 && onward([start]);
   };
   // (a chain with OH, N and OH on its first three carbons and nine or more after them: a sphinganine, P-107.4.3.1)
   const sphingoid = (i: number) => {

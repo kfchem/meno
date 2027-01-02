@@ -15,6 +15,12 @@ describe("a name whose parent the rules choose otherwise", () => {
     ["four units in the chain, the phosphorus one of them (P-51.4.1)", null, "OC(=O)CCC(=O)NCP(=O)(O)OCC(=O)NCC"],
     ["a sphinganine (P-107.4.3.1)", "2-aminododecane-1,3-diol", "CCCCCCCCCC(O)C(N)CO"],
     ["a sugar drawn with a hydrogen of its own (P-102.1.2)", "3,4,5-trihydroxypentanal", "[H]C(=O)CC(O)C(O)CO"],
+    ["a sugar with a branch (P-102.5.6.3.1)", "2,3,4-trihydroxy-3-methylpentanal", "CC(O)C(C)(O)C(O)C=O"],
+    ["a ketose with a branch (P-102.5.6.3.1)", "1,3,4,5-tetrahydroxy-3-methylpentan-2-one", "OCC(=O)C(C)(O)C(O)CO"],
+    ["a deoxy sugar with a branch where the OH is gone (P-102.5.6.3.2)", "3,4,5-trihydroxy-2-methylpentanal", "CC(C=O)C(O)C(O)CO"],
+    ["a deoxy sugar with two carbons bare (P-102.1.2.2)", "3,4,5-trihydroxyhexanal", "CC(O)C(O)C(O)CC=O"],
+    ["a sugar's alcohol with a branch (P-102.5.6.5)", "2-methylbutane-1,2,3,4-tetrol", "OCC(C)(O)C(O)CO"],
+    ["a sugar's acid with a branch (P-102.5.6.6)", "2,3,4,5-tetrahydroxy-2-methylpentanoic acid", "OC(=O)C(C)(O)C(O)C(O)CO"],
   ])("%s: not said to be preferred", (_, name, smiles) => expect(written(smiles)).toMatchObject(name ? { name, preferred: false } : { preferred: false }));
 
   it.each([
@@ -22,6 +28,10 @@ describe("a name whose parent the rules choose otherwise", () => {
     ["P-65.6.3.3, sulfur in the ester", "S-ethyl propanethioate", "CCSC(=O)CC"],
     ["P-61.8, an isocyanate", "1-isocyanatopropane", "CCCN=C=O"],
     ["P-51.4.1, three units", "3-{[ethoxy(hydroxy)phosphoryl]methoxy}propanoic acid", "CCOP(=O)(O)COCCC(=O)O"],
+    ["P-102.1.2, a chain of three is no sugar's with a name of its own", "2,3-dihydroxy-2-(hydroxymethyl)propanal", "O=CC(O)(CO)CO"],
+    ["P-102.1.2, an O on every other carbon only", "3,5,7-trihydroxyoctanal", "CC(O)CC(O)CC(O)CC=O"],
+    ["P-31.1.4.3.1, a ring of carbon", "3,4,5-trihydroxycyclohexan-1-one", "OC1CC(=O)CC(O)C1O"],
+    ["P-31.1.4.3.1, a ring of carbon with two groups on one atom", "4,4-bis(hydroxymethyl)cyclopentane-1,2-diol", "OCC1(CO)CC(O)C(O)C1"],
     ["P-41, an alcohol is senior to an amine", "2-aminododecan-1-ol", "CCCCCCCCCCC(N)CO"],
   ])("%s: %s", (_, name, smiles) => expect(written(smiles)).toEqual({ name, preferred: true }));
 });
