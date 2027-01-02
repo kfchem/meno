@@ -635,6 +635,12 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   is drawn as an SVG shape, not a bordered box with rounded corners: a box
   14 px across is 17.5 device pixels at 125%, and its width and height
   round apart, a circle seen as a stadium.
+- **What is under way** (a structure made in 3D, atoms mapped, structures
+  laid out, a PDF being analyzed): a pill each at the window's bottom right,
+  in one stack under the notices (`ui/CornerStack`): its words, how long or
+  how much in percent, and *Stop* (`PillStop`, the one button for all). It
+  makes its room as it comes and gives it up as it goes; new words ease its
+  width, a number going on in them does not.
 - **Switch** (a setting turned on or off at once): a pill `h-6 w-11
   rounded-full`, `bg-gh-line` off, `accel-base` on, its white knob
   sliding; `accel-accent` on only where being on refuses something

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useNotices } from "../../../notices";
 import { usePdfAnalyses } from "../../../pdfAnalyses";
 import { usePresentingWindow } from "../../../presenting";
-import { analyzedPercent, forgetIndex, hurryIndex, indexGoing, indexPdf, indexProgress, indexStopped, labelPlaces, stopIndex, type PageLabels } from "./compoundIndex";
+import { analyzedPercent, forgetIndex, hurryIndex, indexGoing, indexPdf, indexProgress, indexStopped, labelPlaces, onIndexGrown, stopIndex, type PageLabels } from "./compoundIndex";
 import { analysisNoticeId, pdfNamed } from "./pdfAnalysis";
 
 const SHA = "a".repeat(64);
@@ -171,6 +171,18 @@ describe("a PDF's analysis stopped", () => {
     await next();
     await first;
     expect(begun).toEqual([0, 1]);
+  });
+
+  it("tells those filling from it once it has ended with pages left: none goes on saying that it is analyzed", async () => {
+    const { read, next } = pages([1]);
+    const going: boolean[] = [];
+    const stop = onIndexGrown(SHA, () => going.push(indexGoing(SHA)));
+    const done = indexPdf(SHA, 2, read, now, now);
+    await next();
+    await next();
+    await done;
+    stop();
+    expect(going[going.length - 1]).toBe(false);
   });
 
   it("waiting for the hands to rest, ends at once: no page is begun for it", async () => {

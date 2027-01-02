@@ -45,10 +45,10 @@ vi.mock("../../../../lib/pdf/text", async (real) => ({
 const { connectStoreToDocument, documentOf, storeOf } = await import("../store");
 const { createWorkspaceDocument } = await import("../document");
 const { compoundsAsSet, forgetCompoundFills } = await import("./compoundSetFill");
-const { fillOf, fillReading, useCompoundFills } = await import("./compoundFills");
-const { forgetIndex } = await import("./compoundIndex");
+const { fillOf, fillReading, fillStopped, useCompoundFills } = await import("./compoundFills");
+const { forgetIndex, indexGoing, stopIndex } = await import("./compoundIndex");
 const { rowNumbers, rowPdfs } = await import("./compoundSet");
-const { compoundRowsIn } = await import("./compoundRowsNow");
+const { compoundRowsIn, readCompounds } = await import("./compoundRowsNow");
 const { compoundsThere } = await import("./compoundSetPage");
 const { compoundItems } = await import("./compoundItems");
 const { holdsCompounds, rowCheck } = await import("./rowCheck");
@@ -144,6 +144,26 @@ describe("several PDFs' compounds as one set", () => {
     expect(doc.getState().model.atoms).toEqual([]);
     doc.redo();
     expect(rows(id)).toEqual(JOINED);
+  });
+
+  it("begins no PDF at its turn that the person stopped meanwhile, and says so", async () => {
+    paperAndSi();
+    let go = () => {};
+    const wait = new Promise<void>((done) => (go = done));
+    waits.set(PAPER, wait);
+    waits.set(SI, wait);
+    const { store, idOf } = workspace(PAPER, SI);
+    const id = compoundsAsSet(store, [idOf(PAPER), idOf(SI)])!;
+    // (read for a number's card before its turn, and stopped there)
+    void readCompounds(SI, "SI.pdf", 2);
+    await Promise.resolve();
+    stopIndex(SI);
+    go();
+    const fill = () => fillOf(useCompoundFills.getState().fills, documentOf(store), id);
+    await vi.waitFor(() => expect(fill()).toMatchObject({ read: 2, reading: false }));
+    await vi.waitFor(() => expect(indexGoing(SI)).toBe(false));
+    for (let k = 0; k < 5; k++) await new Promise((done) => setTimeout(done, 0));
+    expect(fillStopped(fill())).toMatch(/^analysis of SI\.pdf stopped at (0|50) %$/);
   });
 
   it("reads one PDF after another, saying which: the second's rows are awaited, the first's own there", async () => {

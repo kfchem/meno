@@ -56,8 +56,9 @@ A paper names its compounds by numbers. Rest the pointer on one in the text - a 
 - Drag the picture onto the page: where Meno read the structure whole, it is put down there, as when it is dragged out of its figure.
 - Click its page to go to the figure in the reading column; the structure is marked there for a moment.
 - A number set plainly, not in bold and not after a word like "compound", brings a card while ⌥ (Alt on Windows) is held with the pointer on it.
-- While Meno is still going through the figures, the card says "Reading this PDF’s figures…". When the number is drawn nowhere in the PDF, it says "No drawing of this compound was found in this PDF."
-- While Meno reads a PDF’s pages for their numbers, a card in the bottom-right corner of the window says so, as "Reading paper.pdf" and "Page 12 of 40". When it is done, the card says so for a few seconds, with any pages that could not be read, and goes. Right-click the card to close it.
+- While Meno is still going through the figures, the card says "Analyzing this PDF’s figures…". When the number is drawn nowhere in the PDF, it says "No drawing of this compound was found in this PDF."
+- While Meno analyzes a PDF’s pages for their numbers, the bottom-right corner of the window says so and how much of it is done, as "Analyzing paper.pdf 35 %". It goes when the analysis is done. If some pages could not be analyzed, a notice says how many.
+- Press *Stop* there to end the analysis. What Meno has found so far stays. To analyze the rest, press *Go on* on the card of a number not found yet, or above the table of the PDF’s compounds.
 
 The card comes in the reading column, and on a PDF shown full size on the page once its words are large enough to read.
 
