@@ -233,6 +233,16 @@ function ofAmino(name: string, charges: number, net: number): string[] {
   return AMINO_CATIONS.some((w) => one.endsWith(w)) ? [one + HYDRON.word, `${one}${HYDRON.word}(${net}+)`] : [];
 }
 
+/** The words of amino acids with a second base, and of their cations that have one charge in all. */
+const ONE_CHARGE = `${HYDRON.word}(1+)`;
+const SECOND_BASE = AMINO_ACIDS.flatMap((r) => (r.ion === "cation" && r.word.endsWith(ONE_CHARGE) ? [{ from: `${r.word.slice(0, -ONE_CHARGE.length)}e`, to: r.word }] : []));
+/** An amino acid with two bases or two acids as its ion of one charge in all, strictly two of the one sign and one of the other (P-103.2.4.3): "L-lysinium(1+)", "hydrogen L-glutamate". Null for every other, and for one with a group on it. */
+export function ofOneCharge(acid: string, net: number): string | null {
+  const hand = (from: string) => acid.endsWith(from) && /^(?:D|L|DL)-$|^$/.test(acid.slice(0, -from.length));
+  const is = (net === 1 ? SECOND_BASE : TWO_ACIDS).find(({ from }) => hand(from));
+  return is ? `${net === 1 ? "" : `${KEPT_HYDROGEN} `}${acid.slice(0, -is.from.length)}${is.to}` : null;
+}
+
 /** The atoms of the ring system that `at` is in, or null. */
 export function systemOf(m: IdentityInput, at: number): number[] | null {
   const inRing = m.bonds.map((b, i) => {
@@ -784,7 +794,8 @@ function ionAsDrawn(m: IdentityInput, draft: Draft, times: Times, ofClass: boole
   return same(ion.word) ? { name: ion.word, sure: ion.sure && (!!ion.row || !anionElsewhereToo(m)) } : same(ion.word + number) ? { name: ion.word + number, sure: false } : { none: say.noIons };
 }
 
-type OfClass = (ion: IdentityInput) => { name: string; sure: boolean } | null;
+/** The name of an ion's class, `read` where it is known to be read as the ion. */
+type OfClass = (ion: IdentityInput) => { name: string; sure: boolean; read?: true } | null;
 /** How an ion of a salt is named, `by` giving its name from the drafts it is handed: by one way of naming throughout, for two in one ion say a parent that neither has. */
 export type OfIon = (by: (draft: Draft) => Named | null) => Named | null;
 /** The word of a cation that has one of its own, "sodium", "ammonium". */
@@ -849,9 +860,9 @@ function saltAsDrawn(m: IdentityInput, draft: Draft, times: Times, ofClass?: OfC
       const ions = r.readings.flatMap((x) => partsOf(x.input).filter((p) => chargeOf(p) === k.charge).slice(0, 1)).map((input) => ({ input, identity: identity(input).text }));
       return drawnTwoWays(ions, ion);
     };
-    const own = k.charge > 0 ? ofClass?.(k.m) : null;
+    const own = ofClass?.(k.m);
     const by = (of: Draft) => (organic(k) ? anyIon(k.m, of, (word) => reads(k.m, word), reads, times, false) : ionNamed(k.m, of, reads, times));
-    return { k, ion: own && reads(k.m, own.name) ? { word: own.name, sure: own.sure } : ofIon ? ofIon(by) : by(draft) };
+    return { k, ion: own && (own.read || reads(k.m, own.name)) ? { word: own.name, sure: own.sure } : ofIon ? ofIon(by) : by(draft) };
   });
   if (named.some((x) => !x.ion)) return { none: say.noIons };
   const said = named.map(({ k, ion }) => {

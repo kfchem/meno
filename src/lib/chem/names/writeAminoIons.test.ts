@@ -48,8 +48,7 @@ describe("an amino acid's ions and salts have its own word first (P-103.2.4)", (
     for (const name of [own, system]) { const read = readName(name); expect("readings" in read && read.readings.map((r) => r.identity), name).toEqual([identity(m).text]); }
   }, 30_000);
 
-  it("where the word does not say which of two acids or amines has the charge, the systematic name stands alone", () => {
-    expect(names(input("[Na+].N[C@@H](CCC(=O)[O-])C(=O)O"))).toEqual(["sodium (4S)-4-amino-4-carboxybutanoate"]);
+  it("a zwitterion whose word does not say which of two amines has the hydron has its systematic name alone", () => {
     expect(names(input("[NH3+][C@@H](CCCCN)C(=O)[O-]"))).toEqual(["(2S)-6-amino-2-azaniumylhexanoate"]);
     expect("stopped" in readName("L-lysine zwitterion")).toBe(true);
   });

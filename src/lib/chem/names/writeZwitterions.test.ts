@@ -39,7 +39,8 @@ const MORE_CATIONS: [smiles: string, name: string][] = [
 describe("a zwitterion with more cations than anions, one of them a ring's", () => {
   it.each(MORE_CATIONS)("%s", (smiles, name) => {
     const m = input(smiles), names = said(m);
-    expect(names).toEqual([name]);
+    // (histidine's has the word of its class first, P-103.2.4.3)
+    expect(names).toEqual(/imidazol/.test(name) ? ["L-histidinium(1+)", name] : [name]);
     const read = readName(name);
     expect("readings" in read && read.readings.some((r) => r.identity === identity(m).text)).toBe(true);
     for (const [step, from] of ORDERS) expect(said(reordered(m, step, from))).toEqual(names);
