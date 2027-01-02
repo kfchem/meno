@@ -45,3 +45,14 @@ describe("a place between two mirror halves of an ion", () => {
     expect(names("O[C@@H]1C[C@H]2CC[C@@H](C1)[N+]2(CC)CC")).toContain("(1R,3s,5S)-8,8-diethyl-3-hydroxy-8-azabicyclo[3.2.1]octan-8-ium");
   }, 60_000);
 });
+
+describe("an ion whose nitrogen two rings share", () => {
+  // (P-73.3.1: the preferred name has the bonding number and "ylium", which is not written)
+  it("has its name, which is not said to be the preferred one", () => {
+    const w = writeNames(smilesInput("C1CCC[N+]11CCCC1") as never);
+    expect(w).toMatchObject({ names: [{ name: "5-azaspiro[4.4]nonan-5-ium", preferred: false }] });
+  }, 60_000);
+  it("but one in a cage, or with a group on it, has its preferred name", () => {
+    for (const [s, name] of [["C[N+]12CCC(CC1)CC2", "1-methyl-1-azabicyclo[2.2.2]octan-1-ium"], ["C[N+]1(C)CCCC1", "1,1-dimethylpyrrolidin-1-ium"]]) expect(writeNames(smilesInput(s) as never)).toMatchObject({ names: [{ name, preferred: true }] });
+  }, 60_000);
+});

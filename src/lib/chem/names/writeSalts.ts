@@ -7,6 +7,7 @@ import { identity, type IdentityInput } from "../identity";
 import { CLASS, groupsOf } from "../perception/locantGroups";
 import { readName } from "./read";
 import * as say from "./refusals";
+import { bondsOf } from "./rings";
 import { beside, chargeOf, structureOf } from "./salts";
 import { TABLE } from "./table/index";
 import { KEPT_HYDROGEN } from "./table/others";
@@ -336,7 +337,9 @@ function ionBy(m: IdentityInput, draft: Draft, readsAs: ReadsAs, times: Times, t
     // (a charge that two N of a ring share is drawn on one of them: the preferred name has it where the locants are lowest)
     const way = others === 1 && !turned && charged.length === 1 ? drawnOtherWay(m, charged[0], ringed) : null;
     const back = way && ionNamed(way, draft, readsAs, times, true);
-    return { word, sure: made.sure && all && charged.length === 1 && (!others || turned || (!!back && back.sure && lower(word, back.word))) };
+    // (an atom with one bond more in its rings than it has without a charge, as where two rings share it, is named by its bonding number: "5λ5-...-5-ylium", P-73.3.1)
+    const shares = charged.some((i) => { const own = ringed[i] && systemOf(m, i); return !!own && m.bonds.reduce((n, b) => n + ((b.a === i && own.includes(b.b)) || (b.b === i && own.includes(b.a)) ? b.order : 0), 0) > bondsOf(m.atoms[i].el); });
+    return { word, sure: !shares && made.sure && all && charged.length === 1 && (!others || turned || (!!back && back.sure && lower(word, back.word))) };
   }
   return null;
 }
