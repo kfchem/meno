@@ -2618,7 +2618,7 @@ export type EditorState = {
    * (its molecule's id, and what its Copy items put on the clipboard): its
    * menu asked for, there (Workspace opens it).
    */
-  workflowMenu: { kind: "set" | "step" | "chip"; id: number | null; clientX: number; clientY: number; copy?: ChipCopy; lines?: CopyLine[] } | null;
+  workflowMenu: { kind: "set" | "step" | "chip"; id: number | null; clientX: number; clientY: number; copy?: ChipCopy; lines?: CopyLine[]; /** The row of a chip of properties under the pointer, of `lines`; what all of it copies; and the atom that says it, where it can be hidden. */ properties?: { at: number; all: string; atom?: number } } | null;
   /** Where a molecule's frames chip lies opened, in the page's units: the workflow's ports under it not drawn, as under an opened card - it is over them (components/useFramesChip). */
   chipOver: { x0: number; y0: number; x1: number; y1: number } | null;
   /**

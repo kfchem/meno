@@ -359,6 +359,7 @@ import { figureNoteSource, figureNotesOf } from "./utils/figureNotes";
 import { layoutNotesOf } from "./utils/layoutNotes";
 import { nearlySaid, type NearlyAt } from "./utils/nearlyRead";
 import StackChips2D from "./components/StackChips2D";
+import PropertyChips2D from "./components/PropertyChips2D";
 import StackSwap2D from "./components/StackSwap2D";
 import Shapes2D from "./components/Shapes2D";
 import UnitBrackets2D from "./components/UnitBrackets2D";
@@ -4423,6 +4424,7 @@ function WorkspaceContent({
           {/* Stacks of drawings: each one's chip, under the record it shows, and one going over to the next (utils/stacks) */}
           <StackSwap2D />
           <StackChips2D />
+          <PropertyChips2D />
           <MagnifiedMarks2D />
           <FigureNotes2D />
           <SchemeNotes2D />

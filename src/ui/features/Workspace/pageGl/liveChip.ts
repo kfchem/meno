@@ -17,7 +17,7 @@ import { greatest } from "../../../../lib/chem/lists";
 import type { CardGroups } from "../components/PointedCard3D";
 import { FRAMES_CHIP_GAP } from "../utils/molecule3d";
 import { COPIES_SAID, COPIES_WHY } from "../workflow/copies";
-import { CHIP, CHIP_SHUT, chipLine } from "./chips";
+import { CHIP, CHIP_SHUT, chipLine, chipPlate } from "./chips";
 import type { Rect, Region } from "./hits";
 import type { PageIcon } from "./icons";
 import type { Drawn, PageTipAt, PageView } from "./PagePlaced";
@@ -343,7 +343,7 @@ export function liveChip(s: ChipState, at: { x: number; y: number }, view: PageV
   const cx = at.x;
   const top = at.y - P(FRAMES_CHIP_GAP - chipRise(s));
   const box = { x0: cx - P(width) / 2, y0: top - P(height), x1: cx + P(width) / 2, y1: top };
-  shapes.push({ kind: "box", key: s.key, ...box, radiusPx: CHIP.radius, fill: COLORS.background, fillAlpha: s.fill, line: { widthPx: CHIP.border, color: COLORS.hairline }, shadow: CHIP.shadow, opacity: o, z: zBase });
+  shapes.push(chipPlate(s.key, box, s.fill, o, zBase));
   regions.push({ key: s.key, part: "chip", rect: box, z: zBase, ...(s.opens ? { cursor: "pointer" } : {}) });
   // (hidden, none of it takes the pointer)
   const regionsSeen = () => (s.seen ? regions : []);
