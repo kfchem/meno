@@ -41,8 +41,7 @@ describe("names written of rows of like atoms", () => {
   ])("%s is %s", (smiles, name) => expect(written(smiles)).toEqual({ name, preferred: true }));
 
   it.each([
-    // (two rings alike: a multiplied name, P-63.3.1 (3); a halide of an arsinous acid, P-67.1.2.5; a ketone, P-64.1.2.1; two places for the parent, P-51.3)
-    ["c1ccccc1OOc1ccccc1", "(phenylperoxy)benzene"],
+    // (a halide of an arsinous acid, P-67.1.2.5; a ketone, P-64.1.2.1; two places for the parent, P-51.3)
     ["CC[As](C)Cl", "chloro(ethyl)(methyl)arsane"],
     ["CN=NCCCN=NC", "methyl[3-(methyldiazenyl)propyl]diazene"],
     ["C[SiH2]CC[SiH2][SiH3]", "[2-(methylsilyl)ethyl]disilane"],

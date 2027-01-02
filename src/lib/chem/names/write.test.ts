@@ -168,8 +168,8 @@ describe("the name written", () => {
   it("is right, and not said to be the preferred one, where a word that no row has is that (P-103.1.1.1)", () => {
     expect(written("C[C@H](N)C(=O)O")).toEqual({ name: "(2S)-2-aminopropanoic acid", preferred: false });
   });
-  it("is not said to be the preferred one where the rules would multiply the parent (P-45.1.1)", () => {
-    expect(written("c1ccccc1Oc1ccccc1")).toEqual({ name: "phenoxybenzene", preferred: false });
+  it("is the multiplied one where the rules multiply the parent (P-45.1.1, P-51.3.1)", () => {
+    expect(written("c1ccccc1Oc1ccccc1")).toEqual({ name: "1,1'-oxydibenzene", preferred: true });
   });
   it("has an isocyanate, its kin and nitroso as prefixes, and a ketene as a ketone (P-61.8, P-61.5.1, P-64.2.2.4)", () => {
     const names = { "O=C=Nc1ccccc1": "isocyanatobenzene", "O=C=NC1CCCCC1": "isocyanatocyclohexane", "S=C=Nc1ccccc1": "isothiocyanatobenzene", "CN=C=O": "isocyanatomethane", "O=Nc1ccccc1": "nitrosobenzene", "O=C=C(CCCC)CCCC": "2-butylhex-1-en-1-one", "O=C=C1CCCCC1": "cyclohexylidenemethanone" };
@@ -253,12 +253,11 @@ it("a group of oxirane is read with its place and without", () => {
 });
 
 describe("two like parents joined by a group (P-15.3, P-62.2.5)", () => {
-  // (the preferred name has both, "4,4'-methylenedianiline", which is not written yet)
   it.each([
-    ["Nc1ccc(Cc2ccc(N)cc2)cc1", "4-[(4-aminophenyl)methyl]aniline"],
-    ["Nc1ccc(Oc2ccc(N)cc2)cc1", "4-(4-aminophenoxy)aniline"],
-    ["NC1CCC(CC2CCC(N)CC2)CC1", "4-[(4-aminocyclohexyl)methyl]cyclohexan-1-amine"],
-  ])("%s is %s, not said to be preferred", (smiles, name) => expect(written(smiles)).toEqual({ name, preferred: false }));
+    ["Nc1ccc(Cc2ccc(N)cc2)cc1", "4,4'-methylenedianiline"],
+    ["Nc1ccc(Oc2ccc(N)cc2)cc1", "4,4'-oxydianiline"],
+    ["NC1CCC(CC2CCC(N)CC2)CC1", "4,4'-methylenedi(cyclohexan-1-amine)"],
+  ])("%s is %s", (smiles, name) => expect(written(smiles)).toEqual({ name, preferred: true }));
 
   it.each([
     ["CN(c1ccccc1)c1ccccc1", "N-methyl-N-phenylaniline"],

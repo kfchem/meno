@@ -11,13 +11,15 @@ import { joinedAlike, namingOf, type BridgedSystem, type Naming, type PartWord, 
 import { CLASS, groupsOf, type Group } from "../perception/locantGroups";
 import { readName } from "./read";
 import { PHOSPHORUS_GROUPS } from "./table/others";
-import { alikeAcids, alikeEsters, atomParents, type Alike, type AtomParent } from "./writeAcids";
+import { alikeAcids, alikeEsters, atomParents, withSulfonic, type Alike, type AtomParent } from "./writeAcids";
 import { HELD_TWICE, KEPT_HYDROGEN, METHYLENE_WITH_GROUPS, SULFONIC_ENDING } from "./table/others";
 import { NUMBER_FIRST } from "./table/lipids";
 import { ofSeniorAcid } from "./writeEsters";
 import { hydrideUnsettled } from "./writeHydrides";
 import { aminoAcidWritten, peptideWritten, type Groups } from "./writePeptides";
 import { drawnTwoWays, lettersUp, ionWritten, saltWritten, type Charges, type Likeness } from "./writeSalts";
+import { centreKey, likeParts, nearOf, stepInwards, type Link } from "./writeMultiplied";
+import { JOINING } from "./table/centres";
 import { handsMeant } from "./writeHandsMeant";
 import { inositolDrafted } from "./writeInositols";
 import { lipidNamed } from "./writeLipids";
@@ -249,13 +251,14 @@ class Writer {
         if (i < own && "why" in r && r.why === "open") throw new NoName(say.noConfiguration);
       }
     this.saidAt = seen.placed;
-    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, prefixed: seen.prefixed, only: seen.only, apart, orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: this.centres, bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants), cage ? undefined : (atoms, number) => this.bridgedPart(atoms, number));
+    if (seen.linked != null) this.mark = m.atoms.length - 1;
+    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, prefixed: seen.prefixed, only: seen.only, linked: seen.linked, apart, orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: this.centres, bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants), cage ? undefined : (atoms, number) => this.bridgedPart(atoms, number));
     const why = "stopped" in naming ? (typeof naming.stopped === "object" ? say.noClass(naming.stopped.name) : naming.stopped === "charge" ? say.noIons : naming.stopped === "not built" ? say.noRing : say.tooLarge) : null;
     // (on a parent of a class the rings need no name of their own, but a group's do)
     if (why && !parented) throw new NoName(why);
     // (a centre of sulfur or nitrogen has its place inside a group's own word: not built)
     if ([...this.centres.keys()].some((i) => m.atoms[i].el !== "C")) throw new NoName(say.noConfiguration);
-    this.naming = "stopped" in naming ? { parents: [], multiplied: false, acids: 0, substituent: naming.substituent ?? (() => { throw new NoName(why!); }) } : naming;
+    this.naming = "stopped" in naming ? { parents: [], multiplied: false, top: 0, acids: 0, substituent: naming.substituent ?? (() => { throw new NoName(why!); }) } : naming;
   }
 
   /** The atoms a row's are, where it is there: from its first atom `x` on the atom it hangs on (`hub`), or by the locants of a unit. Groups more stand only where the row has a locant. */
@@ -747,10 +750,12 @@ class Writer {
 
   /** An atom whose unit has the place of every group said: a diazene with an oxide (P-68.3.1.3.3.1). */
   private readonly saidAt?: number;
+  /** The atom that is there for the middle between like parents: it takes a place, and is not said. */
+  private readonly mark?: number;
 
   /** Groups on the atoms of `spots` put before `core`, and the configuration of what it holds before them (P-91.2.1.1). */
   private named(spots: { atom: number; locant: string }[], inside: ReadonlySet<number>, core: string, told: (l: string) => boolean, way: Way | null, from: number | null, prefix = false, ending: ReadonlySet<number> = new Set()): Named {
-    const items = spots.flatMap(({ atom, locant }) => this.near[atom].filter((n) => !inside.has(n.to)).map((n): Item => ({ locant, part: this.part(n.to, atom) })));
+    const items = spots.flatMap(({ atom, locant }) => this.near[atom].filter((n) => !inside.has(n.to) && n.to !== this.mark).map((n): Item => ({ locant, part: this.part(n.to, atom) })));
     const { text, order } = cited(items, spots.some((s) => s.atom === this.saidAt) ? () => true : told);
     // (an N of its ending or of a word of its own stands outside the chain or ring, and holds its double bond to a group as well)
     const size = way?.atoms.length ?? 0;
@@ -1233,6 +1238,38 @@ class Writer {
   }
 
   /** `bare`: with no group before the parent. */
+  private heteroLinks(): number {
+    return this.m.atoms.filter((a, i) => a.el !== "C" && !this.near[i].some((n) => this.inRing(i, n.to)) && this.near[i].filter((n) => this.m.atoms[n.to].el === "C").length > 1).length;
+  }
+
+  ringAtom(a: number): boolean {
+    return this.near[a].some((n) => this.inRing(a, n.to));
+  }
+
+  /** Whether an atom is next to one that a middle hangs from. */
+  beside(a: number, links: readonly Link[]): boolean {
+    return this.near[a].some((n) => links.some((l) => l.x === n.to));
+  }
+
+  /** The other ring systems with as many atoms of each element as these. */
+  ringsLike(atoms: readonly number[]): number[][] {
+    const key = (of: readonly number[]) => of.map((a) => this.m.atoms[a].el).sort().join();
+    const out: number[][] = [], seen = new Set(atoms);
+    for (const a of this.m.atoms.keys()) {
+      if (seen.has(a) || !this.ringAtom(a)) continue;
+      const system = [a];
+      for (const x of system) for (const n of this.near[x]) if (!system.includes(n.to) && this.inRing(x, n.to)) system.push(n.to);
+      for (const x of system) seen.add(x);
+      if (key(system) === key(atoms)) out.push(system);
+    }
+    return out;
+  }
+
+  /** Whether a name by replacement or a phane's may be the preferred one (P-51.3.1, P-51.3.2). */
+  otherKind(): boolean {
+    return this.heteroLinks() > 3 || this.phaneLike();
+  }
+
   name(): { name: string; sure: boolean; way?: Way; bare?: boolean } {
     const { parents, multiplied } = this.naming;
     const halides = parents[0].principal.filter((g) => g.atoms.some((x) => /^(F|Cl|Br|I)$/.test(this.m.atoms[x].el)));
@@ -1245,7 +1282,7 @@ class Writer {
       return { name: `${named.text} ${halide.word}`, sure: named.sure };
     }
     // (atoms other than carbon between carbons: four in a chain may ask for a name by replacement, P-51.4.1.1; those of a ring are in no chain)
-    const links = this.m.atoms.filter((a, i) => a.el !== "C" && !this.near[i].some((n) => this.inRing(i, n.to)) && this.near[i].filter((n) => this.m.atoms[n.to].el === "C").length > 1).length;
+    const links = this.heteroLinks();
     const nitric = this.nitric(parents[0].principal[0]?.rank);
     if (nitric) return { name: `${nitric.part.text} ${full(nitric.row.word)}`, sure: nitric.part.sure && links < 4 };
     // (the carbon of an isocyanate is in that group's word, P-61.8, and no parent beside another)
@@ -1595,6 +1632,8 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
     const first = parents.length || groups.length || light || fourOnN || seen || whole ? undefined : writer.principal;
     const many = first?.away != null && ESTERS.includes(first.rank) ? estersAlike(m) : null;
     if (many) return many;
+    const several = parents.length || groups.length || light || fourOnN || seen || whole || apart || cage ? null : orNull(() => multipliedName(m, writer));
+    if (several) return several;
     let { name, sure, way, bare }: { name: string; sure: boolean; way?: Way; bare?: boolean } = own ? writer.onAtoms(own) : writer.name();
     // (of its two hands the one whose first centre is R is written, P-93.1.3)
     if (groups.length && /[RS]/.exec(name.replace(/\b[A-QT-Z]\w*/g, ""))?.[0] === "S") ({ name, sure, way, bare } = new Writer(m, true, undefined, false, undefined, light?.heavy, apart, cage).name());
@@ -1635,6 +1674,9 @@ function heldWord(name: string, count: number): string | null {
   return HELD_TWICE.reduce((text, [at, as]) => text.replace(at, as), `${name.slice(0, -SULFONIC_ENDING.length)}yl`);
 }
 
+/** Words that "di" and "tri" would make another parent's: "disilane" is H3Si-SiH3 (P-15.3.2.3). */
+const ROW_WORDS = new RegExp(`^(?:${TABLE.filter((r) => r.kind === "atom stem").map((r) => `${bare(r.word)}ane`).join("|")}|disilane|phosphonic acid)$`);
+
 /** The classes of the esters that are multiplied. */
 const ESTERS: readonly number[] = [CLASS.carboxylicEster, CLASS.sulfonateEster, CLASS.carbonicEster];
 
@@ -1647,13 +1689,13 @@ function estersAlike(m: IdentityInput): { name: string; sure: boolean } | null {
   const anion = acid.name.slice(methyl.length);
   if (/ /.test(anion)) return null;
   // (with groups of its own "bis"; with places, brackets or a number at its head "di" and brackets, P-16.3.4, P-16.3.5)
-  const acids = !acid.bare ? times(alike.count, true) + bracketed(anion) : times(alike.count, false) + (/^[a-z]+$/.test(anion) && !NUMBER_FIRST.test(anion) ? anion : bracketed(anion));
+  const acids = severalOf(anion, alike.count, !!acid.bare);
   for (const { seen, arms, hub } of alike.ways) {
     const made = seen && drafted(lettered(m, seen));
     if (made && "none" in made) continue;
     const middle = made ? heldWord(made.name, alike.count)?.replace(...METHYLENE_WITH_GROUPS) : TABLE.find((r) => r.rule === "P-15.3.1.2.1" && r.structure === `*${hub}*`)?.word;
     if (!middle) continue;
-    const held = arms ? (made && !made.bare ? bracketed(middle) : middle) + armWord(arms, alike.count) : middle;
+    const held = arms ? (made && !made.bare ? bracketed(middle) : middle) + armsWord([chainWord(arms)], alike.count) : middle;
     const name = `${held} ${acids}`;
     // (on arms: the middle a ring by itself or one atom, as in the rule's examples; of others it is not settled here)
     const settled = !arms || !made || (!!made.bare && rings(seen!) > 0);
@@ -1662,13 +1704,109 @@ function estersAlike(m: IdentityInput): { name: string; sure: boolean } | null {
   return null;
 }
 
-/** "bis(methylene)", "di(propane-3,1-diyl)": a chain of CH2 so often, numbered from the acid's end (P-15.3.1.2.2, P-65.6.3.3.3.1). */
-function armWord(length: number, count: number): string {
-  if (length === 1) return `${times(count, true)}(${HELD_TWICE[0][1]})`;
+/** A word so often: with groups of its own "bis"; with places, brackets or a number at its head "di" and brackets (P-16.3.4, P-16.3.5). */
+function severalOf(text: string, count: number, bare: boolean): string {
+  if (!bare || ROW_WORDS.test(text)) return times(count, true) + bracketed(text);
+  return times(count, false) + (/^[a-z]+( acid)?$/.test(text) && !NUMBER_FIRST.test(text) ? text : bracketed(text));
+}
+
+/** "methylene", "propane-3,1-diyl": a chain of CH2 on the way out from a centre, numbered from its far end (P-15.3.1.2.2.4). */
+function chainWord(length: number): string {
+  if (length === 1) return HELD_TWICE[0][1];
   const acid = { el: "S", hs: 0 }, chain = Array.from({ length }, () => ({ el: "C", hs: 2 }));
   const ends = [0, length + 1].flatMap((a, k) => [2, 2, 1].map((order, i) => ({ a, b: length + 2 + k * 3 + i, order })));
   const made = drafted({ atoms: [acid, ...chain, acid, ...ends.map((b) => ({ el: "O", hs: b.order === 1 ? 1 : 0 }))], bonds: [...Array.from({ length: length + 1 }, (_, i) => ({ a: i, b: i + 1, order: 1 })), ...ends] });
-  return "none" in made ? "" : `${times(count, false)}(${heldWord(made.name, 2)!.replace(`1,${length}`, `${length},1`)})`;
+  return "none" in made ? "" : heldWord(made.name, 2)!.replace(`1,${length}`, `${length},1`);
+}
+
+/** "bis(methylene)", "di(propane-3,1-diyl)", "bis(oxyethane-2,1-diyl)": what stands so often about a centre, its parts from there out (P-15.3.1.2.2, P-65.6.3.3.3.1). */
+const armsWord = (parts: readonly string[], count: number): string =>
+  `${times(count, parts.length > 1 || !/\d/.test(parts[0]))}(${parts.reduce((text, p) => text + (text && /^\d/.test(p) ? "-" : "") + p, "")})`;
+
+/** A middle: its centre's word, whether that has no groups of its own, and the parts of each arm from there out. */
+type Middle = { word: string; sure: boolean; bare: boolean; outer: readonly string[] };
+
+/** What a structure is between its like parts: one atom or a row of two by the table, a row of sulfur, or any group by its likeness with sulfonic acids; else a centre with like arms (P-15.3.1.2). */
+function middleWord(m: IdentityInput, writer: Writer, middle: ReadonlySet<number>, links: readonly Link[]): Middle | null {
+  const near = nearOf(m), count = links.length, [{ y }] = links;
+  const centre = (structure: string) => TABLE.find((r) => r.structure === structure && JOINING.includes(r) && r.status !== "read")?.word;
+  const plain = (word?: string) => (word ? { word, sure: true, bare: true, outer: [] } : null);
+  if (links.every((l) => l.y === y)) {
+    const key = centreKey(m, near, y, count);
+    const word = key && (count === 2 || key === "N") && centre(`*${key}${count > 2 ? "(*)" : ""}*`);
+    if (word) return plain(word);
+    // (an amine's N with a group of its own: "methylazanediyl", P-15.3.1.2.1.2)
+    const { el, hs, charge } = m.atoms[y];
+    const own = near[y].filter((n) => !links.some((l) => l.x === n.to));
+    if (el === "N" && count === 2 && own.length === 1 && own[0].order === 1 && !hs && !charge) {
+      const part = writer.part(own[0].to, y);
+      return { word: (part.plain ? part.text : bracketed(part.text)) + centre("*N*"), sure: part.sure, bare: false, outer: [] };
+    }
+  } else if (count === 2) {
+    const row = [y];
+    while (row[row.length - 1] !== links[1].y) {
+      const on = near[row[row.length - 1]].find((n) => m.atoms[n.to].el === m.atoms[y].el && !row.includes(n.to) && middle.has(n.to));
+      if (!on) break;
+      row.push(on.to);
+    }
+    const like = row.length === middle.size && row.every((a) => near[a].length === 2 && !m.atoms[a].charge), { el, hs } = m.atoms[y];
+    const double = near[row[0]].some((n) => n.to === row[1] && n.order === 2);
+    if (like && el === "S") return plain(times(row.length, false) + centre("*S*"));
+    if (like && row.length === 2 && ((el === "O" && !hs) || (el === "N" && hs === (double ? 0 : 1)))) return plain(centre(`*${el}${double ? "=" : ""}${el}*`));
+  }
+  const held = links.map((l) => l.x);
+  const made = new Set(held).size === count ? drafted(lettered(m, withSulfonic(m, (i) => middle.has(i) || held.includes(i), held))) : { none: "" };
+  const direct = "name" in made ? heldWord(made.name, count)?.replace(...METHYLENE_WITH_GROUPS) : null;
+  if (direct && "name" in made) return { word: direct, sure: made.sure, bare: !!made.bare, outer: [] };
+  const step = stepInwards(m, near, links);
+  const inner = step && middleWord(m, writer, new Set([...middle].filter((a) => !step.gone.has(a))), step.links);
+  if (!step || !inner) return null;
+  const word = "atom" in step.step ? centre(`*${step.step.atom}*`) : "chain" in step.step ? chainWord(step.step.chain) : step.step.phenylene + HELD_TWICE[1][1].slice("$1".length);
+  return word ? { ...inner, outer: [...inner.outer, word] } : null;
+}
+
+/** What is made, or null where a part of it has no name. */
+function orNull<T>(make: () => T): T | null {
+  try {
+    return make();
+  } catch (e) {
+    if (e instanceof NoName) return null;
+    throw e;
+  }
+}
+
+/** The name of two or more parents all alike about one group (P-15.3, P-51.3): their places by primes, the group, and the parent as often as it is there. Null where the structure is not so, or its middle has no word. */
+function multipliedName(m: IdentityInput, writer: Writer): { name: string; sure: boolean } | null {
+  const { parents, top } = writer.naming;
+  const [whole] = parents;
+  // (chains of carbon without an ending are no such parents, P-15.3.4.2; an ester's or a halide's words stand otherwise)
+  if (!whole || (!whole.principal.length && whole.kind !== "ring" && whole.atoms.every((a) => m.atoms[a].el === "C")) || whole.principal.some((g) => g.away != null)) return null;
+  // (rings without an ending: the one chosen may be the middle, and those about it are the ones multiplied, P-51.3.2.1)
+  const units = [whole.atoms, ...(whole.principal.length ? [] : writer.ringsLike(whole.atoms))];
+  const parts = units.map((u) => likeParts(m, u, whole.principal.flatMap((g) => g.atoms)));
+  const like = parts.find((l) => l);
+  if (!like || top !== like.links.length * whole.principal.length) return null;
+  const count = like.links.length, { half } = like;
+  const middle = middleWord(m, writer, like.middle, like.links);
+  if (!middle) return null;
+  const own = new Writer(half, false, half).name();
+  const way = own.way;
+  const isOne = (atoms: readonly number[]) => way!.atoms.length === atoms.length && way!.atoms.every((a) => atoms.includes(half.from[a]));
+  if (!way || ![...parents.map((w) => w.atoms), ...units].some(isOne)) return null;
+  const at = way.atoms.indexOf(half.linked);
+  // (the one atom of a parent has no place to say, P-15.3.1.3 (a); of several N each would need its own)
+  if (at < 0 && way.principal.length !== 1) return null;
+  const place = at < 0 ? "N" : way.atoms.length > 1 ? way.locants[at] : "";
+  if (!/^(N|\d*)$/.test(place)) return null;
+  const arms = middle.outer.length ? armsWord(middle.outer, count) : "";
+  const word = arms ? (middle.bare ? middle.word : bracketed(middle.word)) + arms : middle.word;
+  const start = place ? `${like.links.map((_, k) => place + "'".repeat(k)).join()}-` : "";
+  const name = start + (/^[a-z]+$/.test(word) && middle.bare ? word : bracketed(word)) + severalOf(own.name, count, !!own.bare);
+  // (a parent's own groups without their places, or a like ring among the groups of the middle: not settled here)
+  const settled = (own.bare || /\d/.test(own.name) || way.atoms.length === 1) && !way.open && (whole.principal.length > 0 || middle.bare || ![...like.middle].some((a) => writer.ringAtom(a)));
+  // (an acid with N beside its carboxy group is an amino acid, and those have names of their own, P-103.1)
+  const amino = m.atoms[like.links[0].y].el === "N" && whole.principal.some((g) => g.rank === CLASS.carboxylicAcid && g.carbon != null && whole.atoms.includes(g.carbon) && writer.beside(g.carbon, like.links));
+  return readsBack(name, m) ? { name, sure: own.sure && middle.sure && settled && !amino && !writer.otherKind() } : null;
 }
 
 /** A peptide's name, or by `aminoAcidWritten` that of an amino acid alone, before it is read back; null where the structure is none, or a group on it has no name. */

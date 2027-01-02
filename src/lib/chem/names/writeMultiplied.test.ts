@@ -1,0 +1,71 @@
+/** Two or more parents all alike about one group: each name by hand from P-15.3 and P-51.3 before it was asked. */
+import { describe, expect, test } from "vitest";
+import { fromSmiles } from "../../layout/testdata/fromSmiles";
+import { identity } from "../identity";
+import { readName } from "./read";
+import { writeName } from "./write";
+
+const named = (s: string) => writeName(fromSmiles(s) as never);
+
+describe("a simple group between two parents (P-15.3.1.2.1)", () => {
+  test.each([
+    ["P-62.2.5", "Nc1ccc(Cc2ccc(N)cc2)cc1", "4,4'-methylenedianiline"],
+    ["P-15.3.0", "OC(=O)c1ccc(Oc2ccc(C(=O)O)cc2)cc1", "4,4'-oxydibenzoic acid"],
+    ["P-15.3.1.1 (a)", "c1ccc(Oc2ccccc2)cc1", "1,1'-oxydibenzene"],
+    ["P-15.3.2.1", "c1ccc(OOc2ccccc2)cc1", "1,1'-peroxydibenzene"],
+    ["P-15.3.2.1", "OCCSCCO", "2,2'-sulfanediyldi(ethan-1-ol)"],
+    ["P-15.3.1.2.1.1", "OC(=O)CCSSCCC(=O)O", "3,3'-disulfanediyldipropanoic acid"],
+    ["P-15.3.1.2.1.1", "Nc1ccc(S(=O)(=O)c2ccc(N)cc2)cc1", "4,4'-sulfonyldianiline"],
+    ["P-15.3.1.1", "c1ccc(CCc2ccccc2)cc1", "1,1'-(ethane-1,2-diyl)dibenzene"],
+    ["P-68.3.1.3.2.1", "OC(=O)c1ccc(N=Nc2ccc(C(=O)O)cc2)cc1", "4,4'-diazenediyldibenzoic acid"],
+    ["P-15.3.1.2.1.2", "OCCN(C)CCO", "2,2'-(methylazanediyl)di(ethan-1-ol)"],
+    ["P-15.3.1.2.1.2", "CC(C)(c1ccc(O)cc1)c1ccc(O)cc1", "4,4'-(propane-2,2-diyl)diphenol"],
+    ["P-15.3.2.2.1", "O=C(NCCNC(=O)c1ccccc1)c1ccccc1", "N,N'-(ethane-1,2-diyl)dibenzamide"],
+    ["P-15.3.2.4.1", "Brc1ccc(Oc2ccc(Br)cc2)cc1", "1,1'-oxybis(4-bromobenzene)"],
+    ["P-15.3.2.4.1", "OC(=O)c1ccc(Cc2ccc(C(=O)O)c(Cl)c2)cc1Cl", "4,4'-methylenebis(2-chlorobenzoic acid)"],
+    ["P-15.3.2.3", "[SiH3]CC[SiH3]", "(ethane-1,2-diyl)bis(silane)"],
+    ["P-15.3.1.3", "C1CN(CCN2CCOCC2)CCO1", "4,4'-(ethane-1,2-diyl)dimorpholine"],
+  ])("%s: %s is %s", (_, s, name) => expect(named(s)).toEqual({ name, preferred: true }));
+});
+
+describe("a middle of several parts, from its centre out (P-15.3.1.2.2)", () => {
+  test.each([
+    ["P-51.3.1", "OC(=O)COCCOCC(=O)O", "2,2'-[ethane-1,2-diylbis(oxy)]diacetic acid"],
+    ["P-15.3.1.2.2.1", "c1ccc(COCc2ccccc2)cc1", "1,1'-[oxybis(methylene)]dibenzene"],
+    ["P-51.3.1", "OC(=O)c1ccc(OCCOCCOc2ccc(C(=O)O)cc2)cc1", "4,4'-[oxybis(ethane-2,1-diyloxy)]dibenzoic acid"],
+    ["P-15.3.1.2.2.1", "OC(=O)c1ccc(NC(=O)Nc2ccc(C(=O)O)cc2)cc1", "4,4'-[carbonylbis(azanediyl)]dibenzoic acid"],
+    ["P-51.3.2.1", "c1ccc(Oc2ccc(Oc3ccccc3)cc2)cc1", "1,1'-[1,4-phenylenebis(oxy)]dibenzene"],
+  ])("%s: %s is %s", (_, s, name) => expect(named(s)).toEqual({ name, preferred: true }));
+  test("a phane's name may come first with four rings in a row (P-51.3.2)", () =>
+    expect(named("Nc1ccc(Oc2ccc(Cc3ccc(Oc4ccc(N)cc4)cc3)cc2)cc1")).toEqual({ name: "4,4'-[methylenebis(4,1-phenyleneoxy)]dianiline", preferred: false }));
+});
+
+describe("three and four parents about one centre (P-15.3.2.1, P-51.3.2.1)", () => {
+  test.each([
+    ["OCCN(CCO)CCO", "2,2',2''-nitrilotri(ethan-1-ol)"],
+    ["c1ccc(C(c2ccccc2)c2ccccc2)cc1", "1,1',1''-methanetriyltribenzene"],
+    ["c1ccc(C(c2ccccc2)(c2ccccc2)c2ccccc2)cc1", "1,1',1'',1'''-methanetetrayltetrabenzene"],
+  ])("%s is %s", (s, name) => expect(named(s)).toEqual({ name, preferred: true }));
+});
+
+test.each([
+  // (the link as low as it can be, before the other groups, P-15.3.1.3; an amino acid has a name of its own, P-103.1; acetic acid's place beside a group)
+  ["Nc1cc(Cc2ccc(Br)c(N)c2)ccc1Br", "3,3'-methylenebis(6-bromoaniline)"],
+  ["OC(=O)CN(CC(=O)O)CC(=O)O", "2,2',2''-nitrilotriacetic acid"],
+  ["OC(=O)C(Cl)OC(Cl)C(=O)O", "2,2'-oxybis(chloroacetic acid)"],
+])("%s is %s, not said to be preferred", (s, name) => expect(named(s)).toEqual({ name, preferred: false }));
+
+test.each([
+  // (chains of carbon, P-15.3.4.2; unlike places, P-51.3.3; an unsymmetrical middle, P-15.3.4.1.1; the class that comes first is in the middle)
+  ["CCCOCCC", "1-propoxypropane"],
+  ["Nc1ccc(Cc2cccc(N)c2)cc1", "3-[(4-aminophenyl)methyl]aniline"],
+  ["Oc1ccc(CNc2ccc(O)cc2)cc1", "4-[(4-hydroxyanilino)methyl]phenol"],
+  ["O=C(c1ccccc1)c1ccccc1", "diphenylmethanone"],
+])("%s is not multiplied: %s", (s, name) => expect(named(s)).toHaveProperty("name", name));
+
+test("every one of them is read back to its structure", () => {
+  for (const s of ["OC(=O)COCCOCC(=O)O", "OCCN(CCO)CCO", "Nc1cc(Cc2ccc(Br)c(N)c2)ccc1Br"]) {
+    const w = named(s), r = "name" in w ? readName(w.name) : null;
+    expect(r && "readings" in r && r.readings.map((x) => x.identity)).toEqual([identity(fromSmiles(s) as never).text]);
+  }
+});

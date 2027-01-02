@@ -1622,7 +1622,17 @@ function numberUnit(c: Ctx, unit: Unit, parent: ReadonlySet<number>, attach?: nu
   const holdsPrincipal = !!c.principal?.some((g) => heldIn(c, g, new Set(unit.atoms)) != null);
   if (link != null && cands.length > 1 && !holdsPrincipal) cands = keepLeast(cands, (cd) => [keyIn(cd).get(link)!], compareSets);
   if (ownAll) return { cand: cands[0], own: { atoms: [...cands[0].atoms], why: ownAll }, left: cands };
-  const r = a5(c, cands, { atoms: unit.atoms, mancude, indicated, parts, spiro: unit.kind === "ring" && !!parts }, parent, attach != null ? 3 : 1);
+  let r = a5(c, cands, { atoms: unit.atoms, mancude, indicated, parts, spiro: unit.kind === "ring" && !!parts }, parent, attach != null ? 3 : 1);
+  // (for a name the link is as low as the principal groups allow, before the other groups, P-15.3.1.3; what else it would change is not settled)
+  if (c.laid && link != null && holdsPrincipal && cands.length > 1) {
+    const at = (cd: Candidate) => keyIn(cd).get(link)!;
+    const held = (cd: Candidate) => unit.atoms.filter((a) => c.principal!.some((g) => (g.carbon != null && unit.atoms.includes(g.carbon) ? g.carbon : g.at) === a || (!unit.atoms.includes(g.at) && c.around[a].includes(g.at)))).map((a) => keyIn(cd).get(a)!).sort(compareKeys);
+    const first = r.left[0];
+    const same = cands.filter((cd) => compareSets(held(cd), held(first)) === 0);
+    const low = keepLeast(same, (cd) => [at(cd)], compareSets);
+    if (low.length && compareSets([at(low[0])], [at(first)]) < 0) { r = a5(c, low, { atoms: unit.atoms, mancude, indicated, parts, spiro: unit.kind === "ring" && !!parts }, parent, 1); open = true; }
+    else r = { ...r, left: keepLeast(r.left, (cd) => [at(cd)], compareSets) };
+  }
   return { cand: r.left[0], own: r.own, left: r.left, ...(open ? { open } : {}) };
 }
 
@@ -1798,6 +1808,8 @@ export type Naming = {
   parents: Way[];
   /** Identical parents the rules would multiply (P-45.1.1), or a set of them: each is in `parents`, and named alone it is not the preferred name. */
   multiplied: boolean;
+  /** How many groups of the principal class there are, on any parent. */
+  top: number;
   /** How many esters there are: where one parent does not hold them all, several acids could be it (P-65.6.3.3.4). */
   acids: number;
   /** The ways of the substituent held by its atom `x`, whose bond is to `from`; a carboxy or cyano carbon is never in its chain. */
@@ -1809,9 +1821,10 @@ export type Naming = {
  * of citation, P-14.4 (g), P-45.2.3; the order of names, P-45.5), or why there are none. Where only the parent has no numbers its
  * substituents have theirs all the same: a parent of a class is numbered elsewhere. `within`: the atoms of the ring that is the parent
  * whatever the others are, the one with a cation's charge (P-73.7 (a)); `prefixed`: no group of it has an ending, for a class that stands
- * before them all, and the parent is the row of like rings that `within` is in.
+ * before them all, and the parent is the row of like rings that `within` is in; `linked`: the atom of the parent that a middle between like
+ * parents hangs from, its place the lowest after those of the principal groups (P-15.3.1.3).
  */
-export function namingOf(input: LocantsInput & { within?: readonly number[]; prefixed?: boolean; only?: number }, word?: WordOf, bridged?: BridgedOf): Naming | { stopped: Group | "charge" | OwnWhy; substituent?: Naming["substituent"] } {
+export function namingOf(input: LocantsInput & { within?: readonly number[]; prefixed?: boolean; only?: number; linked?: number }, word?: WordOf, bridged?: BridgedOf): Naming | { stopped: Group | "charge" | OwnWhy; substituent?: Naming["substituent"] } {
   const c: Ctx = { ...contextOf(input), laid: true, word, bridged };
   const heavyAtoms = input.atoms.map((_, i) => i).filter((i) => c.heavy[i]);
   const stop = lead(c, true);
@@ -1829,7 +1842,7 @@ export function namingOf(input: LocantsInput & { within?: readonly number[]; pre
       // (three acids hung on a chain that holds none of their carbons, B2.3, or the groups that the unit holds)
       const inside = top.some((g) => g.carbon != null && set.has(g.carbon));
       c.principal = parent ? top.filter((g) => heldIn(c, g, set) != null && (u.kind === "ring" || !inside || g.carbon == null || set.has(g.carbon))) : undefined;
-      const n = numberUnit(c, u, set, attach);
+      const n = numberUnit(c, u, set, attach, parent && input.linked != null && set.has(input.linked) ? input.linked : undefined);
       if (n.own && n.own.why !== "needs the name") return n.own.why;
       for (const cd of n.left) out.push({ kind: u.kind, atoms: cd.atoms, locants: cd.locants.map(written), principal: c.principal ?? [], ...(n.open ? { open: n.open } : {}), ...(cd.spiro ? { spiro: cd.spiro } : {}), ...(cd.bridge ? { bridge: cd.bridge } : {}), ...(u.parts ? { rings: u.parts.map((_, k) => cd.atoms.slice((k * cd.atoms.length) / u.parts!.length, ((k + 1) * cd.atoms.length) / u.parts!.length)) } : {}) });
     }
@@ -1860,5 +1873,5 @@ export function namingOf(input: LocantsInput & { within?: readonly number[]; pre
   const tied = (c.tied ?? []).some((u) => u.atoms === pick.unit.atoms) ? c.tied! : [pick.unit];
   const parents = waysOf(tied, true);
   if (typeof parents === "string") return { stopped: parents, substituent };
-  return { parents, multiplied: !!pick.multiplied || !!c.someAlike, acids: top.filter((g) => g.rank === CLASS.carboxylicEster || g.rank === CLASS.peroxyEster).length, substituent };
+  return { parents, multiplied: !!pick.multiplied || !!c.someAlike, top: top.length, acids: top.filter((g) => g.rank === CLASS.carboxylicEster || g.rank === CLASS.peroxyEster).length, substituent };
 }
