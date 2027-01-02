@@ -63,7 +63,7 @@ const IONS: Row[] = [
   ion("dihydrogenphosphat(e)", "anion", "OP(=O)(O)[O-]", "P-67.1.3.1"),
   // (by how many of its hydrogens are gone)
   ...([["tribasic", "[O-]P(=O)([O-])[O-]"], ["dibasic", "OP(=O)([O-])[O-]"], ["monobasic", "OP(=O)(O)[O-]"]] as const).flatMap(([w, s]) => ["phosphate ", "phosphate, "].map((p) => ion(p + w, "anion", s, "P-67.1.3.1"))),
-  ...["aluminium hydride", "aluminum hydride"].map((w) => ion(w, "anion", "[AlH4-]", "P-77.1.1")),
+  ...["aluminium hydride", "aluminum hydride", "aluminium tetrahydride", "aluminum tetrahydride"].map((w) => ion(w, "anion", "[AlH4-]", "P-77.1.1")),
   ion("chlorochromat(e)", "anion", "[O-][Cr](=O)(=O)Cl", "P-77.1.1"),
   ion("dichromat(e)", "anion", "[O-][Cr](=O)(=O)O[Cr](=O)(=O)[O-]", "P-77.1.1"),
   ion("picrat(e)", "anion", "[O-]C1=C([N+](=O)[O-])C=C([N+](=O)[O-])C=C1[N+](=O)[O-]", "P-72.2.2.2.2"),

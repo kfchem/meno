@@ -55,6 +55,7 @@ export const bridgeUnfit = (on: string) => `The bridges of ${quoted(on)} do not 
 export const fusedOwn = (on: string) => `The rings of ${quoted(on)} have a name and numbers of their own, and these are not the rule's: Meno reads that name only.`;
 export const fusedUnnumbered = (on: string) => `Meno does not number the rings of ${quoted(on)} yet.`;
 export const overBudget = "The name can be read in more ways than Meno tries.";
+export const boundHydride = (name: string) => `The hydrogen of ${quoted(name)} is not known to be the ion H-: Meno reads hydrides of ions only of lithium to caesium and calcium to barium.`;
 export const unbalanced = "The charges of the ions named do not cancel.";
 export const notAnIon = (what: string, role: string) => `${quoted(what)} is not ${role === "anion" ? "an anion" : "a cation"}, which has to stand here.`;
 export const nothing = "There is no name to read.";
