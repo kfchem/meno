@@ -7,6 +7,7 @@ import { mountedOn } from "./pageMounted.fixture";
 import { propertiesBoxes } from "../utils/propertiesPlace";
 import { styleOf } from "../../../../lib/chem/style";
 import PropertyChips2D from "./PropertyChips2D";
+import { carrying } from "../store/gesture";
 
 // What a structure shows of its properties, as the page places it (docs/WORKSPACE.md, *Properties under a structure*).
 
@@ -66,6 +67,37 @@ describe("the chip of a structure's properties", () => {
     const drawn = the()!.draw({ x, y }, { zoom: 1, dpr: 1 }).box!;
     const [room] = propertiesBoxes(p.store.getState(), styleOf(p.store.getState().docStyle));
     for (const k of ["x0", "x1", "y0", "y1"] as const) expect(room[k]).toBeCloseTo(drawn[k], 2);
+  });
+
+  it("is at its place clear of a word from the first, keeps that step while its structure is carried, and glides to its new place once let go", async () => {
+    const style = styleOf((await mountedOn(() => null)).store.getState().docStyle);
+    const [bare] = propertiesBoxes({ model: methanol() }, style);
+    const captions = [{ id: 9, x: bare.x0, y: (bare.y0 + bare.y1) / 2, text: "70%" }];
+    const middle = (b: { x0: number; x1: number }) => (b.x0 + b.x1) / 2;
+    const p = await page(methanol(), { captions });
+    const place = (m: Model) => middle(propertiesBoxes({ model: m, captions } as never, style)[0]);
+    const x = () => the()!.anchor.position.x;
+    const step = place(methanol()) - middle(bare);
+    expect(step).toBeGreaterThan(0.1);
+    expect(x()).toBeCloseTo(place(methanol()), 6);
+    const letGo = carrying();
+    // (past the word, and far from it: the step is as it was, frame by frame)
+    for (const dx of [-0.5, -2, 40]) {
+      await p.set(methanol(dx), { captions });
+      await p.frame();
+      expect(x()).toBeCloseTo(middle(bare) + dx + step, 6);
+    }
+    await p.does(async () => {
+      letGo();
+      await new Promise((r) => setTimeout(r, 5));
+    });
+    await p.frame();
+    const first = x();
+    expect(first).toBeGreaterThan(middle(bare) + 40 + 0.05 * step);
+    expect(first).toBeLessThan(middle(bare) + 40 + step);
+    for (let i = 0; i < 90; i++) await p.frame();
+    expect(x()).toBeCloseTo(middle(bare) + 40, 2);
+    await p.unmount();
   });
 
   it("gives its menu the row under the pointer, every value and all of it, and is hidden from there but on a page only looked at", async () => {

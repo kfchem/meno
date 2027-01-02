@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { follow, frameStep } from "../../../theme/motion";
@@ -8,9 +8,10 @@ import { usePlaced } from "../pageGl/PagePlaced";
 import type { HitHandlers } from "../pageGl/PageHits";
 import { useEditor, useEditorStore } from "../store";
 import { styleOf } from "../../../../lib/chem/style";
-import { propertiesFoot } from "../utils/propertiesPlace";
+import { propertiesFoot, propertiesSteps } from "../utils/propertiesPlace";
 import { propertiesReader, type PropertiesChip } from "../utils/propertiesSaid";
 import { lookedAt } from "../store/lookedAt";
+import { onceFree } from "../store/gesture";
 
 /** How gently a chip follows the foot of its structure as an edit moves it, in seconds (as a stack's does: StackChips2D). */
 const CHIP_TAU = 0.12;
@@ -20,16 +21,43 @@ export default function PropertyChips2D() {
   const model = useEditor((s) => s.model);
   const [read] = useState(() => propertiesReader());
   const chips = useMemo(() => read(model), [read, model]);
+  return chips.length ? <ChipsClear chips={chips} read={read} /> : null;
+}
+
+const STILL = { x: 0, y: 0 };
+
+/** The chips there are, each at its step clear of its neighbours (utils/propertiesPlace): found anew as the page changes, but while something is dragged or typed only once that ends - until then each keeps the step it has, carried with its structure. */
+function ChipsClear({ chips, read }: { chips: readonly PropertiesChip[]; read: ReturnType<typeof propertiesReader> }) {
+  const store = useEditorStore();
+  const model = useEditor((s) => s.model);
+  const captions = useEditor((s) => s.captions);
+  const arrows = useEditor((s) => s.arrows);
+  const texts = useEditor((s) => s.texts);
+  const molecules3d = useEditor((s) => s.molecules3d);
+  const turns3d = useEditor((s) => s.turns3d);
+  const style = useEditor((s) => s.docStyle);
+  const [steps, setSteps] = useState<ReadonlyMap<number, { x: number; y: number }>>(() => new Map());
+  // (before the page is drawn, so that a chip first shown is at its place and does not glide there; not for each frame its molecules in 3D play)
+  useLayoutEffect(
+    () =>
+      onceFree(store, () => {
+        // (the page as it is when this comes to run, which may be a step on from the chips drawn)
+        const page = store.getState();
+        const now = propertiesSteps(page, read(page.model), styleOf(page.docStyle));
+        setSteps((was) => (was.size === now.size && [...now].every(([atom, { step }]) => was.get(atom)?.x === step.x && was.get(atom)?.y === step.y) ? was : new Map([...now].map(([atom, { step }]) => [atom, step]))));
+      }),
+    [store, read, model, captions, arrows, texts, molecules3d, turns3d, style],
+  );
   return (
     <>
       {chips.map((c) => (
-        <PropertyChip2D key={c.atom} chip={c} />
+        <PropertyChip2D key={c.atom} chip={c} step={steps.get(c.atom) ?? STILL} />
       ))}
     </>
   );
 }
 
-function PropertyChip2D({ chip }: { chip: PropertiesChip }) {
+function PropertyChip2D({ chip, step }: { chip: PropertiesChip; step: { x: number; y: number } }) {
   const store = useEditorStore();
   const { invalidate } = useThree();
   const model = useEditor((s) => s.model);
@@ -37,7 +65,8 @@ function PropertyChip2D({ chip }: { chip: PropertiesChip }) {
   const style = useEditor((s) => s.docStyle);
   const key = `properties:${chip.atom}`;
   // (where its atom is, and from there to its foot: carried with the atom, so that it moves as one with its structure)
-  const { at, foot } = useMemo(() => propertiesFoot({ model, captions }, chip, styleOf(style)), [chip, model, captions, style]);
+  const { at, foot: under } = useMemo(() => propertiesFoot({ model, captions }, chip, styleOf(style)), [chip, model, captions, style]);
+  const foot = useMemo(() => ({ x: under.x + step.x, y: under.y + step.y }), [under, step]);
   const anchor = useRef<THREE.Group>(null);
   const [there, setThere] = useState(false);
   useEffect(() => setThere(true), []);
