@@ -1974,7 +1974,7 @@ function middleWord(m: IdentityInput, writer: Writer, middle: ReadonlySet<number
       return { word: (part.plain ? part.text : bracketed(part.text)) + centre("*N*"), sure: part.sure, bare: false, outer: [] };
     }
     // (an atom of phosphorus, boron, silicon and their kin: its hydride's name with so many free valences, the groups it has besides before it, P-15.3.1.2.1.2, P-29.3.1)
-    const hydride = el !== "N" && !charge && near[y].every((n) => n.order === 1) && near[y].length + (hs ?? 0) === (el === "B" || el === "P" || el === "As" || el === "Sb" ? 3 : 4) && !writer.ringAtom(y) && TABLE.find((r) => r.kind === "atom stem" && r.structure.replace(/\W/g, "") === el && !/^(?:C|N|O|S|Se|Te)$/.test(el));
+    const hydride = el !== "N" && !charge && near[y].every((n) => n.order === 1) && near[y].length + (hs ?? 0) === (el === "B" || el === "P" || el === "As" || el === "Sb" ? 3 : 4) && !writer.ringAtom(y) && TABLE.find((r) => r.kind === "atom stem" && r.structure?.replace(/\W/g, "") === el && !/^(?:C|N|O|S|Se|Te)$/.test(el));
     if (hydride) {
       const parts = own.map((n) => ({ locant: "", part: writer.part(n.to, y) }));
       return { word: cited(parts, () => false).text + bare(hydride.word) + `ane${times(count, false)}yl`, sure: parts.every((p) => p.part.sure), bare: !parts.length, outer: [] };
