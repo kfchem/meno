@@ -189,6 +189,9 @@ function apart(items: readonly Item[], placed: boolean | "always"): string {
   }).join(" ");
 }
 
+/** "thioic s-acid" as it is written, "thioic S-acid", and on a ring with a letter for each of its `n` hydrogens: "dicarbothioic S,S-acid" (P-65.1.5.1, P-65.2.1.2). */
+const lettersUp = (word: string, n = 1): string => word.replace(/ ([so])-acid$/, (_, l: string) => ` ${Array.from({ length: n }, () => l.toUpperCase()).join()}-acid`);
+
 /** An ending with its number, both in its word where it has brackets: "bis(thioic acid)", "(dithioic acid)" (P-16.3.5 (b), P-13.2.2.2). */
 const inItsBrackets = (row: Row, n: number): { word: string; n: number } =>
   (n > 1 ? row.apart : row.enclosed) ? { word: `${n > 1 ? times(n, true) : ""}(${row.word})`, n: 1 } : { word: row.word, n };
@@ -1092,13 +1095,11 @@ class Writer {
     const held = groups.map((g) => (g.carbon != null && w.atoms.includes(g.carbon) ? g.carbon : w.atoms.includes(g.at) ? g.at : w.atoms.find((a) => this.near[a].some((n) => g.atoms.includes(n.to)))!));
     const end = groups[0].carbon != null && w.atoms.includes(groups[0].carbon);
     const thio = groups[0].rank === CLASS.thioAcid || groups[0].rank === CLASS.thioEster;
-    // (two of them are "bis(thioate)", and that is not written)
-    if (thio && groups.length > 1) throw new NoName(say.noClass(groups[0].name));
     for (const r of ROWS) {
       // (an ester's row is for its group on either element; an acid's word without a letter does not say where the hydrogen is: P-65.1.5.1)
       if (r.kind !== kind || (r.at === "end") !== end || (thio && kind === "suffix" && r.swapped)) continue;
       const other = thio && groups[0].away != null && !this.placed(r, held[0], groups[0]) ? r.swapped?.[0].structure : undefined;
-      const row: Row = { ...r, ...(other ? { structure: other } : {}), ...(thio ? { word: r.word.replace(/ [so]-acid$/, (w) => w.slice(0, 2).toUpperCase() + w.slice(2)) } : {}) };
+      const row: Row = { ...r, ...(other ? { structure: other } : {}), ...(thio ? { word: lettersUp(r.word, r.apart ? 1 : groups.length) } : {}) };
       const f = fragmentOf(row);
       // (the row's own atoms laid on the group's: an N and an ester's oxygen may hold more)
       const laid = groups.map((g, i) => this.placed(row, held[i], g));
@@ -1221,7 +1222,9 @@ class Writer {
     const acids = this.naming.acids;
     // (which of a row of like rings and another ring is the parent is not settled here: P-44.2.2.2.7)
     const inRings = this.m.atoms.some((_, a) => !w.atoms.includes(a) && this.near[a].some((n) => this.inRing(a, n.to)));
-    const sure = best.sure && !((w.rings && inRings) || (this.hung && w.kind === "ring")) && !multiplied && links < 4 && !this.phaneLike() && !(acids > 1 && w.principal.length < acids) && !(this.sulfonylOnRing() && (w.principal[0]?.rank ?? CLASS.ketone) >= CLASS.ketone);
+    // (of two thio acids each with its letter the text has no example)
+    const lettersTwice = w.principal.length > 1 && w.principal[0].rank === CLASS.thioAcid && w.principal[0].atoms.some((x) => this.m.atoms[x].el === "O");
+    const sure = best.sure && !((w.rings && inRings) || (this.hung && w.kind === "ring")) && !multiplied && links < 4 && !this.phaneLike() && !(acids > 1 && w.principal.length < acids) && !lettersTwice && !(this.sulfonylOnRing() && (w.principal[0]?.rank ?? CLASS.ketone) >= CLASS.ketone);
     if (!w.principal.some((g) => g.away != null)) return { name: best.text, sure, way: w };
     // (an ester's groups are words of their own before the acid's, in alphanumerical order: P-65.6.3.3)
     const itemsOf = (way: Way) => way.principal.flatMap((g): Item[] => {
@@ -1232,7 +1235,9 @@ class Writer {
       const links = g.atoms.filter((x) => x !== g.carbon && this.m.atoms[x].el !== "N" && this.near[x].some((n) => (two ? !g.atoms.includes(n.to) : n.to === g.away)));
       // (S in place of one O: a letter says which of the two the group is on, P-65.6.3.3.7.1, P-65.6.3.3.7.2.1)
       const lettered = (g.rank === CLASS.thioEster || two) && new Set(g.atoms.flatMap((x) => (/^[CN]$/.test(this.m.atoms[x].el) ? [] : [this.m.atoms[x].el]))).size > 1;
-      return links.map((link) => ({ locant: lettered ? this.m.atoms[link].el : way.locants[way.atoms.indexOf(held)], part: this.part(this.near[link].find((n) => !g.atoms.includes(n.to))!.to, link), lettered }));
+      const place = way.locants[way.atoms.indexOf(held)];
+      // (of several such acids the letter and the place, "S1")
+      return links.map((link) => ({ locant: lettered ? this.m.atoms[link].el + (way.principal.length > 1 ? place : "") : place, part: this.part(this.near[link].find((n) => !g.atoms.includes(n.to))!.to, link), lettered }));
     });
     // (an acid numbered alike from either end: the low locant goes to the group cited first, as with prefixes, P-14.4 (g); of two acids alike, the
     // one whose group is the earlier in alphanumerical order, as of two parents, P-45.5)
@@ -1246,11 +1251,14 @@ class Writer {
     const esters = w.principal.filter((g) => g.away != null);
     // (two places that are alike in the acid need not be told apart: "ethyl methyl benzene-1,3-dicarboxylate", P-15.2.1.2)
     const lettered = items.some((i) => i.lettered);
-    const alike = !lettered && esters.length === 2 && items.length === 2 && items[0].part.text !== items[1].part.text && this.alikeIn(w, esters);
+    const alike = esters.length === 2 && items.length === 2 && items[0].part.text !== items[1].part.text && this.alikeIn(w, esters);
     const placed = (best.count > 0 || w.kind === "ring" || /\d/.test(best.text)) && alike !== true;
     // (one hydrogen of carbonic acid left is a word of its own, P-65.6.3.3.5; not said to be preferred)
     const kept = esters.some((g) => g.rank === CLASS.carbonicAcid && g.atoms.some((x) => /^[OS]$/.test(this.m.atoms[x].el) && !!this.m.atoms[x].hs));
-    return { name: `${apart(items, lettered ? "always" : placed)} ${kept ? `${KEPT_HYDROGEN} ` : ""}${best.text}`, sure: sure && !unlike && alike !== "open" && !kept && items.every((i) => i.part.sure), way: w };
+    // (two acids with S for one O: the letters alone say where each group is, unless the groups and their places both differ)
+    const unlikeS = lettered && esters.length > 1 && items.some((i) => i.part.text !== items[0].part.text);
+    const said = lettered && esters.length > 1 && !(unlikeS && alike !== true) ? items.map((i) => ({ ...i, locant: i.locant.charAt(0) })) : items;
+    return { name: `${apart(said, lettered ? "always" : placed)} ${kept ? `${KEPT_HYDROGEN} ` : ""}${best.text}`, sure: sure && !unlike && alike !== "open" && !kept && !unlikeS && items.every((i) => i.part.sure), way: w };
   }
 
   /** Whether two esters of an acid stand in places that are alike: the acid with one of them marked is the acid with the other marked. With centres in the acid that is not settled here. */

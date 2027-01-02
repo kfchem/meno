@@ -26,9 +26,4 @@ describe("acids with sulfur for oxygen, and their esters", () => {
   it.each(WRITTEN)("%s: %s is %s", (_, smiles, name) => {
     expect(writeName(smilesInput(smiles))).toMatchObject({ name });
   });
-
-  // (two such groups need "bis(thioate)")
-  it.each(["CSC(=O)CCC(=O)SC", "SC(=O)CCCC(=O)S"])("%s has no name yet", (smiles) => {
-    expect(writeName(smilesInput(smiles))).toHaveProperty("none");
-  });
 });

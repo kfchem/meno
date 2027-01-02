@@ -517,7 +517,8 @@ export class Builder {
           const named = item.locants?.reduce<number[][]>((all, l) => {
             const next = all.flatMap((taken) => {
               const open = left.filter((i) => !taken.includes(i));
-              const own = open.filter((i) => q.esters[i].locant === l).slice(0, 1);
+              // (its place alone, where the acid has no other element to hold a group: "1-ethyl 4-methyl ...dicarbodithioate")
+              const own = open.filter((i) => q.esters[i].locant === l || (q.esters[i].letter && q.esters[i].locant === q.esters[i].letter + l && !eitherWay(q, q.esters[i].atom, p.atoms.length))).slice(0, 1);
               return (own.length ? own : open.filter((i) => q.esters[i].letter === l)).map((i) => [...taken, i].sort((x, y) => x - y));
             });
             return next.length ? next.filter((w, i) => next.findIndex((v) => v.join() === w.join()) === i) : this.stop(say.noPlace(l, this.said(on.from, on.to)), item);
