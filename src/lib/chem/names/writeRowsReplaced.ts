@@ -4,7 +4,7 @@
  */
 import type { IdentityInput } from "../identity";
 import { CLASS, groupsOf, type Group } from "../perception/locantGroups";
-import type { Naming, Way } from "../perception/locants";
+import { PARENT_ELEMENTS, type Naming, type Way } from "../perception/locants";
 import type { Near } from "./writeMultiplied";
 import { bondsOf } from "./rings";
 
@@ -57,15 +57,18 @@ export function withRows(m: IdentityInput, near: Near, inRing: readonly boolean[
   // (a group given by its own atom is on the one beside it)
   const beside = (at: number) => (el(at) === "C" ? [] : near[at].map((n) => n.to));
 
-  /** The best chains (with their numbers) whose atoms are all `may`; with `x` those that have it, its free valence counted in the place of a suffix. */
-  const rows = (may: (i: number) => boolean, x: number | null, groups: readonly Group[]): Way[] => {
+  /** How early the senior one of these atoms comes, where a ring and a chain are chosen between (P-44.1.2). */
+  const senior = (atoms: readonly number[]) => Math.min(...atoms.map((a) => PARENT_ELEMENTS.indexOf(el(a))).map((k) => (k < 0 ? PARENT_ELEMENTS.length : k)));
+
+  /** The best chains (with their numbers) whose atoms are all `may`; with `x` those that have it, its free valence counted in the place of a suffix; with `before` those with an atom senior to that one. */
+  const rows = (may: (i: number) => boolean, x: number | null, groups: readonly Group[], before = Infinity): Way[] => {
     let best: { key: number[]; way: Way }[] = [];
     const weigh = (path: readonly number[], others: number) => {
       // (most of the ways through a large molecule have fewer than the best there is: P-44.3.1)
       if (others < LEAST || others === path.length || (!groups.length && best.length && others < -best[0].key[1])) return;
       const els = path.map(el);
       const hetero = els.flatMap((e, i) => (e === "C" ? [] : [i + 1]));
-      if ((x != null && !path.includes(x)) || (unitsOf(els) ?? 0) < LEAST) return;
+      if ((x != null && !path.includes(x)) || (before < Infinity && senior(path) >= before) || (unitsOf(els) ?? 0) < LEAST) return;
       const on = new Set(path);
       const principal = groups.filter((g) => !g.atoms.some((a) => on.has(a) && el(a) !== "C") && (g.carbon != null ? g.carbon === path[0] || g.carbon === path[path.length - 1] : on.has(g.at) || beside(g.at).some((a) => on.has(a))));
       const ending = new Set(principal.flatMap((g) => g.atoms));
@@ -105,12 +108,17 @@ export function withRows(m: IdentityInput, near: Near, inRing: readonly boolean[
     return own.length ? own : naming.substituent(x, from);
   };
 
-  // (as many groups of the principal class as the other parent has, P-51.4.1.3; a ring is chosen before a chain with as many, P-44.1.2.2; the ends of an ester are not built)
+  // (as many groups of the principal class as the other parent has, P-51.4.1.3; the ends of an ester are not built)
   const taken = new Set(top.flatMap((g) => (g.rank === CLASS.amine ? [] : g.atoms.filter((a) => el(a) !== "C"))));
   const other = naming.parents[0];
-  const least = other ? other.principal.length + (other.kind === "ring" || other.kind === "assembly" ? 1 : 0) : top.length;
   const ringed = !other && inRing.some(Boolean);
-  const parents = ringed || top.some((g) => g.away != null) ? [] : rows((i) => able[i] && !taken.has(i) && !(capped(i) && !top.some((g) => g.carbon === i)), null, top);
-  if (parents.length && parents[0].principal.length >= least) return { ...naming, parents, multiplied: false, substituent };
+  const free = (i: number) => able[i] && !taken.has(i) && !(capped(i) && !top.some((g) => g.carbon === i));
+  const parents = ringed || top.some((g) => g.away != null) ? [] : rows(free, null, top);
+  // (with as many of them the senior atom chooses, a ring before a chain only where they have the same: P-44.1.2, P-52.2.8. Where a chain has it,
+  // the parent is the senior one of all chains, P-44.3, though that one has not the atom)
+  const ring = other && (other.kind === "ring" || other.kind === "assembly") ? senior(other.principal.length ? other.atoms : [...m.atoms.keys()].filter((i) => inRing[i])) : null;
+  const chosen = (way: Way) => ring == null || senior(way.atoms) < ring || (m.atoms.some((_, i) => free(i) && senior([i]) < ring) && rows(free, null, top, ring).some((w) => w.principal.length === way.principal.length));
+  const least = other ? other.principal.length : top.length;
+  if (parents.length && (parents[0].principal.length > least || (parents[0].principal.length === least && chosen(parents[0])))) return { ...naming, parents, multiplied: false, substituent };
   return other && !naming.multiplied ? { ...naming, substituent } : null;
 }

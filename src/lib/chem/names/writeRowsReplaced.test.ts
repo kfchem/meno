@@ -33,6 +33,17 @@ describe("a chain with four units of other atoms than carbon or more (P-51.4.1.1
     // (a group's own chain, its free valence by the chain's numbers: P-15.4.3.2.2)
     ["P-15.4.3.2.2", "COCCOCCOCCOCCOc1ccc(C(=O)O)cc1", "4-[(2,5,8,11-tetraoxatridecan-13-yl)oxy]benzoic acid"],
     ["P-15.4.3.2.2", "CC(=O)NCCOCCOCCOCCOC", "N-(2,5,8,11-tetraoxatridecan-13-yl)acetamide"],
+    // (beside a ring the senior atom chooses, N before Si before O before S before C; of one element the ring: P-44.1.2, P-52.2.8)
+    ["P-44.1.2", "COCCOCCOCCOCc1ccccc1", "1-phenyl-2,5,8,11-tetraoxadodecane"],
+    ["P-44.1.2", "COCCOCCOCCOCC1CCCCC1", "1-cyclohexyl-2,5,8,11-tetraoxadodecane"],
+    ["P-44.1.2", "COCCOCCOCCOCC1CCCCS1", "1-(thian-2-yl)-2,5,8,11-tetraoxadodecane"],
+    ["P-44.1.2", "COCCOCCOCCOCc1ccccn1", "2-(2,5,8,11-tetraoxadodecan-1-yl)pyridine"],
+    ["P-52.2.8", "COCCOCCOCCOCC1CCCCO1", "2-(2,5,8,11-tetraoxadodecan-1-yl)oxane"],
+    ["P-52.2.8", "COCCOCCOCCOCc1ccc(O)cc1", "4-(2,5,8,11-tetraoxadodecan-1-yl)phenol"],
+    // (two rings are not multiplied about a chain that is senior to them: P-51.1.4)
+    ["P-51.1.4", "Clc1ccc(cc1)COCCOCCOCCOCc1ccc(Cl)cc1", "1,12-bis(4-chlorophenyl)-2,5,8,11-tetraoxadodecane"],
+    // (Si is before the oxygen of the ring, so a chain is the parent, and of two chains the one with oxygen: P-44.1.2, P-44.3)
+    ["P-44.1.2", "COCCOCCOCCOCC1COCC(C1)C[SiH2]C[SiH2]C[SiH2]C[SiH2]C", "1-[5-(2,4,6,8-tetrasilanonan-1-yl)oxan-3-yl]-2,5,8,11-tetraoxadodecane"],
   ])("%s %s is %s, and not said to be preferred", (_rule, smiles, name) => {
     expect(named(smiles)).toEqual({ name, preferred: false });
     expect(same((readName(name) as { readings: { smiles: string }[] }).readings[0].smiles, smiles)).toBe(true);

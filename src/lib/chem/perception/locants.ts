@@ -77,7 +77,7 @@ const RING_SENIORITY = ["N", "F", "Cl", "Br", "I", "O", "S", "Se", "Te", "P", "A
 /** The order of P-44.2.1 (g): N after Te. */
 const RING_COUNT_SENIORITY = NUMBERING_SENIORITY;
 /** P-44.1.2: the element a parent is chosen by, earliest first (carbon last). */
-const PARENT_ELEMENTS = ["N", "P", "As", "Sb", "Bi", "Si", "Ge", "Sn", "Pb", "B", "Al", "Ga", "In", "Tl", "O", "S", "Se", "Te", "C"];
+export const PARENT_ELEMENTS = ["N", "P", "As", "Sb", "Bi", "Si", "Ge", "Sn", "Pb", "B", "Al", "Ga", "In", "Tl", "O", "S", "Se", "Te", "C"];
 /** Of those, the ones an acyclic atom counts for (P-44.1.2; N only in an N-N chain: class 21). */
 const ACYCLIC_PARENT = new Set(["P", "As", "Sb", "Bi", "Si", "Ge", "Sn", "Pb", "B", "Al", "Ga", "In", "Tl"]);
 /** Elements that never hold a ring double bond (K2): their ring bonds use all they have. */
