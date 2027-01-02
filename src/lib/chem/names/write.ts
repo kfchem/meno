@@ -219,9 +219,14 @@ function joined(start: string, endings: readonly Ending[], stem: boolean): strin
   return full(text);
 }
 
-/** Whether its two centres are R and S: like ones are senior (P-44.4.1.12.2). */
+/** The letters of its centres. */
 const centresOf = (p: Named) => p.marks.replace(/[EZ]/g, "");
-const unlike = (p: Named) => (/^(RS|SR)$/.test(centresOf(p)) ? 1 : 0);
+/** Of two chains of a substituent the one with more isotopically modified atoms (P-46.2.1), more Z (P-46.3.1), more R (P-46.3.2); a whole name's parents are chosen before (perception/parentSeniority). */
+const seniorChain = (p: Named, q: Named) => {
+  const modified = (x: Named) => x.nuclides.slice(1).reduce((n, places) => n + places.length, 0);
+  const many = (x: Named, letter: string) => x.marks.split(letter).length;
+  return modified(q) - modified(p) || many(q, "Z") - many(p, "Z") || many(q, "R") - many(p, "R");
+};
 type Named = Part & { count: number; set: number[][]; order: number[][]; /** R before S, of the centres there are without isotopes, then of those they make (P-82.5.1). */ hands: number[][]; marks: string; chain: string; /** The places of its isotopes, and of the groups that have any (P-82.5.2). */ nuclides: number[][][] };
 
 /** More atoms than this are not named: every atom is held against every other to find the like ones. */
@@ -888,12 +893,12 @@ class Writer {
     return [...new Set([...at.keys(), ...inside])].filter((a) => a !== from && inside.has(a) && !ending.has(a)).map(of);
   }
 
-  /** Of the ways left, the one the name settles: most groups, lowest locants, then in the order they are cited (P-45.2, P-14.4 (g)), then like centres before unlike (P-44.4.1.12.2), then R before S (P-14.4). */
+  /** Of the ways left, the one the name settles: most groups, lowest locants, then in the order they are cited (P-45.2, P-46.1, P-14.4 (g)), then `seniorChain`, then R before S (P-14.4). */
   private best(all: Named[]): Named {
     const lists = (p: number[][], q: number[][]) => p.map((x, i) => (q[i] ? compare(x, q[i]) : 0)).find((d) => d) ?? 0;
     const by = (p: Named, q: Named) => q.count - p.count || lists(p.set, q.set) || lists(p.order, q.order);
     const nuclides = (p: Named, q: Named) => p.nuclides.map((n, i) => lists(n, q.nuclides[i] ?? [])).find((x) => x) ?? 0;
-    const sorted = [...all].sort((p, q) => by(p, q) || (letters(p) < letters(q) ? -1 : letters(p) > letters(q) ? 1 : 0) || unlike(p) - unlike(q) || compare(p.hands[0], q.hands[0]) || nuclides(p, q) || compare(p.hands[1], q.hands[1]) || (p.text < q.text ? -1 : 1));
+    const sorted = [...all].sort((p, q) => by(p, q) || (letters(p) < letters(q) ? -1 : letters(p) > letters(q) ? 1 : 0) || seniorChain(p, q) || compare(p.hands[0], q.hands[0]) || nuclides(p, q) || compare(p.hands[1], q.hands[1]) || (p.text < q.text ? -1 : 1));
     const first = sorted[0];
     // (chains that differ in configuration alone: built for double bonds, and for up to two centres each beside the same double bonds; not for a stated centre against one that is not, P-44.4.1.12)
     const built = (p: Named) => p.marks.length === first.marks.length && /^[RS]{0,2}$/.test(centresOf(p)) && (!centresOf(p) || p.marks.replace(/[^EZ]/g, "") === first.marks.replace(/[^EZ]/g, ""));
