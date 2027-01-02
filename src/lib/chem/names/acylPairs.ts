@@ -7,7 +7,7 @@ import { cipLabels } from "../cip";
 import type { IdentityInput } from "../identity";
 import { CLASS, groupsOf } from "../perception/locantGroups";
 import { DIACYL, DIHALIDES, PSEUDOHALIDES } from "./table/acylWords";
-import { ANHYDRIDE, PEROXYANHYDRIDE, THIOANHYDRIDE } from "./table/everyday";
+import { ANHYDRIDE, MADE_WITH, PEROXYANHYDRIDE, THIOANHYDRIDE } from "./table/everyday";
 
 type Draft = (m: IdentityInput) => { name: string; sure: boolean } | { none: string };
 type Written = { name: string; sure: boolean } | null;
@@ -136,4 +136,29 @@ export function pseudohalideWritten(m: IdentityInput, draft: Draft): Written {
   const { acid, from } = acidOf(m, c, x, { el: "Cl", hs: 0, charge: 0 });
   const made = sameLetters(m, acid, from) ? draft(acid) : null;
   return made && "name" in made && made.name.endsWith(CHLORIDE) ? { name: `${made.name.slice(0, -CHLORIDE.length)} ${word}`, sure: made.sure } : null;
+}
+
+/**
+ * "Propan-2-one O-acetyloxime": the ketone's or aldehyde's name and the acyl group's, as it stands on the O of hydroxylamine (P-68.3.1.1.2), a name for
+ * general use: by P-65.6.3.4.1 the acyl group's ketone is senior to the imine. Null where there is no such group, more than one, or a ketone or a senior group beside it.
+ */
+export function oximeEsterWritten(m: IdentityInput, draft: Draft): Written {
+  const on = m.bonds.flatMap((b, at) => (b.order === 2 ? [[b.a, b.b], [b.b, b.a]] : []).flatMap(([c, n]) => {
+    if (m.atoms[c].el !== "C" || m.atoms[n].el !== "N" || m.atoms[n].charge || near(m, n).length !== 2) return [];
+    const o = near(m, n).find((x) => x.to !== c)!.to;
+    const far = near(m, o).find((x) => x.to !== n)?.to;
+    return m.atoms[o].el === "O" && far != null && acyl(m, far, o) && !reached(m, c, [n, o]).includes(o) ? [{ at, c, n, o, far }] : [];
+  }));
+  if (on.length !== 1) return null;
+  const [{ at, c, n, o, far }] = on;
+  if (seniorTo(m, CLASS.ketone, [n, far])) return null;
+  const open = { ...m, bonds: m.bonds.map((b, i) => (i === at ? { ...b, stereo: undefined } : b)) };
+  const [ketone, amine] = ([[c, n, { el: "O", hs: 0 }], [o, n, { el: "N", hs: 2 }]] as const).map(([from, to, as]) => {
+    const part = acidOf(open, from, to, as);
+    return sameLetters(m, part.acid, part.from) ? draft(part.acid) : null;
+  });
+  const { oxime } = MADE_WITH;
+  if (!ketone || !amine || !("name" in ketone && "name" in amine) || !amine.name.endsWith(oxime.of)) return null;
+  const label = m.bonds[at].stereo ? cipLabels(m).bonds.get(at) : null;
+  return { name: `${label && "label" in label ? `(${label.label})-` : ""}${ketone.name} ${amine.name.slice(0, -oxime.of.length)}oxime`, sure: false };
 }

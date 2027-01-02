@@ -253,6 +253,8 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
             // (an N of a ring there is the ester's group as a carbon is: P-65.6.3.4.1)
             if (z != null && (el(z) === "C" || (el(z) === "N" && inRing[z]))) add({ rank: CLASS.carboxylicEster, name: "ester", built: true, at: on ?? c, carbon: c, atoms: [c, oxo, x], away: z });
             else if (z != null && el(z) === "O") add({ rank: CLASS.carboxylicAcid, name: "peroxy acid", built: false, at: c, atoms: [c, oxo, x] });
+            // (an N of a chain there makes it a pseudoketone: P-65.6.3.4.1)
+            else if (z != null && el(z) === "N") add({ rank: CLASS.ketone, name: "pseudoester", built: false, at: c, atoms: [c, oxo, x] });
             else add({ rank: CLASS.carboxylicEster, name: "pseudoester", built: false, at: c, atoms: [c, oxo, x] });
             continue;
           }
@@ -366,7 +368,8 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
             ? two
               ? CLASS.sulfonicAcid
               : CLASS.sulfinicAcid
-            : el(x) === "O" && singles(x).some((y) => y !== c && el(y) === "C")
+            // (an N of a ring is the ester's group as a carbon is: P-65.6.3.4.1)
+            : el(x) === "O" && singles(x).some((y) => y !== c && (el(y) === "C" || (el(y) === "N" && inRing[y])))
               ? two
                 ? CLASS.sulfonateEster
                 : CLASS.sulfinateEster
@@ -384,6 +387,8 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
             add({ rank, name: "sulfur acid", built: true, at: carbon, atoms: [c, ...oxos, x], ...(ester ? { away: singles(x).find((y) => y !== c) } : {}) });
             continue;
           }
+          // (on the O of N-O outside a ring: no ester, P-65.6.3.4.1, and a group on that O)
+          if (naming && el(x) === "O" && singles(x).some((y) => y !== c && el(y) === "N")) continue;
         }
         // (a sulfonyl group on an N of a ring: a group on that ring, P-65.3.2.2.2; no amide is named on such an N, P-66.1.3)
         if (e === "S" && !inRing[c] && oxos.length === 2 && s1.length === 2 && s1.some((x) => el(x) === "C") && s1.some((x) => el(x) === "N" && inRing[x])) continue;

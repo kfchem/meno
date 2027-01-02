@@ -77,14 +77,18 @@ function withGroups(name: string, read: (text: string) => Read): Read | null {
   for (let k = name.indexOf(" "); k > 0; k = name.indexOf(" ", k + 1)) {
     const groups = name.slice(k + 1, -end.length).trim();
     if (!groups) break;
-    const base = read(name.slice(0, k));
+    const whole = read(name.slice(0, k));
+    // ("(E)-benzaldehyde O-methyloxime": the letter is the bond's that is made)
+    const front = "stopped" in whole ? MADE_BOND.exec(name.slice(0, k)) : null;
+    const base = front ? read(front[2]) : whole;
     if ("stopped" in base) continue;
     const reagent = read(`${on && !groups.startsWith(on) ? on : ""}${groups}${of}`);
     if ("stopped" in reagent) continue;
     const ways = base.ways.flatMap((m) =>
       reagent.ways.flatMap((r) => {
         const [o, n] = [carbonyl(m), only(all(r, (i) => r.atoms[i].el === "N" && r.atoms[i].hs === 2 && near(r, i).every((x) => r.atoms[x.to].el !== "C")))];
-        return o == null || n == null ? [] : [condensed(beside([m, r]), [m.atoms.length + n, o])];
+        const made = o == null || n == null ? null : condensed(beside([m, r]), [m.atoms.length + n, o]);
+        return (front && made ? onMadeBond(made, front[1]) : made) ?? [];
       }),
     );
     if (ways.length) return { ways: once(ways) };
