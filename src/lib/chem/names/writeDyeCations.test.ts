@@ -43,6 +43,9 @@ const DYES: [name: string, ...drawings: string[]][] = [
   ["4-{2-[4-(dimethylamino)phenyl]ethen-1-yl}-1-methylpyridin-1-ium", "C[n+]1ccc(C=Cc2ccc(N(C)C)cc2)cc1", "CN1C=CC(=CC=C2C=CC(C=C2)=[N+](C)C)C=C1"],
   ["4-[2-(dimethylamino)ethen-1-yl]-1-methylpyridin-1-ium", "C[n+]1ccc(C=CN(C)C)cc1", "CN1C=CC(=CC=[N+](C)C)C=C1"],
   ["2-amino-3-methyl-1,3-thiazol-3-ium", "Nc1scc[n+]1C", "CN1C=CSC1=[NH2+]"],
+  // (an N at a joint of rings keeps the charge where only an O or S of a ring could have it instead, P-73.4)
+  ["5,6-dihydro-2H-7λ5-[1,3]dioxolo[4,5-g]isoquinolino[3,2-a]isoquinolin-7-ylium", "c1ccc2c[n+]3CCc4cc5OCOc5cc4-c3cc2c1"],
+  ["2H-5λ5-[1,3]dioxolo[4,5-b]quinolizin-5-ylium", "c1cc[n+]2cc3OCOc3cc2c1", "C1=CC=CN2C1=CC3=[O+]COC3=C2"],
   // (N before S, P-73.7 (c))
   ["2-[4-(dimethylamino)phenyl]-3,6-dimethyl-1,3-benzothiazol-3-ium", "CN(C)c1ccc(cc1)-c1sc2cc(C)ccc2[n+]1C", "CN1C(Sc2cc(C)ccc12)=C1C=CC(C=C1)=[N+](C)C", "CN(C)c1ccc(cc1)C1=[S+]c2cc(C)ccc2N1C"],
   // (the senior of two rings, P-73.7 (d): with O before S, P-44.2.1 (g); with more atoms, P-44.2.1 (e))

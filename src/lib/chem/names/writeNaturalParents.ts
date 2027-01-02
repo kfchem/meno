@@ -41,6 +41,9 @@ export function naturalOf(m: IdentityInput, either: boolean): Way[][] | { none: 
   });
 }
 
+/** A place as a number, its letter after the number: 13 before 13a before 14. */
+const placed = (locant: string): number => parseFloat(locant) + (/^\d+[a-z]/.test(locant) ? (locant.replace(/^\d+/, "").charCodeAt(0) - 96) / 100 : 0);
+
 /** The structure as the name on a parent laid one way has it, or why it has none. */
 function laidSo(m: IdentityInput, laid: Laid): Way | { none: string } {
   const s = said(m, laid, true);
@@ -50,8 +53,8 @@ function laidSo(m: IdentityInput, laid: Laid): Way | { none: string } {
   const own = m.bonds.flatMap((b, i) => (atoms.includes(b.a) && atoms.includes(b.b) ? [i] : []));
   const inParent = (i: number) => parent.bonds.find((b) => [b.a, b.b].every((x) => atoms[x] === m.bonds[i].a || atoms[x] === m.bonds[i].b))?.order ?? 1;
   // (of the arrangements that hold the parent's own double bonds the one with the fewest others, and those at the lowest places)
-  const moreOf = (d: readonly number[]) => own.filter((i) => d[i] > inParent(i)).map((i) => [m.bonds[i].a, m.bonds[i].b].map((a) => s.locants[atoms.indexOf(a)]).sort((p, q) => parseFloat(p) - parseFloat(q))).sort((p, q) => parseFloat(p[0]) - parseFloat(q[0]));
-  const places = (d: readonly number[]) => moreOf(d).flat().map(parseFloat);
+  const moreOf = (d: readonly number[]) => own.filter((i) => d[i] > inParent(i)).map((i) => [m.bonds[i].a, m.bonds[i].b].map((a) => s.locants[atoms.indexOf(a)]).sort((p, q) => placed(p) - placed(q))).sort((p, q) => placed(p[0]) - placed(q[0]));
+  const places = (d: readonly number[]) => moreOf(d).flat().map(placed);
   const orders = drawings(m, atoms).filter((d) => own.every((i) => d[i] >= inParent(i))).sort((p, q) => moreOf(p).length - moreOf(q).length || earlier(places(p), places(q)))[0];
   if (!orders) return { none: say.noName };
   const more = moreOf(orders);

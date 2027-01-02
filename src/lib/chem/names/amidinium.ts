@@ -159,7 +159,7 @@ function moved(m: IdentityInput, n: number, within: readonly boolean[]): Identit
 /**
  * Of the drawings of one ion those that a name is taken from (docs/NAMES.md, "salts"): where the most rings of six have three double bonds of their own, so that a dye is a xanthylium
  * or a phenothiazinylium; there with the charge on N before O before S (P-73.7 (c)), on an N of a ring before one on it, and not on an N with three bonds of rings, which has a charge only by the
- * lambda convention (P-73.4); and of several rings on the senior one (P-73.7 (d), P-44.2.1). No rule was found that says so of the drawings of one ion, and no such name is said to be the preferred one.
+ * lambda convention (P-73.4), while another N can have it; and of several rings on the senior one (P-73.7 (d), P-44.2.1). No rule was found that says so of the drawings of one ion, and no such name is said to be the preferred one.
  */
 function plainest(ways: readonly IdentityInput[], within: readonly boolean[]): readonly IdentityInput[] {
   if (ways.length < 2) return ways;
@@ -169,8 +169,9 @@ function plainest(ways: readonly IdentityInput[], within: readonly boolean[]): r
   const ringBonds = (w: IdentityInput, i: number, order: number) => w.bonds.filter((b, k) => within[k] && (b.a === i || b.b === i) && b.order >= order).length;
   const ofRing = (w: IdentityInput) => charged(w).filter((i) => ringBonds(w, i, 2));
   const inOrder = (rows: readonly (readonly number[])[]) => [...rows].sort(firstLess).flat();
+  // (where only an O or S of a ring could have it instead, as in berberine, the charge stays on such an N: the rings say which)
+  const held = ways.map((w) => ({ w, joint: charged(w).filter((i) => ringBonds(w, i, 1) > 2).length, chalcogen: charged(w).filter((i) => w.atoms[i].el !== "N").length }));
   return [
-    (w: IdentityInput) => [charged(w).filter((i) => ringBonds(w, i, 1) > 2).length],
     (w: IdentityInput) => [-sixes.filter((r) => likeBenzene(w, r)).length],
     (w: IdentityInput) => inOrder(charged(w).map((i) => [PARENT_ELEMENTS.indexOf(w.atoms[i].el)])),
     (w: IdentityInput) => [-ofRing(w).length],
@@ -178,7 +179,7 @@ function plainest(ways: readonly IdentityInput[], within: readonly boolean[]): r
   ].reduce<readonly IdentityInput[]>((left, of) => {
     const all = left.map(of), [low] = [...all].sort(firstLess);
     return left.filter((_, i) => !firstLess(all[i], low));
-  }, ways);
+  }, held.filter((x) => !held.some((y) => y.joint < x.joint && y.chalcogen <= x.chalcogen)).map((x) => x.w));
 }
 /**
  * Whether the drawing that gives an ion its name is one of several that a rule of Meno's own picks: another has the charge on an O or S that is in no ring with the N it is drawn on
