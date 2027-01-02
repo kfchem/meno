@@ -92,6 +92,9 @@ export const SUFFIXES: Row[] = [
   suffix("carbodithioic acid", "*C(=S)S", { rule: "P-65.1.5.1" }),
   ...([["thioate", "*(=O)S", "*(=S)O", "end"], ["dithioate", "*(=S)S", undefined, "end"], ["carbothioate", "*C(=O)S", "*C(=S)O", undefined], ["carbodithioate", "*C(=S)S", undefined, undefined],
     ["sulfonothioate", "*S(=O)(=O)S", "*S(=O)(=S)O", undefined], ["sulfinothioate", "*S(=O)S", "*S(=S)O", undefined]] as const).map(([w, s, o, at]) => suffix(w, s, { kind: "ester", at, rule: "P-65.6.3.3.7.1", ...(o ? { swapped: [{ structure: o }] } : {}), ...(at ? { apart: true as const } : {}), ...(w === "dithioate" ? { enclosed: true as const } : {}) })),
+  // (=NH for the =O of an acid, and S for its O beside that; an ester of one has its group on the O or the S, and no letter says so: P-65.6.3.3.7.1)
+  ...([["imidic", "imidate", "*(=N)O", "end"], ["carboximidic", "carboximidate", "*C(=N)O", undefined], ["imidothioic", "imidothioate", "*(=N)S", "end"], ["carboximidothioic", "carboximidothioate", "*C(=N)S", undefined]] as const)
+    .flatMap(([acid, ester, s, at]) => [suffix(`${acid} acid`, s, { at, rule: "P-65.1.3.1" }), suffix(ester, s, { kind: "ester", at, rule: "P-65.1.3.1" })]),
   suffix("carbonitrile", "*C#N"),
   suffix("nitrile", "*#N", { at: "end" }),
   suffix("carbaldehyde", "*C=O"),
