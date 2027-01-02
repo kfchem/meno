@@ -2,6 +2,8 @@
  * A drawing that states some of its hands and leaves others open, as the compound it is: a bridgehead left open stands as the other bridgehead
  * makes it, where the bridges are too short for another way (camphor with one wedge); and a hand that says nothing while another place is open is
  * none (one wedge on 1,4-dimethylcyclohexane). Whether it says nothing is asked of `identity`: the structure without it is the same compound.
+ * The bridgeheads of a cage drawn with hands that their bridges give them anyway say nothing either, where the compound is its own mirror
+ * image about them (1-methyl-1-azabicyclo[2.2.2]octan-1-ium with a group at 4).
  */
 import { cipLabels } from "../cip";
 import { hydrogensFolded, identity, type IdentityInput } from "../identity";
@@ -38,6 +40,29 @@ function withTied(m: IdentityInput): IdentityInput {
   return atoms.some((a, i) => a !== m.atoms[i]) ? { ...m, atoms } : m;
 }
 
+/**
+ * Without the hands of bridgeheads that their cage ties to each other, where these say no more than the cage: each pair stands as its bridges
+ * let it, so that all of them have two ways only, and the two are one compound.
+ */
+function withoutCaged(m: IdentityInput): IdentityInput {
+  const ties = tiesOf(m).filter((t) => t.metal == null);
+  const grouped = new Set((m.groups ?? []).flatMap((g) => g.atoms));
+  const done = new Set<number>();
+  let now = m;
+  for (const { a } of ties) {
+    if (done.has(a)) continue;
+    const all = new Set([a]);
+    for (const x of all) for (const t of ties) if (t.a === x || t.b === x) all.add(t.a).add(t.b);
+    for (const x of all) done.add(x);
+    const hand = (x: number) => now.atoms[x].tetra;
+    const held = ties.filter((t) => all.has(t.a)).every((t) => hand(t.a) && hand(t.b) && sense(hand(t.a)!, t.ta) === -sense(hand(t.b)!, t.tb));
+    if (!held || [...all].some((x) => grouped.has(x))) continue;
+    const other = { ...now, atoms: now.atoms.map((atom, i) => (all.has(i) ? { ...atom, tetra: { ...atom.tetra!, volume: -atom.tetra!.volume as 1 | -1 } } : atom)) };
+    if (identity(other).text === identity(now).text) now = { ...now, atoms: now.atoms.map(({ tetra, ...atom }, i) => (all.has(i) || !tetra ? atom : { ...atom, tetra })) };
+  }
+  return now;
+}
+
 /** Without the hands and the sides whose letters hang on an open place, where it is the same compound without them. */
 function withoutIdle(m: IdentityInput): IdentityInput {
   const labels = cipLabels({ ...m, groups: undefined });
@@ -56,6 +81,6 @@ function withoutIdle(m: IdentityInput): IdentityInput {
 export function handsMeant(input: IdentityInput): IdentityInput | null {
   if (!input.atoms.some((a) => a.tetra) && !input.bonds.some((b) => b.stereo)) return null;
   const m = hydrogensFolded(input);
-  const meant = withoutIdle(withTied(m));
+  const meant = withoutIdle(withoutCaged(withTied(m)));
   return meant === m ? null : meant;
 }

@@ -238,7 +238,11 @@ class Writer {
     });
     // (a centre of a racemic or relative group has its descriptor as it is drawn, or with the whole turned over)
     // (beside a sugar that is a leaf here a centre is what it is in the whole)
-    const labels = cipLabels({ ...(whole?.seen ?? heavy?.seen ?? m), groups: undefined });
+    // (an ion is put together without its charge, but its centres are asked of the ion: with an N of four bonds and no charge some are not known)
+    const drawn = whole?.seen ?? heavy?.seen ?? m;
+    const bonds = drawn.atoms.map((a) => a.hs ?? 0);
+    for (const b of drawn.bonds) for (const x of [b.a, b.b]) bonds[x] += b.order;
+    const labels = cipLabels({ ...drawn, atoms: drawn.atoms.map((a, i) => (!a.charge && ONE_MORE[a.el] === bonds[i] && !valencesAt(a.el, 0).includes(bonds[i]) ? { ...a, charge: 1 } : a)), groups: undefined });
     const other: Record<string, string> = turned ? { R: "S", S: "R" } : {};
     const stated = (r: { label?: string } | object) => ("label" in r && typeof r.label === "string" ? r.label : null);
     for (const [map, to, own] of [[labels.centres, this.centres, m.atoms.length - (whole?.words.size ?? 0)], [labels.bonds, this.sides, m.bonds.length]] as const)
@@ -1598,8 +1602,10 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
   const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;
   const m: IdentityInput = orders ? { ...folded, bonds: folded.bonds.map((b, i) => ({ ...b, order: orders[i] })) } : folded;
   const none = unsaid(m, fourOnN);
-  if (none === say.noSeveral) return saltWritten(m, drafted, times);
-  if (none === say.noIons && !fourOnN) return ionWritten(m, drafted, (n, grouped = false) => times(n, grouped));
+  // (von Baeyer's name of a bridged fused system is that of its ions and salts too)
+  const part: typeof drafted = (of, four, like, all, caged = cage) => drafted(of, four, like, all, caged);
+  if (none === say.noSeveral) return saltWritten(m, part, times);
+  if (none === say.noIons && !fourOnN) return ionWritten(m, part, (n, grouped = false) => times(n, grouped));
   if (none) return { none };
   const oxide = light || fourOnN || seen || whole ? null : oxideWritten(m, (rest, within, only) => draftedOnce(rest, apart, false, only != null ? { ...rest, only } : within && { ...rest, within, prefixed: true, ...(within.length === 2 ? { placed: within[0] } : {}) }), (n) => full(numeral(n)), byLocant);
   if (oxide) return oxide;
