@@ -3068,6 +3068,9 @@ so a workspace file double-clicked opens in Meno, with an icon of its own.
     a text read in the column filling the workspace (docs/PDF.md, *Step 1*).
     Of several workspace files the first has it, and the others' tabs come
     as tabs come.
+  - The first PDF among them is read from the moment the files are known,
+    beside the plugins and Settings, not once the page is drawn
+    (`lib/pdf/reader` `holdFirstAhead`).
   - The tab is for those files alone: what else is opened while they are read
     - another file double-clicked, one picked with *Open...* - has a tab of its
     own, and the file comes into its tab once it is read.

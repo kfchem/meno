@@ -50,7 +50,26 @@ export async function unlockPdf(sha256: string, password: string): Promise<HeldP
 }
 
 /** A PDF on the disk, held. (Its path, as the app's dialog gives it or as it was opened from outside: lib/io/chosen.) */
-export const holdPdfPath = async (path: string) => had(await pdfHost().hold(targetOf(path)));
+export const holdPdfPath = async (path: string): Promise<HeldPdf> => {
+  const held = ahead.get(path);
+  ahead.delete(path);
+  return held ?? had(await pdfHost().hold(targetOf(path)));
+};
+
+/** The PDF being held before it is asked for, by its path, for the first who asks (`holdPdfPath`). */
+const ahead = new Map<string, Promise<HeldPdf>>();
+
+/**
+ * The first PDF among the files Meno is started with (`paths`), held from when they are known: its bytes are read beside what the first
+ * drawing waits for, not after it. One that cannot be read is said where it is asked for.
+ */
+export function holdFirstAhead(paths: readonly string[]): void {
+  const path = paths.find((p) => /\.pdf$/i.test(p));
+  if (path == null) return;
+  const held = holdPdfPath(path);
+  held.catch(() => {});
+  ahead.set(path, held);
+}
 
 /** A PDF's bytes held - dropped, pasted, or kept in a workspace's file. */
 export const holdPdfBytes = async (bytes: Uint8Array) => had(await pdfHost().holdBytes(bytes));

@@ -21,6 +21,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { refreshPlugins } from "./lib/plugins/inPlace";
 import { beforeFirstDraw } from "./startUp";
 import { askOpenedFiles } from "./lib/openedFiles";
+import { holdFirstAhead } from "./lib/pdf/reader";
 import { installCursors } from "./ui/theme/cursors";
 import { watchInput } from "./lib/core/calm";
 import { noPageZoom } from "./lib/page/noPageZoom";
@@ -50,7 +51,8 @@ noPageZoom(window);
 const inApp = isTauri();
 void beforeFirstDraw(
   () => (inApp ? refreshPlugins() : Promise.resolve()),
-  () => (inApp ? askOpenedFiles() : Promise.resolve([])),
+  // (and the first PDF among them read from then on, beside the rest: lib/pdf/reader)
+  () => (inApp ? askOpenedFiles().then((paths) => (holdFirstAhead(paths), paths)) : Promise.resolve([])),
 ).then((opened) =>
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <React.StrictMode>
