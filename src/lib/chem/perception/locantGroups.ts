@@ -42,12 +42,14 @@ export const CLASS = {
   sulfinylHalide: 32,
   carboxamide: 40,
   thioAmide: 41,
-  hydrazide: 42,
-  sulfonamide: 43,
-  sulfinamide: 44,
-  urea: 45,
-  thioUrea: 46,
-  amidine: 47,
+  sulfonamide: 42,
+  sulfinamide: 43,
+  urea: 44,
+  thioUrea: 45,
+  amidine: 46,
+  hydrazide: 47,
+  sulfonohydrazide: 48,
+  sulfinohydrazide: 49,
   nitrile: 50,
   aldehyde: 60,
   ketone: 70,
@@ -100,7 +102,7 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
     const beside = hetero.find((x) => x !== at);
     if (at == null || beside == null || next(beside).length) return null;
     const far = next(at)[0];
-    return el(far) === "N" && !inRing[far] && !atoms[far].charge && around[far].every((y) => y.to === at || /^[CH]$/.test(el(y.to))) ? { at, beside } : null;
+    return el(far) === "N" && !inRing[far] && !atoms[far].charge && around[far].every((y) => y.to === at || /^[CHS]$/.test(el(y.to))) ? { at, beside } : null;
   };
   /** An acid with S for one of its O or both, or with =N for its =O (`imidic`), or its ester, on the carbon `c` held at `at`: a name is built on it, its ester's group no acyl group (P-65.1.5.1, P-65.1.3.1, P-65.6.3.3.7.1). */
   const thioic = (c: number, twice: number, x: number | undefined, at: number, imidic = false): boolean => {
@@ -281,7 +283,7 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
           if (el(x) === "N" && !inRing[x]) {
             const hydrazide = singles(x).filter((y) => el(y) === "N");
             // (the suffix of P-66.3.1.1 has both N: neither in a ring, and no third one or charge on them)
-            const end = hydrazide.length === 1 && !inRing[hydrazide[0]] && !atoms[hydrazide[0]].charge && around[hydrazide[0]].every((y) => y.to === x || el(y.to) === "C" || el(y.to) === "H") ? hydrazide[0] : null;
+            const end = hydrazide.length === 1 && !inRing[hydrazide[0]] && !atoms[hydrazide[0]].charge && around[hydrazide[0]].every((y) => y.to === x || /^(C|H|S)$/.test(el(y.to))) ? hydrazide[0] : null;
             if (end != null) add({ rank: CLASS.hydrazide, name: "hydrazide", built: false, at: on ?? c, carbon: c, atoms: [c, oxo, x, end] });
             else if (hydrazide.length) add({ rank: CLASS.hydrazide, name: "hydrazide", built: false, at: c, atoms: [c, oxo, x] });
             else add({ rank: CLASS.carboxamide, name: "amide", built: true, at: on ?? c, carbon: c, atoms: [c, oxo, x] });
@@ -398,6 +400,12 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
                     ? CLASS.sulfonamide
                     : CLASS.sulfinamide
                   : null;
+          // (the hydrazide of the acid holds both N as the one of a carboxylic acid does: P-66.3.1.1)
+          const further = rank === CLASS.sulfonamide || rank === CLASS.sulfinamide ? singles(x).filter((y) => el(y) === "N") : [];
+          if (further.length === 1 && !inRing[further[0]] && !atoms[further[0]].charge && !atoms[x].charge && around[further[0]].every((y) => y.to === x || /^(C|H|S)$/.test(el(y.to)))) {
+            add({ rank: two ? CLASS.sulfonohydrazide : CLASS.sulfinohydrazide, name: "sulfur acid", built: true, at: carbon, atoms: [c, ...oxos, x, further[0]] });
+            continue;
+          }
           if (rank != null) {
             const ester = rank === CLASS.sulfonateEster || rank === CLASS.sulfinateEster;
             add({ rank, name: "sulfur acid", built: true, at: carbon, atoms: [c, ...oxos, x], ...(ester ? { away: singles(x).find((y) => y !== c) } : {}) });

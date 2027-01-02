@@ -40,6 +40,11 @@ export const PREFIXES: Row[] = [
   prefix("carbamoyl", "*C(=O)N", "P-65.2.1.5", "preferred", { locants: ["", "", "N"] }),
   prefix("carbamothioyl", "*C(=S)N", "P-66.1.4.4", "preferred", { locants: ["", "", "N"] }),
   prefix("sulfamoyl", "*S(=O)(=O)N", "P-65.3.2.3", "preferred", { locants: ["", "", "", "N"] }),
+  // (the acyl groups of the acids of hydrazine, with the places of its N where more is on them: P-66.3.2.1, P-14.3.4.4)
+  ...([["carbonyl", "*C(=O)NN"], ["sulfonyl", "*S(=O)(=O)NN"], ["sulfinyl", "*S(=O)NN"]] as const).flatMap(([w, s]) => {
+    const locants = [...(w === "sulfonyl" ? ["", "", ""] : ["", ""]), "1", "2"];
+    return [prefix(`hydrazine${w}`, s, "P-66.3.2.1", "preferred", { locants, enclosed: true }), prefix(`hydrazine-1-${w}`, s, "P-66.3.2.1", "general", { locants })];
+  }),
   // (kept for two oxygens in a row)
   prefix("peroxy", "*OO", "P-63.3.1", "preferred", { needs: "a group", locants: ["", "*"] }),
   // (without places: what is on their nitrogens has to say on which, and the double bond moves between them)
@@ -115,6 +120,8 @@ export const SUFFIXES: Row[] = [
   suffix("sulfinic acid", "*S(=O)O"),
   suffix("sulfonamide", "*S(=O)(=O)N", { rule: "P-66.1.1.2" }),
   suffix("sulfinamide", "*S(=O)N", { rule: "P-66.1.1.2" }),
+  suffix("sulfonohydrazide", "*S(=O)(=O)NN", { rule: "P-66.3.1.1" }),
+  suffix("sulfinohydrazide", "*S(=O)NN", { rule: "P-66.3.1.1" }),
   suffix("sulfonate", "*S(=O)(=O)O", { kind: "ester", rule: "P-65.6.3.2.1" }),
   suffix("sulfinate", "*S(=O)O", { kind: "ester", rule: "P-65.6.3.2.1" }),
   // (the acyl groups: what is put on the parent's atom, and the atom it is attached by is the carbon or sulfur of the acid)

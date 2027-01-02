@@ -183,7 +183,7 @@ const END: Roads = {
   "P-66.1.1.3.1.1": ["sulfonamide on ring"],
   "P-66.1.4.1.1": ["thioAmide on ring"],
   "P-66.1.6.1.1.2": ["urea on chain"],
-  "P-66.3.1.1": ["hydrazide on chain", "hydrazide on ring"],
+  "P-66.3.1.1": ["hydrazide on chain", "hydrazide on ring", "sulfonohydrazide on chain", "sulfonohydrazide on ring", "sulfinohydrazide on chain", "sulfinohydrazide on ring"],
   "P-66.4.1.1": ["amidine on chain", "amidine on ring"],
   "P-66.5.1.1.1": ["nitrile on chain"],
   "P-66.5.1.1.3": ["nitrile on ring"],

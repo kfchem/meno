@@ -210,7 +210,6 @@ const GROUPS: Row[] = [
   old("propargyl", "prefix", "*CC#C", "P-32.3", undefined, none),
   old("hydrazino", "prefix", "*NN", "P-68.3.1.2.1", ["1", "2"]),
   old("diazo", "prefix", "*=[N+]=[N-]", "P-61.4"),
-  old("sulfonohydrazide", "suffix", "*S(=O)(=O)NN", "P-66.3.1.1"),
 ];
 
 /** Class names beside those of P-15.2: esters of acids that have no carbon, or whose acid is not known by itself. */
