@@ -6,6 +6,7 @@
  * written once, half away from zero.
  */
 import { isotopeMass } from "./isotopes";
+import { isMetal } from "../layout/perceive";
 
 /** So many atoms of an element, of one nuclide where `isotope` names it (D and T are H of 2 and 3). */
 export type Counted = { el: string; isotope?: number; n: number };
@@ -157,13 +158,17 @@ function analysisOf(atoms: readonly Counted[], weight: bigint | string): Masses[
 
 const PROTIUM = units("1.00782503223");
 const SODIUM = units("22.9897692820");
+/** The metals whose ions stand in salts beside others that are seen by themselves. */
+const IN_SALTS: ReadonlySet<string> = new Set(["Li", "Na", "K", "Rb", "Cs", "Mg", "Ca", "Sr", "Ba"]);
 
 /**
  * The ions a mass spectrum shows. A molecule: [M+H]+, [M+Na]+ and, where it has an H to lose, [M-H]-. An ion: itself, its mass over its
  * charge. A salt drawn as ions: each ion of more than one atom. Neutral partners, a hydrochloride's or a solvate's: M is the heaviest with
- * carbon; none has any, no row. A zwitterion is a molecule. A part with no exact mass has no row.
+ * carbon; none has any, no row. A zwitterion is a molecule. A part with no exact mass has no row. Beside the ion of a metal that may hold
+ * the others in a complex, no row: what flies is the complex, and the drawing does not say which.
  */
 function ionsOf(parts: readonly Composition[]): IonRow[] {
+  if (parts.length > 1 && parts.some((p) => p.charge > 0 && p.atoms.length === 1 && isMetal(p.atoms[0].el) && !IN_SALTS.has(p.atoms[0].el))) return [];
   const each = [...new Map(parts.map((p) => [formulaText(p.atoms, p.charge), p]))].map(([formula, p]) => ({ formula, p, mass: exactOf(p) }));
   const row = (ion: string, value: bigint, z: number, formula: string): IonRow => ({ ion, mz: written(value, 4, BigInt(z)), ...(parts.length > 1 ? { of: formula } : {}) });
   const ions = each.filter(({ p }) => p.charge && (parts.length === 1 || p.atoms.reduce((n, a) => n + a.n, 0) > 1));

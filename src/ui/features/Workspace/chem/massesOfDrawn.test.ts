@@ -64,7 +64,10 @@ describe("the masses of a structure drawn", () => {
     // 12 + 13.00335483507 + 1.00782503223 + 3 x 2.01410177812 + 31.98982923914 = 64.0433144408
     expect(smiles("[2H]C([2H])([2H])[13C](=O)O").slice(0, 4)).toEqual(["C[13C]HD3O2", "64.06", "64.0433", "[M+H]+ 65.0506"]);
     // 120 + 14.10955045122 + 62.92959772 + 63.97965847828 = 261.0188066495
-    expect(smiles("[Cu+2].CC([O-])=CC(C)=O.CC([O-])=CC(C)=O")).toEqual(["C10H14CuO4", "261.76", "261.0188", "M- 99.0452 of C5H7O2-"]);
+    expect(smiles("[Cu+2].CC([O-])=CC(C)=O.CC([O-])=CC(C)=O")).toEqual(["C10H14CuO4", "261.76", "261.0188"]);
+    // (tris(bipyridine)ruthenium drawn as ions with no bond to the metal: no row for bipyridine alone; beside sodium an acid's ion has its own)
+    expect(smiles("[Ru+2].[Cl-].[Cl-].c1ccc(nc1)-c1ccccn1.c1ccc(nc1)-c1ccccn1.c1ccc(nc1)-c1ccccn1").filter((row) => /^(M|\[M)/.test(row))).toEqual([]);
+    expect(smiles("[Na+].CC(=O)[O-]").filter((row) => /^(M|\[M)/.test(row))).toEqual(["M- 59.0139 of C2H3O2-"]);
   });
   it("a metal's ion and two rings with a charge each, bound by their faces, as one molecule", () => {
     const at = [0, 1, 2, 3, 4];

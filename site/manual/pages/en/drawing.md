@@ -172,7 +172,7 @@ Meno can show what a structure comes to on a small chip under it. Choose the who
 - *Mol. wt.*: the molecular weight, from IUPAC's standard atomic weights.
 - *Exact mass*: the mass with the most abundant isotope of each element, or the isotope you labelled; the electrons of a charge are counted.
 - *Anal.*: the calculated elemental analysis of the formula as drawn. Water or a solvent in the sample counts only if you draw it.
-- *m/z*: for a neutral structure, [M+H]+, [M+Na]+ and, where it has a hydrogen, [M-H]-; for an ion, its own m/z. A salt drawn as one structure has a row for each ion of more than one atom. With a neutral partner, as in a hydrochloride or a solvate, M is the heaviest part with carbon, and the row gives its formula.
+- *m/z*: for a neutral structure, [M+H]+, [M+Na]+ and, where it has a hydrogen, [M-H]-; for an ion, its own m/z. A salt drawn as one structure has a row for each ion of more than one atom. With a neutral partner, as in a hydrochloride or a solvate, M is the heaviest part with carbon, and the row gives its formula. A structure with the ion of a transition metal, aluminium or another such metal beside other parts has no *m/z* row, because the metal may hold them in a complex.
 
 To copy a value, right-click the chip. The menu copies the row under the pointer or any other value, and *Copy all* copies every row, one a line. The chip follows each edit at once and stays, also in the saved workspace, until you choose *Hide* on its menu, or *Hide properties* on the structure's menu. It is not part of the drawing: no picture you copy or export has it.
 
