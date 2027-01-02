@@ -4,7 +4,7 @@
  * these, from the end at the higher place (P-25.4.4). One bridge of this kind always leaves the most rings (a), so that bridges that are
  * rings or held at three places need no comparison; where no single one leaves a fused system there is no name here.
  */
-import { inOrder, order, sorted } from "./ordered";
+import { inOrder, sorted } from "./ordered";
 import { FUSED_BRIDGES } from "./table/fusion";
 import type { BridgedSystem, SystemAlone } from "../perception/locants";
 
