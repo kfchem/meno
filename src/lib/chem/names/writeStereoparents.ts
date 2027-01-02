@@ -13,6 +13,7 @@
 import type { IdentityInput } from "../identity";
 import { classNumbers, threeFirst } from "../perception/classLocants";
 import { handOfSide, letterIsOf, stereoparentOf, type Stereoparent } from "./stereoparents";
+import { HAND_ALWAYS_SAID } from "./table/naturalParents";
 import { LATER_AT_24, SIDES, STEREOPARENTS, TAKEN_OUT } from "./table/stereoparents";
 import * as say from "./refusals";
 
@@ -193,9 +194,11 @@ export function said(m: IdentityInput, l: Laid, natural = false): Steroid | { no
     const as = hand && stands(m, hand);
     return as == null ? "" : as ? SIDES.alpha : SIDES.beta;
   };
-  const faces = atoms.filter((a) => ringed(a) && m.atoms[a].tetra && (implied.has(a) ? !stands(m, implied.get(a)!) : own(a).length > 2)).map((a) => {
+  /** Whether the centre stands as the word has it, and the word is enough to say so. */
+  const silent = (a: number) => !!stands(m, implied.get(a)!) && !HAND_ALWAYS_SAID.has(row.stereoparent!);
+  const faces = atoms.filter((a) => ringed(a) && m.atoms[a].tetra && (implied.has(a) ? !silent(a) : own(a).length > 2)).map((a) => {
     const drawn = implied.get(a)?.side;
-    if (drawn) return locant(a) + (drawn === SIDES.beta ? SIDES.alpha : SIDES.beta);
+    if (drawn) return locant(a) + (stands(m, implied.get(a)!) ? drawn : drawn === SIDES.beta ? SIDES.alpha : SIDES.beta);
     const off = letterIsOf(own(a).filter((x) => !ringed(x)), locant) ?? near(a).find((x) => !atoms.includes(x)) ?? -1;
     return locant(a) + sideAt(a, off);
   }).sort((p, q) => parseInt(p) - parseInt(q));
@@ -207,7 +210,7 @@ export function said(m: IdentityInput, l: Laid, natural = false): Steroid | { no
     locants: [...parent.locants],
     before: (out.length ? `${out.join(",")}-${out.length > 1 ? "di" : ""}${TAKEN_OUT}${faces.length ? "-" : ""}` : "") + (faces.length ? `${faces.join(",")}-` : ""),
     place: (a, to) => locant(a) + (ringed(a) && !implied.has(a) && own(a).length < 3 ? sideAt(a, to) : ""),
-    spoken: atoms.filter((a) => !ringed(a) && m.atoms[a].tetra && !(implied.has(a) && stands(m, implied.get(a)!))),
+    spoken: atoms.filter((a) => !ringed(a) && m.atoms[a].tetra && !(implied.has(a) && silent(a))),
   };
 }
 
