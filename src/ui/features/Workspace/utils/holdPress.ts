@@ -11,8 +11,8 @@ import { hostOf } from "../../../../lib/page/host";
  * held still for as long as Settings says, it takes the thing with what
  * belongs to it (utils/smartSelect, store `holdSelect`) - or, all of that
  * selected already, keeps the selection - and a drag from there moves the
- * selection. Its light spreads over what it would take as it is held
- * (HeldGroup2D). None with a key held (longPress `holdsWith`), nor once
+ * selection. Its light spreads over what it took from then on
+ * (HeldGroup2D), nothing shown before. None with a key held (longPress `holdsWith`), nor once
  * another button joins the press.
  */
 
@@ -21,10 +21,10 @@ type Pt = { x: number; y: number };
 export type HeldPress = { clientX: number; clientY: number; pointerId?: number; shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean };
 
 /**
- * The light of a long press on `p` as it is held (HeldGroup2D): over what
- * it would take, spreading from where it is pressed - all but `p` itself,
- * where that lights itself (`others`). Returns its end, the light then
- * going; none where there is nothing to take.
+ * The light of a press on `p` once it is a long press (`longPressDone`,
+ * HeldGroup2D): over what it takes, spreading from where it is pressed - all but `p` itself,
+ * where that lights itself (`others`). Returns the end of the press, let
+ * go before then: no light; none where there is nothing to take.
  */
 export function holdLight(store: EditorStore, toWorld: (cx: number, cy: number) => Pt, press: HeldPress, p: HeldThing, but = false): () => void {
   const st = store.getState();
@@ -47,7 +47,7 @@ export function holdLight(store: EditorStore, toWorld: (cx: number, cy: number) 
  * `still`: whether the press is still on the thing as the time comes - not
  * where the view has moved under it. `chord`: told should another button
  * join the press. Returns the end of the watching - the press moved or let
- * go first - which puts the light out.
+ * go first - and then there is no light.
  */
 export function watchHold(
   store: EditorStore,
@@ -70,9 +70,10 @@ export function watchHold(
   };
   const timer = setTimeout(() => {
     if (over) return;
+    const still = !opts.still || opts.still();
+    if (still && opts.lit !== "none") store.getState().longPressDone();
     end();
-    if (opts.still && !opts.still()) return;
-    if (!take()) return;
+    if (!still || !take()) return;
     store.getState().holdSelect(p);
     dragSelection(store, toWorld, { x: press.clientX, y: press.clientY }, (up) => {
       const s = store.getState();

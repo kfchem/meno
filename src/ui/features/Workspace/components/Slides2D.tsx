@@ -460,7 +460,7 @@ const SlideFrame = memo(function SlideFrame({
       const s2 = store.getState();
       s2.clearSel();
       s2.selectSlides([s.id]);
-      setHeld((h) => (h ? { ...h, done: true } : h));
+      setHeld((h) => (h ? { ...h, done: performance.now() } : h));
       move();
     }, longPressMs());
     const onMove = (m: PointerEvent) => {

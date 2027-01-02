@@ -704,7 +704,7 @@ export default function Pdfs2D() {
         holdPan();
         selectAlone();
         const m = motion.current.get(p.id);
-        if (m?.held) holdPdf(p.id, { ...m.held, done: true });
+        if (m?.held) holdPdf(p.id, { ...m.held, done: performance.now() });
       }, longPressMs());
     }
     if (keyed) {

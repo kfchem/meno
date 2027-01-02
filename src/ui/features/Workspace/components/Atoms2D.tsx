@@ -411,8 +411,8 @@ export function Atoms2D() {
       editClick.current = null;
       // A drag moves the atom - or, the atom selected with others, the
       // selection; a click selects it. Held still, the press selects
-      // the whole structure, the selection spreading out from the atom as
-      // it is held (HoldProgress2D); a drag from there moves it.
+      // the whole structure, the selection's shade spreading out from the
+      // atom from then on (SelectionShade2D); a drag from there moves it.
       let held = false;
       // (with Option or Alt held, no long press: the press is the bond's - longPress `atomLongPressMs`)
       const holdMs = keyed ? null : atomLongPressMs(native);
@@ -424,8 +424,8 @@ export function Atoms2D() {
         forgetPresses();
         // (its structure, what else was selected let go - or, all of it selected already, the selection kept, to be dragged whole:
         //  utils/smartSelect)
+        store.getState().longPressDone();
         store.getState().holdSelect({ kind: "atom", id: a.id });
-        store.getState().setPressHold(null);
       }, holdMs);
       // (another button pressed with it: no press at all - utils/press#onChord)
       let chorded = false;

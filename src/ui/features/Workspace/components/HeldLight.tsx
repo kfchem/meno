@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useThree } from "@react-three/fiber";
 import { ALPHA, COLORS } from "../../../theme/colors";
 import { SHADE } from "./selectionShade";
-import { HELD_FADE_MS, heldShows, holdProgress, type Held } from "./held";
+import { HELD_FADE_MS, heldShows, heldSpread, type Held } from "./held";
+import { settling, SOFT } from "./holdSpread";
 import { NO_RAYCAST, usePartFrame } from "./partFrames";
 
 // language=GLSL
@@ -35,10 +36,10 @@ void main() {
 /**
  * A thing on the page - a PDF, a picture - taken hold of, lit as a
  * structure is: the selection's shade, over the box `b`, spreading out from
- * `at`, where it is held, as the press is held - reaching all of it just as
- * it is taken hold of - and going once it is let go. `b` and `at` are in
+ * `at`, where it is held, from the moment the press is a long press (./held
+ * `heldSpread`) - nothing before - and going once it is let go. `b` and `at` are in
  * the frame of what it is drawn in, turned with it; `z`, how far over it;
- * `reach`, how far from `at` the light goes as the hold is done, where it
+ * `reach`, how far from `at` the light goes, where it
  * is one of many lit together.
  */
 export function HeldLight({ b, at, held, now, z = 0.45, reach }: { b: { x0: number; x1: number; y0: number; y1: number }; at: { x: number; y: number }; held: Held; now: number; z?: number; reach?: number }) {
@@ -63,19 +64,19 @@ export function HeldLight({ b, at, held, now, z = 0.45, reach }: { b: { x0: numb
     [],
   );
   useEffect(() => () => material.dispose(), [material]);
-  // (the farthest of it reached just as it is taken hold of - or of all a hold takes, `reach`, lit at once: HeldGroup2D)
+  // (the farthest of it reached last - or of all a hold takes, `reach`, lit at once: HeldGroup2D)
   const far = reach ?? Math.max(...[b.x0, b.x1].flatMap((x) => [b.y0, b.y1].map((y) => Math.hypot(x - at.x, y - at.y))));
-  const u = held.done ? 1 : holdProgress(held.start, now, held.let);
-  const soft = 0.12 * far;
-  const fade = held.let == null ? 1 : Math.max(0, 1 - (now - held.let) / HELD_FADE_MS);
+  const u = heldSpread(held.done, now);
+  const soft = SOFT * far;
+  const fade = held.let == null ? 1 : Math.min(1, Math.max(0, 1 - (now - held.let) / HELD_FADE_MS));
   const middle = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 };
   material.uniforms.uMiddle.value.set(middle.x, middle.y);
   material.uniforms.uSize.value.set(b.x1 - b.x0, b.y1 - b.y0);
   material.uniforms.uAt.value.set(at.x, at.y);
-  material.uniforms.uReach.value = (far + soft) * (1 - (1 - u) ** 3);
+  material.uniforms.uReach.value = (far + soft) * settling(u);
   material.uniforms.uSoft.value = soft;
   material.uniforms.uOpacity.value = ALPHA.highlight * SHADE * fade;
-  if (fade <= 0) return null;
+  if (held.done == null || fade <= 0) return null;
   return (
     // (a light, never pressed: what lies under it is - words' edges, still pressed as it fades)
     <mesh position={[middle.x, middle.y, z]} scale={[b.x1 - b.x0, b.y1 - b.y0, 1]} material={material} raycast={NO_RAYCAST}>

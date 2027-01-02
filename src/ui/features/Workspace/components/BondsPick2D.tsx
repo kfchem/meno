@@ -391,9 +391,9 @@ export default function BondsPick2D() {
           beginPanHold(pid);
           letGoOfHold(pid);
         }
-        // Held still, the press selects the whole structure, the selection
-        // spreading out from the bond as it is held (HoldProgress2D); a drag
-        // from there moves it. A click or a drag before then is the bond's:
+        // Held still, the press selects the whole structure, the selection's
+        // shade spreading out from the bond from then on (SelectionShade2D); a
+        // drag from there moves it. A click or a drag before then is the bond's:
         // dragged, the bond moves, its two atoms with it, to where it snaps
         // (utils/dragBond) - or the selection, the bond in it.
         // (Not the second press of a double-click, as on an atom.) Held, it
@@ -470,8 +470,8 @@ export default function BondsPick2D() {
             clickState.current.armed = false;
             clickState.current.downBondId = null;
             // (its structure, what else was selected let go - or, all of it selected already, the selection kept: utils/smartSelect)
+            store.getState().longPressDone();
             store.getState().holdSelect({ kind: "bond", id: b.id });
-            store.getState().setPressHold(null);
           }, longPressMs());
           // (another button pressed with it: no press at all, nor a click of the bond's - utils/press#onChord; held already, no drag)
           const offChord = onChord(1, () => {
