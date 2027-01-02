@@ -3068,8 +3068,12 @@ so a workspace file double-clicked opens in Meno, with an icon of its own.
     a text read in the column filling the workspace (docs/PDF.md, *Step 1*).
     Of several workspace files the first has it, and the others' tabs come
     as tabs come.
+  - The tab is for those files alone: what else is opened while they are read
+    - another file double-clicked, one picked with *Open...* - has a tab of its
+    own, and the file comes into its tab once it is read.
   - A file that could not be read leaves an empty workspace there, and the
-    notice that says so.
+    notice that says so; where another workspace is open by then, its tab is
+    shut, and what is in front stays there.
   - A structure's file goes onto an empty workspace, which is there from the
     first and stays: the file's structure is put on it.
   - A file that comes after the page asked and before it hears the app is

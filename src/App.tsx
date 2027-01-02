@@ -247,6 +247,8 @@ export default function App({ opened = [] }: { opened?: readonly string[] }) {
 
   // The app menu's Edit > Undo and Redo (macOS) do what the keys do (lib/doc/editMenu), and are greyed where the active
   // tab has none to do - the focus in a field of the browser's own undo leaves both on.
+  // (the document of a tab whose file has just come into it too: the tab is the same, and had none before)
+  const frontKind = state.activeId ? state.tabsById[state.activeId]?.content.kind : undefined;
   useEffect(() => {
     if (!isTauri() || !IS_MAC) return;
     return watchEditMenu((command) => {
@@ -273,7 +275,7 @@ export default function App({ opened = [] }: { opened?: readonly string[] }) {
       stop?.();
       unwatch();
     };
-  }, [state.activeId]);
+  }, [state.activeId, frontKind]);
 
   // Ctrl/Cmd+A never selects the app's own words, and Ctrl/Cmd+C with
   // nothing to copy leaves the clipboard alone: see keepPageUnselected and
@@ -355,21 +357,29 @@ export default function App({ opened = [] }: { opened?: readonly string[] }) {
     return !doc || isBlankDocument(doc.getState());
   };
 
-  // The tab of a file Meno was started with, still being read (ui/views/arriving) - and what came, `tab`, in it: the same tab in the
-  // bar, now of that.
+  // The tab of a file Meno was started with, still being read (ui/views/arriving): for the files Meno was started with alone, whatever
+  // else is opened meanwhile (`openPaths`) - and what came, `tab`, in it: the same tab in the bar, now of that.
   const arrivingTab = () => Object.values(stateRef.current.tabsById).find((t) => t.content.kind === "arriving");
   const arrivedIn = (waiting: TabInstance, tab: TabInstance) =>
     act({ type: "REPLACE_TAB", id: waiting.meta.id, tab: { ...tab, meta: { ...tab.meta, id: waiting.meta.id } } });
 
+  // ...or nothing did, the files not to be read, or gone elsewhere: an empty workspace, as Meno starts with none - or, where another is
+  // there by now, the tab shut. What is in front stays there.
+  const noneArrivedIn = (waiting: TabInstance) => {
+    const { tabsById, activeId } = stateRef.current;
+    if (Object.values(tabsById).some((t) => t.content.kind === "workspace" && officeIdOf(t) == null)) return act({ type: "CLOSE_TAB", id: waiting.meta.id });
+    arrivedIn(waiting, viewRegistry.workspace.create("Workspace"));
+    if (activeId) act({ type: "SELECT_TAB", id: activeId });
+  };
+
   // Something opened - a file, a structure from a document - in a tab of its
-  // own: in the tab of a file on its way, if there is one; else in place of
+  // own: in the one `waiting` for it, if there is one; else in place of
   // the tab in front, if that is a blank canvas. False when
   // there is no room for another canvas.
-  const openTab = (opened: Opened, inPlace = true): boolean => {
+  const openTab = (opened: Opened, inPlace = true, waiting?: TabInstance): boolean => {
     const s = stateRef.current;
     const front = s.activeId ? s.tabsById[s.activeId] : undefined;
-    const waiting = inPlace ? arrivingTab() : undefined;
-    const blank = inPlace && isBlankTab(front) ? front.meta.id : undefined;
+    const blank = !waiting && inPlace && isBlankTab(front) ? front.meta.id : undefined;
     if (!canOpenKind(s, opened.kind, blank)) {
       setNotice(TOO_MANY_CANVASES);
       return false;
@@ -411,9 +421,9 @@ export default function App({ opened = [] }: { opened?: readonly string[] }) {
       return { id: t.meta.id, pdfs: now?.pdfs, texts: now?.texts, opened: opened?.texts };
     });
   // and pictures (ui/views/pictures)
-  const openPictures = (pictures: PictureToAdd[], into: string | null): boolean => {
+  const openPictures = (pictures: PictureToAdd[], into: string | null, waiting?: TabInstance): boolean => {
     const take = into ? pictureTakerOf(into) : undefined;
-    if (!take) return openTab({ kind: "workspace", label: pictures[0].name, data: { pictures, filename: pictures[0].name } });
+    if (!take) return openTab({ kind: "workspace", label: pictures[0].name, data: { pictures, filename: pictures[0].name } }, true, waiting);
     take(pictures);
     return true;
   };
@@ -431,7 +441,7 @@ export default function App({ opened = [] }: { opened?: readonly string[] }) {
   // workspace file opens a tab of its own (the maintainer, 2026-10-13).
   // With none in front, to the one last in front, brought forward; with
   // none at all, to a canvas opened for them (ui/views/files).
-  const openStructureFiles = (files: OpenedFile[], into: string | null) => {
+  const openStructureFiles = (files: OpenedFile[], into: string | null, waiting?: TabInstance) => {
     const s = stateRef.current;
     // (a workspace tab's own - not a document's - there still: it takes them as soon as it can, opened just now or not)
     const own = (tab: string | null): tab is string => {
@@ -450,7 +460,6 @@ export default function App({ opened = [] }: { opened?: readonly string[] }) {
         return;
       }
       const tab = viewRegistry.workspace.create("Workspace");
-      const waiting = arrivingTab();
       if (waiting) arrivedIn(waiting, tab);
       else act({ type: "ADD_TAB", tab });
       id = waiting?.meta.id ?? tab.meta.id;
@@ -480,26 +489,27 @@ export default function App({ opened = [] }: { opened?: readonly string[] }) {
   // - by what each is.
   // (a file opened is the user's first action, where nothing came before it - once it is open: lib/firstAction)
   // (what they bring on its way to a page not yet known, until it is there: ui/views/onItsWay)
-  // (and, Meno started with files, their tab - none left waiting once all are read: where none came into it, one not to be read, it is
-  //  an empty workspace's, as Meno starts with none)
-  const opening = useRef(0);
+  // (and, Meno started with files, their tab: theirs alone, the first given from outside, and not left waiting once they are read)
+  const moreFromOutside = useRef(false);
   const openPaths = async (paths: readonly string[], outside = false) => {
     const arrived = onItsWay(null);
-    opening.current++;
+    const startedWith = outside && !moreFromOutside.current;
+    if (outside) moreFromOutside.current = true;
+    const waiting = () => (startedWith ? arrivingTab() : undefined);
     try {
       // (the file whose save was being written as the page stopped under Meno: not read here, but opened by the app
       //  once that write has ended - asked before anything is read: lib/pageBack)
-      if (isTauri()) await openUnlessHeld(paths, (now) => openPathsAlone(now, outside));
-      else await openPathsAlone(paths, outside);
+      if (isTauri()) await openUnlessHeld(paths, (now) => openPathsAlone(now, outside, waiting));
+      else await openPathsAlone(paths, outside, waiting);
     } finally {
       arrived();
-      const waiting = --opening.current ? undefined : arrivingTab();
-      if (waiting) arrivedIn(waiting, viewRegistry.workspace.create("Workspace"));
+      const left = waiting();
+      if (left) noneArrivedIn(left);
       if (paths.length) firstActionDone();
     }
   };
-  /** Each of `paths` opened, but for those that could not be read, each named, and workspaces there is no room for: which are open. */
-  const openPathsAlone = async (paths: readonly string[], outside = false): Promise<Set<string>> => {
+  /** Each of `paths` opened, but for those that could not be read, each named, and workspaces there is no room for: which are open. `waiting`: the tab waiting for them, if there is one still. */
+  const openPathsAlone = async (paths: readonly string[], outside: boolean, waiting: () => TabInstance | undefined): Promise<Set<string>> => {
     const open = new Set(paths);
     const unread: string[] = [];
     const couldNot = (path: string, said: string) => {
@@ -593,18 +603,18 @@ export default function App({ opened = [] }: { opened?: readonly string[] }) {
       tabs,
       (id) => act({ type: "SELECT_TAB", id }),
       (w) => {
-        if (!openWorkspaceTab(w.name, w.workspace, w.path, !rest, (said) => couldNot(w.from, said))) open.delete(w.from);
+        if (!openWorkspaceTab(w.name, w.workspace, w.path, !rest, (said) => couldNot(w.from, said), rest ? undefined : waiting())) open.delete(w.from);
       },
     );
     if (rest && workspaces.length && front && stateRef.current.tabsById[front]) act({ type: "SELECT_TAB", id: front });
     const { forward, fresh, intoFront } = documentsDestination(outside, documents, documentsOfTabs());
     for (const id of forward) act({ type: "SELECT_TAB", id });
-    if (fresh.length) openTab(openedDocuments(fresh));
+    if (fresh.length) openTab(openedDocuments(fresh), true, waiting());
     const [texts, pdfs] = [textsAmong(intoFront), pdfsAmong(intoFront)];
     if (texts.length) openTexts(texts, into);
     if (pdfs.length) openPdfs(pdfs, into);
-    if (pictures.length) openPictures(pictures, into);
-    if (structures.length) openStructureFiles(structures, into);
+    if (pictures.length) openPictures(pictures, into, waiting());
+    if (structures.length) openStructureFiles(structures, into, waiting());
     sayUntold(untold);
     return open;
   };
@@ -723,10 +733,10 @@ export default function App({ opened = [] }: { opened?: readonly string[] }) {
   // A workspace file's workspace in a tab of its own - where it opens: one
   // that does not - saved by a newer Meno, say - is said so, and leaves no
   // empty tab named after it. Whether it is open.
-  const openWorkspaceTab = (name: string, workspace: string, path?: string, inPlace = true, say: (said: string) => void = setNotice): boolean => {
+  const openWorkspaceTab = (name: string, workspace: string, path?: string, inPlace = true, say: (said: string) => void = setNotice, waiting?: TabInstance): boolean => {
     const problem = workspaceProblem(workspace);
     if (problem) say(`${name} could not be read: ${problem}.`);
-    return !problem && openTab(openedAs(name, workspace, path, MENO_KINDS.workspace), inPlace);
+    return !problem && openTab(openedAs(name, workspace, path, MENO_KINDS.workspace), inPlace, waiting);
   };
   // (the key listened for once; what it does is this render's)
   const pickRef = useRef(pickFiles);
