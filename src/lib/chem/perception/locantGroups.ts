@@ -142,6 +142,13 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
     add({ rank: group == null || held.length ? CLASS.carbonicAcid : CLASS.carbonicEster, name: "carbonic", built: false, at: c, carbon: c, atoms: all, ...(group == null ? {} : { away: group }) });
     return true;
   };
+  /**
+   * Carbamic acid with =N for its =O, O or S beside it, or its ester (P-65.2.1.3, P-66.1.6.1.2.1): on its N what an amide's has, and no acyl group or
+   * the like, beside which the name is another's.
+   */
+  const imidicAmide = (c: number, imino: number, hetero: readonly number[]): boolean =>
+    !atoms[imino].charge && hetero.filter((x) => el(x) === "N").length === 1 &&
+    [imino, ...hetero.filter((x) => el(x) === "N")].every((x) => onAmideN(c, x) && singles(x).every((y) => y === c || el(y) !== "C" || inRing[y] || !around[y].some((z) => z.order === 2 && /^[NOS]$/.test(el(z.to)))));
   /** An acid with an oxygen more, or its ester, on the carbon `c` held at `at`: after the acid without it, a name is built on it (P-65.1.4.1, P-65.6.3.3.7.1, P-43). */
   const peroxoic = (c: number, oxo: number, x: number, at: number): boolean => {
     const far = singles(x).find((y) => y !== c);
@@ -351,7 +358,8 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
         else if (!inRing[c] && !atoms[imino].charge && singles(imino).every((y) => /^[CH]$/.test(el(y))) && onHydrazine(c, hetero)) {
           const { at, beside } = onHydrazine(c, hetero)!;
           add({ rank: CLASS.amidine, name: "amidine", built: false, at, carbon: c, atoms: [c, imino, beside] });
-        } else if (imidicOn != null && thioic(c, imino, hetero.find((x) => /^[OS]$/.test(el(x))), imidicOn, true)) continue;
+        } else if (imidicAmide(c, imino, hetero) && carbonicEster(c, imino, hetero)) continue;
+        else if (imidicOn != null && thioic(c, imino, hetero.find((x) => /^[OS]$/.test(el(x))), imidicOn, true)) continue;
         else if (amid.length) add({ rank: CLASS.amidine, name: "amidine", built: false, at: c, atoms: [c, imino, ...amid] });
         else if (!onN) add({ rank: CLASS.imine, name: "imine", built: true, at: c, atoms: [c, imino] });
         continue;

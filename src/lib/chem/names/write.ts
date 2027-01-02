@@ -946,8 +946,9 @@ class Writer {
     if (own) {
       const { at } = own;
       const ns = (own.row.locants ?? []).flatMap((l, i) => (l.startsWith("N") && l !== "N''" ? [i] : []));
-      // (the two N of a hydrazide are not alike)
-      const alike = ns.length === 2 && !this.near[at[ns[0]]].some((n) => n.to === at[ns[1]]);
+      // (the two N of a hydrazide are not alike, nor those of carbamimidic acid, one with a double bond to the carbon: P-66.1.6.1.2.1)
+      const order = (i: number) => this.near[at[i]].find((n) => at.includes(n.to))!.order;
+      const alike = ns.length === 2 && !this.near[at[ns[0]]].some((n) => n.to === at[ns[1]]) && order(ns[0]) === order(ns[1]);
       const held = ns.map((i) => this.near[at[i]].filter((n) => !at.includes(n.to)).map((n) => this.part(n.to, at[i])).sort(byLetters));
       if (alike && (held[1].length - held[0].length || (held[0].map((p, i) => byLetters(p, held[1][i])).find((d) => d) ?? 0)) > 0) [at[ns[0]], at[ns[1]]] = [at[ns[1]], at[ns[0]]];
     }
