@@ -1,6 +1,6 @@
 /**
  * The chip under a molecule in 3D hidden from its menu and shown again from
- * its molecule's (docs/WORKSPACE.md, *Hidden*): kept in the document - one
+ * its molecule's (docs/WORKSPACE.md, *Hidden chips*): kept in the document - one
  * step of Undo each way, in the saved file and with a copy - and no room
  * made for it where things are put, while what stands stays.
  */
@@ -9,6 +9,8 @@ import { connectStoreToDocument, createEditorStore } from ".";
 import * as ops from "../document";
 import { createWorkspaceDocument } from "../document";
 import { readCarried3D } from "../utils/copyPaste";
+import { copiedMolecules } from "../utils/partTaken";
+import { readWorkspace, workspaceText } from "../utils/workspace";
 import { chipsHiddenWith } from "../utils/menuOn3d";
 import { framesChipRoom } from "../utils/tiedCaptions";
 import { chipsUnder } from "../workflow/selectionSet";
@@ -83,6 +85,16 @@ describe("the chip under a molecule in 3D, hidden", () => {
   it("is kept as a molecule is read, from a file or a copy; anything but true is a chip shown", () => {
     expect(readCarried3D({ ...water(0), chipHidden: true })?.chipHidden).toBe(true);
     for (const v of [undefined, false, "yes", 1]) expect("chipHidden" in readCarried3D({ ...water(0), chipHidden: v })!).toBe(false);
+  });
+
+  it("is kept by a save and an opening of it, and by a copy; a file with none hidden says nothing of it", () => {
+    const e = editor(water(0), water(20));
+    expect(workspaceText(e.state())).not.toContain("chipHidden");
+    e.state().setChipHidden3d([e.ids[1]], true);
+    const opened = editor();
+    opened.state().openWorkspace(readWorkspace(workspaceText(e.state()))!, true);
+    expect(opened.hidden()).toEqual([false, true]);
+    expect(copiedMolecules(e.state(), e.ids).map((m) => !!readCarried3D(JSON.parse(JSON.stringify(m)))!.chipHidden)).toEqual([false, true]);
   });
 
   it("is kept as its frames change, and as it is made again", () => {

@@ -839,7 +839,7 @@ export type Molecule3D = Levelled & {
    * `solidOf`, about its own place - its ångströms stay true.
    */
   magnified?: number;
-  /** The chip under it hidden from its menu (docs/WORKSPACE.md, *Hidden*): neither drawn nor given room where things are put; unset, shown as ever. */
+  /** The chip under it hidden from its menu (docs/WORKSPACE.md, *Hidden chips*): neither drawn nor given room where things are put; unset, shown as ever. */
   chipHidden?: true;
   /** Its atoms' names and residues and its secondary structure, where it is a PDB entry's chains: drawn as ribbons (lib/chem/biopolymer). */
   biopolymer?: Biopolymer;
