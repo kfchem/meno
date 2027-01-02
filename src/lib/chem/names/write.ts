@@ -614,8 +614,8 @@ class Writer {
   }
   /**
    * A bridged ring by its descriptor (P-23.2), or a spiro one (P-24.2), its atoms in place of carbon before it (P-23.3.1). Not said to be preferred: a skeleton with
-   * a name of its own that has other atoms or double bonds, one with the double bonds of a benzene ring, whose places hang on how they are
-   * drawn, a double bond that needs two locants, three rings or more with other atoms than carbon, and the skeletons of terpenes, tropanes,
+   * a name of its own that has other atoms or double bonds, one with three double bonds or more, as a benzene ring has (a phane's name or a
+   * fused one may come before it, P-52.2.4.1, P-52.2.5), a double bond that needs two locants, three rings or more with other atoms than carbon, and the skeletons of terpenes, tropanes,
    * penams and cephams (P-101.2.7); nor a spiro system without carbon (P-24.2.4.2, P-24.2.4.3); nor one that holds two rings of five atoms
    * or more with one bond in common, whose bridged fused name comes before it (P-25.4, P-52.2.4.1).
    */
