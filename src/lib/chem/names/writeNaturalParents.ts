@@ -2,14 +2,14 @@
  * The terpene's or alkaloid's parent a structure has, for its name (P-101.2.7): which of ./table/naturalParents, its places and hands as
  * ./writeStereoparents has them for a steroid, and what an alkaloid's name has besides: one more bond between two of the parent's atoms is
  * "didehydro" before the parent's word (P-101.6.6), an oxygen between two of its places "epoxy". Of the mirror image `ent-` is said before the whole name
- * (P-101.8.1). A parent whose hands no known compound has proved is not written (UNPROVED).
+ * (P-101.8.1).
  */
 import type { IdentityInput } from "../identity";
 import { drawings, earlier, handsChanged, inLists, laidOn, ofOne, placedDoubleBonds, said, type Laid, type Way } from "./writeStereoparents";
-import { DEHYDRO, NATURAL_PARENTS, TRITERPENES, UNPROVED } from "./table/naturalParents";
+import { DEHYDRO, NATURAL_PARENTS, TRITERPENES } from "./table/naturalParents";
 import * as say from "./refusals";
 
-const WRITTEN = NATURAL_PARENTS.filter((r) => !UNPROVED.includes(r.stereoparent!));
+const WRITTEN = NATURAL_PARENTS;
 const FIVE_RINGS = WRITTEN.filter((r) => TRITERPENES.includes(r.stereoparent!));
 
 /** The mirror image: every centre the other way, the double bonds as they are. */

@@ -78,6 +78,9 @@ const TETRAPYRROLES: Row[] = [
     locants: ["29", "28", "28a", ...upTo(1, 4), "4a", ...upTo(5, 7), "7a", ...upTo(8, 11), "11a", "12", "32", "13", "14", "14a", ...upTo(15, 18), "18a", "19", "31", "20", "21", "21a", ...upTo(22, 25), "25a", "26", "30", "27"],
   }),
   read("protoporphyrin ix", "functional", "N1C2=C(C)C(C=C)=C1C=C3C(C)=C(C=C)C(=N3)C=C4C(C)=C(CCC(=O)O)C(N4)=CC5=NC(C(C)=C5CCC(=O)O)=C2", "P-101.2.7"),
+  // (Table 2 of the nomenclature of tetrapyrroles, TP-2.1, whose note d keeps the word apart from a porphyrin with deuterium, "deuterioporphyrin")
+  read("deuteroporphyrin", "functional", "N1C2=C(C)C=C1C=C3C(C)=CC(=N3)C=C4C(C)=C(CCC(=O)O)C(N4)=CC5=NC(C(C)=C5CCC(=O)O)=C2", "P-101.2.7"),
+  read("deuteroporphyrin ix", "functional", "N1C2=C(C)C=C1C=C3C(C)=CC(=N3)C=C4C(C)=C(CCC(=O)O)C(N4)=CC5=NC(C(C)=C5CCC(=O)O)=C2", "P-101.2.7"),
 ];
 
 export const MACROCYCLES: Row[] = [
