@@ -135,8 +135,8 @@ function readAsked(typed: string): NameRead {
   if (sign && !handed.length) return { stopped: { said: say.noHand(sign[1]), at: 0, to: sign[0].length } };
   return { readings: handed };
 }
-/** The sign of a rotation in front of a name, or that of both. */
-const OF_ROTATION = /^\s*(\((?:[+\u2212-]|\+\/?[\u2212-]|\u00b1)\))-/;
+/** The sign of a rotation in front of a name. (That of both says only that it does not turn light, which is so of a compound with no hand.) */
+const OF_ROTATION = /^\s*(\([+\u2212-]\))-/;
 /** An adduct, "4-nitrobenzoic acid\u2014quinolin-8-ol (1/1)" (P-14.8.1): each part is a name by itself, as many of it as the numbers say; null for any other name. */
 function adductRead(typed: string): NameRead | null {
   const said = /^(.+) \((\d{1,2}(?:\/\d{1,2})+)\)$/.exec(typed.trim());

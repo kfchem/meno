@@ -1204,14 +1204,16 @@ export class Builder {
       const given = new Set([...said, ...hydro.flatMap((h) => h.locants ?? [])].map(at));
       for (const l of forced(locants ?? [])) given.add(at(l));
       const indicated = new Set((core.hydrogens ?? []).map(at));
+      // (the hydrogen the name gives is the ring's own where the ring cannot be without; "octadecahydro-1H-cycloundeca[e]indene" counts it among the eighteen)
+      const needed = indicated.size > 0 && !paired(new Set(can), r.bonds.slice(0, r.able));
       const loose = hydro.reduce((n, h) => n + (h.locants ? 0 : h.n), 0);
       // (they are added in pairs, P-31.1.4.2.4: one without a place would be lost in the ring's own)
       if (loose === 1) this.stop(say.hydrogenUnfit(this.said(core.from, core.to)), core);
       const sets = (n: number, beside: ReadonlySet<number> = given): Way[] => {
         const free = can.filter((i) => !beside.has(i));
-        // (more hydrogens than places: only where those a suffix asks for are counted with them, "tetrahydrofuran-2(3H)-one" - what the name gives of
-        //  the ring itself never is - or, where it gives none, the nitrogen two rings share is: "decahydroquinolizine")
-        const counted = core.hydrogens ? [...beside].filter((i) => !indicated.has(i)).length : beside.size;
+        // (more hydrogens than places: only where those a suffix asks for are counted with them, "tetrahydrofuran-2(3H)-one" - what the ring itself must
+        //  have never is - or, where the name gives none, the nitrogen two rings share is: "decahydroquinolizine")
+        const counted = needed ? [...beside].filter((i) => !indicated.has(i)).length : beside.size;
         const shared = core.hydrogens || n % 2 ? 0 : r.atoms.filter((a, i) => a.el === "N" && !can.includes(i)).length;
         if (n > free.length && n !== free.length + counted && n !== free.length + shared) return [];
         return choices(free.map(() => 1), Math.min(n, free.length)).flatMap((w) => {

@@ -150,7 +150,7 @@ describe("thio and seleno before an acid's word are the acid's (P-65.1.5)", () =
 });
 
 describe("the sign of a rotation stands before a compound that can have one (P-91.2.1)", () => {
-  refused(["(+)-benzene", "(-)-acetic acid", "(+)-glycine", "(+)-cis-1,2-dimethylcyclopropane", "(+-)-4-methylphenol"]);
+  refused(["(+)-benzene", "(-)-acetic acid", "(+)-glycine", "(+)-cis-1,2-dimethylcyclopropane"]);
   it("says why", () => {
     const r = readName("(+)-butane");
     expect("stopped" in r && r.stopped.said).toBe("(+) says which of two mirror images is meant, and this compound is its own.");
