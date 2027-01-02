@@ -1389,12 +1389,13 @@ class Writer {
     const best = this.best(named.map((n) => n.n));
     const ways = named.flatMap((n) => (n.n.text === best.text ? [n.w] : []));
     const [w] = ways;
+    // (of several acids the one with the most acid groups is the parent, P-44.1.1, and it is this one where the others have fewer left between them: P-65.6.3.3.4.2)
     const acids = this.naming.acids;
     // (which of a row of like rings and another ring is the parent is not settled here: P-44.2.2.2.7)
     const inRings = this.m.atoms.some((_, a) => !w.atoms.includes(a) && this.near[a].some((n) => this.inRing(a, n.to)));
     // (of two thio acids each with its letter the text has no example)
     const lettersTwice = w.principal.length > 1 && w.principal[0].rank === CLASS.thioAcid && w.principal[0].atoms.some((x) => this.m.atoms[x].el === "O");
-    const sure = best.sure && !((w.rings && inRings) || (this.hung && w.kind === "ring")) && !multiplied && !this.byReplacement(w.principal) && !this.otherParent(w, best.text) && !this.phaneLike() && !(acids > 1 && w.principal.length < acids) && !lettersTwice && !(this.sulfonylOnRing() && (w.principal[0]?.rank ?? CLASS.ketone) >= CLASS.ketone);
+    const sure = best.sure && !((w.rings && inRings) || (this.hung && w.kind === "ring")) && !multiplied && !this.byReplacement(w.principal) && !this.otherParent(w, best.text) && !this.phaneLike() && !(acids > 1 && w.principal.length < acids && acids >= 2 * w.principal.length) && !lettersTwice && !(this.sulfonylOnRing() && (w.principal[0]?.rank ?? CLASS.ketone) >= CLASS.ketone);
     if (!w.principal.some((g) => g.away != null)) return { name: best.text, sure, way: w, bare: !best.count };
     // (an ester's groups are words of their own before the acid's, in alphanumerical order: P-65.6.3.3)
     const itemsOf = (way: Way) => way.principal.flatMap((g): Item[] => {
@@ -1778,7 +1779,7 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
       own = null;
     }
     const first = parents.length || groups.length || light || fourOnN || seen || whole ? undefined : writer.principal;
-    const many = first?.away != null && ESTERS.includes(first.rank) ? estersAlike(m) : null;
+    const many = first?.away != null && ESTERS.includes(first.rank) ? estersAlike(m) ?? estersMixed(m) : null;
     if (many) return many;
     const several = parents.length || groups.length || light || fourOnN || seen || whole || apart || cage ? null : orNull(() => multipliedName(m, writer));
     if (several) return several;
@@ -1853,6 +1854,52 @@ function estersAlike(m: IdentityInput): { name: string; sure: boolean } | null {
     return readsBack(name, m) ? { name, sure: acid.sure && (made ? made.sure : true) && settled } : null;
   }
   return null;
+}
+
+/**
+ * The name of an ester of one alcohol with acids that differ (P-65.6.3.3.3.2, method (1)): the alcohol's group, then the anions by the alphabet, with the
+ * group's places where the compound is another without them, the lower ones to the anion said first (P-14.4 (g)). Null where the group has no word for all its places.
+ */
+function estersMixed(m: IdentityInput): { name: string; sure: boolean } | null {
+  const esters = alikeEsters(m, true);
+  const { seen, hub } = esters?.ways[0] ?? {};
+  if (!esters || hub || !seen || esters.count > 3) return null;
+  const made = drafted(lettered(m, seen));
+  const middle = "none" in made ? null : heldWord(made.name, esters.count)?.replace(...METHYLENE_WITH_GROUPS);
+  if (!middle || "none" in made) return null;
+  const methyl = `${stemOf(1)}${word("valence", 1)} `;
+  const anions = new Map<string, { n: number; bare: boolean }>();
+  let sure = made.sure;
+  for (const a of esters.acids) {
+    const acid = drafted(a);
+    if ("none" in acid || !acid.name.startsWith(methyl) || / /.test(acid.name.slice(methyl.length))) return null;
+    const text = acid.name.slice(methyl.length);
+    anions.set(text, { n: (anions.get(text)?.n ?? 0) + 1, bare: !!acid.bare });
+    sure &&= acid.sure;
+  }
+  const cited = [...anions].sort(([p], [q]) => byLetters({ text: p } as Part, { text: q } as Part));
+  const said = (places?: readonly string[]): string => {
+    const left = [...(places ?? [])];
+    return cited.map(([text, { n, bare }]) => (places ? `${left.splice(0, n).sort(byLocant).join(",")}-` : "") + (n > 1 ? severalOf(text, n, bare) : places && !bare ? bracketed(text) : text)).join(" ");
+  };
+  // (a centre whose hand only the two acids make has no letter in the group's own name)
+  const own = middle.startsWith("(") ? [middle] : [middle, ...handsOfGroup(m, seen, middle)];
+  const places = /(?:^|-)(\d+(?:,\d+)+)-(?:di|tri)yl$/.exec(middle)?.[1].split(",") ?? (/^(?:.*-)?(\d,\d)-phenylene$/.exec(middle)?.[1].split(",") ?? null);
+  const tries = [undefined, ...(places ? inEveryOrder(places).sort((p, q) => p.reduce((d, x, i) => d || byLocant(x, q[i]), 0)) : [])];
+  for (const at of tries)
+    for (const group of own) {
+      const name = `${group} ${said(at)}`;
+      // (of a group with an R and an S that mirror each other the letters would turn with the numbers: which goes first is not settled here)
+      if (readsBack(name, m)) return { name, sure: sure && !(at && at !== tries[1] && /^\([^)]*R[^)]*S|^\([^)]*S[^)]*R/.test(middle)) };
+    }
+  return null;
+}
+
+/** "(1R)-ethane-1,1-diyl", "(2S)-propane-1,2,3-triyl": the group with a letter for the one centre that has a hand in the whole and none in the group alone. */
+function handsOfGroup(m: IdentityInput, seen: Alike, middle: string): string[] {
+  if (seen.from.filter((i) => m.atoms[i]?.tetra).length !== 1) return [];
+  const at = [...new Set(/(?:^|-)(\d+(?:,\d+)+)-(?:di|tri)yl$/.exec(middle)?.[1].split(",") ?? [])];
+  return at.flatMap((l) => ["R", "S"].map((hand) => `(${l}${hand})-${middle}`));
 }
 
 /** A word so often: with groups of its own "bis"; with places, brackets or a number at its head "di" and brackets (P-16.3.4, P-16.3.5). */

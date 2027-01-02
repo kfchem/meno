@@ -96,6 +96,9 @@ export class NotBuilt extends Error {
   }
 }
 
+/** A parent held by `at`: a formyl carbon held there is no aldehyde's any more. */
+const unended = (p: Piece, at: number): Piece => (at === p.formyl ? { ...p, faults: new Set([...p.faults].filter((f) => f !== "terminal" && f !== "aldehyde")) } : p);
+
 const withFault = (f: ReadonlySet<Fault>, ...more: Fault[]): ReadonlySet<Fault> => (more.length ? new Set([...f, ...more]) : f);
 /** Whether an atom of a chain, a saturated ring or a hydride can be named with a bonding number: two or more above its usual one, to its highest (P-14.1.2, P-14.1.3). */
 /** The faults of a chain whose group's place general use says: that place is open no more. */
@@ -389,11 +392,36 @@ export class Builder {
         const ways = alike ? [at.map((_, k) => k)] : n < 4 ? orders(n) : this.stop(say.nowhere(this.said(centre.from, centre.to), on), where);
         const marked = { ...c, marks: [...c.marks, ...ofCentre] };
         return ways.map((way) => {
-          const made = way.reduce((out, i, k) => this.joined(out, this.held({ ...p, marks: [...p.marks, ...own[i]], ...(at[i] === p.formyl ? { faults: new Set([...p.faults].filter((f) => f !== "terminal" && f !== "aldehyde")) } : {}) }, at[i], where), [c.arms![k]], where, []), marked);
+          const made = way.reduce((out, i, k) => this.joined(out, this.held({ ...unended(p, at[i]), marks: [...p.marks, ...own[i]] }, at[i], where), [c.arms![k]], where, []), marked);
           return { ...made, marks: [...made.marks, ...ofWhole.map((m) => ({ ...m, to: made.atoms.length }))] };
         });
       });
     });
+  }
+
+  /** One alcohol with acids that differ (P-65.6.3.3.3.2, method (1)): each at the places said for it, or, where none are said, every way they can stand. */
+  private ofAcids({ centre, anions }: NonNullable<Whole["mixed"]>): Piece[] {
+    const where = { from: centre.from, to: centre.to }, middle = this.said(centre.from, centre.to);
+    const which = anions.flatMap((a, k) => Array.from({ length: a.n }, (_, i) => ({ k, locant: a.locants?.[i] })));
+    const said = which.filter((w) => w.locant).length;
+    if (said && said < which.length) this.stop(say.nowhere(middle, this.said(anions[0].group.core.from, anions[0].group.core.to)), where);
+    const on = (c: Piece, acids: readonly Piece[]): Piece[] => {
+      const arms = c.arms!;
+      if (arms.length !== which.length) this.stop(say.groupsForPlaces(which.length, arms.length, middle), where);
+      const left = arms.map((_, i) => i);
+      const placed = said ? which.map(({ locant }) => {
+        const at = left.findIndex((i) => arms[i] === c.places.get(locant!));
+        return at < 0 ? this.stop(say.noPlace(locant!, middle), where) : left.splice(at, 1)[0];
+      }) : null;
+      const ways = placed ? [placed] : which.length < 4 ? orders(which.length) : this.stop(say.nowhere(middle, this.said(anions[0].group.core.from, anions[0].group.core.to)), where);
+      return ways.map((way) => way.reduce((out, arm, i) => {
+        const p = acids[which[i].k], at = p.esters[0].atom;
+        return this.joined(out, this.held(unended(p, at), at, where), [arms[arm]], where, []);
+      }, c));
+    };
+    const each = (k: number, acids: readonly Piece[]): Piece[] =>
+      k === anions.length ? this.centre(centre).flatMap((c) => on(c, acids)) : this.each(this.group(anions[k].group), (p) => (p.esters.length === 1 ? each(k + 1, [...acids, p]) : this.stop(say.groupsForPlaces(1, p.esters.length, this.said(anions[k].group.core.from, anions[k].group.core.to)), where)));
+    return each(0, []);
   }
 
   /**
@@ -500,7 +528,8 @@ export class Builder {
     });
   }
 
-  private parts({ groups, name, free, many }: Whole): Piece[] {
+  private parts({ groups, name, free, many, mixed }: Whole): Piece[] {
+    if (mixed) return this.few(this.ofAcids(mixed));
     if (many) return this.few(this.multiplied(name, many, free));
     let out = this.group(name);
     if (!groups.length && !free) return out;

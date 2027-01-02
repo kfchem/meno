@@ -307,10 +307,10 @@ export function withSulfonic(m: IdentityInput, stays: (i: number) => boolean, he
 }
 
 /** Two or more esters with one and the same acid on one group: that acid as its methyl ester. `arms`: each is on a chain of so many CH2 of its own, and those are on `seen`, or on one atom of the element `hub`. */
-export interface AlikeEsters { acid: IdentityInput; count: number; ways: { seen: Alike | null; arms: number; hub?: string }[] }
+export interface AlikeEsters { acid: IdentityInput; /** Each one's acid, where they differ. */ acids: IdentityInput[]; count: number; ways: { seen: Alike | null; arms: number; hub?: string }[] }
 
-/** "Ethane-1,2-diyl diacetate" and "1,4-phenylenebis(methylene) diacetate" (P-65.6.3.3.3.1): esters of carboxylic, sulfonic and carbamic acids; null where there is another ester in the compound, or the alcohol is not one. */
-export function alikeEsters(m: IdentityInput): AlikeEsters | null {
+/** "Ethane-1,2-diyl diacetate" and "1,4-phenylenebis(methylene) diacetate" (P-65.6.3.3.3.1): esters of carboxylic, sulfonic and carbamic acids; null where there is another ester in the compound, or the alcohol is not one. `mixed`: the acids differ (P-65.6.3.3.3.2). */
+export function alikeEsters(m: IdentityInput, mixed = false): AlikeEsters | null {
   const near = m.atoms.map((_, i) => m.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : [])));
   const el = (i: number) => m.atoms[i].el;
   if (m.axes?.length || m.cumulated?.length || m.arrangements?.length || m.shaped?.length || m.groups?.length) return null;
@@ -330,7 +330,7 @@ export function alikeEsters(m: IdentityInput): AlikeEsters | null {
     return { atoms, bonds };
   };
   const text = identity(methyl(0)).text;
-  if (links.some((_, k) => k > 0 && identity(methyl(k)).text !== text)) return null;
+  if (links.some((_, k) => k > 0 && identity(methyl(k)).text !== text) !== mixed) return null;
   const rest = new Set(m.atoms.flatMap((_, i) => (acids.some((of) => of.has(i)) ? [] : [i])));
   const ways: AlikeEsters["ways"] = [{ seen: withSulfonic(m, (i) => rest.has(i), links.map((l) => l.o)), arms: 0 }];
   // (each CH2 from the oxygen on, as far as they go)
@@ -346,7 +346,7 @@ export function alikeEsters(m: IdentityInput): AlikeEsters | null {
     const hub = arms.every((a) => a.on === arms[0].on) && near[arms[0].on].length === arms.length && /^[OS]$/.test(el(arms[0].on)) ? el(arms[0].on) : undefined;
     ways.push({ seen: hub ? null : withSulfonic(m, (i) => rest.has(i) && !gone.has(i), arms.map((a) => a.row[long])), arms: long, ...(hub ? { hub } : {}) });
   }
-  return { acid: methyl(0), count: links.length, ways };
+  return { acid: methyl(0), acids: mixed ? links.map((_, k) => methyl(k)) : [], count: links.length, ways };
 }
 
 /**
