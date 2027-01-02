@@ -37,7 +37,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import Text from "./PageText";
 import { ROUND_BAND, roundLight, roundOf } from "./roundLight";
-import { DISC } from "./selectionShade";
+import { CORNER } from "./selectionShade";
 import { NO_RAYCAST } from "./partFrames";
 import { useEditor, useEditorStore } from "../store";
 import type { Slide } from "../store/types";
@@ -402,7 +402,7 @@ const SlideFrame = memo(function SlideFrame({
     if (!picks && !selected && gripped) setGripped(false);
     material.color.copy(BASE).lerp(HIGHLIGHT, picked.current.at);
     // (its corners its own at rest; chosen, round outside by as much as it is wide)
-    round.most.value = DISC * picked.current.at;
+    round.most.value = CORNER * picked.current.at;
     grips.ground.opacity = grips.ring.opacity = picked.current.at * strong.current;
     const lights = levelStep(shown.current, to, dt) || picks;
     material.opacity = shown.current.at * ink.current * strong.current;

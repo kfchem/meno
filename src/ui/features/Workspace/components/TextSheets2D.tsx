@@ -38,7 +38,7 @@ import { devicePx, thinLine } from "../pageGl/units";
 import { HeldLight } from "./HeldLight";
 import { ROUND_BAND, roundLight } from "./roundLight";
 import { RoundMaterial } from "./RoundMaterial";
-import { DISC } from "./selectionShade";
+import { CORNER } from "./selectionShade";
 import { heldShows, type Held } from "./held";
 import { GRAY } from "./pdfPictures";
 import { ease } from "./Pdfs2D";
@@ -363,7 +363,7 @@ function Sheet({
       {/* its edge, a page pixel wide - or the selection's light, where it is selected */}
       <mesh position={[mid.x, mid.y, Z_STEP / 3]} scale={[w + edge * (1 + chosen), h + edge * (1 + chosen), 1]} geometry={ROUND_BAND} userData={selected ? OVER_ALL : AS_ITS_OWN} raycast={noRaycast}>
         {/* (its corners the sheet's own at rest; chosen, round outside by as much as it is wide) */}
-        <RoundMaterial look={{ band: edge * (1 + chosen), most: DISC * chosen, square: true }} color={colourMix(EDGE, COLORS.highlight, chosen)} transparent opacity={edgeLine.ink} toneMapped={false} />
+        <RoundMaterial look={{ band: edge * (1 + chosen), most: CORNER * chosen, square: true }} color={colourMix(EDGE, COLORS.highlight, chosen)} transparent opacity={edgeLine.ink} toneMapped={false} />
       </mesh>
       <group position={[nameX, b.y0 - nameGap, Z_STEP / 4]}>
         {/* (troika takes a share of the text's width as its anchor; drei's types do not say so) */}

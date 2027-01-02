@@ -11,7 +11,8 @@
  * soft shadow under it.
  */
 import * as THREE from "three";
-import { BAND_OF_DISC, DISC_OF_BOND } from "./selectionShade";
+import { BAND_OF_DISC, CORNER, DISC_OF_BOND } from "./selectionShade";
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ROUND, ROUND_LINE, roundLight, roundOf, TEXT_LIT, textRound } from "./roundLight";
 import { RoundMaterial } from "./RoundMaterial";
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
@@ -77,8 +78,8 @@ export type Mark = {
  * is - each place once, the depth test turning away a second disc or band
  * over the first. One material for each colour.
  */
-/** An atom's disc's radius in points, its bonds as long as a drawing's on a page are (docs/DRAWING-STANDARD.md). */
-const DISC_PT = DISC_OF_BOND * 14.4;
+/** A light's corners' radius in points, a drawing's bonds as long on a page as docs/DRAWING-STANDARD.md has them. */
+const CORNER_PT = (CORNER / NOMINAL_BOND_LENGTH) * 14.4;
 const shadeMaterials = new Map<string, THREE.MeshBasicMaterial>();
 function shadeMaterial(color: string): THREE.MeshBasicMaterial {
   let m = shadeMaterials.get(color);
@@ -491,8 +492,8 @@ export function Page(props: {
   // (the units a point: the sheet's width over the page's)
   const unit = s.w / props.pt[0];
   const edges = useMemo(() => new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1)), []);
-  // (the corners of a light over a part of the page: as round as a drawing's atom's disc is on a page)
-  const corner = DISC_PT * unit;
+  // (the corners of a light over a part of the page: as round as a light's on the canvas)
+  const corner = CORNER_PT * unit;
   const fade = (born: number) => Math.min(1, (now - born) / FADE_MS) * opacity;
   // A picture come and faded in is drawn opaque, and first: the graphics
   // card then leaves out, pixel by pixel, all of the page behind it - its

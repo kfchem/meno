@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useThree } from "@react-three/fiber";
 import { ALPHA, COLORS } from "../../../theme/colors";
 import { ROUND, ROUNDED_AT, roundOf, roundUniforms } from "./roundLight";
-import { DISC, SHADE } from "./selectionShade";
+import { CORNER, SHADE } from "./selectionShade";
 import { HELD_FADE_MS, heldShows, type Held } from "./held";
 import { holdProgress } from "../longPress";
 import { NO_RAYCAST, usePartFrame } from "./partFrames";
@@ -46,7 +46,7 @@ void main() {
  * is one of many lit together; `corner`, how round its corners are, where
  * it reaches out round a thing whose own are square: as far as it does.
  */
-export function HeldLight({ b, at, held, now, z = 0.45, reach, corner = DISC }: { b: { x0: number; x1: number; y0: number; y1: number }; at: { x: number; y: number }; held: Held; now: number; z?: number; reach?: number; corner?: number }) {
+export function HeldLight({ b, at, held, now, z = 0.45, reach, corner = CORNER }: { b: { x0: number; x1: number; y0: number; y1: number }; at: { x: number; y: number }; held: Held; now: number; z?: number; reach?: number; corner?: number }) {
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({

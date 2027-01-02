@@ -143,9 +143,9 @@ source of its measures):
 - **Anything else** - words, a table, a picture, a PDF, a sheet of text, a
   slide, a charge, the box a drag draws - pointed at, held or chosen: **its
   corners round by one rule** (`selectionShade.ts` `lightCorner`), the
-  radius an atom's disc's and at most half the shorter side of what is lit,
-  so that a low label's light ends in half circles, and so does a thin
-  bar's - a column's edge, a bond held. **Round a thing with square
+  radius that of the frame of the menu a right click opens (`rounded-md`, 6
+  page px) and at most half the shorter side of what is lit, so that a thin
+  bar's - a column's edge, a bond held - ends in half circles. **Round a thing with square
   corners** - a picture, a PDF, a sheet, a slide - the light is as wide at
   a corner as along the sides: square where the thing is, its outer corner
   round about the thing's own by as much as the light is wide; the line on

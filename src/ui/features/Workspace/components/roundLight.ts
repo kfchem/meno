@@ -10,7 +10,7 @@
  * square it was: what is taken hold of does not change.
  */
 import * as THREE from "three";
-import { DISC, LINE_ENDS } from "./selectionShade";
+import { CORNER, LINE_ENDS } from "./selectionShade";
 import { menoShader } from "../utils/menoShader";
 
 /** How many pieces a corner's round is drawn in: a disc's 32 all round, and more, for a corner seen near. */
@@ -91,7 +91,7 @@ export type RoundLook = { /** The most a corner's radius is, where the light is 
 
 /** How the corners of `look` are, for a material's shader. */
 export const roundOf = ({ most, text, band = 0, square }: RoundLook = {}): Round => ({
-  most: { value: most ?? (text ? 1e9 : DISC) },
+  most: { value: most ?? (text ? 1e9 : CORNER) },
   share: { value: text ? LINE_ENDS : 0.5 },
   band: { value: band },
   square: { value: square ? 1 : 0 },
