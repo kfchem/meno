@@ -330,7 +330,9 @@ function ionBy(m: IdentityInput, draft: Draft, readsAs: ReadsAs, times: Times, t
   const plain = discharged(m, charged);
   const ofThio = ofThioAcid(plain, charged, ringed);
   const { seen, all: hidden } = chargedFirst(plain, charged, ringed);
-  const made = draft(plain, four, within ? { ...(seen ?? plain), within } : seen);
+  const chosen = draft(plain, four, within ? { ...(seen ?? plain), within } : seen);
+  // (an acid without carbon has its name whole, "diphosphoric acid", and no parent to choose)
+  const made = "none" in chosen && !m.atoms.some((a) => a.el === "C") ? draft(plain) : chosen;
   // (rings of one kind joined in a row are one parent, P-28.2.1, which the one ring is not)
   const all = hidden && !(within && m.bonds.some((b) => within.includes(b.a) !== within.includes(b.b) && ringed[b.a] && ringed[b.b] && systemOf(m, within.includes(b.a) ? b.b : b.a)?.length === within.length));
   if ("none" in made) return null;

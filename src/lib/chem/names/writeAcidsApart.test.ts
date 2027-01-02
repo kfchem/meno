@@ -22,6 +22,7 @@ test.each([
   ["P-65.6.3.3.3.2", "COP(=O)(O)OCCOP(=O)(O)O", "methyl 2-(phosphonooxy)ethyl hydrogen phosphate", false],
   ["P-42.3", "CCP(=O)(O)OCCOP(=O)(O)O", "2-(phosphonooxy)ethyl hydrogen ethylphosphonate", false],
   ["P-42.3", "OB(O)CCP(=O)(O)O", "(2-boronoethyl)phosphonic acid", false],
+  ["P-42.4", "OP(O)OCCOP(=O)(O)O", "2-[(dihydroxyphosphanyl)oxy]ethyl dihydrogen phosphate", false],
   ["P-41", "COP(=O)(OC)OCCOS(=O)(=O)O", "2-[(dimethoxyphosphoryl)oxy]ethyl hydrogen sulfate", false],
   // (the places of the oxygens of a row, from the end that gives the lower ones, then the first to the group named first)
   ["P-67.2.5.2", "COP(=O)(O)OP(=O)(O)OCC", "O1-ethyl O3-methyl dihydrogen diphosphate", true],

@@ -169,21 +169,24 @@ export function atomParents(m: IdentityInput): AtomParent[] {
   if (rows.length > MOST_APART) return [];
   if (rows.length < 2) return rows.flatMap((r) => named(r, like) ?? []);
   // (of several acids apart from each other one is the parent, and the others are groups, P-65.6.3.3.3.2, method (2): an acid before an ester
-  // with no hydrogen left, then by P-42.3 and P-42.4, then the one with more groups of its own)
+  // with no hydrogen left and that before a halide and an amide, P-41, then by P-42.3 and P-42.4, then the one with more ester groups)
   const ways = rows.flatMap((row) => {
     const others = new Map(rows.filter((r) => r !== row).flat().flatMap((c) => [[c, { el: "Ge", hs: 0 }] as const, ...near[c].filter((n) => /^[OS]$/.test(el(n.to)) && near[n.to].length === 1).map((n) => [n.to, { el: "F", hs: 0 }] as const)] as [number, { el: string; hs: number }][]));
     const p = named(row, (change) => like(new Map([...others, ...change])));
-    return p ? [{ p, key: [p.esters.length && !p.kept ? 1 : 0, orderOf(p, row.map(el)), -p.esters.length] }] : [];
+    return p ? [{ p, key: [p.after, ...orderOf(p, m, near, row), -p.esters.length] }] : [];
   });
   const first = (a: readonly number[], b: readonly number[]) => a.map((n, i) => n - b[i]).find((d) => d) ?? 0;
   ways.sort((a, b) => first(a.key, b.key));
   return ways.filter((w) => !first(w.key, ways[0].key)).map(({ p }) => ({ ...p, unsure: true as const, group: p.group && { seen: m, before: p.group.before, whole: true as const } }));
 }
 
-/** How far down the order of acids one is: those with groups on phosphorus, arsenic or boron itself (P-42.3), then a row of phosphorus by its length, phosphorus, arsenic, boron and sulfur (P-42.4). */
-function orderOf(p: AtomParent, centres: readonly string[]): number {
-  const el = ["P", "As", "B", "S"].indexOf(centres[0]);
-  return p.on[0].groups.length ? el * 3 + p.on[0].groups.length : 20 + el * 5 - centres.length;
+/**
+ * Where an acid stands in the order of acids, the lowest numbers first: one with groups on phosphorus, arsenic or boron itself (P-42.3) before one
+ * without (P-42.4), and in each by its element, its atoms in a row, its OH (one fewer with each group there) and its oxidation number, the higher first.
+ */
+function orderOf(p: AtomParent, m: IdentityInput, near: Near, row: readonly number[]): number[] {
+  const own = p.on[0].groups.length;
+  return [own ? 0 : 1, ["P", "As", "B", "S"].indexOf(m.atoms[row[0]].el), -row.length, own, near[row[0]].some((n) => n.order === 2) ? 0 : 1];
 }
 
 /** The parent with one phosphorus, arsenic, boron or sulfur, at `x`. */
@@ -366,7 +369,8 @@ export function alikeEsters(m: IdentityInput, mixed = false): AlikeEsters | null
  */
 export function anionOf(name: string, lost: number, times: (n: number) => string): string | null {
   const said = (left: number) => (left > 0 ? `${times(left)}${KEPT_HYDROGEN} ` : "");
-  for (const [key, [acid, ester]] of [...Object.entries(ATOM_ACIDS), ...Object.entries(CYANIDIC), ...Object.entries(POLYPHOSPHORIC).map(([n, w]) => [`P ${n} ${Number(n) + 2}`, w] as const)]) {
+  // (the rows of phosphorus first: "diphosphoric acid" ends with the word of the acid of one too)
+  for (const [key, [acid, ester]] of [...Object.entries(POLYPHOSPHORIC).map(([n, w]) => [`P ${n} ${Number(n) + 2}`, w] as const), ...Object.entries(ATOM_ACIDS), ...Object.entries(CYANIDIC)]) {
     if (name.endsWith(ester)) {
       for (const n of [1, 2, 3, 4]) {
         const [before, after] = name.split(` ${said(n)}`);
