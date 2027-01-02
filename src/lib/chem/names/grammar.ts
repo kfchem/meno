@@ -2,6 +2,7 @@
  * How the words of a name stand together (P-16, P-29, P-31.1, P-33, P-65.6.3): every way the kinds of its words allow, as trees. The places of
  * locants are those of 2013 - before the part they belong to - and the older one, before the parent's name, which is only read.
  */
+import { AS_PHENYLS } from "./table/fused";
 import { LACTAMS_AND_PROSTANES } from "./table/lactamsAndProstanes";
 import { DEHYDRO, NATURAL_PARENTS } from "./table/naturalParents";
 import { AROMATIC_NAMES } from "./table/aromaticNames";
@@ -674,7 +675,8 @@ export class Grammar {
 
   /** A parent as it stands (`whole`: its last vowel is there), and with each suffix or free valence that follows it. */
   private ended(core: Core, at: number, whole: boolean): At<{ core: Core }>[] {
-    const out = this.ending(at, "suffix", "ester", "valence", "acyl", "ion").flatMap((e) => (e.ending.row.structure && e.ending.row.kind === "valence" ? [] : [{ end: e.end, core: { ...core, to: e.end, end: e.ending } }]));
+    const phenyls = "row" in core.base && AS_PHENYLS.test(core.base.row.word);
+    const out = this.ending(at, "suffix", "ester", "valence", "acyl", "ion").flatMap((e) => (e.ending.row.kind === "valence" && (e.ending.row.structure || (phenyls && e.ending.row.value === 1 && !e.ending.locants)) ? [] : [{ end: e.end, core: { ...core, to: e.end, end: e.ending } }]));
     const charged = core.ium || !CHARGED.test(this.low) ? [] : this.ending(at, "ion").flatMap((e) => {
       const more = onParent(e.ending) || hydronGone(e.ending) ? this.ended({ ...core, to: e.end, ium: e.ending }, e.end, false) : [];
       return onParent(e.ending) ? more : more.filter((m) => m.core.end?.row.kind === "valence");

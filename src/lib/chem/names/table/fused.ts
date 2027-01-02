@@ -140,6 +140,9 @@ const LAID: [string, string, string?][] = [
   ["acephenanthrylen(e)", "C1CC2CCCC3C4CCCCC4CC1C23", "P-25.1.2.7"],
 ];
 
+/** "Tetraphenyl" and "pentaphenyl" without a place are so many phenyl groups: the group of the ring has its place, "tetraphen-5-yl" (P-29.3.4). */
+export const AS_PHENYLS = /aphen\(e\)$/;
+
 /** The series of P-25.1.2, by the numeral before the ending: pentacene, pentaphene, heptalene, tetraphenylene, trinaphthylene. */
 function series(): Row[] {
   const word = (n: number, end: string) => (NUMBERS.find((r) => r.kind === "numeral" && r.value === n)!.word + end).replace("(a)", "a").replace("aa", "a");

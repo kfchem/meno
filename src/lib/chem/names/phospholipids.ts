@@ -8,7 +8,7 @@ import { asOften, choices, prefixes } from "./onPlaces";
 import * as say from "./refusals";
 import { closedRings, ownRings } from "./ringNumbers";
 import { branch, fault, group, NoSugar, type Of, type Read } from "./sugars";
-import { ACID_UNDERSTOOD, ACYL_MEANT, ETHER_CHAINS, FATTY, GLYCEROL_BY_USE, BOTH_HANDS, INOSITOL_ON_PHOSPHORUS, NITRIC, ON_GLYCEROL, PHOSPHATE, PHOSPHATE_GROUP, PHOSPHO } from "./table/lipids";
+import { ACID_UNDERSTOOD, ACYL_MEANT, ETHER_CHAINS, FATTY, GLYCEROL_BY_USE, BOTH_HANDS, INOSITOL_ON_PHOSPHORUS, NITRIC, ON_GLYCEROL, PHOSPHATE, THREE_OF, PHOSPHATE_GROUP, PHOSPHO } from "./table/lipids";
 import { TIMES } from "./table/sugars";
 import { textOf } from "./words";
 
@@ -156,6 +156,9 @@ function glycerolOf(text: string, racemic: boolean, of: Of, name: string): strin
 function byAcid([, hand, places, much, stem]: RegExpExecArray, racemic: boolean, of: Of): string[] | null {
   const at = places ? places.slice(0, -1).split(",") : TIMES[much] === 3 ? ["1", "2", "3"] : null;
   if (!at || (TIMES[much] ?? 1) !== at.length) return null;
+  // (the number of "trichloroacetate" can be that of its chlorine: how many acids there are is then not said, P-16.3.5; "tridecanoate" is the three of a fat)
+  const whole = at.length > 1 && !THREE_OF.test(stem) ? of(`${much}${stem}ic acid`) : null;
+  if (whole && !("stopped" in whole)) return null;
   const lines = stem === NITRIC.stem ? linesOf(NITRIC.group, of) : acylOf(`${stem}ic acid`, of);
   return lines && lines.map((l) => wrote({ on: new Map(at.map((p) => [p, [l]])), inSpace: spaceOf(hand, racemic) }, ""));
 }
