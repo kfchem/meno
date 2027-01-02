@@ -251,3 +251,18 @@ it("a group of oxirane is read with its place and without", () => {
   expect(ids[0]).toHaveLength(1);
   expect(ids[0]).toEqual(ids[1]);
 });
+
+describe("two like parents joined by a group (P-15.3, P-62.2.5)", () => {
+  // (the preferred name has both, "4,4'-methylenedianiline", which is not written yet)
+  it.each([
+    ["Nc1ccc(Cc2ccc(N)cc2)cc1", "4-[(4-aminophenyl)methyl]aniline"],
+    ["Nc1ccc(Oc2ccc(N)cc2)cc1", "4-(4-aminophenoxy)aniline"],
+    ["NC1CCC(CC2CCC(N)CC2)CC1", "4-[(4-aminocyclohexyl)methyl]cyclohexan-1-amine"],
+  ])("%s is %s, not said to be preferred", (smiles, name) => expect(written(smiles)).toEqual({ name, preferred: false }));
+
+  it.each([
+    ["CN(c1ccccc1)c1ccccc1", "N-methyl-N-phenylaniline"],
+    ["Nc1ccc(cc1)-c1ccc(N)cc1", "[1,1'-biphenyl]-4,4'-diamine"],
+    ["NCCNCCN", "N1-(2-aminoethyl)ethane-1,2-diamine"],
+  ])("%s is %s: joined at the group itself, or one parent", (smiles, name) => expect(written(smiles)).toEqual({ name, preferred: true }));
+});

@@ -1152,7 +1152,11 @@ function parentOf2(c: Ctx, atoms: readonly number[]): ParentPick {
   if (rings.length) {
     const pick = parentOf(c, rings.flat());
     // (joined through the principal group itself - an amine's N, a ketone's carbon - one ring is the parent, never both)
-    if (pick.multiplied && principal.some((g) => !pick.multiplied!.some((u) => u.atoms.includes(g.at)))) return { unit: pick.multiplied[0], own: null };
+    // (two anilines joined elsewhere than at the N are: 4,4'-methylenedianiline, P-15.3, P-62.2.5; numbered as one of them still, which the name has to know)
+    if (pick.multiplied && principal.some((g) => !pick.multiplied!.some((u) => u.atoms.includes(g.at)))) {
+      if (!principal.some((g) => pick.multiplied!.filter((u) => c.around[g.at].some((a) => u.atoms.includes(a))).length > 1)) c.someAlike = true;
+      return { unit: pick.multiplied[0], own: null };
+    }
     return pick;
   }
   let best = chains.filter((_, i) => chainCounts[i] === most);
