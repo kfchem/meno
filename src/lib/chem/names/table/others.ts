@@ -165,7 +165,6 @@ const MORE_OF_ATOMS: Row[] = [
   row("stiboryl", "prefix", "*[SbH2]=O", "P-67.1.4.1.1", "read", ["Sb", ""], { filled: 2 }),
   ...(["Cl", "Br", "I"] as const).flatMap((x, i) => [["osyl", "=O"], ["yl", "(=O)=O"]].map(([w, s]) => row(["chlor", "brom", "iod"][i] + w, "prefix", `*${x}${s}`, "P-67.1.4.5", "read"))).filter((r) => r.word !== "iodosyl"),
   row("silicic acid", "functional", "O[Si](O)(O)O", "P-67.1.1", "read"),
-  row("silicat(e)", "functional", "O[Si](O)(O)O", "P-67.1.3.2", "read", undefined, { ester: true }),
   row("thionitrat(e)", "functional", "S[N+](=O)[O-]", "P-67.1.3.2", "read", ["S", "", "", ""], { ester: true }),
   row("thionitrit(e)", "functional", "SN=O", "P-67.1.3.2", "read", ["S", "", ""], { ester: true }),
   ...(["F", "Cl", "Br", "I"] as const).map((x, i) => row(`hypo${["fluor", "chlor", "brom", "iod"][i]}it(e)`, "functional", `O${x}`, "P-67.1.3.2", "read", undefined, { ester: true })),

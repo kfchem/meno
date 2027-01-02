@@ -119,8 +119,12 @@ function rowsOf(word: string, m: RegExpExecArray | null, acyl: RegExpExecArray |
   return make(formsOfAcid(acid, inside, [], on, "acid"), "P-67.1.2.4.1");
 }
 
+/** An ester of silicic acid (P-67.1.3.2), after its groups only: a salt's "silicate" is in use for the metasilicate too, and is left alone. */
+const SILICATE: Row = { word: "silicate", kind: "functional", structure: "O[Si](O)(O)O", rule: "P-67.1.3.2", status: "read", source: "calculated", ester: true };
+
 /** The acids, esters' endings, halides and amides of this kind that stand in `text` at `at`. */
 export function atomAcidAt(text: string, at: number): Found[] {
+  if (text.startsWith("silicate", at) && text.slice(0, at).endsWith("yl ")) return [{ row: SILICATE, end: at + SILICATE.word.length, elided: false }];
   ACID.lastIndex = ACYL.lastIndex = at;
   const acyl = ACYL.exec(text), m = acyl ? null : ACID.exec(text);
   const word = (m ?? acyl)?.[0];

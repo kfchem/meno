@@ -65,4 +65,6 @@ describe("their esters (P-67.1.3.2), and groups (P-67.1.4.1.1.4, P-67.1.4.5)", (
     ["3-arsonopropanoic acid", "O=[As](O)(O)CCC(=O)O"],
     ["chlorylbenzene", "c1ccccc1Cl(=O)=O"],
   ]);
+  // (orthosilicate or metasilicate: the name does not say)
+  refused(["sodium silicate", "calcium silicate"]);
 });
