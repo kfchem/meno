@@ -119,7 +119,10 @@ function aminesOf(m: IdentityInput): number[] {
     return to.length === 2 && to.every((x) => double(x, false)) && inRing(n, to) ? [] : [n];
   });
   const beside = (n: number) => near(m, n).some(({ to }) => near(m, to).some((x) => acidAt(m, x.to)));
-  return [...found.filter(beside), ...found.filter((n) => !beside(n))];
+  // (the end of a hydrazide takes no residue where there is an amine: "glycyl-L-alanine hydrazide")
+  const end = (n: number) => near(m, n).some(({ to }) => m.atoms[to].el === "N" && near(m, to).some((x) => double(x.to, true)));
+  const amines = found.some((n) => !end(n)) ? found.filter((n) => !end(n)) : found;
+  return [...amines.filter(beside), ...amines.filter((n) => !beside(n))];
 }
 
 const HELD = /^(?:amino|imino|oxy|sulfanyl|thio)/;
