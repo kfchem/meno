@@ -19,11 +19,15 @@ it.each([
   ["Clc1ccc(CC(Cc2ccc(Cl)cc2)(Cc2ccc(Cl)cc2)Cc2ccc(Cl)cc2)cc1", "1,1',1'',1'''-[methanetetrayltetrakis(methylene)]tetrakis(4-chlorobenzene)"],
 ])("%s is not said to be preferred", (smiles, name) => expect(written(smiles)).toEqual([[name, false]]));
 
+// (P-45.6.2: a multiplicative name says like configurations in like units, a substitutive one says unlike ones)
 it.each([
-  // (P-15.3.1.1 asks for identical parents and says nothing of hands; where both are alike the name is multiplied)
-  ["O=C(O)[C@@H](C)O[C@@H](C)C(=O)O", "(2R)-2-[(1S)-1-carboxyethoxy]propanoic acid"],
-  ["O=C(O)[C@@H](C)S[C@@H](C)C(=O)O", "(2R)-2-{[(1S)-1-carboxyethyl]sulfanyl}propanoic acid"],
-])("%s: two parents that only their hands tell apart, about one atom, carry no claim", (smiles, name) => expect(written(smiles)).toEqual([[name, false]]));
+  ["O=C(O)[C@@H](C)O[C@@H](C)C(=O)O", "(2R)-2-[(1S)-1-carboxyethoxy]propanoic acid", true],
+  ["O=C(O)[C@@H](C)S[C@@H](C)C(=O)O", "(2R)-2-{[(1S)-1-carboxyethyl]sulfanyl}propanoic acid", true],
+  ["O=C(O)[C@@H](C)c1cccc([C@@H](C)C(=O)O)c1", "(2R)-2-{3-[(1S)-1-carboxyethyl]phenyl}propanoic acid", true],
+  // the hand of one is not drawn, and a third part beside two with like hands: neither is settled there
+  ["O=C(O)[C@@H](C)OC(C)C(=O)O", "(2R)-2-(1-carboxyethoxy)propanoic acid", false],
+  ["O=C(O)[C@@H](C)N([C@@H](C)C(=O)O)[C@H](C)C(=O)O", "(2R,2'R)-2,2'-{[(1S)-1-carboxyethyl]azanediyl}dipropanoic acid", false],
+])("%s: like parents whose hands are not alike", (smiles, name, preferred) => expect(written(smiles)).toEqual([[name, preferred]]));
 
 describe("what keeps its claim", () => {
   it.each([
