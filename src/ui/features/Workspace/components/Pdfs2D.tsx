@@ -1130,7 +1130,7 @@ type Motion = {
   spread?: { to: boolean; start: number };
   icon?: { to: boolean; start: number };
   lit?: { on: boolean; start: number; from: number };
-  held?: { x: number; y: number; start: number; done?: boolean; let?: number };
+  held?: { x: number; y: number; start: number; done?: number; let?: number };
   /** Its pages spread gliding to where they lie now, from where they were drawn: in the order they lay in, and which were in places of their own, before. */
   glide?: { from: Sheet[]; start: number; order: number[]; placed: number[] };
   /** It all gliding to where it lies now, moved by an undo or a redo: how far from there it was drawn as it began. */
