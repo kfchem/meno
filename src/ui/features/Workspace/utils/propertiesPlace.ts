@@ -64,7 +64,7 @@ function thingsMet(page: Page, style: DrawingStyle, chips: readonly Box[]): Thin
     const far = s.atoms.reduce((n, a) => Math.max(n, a.el.length), 0) * NOMINAL_BOND_LENGTH + 4 * NOMINAL_BOND_LENGTH;
     const [xs, ys] = [s.atoms.map((a) => a.x), s.atoms.map((a) => a.y)];
     const [x0, x1, y0] = [least(xs) - far, greatest(xs) + far, least(ys) - far];
-    if (!molecules3d.length && !chips.some((b) => x0 < 2 * b.x1 - b.x0 && x1 > 2 * b.x0 - b.x1 && y0 < b.y1)) {
+    if (!molecules3d.length && !chips.some((b) => x0 < b.x1 && x1 > b.x0 && y0 < b.y1)) {
       if (of != null) for (const a of s.atoms) saidBy.set(a.id, of);
       continue;
     }
@@ -152,7 +152,7 @@ export function propertiesSteps(page: Page, chips: readonly PropertiesChip[], st
   });
   const apart = (d: number) => (Math.abs(d) < SAME ? 0 : d);
   under.sort((a, b) => apart(b.box.y1 - a.box.y1) || apart(a.x - b.x) || a.atom - b.atom);
-  const things = thingsMet(page, style, under.map((u) => u.box));
+  const things = thingsMet(page, style, under.map(({ wide, box }) => ({ ...box, x0: box.x0 - (box.x1 - box.x0 + wide) / 2, x1: box.x1 + (box.x1 - box.x0 + wide) / 2 })));
   for (const { atom, wide, box } of under) {
     const step = stepClear(box, wide, things.filter((t) => t.of !== atom));
     out.set(atom, { box, step });

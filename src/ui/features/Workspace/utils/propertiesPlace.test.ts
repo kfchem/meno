@@ -112,6 +112,15 @@ describe("a chip of properties beside its neighbours", () => {
     expect(chip.y1).toBeCloseTo(line - CHIP_CLEAR, 6);
   });
 
+  it("is clear of a structure far along under a long one, too", () => {
+    const row = (x0: number, x1: number, y: number, shown: boolean) => ({ atoms: [["C", x0, y], ["C", x1, y]] as At[], bonds: [[0, 1]] as [number, number][], shown });
+    const long = row(-30, 30, 0, true);
+    const b = alone(long);
+    const line = (b.y0 + b.y1) / 2 / L;
+    const [chip] = propertiesBoxes({ model: drawn(long, row(-15, 15, line, false), row(16, 22, line, false)) }, STYLE);
+    expect(chip.x1).toBeCloseTo(-15 * L - CHIP_CLEAR, 6);
+  });
+
   it("keeps clear of a bond by its line, not by the box round it", () => {
     const b = alone(ethanol(0));
     // (a long bond falling away from over the chip's right: its box holds the chip, its line does not touch it)
