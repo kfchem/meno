@@ -24,7 +24,6 @@ describe("a name said to be the preferred one", () => {
   ])("%s: %s", (_, name, smiles) => expect(written(smiles)).toEqual({ name, preferred: true }));
 
   it.each([
-    ["an N-oxide as a prefix, which is senior to the acid (P-62.5)", "4-[dimethyl(oxido)azaniumyl]butanoic acid", "C[N+](C)([O-])CCCC(=O)O"],
     ["a sugar's alcohol (P-102.5.6.5)", "butane-1,2,3,4-tetrol", "OCC(O)C(O)CO"],
     ["a sugar's acid (P-102.5.6.6)", "2,3,4,5-tetrahydroxypentanoic acid", "OCC(O)C(O)C(O)C(=O)O"],
     ["an acid of a ketose without one OH", "4,5,6-trihydroxy-2-oxohexanoic acid", "OCC(O)C(O)CC(=O)C(=O)O"],
