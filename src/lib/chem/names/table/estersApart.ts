@@ -47,8 +47,8 @@ export const ESTERS_APART: readonly Understood[] = [
   ...TIMES.map(([di, bis, n]): Understood => ({ at: new RegExp(`((?:^|[^\\d,])\\d+(?:,\\d+){${n - 1}}-)${di}phosphonooxy`, "i"), as: [`$1${bis}(phosphonooxy)`] })),
   { at: /\bisopentenyl(?= (?:(?:di|tri)?hydrogen )?(?:mono|di|tri)?phosphate$)/i, as: ["3-methylbut-3-en-1-yl"] },
   { at: /^(pyridox(?:al|ine|amine))-(?=5'-phosphate$)/i, as: ["$1 "] },
-  // (the carbamates of phenols and alcohols, after the hydroxy compound)
-  { at: /^(.*)phenol (?=(?:N-)?(?:(?:di)?(?:meth|eth|but)yl|isopropyl|phenyl)?carbamate$)/i, as: ["$1phenyl "] },
+  // (the carbamates of phenols and alcohols, after the hydroxy compound; that of a thiophenol is on its sulfur, and no ester of thiophene)
+  { at: /^(.*(?<!thio))phenol (?=(?:N-)?(?:(?:di)?(?:meth|eth|but)yl|isopropyl|phenyl)?carbamate$)/i, as: ["$1phenyl "] },
   { at: /^([12])-naphthol (?=(?:N-)?(?:(?:di)?(?:meth|eth)yl)?carbamate$)/i, as: ["naphthalen-$1-yl "] },
   { at: /^((?!.*(?:di|tri)ol).*-\d+)-ol (?=(?:N-)?(?:(?:di)?(?:meth|eth)yl|isopropyl)?carbamate$)/i, as: ["$1-yl "] },
   // (one acid on a compound with two like hydroxy groups; on glycerol, with its three)
