@@ -1127,15 +1127,17 @@ class Writer {
     const el = (i: number) => this.m.atoms[i].el;
     const out = new Set([...own.filter((g) => el(g.at) === "C" && g.rank < CLASS.amine).flatMap((g) => g.atoms.filter((x) => el(x) !== "C")), ...more]);
     const chain = (i: number) => el(i) !== "H" && !out.has(i) && !this.near[i].some((n) => this.inRing(i, n.to));
+    // (at a ring it may end on the atom that the ring holds: whether that one is counted no example shows, and the name is not said preferred)
+    const mayEnd = (i: number) => /^(C|P|As|Sb|Bi|Si|Ge|Sn|Pb|B)$/.test(el(i)) || this.near[i].some((n) => this.near[n.to].some((o) => this.inRing(n.to, o.to)));
     // (from each atom on, the most units there can be, `last` and `second` the two atoms it was come from; the chain ends on carbon or one of
     // phosphorus' or silicon's kin, P-51.4.1.4: an OH, an =O or an NH2 at the end is no unit)
     const along = (i: number, last?: number, second?: number): number => {
       const siloxane = last != null && second != null && el(i) === "Si" && el(second) === "Si" && el(last) !== "C";
       const own = el(i) === "C" || (last != null && el(last) === el(i)) || siloxane ? 0 : 1;
-      const ends = /^(C|P|As|Sb|Bi|Si|Ge|Sn|Pb|B)$/.test(el(i)) ? 0 : Number.NEGATIVE_INFINITY;
+      const ends = mayEnd(i) ? 0 : Number.NEGATIVE_INFINITY;
       return own + Math.max(ends, ...this.near[i].filter((n) => n.to !== last && chain(n.to)).map((n) => along(n.to, i, last)));
     };
-    return this.m.atoms.some((a, i) => a.el === "C" && chain(i) && along(i) > 3);
+    return this.m.atoms.some((_, i) => chain(i) && mayEnd(i) && along(i) > 3);
   }
 
   /** Where the preferred name may be of a kind not built: every bond of a ring double, two amines on one carbon, and a methanediimine with one group, whose place the text does not show (P-62.3.1.4). */
@@ -1432,7 +1434,9 @@ class Writer {
     const first = this.principal;
     if (first && first.rank <= p.after) throw new NoName(say.noClass("oxoacid"));
     // (the acid and its esters' atoms are no units of a chain, P-51.4.1.1)
-    const rowed = this.byReplacement([], p.on.flatMap(({ atom }) => [atom, ...this.near[atom].filter((n) => this.m.atoms[n.to].el !== "C").map((n) => n.to)]));
+    const acid = new Set(p.on.map(({ atom }) => atom));
+    for (const x of acid) for (const n of this.near[x]) if (this.m.atoms[n.to].el !== "C") acid.add(n.to);
+    const rowed = this.byReplacement([], [...acid]);
     // (the nitrogens of an amide take N, N' and N'' in every way, as the two ends of a row take its numbers)
     const turns = p.letters ? inEveryOrder(p.on.slice(1)).map((rest) => [p.on[0], ...rest]) : p.on.length > 1 ? [p.on, [...p.on].reverse()] : [p.on];
     const ways = turns.map((on) => {
