@@ -183,7 +183,7 @@ export const WHERE_UNREAD: readonly Understood[] = [
   { at: /(^|[a-z]-|[a-z]|\d[a-z]?,)(\d+)-choleno?(?=(?:ic acid|ate)$)/i, as: ["$1chol-$2-en-24-o"] },
   { at: /([a-z]-?|^)cholano?(?=(?:ic acid|ate)$)/i, as: ["$1cholan-24-o"] },
   // (the last "e" of a ring's or a chain's name left out, as other languages have it, or one too many: P-16.7 asks for it at the end of a word and before a consonant)
-  { at: /([a-z](?<!fur|pyr|phen|glyc)(?:in|an|en|yn|ol|on))(?=$|\s)/i, as: ["$1e"] },
+  { at: /([a-z](?<!fur|pyr|phen|glyc)(?:in|an|en|yn|ol|on))(?<!\bdiazinon)(?=$|\s)/i, as: ["$1e"] },
   // (of the words whose own end that is, the others: else each would be made of the other without an end)
   { at: /(furan|pyran|phenol|glycol)e(?=$|\s)/i, as: ["$1"] },
   { at: /([a-z-](?<!fur|pyr|phen|glyc)(?:an|en|yn|in|ol))(?=-\d+[a-z]?(?:[,:]\d+[a-z]?)+-(?:di|tri|tetra|penta|hexa)(?!hydro))/i, as: ["$1e"] },

@@ -19,6 +19,8 @@ import { TIMES } from "./table/sugars";
 /** The text as it is read: one character for each written, so a place in it is a place in what was typed. `low` is it in lower case. */
 export type Text = { as: string; low: string };
 
+/** The longest chain that is read: the numbers of P-14.2 go on to 9999, and no structure of thousands of atoms can be drawn or compared. */
+const LONGEST = 1000;
 const SAME: Record<string, string> = { "[": "(", "{": "(", "]": ")", "}": ")", "\u00b9": "1", "\u00b2": "2", "\u00b3": "3", "\u2074": "4", "\u2075": "5", "\u2076": "6", "\u3000": " ", "\u00a0": " ", "\u3001": ",", "\u30fc": "-", "\u00ad": "-" };
 
 /** The prime of a fusion atom's place stands before its letter or after it (P-14.3.1): "4'a" is read as "4a'", as long as it. */
@@ -115,10 +117,10 @@ export class Words {
     return out;
   }
 
-  /** The stems of a chain's name at a place (P-21.2.1): a numerical term stands without its last vowel. */
+  /** The stems of a chain's name at a place (P-21.2.1): a numerical term stands without its last vowel. A chain longer than LONGEST is not read. */
   stems(place: number): { size: number; end: number }[] {
     const small = this.at(place, "stem").map((f) => ({ size: f.row.value!, end: f.end }));
-    const large = this.numerals(place).flatMap((n) => (n.value >= 5 ? [{ size: n.value, end: n.whole ? n.end - 1 : n.end }] : []));
+    const large = this.numerals(place).flatMap((n) => (n.value >= 5 && n.value <= LONGEST ? [{ size: n.value, end: n.whole ? n.end - 1 : n.end }] : []));
     return [...small, ...large.filter((n, i) => large.findIndex((m) => m.size === n.size && m.end === n.end) === i)];
   }
 

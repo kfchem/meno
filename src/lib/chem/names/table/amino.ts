@@ -113,7 +113,8 @@ const ENDS: readonly (readonly [end: string, carbon: string, locants: readonly s
 ];
 const changed = (stem: string, from: string, before: readonly string[], more: Partial<Row> = {}): Row[] =>
   // (serinol has no centre, its two arms alike; of proline the centre closes the ring)
-  ENDS.filter(([end]) => !(stem === "serin" && end === "ol") && !(/^seleno/.test(stem) && / /.test(end))).map(([end, carbon, last]) => ({ word: `${stem}${end}`, kind: "functional", structure: from + carbon, locants: [...before, ...last], amino: true, rule: "P-103.2.8", status: "read", source: "read", ...more }));
+  // (1 is the nitrogen of proline and an atom of the ring of phenylalanine, never the last carbon as well: P-103.1.1)
+  ENDS.filter(([end]) => !(stem === "serin" && end === "ol") && !(/^seleno/.test(stem) && / /.test(end))).map(([end, carbon, last]) => ({ word: `${stem}${end}`, kind: "functional", structure: from + carbon, locants: [...before, ...last.map((l) => (before.includes(l) ? "" : l))], amino: true, rule: "P-103.2.8", status: "read", source: "read", ...more }));
 const cation = (word: string, structure: string, locants: readonly string[]): Row => ({ word, kind: "functional", structure, locants, amino: true, rule: "P-103.2.4", status: "read", source: "read" });
 /** Those with a second basic nitrogen say how many charges they have (P-103.2.4.3.2). */
 const TWO_BASES = /^(?:lys|argin|ornith|homoargin)in$/;
