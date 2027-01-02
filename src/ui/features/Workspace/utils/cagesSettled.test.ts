@@ -47,13 +47,15 @@ describe.each([["plain", PLAIN], ["half drawn", HALF]])("1-chloro-4-methylbicycl
     expect(namesSaid(page(other)).captions).toHaveLength(0);
   });
 
-  it("is the structure a flat drawing was kept of; another is not", () => {
-    const labels = new Map<string, number>();
-    for (const a of cage.atoms) labels.set(a.el, (labels.get(a.el) ?? 0) + 1);
-    const kept = `${hashed(before(cage))}/${cage.atoms.length}/${cage.bonds.length}/${[...labels].sort(([p], [q]) => (p < q ? -1 : 1)).map(([el, n]) => `${el}${n}`).join(",")}`;
-    expect(sameAsKept(cage, kept)).toBe(true);
-    expect(sameAsKept(other, kept)).toBe(false);
-  });
+});
+
+it("the cage a flat drawing was kept of by version 0.1.39 is that one still, and no other", () => {
+  const [cage, other] = [drawnFromSmiles(PLAIN), drawnFromSmiles(PLAIN.replace("CC12", "FC12"))];
+  const labels = new Map<string, number>();
+  for (const a of cage.atoms) labels.set(a.el, (labels.get(a.el) ?? 0) + 1);
+  const kept = `${hashed(before(cage))}/${cage.atoms.length}/${cage.bonds.length}/${[...labels].sort(([p], [q]) => (p < q ? -1 : 1)).map(([el, n]) => `${el}${n}`).join(",")}`;
+  expect(sameAsKept(cage, kept)).toBe(true);
+  expect(sameAsKept(other, kept)).toBe(false);
 });
 
 it("no other structure is asked twice: none tied, or both bridgeheads drawn", () => {
