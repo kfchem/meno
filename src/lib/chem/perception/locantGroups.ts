@@ -202,6 +202,12 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
               add({ rank: CLASS.carboxamide, name: "amide", built: true, at: ringN, carbon: c, atoms: [c, oxo, beside] });
               continue;
             }
+            // (and its hydrazide, piperidine-1-carbohydrazide: P-66.3.1.1)
+            const outer = el(beside) === "N" ? away.filter((y) => el(y) !== "C" && el(y) !== "H") : [];
+            if (outer.length === 1 && el(outer[0]) === "N" && !inRing[outer[0]] && !atoms[outer[0]].charge && around[outer[0]].every((y) => y.to === beside || /^(C|H|S)$/.test(el(y.to)))) {
+              add({ rank: CLASS.hydrazide, name: "hydrazide", built: false, at: ringN, carbon: c, atoms: [c, oxo, beside, outer[0]] });
+              continue;
+            }
             if (el(beside) === "O" && away.length === 1 && el(away[0]) === "C" && doubleTo(away[0], "O") == null) {
               add({ rank: CLASS.carboxylicEster, name: "ester", built: true, at: ringN, carbon: c, atoms: [c, oxo, beside], away: away[0] });
               continue;

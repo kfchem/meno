@@ -56,6 +56,11 @@ describe("hydrazides of the acids of sulfur (P-66.3.1.1)", () => {
     both("OC(=O)CCC(=O)NN", "4-hydrazinyl-4-oxobutanoic acid");
   });
 
+  it("is a hydrazide on the nitrogen of a ring too, before an amide of carbonic acid is looked for (P-66.3.1.1)", () => {
+    both("O=C(NN)N1CCOCC1", "morpholine-4-carbohydrazide");
+    both("CCC(=O)NNC(=O)N1CCOCC1", "N'-propanoylmorpholine-4-carbohydrazide");
+  });
+
   it("stays an amide where the second nitrogen is of a ring or has another heteroatom", () => {
     both("CCS(=O)(=O)NN1CCCCC1", "N-(piperidin-1-yl)ethanesulfonamide");
   });
