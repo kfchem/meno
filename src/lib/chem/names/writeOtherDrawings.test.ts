@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+import { smilesInput } from "../../layout/smilesInput";
+import { identity, type IdentityInput } from "../identity";
+import { moleculeLocants } from "../perception/classLocants";
+import { writeName } from "./write";
+
+/** The double bonds are written one by one here: a SMILES with small letters would have them put in by the reader, one way only. */
+const of = (smiles: string) => smilesInput(smiles) as unknown as IdentityInput;
+const name = (smiles: string) => { const w = writeName(of(smiles)); return "none" in w ? `none: ${w.none}` : w.name; };
+const page = (smiles: string) => moleculeLocants({ atoms: of(smiles).atoms, bonds: of(smiles).bonds }).locant.map((l) => (l ? l.base + (l.sup ?? "") : "."));
+
+/** One compound a line, its aromatic rings drawn in two ways or more with the atoms in one order; the name worked out by hand from P-31.1.4.2, before the program was asked. */
+const DRAWN: [why: string, name: string, ...drawings: string[]][] = [
+  ["(1), the rule's own example", "bicyclo[4.1.0]hepta-1,3,5-triene", "C1C2=C1C=CC=C2", "C1C=2C1=CC=CC2"],
+  ["(1), the rule's own example", "bicyclo[12.2.2]octadeca-1(16),14,17-triene", "C1CCCCCCCCCCCC=2C=CC1=CC2", "C1CCCCCCCCCCCC2=CC=C1C=C2"],
+  ["(1), an atom of nitrogen in the ring", "15-azabicyclo[9.3.1]pentadeca-1(15),11,13-triene", "C1CCCCCCCCC2=CC=CC1=N2", "C1CCCCCCCCC=2C=CC=C1N2"],
+  ["(2), two rings, each of two arrangements", "tricyclo[9.3.1.1^4,8]hexadeca-1(15),4(16),5,7,11,13-hexaene", "C1CC=2C=CC=C(C2)CCC=2C=CC=C1C2", "C1CC2=CC=CC(=C2)CCC2=CC=CC1=C2", "C1CC=2C=CC=C(C2)CCC2=CC=CC1=C2", "C1CC2=CC=CC(=C2)CCC=2C=CC=C1C2"],
+  ["(2), one ring of the two", "tricyclo[9.3.1.1^4,8]hexadeca-1(15),11,13-triene", "C1CC2CCCC(C2)CCC=2C=CC=C1C2", "C1CC2CCCC(C2)CCC2=CC=CC1=C2"],
+];
+
+describe("a name does not hang on which double bonds of an aromatic ring are drawn", () => {
+  it.each(DRAWN)("P-31.1.4.2 %s: %s", (_, said, ...drawings) => {
+    expect(new Set(drawings.map((s) => identity(of(s)).text)).size).toBe(1);
+    expect(new Set(drawings.map((s) => of(s).bonds.map((b) => b.order).join(""))).size).toBe(drawings.length);
+    expect(drawings.map(name)).toEqual(drawings.map(() => said));
+  });
+  it.each(DRAWN)("nor do the numbers on the page: %s, %s", (_, _said, ...drawings) => {
+    expect(new Set(drawings.map((s) => page(s).join())).size).toBe(1);
+  });
+});

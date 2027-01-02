@@ -7,6 +7,7 @@ import { hydrogensFolded, identity, symmetryOrbits, type IdentityInput } from ".
 import { oxoBonding } from "../perception/bondingNumber";
 import { valencesAt } from "../perception/hydrogens";
 import { AROMATIC_BOND, kekuleOrders } from "../perception/kekule";
+import { eitherWay, leastDoubles } from "../perception/leastDoubles";
 import { joinedAlike, namingOf, type BridgedSystem, type Naming, type PartWord, type SystemAlone, type Way } from "../perception/locants";
 import { CLASS, groupsOf, type Group } from "../perception/locantGroups";
 import { readName } from "./read";
@@ -228,6 +229,8 @@ class Writer {
   private readonly near: { to: number; order: number; bond: number }[][];
   readonly centres = new Map<number, string>();
   private readonly sides = new Map<number, string>();
+  /** The bonds an aromatic ring may have single or double, once they are asked for. */
+  private either?: ReadonlySet<string>;
   readonly naming: Naming;
   constructor(private readonly m: IdentityInput, turned = false, seen: Likeness = m, parented = false, private readonly whole?: Whole, private readonly heavy?: Heavy, apart = false, cage = false) {
     if (m.atoms.length > MOST_ATOMS) throw new NoName(say.tooLarge);
@@ -739,12 +742,18 @@ class Writer {
   }
 
   private unsaturated(w: Way): { order: number; locant: string }[] {
-    // (a double bond to an atom that is not the next one has the other's locant too, P-31.1.4.2)
-    if (this.caged(w)) return this.inside(w).flatMap(({ a, b }) => {
-      const [low, high] = a < b ? [a, b] : [b, a];
-      const order = this.near[w.atoms[low]].find((n) => n.to === w.atoms[high])!.order;
-      return order > 1 ? [{ order, locant: high === low + 1 ? w.locants[low] : `${w.locants[low]}(${w.locants[high]})` }] : [];
-    }).sort((p, q) => byLocant(p.locant, q.locant));
+    // (a double bond to an atom that is not the next one has the other's locant too, P-31.1.4.2; an aromatic ring's are those its name says, however it is drawn)
+    const caged = this.caged(w);
+    const inside = caged || (w.kind === "ring" && !w.rings) ? this.inside(w) : [];
+    if (caged || (inside.length && inside.length === w.atoms.length)) {
+      this.either ??= eitherWay(this.m.atoms.length, this.m.bonds, (i) => this.sides.has(i));
+      const placed = inside.map(({ a, b }) => ({ a, b, order: this.near[w.atoms[a]].find((n) => n.to === w.atoms[b])!.order, either: this.either!.has([w.atoms[a], w.atoms[b]].sort((p, q) => p - q).join()) }));
+      return leastDoubles(placed).map(({ a, b, order }) => {
+        const [low, high] = a < b ? [a, b] : [b, a];
+        // (the last atom of one ring and its first: the last one's locant)
+        return { order, locant: high === low + 1 ? w.locants[low] : caged ? `${w.locants[low]}(${w.locants[high]})` : w.locants[high] };
+      }).sort((p, q) => byLocant(p.locant, q.locant));
+    }
     return w.atoms.flatMap((a, i) => {
       const next = w.atoms[i + 1] ?? (w.kind === "ring" ? w.atoms[0] : -1);
       const order = this.near[a].find((n) => n.to === next)?.order ?? 1;

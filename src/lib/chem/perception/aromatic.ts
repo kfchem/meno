@@ -281,7 +281,7 @@ export function aromaticForm<G extends ChemGraph>(input: G): AromaticForm<G> {
  * larger ring of the smallest set through it that shares two bonds or more with such a ring - runs across it, as a phane's, not fused
  * to it at one bond.
  */
-function keepsSide(n: number, bonds: readonly ChemBond[]): (b: ChemBond) => boolean {
+export function keepsSide(n: number, bonds: readonly ChemBond[]): (b: ChemBond) => boolean {
   const rings = smallestRings(n, bonds.map((b) => [b.a, b.b] as const));
   const key = (a: number, b: number) => `${Math.min(a, b)}-${Math.max(a, b)}`;
   const edges = rings.map((r) => new Set(r.map((x, k) => key(x, r[(k + 1) % r.length]))));
