@@ -64,3 +64,13 @@ describe("what is said of a name with many atoms other than carbon", () => {
     ["(1R)-1-(adamantan-1-yl)ethan-1-amine", "C[C@@H](N)C12CC3CC(C1)CC(C3)C2", true],
   ])("descriptors of adamantane with one group: %s", (name, smiles, preferred) => expect(writeName(smilesInput(smiles))).toEqual({ name, preferred }));
 });
+
+/** The double bonds of a ring without a word for them stand after the bracket of the spiro name, also where that is its preferred name (P-31.1.5.2.1, P-31.2.3.3.3). */
+describe("a spiro name with a bridged ring and a double bond", () => {
+  it.each([
+    ["spiro[bicyclo[2.2.1]heptane-2,1'-cyclopentan]-3'-ene", "C1CC2CC1CC23CC=CC3"],
+    ["spiro[bicyclo[2.2.1]heptane-2,1'-cyclohexan]-3'-ene", "C1CC2CC1CC23CC=CCC3"],
+    // (the ketone has the lower place before the double bond has, P-14.4 (c), (e))
+    ["6-oxaspiro[bicyclo[3.2.1]octane-3,1'-cyclohexan]-4'-en-3'-one", "C12CC3(CC(C1)OC2)CC(=O)C=CC3"],
+  ])("%s", (name, smiles) => expect(writeName(smilesInput(smiles))).toEqual({ name, preferred: true }));
+});
