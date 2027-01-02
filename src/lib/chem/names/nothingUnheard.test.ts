@@ -119,6 +119,43 @@ describe("primes that only keep a group's numbers apart are no more than the nam
   ]);
 });
 
+describe("a ratio has the cations first and the anions after them, as many as the words say (P-65.6.2)", () => {
+  is([
+    ["tripotassium phosphate (3:1)", "[K+].[K+].[K+].[O-]P(=O)([O-])[O-]"],
+    ["calcium diacetate (1:2)", "[Ca+2].CC(=O)[O-].CC(=O)[O-]"],
+    // (after an acid and its metal the acid is first)
+    ["phosphoric acid tripotassium salt (1:3)", "[K+].[K+].[K+].[O-]P(=O)([O-])[O-]"],
+  ]);
+  refused(["tripotassium phosphate (1:3)", "disodium oxalate (1:2)", "calcium diacetate (2:1)", "bis(trimethylammonium) sulfate (1:2)"]);
+});
+
+describe("thio and seleno before an acid's word are the acid's (P-65.1.5)", () => {
+  const acids = (group: string, x: string) => [`${group}c1ccc(C(=O)[${x}H])cc1`, `${group}c1ccc(C(=[${x}])O)cc1`];
+  it.each([
+    ["4-chlorothiobenzoic acid", acids("Cl", "S")],
+    ["4-nitrothiobenzoic acid", acids("[O-][N+](=O)", "S")],
+    ["4-chloroselenobenzoic acid", acids("Cl", "Se")],
+    ["4-methylselenobenzoic acid", ["C[Se]c1ccc(C(=O)O)cc1", ...acids("C", "Se")]],
+    ["4-methylbenzene-1-carboselenoic acid", acids("C", "Se")],
+    ["hexaneselenoic acid", ["CCCCCC(=O)[SeH]", "CCCCCC(=[Se])O"]],
+  ] as const)("%s", (name, smiles) => expect(read(name)).toEqual(smiles.map(id)));
+  is([
+    ["hexaneselenoic Se-acid", "CCCCCC(=O)[SeH]"],
+    ["thiobenzoic S-acid", "O=C(S)c1ccccc1"],
+    ["4-(chlorothio)benzoic acid", "OC(=O)c1ccc(SCl)cc1"],
+  ]);
+  refused(["4-chlorothiobenzaldehyde", "chlorothioacetic acid", "aminothioacetic acid", "methyl 4-chlorothiobenzoate", "4-cyanothiobenzaldehyde"]);
+});
+
+describe("the sign of a rotation stands before a compound that can have one (P-91.2.1)", () => {
+  refused(["(+)-benzene", "(-)-acetic acid", "(+)-glycine", "(+)-cis-1,2-dimethylcyclopropane", "(+-)-4-methylphenol"]);
+  it("says why", () => {
+    const r = readName("(+)-butane");
+    expect("stopped" in r && r.stopped.said).toBe("(+) says which of two mirror images is meant, and this compound is its own.");
+  });
+  it.each(["(+)-butan-2-ol", "(+)-1,3-dimethylallene", "(+)-hexahelicene", "(+)-methyl phenyl sulfoxide", "(+)-1,1'-binaphthalene-2,2'-diol", "(+)-3-methylcyclohexanone"])("%s", (name) => expect(read(name)).not.toEqual([]));
+});
+
 describe("every place in a name is heard: with a place no compound has it is another name or none", () => {
   it.each([
     "4-chloro-2-methylphenol", "(2E,4E)-hexa-2,4-dienoic acid", "(2R,3S)-3-aminobutan-2-ol", "2,3-dihydro-1H-indol-5-ol", "N-(4-chlorophenyl)acetamide",

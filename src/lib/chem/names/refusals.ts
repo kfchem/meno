@@ -96,6 +96,8 @@ export const sugarPlaces = (group: string, name: string) => `${quoted(group)} is
 export const sugarBranch = (row: string) => `${quoted(row)} has a bracket that closes before its bond: a branch is written with the bond in its brackets, "[...yl-(1->6)]-", and a sugar of the chain without brackets.`;
 export const sugarDeoxy = (group: string, locant: string, name: string) => `${quoted(group)} at ${locant} of ${quoted(name)} needs "deoxy" there, or an O before it.`;
 export const sugarAnomer = (name: string) => `The centre that alpha and beta of ${quoted(name)} are told by is not there.`;
+export const otherRatio = (ratio: string, name: string) => `The words of ${quoted(name)} do not say as many of each as ${ratio}.`;
+export const noHand = (sign: string) => `${sign} says which of two mirror images is meant, and this compound is its own.`;
 export const nucleosideGroup = (name: string) => `What stands on the nucleoside of ${quoted(name)} is not read: its sugar's places have primes, its base's none.`;
 export const nucleosideEster = (name: string) => `The ester of ${quoted(name)} is named for another number of places than it is given.`;
 export const nucleosideHands = "Its sugar is not the D-ribose, joined beta, of the nucleosides with kept names.";

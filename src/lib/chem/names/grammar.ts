@@ -12,7 +12,7 @@ import { ON_ANY_PARENT, ONE_PLACE, ONE_PLACE_FOR_RING, PERFLUORO, RING_ENDS } fr
 import { SIDES_IN_ROW } from "./table/stereo";
 import { BRIDGES, DIOXY, STEREOPARENTS } from "./table/stereoparents";
 import { fragmentOf, structuresOf, type Row } from "./table";
-import { THIO_CHAIN, THIO_WORDS, AZO_WORD } from "./table/everyday";
+import { THIO_BEFORE_OXO, THIO_CHAIN, THIO_CYANO, THIO_WORDS, AZO_WORD } from "./table/everyday";
 import { FREE_VALENCES, PARENTS } from "./table/parents";
 import type { Cage } from "./cages";
 import type { Isotope } from "./isotopes";
@@ -414,6 +414,7 @@ export class Grammar {
         // ("phenylthiourea" is phenyl on thiourea; only an alkyl group on thioacetamide's carbon would have made that chain longer, P-44.3)
         const own = needsGroup(c.core) ? THIO_WORDS.exec(this.low.slice(end))?.[0] : undefined;
         if (own && !(THIO_CHAIN.test(own) && item.group !== "acid hydrogen" && isAlkyl(item.group.core) && !item.locants?.some((l) => /^N/.test(l)))) continue;
+        if (needsGroup(c.core) && item.group !== "acid hydrogen" && THIO_BEFORE_OXO.test(this.low.slice(end)) && (!heldByCarbon(item.group) || THIO_CYANO.test(this.low.slice(at, end)))) continue;
         // ("phenylazo" is a group held by its carbon and then N=N: "aminoazobenzene" and "methylazobenzene" are azobenzenes, P-68.3.1.3.2.2)
         if (needsGroup(c.core) && ORGANYL_AZO.test((c.core.base as { row: Row }).row.structure ?? "") && (!heldByCarbon(item.group) || (AZO_WORD.test(this.low.slice(c.end - 3)) && isAlkyl((item.group as Group).core)))) continue;
         // (where the ring is in the parent's own word, "phenylethylamine" and "phenylalanine", the places are that word's)
@@ -783,7 +784,7 @@ function signed(group: Group, marks: Stereo[]): Group {
 }
 const ORGANYL_AZO = /^\*N=N$/;
 const SULFONIMIDOYL = /^\*S\(=O\)=N$/;
-const heldByCarbon = (group: Item["group"]): boolean => typeof group !== "string" && (!("row" in group.core.base) || !/^\*=?[^C=]/.test(group.core.base.row.structure ?? ""));
+const heldByCarbon = (group: Item["group"]): boolean => typeof group !== "string" && (!("row" in group.core.base) || !/^\*=?(?:[^C=]|Cl)/.test(group.core.base.row.structure ?? ""));
 const needsGroup = (c: Core): boolean => "row" in c.base && !!c.base.row.needs;
 const needy = (cores: At<{ core: Core }>[]) => cores.filter((c) => needsGroup(c.core));
 

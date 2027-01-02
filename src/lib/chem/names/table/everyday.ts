@@ -320,6 +320,10 @@ export const THIOL_OF_NOTHING = /(?:^|yl|thio|mercapto|sulfanyl|amino|hydroxy|ox
 export const THIO_EITHER_WAY = /(?:yl|amino|fluoro|chloro|bromo|iodo|hydroxy)thiouracil/;
 /** Names of their own that begin with "thio" (P-66.1.4.1.2, P-66.1.6.1.3): a group before one is on it, as another on its "thio" would have brackets (P-16.5.1.1). */
 export const THIO_WORDS = /^(?:thio|seleno)(?:urea|carbam(?:oyl|ate)|formamide|acetamide|benzamide|(?:iso)?nicotinamide|semicarbazide|barbituric)/;
+/** An acid, an aldehyde or a ketone with "thio" or "seleno" before its word, which is its own (P-65.1.5.2, P-66.6.3): a group before that which is held by no carbon, "4-chlorothiobenzoic acid", is the compound's, as on the sulfur it would have brackets (P-16.5.1.1). */
+export const THIO_BEFORE_OXO = /^(?:thio|seleno)(?:benz(?:o[iy]|oate|ald|ophenon)|acet(?:ic|yl|ate|ald|ophenon)|propio|butyr|valer|cinnam|formic|nicotinic|salicyl)/;
+/** ... and the one group held by its carbon that is no chain or ring either. */
+export const THIO_CYANO = /cyano$/;
 /** ... and the one that begins with "azo": "4-methylazobenzene" has its methyl on a ring, as "phenylazobenzene" with another ring before it has not. */
 export const AZO_WORD = /^azobenzen/;
 /** The one of them that is a chain an alkyl group would make longer. */

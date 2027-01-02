@@ -96,7 +96,7 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
     const [bases, acids] = [+after[1], +after[2]];
     const made = saltRead(name.slice(0, after.index), read, [bases, acids]);
     // (the numbers in the words may say another ratio: "disodium oxalate (1:3)")
-    return made && "ways" in made && made.ways.some((w) => partsOf(w) !== bases + acids) ? null : made;
+    return made && "ways" in made && made.ways.some((w) => partsOf(w) !== bases + acids) ? { stopped: { said: say.otherRatio(after[0].trim(), name.slice(0, after.index)), at: after.index + 1, to: name.length } } : made;
   }
   const text = textOf(name).as;
   const last = text.lastIndexOf(" ") + 1;
@@ -199,6 +199,8 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
   if (anion.ways.some((w) => w.atoms.length === 1 && w.atoms[0].el === "H") && cations.some((c) => c.ways.some(bonded))) return { stopped: { said: say.boundHydride(name), at: 0, to: name.length } };
   const parts = [...cations, anion];
   const first: IdentityInput[] = [];
+  // (the cations first and then the anions: "tripotassium phosphate (3:1)", not "(1:3)")
+  if (ratio && parts.some((p) => p.counted) && (anion.n !== ratio[1] || cations.reduce((n, c) => n + c.n, 0) !== ratio[0])) return { stopped: { said: say.otherRatio(`(${ratio.join(":")})`, name), at: 0, to: name.length } };
   if (ratio && cations.length === 1 && !parts.some((p) => p.counted)) {
     [cations[0].n, anion.n] = ratio;
     const left = -chargeOf(anion.ways[0]) * anion.n - chargeOf(cations[0].ways[0]) * cations[0].n;
