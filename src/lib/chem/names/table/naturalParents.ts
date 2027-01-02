@@ -11,6 +11,8 @@ export const NATURAL_PARENTS: readonly Row[] = [
   // (a name with the heteroatom's own ending: its last e goes before a vowel, and its double bonds are "didehydro")
   ...["aporphin", "aspidospermidin", "berbin", "ergolin", "matridin", "spartein", "strychnidin"].map((w) => parent(w, `${w}e`, { tail: "e" })),
 ];
+/** The parents whose one centre is said though it stands as their figure has it (P-101.2.7, Appendix 3): the words of the rules do not give it, and a reader that has no hand for the word alone takes a silent name as open there. */
+export const HAND_ALWAYS_SAID: ReadonlySet<string> = new Set(["aporphine", "berbine"]);
 const TRITERPENE = { a: [1, 2, 3, 4, 5, 10], b: [5, 6, 7, 8, 9, 10], c: [8, 14, 13, 12, 11, 9], d: [13, 14, 15, 16, 17, 18] };
 /** The rings a side is said of, each anticlockwise seen from the beta side, where they are not those of a steroid. Of an alkaloid and of taxane the way round is that in which the parent's own hydrogens and methyls have the sides they are known by. */
 export const RINGS_OF: Readonly<Record<string, Readonly<Record<string, readonly (number | string)[]>>>> = {

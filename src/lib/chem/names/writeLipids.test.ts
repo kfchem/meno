@@ -24,7 +24,7 @@ const WRITTEN: readonly (readonly [string, string, string])[] = [
   ["two ethers alike, P-107.4.2", sn3("CCCCCCCCCCCCCCCC", "CCCCCCCCCCCCCCCC", CHOLINE), "1,2-di-O-hexadecyl-sn-glycero-3-phosphocholine"],
   ["one oxygen free", sn3(acyl(16), "", CHOLINE), "1-hexadecanoyl-sn-glycero-3-phosphocholine"],
   ["the mirror image has its phosphorus on 1", sn1(acyl(16), acyl(16), CHOLINE), "2,3-di(hexadecanoyl)-sn-glycero-1-phosphocholine"],
-  ["no hand said", bare(acyl(16), acyl(16), CHOLINE), "1,2-di(hexadecanoyl)-glycero-3-phosphocholine"],
+  ["no hand said", bare(acyl(16), acyl(16), CHOLINE), "1,2-di(hexadecanoyl)glycero-3-phosphocholine"],
   ["a phosphatidic acid, P-107.3.1", sn3(acyl(16), acyl(16), "P(=O)(O)O"), "1,2-di(hexadecanoyl)-sn-glycero-3-phosphate"],
   ["... and its anion", sn3(acyl(16), acyl(16), "P(=O)([O-])[O-]"), "1,2-di(hexadecanoyl)-sn-glycero-3-phosphate(2-)"],
   ["the anion of the ester of 2-aminoethanol", sn3(acyl(16), acyl(16), "P(=O)([O-])OCCN"), "1,2-di(hexadecanoyl)-sn-glycero-3-phosphoethanolamine(1-)"],

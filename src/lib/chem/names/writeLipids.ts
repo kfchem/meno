@@ -89,7 +89,8 @@ function glycerophospho(m: IdentityInput, near: Near, groups: (m: IdentityInput)
         const acyl = near[x].some((n) => n.order === 2 && m.atoms[n.to].el === "O");
         return { place: o === second ? 2 : 4 - head.place, part: say.part(x, o), acyl, say };
       });
-      return placed(items) + head.word;
+      // (the hyphen stands before "sn-" only, as it parts numbers and letters from words: "1-octadecanoylglycero-3-phosphate", P-16.2.4.1)
+      return (/^[a-z]+-[a-z]/.test(head.word) ? placed(items) : placed(items).replace(/-$/, "")) + head.word;
     }
   }
   return null;

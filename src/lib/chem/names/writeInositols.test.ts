@@ -16,6 +16,7 @@ const ring = (up: string, on: Record<number, string> = {}) =>
     return i === 1 ? `${x === "O" ? "O" : x}[C${hand}H]1` : i === 6 ? `[C${up.includes("6") ? "@" : "@@"}H]1${x}` : `[C${hand}H](${x})`;
   }).join("");
 const P = "OP(=O)(O)O";
+const ION = "OP(=O)([O-])[O-]";
 
 /** The sides of I-1.1. */
 const KINDS: [string, string][] = [
@@ -47,6 +48,9 @@ const WITH_GROUPS: [string, string][] = [
   ["1D-myo-inositol 3-phosphate", ring("1235", { 1: P })],
   ["1D-myo-inositol 3,4-bisphosphate", ring("46", { 3: P, 4: P })],
   ["myo-inositol 2-phosphate", ring("1235", { 2: P })],
+  // (the ion by the same numbers as its acid, though 1L has the lower ones)
+  ["1D-3,4,5,6-tetra-O-phosphonato-myo-inositol", ring("46", { 3: ION, 4: ION, 5: ION, 6: ION })],
+  ["1D-3-O-phosphonato-myo-inositol", ring("1235", { 1: "[O-]P(=O)([O-])O" })],
   ["myo-inositol hexakisphosphate", ring("1235", { 1: P, 2: P, 3: P, 4: P, 5: P, 6: P })],
   ["myo-inositol 5-diphosphate 1,2,3,4,6-pentakisphosphate", ring("1235", { 1: P, 2: P, 3: P, 4: P, 5: "OP(=O)(O)OP(=O)(O)O", 6: P })],
   ["1L-1-O-methyl-chiro-inositol 4-phosphate", ring("124", { 1: "CO", 4: P })],

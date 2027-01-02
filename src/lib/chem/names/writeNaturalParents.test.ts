@@ -13,6 +13,7 @@ const signs = (name: string) => name.replace(/alpha/g, "\u03b1").replace(/beta/g
 const WRITTEN_SO: Readonly<Record<string, string>> = {
   "(8alpha,9R)-6'-methoxycinchonan-9-ol": "(8S,9R)-6'-methoxycinchonan-9-ol",
   "(6aR)-aporphine-10,11-diol": "6abeta-aporphine-10,11-diol",
+  "2,3,9,10-tetramethoxyberbine": "(13aS)-2,3,9,10-tetramethoxyberbine",
   "(8alpha,9R)-cinchonan-9-ol": "(8S,9R)-cinchonan-9-ol",
   "9,10-didehydro-6-methylergoline-8beta-carboxylic acid": "6-methyl-9,10-didehydroergoline-8beta-carboxylic acid",
   "7,8-didehydro-4,5alpha-epoxy-17-methylmorphinan-3,6alpha-diol": "4,5alpha-epoxy-17-methyl-7,8-didehydromorphinan-3,6alpha-diol",
@@ -42,10 +43,10 @@ describe("esters of several acids: the senior acid is the last word, the others 
 const BERBERINE = "COC1=C(OC)C2=C(C=C3C4=CC5=C(OCO5)C=C4CC[N+]3=C2)C=C1";
 describe("methylenedioxy on two neighbours of an alkaloid's aromatic ring, and a nitrogen of the parent with four bonds", () => {
   it.each([
-    ["canadine", "COC1=C(C2=C(C[C@H]3C4=CC5=C(C=C4CCN3C2)OCO5)C=C1)OC", "9,10-dimethoxy-2,3-(methylenedioxy)berbine"],
+    ["canadine", "COC1=C(C2=C(C[C@H]3C4=CC5=C(C=C4CCN3C2)OCO5)C=C1)OC", "(13aS)-9,10-dimethoxy-2,3-(methylenedioxy)berbine"],
     ["its mirror image", "COC1=C(C2=C(C[C@@H]3C4=CC5=C(C=C4CCN3C2)OCO5)C=C1)OC", "(13aR)-9,10-dimethoxy-2,3-(methylenedioxy)berbine"],
     ["dihydroberberine", "COC1=C(OC)C2=C(C=C3N(CCC4=CC5=C(OCO5)C=C34)C2)C=C1", "9,10-dimethoxy-2,3-(methylenedioxy)-13,13a-didehydroberbine"],
-    ["bulbocapnine", "CN1CCC2=CC3=C(C4=C2[C@@H]1CC5=C4C(=C(C=C5)OC)O)OCO3", "10-methoxy-1,2-(methylenedioxy)aporphin-11-ol"],
+    ["bulbocapnine", "CN1CCC2=CC3=C(C4=C2[C@@H]1CC5=C4C(=C(C=C5)OC)O)OCO3", "10-methoxy-1,2-(methylenedioxy)-6aα-aporphin-11-ol"],
     ["berberine chloride", `${BERBERINE}.[Cl-]`, "9,10-dimethoxy-2,3-(methylenedioxy)-7,8,13,13a-tetradehydroberbin-7-ium chloride"],
     ["the cation alone", BERBERINE, "9,10-dimethoxy-2,3-(methylenedioxy)-7,8,13,13a-tetradehydroberbin-7-ium"],
   ])("%s", (_, smiles, name) => expect(wrote(smiles)).toBe(signs(name)));

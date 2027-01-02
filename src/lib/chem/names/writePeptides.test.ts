@@ -20,6 +20,9 @@ describe("peptides with groups on them (P-103.2.1, P-103.3)", () => {
     // P-103.3.4: a residue of unknown configuration
     ["CC(N)C(=O)NCC(=O)O", "\u03be-alanylglycine"],
     ["CC(=O)NC(CC(C)C)C(=O)N[C@@H](C)C(=O)O", "N-acetyl-\u03be-leucyl-L-alanine"],
+    // P-103.2.1: a group on N-5 by a double bond; the same atoms as arginine with the double bond drawn at the chain
+    ["CC(=O)N[C@@H](CCCN=C(N)N)C(=O)NCC(=O)O", "N2-acetyl-N5-(diaminomethylidene)-L-ornithylglycine"],
+    ["CC(=O)N[C@@H](CCCCN=C(C)C)C(=O)NCC(=O)O", "N2-acetyl-N6-(propan-2-ylidene)-L-lysylglycine"],
     // two methyl groups on C-2 leave no centre
     ["NCC(=O)NC(C)(C)C(=O)N[C@@H](C)C(=O)O", "glycyl-2-methylalanyl-L-alanine"],
     // 3AA-15.2.6
