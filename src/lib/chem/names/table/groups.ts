@@ -88,6 +88,9 @@ export const SUFFIXES: Row[] = [
   // (S for one O: on which the hydrogen is, or an ester's group, a letter says; an acid without it is given both ways)
   ...([["thioic ", "*(=O)S", "*(=S)O", "end"], ["carbothioic ", "*C(=O)S", "*C(=S)O", undefined]] as const).flatMap(([w, s, o, at]) =>
     ([["acid", s, { swapped: [{ structure: o }] }], ["s-acid", s, {}], ["o-acid", o, {}], ...(at ? [] : ([["s,s-acid", s, { only: 2, status: "read" }], ["o,o-acid", o, { only: 2, status: "read" }]] as const))] as const).map(([end, x, more]) => suffix(w + end, x, { at, rule: "P-65.1.5.1", ...(at ? { apart: true as const } : {}), ...more }))),
+  // (selenium for one O, in the same way)
+  ...([["selenoic ", "*(=O)[SeH]", "*(=[Se])O", "end"], ["carboselenoic ", "*C(=O)[SeH]", "*C(=[Se])O", undefined]] as const).flatMap(([w, se, o, at]) =>
+    ([["acid", se, { swapped: [{ structure: o }] }], ["se-acid", se, {}], ["o-acid", o, {}]] as const).map(([end, x, more]) => suffix(w + end, x, { at, rule: "P-65.1.5.1", status: "read", ...(at ? { apart: true as const } : {}), ...more }))),
   suffix("dithioic acid", "*(=S)S", { at: "end", apart: true, enclosed: true, rule: "P-65.1.5.1" }),
   suffix("carbodithioic acid", "*C(=S)S", { rule: "P-65.1.5.1" }),
   ...([["thioate", "*(=O)S", "*(=S)O", "end"], ["dithioate", "*(=S)S", undefined, "end"], ["carbothioate", "*C(=O)S", "*C(=S)O", undefined], ["carbodithioate", "*C(=S)S", undefined, undefined],

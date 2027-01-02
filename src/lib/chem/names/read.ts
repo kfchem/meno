@@ -29,6 +29,7 @@ import { leastGroups } from "./leastGroups";
 import { lettersTurned, notAsSaid, settledInWhole, turnedAsSaid, type Lettered } from "./letters";
 import { inRow, lettersMeant } from "./lettersInFront";
 import { onHydroxy, onPlaces, saysPlaces, type OnHydroxy } from "./onHydroxy";
+import { hasNoHand } from "./noHand";
 import { primesMeant } from "./primes";
 import { handBesideAcid } from "./handBesideAcid";
 import { OLDER_WORDS } from "./table/olderWords";
@@ -126,8 +127,16 @@ function readAsked(typed: string): NameRead {
   const again = low === null ? first : inWords(low);
   // (what is said of a name that is not read speaks of it as it was typed)
   const read = "stopped" in again ? first : again;
-  return "stopped" in read ? read : { readings: read.readings.map((r) => (r.input.groups ? { ...r, ...sayingGroups(leastGroups(r.input)) } : r)) };
+  if ("stopped" in read) return read;
+  // (a sign before a name is not passed over where the compound has nothing to turn light with)
+  const sign = OF_ROTATION.exec(typed);
+  const least = read.readings.map((r) => (r.input.groups ? { ...r, ...sayingGroups(leastGroups(r.input)) } : r));
+  const handed = sign ? least.filter((r) => !hasNoHand(r.input)) : least;
+  if (sign && !handed.length) return { stopped: { said: say.noHand(sign[1]), at: 0, to: sign[0].length } };
+  return { readings: handed };
 }
+/** The sign of a rotation in front of a name, or that of both. */
+const OF_ROTATION = /^\s*(\((?:[+\u2212-]|\+\/?[\u2212-]|\u00b1)\))-/;
 /** An adduct, "4-nitrobenzoic acid\u2014quinolin-8-ol (1/1)" (P-14.8.1): each part is a name by itself, as many of it as the numbers say; null for any other name. */
 function adductRead(typed: string): NameRead | null {
   const said = /^(.+) \((\d{1,2}(?:\/\d{1,2})+)\)$/.exec(typed.trim());

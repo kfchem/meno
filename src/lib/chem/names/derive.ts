@@ -20,6 +20,7 @@ import { fragmentOf, type Row } from "./table";
 import { DIACYL } from "./table/acylWords";
 import { ACID_SIDES, AMIDE_OF, ENDS_IN_ACID, GREEK_LETTERS, HALIDE_OF, ON_GROUPS, TWO_SIDED } from "./table/amino";
 import { ALCOHOL, ANHYDRIDE, PEROXYANHYDRIDE, THIOANHYDRIDE, ENDS_TODAY, ESTER, HYDRATE, HYDROXAMIC, isAcetal, MADE_WITH, MONOHYDRATE, N_OXIDE, OXIDE, PINACOL_ESTER } from "./table/everyday";
+import { MENTHANE_KETONES } from "./table/naturalNames";
 import { textOf, Words } from "./words";
 
 type Stop = { said: string; at: number; to: number };
@@ -123,8 +124,8 @@ function withGroups(name: string, read: (text: string) => Read): Read | null {
     if (!groups) break;
     const whole = read(name.slice(0, k));
     // ("(E)-benzaldehyde O-methyloxime": the letter is the bond's that is made)
-    const front = "stopped" in whole ? bondMade(name.slice(0, k)) : null;
-    const base = front ? read(front[2]) : whole;
+    const front = "stopped" in whole ? bondMade(name.slice(0, k), read) : null;
+    const base = front ?? whole;
     if ("stopped" in base) continue;
     const reagent = read(`${on && !groups.startsWith(on) ? on : ""}${groups}${of}`);
     if ("stopped" in reagent) continue;
@@ -132,7 +133,7 @@ function withGroups(name: string, read: (text: string) => Read): Read | null {
       reagent.ways.flatMap((r) => {
         const [o, n] = [carbonyl(m), only(all(r, (i) => r.atoms[i].el === "N" && r.atoms[i].hs === 2 && near(r, i).every((x) => r.atoms[x.to].el !== "C")))];
         const made = o == null || n == null ? null : condensed(beside([m, r]), [m.atoms.length + n, o]);
-        return (front && made ? onMadeBond(made, front[1]) : made) ?? [];
+        return (front && made ? onMadeBond(made, front.label) : made) ?? [];
       }),
     );
     if (ways.length) return { ways: once(ways) };
@@ -141,11 +142,32 @@ function withGroups(name: string, read: (text: string) => Read): Read | null {
 }
 
 /** The letter in front of an oxime's or a hydrazone's name, of the double bond made: "(E)-butanal oxime", "(1Z)-ethanal oxime" (P-68.3.1.1.2, P-93.4.2.1). */
-const MADE_BOND = /^\(\d*([EZ])\)-(.+)$/;
-/** ... where its number, if it has one, is the ketone's: "(2E)-butan-2-one"; 1 where the name gives the ketone or aldehyde none. */
-function bondMade(text: string): RegExpExecArray | null {
-  const of = /(?:^|[^\d,])(\d+)-(?:one|(?![a-z]*cyclo)[a-z]*anone)$/.exec(text)?.[1] ?? "1";
-  return [undefined, of].includes(/^\((\d+)/.exec(text)?.[1]) ? MADE_BOND.exec(text) : null;
+const MADE_BOND = /^\((\d*)([EZ])\)-(.+)$/;
+/**
+ * ... where its number, if it has one, is the ketone's or the aldehyde's: the one the name gives it ("(2E)-butan-2-one", "(2E)-2-butanone"), and where it gives none, 1 or the one
+ * its own numbering has: 2 for butanone and camphor, 4 for flavanone. The numbering is asked with a mark of isotope at that place (P-82.2): it has to come to the carbon of the oxygen,
+ * and at no lower place, as the numbering has the ketone lowest (P-14.4 (c)).
+ */
+function bondMade(text: string, read: (name: string) => Read): { ways: IdentityInput[]; label: string } | null {
+  const [, place, label, of] = MADE_BOND.exec(text) ?? [];
+  const base = of ? read(of) : null;
+  if (!base || "stopped" in base) return null;
+  if (!place) return { ways: base.ways, label };
+  const unmarked = (m: IdentityInput): IdentityInput => ({ ...m, atoms: m.atoms.map(({ isotope: _, ...a }) => a) });
+  /** The compounds whose ketone has the place `n`. */
+  const at = (n: number): string[] => {
+    const marked = read(of.replace(/^(?:\([^()]*[RS]\)-)?/, `$&(${n}-13C)-`));
+    return "stopped" in marked ? [] : marked.ways.flatMap((m) => (all(m, (i) => m.atoms[i].isotope === 13 && carbonyls(m).some((o) => near(m, o)[0].to === i)).length ? [identity(unmarked(m)).text] : []));
+  };
+  const n = +place;
+  const said = /-(\d+)-one$/.exec(of)?.[1] ?? /(?:^|[^\d,])(\d+)-[a-z]+one$/.exec(of)?.[1];
+  const given = said != null && (/-\d+-one$/.test(of) || at(+said).length > 0);
+  if (given ? n === +said : n === 1 || MENTHANE_KETONES.some(([word, its]) => its === place && of.endsWith(word))) return { ways: base.ways, label };
+  if (given || n > base.ways[0].atoms.length) return null;
+  const here = at(n);
+  const lower = here.length ? Array.from({ length: n - 1 }, (_, k) => at(k + 1)).flat() : [];
+  const ways = base.ways.filter((m) => { const x = identity(m).text; return here.includes(x) && !lower.includes(x); });
+  return ways.length ? { ways, label } : null;
 }
 function onMadeBond(m: IdentityInput, label: string): IdentityInput | null {
   const at = m.bonds.findIndex((b) => b.order === 2 && !b.stereo && [b.a, b.b].some((i) => m.atoms[i].el === "N" && near(m, i).length === 2) && [b.a, b.b].some((i) => m.atoms[i].el === "C"));
@@ -400,9 +422,8 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
   }
   if (row !== ANHYDRIDE && row !== PEROXYANHYDRIDE && row !== THIOANHYDRIDE) {
     const base = read(before);
-    const front = "stopped" in base && row.structure?.startsWith("*=N") ? bondMade(before) : null;
-    const bare = front && read(front[2]);
-    if (bare && "ways" in bare) return given(bare.ways.map((m) => onCarbonyl(m, row)).map((m) => m && onMadeBond(m, front![1])));
+    const front = "stopped" in base && row.structure?.startsWith("*=N") ? bondMade(before, read) : null;
+    if (front) return given(front.ways.map((m) => onCarbonyl(m, row)).map((m) => m && onMadeBond(m, front.label)));
     // ("acetone O-methyl oxime": the groups stand as a word of their own)
     if ("stopped" in base) return withGroups(name, read) ?? stopped(base);
     return given(base.ways.map((m) => (row === OXIDE ? oxide(m) : row === N_OXIDE ? onNitrogen(m) : onCarbonyl(m, row))));

@@ -199,8 +199,10 @@ const PARTED_TWICE: readonly Understood[] = [
   { at: /(?<=^|-)nitrooxyresveratrol$/i, as: ["(nitrooxy)resveratrol"], others: true },
   // (on the oxygen, as the word "acetylsalicylamide" has it, or on nitrogen or a place of the ring that is not said)
   { at: /^(?:2-)?((?:di|tri)?(?:fluoro|chloro|bromo|iodo)acetyl)salicylamide$/i, as: ["2-[($1)oxy]benzamide"], others: true },
-  // (a methylthio group on benzoic acid, or the thio acid of 4-methylbenzoic acid)
-  { at: /^([2-4]-)((?:meth|eth|prop|but)yl)(thio)benzoic acid$/i, as: ["$1($2$3)benzoic acid", "$1$2benzene-1-carbo$3ic acid"] },
+  // (a methylthio group on benzoic acid, or the thio acid of 4-methylbenzoic acid; of selenium as well, P-65.1.5)
+  { at: /^([2-4]-)((?:meth|eth|prop|but)yl)(thio|seleno)benzoic acid$/i, as: ["$1($2$3)benzoic acid", "$1$2benzene-1-carbo$3ic acid"] },
+  // (the other groups are on no sulfur without brackets: "4-chlorothiobenzoic acid")
+  { at: /^((?:\d[\d,]*-(?:di|tri)?(?:fluoro|chloro|bromo|iodo|nitro|hydroxy|methoxy|ethoxy|amino|cyano))?)(thio|seleno)benzoic ((?:s-|se-|o-)?acid)$/i, as: ["$1benzene-1-carbo$2ic $3"] },
   // (two places and two groups: each of them the whole word)
   { at: /^(\d,\d-)di((?:phenyl|fluoro|chloro|bromo|iodo)acetyl|phenylglycyl|geranylneryl|geranylgeranyl|farnesylgeranyl)benzene$/i, as: ["$1bis($2)benzene"], others: true },
   // (one group of the dihydro acid, or two of the word without "di")

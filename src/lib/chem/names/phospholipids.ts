@@ -5,6 +5,7 @@
  */
 import { BOTH_WAYS, inputOf, lineFrom } from "./letters";
 import { asOften, choices, prefixes } from "./onPlaces";
+import { withoutLikePrimes } from "./primes";
 import * as say from "./refusals";
 import { closedRings, ownRings } from "./ringNumbers";
 import { branch, fault, group, NoSugar, type Of, type Read } from "./sugars";
@@ -179,8 +180,11 @@ function acylOf(acid: string, of: Of): string[] | null {
 function groupsOn(front: string, free: readonly string[], head: Head | null, anyAlkyl: boolean, of: Of, name: string): Map<string, string[]> {
   const on = new Map<string, string[]>();
   if (!front) return on;
-  // (primes are those of a longer name's own numbering: nothing else here has the same places)
-  for (const p of prefixes(front.replace(/'/g, "").replace(/(^|-)mono-?(?=\(|[a-z])/g, "$1"), name)) {
+  // (primes are those of a longer name's own numbering: all its places have them, or none)
+  const plain = withoutLikePrimes(front);
+  const primed = /^(?:\d+,)*(\d+'+)[,-]/.exec(plain);
+  if (primed) return fault(say.noPlace(primed[1], name));
+  for (const p of prefixes(plain.replace(/(^|-)mono-?(?=\(|[a-z])/g, "$1"), name)) {
     const places = p.at.length || p.onN ? p.at : free.filter((l) => !on.has(l));
     const word = p.at.length || p.onN ? p.word : asOften(p.word.replace(/-O-/, "-"), places.length);
     if (word === null || (!p.at.length && !p.onN && places.length !== 1 && word === p.word)) return fault(say.sugarPlaces(p.word, name));
@@ -228,14 +232,14 @@ function headOf(text: string, of: Of, name: string): Head | null {
     const group = onN && lines[0].includes("#") ? asOften(onN[2], onN[1] === "N" ? 1 : 2) : null;
     return group ? { lines, onN: Array.from({ length: onN![1] === "N" ? 1 : 2 }, () => groupLines(group, of, name)) } : null;
   }
-  const inositol = /^(?:1-)?(?:(?:1-?)?D-)?(?:myo-)?inositol(?:[ -]([2-6](?:,[2-6])*)-(bis|tris|di|tri)?(?:phosphate|\(phosphate\)))?$/.exec(rest.replace(/'/g, ""));
+  const inositol = /^(?:1-)?(?:(?:1-?)?D-)?(?:myo-)?inositol(?:[ -]([2-6](?:,[2-6])*)-(bis|tris|di|tri)?(?:phosphate|\(phosphate\)))?$/.exec(withoutLikePrimes(rest));
   if (inositol) {
     const at = inositol[1]?.split(",") ?? [];
     if (at.length && asOften(`${inositol[2] ?? ""}phosphate`, at.length) !== PHOSPHATE) return fault(say.sugarPlaces(rest, name));
     return { lines: [PHOSPHO + ownRings(INOSITOL_ON_PHOSPHORUS.replace(/\{(\d)\}/g, (_, l: string) => (at.includes(l) ? branch(PHOSPHATE_GROUP) : "")))], onN: [] };
   }
   // (the other glycerol: its own groups, and its place with or without the prime)
-  const other = /^(?:(.+?)-)??(?:([13])-)?(?:(sn|rac)-)?(?:([13])-)?glycerol(?:[ -]([13])-phosphate)?$/.exec(rest.replace(/'/g, ""));
+  const other = /^(?:(.+?)-)??(?:([13])-)?(?:(sn|rac)-)?(?:([13])-)?glycerol(?:[ -]([13])-phosphate)?$/.exec(withoutLikePrimes(rest));
   if (!other) return null;
   const [, front = "", before, hand, after, more] = other;
   const place = before ?? after ?? "1";
