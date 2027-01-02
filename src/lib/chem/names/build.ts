@@ -1570,7 +1570,7 @@ function acidOxygens(f: Fragment): Piece["esters"] {
     if ((a.el !== "O" && !letter) || !a.h) return [];
     const on = near(i)[0].to;
     const carbon = f.atoms[on].el === "C";
-    if (carbon && !near(on).some((n) => n.order === 2 && (f.atoms[n.to].el === "O" || (letter && f.atoms[n.to].el === "S")))) return [];
+    if (carbon && !near(on).some((n) => n.order === 2 && (f.atoms[n.to].el === "O" || (letter && /^[NS]$/.test(f.atoms[n.to].el))))) return [];
     return [{ atom: i, locant: letter ?? near(on).filter((n) => !carbon || ringBound(f, n.to)).map((n) => f.atoms[n.to].locant).find((l) => /^\d/.test(l)) ?? "" }];
   });
 }

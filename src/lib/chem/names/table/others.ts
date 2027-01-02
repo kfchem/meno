@@ -107,6 +107,14 @@ const THIO_ESTERS: Row[] = ([
 /** Carbonic and carbamic acid with sulfur for oxygen (P-65.2.1.2, P-65.2.1.4): a letter says on which element each hydrogen is where it can be on two, and without it the acid is given both ways. */
 const CARBON_THIOIC: Row[] = [
   row("carbonazidic acid", "functional", "OC(=O)N=[N+]=[N-]", "P-65.2.1.4", "preferred"),
+  // (=NH for the =O, P-65.2.1.3: of the amide's two N the one with the double bond is N', P-66.1.6.1.2.1, P-66.1.6.1.3.2; the names with "iso" are no longer recommended)
+  ...([["carbamimidic acid", "carbamimidat(e)", "isoure(a)", "O"], ["carbamimidothioic acid", "carbamimidothioat(e)", "isothioure(a)", "S"]] as const).flatMap(([acid, ester, older, x]) => [
+    row(acid, "functional", `${x}C(=N)N`, x === "O" ? "P-66.1.6.1.2.1" : "P-66.1.6.1.3.2", "preferred", ["", "", "N'", "N"]),
+    row(ester, "functional", `${x}C(=N)N`, x === "O" ? "P-66.1.6.1.2.1" : "P-66.1.6.1.3.2", "preferred", [x, "", "N'", "N"], { ester: true }),
+    row(older, "functional", `${x}C(=N)N`, x === "O" ? "P-66.1.6.1.2.1" : "P-66.1.6.1.3.2", "read", [x, "", "N'", "N"], { also: { "1": "N", "2": x, "3": "N'" } }),
+  ]),
+  // (and of carbonic acid, its one N the place N: P-65.2.1.3)
+  ...([["carbonimidat(e)", "O", "O"], ["carbonimidothioat(e)", "O", "S"], ["carbonimidodithioat(e)", "S", "S"]] as const).map(([w, x, y]) => row(w, "functional", `${x}C(=N)${y}`, "P-65.6.3.3.7.2.1", "preferred", [x, "", "N", y], { ester: true })),
   row("carbonazidat(e)", "functional", "OC(=O)N=[N+]=[N-]", "P-65.2.1.4", "preferred", ["O", "", "", "", "", ""], { ester: true }),
   row("carbamodithioic acid", "functional", "SC(=S)N", "P-65.2.1.2", "preferred", ["", "", "", "N"]),
   row("carbamothioic s-acid", "functional", "SC(=O)N", "P-65.2.1.4", "preferred", ["", "", "", "N"]),
