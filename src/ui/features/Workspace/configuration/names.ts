@@ -10,6 +10,7 @@
  * The numbering can take a while on a large molecule: it is worked out off the drawing's thread with the CIP (chem/cipRun
  * `atomNamesAsked`); `placeNames` is the last of the three alone, at once. Pure: no DOM, no store.
  */
+import { descriptorsAsked } from "../../../../lib/chem/cip/asked";
 import { handsDrawn, moleculeLocants } from "../../../../lib/chem/perception/classLocants";
 import { heavyOrbits, NUMBERING_ATOMS_BUDGET } from "../chem/atomMap";
 import { fragmentsHolding } from "../chem/pieces";
@@ -34,7 +35,7 @@ function iupacNames(part: Model): Map<number, string> | null {
     const { input } = identityInputOf(part);
     const atoms = input.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}), hs: a.hs }));
     const bonds = input.bonds.map((b) => ({ a: b.a, b: b.b, order: b.order }));
-    const r = moleculeLocants({ atoms, bonds, orbits: heavyOrbits({ atoms, bonds }) }, handsDrawn(input));
+    const r = moleculeLocants({ atoms, bonds, orbits: heavyOrbits({ atoms, bonds }), descriptorsAsked: descriptorsAsked(input) }, handsDrawn(input));
     const out = new Map<number, string>();
     r.shown.forEach((l, i) => {
       const a = part.atoms[i];
