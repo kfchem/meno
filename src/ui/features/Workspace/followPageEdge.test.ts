@@ -91,13 +91,12 @@ describe("what keeps to the page's corner, as the column slides", () => {
     expect(usePageCorner.getState().right).toBe(632);
   });
 
-  it("keeps to the window's left edge beside a column filling the workspace", () => {
+  it("stands in the window's own corner over a column filling the workspace", () => {
     const canvas = canvasBox(() => 1280);
     const store = createStore(() => ({ cover: 0 }));
     followPageEdge("tab-a", canvas, store);
     store.setState({ cover: 1280 });
-    // (1280 - 12 - 320: the notices' left edge 12 from the window's)
-    expect(usePageCorner.getState().right).toBe(948);
+    expect(usePageCorner.getState().right).toBe(12);
   });
 
   it("measures nothing for the store's other changes", () => {

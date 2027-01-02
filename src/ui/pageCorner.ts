@@ -20,13 +20,13 @@ export const NOTICES_WIDTH = 320;
 /**
  * Where the notices' right edge lies, as a distance from the window's right
  * edge: `CORNER_GAP` with nothing there; left of panels `side` wide by the
- * same `CORNER_GAP` - but never so far that they would leave the window
- * `window` wide at its left (a column filling the workspace, a narrow
- * window): there they keep to the window's left edge, by the same gap.
+ * same `CORNER_GAP` - but where a window `window` wide has no room for them
+ * there (a column filling the workspace, a narrow window), they stand in the
+ * window's own corner, over the panel's end.
  */
 export function cornerRight(side: number, window = Number.POSITIVE_INFINITY): number {
   const beside = CORNER_GAP + (Number.isFinite(side) && side > 0 ? side : 0);
-  return Math.max(CORNER_GAP, Math.min(beside, window - CORNER_GAP - NOTICES_WIDTH));
+  return beside + NOTICES_WIDTH + CORNER_GAP <= window ? beside : CORNER_GAP;
 }
 
 type PageCorner = {

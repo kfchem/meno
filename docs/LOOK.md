@@ -636,8 +636,10 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   14 px across is 17.5 device pixels at 125%, and its width and height
   round apart, a circle seen as a stadium.
 - **What is under way** (a structure made in 3D, atoms mapped, structures
-  laid out, a PDF being analyzed): a pill each at the window's bottom right,
-  in one stack under the notices (`ui/CornerStack`): its words, how long or
+  laid out, a PDF being analyzed): a pill each at the window's bottom right -
+  left of a panel there, over its end where the panel leaves no room, as a
+  column filling the workspace does - in one stack under the notices
+  (`ui/CornerStack`): its words, how long or
   how much in percent, and *Stop* (`PillStop`, the one button for all). It
   makes its room as it comes and gives it up as it goes; new words ease its
   width, a number going on in them does not.

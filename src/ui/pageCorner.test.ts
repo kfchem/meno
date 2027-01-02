@@ -19,11 +19,13 @@ describe("the page's bottom-right corner", () => {
     expect(cornerRight(440, 1024)).toBe(452);
   });
 
-  it("never leaves the window at its left: beside a column filling the workspace, or in a narrow window, they keep to its left edge", () => {
+  it("stands in the window's own corner where a column filling the workspace, or a narrow window, leaves it no room beside the panel", () => {
     expect(NOTICES_WIDTH).toBe(320);
-    // (1024 - 12 - 320: the notices' left edge 12 from the window's)
-    expect(cornerRight(1024, 1024)).toBe(692);
-    expect(cornerRight(500, 640)).toBe(308);
+    expect(cornerRight(1024, 1024)).toBe(12);
+    expect(cornerRight(500, 640)).toBe(12);
+    // (just room: 12 on either side of them)
+    expect(cornerRight(680, 1024)).toBe(692);
+    expect(cornerRight(681, 1024)).toBe(12);
     // (a window narrower than the notices: at its right corner, as ever)
     expect(cornerRight(200, 300)).toBe(12);
   });

@@ -7,17 +7,30 @@
  * and the network's cards (./network/NetworkToasts). Nothing else is placed
  * there: a thing with a place of its own would lie on these, or under them.
  */
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "motion/react";
-import { usePageCorner } from "./pageCorner";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { NOTICES_WIDTH, usePageCorner } from "./pageCorner";
 import { DURATION, EASE, FADE, LEAVE, RISE } from "./theme/motion";
 
-/** The stack, its right edge `right` from the window's (./pageCorner `cornerRight`): `children` its cards; with `talk`, a talk given in the window, nothing under way is said. */
+/** The stack, its right edge `right` from the window's (./pageCorner `cornerRight`): `children` its cards; with `talk`, a talk given in the window, nothing under way is said. It goes along with a panel as that slides; where its place changes at once by more than its own width - a panel come to have no room beside it, or to have it again - it goes there over a move's time, from where it is seen. */
 export function CornerStack({ right, talk = false, children }: { right: number; talk?: boolean; children?: ReactNode }) {
   const stands = usePageCorner((s) => s.stands);
+  const less = useReducedMotion();
+  const stack = useRef<HTMLDivElement>(null);
+  const was = useRef(right);
+  useLayoutEffect(() => {
+    const by = right - was.current;
+    was.current = right;
+    const el = stack.current;
+    if (less || !el?.animate || Math.abs(by) <= NOTICES_WIDTH) return;
+    const seen = by + (Number.parseFloat(getComputedStyle(el).translate) || 0);
+    const way = el.animate([{ translate: `${seen}px 0` }, { translate: "0 0" }], { duration: DURATION.move * 1000, easing: `cubic-bezier(${EASE.join(",")})` });
+    way.id = "corner";
+    for (const a of el.getAnimations()) if (a !== way && a.id === "corner") a.cancel();
+  }, [right, less]);
   return (
-    <div className="absolute bottom-3 z-[90] flex flex-col w-80 pointer-events-none" style={{ right }}>
+    <div ref={stack} className="absolute bottom-3 z-[90] flex flex-col w-80 pointer-events-none" style={{ right }}>
       <div className="flex flex-col gap-2">{children}</div>
       {/* (each brings its own distance to what is over it, so that with none here the cards stand in the corner) */}
       <div ref={stands} className={talk ? "hidden" : "flex flex-col items-end"} />
