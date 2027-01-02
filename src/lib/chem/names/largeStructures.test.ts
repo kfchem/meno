@@ -10,8 +10,8 @@ const LAST = "c1c(O)cc(O)c2c1O[C@H](c1ccc(O)c(O)c1)[C@H](O)C2";
 
 describe("structures of many like rings come to an end", () => {
   // (ran out of memory: every set of six of its sixty ring atoms was tried for the hydrogen)
-  it("says of six flavanols in a row that it has no name for them", () => {
-    expect("none" in writeName(fromSmiles(FIRST + NEXT.repeat(4) + LAST))).toBe(true);
+  it("names six flavanols in a row (P-28.3.1)", () => {
+    expect(writeName(fromSmiles(FIRST + NEXT.repeat(4) + LAST))).toMatchObject({ name: expect.stringContaining("[1^4,2^8:2^4,3^8:3^4,4^8:4^4,5^8:5^4,6^8-sexi-1-benzopyran]") as string });
   });
   // (P-24.2.3: each ring of four may be gone round either way)
   it("refuses a spiro row whose ways round are too many to compare, and names a short one", () => {
