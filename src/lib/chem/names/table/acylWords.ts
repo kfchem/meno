@@ -13,6 +13,9 @@ export const DIACYL: readonly (readonly [acid: string, acyl: string])[] = [
   ["phthalic acid", "phthaloyl"],
 ];
 
+/** The ending of an acid with =N for its =O, and of its acyl group (P-65.1.3.1, P-65.1.7.2.2). */
+export const IMIDIC = { acid: "imidic acid", acyl: "imidoyl" };
+
 /** The class words of the halogens on an acyl group (P-65.5.1). */
 export const HALIDES: Readonly<Record<string, string>> = { F: "fluoride", Cl: "chloride", Br: "bromide", I: "iodide" };
 

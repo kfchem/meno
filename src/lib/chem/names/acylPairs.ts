@@ -6,7 +6,7 @@
 import { cipLabels } from "../cip";
 import type { IdentityInput } from "../identity";
 import { CLASS, groupsOf } from "../perception/locantGroups";
-import { BENZOIC, DIACYL, HALIDES, PSEUDOHALIDES, TWO_ALIKE, TWO_GROUPED } from "./table/acylWords";
+import { BENZOIC, DIACYL, HALIDES, IMIDIC, PSEUDOHALIDES, TWO_ALIKE, TWO_GROUPED } from "./table/acylWords";
 import { ANHYDRIDE, MADE_WITH, PEROXYANHYDRIDE, THIOANHYDRIDE } from "./table/everyday";
 
 type Draft = (m: IdentityInput) => { name: string; sure: boolean } | { none: string };
@@ -199,6 +199,30 @@ export function pseudohalideWritten(m: IdentityInput, draft: Draft): Written {
   const { acid, from } = acidOf(m, c, x, { el: "Cl", hs: 0, charge: 0 });
   const made = sameLetters(m, acid, from) ? draft(acid) : null;
   return made && "name" in made && made.name.endsWith(CHLORIDE) ? { name: `${made.name.slice(0, -CHLORIDE.length)} ${word}`, sure: made.sure } : null;
+}
+
+/**
+ * "N-phenylethanimidoyl chloride", "N-hydroxybenzenecarboximidoyl chloride" (P-65.5.1, P-65.1.7.2.2, P-65.1.3.3.1): the name of the imidic acid, its
+ * acyl group's ending and the halide's word. Null where there is no such group, more than one, or one senior to it or of the same class.
+ */
+export function imidoylHalideWritten(m: IdentityInput, draft: Draft): Written {
+  const inRing = (a: number, b: number) => reached(m, a, [a, b]).includes(b);
+  const on = m.atoms.flatMap((a, c) => {
+    if (a.el !== "C" || a.charge) return [];
+    const about = near(m, c);
+    const x = about.find((n) => n.order === 1 && HALIDES[m.atoms[n.to].el])?.to, n = about.find((y) => y.order === 2 && m.atoms[y.to].el === "N")?.to;
+    if (x == null || n == null || m.atoms[n].charge || inRing(c, n)) return [];
+    // (a third atom that is no carbon would make it an acid of the carbonic family, as would the C of a nitrile, P-65.2.1)
+    const rest = about.filter((y) => y.to !== x && y.to !== n);
+    const held = near(m, n).filter((y) => y.to !== c);
+    return rest.every((y) => y.order === 1 && m.atoms[y.to].el === "C" && near(m, y.to).every((z) => z.order !== 3 || m.atoms[z.to].el !== "N")) && held.every((y) => /^[CO]$/.test(m.atoms[y.to].el)) ? [{ c, x, n }] : [];
+  });
+  if (on.length !== 1) return null;
+  const [{ c, x, n }] = on;
+  if (seniorTo(m, CLASS.carboxylicHalide, [c, x, n])) return null;
+  const { acid, from } = acidOf(m, c, x, { el: "O", hs: 1, charge: 0 });
+  const made = sameLetters(m, acid, from) ? draft(acid) : null;
+  return made && "name" in made && made.name.endsWith(IMIDIC.acid) ? { name: `${made.name.slice(0, -IMIDIC.acid.length)}${IMIDIC.acyl} ${HALIDES[m.atoms[x].el]}`, sure: made.sure } : null;
 }
 
 /** "Butane-2,3-dione bis(O-acetyloxime)", both oximes of one compound and their acyl groups alike, as "pentane-2,4-dione bis(O-phenyloxime)" (P-68.3.1.1.2), a name for general use; without letters for the double bonds, which the text shows on no such name. */

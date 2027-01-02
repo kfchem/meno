@@ -40,7 +40,7 @@ import { BRIDGES } from "./table/stereoparents";
 import { steroidOf, type Steroid, type Way as Laying } from "./writeStereoparents";
 import { SYMBOLS, placesNeeded, placesOf, symbols, withoutIsotopes, type Heavy, type Spot } from "./writeIsotopes";
 import { oxideWritten } from "./writeOxides";
-import { anhydrideWritten, dihalideWritten, oximeEsterWritten, pseudohalideWritten } from "./acylPairs";
+import { anhydrideWritten, dihalideWritten, oximeEsterWritten, imidoylHalideWritten, pseudohalideWritten } from "./acylPairs";
 import * as say from "./refusals";
 import { fusedNumberings } from "../perception/locants";
 import { HYDRO, bondsOf, hydrogenOf, paired, replacing, ringWord, withNumbers } from "./rings";
@@ -986,8 +986,8 @@ class Writer {
     const free = w.atoms.filter((a) => (!own || !!own.row.locants?.[own.at.indexOf(a)]) && left(a) + numbered.filter((o) => o.atom === a).length > 0 && !((atEnd || acyl) && groups.some((g) => g.carbon === a)));
     const alike = numbered.length > 1 && w.atoms.every((a) => !left(a) || (atEnd && groups.some((g) => g.carbon === a))) && new Set(numbered.map((o) => this.part(o.to, o.atom).text)).size === 1 && !unsaturated.length;
     const onN = suffix?.spots.some((s) => left(s.atom) > 0 || on.some((o) => o.atom === s.atom)) ?? false;
-    // (an amide's N still has hydrogen: the places go with the groups on carbon, "2,2,2-trifluoroacetamide", P-14.3.4.5)
-    const openN = groups[0]?.carbon != null && spots.some((s) => s.locant.startsWith("N") && left(s.atom) > 0);
+    // (an amide's N has hydrogen still, or another group than the carbon: the places go with the groups on carbon, "2,2,2-trifluoroacetamide", P-14.3.4.5)
+    const openN = groups[0]?.carbon != null && spots.some((s) => s.locant.startsWith("N") && (left(s.atom) > 0 || on.some((o) => o.atom === s.atom)));
     // (where no place can be mistaken none is given: P-14.3.4.2, .4, .5, .6)
     const silent = !needed && (
       diazene ||
@@ -1751,7 +1751,7 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
   if (none) return { none };
   const oxide = light || fourOnN || seen || whole ? null : oxideWritten(m, (rest, within, only) => draftedOnce(rest, apart, false, only != null ? { ...rest, only } : within && { ...rest, within, prefixed: true, ...(within.length === 2 ? { placed: within[0] } : {}) }), (n) => full(numeral(n)), byLocant);
   if (oxide) return oxide;
-  const acyls = light || fourOnN || seen || whole || m.groups?.length ? null : (anhydrideWritten(m, drafted, (p, q) => byLetters({ text: p } as Part, { text: q } as Part)) ?? dihalideWritten(m, drafted) ?? pseudohalideWritten(m, drafted) ?? oximeEsterWritten(m, drafted, bracketed));
+  const acyls = light || fourOnN || seen || whole || m.groups?.length ? null : (anhydrideWritten(m, drafted, (p, q) => byLetters({ text: p } as Part, { text: q } as Part)) ?? dihalideWritten(m, drafted) ?? pseudohalideWritten(m, drafted) ?? imidoylHalideWritten(m, drafted) ?? oximeEsterWritten(m, drafted, bracketed));
   if (acyls) return acyls;
   const hands = m.atoms.flatMap((a, i) => (a.tetra ? [i] : []));
   const groups = m.groups ?? [];
