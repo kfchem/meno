@@ -133,7 +133,7 @@ async function page(layer: ReactElement, L = 1.5) {
 const ids = (s: Set<number>) => new Set(s);
 
 describe("a long press selects the whole structure", () => {
-  it("on an atom: the shade spreads from it as it is held, the structure alone is selected once held long enough, nothing more on release, no undo step", async () => {
+  it("on an atom: nothing shows as it is held, the structure alone is selected once held long enough, nothing more on release, no undo step", async () => {
     const { doc, st, ring, alone, structure, press, release, wait, found } = await page(<Atoms2D />);
     expect(found).toBe(true);
     st().selectStructure(alone);
@@ -141,15 +141,28 @@ describe("a long press selects the whole structure", () => {
     await press(ring.indexOf(ring[3]), { x: -1.5, y: 0 });
     expect(st().pressHold?.atomId).toBe(ring[3]);
     await wait(longPressMs() - 10);
+    // (nothing of it shown yet)
+    expect(st().longPress).toBeNull();
     expect(ids(st().sel.atoms)).toEqual(new Set([alone]));
     await wait(20);
     expect(ids(st().sel.atoms)).toEqual(structure);
     expect(st().sel.bonds.size).toBe(8);
     expect(st().pressHold).toBeNull();
+    expect(st().longPress?.atomId).toBe(ring[3]);
     await release(3);
     expect(ids(st().sel.atoms)).toEqual(structure);
     expect(st().suppressDblClickUntil).toBeGreaterThan(performance.now());
     expect(doc.history().undoDepth).toBe(depth);
+  });
+
+  it("let go before it is one, whatever its length: no light of it, then or later", async () => {
+    const { st, ring, press, release, wait } = await page(<Atoms2D />);
+    await press(ring.indexOf(ring[3]), { x: -1.5, y: 0 });
+    await wait(250);
+    await release(3);
+    await wait(500);
+    expect(st().pressHold).toBeNull();
+    expect(st().longPress).toBeNull();
   });
 
   it("on a bond of the ring, a double bond, as on an atom", async () => {

@@ -2028,8 +2028,10 @@ What is left before the editor counts as finished, and in what order, is in
   layout all read the same stroke, so what is shown is what is added;
   `addStroke` (or `addStrokeAt`) adds it in one edit when it ends.
 - **Long presses**: a press held still is `pressHold` in the store, which
-  `HoldProgress2D` shows; `Atoms2D`, `BondsPick2D` and `Selection2D` time it
-  (`LONG_PRESS_MS`) and select the structure, or begin a box.
+  nothing shows; once it is a long press it is `longPress`
+  (`longPressDone`), whose light `SelectionShade2D`, `HoldProgress2D` and
+  `HeldGroup2D` spread; `Atoms2D`, `BondsPick2D` and `Selection2D` time it
+  (`longPressMs`) and select the structure, or begin a box.
 - **Import**: what a file is, `lib/io/kinds.ts#kindOf` (once, by whoever
   takes it in) → `utils/io.ts#processFileContent` → `utils/importers.ts`, or
   the calculation readers (`lib/calc`).

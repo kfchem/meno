@@ -1297,10 +1297,13 @@ asked for about a quarter of a second and a choice), on the first press
 only: the second of a double-click held still waits to be
 dragged - on a bond as on an atom or empty space (until 2026-10-13 a
 bond's second press began one: `pressOnBond`). It is counted while the button is held.
-As it is held, the selection's shade spreads out from the atom along the
-bonds, reaching the whole structure as it is selected; on empty space a
-ring opens where the box will begin (`HoldProgress2D`). Let go early, it
-goes again. Let go where it was held, the long press has selected and
+Until then nothing shows, however long the press - a tap on a touchpad is
+often a slow one. From the moment it is a long press the selection's shade
+spreads out from the atom along the bonds, the farthest last, over
+`HOLD_SPREAD_MS` (0.16 s; `SelectionShade2D`, components/holdSpread), a
+drag begun meanwhile taking it along; on empty space a ring opens as the
+box begins (`HoldProgress2D`), and on a molecule in 3D its outline spreads
+in the same way. Let go where it was held, the long press has selected and
 that is all: the click its release makes selects nothing more, being
 held off as it comes (`suppressDoubleClick`). On a bond it is the same
 as on an atom (BondsPick2D, Atoms2D): the structure is selected and not
@@ -1345,11 +1348,11 @@ selected - with more or not - the selection is kept and taken hold of;
 else the selection becomes that group, whatever else was selected let go
 (`smartSelection`). A drag from there moves the selection, as one step;
 let go where it was held, its release is no click. No selection is a step
-of undo. As it is held, the selection's shade spreads from where it is
-pressed over all it would take (`pressHold.group`, `HeldGroup2D`) - over
-its structures as over an atom's, over each other thing as over a
-picture's - reaching all of it as it is taken, and going again, eased, if
-it is let go first, moved first, or another button joins it. None with
+of undo. From the moment it is taken, the selection's shade spreads from
+where it was pressed over all of it (`longPress.group`) - over its
+structures the selection's own (`SelectionShade2D`), over each other thing
+as over a picture (`HeldGroup2D`). Let go first, moved first, or joined by
+another button, it shows nothing. None with
 Ctrl (⌘), Shift, or Alt (Option) held (longPress `holdsWith`): those
 presses are a click with the key, or a drag with it - but a molecule in 3D
 held with Ctrl (⌘) is added to the selection, as a click with it adds it. The words of an
