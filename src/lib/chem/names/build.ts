@@ -376,6 +376,9 @@ export class Builder {
     const on = this.said(name.core.from, name.core.to);
     const where = { from: centre.from, to: centre.to };
     if (locants && locants.length !== n) this.stop(say.nowhere(this.said(centre.from, centre.to), on), where);
+    // ("ethylene dichloroacetate": dichloroacetic acid is an acid of its own, and two of chloroacetic acid are "bis", P-16.3.5)
+    const first = name.items[0];
+    if (ester && first && !first.locants && first.group !== "acid hydrogen" && /(?:^|[ )])(?:di|tri|tetra)$/i.test(this.name.slice(0, first.from))) this.stop(say.nowhere(this.said(centre.from, centre.to), on), where);
     return this.each(this.group(name).map((p) => (free ? freed(p, p.esters.map((e) => e.atom)) : p)), (p) => {
       let at: number[];
       // (a carbon that has an O, N or S of its own is not the one meant where there is another: "iminodiethanol" is held by carbon 2)
