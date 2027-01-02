@@ -135,8 +135,11 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       ),
     setTurn3d: (id: number, turn: Turn3D) =>
       set((prev) => ({ ...prev, turns3d: { ...prev.turns3d, [id]: turn } })),
-    riseMolecules3d: (made: ({ m: Omit<Molecule3D, "id">; turn: Turn3D } & Omit<Rising3D, "start">)[], replacing: number[] = [], key?: string) => {
-      if (!made.length) return [];
+    riseMolecules3d: (given: ({ m: Omit<Molecule3D, "id">; turn: Turn3D } & Omit<Rising3D, "start">)[], replacing: number[] = [], key?: string) => {
+      if (!given.length) return [];
+      // (made again, the chip under it hidden: under what is made in its place, too)
+      const replaced = (doc.getState().molecules3d ?? []).filter((m) => replacing.includes(m.id));
+      const made = replaced.length && replaced.every((m) => m.chipHidden) ? given.map((g) => ({ ...g, m: { ...g.m, chipHidden: true as const } })) : given;
       const first = doc.getState().nextMolecule3dId ?? 1;
       const label = made.length > 1 ? `make ${made.length} 3D structures` : replacing.length ? "make 3D structure again" : "make 3D structure";
       const ids = made.map((_, i) => first + i);
@@ -450,6 +453,9 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
         },
         gesture ? { coalesceKey: `magnify:${gesture}` } : undefined,
       );
+    },
+    setChipHidden3d: (ids: readonly number[], hidden: boolean) => {
+      doc.edit(hidden ? "hide chip" : "show chip", (d) => ops.setChipHidden3d(d, ids, hidden));
     },
     setMagnified3d: (ids: number[], k: number, gesture?: string) => {
       // (a result set they no longer fit as large laid out again, its frame widened: the same step to undo)

@@ -81,7 +81,7 @@ export default function StackChip3D({
   });
   return (
     <group ref={group}>
-      <PlacedFramesChip chipKey={`stack:${shown.id}`} id={shown.id} facts={facts} frame={index} open={open} onFrame={onShow} />
+      <PlacedFramesChip chipKey={`stack:${shown.id}`} id={shown.id} hidden={!!shown.chipHidden} facts={facts} frame={index} open={open} onFrame={onShow} />
     </group>
   );
 }
