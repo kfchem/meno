@@ -45,7 +45,7 @@ import { onEnds } from "./meantOnEnds";
 import { ANION_OF_ACID, MEANT_FIRST, THIO_EITHER_WAY, THIOL_OF_NOTHING, TOLUENE, UNCLEAR, WHOLE_ON_EACH, WORDS_MEANT_FIRST } from "./table/everyday";
 import { STEROID_NAMES } from "./table/steroidNames";
 import { TABLE } from "./table/index";
-import { ESTER_OF_SEVERAL, GLYCOSIDE, GLYCOSYL, TERPENYLS } from "./table/understood";
+import { ESTER_OF_SEVERAL, GLYCOSIDE, GLYCOSYL, NO_HYDROXY, TERPENYLS } from "./table/understood";
 import { glycosylOnOxygen } from "./glycosylOnOxygen";
 import { KEPT_CAPITALS } from "./table/nucleosides";
 import { HANDS_OF_ACIDS } from "./table/sugars";
@@ -210,6 +210,7 @@ function wholeNow(typed: string): NameRead {
 function glycosidesMeant(typed: string, all: NameRead): NameRead {
   const unsaid: NameRead = { stopped: { said: say.whichHydroxy(typed), at: 0, to: typed.length } };
   if (ESTER_OF_SEVERAL.test(typed)) return unsaid;
+  if (NO_HYDROXY.test(typed) && (GLYCOSIDE.test(typed) || GLYCOSYL.test(typed))) return { stopped: { said: say.noHydroxyFor(typed), at: 0, to: typed.length } };
   const after = "stopped" in all ? GLYCOSIDE.exec(typed) : null;
   const read = after ? readGiven(`${after[2]}yl-${after[1]}`) : GLYCOSYL.test(typed) ? all : null;
   if (!read || "stopped" in read) return all;

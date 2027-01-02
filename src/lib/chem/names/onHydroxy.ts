@@ -27,11 +27,20 @@ const put = (m: IdentityInput, oxygens: readonly number[], { of, lost }: Group) 
 /** A nitrogen that takes a proton: an acid's word after such a base can be that of its salt. */
 const basic = (m: IdentityInput) => m.atoms.some((a, i) => a.el === "N" && !a.charge && !near(m, i).some((b) => near(m, b.to).some((c) => c.order === 2 && m.atoms[c.to].el === "O")));
 
+const bareOf = (word: string) => {
+  const ether = word.toLowerCase().endsWith(` ${ETHER}`);
+  return { ether, bare: (ether ? word.slice(0, -ETHER.length - 1) : word).replace(/^\((.*)\)(ate)?$/, "$1$2") };
+};
+/** The acid or the alcohol a word is the group of. */
+function wholeOf(word: string, read: (text: string) => Read): Read {
+  const { ether, bare } = bareOf(word);
+  return read(ether ? `${bare} ${ALCOHOL}` : ALCOHOLS_ACIDS[bare.toLowerCase()] ?? `${bare.replace(/ate\)?$/i, "")}${ACID_OF}`);
+}
+
 /** The group a word stands for, with the oxygen it loses: an acid's or an alcohol's. */
 function groupOf(word: string, read: (text: string) => Read): Group | null {
-  const ether = word.toLowerCase().endsWith(` ${ETHER}`);
-  const bare = (ether ? word.slice(0, -ETHER.length - 1) : word).replace(/^\((.*)\)(ate)?$/, "$1$2");
-  const r = read(ether ? `${bare} ${ALCOHOL}` : ALCOHOLS_ACIDS[bare.toLowerCase()] ?? `${bare.replace(/ate\)?$/i, "")}${ACID_OF}`);
+  const { ether, bare } = bareOf(word);
+  const r = wholeOf(word, read);
   if ("stopped" in r || r.ways.length !== 1) return null;
   const [of] = r.ways;
   const all = of.atoms.flatMap((a, i) => (a.el === "O" && a.hs === 1 && !a.charge ? [i] : []));
@@ -48,10 +57,13 @@ const counted = (word: string): { n: number; group: string; unsaid?: boolean }[]
 ];
 
 /**
- * "dichloroacetate": two of chloroacetic acid, or one of dichloroacetic acid. The name does not say which (P-16.3.5 has brackets for the one), and is not read.
- * So with an ether's group: "trimethylsilyl" is one group, never three of methylsilyl, which are "tris(methylsilyl)".
+ * "dichloroacetate": two of chloroacetic acid, or one of dichloroacetic acid; "trimethylsilyl ether": one of trimethylsilyl. A number that can be the group's own is
+ * not the number of groups (P-16.3.5 has "bis" and brackets for that), and is not read as it.
  */
-const sayable = (word: string, n: number, read: (text: string) => Read) => n < 2 || !groupOf(word, read)?.of.atoms.some((a) => a.el === "C");
+export function sayable(word: string, n: number, read: (text: string) => Read): boolean {
+  const whole = n < 2 ? null : wholeOf(word, read);
+  return !whole || "stopped" in whole || !whole.ways[0].atoms.some((a) => a.el === "C");
+}
 
 /** The groups on the hydroxy groups of a compound whose letters are set, by the places of its name. */
 export function onPlaces(m: IdentityInput, places: ReadonlyMap<string, number>, { at: said, group, of }: OnHydroxy, name: string): IdentityInput {

@@ -78,6 +78,8 @@ export const ACYL_MEANT: Readonly<Record<string, string>> = {
 };
 /** An acid whose kind is understood where none is said (the lipid document's list of acids). */
 export const ACID_UNDERSTOOD: Readonly<Record<string, string>> = { linolenoyl: "alpha-linolenoyl" };
+/** The acids of "glycerol tridecanoate" by use: three with ten carbons, not one with thirteen. */
+export const THREE_OF = /^dec[ae]no/;
 /** An alkyl group on "glycerol" is on an oxygen though no "O" says so (Lip-1.12) where it is as long as a fatty acid's chain (Lip-1.1); a shorter one is as often meant on carbon. */
 export const FATTY = 10;
 /** Names of whole compounds kept by use, and what they are by the rules. */
