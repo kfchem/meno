@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { smilesInput } from "../../layout/smilesInput";
 import { readName } from "./read";
-import { writeName } from "./write";
+import { writeName, writeNames } from "./write";
 
 const identity = (name: string) => {
   const r = readName(name);
@@ -64,5 +64,19 @@ const WRITTEN: [rule: string, smiles: string, name: string, preferred: boolean][
 describe("names of hydroperoxides, peroxy acids and their esters written", () => {
   it.each(WRITTEN)("%s: %s is %s", (_, smiles, name, preferred) => {
     expect(writeName(smilesInput(smiles))).toMatchObject({ name, preferred });
+  });
+
+  // (the group on an amino acid's oxygen is no ester's group where it is held by oxygen: not "hydroxy glycinate")
+  it.each([
+    ["NCC(=O)OO", ["aminoethaneperoxoic acid"]],
+    ["NCC(=O)OOC(C)(C)C", ["tert-butyl aminoethaneperoxoate"]],
+  ])("P-65.1.4.1: %s has no name on the amino acid", (smiles, names) => {
+    const got = writeNames(smilesInput(smiles));
+    expect("names" in got && got.names.map((n) => n.name)).toEqual(names);
+  });
+
+  // (an acyl group at each end is an anhydride's, P-65.7.4, and -OOH on a C=O that holds a second O is a carbonic acid's, P-65.2.1)
+  it.each(["CCC(=O)OOC(=O)CC", "COC(=O)OO"])("%s has no name yet", (smiles) => {
+    expect(writeName(smilesInput(smiles))).toHaveProperty("none");
   });
 });
