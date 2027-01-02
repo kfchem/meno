@@ -6,7 +6,7 @@
 import type { IdentityInput } from "../identity";
 import { readSmiles } from "../smiles";
 import * as say from "./refusals";
-import { BASES, CYCLIC, HYDROGENS, NUCLEOSIDES, NUCLEOTIDE_ACID, NUCLEOTIDE_SALT, NUCLEOTIDES, PHOSPHATES, SUGAR_IN_ESTER, THIO } from "./table/nucleosides";
+import { BASES, CYCLIC, HYDROGENS, NUCLEOSIDES, NUCLEOTIDE_ACID, NUCLEOTIDE_SALT, NUCLEOTIDES, PHOSPHATES, RING_WORDS, SUGAR_IN_ESTER, THIO } from "./table/nucleosides";
 import { WITHOUT_O } from "./table/sugars";
 import { furanoseAt, sugarDrafted, type Groups } from "./writeSugars";
 
@@ -109,9 +109,19 @@ export function nucleosideDrafted(m: IdentityInput, groupsIn: (m: IdentityInput)
       if (!base.locants[i]) return { none: say.nucleosideOnOxygen };
       add(base.locants[i], say1.part(n.to, on[i]));
     }
-    return { names: [named(base.word, all, phosphates, say1)] };
+    return { names: [named(base.word, all, hydrosOn(base, on, near, say1), phosphates, say1)] };
   }
   return refused;
+}
+
+/**
+ * The hydrogens that the base has more than its name says, "7,8-dihydro" (P-31.2.2): said too where they make room for an oxo group, which takes two
+ * from a carbon atom that has one. They stand straight before the name, after all that go by the alphabet (P-31.2.1).
+ */
+function hydrosOn(base: Base, on: readonly number[], near: Near, groups: Groups): string {
+  const inside = base.s.bonds.filter((b) => b.order === 2 && base.locants[b.a1] && base.locants[b.a2]).flatMap((b) => [b.a1, b.a2]);
+  const gone = inside.filter((i) => !near[on[i]].some((n) => n.order === 2 && on.some((a, j) => a === n.to && base.locants[j]))).map((i) => base.locants[i]);
+  return gone.length ? `${gone.sort((p, q) => numbered(p) - numbered(q)).join(",")}-${groups.times(gone.length, false)}${RING_WORDS.hydro}` : "";
 }
 
 /** The phosphates on the sugar; null where one is joined to what has no word here. */
@@ -142,13 +152,14 @@ function phosphatesOf(m: IdentityInput, near: Near, acid: readonly boolean[], at
   return found;
 }
 
-function named(nucleoside: string, all: readonly Prefix[], phosphates: readonly Phosphate[], groups: Groups): string {
+function named(nucleoside: string, all: readonly Prefix[], hydros: string, phosphates: readonly Phosphate[], groups: Groups): string {
   const letters = (p: Prefix) => groups.letters(p.part);
   for (const p of all) if (!p.pairs) p.places.sort((a, b) => numbered(a) - numbered(b));
-  const front = [...all].sort((p, q) => (letters(p) < letters(q) ? -1 : letters(p) > letters(q) ? 1 : numbered(p.places[0]) - numbered(q.places[0]))).map(({ places, on, part, pairs }) => {
+  const rows = [...all].sort((p, q) => (letters(p) < letters(q) ? -1 : letters(p) > letters(q) ? 1 : numbered(p.places[0]) - numbered(q.places[0]))).map(({ places, on, part, pairs }) => {
     const many = groups.times(pairs ? places.length / 2 : places.length, part.grouped);
     return `${places.join(",")}-${many}${on ? `${many ? "-" : ""}${on}-` : ""}${part.plain ? part.text : groups.bracketed(part.text)}`;
-  }).join("-");
+  });
+  const front = [...rows, ...(hydros ? [hydros] : [])].join("-");
   const [one] = phosphates;
   const stem = Object.keys(NUCLEOTIDES).find((w) => NUCLEOTIDES[w] === nucleoside);
   if (phosphates.length === 1 && one.n === 1 && !one.ring && !one.on && stem) return `${front && `${front}-`}${one.places[0]}'-${stem}${NUCLEOTIDE_ACID}`;
