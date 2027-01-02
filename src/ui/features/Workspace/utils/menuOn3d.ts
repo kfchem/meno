@@ -34,6 +34,11 @@ export function wholeOn3d(store: { getState: () => EditorState }, id: number): O
   return { kind: "molecule3d", id, selection: "here", drawing: selectedOf(store.getState()).drawing };
 }
 
+/** The molecules whose chip is hidden, of the molecule a menu is on and those selected with it: what *Show chip* shows again. */
+export function chipsHiddenWith(st: Pick<EditorState, "sel3d" | "molecules3d">, id: number): number[] {
+  return st.molecules3d.filter((m) => m.chipHidden && (m.id === id || (st.sel3d.has(id) && st.sel3d.has(m.id)))).map((m) => m.id);
+}
+
 /** The atoms selected in a molecule, those of its bonds selected among them: what the menu on them acts on. */
 export function atomsSelected(m: Molecule3D, chosen: EditorState["chosen3d"]): number[] {
   const of = chosen?.id === m.id ? chosen : null;

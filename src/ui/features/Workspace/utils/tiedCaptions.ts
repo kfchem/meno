@@ -25,17 +25,18 @@ type Page = {
   molecules3d?: readonly Mol[];
 };
 
-type Mol = Pick<Molecule3D, "id" | "at"> & Partial<Pick<Molecule3D, "atoms" | "frames" | "conformerSet">>;
+type Mol = Pick<Molecule3D, "id" | "at"> & Partial<Pick<Molecule3D, "atoms" | "frames" | "conformerSet" | "chipHidden">>;
 
 /**
  * How far below a molecule in 3D its frames chip reaches, on the page: the
  * gap it hangs at and its height shut, one line (pageGl/liveChip
  * `chipHeights`), in page px made page units - so as large as the page
  * draws it at any zoom. None where it has no chip always there: a single
- * geometry's is seen only while it is pointed at. Part of the molecule as
- * drawn: its words stand below it.
+ * geometry's is seen only while it is pointed at, and one hidden not at all.
+ * Part of the molecule as drawn: its words stand below it.
  */
 export function framesChipRoom(m: Mol): number {
+  if (m.chipHidden) return 0;
   const n = m.atoms?.length ?? 0;
   const many = !!m.conformerSet || (m.frames ?? []).some((f) => f.length === 3 * n);
   return many ? (FRAMES_CHIP_GAP + 2 * CHIP.border + 2 * CHIP.pad + CHIP.line) * PAGE_PX : 0;
@@ -191,7 +192,8 @@ export function tiedCaptionsSettled<T extends Page>(next: T, before: Page | unde
       }
       const w = still ? molsWere.get(c.of.molecule) : undefined;
       // (its chip come or gone - conformers made or taken away: words below the molecule as much lower or higher, the other sides as they are)
-      const drop = w && c.y < w.at.y ? framesChipRoom(w) - framesChipRoom(m) : 0;
+      // (hidden or shown again, no words move)
+      const drop = w && c.y < w.at.y && !w.chipHidden && !m.chipHidden ? framesChipRoom(w) - framesChipRoom(m) : 0;
       if (w && (w.at.x !== m.at.x || w.at.y !== m.at.y || drop !== 0)) {
         changed = true;
         out.push({ ...c, x: c.x + m.at.x - w.at.x, y: c.y + m.at.y - w.at.y + drop });

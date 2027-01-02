@@ -1128,6 +1128,7 @@ export function readCarried3D(given: unknown): Carried3D | null {
     ...(m.look === "secondary" ? { look: m.look } : {}),
     // (shown larger or smaller than it is: docs/WORKSPACE.md, *Magnified display*)
     ...(isNum(m.magnified) && magnificationWithin(m.magnified) !== 1 ? { magnified: magnificationWithin(m.magnified) } : {}),
+    ...(m.chipHidden === true ? { chipHidden: true as const } : {}),
     ...(measures.length ? { measures } : {}),
     ...(forming.length ? { forming } : {}),
     ...(typeof m.name === "string" ? { name: m.name } : {}),

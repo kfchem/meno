@@ -19,8 +19,8 @@ import { greatest, least } from "../../../../lib/chem/lists";
 import { aboveSaid, barsAbove } from "../utils/barsAbove";
 import { lowestElsewhere } from "../utils/lowest";
 
-/** Whether a molecule in 3D shows a frames chip below it (Molecule3DView): it has frames, or a calculation it was read from. */
-export const hasChip = (m: Pick<Molecule3D, "frames" | "calc"> & Partial<Pick<Molecule3D, "title" | "stack" | "failed" | "conformerSet">>) => setShown(m) || !!m.calc || named3d(m) || !!m.failed?.some(Boolean);
+/** Whether a molecule in 3D shows a frames chip below it (Molecule3DView): it has frames, or a calculation it was read from - and its chip is not hidden. */
+export const hasChip = (m: Pick<Molecule3D, "frames" | "calc"> & Partial<Pick<Molecule3D, "title" | "stack" | "failed" | "conformerSet" | "chipHidden">>) => !m.chipHidden && (setShown(m) || !!m.calc || named3d(m) || !!m.failed?.some(Boolean));
 /**
  * Whether a molecule's chip says which of its frames it shows, always - not
  * only while it is pointed at (Frames3D, not `single`): it has several, or
@@ -37,7 +37,8 @@ export const named3d = (m: Partial<Pick<Molecule3D, "title" | "stack">>) => !!m.
  * geometry's shows only while it is pointed at, over what is beside it:
  * none.
  */
-export function chipWide(m: Pick<Molecule3D, "frames" | "energies" | "shares" | "numbers" | "conformerSet"> & Partial<Pick<Molecule3D, "title" | "stack" | "partOf" | "degeneracies" | "countsFrom" | "symmetryNumbers" | "failed" | "imaginary" | "calc" | "marksUnread" | "frameNames" | "zero">>): number {
+export function chipWide(m: Pick<Molecule3D, "frames" | "energies" | "shares" | "numbers" | "conformerSet"> & Partial<Pick<Molecule3D, "title" | "stack" | "partOf" | "degeneracies" | "countsFrom" | "symmetryNumbers" | "failed" | "imaginary" | "calc" | "marksUnread" | "frameNames" | "zero" | "chipHidden">>): number {
+  if (m.chipHidden) return 0;
   const n = framesOf(m);
   // (a single geometry called by its name: its name, and its energy where it has one)
   if (!setShown(m)) return named3d(m) ? `${m.title}${m.energies?.length === 1 ? " · -1234.567890" : ""}`.length * CHIP_CHAR + CHIP_SIDES : 0;
@@ -64,10 +65,12 @@ export function chipWide(m: Pick<Molecule3D, "frames" | "energies" | "shares" | 
  * The chips that hang below a molecule in 3D: how high they stand together, how wide the widest is, and about where across they are
  * centred, on the page. Its own, where it has one; superposed, that of all its superposition (`molecules`, in the frames `frames` shows),
  * which says their names, and in a column under it those of the ones with frames (a single geometry's is seen only while it is pointed at).
+ * Hidden, none; of several superposed, the rest keep their places in the column, and there is none once all are hidden.
  */
 export function chipsUnder(m: Molecule3D, molecules: readonly Molecule3D[], frames: Readonly<Record<number, number>>): { x: number; high: number; wide: number } {
   const laid = laidWith(molecules, m);
   if (laid.length < 2) return { x: m.at.x, high: hasChip(m) ? CHIP : 0, wide: chipWide(m) };
+  if (laid.every((o) => o.chipHidden)) return { x: laid[0].at.x, high: 0, wide: 0 };
   const own = laid.filter(setShown);
   const said = (superposedFacts(laid, frames).title ?? "").length * CHIP_CHAR + CHIP_SIDES;
   return { x: laid[0].at.x, high: CHIP + own.length * CHIP_ROW, wide: Math.max(said, ...own.map(chipWide)) };

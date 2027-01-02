@@ -95,3 +95,53 @@ describe("a chip opened near the lower edge of what is in view", () => {
     await act(async () => void root.unmount());
   });
 });
+
+describe("a chip hidden from its menu", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  /** A chip hidden or not, in use, and what it is then: drawn with no canvas, its first frame come. */
+  const shownAs = async (facts: Parameters<typeof useFramesChip>[0]["facts"]) => {
+    let t = performance.now();
+    const frames: ((t: number) => void)[] = [];
+    vi.stubGlobal("requestAnimationFrame", (f: (t: number) => void) => frames.push(f));
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal("window", { addEventListener: () => {}, removeEventListener: () => {}, setTimeout: () => 0, clearTimeout: () => {} });
+    const none = () => undefined;
+    const gl = { render: none, getPixelRatio: () => 1, setPixelRatio: none, setSize: none, domElement: {}, shadowMap: {}, xr: { enabled: false, isPresenting: false, addEventListener: none, removeEventListener: none, setAnimationLoop: none } };
+    const root = createRoot({ style: {}, width: 800, height: 600, addEventListener: none, removeEventListener: none } as unknown as HTMLCanvasElement);
+    await act(async () => root.configure({ gl: gl as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true }));
+    let chip!: ReturnType<typeof useFramesChip>;
+    const One = ({ hidden }: { hidden: boolean }) => {
+      chip = useFramesChip({ chipKey: "m1", id: 1, hidden, facts, frame: 0, open: true, onFrame: () => {} });
+      return null;
+    };
+    return {
+      render: (hidden: boolean) => act(async () => void root.render(<One hidden={hidden} />)),
+      step: () => act(async () => void ((t += 50), frames.splice(0).forEach((f) => f(t)))),
+      now: () => chip,
+      end: () => act(async () => void root.unmount()),
+    };
+  };
+
+  it.each([
+    ["a set's", { count: 3, frame: 0, energies: [-1, -1.1, -1.2] }, "whole"],
+    ["a single geometry's", { count: 1, frame: 0, title: "aspirin" }, "going"],
+  ] as const)("%s is not drawn, though its molecule is pointed at and it is itself; it goes and comes eased, and shut", async (_, facts, eased) => {
+    const c = await shownAs(facts as never);
+    await c.render(false);
+    for (let i = 0; i < 20; i++) await c.step();
+    await act(async () => {
+      c.now().on.hover?.("m1", "chip", true);
+      c.now().on.down?.("m1", "chip", {} as never);
+    });
+    for (let i = 0; i < 20; i++) await c.step();
+    expect(c.now().drawn).toBe(true);
+    await c.render(true);
+    expect([c.now().drawn, c.now().eased]).toEqual([false, eased]);
+    for (let i = 0; i < 20; i++) await c.step();
+    expect([c.now().drawn, c.now().zoomed]).toEqual([false, false]);
+    await c.render(false);
+    expect([c.now().drawn, c.now().zoomed, c.now().eased]).toEqual([true, false, eased]);
+    await c.end();
+  });
+});

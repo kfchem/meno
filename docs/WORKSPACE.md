@@ -1814,6 +1814,26 @@ what it converts, the style's place and its card, and the molecules in
   start; the ease's bond, labels and words going together; a paste across
   styles.
 
+## Hidden chips
+
+The chip under a molecule in 3D is in the way of a figure at times. Its own
+menu hides it (*Hide*, last), and the molecule's shows it again (*Show chip*,
+there only where it is hidden) - of every molecule selected with it, where the
+menu is on a selected one. It fades out and in, and nothing else on the page
+moves: what stands keeps its place, words under the molecule too. New things
+are put beside it, and new words under it, with no room kept for the chip.
+
+Hidden, it is not drawn at all: not while its molecule is pointed at, as a
+single geometry's else is. The chip of a stack is the stack's, hidden for all
+of it; of a stack laid out as a grid, each molecule's is its own. The chip
+that superposed structures share is hidden for them all from its menu; one
+structure's own chip alone from that one's, the others staying where they
+hang, and the shared one is seen while any of them has not its chip hidden.
+
+It is the molecule's (`chipHidden`, docs/FILE-IO.md): one step of Undo each
+way, kept with a copy, as its frames change, and as it is made again from its
+drawing.
+
 ## Magnified display
 
 Planned on 2026-10-16 (agreed by the maintainer on 2026-10-14 as a special
