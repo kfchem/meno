@@ -39,6 +39,11 @@ describe("names built on hydrazides, amidines, guanidine and carbamic acid", () 
   ] as const)("%s is %s", (smiles, name, preferred) => {
     expect(written(smiles)).toMatchObject({ name, preferred });
   });
+  // (N is the nitrogen beside the C=O, P-66.3.3.1, though its name without the prime is offered for both)
+  it("a second acyl group beside the C=O has the letter N, and on the outer nitrogen N'", () => {
+    expect(written("NN(C(C)=O)C(=O)c1ccccc1")).toMatchObject({ name: "N-acetylbenzohydrazide", preferred: false });
+    expect(written("CC(=O)NNC(=O)c1ccccc1")).toMatchObject({ name: "N'-acetylbenzohydrazide", preferred: false });
+  });
   it("does not take an acyl group on a ring's N for a carbamoyl", () => {
     expect(written("OC(=O)c1ccc(cc1)C(=O)N1CCC1")).toMatchObject({ name: "4-[(azetidin-1-yl)carbonyl]benzoic acid", preferred: false });
   });

@@ -85,9 +85,9 @@ describe("two groups without a place are on the amine, or on the amine and the h
   ]);
 });
 
-describe("a hydrazide without the prime is acylated on its outer nitrogen first (P-66.3.3.1)", () => all([
-  ["N-acetylbenzohydrazide", "CC(=O)NNC(=O)c1ccccc1", "CC(=O)N(N)C(=O)c1ccccc1"],
-  ["N-acetyl-4-aminobenzohydrazide", "CC(=O)NNC(=O)c1ccc(N)cc1", "CC(=O)Nc1ccc(cc1)C(=O)NN", "CC(=O)N(N)C(=O)c1ccc(N)cc1"],
+describe("N before a hydrazide is the nitrogen beside the C=O (P-66.3.3.1), and an acyl group is offered on the outer one after it", () => all([
+  ["N-acetylbenzohydrazide", "CC(=O)N(N)C(=O)c1ccccc1", "CC(=O)NNC(=O)c1ccccc1"],
+  ["N-acetyl-4-aminobenzohydrazide", "CC(=O)N(N)C(=O)c1ccc(N)cc1", "CC(=O)NNC(=O)c1ccc(N)cc1", "CC(=O)Nc1ccc(cc1)C(=O)NN"],
 ]));
 
 describe("an alkyl group beside a nitro group or on a sulfonamide", () => all([
@@ -120,6 +120,7 @@ describe("N, O or S before a compound whose group is a prefix", () => all([
   ["O-methyl-4-hydroxybenzoic acid", "COc1ccc(cc1)C(=O)O"],
   ["S-methyl-4-mercaptobenzoic acid", "CSc1ccc(cc1)C(=O)O"],
   // (and of an acylamino prefix)
+  ["N-methyl-N-nitroso-4-aminobenzoic acid", "CN(N=O)c1ccc(cc1)C(O)=O"],
   ["N-hydroxy-2-acetamidofluorene", "CC(=O)N(O)c1ccc2-c3ccccc3Cc2c1"],
   ["N-methyl-4-acetamidobenzoic acid", "CC(=O)N(C)c1ccc(cc1)C(O)=O"],
   // (a ring's nitrogen has a number by P-62.2.4.1.2, so that the letter may be either)

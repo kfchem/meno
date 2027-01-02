@@ -105,7 +105,7 @@ const hydroxys = (m: IdentityInput, element: string): Place[] => m.atoms.flatMap
 /** ... and the nitrogens of an amide, a sulfonamide or a hydrazide that are beside its C=O or SO2. */
 const amides = (m: IdentityInput, n: number): Place[] => m.atoms.flatMap((a, atom) => (a.el === "N" && !a.charge && hs(m, atom) >= n && near(m, atom).some((x) => oxo(m, x.to)) ? [{ atom, rank: 6 }] : []));
 /** An amino acid's own nitrogen, beside the carbon of its acid group or of that one's amide: the one the letter means (P-103.2.1). */
-const ofAminoAcid = (m: IdentityInput): boolean => m.atoms.some((a, i) => a.el === "N" && near(m, i).some((c) => near(m, c.to).some((x) => oxo(m, x.to) && near(m, x.to).filter((y) => /^[NO]$/.test(el(m, y.to))).length === 2)));
+const ofAminoAcid = (m: IdentityInput): boolean => m.atoms.some((a, i) => a.el === "N" && near(m, i).some((c) => near(m, c.to).some((x) => el(m, x.to) === "C" && oxo(m, x.to) && near(m, x.to).filter((y) => /^[NO]$/.test(el(m, y.to))).length === 2)));
 
 const isIon = (m: IdentityInput) => m.atoms.reduce((sum, a) => sum + (a.charge ?? 0), 0) !== 0;
 
@@ -159,8 +159,9 @@ export function onTheirNitrogen(name: string, all: NameRead, read: Read, once: (
       }
       if (ofRing.some((x) => x.identity === has[0].identity)) return { readings: once([...(group.kind === "acyl" ? onN : has), ...onN, ...has].map((x) => x.input)) };
       // (an amide that names its amine as a prefix has the letter for its own nitrogen alone, by the rule: "N-acetyl-4-aminobenzamide", P-66.1.1.3.1.1; the short names know no such rule)
-      // (a hydrazide is acylated on its outer nitrogen, N' by the rule, and the prime is left out as a rule: P-66.3.3.1)
-      if (group.kind === "acyl" && (!/amino(?!.*hydrazid)/i.test(rest) || ONLY_ON_HETERO.test(word))) return { readings: once([...onN, ...has].map((x) => x.input)) };
+      // (a hydrazide is acylated on its outer nitrogen, N' by the rule, and the prime is often left out: that way after the rule's, P-66.3.3.1)
+      if (group.kind === "acyl" && /hydrazid/i.test(rest)) return { readings: once([...has, ...onN].map((x) => x.input)) };
+      if (group.kind === "acyl" && (!/amino/i.test(rest) || ONLY_ON_HETERO.test(word))) return { readings: once([...onN, ...has].map((x) => x.input)) };
       continue;
     }
     const short = ONLY_ON_HETERO.test(word);
