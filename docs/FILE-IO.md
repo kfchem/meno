@@ -1994,6 +1994,9 @@ work.meno (zip)
   column of texts (*Show <name>*); where it is held nowhere, it is read
   again where it was, or else the system's dialog asks for it
   (*Find <name>*).
+- **A structure's chip of properties** is one field on one of its atoms,
+  `propertiesShown: true` (docs/WORKSPACE.md, *Properties under a
+  structure*). No value is saved: they are worked out from the structure.
 - **A workspace's styles are kept in it**: its drawing style (`style`,
   docs/WORKSPACE.md, *Drawing style*) and its styles in 3D (`style3d`,
   *Styles in 3D*) - `primary` and `secondary`, each `{ id, name, look }`

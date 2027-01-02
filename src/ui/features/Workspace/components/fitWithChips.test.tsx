@@ -6,8 +6,13 @@ import { drawnBox } from "../../../../utils/importers";
 import { madeRoom } from "../utils/fitExtent";
 import FitToContent2D from "./FitToContent2D";
 import { mountedOn } from "./pageMounted.fixture";
+import PropertyChips2D from "./PropertyChips2D";
 import StackChips2D from "./StackChips2D";
+import { propertiesBoxes } from "../utils/propertiesPlace";
+import { styleOf } from "../../../../lib/chem/style";
 import { viewGoalOf } from "./viewGoal";
+import { createEditorStore } from "../store";
+import { createWorkspaceDocument } from "../document";
 
 // Fit to content shows what hangs under a molecule too: its name's chip, drawn below it, and a stack's (docs/WORKSPACE.md, *Fit to content*).
 
@@ -29,6 +34,7 @@ async function fitted(content: object) {
     <PagePlaced>
       <FitToContent2D trigger={nonce} />
       <StackChips2D />
+      <PropertyChips2D />
     </PagePlaced>
   ));
   Object.assign(page.three.gl.domElement, { closest: () => null, querySelectorAll: () => [] });
@@ -70,5 +76,14 @@ describe("Fit to content", () => {
     const at = await fitted({ model, fullModel: model });
     const chipFoot = drawnBox({ atoms: model.atoms.slice(0, 5), bonds: model.bonds.slice(0, 4) }).minY - madeRoom(0).below;
     expect((chipFoot - at.foot) * at.goal.zoom).toBeGreaterThanOrEqual(48 - 1e-6);
+  });
+
+  it("and the chip of a structure's properties", async () => {
+    const model = { atoms: Array.from({ length: 5 }, (_, i) => ({ id: i + 1, el: "C", x: i % 2, y: 1.6 * i, r: 0.2, ...(i ? {} : { propertiesShown: true }) })), bonds: [0, 1, 2, 3].map((i) => ({ id: 10 + i, a: i + 1, b: i + 2, order: 1 })) } as unknown as Model;
+    const at = await fitted({ model, fullModel: model });
+    const [chip] = propertiesBoxes({ model }, styleOf(createEditorStore(createWorkspaceDocument()).getState().docStyle));
+    // (its foot within the window, 48 px over the window's own or a little more)
+    expect((chip.y0 - at.foot) * at.goal.zoom).toBeGreaterThanOrEqual(48 - 1e-6);
+    expect((chip.y0 - at.foot) * at.goal.zoom).toBeLessThan(56);
   });
 });

@@ -76,6 +76,13 @@ const held = { standing: "ready", shown: true, maps: 1, chosen: 0, onShow: none,
 const structures = { menu: "structure", thing: "", count: "These structures", more: false, ofKind: "", whole: true } as Menu["scope"];
 const alone = { menu: "kind", thing: "", count: "This arrow", more: false, ofKind: "" } as Menu["scope"];
 
+const SHOW = { name: "Show properties", run: none };
+/** The chip under a structure, its second row pointed at. */
+const chipOf = (more: Partial<Menu["target"]>): Menu["target"] => ({
+  kind: "chip", id: null, selection: "none", at: { x: 0, y: 0 }, x: 200, y: 10, within: { width: 480, height: 640 },
+  lines: [{ name: "Copy formula", text: "C2H6O" }, { name: "Copy molecular weight", text: "46.069" }], properties: { at: 1, all: "" }, ...more,
+});
+
 /** Each menu there is on a page with a drawing alone. */
 const DRAWN: Record<string, (parts: PageParts) => string[]> = {
   "Quick Add": quickAdd,
@@ -90,6 +97,8 @@ const DRAWN: Record<string, (parts: PageParts) => string[]> = {
   "a plus": (p) => menu(p, "plus", "none"),
   "words": (p) => menu(p, "caption", "here"),
   "writing": (p) => menu(p, "ink", "none"),
+  "structures whose properties are not shown": (p) => menu(p, "atom", "here", { scope: structures, properties: SHOW }),
+  "the chip of a structure's properties": (p) => menu(p, "chip", "none", { target: chipOf({ onHideChip: none }) }),
 };
 
 /** The menus on what lies in the page's other parts. */
@@ -127,6 +136,12 @@ describe("on a page looked at", () => {
     expect(looked("atom", "here", { scope: structures })).toEqual(["These structures", "Copy", "Copy as SMILES", "Export…"]);
     expect(looked(null, "none")).toEqual(["Select all"]);
     expect(looked("measure3d", "none", { measure3d: { atoms: 2, onSet: none } as never })).toEqual(["Delete measurement"]);
+  });
+
+  it("a structure's properties are neither shown nor hidden, and its chip's values are copied", () => {
+    expect(looked("atom", "here", { scope: structures, properties: SHOW })).toEqual(["These structures", "Copy", "Copy as SMILES", "Export\u2026"]);
+    // (its *Hide* is not said on a page looked at - components/PropertyChips2D - and would be left out here if it were)
+    for (const more of [{}, { onHideChip: none }]) expect(looked("chip", "none", { target: chipOf(more) })).toEqual(["Copy molecular weight", "--", "Copy formula", "Copy all"]);
   });
 
   it("a molecule in 3D is measured, turned, copied and its lists read; its look and its drawing are left", () => {

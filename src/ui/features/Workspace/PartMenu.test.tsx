@@ -1510,3 +1510,22 @@ describe("brackets in the menus", () => {
     expect(menu(target({ kind: "unit", id: 5 }), { unit: { round: false, onRound: none, onSelect: none } }).listed).not.toContain("Write count\u2026");
   });
 });
+
+describe("a structure's properties", () => {
+  const order = (html: string, words: string[]) => words.map((w) => html.indexOf(w));
+  it("the chip's menu: the row under the pointer, each other value, all, and Hide under a line; only copied where it cannot be hidden", () => {
+    const lines = [{ name: "Copy formula", text: "CH4O" }, { name: "Copy molecular weight", text: "32.04" }, { name: "Copy exact mass", text: "32.0262" }];
+    const chip = (more: Partial<MenuTarget>) => menu(target({ kind: "chip", id: null, lines, properties: { at: 2, all: "x" }, ...more })).html;
+    const at = order(chip({ onHideChip: none }), ["Copy exact mass", "separator", "Copy formula", "Copy molecular weight", "Copy all", "Hide"]);
+    expect(at[0]).toBeGreaterThan(-1);
+    expect([...at].sort((x, y) => x - y)).toEqual(at);
+    // (said once: first, and not again among the rest)
+    expect(chip({}).split(">Copy exact mass<").length).toBe(2);
+    expect(chip({})).not.toContain("Hide");
+  });
+  it("shown or hidden from the menu of the selection, not from an atom's", () => {
+    const properties = { name: "Show properties", run: none };
+    expect(onStructure({ properties }).listed).toContain("Show properties");
+    expect(menu(target({ kind: "atom", id: 1 }), { properties }).html).not.toContain("Show properties");
+  });
+});

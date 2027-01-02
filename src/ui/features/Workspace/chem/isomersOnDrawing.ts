@@ -94,8 +94,8 @@ const unmarkedBond = (b: Bond): Bond => withWedgeChange(b, { id: b.id, stereo: "
 
 /** What an atom or a bond keeps of the configuration it stated, and its letters shown: the drawing's it was made from, not the isomer's. */
 function forgot<T extends Atom | Bond>(x: T): T {
-  const { config: _config, stereoShown: _shown, stereoAt: _at, flatKept: _flat, ...rest } = x;
-  void [_config, _shown, _at, _flat];
+  const { config: _config, stereoShown: _shown, propertiesShown: _chip, stereoAt: _at, flatKept: _flat, ...rest } = x as T & { propertiesShown?: true };
+  void [_config, _shown, _chip, _at, _flat];
   return rest as unknown as T;
 }
 

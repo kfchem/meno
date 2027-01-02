@@ -31,9 +31,10 @@ export function atomsHeld(m: Drawing): Map<string, number> {
 
 /**
  * `m` with each label Meno has a group for as that group's atoms, on the label's bonds as they are once it is drawn out: read for its atoms
- * alone, none of them placed. `heads`: for each label so read, by its id, the atom there that carries its bonds (the O of an OEt).
+ * alone, none of them placed. `heads`: for each label so read, by its id, the atom there that carries its bonds (the O of an OEt);
+ * `from`: for each atom so read out of a label, by its id, the label's atom's.
  */
-export function labelsAsAtoms(m: DrawingModel): { drawing: DrawingModel; heads: ReadonlyMap<number, number> } {
+export function labelsAsAtoms(m: DrawingModel): { drawing: DrawingModel; heads: ReadonlyMap<number, number>; from: ReadonlyMap<number, number> } {
   type Bond = DrawingModel["bonds"][number];
   const at = new Map(m.atoms.map((a) => [a.id, a]));
   const on = new Map<number, Bond[]>();
@@ -54,7 +55,7 @@ export function labelsAsAtoms(m: DrawingModel): { drawing: DrawingModel; heads: 
       return s ? [[a.id, s] as const] : [];
     }),
   );
-  if (!groups.size) return { drawing: m, heads: new Map() };
+  if (!groups.size) return { drawing: m, heads: new Map(), from: new Map() };
   let next = Math.max(0, ...at.keys()) + 1;
   const first = new Map([...groups].map(([id, s]) => [id, (next += s.atoms.length) - s.atoms.length]));
   const atoms = m.atoms.flatMap((a): DrawingModel["atoms"][number][] => {
@@ -87,7 +88,8 @@ export function labelsAsAtoms(m: DrawingModel): { drawing: DrawingModel; heads: 
     s.bonds.map((b) => ({ ...b, a: first.get(id)! + b.a1, b: first.get(id)! + b.a2, order: b.order ?? 1, ...(b.endpoints ? { endpoints: b.endpoints.map((e) => first.get(id)! + e) } : {}) })),
   );
   const heads = new Map([...groups].map(([id, s]) => [id, first.get(id)! + (s.attach[0] ?? 0)]));
-  return { drawing: { atoms, bonds: [...bonds, ...within] as unknown as DrawingModel["bonds"] }, heads };
+  const from = new Map([...groups].flatMap(([id, s]) => s.atoms.map((_, i) => [first.get(id)! + i, id] as const)));
+  return { drawing: { atoms, bonds: [...bonds, ...within] as unknown as DrawingModel["bonds"] }, heads, from };
 }
 
 /** Whether `now` holds the atoms `was` holds: as many of each element and of each isotope. */
