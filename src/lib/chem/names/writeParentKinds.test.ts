@@ -21,6 +21,9 @@ describe("a name whose parent the rules choose otherwise", () => {
     ["a deoxy sugar with two carbons bare (P-102.1.2.2)", "3,4,5-trihydroxyhexanal", "CC(O)C(O)C(O)CC=O"],
     ["a sugar's alcohol with a branch (P-102.5.6.5)", "2-methylbutane-1,2,3,4-tetrol", "OCC(C)(O)C(O)CO"],
     ["a sugar's acid with a branch (P-102.5.6.6)", "2,3,4,5-tetrahydroxy-2-methylpentanoic acid", "OC(=O)C(C)(O)C(O)C(O)CO"],
+    ["an acid of a ketose (P-102.5.6.6.3)", "4,5-dihydroxy-2-oxopentanoic acid", "OCC(O)CC(=O)C(=O)O"],
+    ["a sugar's alcohol with both ends bare (P-102.5.3)", "hexane-2,3,4,5-tetrol", "CC(O)C(O)C(O)C(C)O"],
+    ["an ester of oxalic acid (P-65.1.1.1)", "dimethyl ethanedioate", "COC(=O)C(=O)OC"],
   ])("%s: not said to be preferred", (_, name, smiles) => expect(written(smiles)).toMatchObject(name ? { name, preferred: false } : { preferred: false }));
 
   it.each([
@@ -29,6 +32,8 @@ describe("a name whose parent the rules choose otherwise", () => {
     ["P-61.8, an isocyanate", "1-isocyanatopropane", "CCCN=C=O"],
     ["P-51.4.1, three units", "3-{[ethoxy(hydroxy)phosphoryl]methoxy}propanoic acid", "CCOP(=O)(O)COCCC(=O)O"],
     ["P-102.1.2, a chain of three is no sugar's with a name of its own", "2,3-dihydroxy-2-(hydroxymethyl)propanal", "O=CC(O)(CO)CO"],
+    ["P-65.1.2.2.1, two OH and no more", "2,3-dihydroxybutanedioic acid", "OC(=O)C(O)C(O)C(=O)O"],
+    ["P-65.1.2.4, one oxo group", "3-oxobutanoic acid", "CC(=O)CC(=O)O"],
     ["P-102.1.2, an O on every other carbon only", "3,5,7-trihydroxyoctanal", "CC(O)CC(O)CC(O)CC=O"],
     ["P-31.1.4.3.1, a ring of carbon", "3,4,5-trihydroxycyclohexan-1-one", "OC1CC(=O)CC(O)C1O"],
     ["P-31.1.4.3.1, a ring of carbon with two groups on one atom", "4,4-bis(hydroxymethyl)cyclopentane-1,2-diol", "OCC1(CO)CC(O)C(O)C1"],

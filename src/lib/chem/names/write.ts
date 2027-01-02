@@ -1090,6 +1090,8 @@ class Writer {
     if (!w.principal.length && w.atoms.some(held)) return true;
     // (a condensed urea is an amide of an imidopolycarbonic acid, P-66.1.6.1.4)
     const urea = (i: number) => held(i) && this.near[i].filter((n) => el(n.to) === "N").length === 2;
+    // (the ester of oxalic acid has the acid's kept name, oxalate, P-65.1.1.1: its two groups are not laid on that word yet)
+    if (/ethanedioate$/.test(name)) return true;
     if (/urea$/.test(name) && this.m.atoms.some((a, i) => a.el === "N" && !this.near[i].some((n) => this.inRing(i, n.to)) && this.near[i].filter((n) => urea(n.to)).length > 1)) return true;
     // (four units or more in the chains beside a group of carbon: an acid of phosphorus or sulfur that is no principal group counts by its atoms, P-51.4.1)
     if (!w.principal.length || w.principal.some((g) => el(g.at) !== "C")) return false;
@@ -1458,14 +1460,14 @@ function natural(m: IdentityInput): boolean {
     for (const x of row) for (const n of near[x]) for (const y of closed && el(n.to) === "C" ? [n.to, ...near[n.to].map((o) => o.to)] : [n.to]) if (held(y) && near[y].filter((o) => el(o.to) === "C").length < 3) row.add(y);
     return row.size > 3;
   };
-  // (a sugar's alcohol, acid or acid of a ketose, with or without a branch: a chain of four carbons or more from end to end, an O on each, one N or one CH2 in place of one at the most, P-102.5.6)
+  // (a sugar's alcohol, acid or acid of a ketose, with or without a branch: a chain of four carbons or more from end to end, an O on each, one N or one CH2 in place of one at the most, the ends apart, P-102.5.6)
   const chainOfSugar = (start: number) => {
     const onward = (row: number[]): boolean => {
       const x = row[row.length - 1];
       if (!near[x].every((n) => (el(n.to) === "C" && n.order === 1) || /^[ON]$/.test(el(n.to)))) return false;
       if (carbons(x).length > 2 && ringed(x, (i) => el(i) === "C")) return false;
-      if (row.filter((y) => near[y].every((n) => el(n.to) === "C")).length > 1 || row.filter((y) => near[y].some((n) => el(n.to) === "N") && !acyl(y)).length > 1) return false;
-      if (row.length > 1 && carbons(x).length === 1) return row.length > 3 && row.filter(held).length > (row.some(acyl) ? 2 : 3);
+      if (row.slice(1).filter((y) => carbons(y).length > 1 && near[y].every((n) => el(n.to) === "C")).length > 1 || row.filter((y) => near[y].some((n) => el(n.to) === "N") && !acyl(y)).length > 1) return false;
+      if (row.length > 1 && carbons(x).length === 1) return row.length > 3 && row.filter((y) => held(y) || (acyl(y) && carbons(y).length > 1)).length > (acyl(start) || acyl(x) ? 2 : 3);
       return carbons(x).some((n) => !row.includes(n.to) && onward([...row, n.to]));
     };
     return el(start) === "C" && carbons(start).length === 1 && onward([start]);
