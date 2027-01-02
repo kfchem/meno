@@ -30,12 +30,17 @@ export const MOV_PX = 5;
  * press, and only once it comes up - and only on the first press of clicks: the second of a double-click
  * held still waits to be dragged. Normal was 320 ms until 2026-10-28 (the
  * maintainer: about 260). Each is well past a click's press - a tenth of a
- * second or so, and past `LONG_PRESS_SHOW_MS` before anything shows - and
+ * second or so, and past the time before anything shows - and
  * short of `DOUBLE_CLICK_MS` and `FREE_MS` (Workspace/longPress.test).
  */
 export const LONG_PRESSES = { shorter: 220, normal: 260, longer: 400 } as const;
-/** A long press shows nothing for its first part, so that a click shows nothing. */
-export const LONG_PRESS_SHOW_MS = 120;
+/**
+ * A long press shows nothing for its first part, so that a click shows nothing, nor a tap on a touchpad, which is held longer (120 ms until
+ * 2027-01-02) - and it spreads for `LONG_PRESS_SPREAD_MS` at the least before it is one, beginning sooner where Settings makes it shorter
+ * (longPress.ts `holdShowsAfterMs`).
+ */
+export const LONG_PRESS_SHOW_MS = 180;
+export const LONG_PRESS_SPREAD_MS = 80;
 
 /**
  * How long a pause in a drag takes to let a bond or a moved atom go where

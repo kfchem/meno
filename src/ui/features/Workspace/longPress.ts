@@ -1,8 +1,11 @@
 import { useAppSettings } from "../../../lib/settings/appSettings";
-import { LONG_PRESSES } from "./constants";
+import { LONG_PRESSES, LONG_PRESS_SHOW_MS, LONG_PRESS_SPREAD_MS } from "./constants";
 
 /** How long a press held still takes to be a long press now, in ms: as Settings says (*General*, *A long press*), read as each press is held. */
 export const longPressMs = (): number => LONG_PRESSES[useAppSettings.getState().pointer.longPress ?? "normal"];
+
+/** How long a press held still shows nothing now, in ms; from then its light spreads till it is a long press. */
+export const holdShowsAfterMs = (): number => Math.min(LONG_PRESS_SHOW_MS, longPressMs() - LONG_PRESS_SPREAD_MS);
 
 /**
  * How long a press on an atom held still takes to be a long press, in ms -
