@@ -130,7 +130,8 @@ export function onTheirNitrogen(name: string, all: NameRead, read: Read, once: (
       const ofAmine = on((m) => nitrogens(m, n).filter((p) => !inRing(m, p.atom)));
       if (!onN.length || ofAmine.some((x) => x.identity === has[0].identity)) continue;
       if (ofRing.some((x) => x.identity === has[0].identity)) return { readings: once([...(group.kind === "acyl" ? onN : has), ...onN, ...has].map((x) => x.input)) };
-      if (group.kind === "acyl") return { readings: once([...onN, ...has].map((x) => x.input)) };
+      // (an amide that names its amine as a prefix has the letter for its own nitrogen alone, by the rule: "N-acetyl-4-aminobenzamide", P-66.1.1.3.1.1; the short names know no such rule)
+      if (group.kind === "acyl" && (!/amino/i.test(rest) || ONLY_ON_HETERO.test(word))) return { readings: once([...onN, ...has].map((x) => x.input)) };
       continue;
     }
     if (group.kind === "other") {

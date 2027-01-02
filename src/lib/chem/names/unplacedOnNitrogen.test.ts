@@ -68,7 +68,8 @@ describe("N, O or S before a compound whose group is a prefix", () => all([
   // (a ring's nitrogen has a number by P-62.2.4.1.2, so that the letter may be either)
   ["N-Boc-4-aminopiperidine", "CC(C)(C)OC(=O)N1CCC(N)CC1", "CC(C)(C)OC(=O)NC1CCNCC1"],
   // (an acyl group is not put on an amide where there is an amine)
-  ["N-acetyl-4-aminobenzamide", "CC(=O)Nc1ccc(cc1)C(N)=O", "CC(=O)NC(=O)c1ccc(N)cc1"],
+  ["N-acetyl-4-aminobenzamide", "CC(=O)NC(=O)c1ccc(N)cc1"],
+  ["N-Boc-4-aminobenzamide", "CC(C)(C)OC(=O)Nc1ccc(cc1)C(N)=O", "CC(C)(C)OC(=O)NC(=O)c1ccc(N)cc1"],
   ["N-methyl-4-aminobenzamide", "CNC(=O)c1ccc(N)cc1"],
   ["N-Boc-(S)-3-aminopyrrolidine", "CC(C)(C)OC(=O)N1CC[C@H](N)C1", "CC(C)(C)OC(=O)N[C@H]1CCNC1"],
 ]));
