@@ -16,7 +16,7 @@ import { ofSeniorAcid } from "./writeEsters";
 import { hydrideUnsettled } from "./writeHydrides";
 import { aminoAcidWritten, peptideWritten, type Groups } from "./writePeptides";
 import { ionWritten, saltWritten, type Charges } from "./writeSalts";
-import { handsMeant } from "./writeHandsMeant";
+import { handsMeant, withTied } from "./writeHandsMeant";
 import { inositolDrafted } from "./writeInositols";
 import { sugarDrafted } from "./writeSugars";
 import { ON_OXYGEN } from "./table/sugars";
@@ -1413,7 +1413,8 @@ export function writeClassName(input: IdentityInput): { name: string } | { none:
 }
 
 /** The name of a structure, or why there is none. */
-export function writeName(input: IdentityInput): NameWritten {
+export function writeName(drawn: IdentityInput): NameWritten {
+  const input = withTied(drawn);
   // (a peptide by its residues, P-103.3: no name of the chapter on natural products is said to be the preferred one, P-100)
   const chain = peptideDrafted(input);
   if (chain && readsBack(chain, input)) return { name: chain, preferred: false };
@@ -1451,7 +1452,8 @@ export const classFirst = ({ of, operations }: Pick<ByClass, "of" | "operations"
  * The names of a structure, that of its class and the systematic one, the one to be given first at the head. Neither is said to be the
  * preferred one where there is one of its class: the rules name no preferred one for such compounds (P-100).
  */
-export function writeNames(input: IdentityInput): NamesWritten {
+export function writeNames(drawn: IdentityInput): NamesWritten {
+  const input = withTied(drawn);
   const made = namesOf(input);
   // (a structure with no name as it is drawn: a hand drawn may say one that is not, or nothing)
   const meant = "none" in made ? handsMeant(input) : null;
