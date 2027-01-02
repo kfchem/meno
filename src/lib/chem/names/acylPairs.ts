@@ -6,11 +6,12 @@
 import { cipLabels } from "../cip";
 import type { IdentityInput } from "../identity";
 import { CLASS, groupsOf } from "../perception/locantGroups";
-import { DIACYL, DIHALIDES } from "./table/acylWords";
-import { ANHYDRIDE, PEROXYANHYDRIDE } from "./table/everyday";
+import { DIACYL, DIHALIDES, PSEUDOHALIDES } from "./table/acylWords";
+import { ANHYDRIDE, PEROXYANHYDRIDE, THIOANHYDRIDE } from "./table/everyday";
 
 type Draft = (m: IdentityInput) => { name: string; sure: boolean } | { none: string };
 type Written = { name: string; sure: boolean } | null;
+const CHLORIDE = " chloride";
 const ACID = /^(\S+) acid$/;
 const near = (m: IdentityInput, i: number) => m.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : []));
 
@@ -46,23 +47,25 @@ export function sameLetters(m: IdentityInput, part: IdentityInput, from: readonl
     && part.bonds.every((b, i) => !b.stereo || said(own.bonds.get(i)) === said(whole.bonds.get(bond.get([from[b.a], from[b.b]].sort((p, q) => p - q).join())!)));
 }
 
-/** The acid of one acyl group: its atoms, with the oxygen `o` beside `c` as its OH. */
-function acidOf(m: IdentityInput, c: number, o: number): { acid: IdentityInput; from: number[] } {
+/** The acid of one acyl group: its atoms, with the atom `o` beside `c` as its OH, or as what `as` says. */
+function acidOf(m: IdentityInput, c: number, o: number, as: Partial<IdentityInput["atoms"][number]> = { el: "O", hs: 1 }): { acid: IdentityInput; from: number[] } {
   const other = near(m, o).find((n) => n.to !== c)!.to;
   const from = reached(m, c, [o, other]).sort((p, q) => p - q);
   const at = (i: number) => (i < 0 ? i : from.indexOf(i));
-  const atoms = from.map((i) => { const a = m.atoms[i]; return { ...a, ...(i === o ? { hs: 1 } : {}), ...(a.tetra ? { tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map(at) } } : {}) }; });
+  const atoms = from.map((i) => { const a = m.atoms[i]; return { ...a, ...(i === o ? as : {}), ...(a.tetra ? { tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map(at) } } : {}) }; });
   const bonds = m.bonds.filter((b) => from.includes(b.a) && from.includes(b.b)).map((b) => ({ ...b, a: at(b.a), b: at(b.b), ...(b.stereo ? { stereo: { ...b.stereo, refs: [at(b.stereo.refs[0]), at(b.stereo.refs[1])] as [number, number] } } : {}) }));
   return { acid: { atoms, bonds }, from };
 }
 
-/** "Acetic benzoic anhydride", "benzoic peroxyanhydride": null where there is no such group, more than one, or one senior to it. `order`: which of two names is first by the alphabet. */
+/** "Acetic benzoic anhydride", "benzoic peroxyanhydride", "benzoic thioanhydride" (P-65.7.3): null where there is no such group, more than one, or one senior to it. `order`: which of two names is first by the alphabet. */
 export function anhydrideWritten(m: IdentityInput, draft: Draft, order: (p: string, q: string) => number): Written {
-  const bare = (i: number) => m.atoms[i].el === "O" && !m.atoms[i].charge && near(m, i).length === 2 && near(m, i).every((n) => n.order === 1);
+  const bare = (i: number, el = "O") => m.atoms[i].el === el && !m.atoms[i].charge && near(m, i).length === 2 && near(m, i).every((n) => n.order === 1);
   const links = m.atoms.flatMap((_, o) => {
-    if (!bare(o)) return [];
+    const thio = bare(o, "S");
+    if (!thio && !bare(o)) return [];
     const [p, q] = near(m, o).map((n) => n.to);
     if (acyl(m, p, o) && acyl(m, q, o)) return [[p, o, o, q]];
+    if (thio) return [];
     const far = bare(q) ? q : bare(p) ? p : -1;
     const [c, d] = far < o ? [-1, -1] : [far === q ? p : q, near(m, far).find((n) => n.to !== o)!.to];
     return c >= 0 && acyl(m, c, o) && acyl(m, d, far) ? [[c, o, far, d]] : [];
@@ -73,7 +76,7 @@ export function anhydrideWritten(m: IdentityInput, draft: Draft, order: (p: stri
   const made = [acidOf(m, p, o), acidOf(m, q, x)].map(({ acid, from }) => (sameLetters(m, acid, from) ? draft(acid) : { none: "" }));
   const names = made.flatMap((n) => ("name" in n && ACID.test(n.name) ? [n.name.replace(ACID, "$1")] : []));
   if (names.length < 2) return null;
-  return { name: `${[...new Set(names.sort(order))].join(" ")} ${(o === x ? ANHYDRIDE : PEROXYANHYDRIDE).word}`, sure: made.every((n) => "sure" in n && n.sure) };
+  return { name: `${[...new Set(names.sort(order))].join(" ")} ${(m.atoms[o].el === "S" ? THIOANHYDRIDE : o === x ? ANHYDRIDE : PEROXYANHYDRIDE).word}`, sure: made.every((n) => "sure" in n && n.sure) };
 }
 
 /** The two halogens alike of an acid's two acyl groups with an OH in the place of each, or the other way round. */
@@ -103,4 +106,34 @@ export function dihalideOf(m: IdentityInput, halogen: string): IdentityInput | n
   const on = m.atoms.flatMap((a, i) => (a.el === "O" && a.hs === 1 && near(m, i).length === 1 && acyl(m, near(m, i)[0].to, i) ? [i] : []));
   const made = on.length === 2 ? exchanged(m, on, halogen) : null;
   return made && sameLetters(made, m, m.atoms.map((_, i) => i)) ? made : null;
+}
+
+/** The word of the pseudohalogen that begins with `x`, seen from the acyl group's `c`; null where it is none that stands there to its end. */
+function pseudohalogen(m: IdentityInput, c: number, x: number): string | null {
+  const row = [x];
+  const orders: number[] = [];
+  for (let [before, at] = [c, x]; ; ) {
+    const on = near(m, at).filter((n) => n.to !== before);
+    if (!on.length) break;
+    if (on.length > 1 || row.length > 2) return null;
+    [before, at] = [at, on[0].to];
+    row.push(at);
+    orders.push(on[0].order);
+  }
+  const bare = row.every((i) => !m.atoms[i].hs && !m.atoms[i].isotope);
+  return bare ? (PSEUDOHALIDES[row.map((i, k) => `${k ? "-=#"[orders[k - 1] - 1] : ""}${m.atoms[i].el}${m.atoms[i].charge ? (m.atoms[i].charge! > 0 ? "+" : "-") : ""}`).join("")] ?? null) : null;
+}
+
+/** "Benzoyl azide", "4-methylbenzene-1-sulfonyl isocyanate" (P-65.5.2.1): the chloride's name with the other class word. Null where there is no such group, more than one, or one senior to it. */
+export function pseudohalideWritten(m: IdentityInput, draft: Draft): Written {
+  const on = m.bonds.flatMap((b) => [[b.a, b.b], [b.b, b.a]]).flatMap(([c, x]) => {
+    const word = acyl(m, c, x) ? pseudohalogen(m, c, x) : null;
+    return word ? [{ c, x, word }] : [];
+  });
+  if (on.length !== 1) return null;
+  const [{ c, x, word }] = on;
+  if (seniorTo(m, m.atoms[c].el === "C" ? CLASS.carboxylicHalide : CLASS.sulfinylHalide, [c, x])) return null;
+  const { acid, from } = acidOf(m, c, x, { el: "Cl", hs: 0, charge: 0 });
+  const made = sameLetters(m, acid, from) ? draft(acid) : null;
+  return made && "name" in made && made.name.endsWith(CHLORIDE) ? { name: `${made.name.slice(0, -CHLORIDE.length)} ${word}`, sure: made.sure } : null;
 }

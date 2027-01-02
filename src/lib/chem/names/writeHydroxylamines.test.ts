@@ -22,8 +22,9 @@ describe("hydroxylamine with a group on its oxygen", () => {
   ];
   it.each(ROWS)("%s is %s (%s)", (smiles, name) => expect(named(smiles)).toEqual({ name, preferred: true }));
 
-  it("gives no name on it beside an amine or a second one, or with an acyl group on the oxygen", () => {
-    for (const smiles of ["NOCCN", "NOCCON", "NOC(C)=O", "NOC(C)=N"]) expect(named(smiles)).toHaveProperty("none");
+  it("gives no name on it beside an amine or a second one, or with an imidoyl group on the oxygen; with an acyl group there the name is not the preferred one", () => {
+    for (const smiles of ["NOCCN", "NOCCON", "NOC(C)=N"]) expect(named(smiles)).toHaveProperty("none");
+    expect(named("NOC(C)=O")).toMatchObject({ name: "O-acetylhydroxylamine", preferred: false });
   });
 });
 

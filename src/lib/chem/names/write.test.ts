@@ -155,7 +155,7 @@ const KNOWN: [rule: string, smiles: string, name: string, preferred: boolean][] 
   ["P-66.2.1", "CCC(=O)NC(=O)C", "N-acetylpropanamide", false],
   ["P-66.5.1.1.3", "N#CN1CCCCC1", "piperidine-1-carbonitrile", true],
   ["P-66.5.1.2.1", "N#CCc1ccccc1", "phenylacetonitrile", true],
-  ["P-66.5.1.3.1", "CC(=O)C#N", "2-oxopropanenitrile", false],
+  ["P-66.5.1.3.1", "CC(=O)C#N", "acetyl cyanide", true],
   ["P-66.6.1.1.3", "O=CN1CCCCC1", "piperidine-1-carbaldehyde", true],
   ["P-66.6.1.2.1", "COc1cc(C=O)ccc1O", "4-hydroxy-3-methoxybenzaldehyde", true],
   ["P-66.6.1.3", "O=CC1CCC(C(=O)O)CC1", "4-formylcyclohexane-1-carboxylic acid", true],
@@ -174,7 +174,7 @@ describe("the name written", () => {
   it("has an isocyanate, its kin and nitroso as prefixes, and a ketene as a ketone (P-61.8, P-61.5.1, P-64.2.2.4)", () => {
     const names = { "O=C=Nc1ccccc1": "isocyanatobenzene", "O=C=NC1CCCCC1": "isocyanatocyclohexane", "S=C=Nc1ccccc1": "isothiocyanatobenzene", "CN=C=O": "isocyanatomethane", "O=Nc1ccccc1": "nitrosobenzene", "O=C=C(CCCC)CCCC": "2-butylhex-1-en-1-one", "O=C=C1CCCCC1": "cyclohexylidenemethanone" };
     for (const [smiles, name] of Object.entries(names)) expect(written(smiles)).toEqual({ name, preferred: true });
-    expect(written("CC(=O)N=C=O")).toHaveProperty("none");
+    expect(written("CC(=O)N=C=O")).toEqual({ name: "acetyl isocyanate", preferred: true });
   });
   it("has hydrazinyl for NH-NH2 as a prefix, and hydroxylamines and oximes on the amine or imine (P-68.3.1)", () => {
     const names = { "NNc1ccc(cc1)C(=O)O": "4-hydrazinylbenzoic acid", CNO: "N-hydroxymethanamine", "CC(C)=NO": "N-hydroxypropan-2-imine" };
