@@ -139,8 +139,8 @@ export function onTheirNitrogen(name: string, all: NameRead, read: Read, once: (
     }));
     const known = (made: typeof has) => made.length > 0 && made.every((x) => has.some((y) => y.identity === x.identity));
     if (letter && !has.length) {
-      // (the nitrogen of an acylamino prefix too: "N-hydroxy-4-acetylaminobiphenyl")
-      const made = on((m) => (letter === "N" ? [...nitrogens(m, n), ...amides(m, n)] : hydroxys(m, letter)));
+      // (the nitrogen of an acylamino prefix too: "N-hydroxy-4-acetylaminobiphenyl"; not one of a peptide's own)
+      const made = on((m) => (letter === "N" ? [...nitrogens(m, n), ...(ofAminoAcid(m) ? [] : amides(m, n))] : hydroxys(m, letter)));
       // (and "N-butyl-" before an ester's word is as often the "n-" of butyl)
       const ester = letter === "N" && n === 1 && !front && N_ALKYL.test(word) && /ate$/i.test(rest) ? read(`${word} ${rest}`) : null;
       if (made.length && made.length <= MOST_OFFERED) return { readings: ester && !("stopped" in ester) ? once([...ester.readings.map((x) => x.input), ...made.map((x) => x.input)]) : made };
