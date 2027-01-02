@@ -62,6 +62,11 @@ const WRITTEN: readonly (readonly [string, string])[] = [
   ["sodium adenosine 5'-(hydrogen phosphate)", `[Na+].${A(sugar("OP(=O)(O)[O-]"))}`],
   ["disodium 5'-inosinate", `[Na+].[Na+].C1=NC2=C(N1${sugar("OP(=O)([O-])[O-]")})N=CNC2=O`],
   ["tetrasodium adenosine 5'-triphosphate", `[Na+].[Na+].[Na+].[Na+].${A(sugar("OP(=O)([O-])OP(=O)([O-])OP(=O)([O-])[O-]"))}`],
+  // (an oxo group takes two hydrogens from a carbon that has one in the name, P-31.2.2; "hydro" stands straight before the name, P-31.2.1)
+  ["8-oxo-7,8-dihydroguanosine", `O=C1NC2=C(N1${sugar()})N=C(NC2=O)N`],
+  ["8-oxo-7,8-dihydroadenosine 5'-(trihydrogen diphosphate)", `O=C1NC2=C(N1${sugar(PP)})N=CN=C2N`],
+  ["5,6-dihydro-5'-uridylic acid", `C1CC(=O)NC(=O)N1${sugar(P)}`],
+  ["6-hydroxy-5,6-dihydrouridine", `OC1CC(=O)NC(=O)N1${sugar()}`],
 ];
 
 describe("a nucleoside or nucleotide is written", () => {

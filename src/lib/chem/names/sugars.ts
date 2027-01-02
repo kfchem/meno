@@ -35,7 +35,7 @@ const GLYCAL = new RegExp(`(?:^|[- ])([DL])-(${GLYCALS.join("|")})al$`);
 const PLAIN = oneOf(KEPT_SUGARS).split("|").filter((w) => !w.startsWith(WITHOUT_O)).join("|");
 const STEM = new RegExp(`(${oneOf(KEPT_SUGARS)})(?=${ENDS}(?![a-z]))`);
 /** A configurational prefix before its chain, where D or L may be missing: "altro-heptulose", "3-deoxy-arabino-hexonic acid". */
-const UNHANDED = new RegExp(`(?:${oneOf(PREFIXES)})-(?=(?:${oneOf(CHAINS)})(?:-\\d-en)?(?:os-\\d-ulose|(?:-\\d-ul|ul)?${ENDS})(?![a-z]))`);
+const UNHANDED = new RegExp(`(?:${oneOf(PREFIXES)})-(?=(?:${oneOf(CHAINS)})(?:-\\d-en)?(?:os-\\d-ulose|odialdo(?:se|-)|(?:-\\d-ul|ul)?${ENDS})(?![a-z]))`);
 const AFTER_HAND = new RegExp(`(^|[- ])((?:(?:alpha|beta|[\u03b1\u03b2ab])[- ]?)?[DL]-)((?:\\d+(?:[,:]\\d+)*-|${oneOf(IN_PLACE_OF_O)})(?:(?![DL]-)[^ >])*?)-?(?=(?:${PLAIN})${ENDS}(?![a-z]))`);
 const TRIOSE = new RegExp(`(?:^|-)([DL])[- ]?${TRIOSE_WORD}$`);
 /** A place of a CHOH that is C=O, among the prefixes. */
@@ -43,6 +43,8 @@ const DEHYDRO = new RegExp(`(?:^|-)\\d(?:,\\d-di)?-?${WITHOUT_2H}(?=-|$)`);
 /** A ring that has a second carbonyl group, as it is without that (P-102.5.2.4): "hexopyranos-2-ulose", "hexopyranosid-3-ulose", "hexopyranosyl-3-ulose". */
 const KETO_OPEN = new RegExp(`^(.+-(?:${oneOf(CHAINS)})os)-(\\d)-ulose$`);
 const DIKETO = new RegExp(`^(.+-(?:${oneOf(CHAINS)}))o-(\\d),(\\d)-di(ulose)$`);
+/** A second aldehyde group at the other end (2-Carb-9), the ring said by the place of its anomeric atom and the one it closes at: "hexodialdose", "hexodialdo-1,5-pyranoside". */
+const DIALDO = new RegExp(`^(.+-(?:${oneOf(CHAINS)})o)dialdo(?:se|-1,(\\d)-(${oneOf(SUGAR_RINGS)})(os(?:e|ide|yl)))$`);
 const KETO = /^(.+(?:pyran|furan)os)(id|yl)?-(\d)-ulos(e|yl)$/;
 /** An ester's or a group's place on a sugar said as in general use: "1,5-diphosphate" is two phosphates, "5-phospho" the phosphono group on O. */
 const IN_USE: readonly (readonly [RegExp, string | ((...found: string[]) => string)])[] = [
@@ -112,6 +114,12 @@ function parent(text: string): Sugar | null {
   if (keto) {
     const s = parent(`${keto[1]}${keto[2] === "yl" ? "yl" : `${keto[2] ?? ""}${keto[4]}`}`);
     return s && s.ring && +keto[3] > s.carbonyl && +keto[3] < s.carbonyl + SUGAR_RINGS[s.ring] ? { ...s, text, oxo: +keto[3] } : null;
+  }
+  const dialdo = DIALDO.exec(text);
+  if (dialdo) {
+    const [, stem, closes, ring, end] = dialdo;
+    const s = parent(stem + (ring ? ring + end : "se"));
+    return s && (!ring || (+closes === 1 + SUGAR_RINGS[ring] && +closes < s.chain)) ? { ...s, text, ring: ring ?? "none", oxo: s.chain } : null;
   }
   const chain2 = KETO_OPEN.exec(text);
   const two = DIKETO.exec(text);
