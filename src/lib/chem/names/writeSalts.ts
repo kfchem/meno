@@ -174,12 +174,8 @@ export function chargedFirst(m: IdentityInput, charged: readonly number[], ringe
   // (an amino acid's ion has a name of its own, P-103.2.4.2, which is not written)
   const near = nearOf(m), beside = (x: number) => near[x].map((n) => n.to);
   if (others.some((g) => g.rank === CLASS.carboxylicAcid && beside(g.carbon!).some((c) => beside(c).some((n) => charged.includes(n) && m.atoms[n].el === "N")))) all = false;
-  // (an N of a ring with a group and its charge: no ring is known with four bonds on it, and its place does not hang on the group)
-  const cut = m.bonds.find((b) => [[b.a, b.b], [b.b, b.a]].some(([n, x]) => charged.includes(n) && m.atoms[n].el === "N" && ringed[n] && !ringed[x] && beside(n).length === 3 && m.bonds.some((d) => d.order === 2 && (d.a === n || d.b === n))));
-  const apart = cut && !m.bonds.some((b) => b.stereo) ? cut : null;
-  if (apart) more[charged.includes(apart.a) ? apart.b : apart.a] += 1;
-  if (!out.size && !apart) return { all };
-  return { all, seen: { atoms: m.atoms.map((a, i) => (out.has(i) ? { el: "F", hs: 0 } : { ...a, hs: (a.hs ?? 0) + more[i] })), bonds: m.bonds.filter((b) => b !== apart).map((b) => (out.has(b.a) || out.has(b.b) ? { ...b, order: 1 } : b)) } };
+  if (!out.size) return { all };
+  return { all, seen: { atoms: m.atoms.map((a, i) => (out.has(i) ? { el: "F", hs: 0 } : { ...a, hs: (a.hs ?? 0) + more[i] })), bonds: m.bonds.map((b) => (out.has(b.a) || out.has(b.b) ? { ...b, order: 1 } : b)) } };
 }
 
 /** The same cation with its charge drawn on the other N of N-C=N+, where a ring has both. */
@@ -240,7 +236,12 @@ export function ionNamed(m: IdentityInput, draft: Draft, readsAs: ReadsAs, times
   }
   const usual = ionBy(m, draft, readsAs, times, turned) ?? asDiazonium(m, draft, (word) => readsAs(m, word), times);
   const charged = holders(m);
-  if (!usual && charged.length > 1) return cationsOfKinds(m, charged, draft, (word) => readsAs(m, word, true), times);
+  if (!usual && charged.length > 1) {
+    // (beside a senior ring without a charge the parent is one of those with one, P-73.7 (a))
+    const rings = charged.map((i) => (m.atoms[i].charge === 1 ? systemOf(m, i) : null));
+    const among = rings.every(Boolean) ? ionBy(m, draft, readsAs, times, turned, [...new Set(rings.flatMap((r) => r!))]) : null;
+    return among ?? cationsOfKinds(m, charged, draft, (word) => readsAs(m, word, true), times);
+  }
   if (usual || charged.length !== 1 || m.atoms[charged[0]].charge !== 1) return usual;
   // (the one cation is the parent whatever the other rings are, P-73.7 (a))
   const ring = systemOf(m, charged[0]);
