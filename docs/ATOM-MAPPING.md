@@ -1208,7 +1208,7 @@ is the principal one:
 Said as Meno's own (`not built`): a molecule whose first group is of a
 class not built - the carbonic family (carbonates, carbamates, ureas; but
 on the N of a ring they are that ring's ester, amide, nitrile or aldehyde),
-acyl isocyanates and azides, thio acids and their esters and amides, anhydrides, hydrazides, amidines,
+acyl isocyanates and azides, peroxy acids and their esters, thio acids and their esters and amides, anhydrides, hydrazides, amidines,
 the oxoacids of P, B and S and their esters and amides, N-halo amines and
 hydroxylamines - or that holds one below the principal class whose carbon
 ends a chain of carbons; a charged group that is not of the principal class

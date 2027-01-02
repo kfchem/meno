@@ -6,7 +6,7 @@
  * A group is found by a pattern on the graph and by what that pattern must not match: a carboxylic acid is an acyl carbon (=O, its
  * third neighbour C or H) with OH - not one on an acyclic N or O (carbamic, carbonic acids); an ester ranks as its acid; a lactone,
  * a lactam or a cyclic anhydride is a ring ketone (P-64); an acyl group on a ring N is a ketone on the chain. A class Meno does not
- * build is said (`built: false`): the carbonic family, thio acids and their kin, anhydrides, hydrazides, amidines, the oxoacids of
+ * build is said (`built: false`): the carbonic family, peroxy acids, thio acids and their kin, anhydrides, hydrazides, amidines, the oxoacids of
  * P, B, S, Si and their esters and amides, N-halo and N-nitroso amines, hydroxylamines.
  */
 import { oxoBonding } from "./bondingNumber";
