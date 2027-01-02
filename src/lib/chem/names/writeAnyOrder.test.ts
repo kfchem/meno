@@ -89,8 +89,8 @@ describe("one name in every order of the atoms", () => {
     // (a cage with one of its hands drawn: the others follow from it one after the other, each by its short bridges)
     ["C[C@]12CC3OC1CC3C2", ["(1S,3S,5S,7S)-5-methyl-2-oxatricyclo[3.3.0.0^3,7]octane"]],
     ["O[C@]12CC3CC1C(C2)C3", ["(1S,3S,5S,6S)-tricyclo[3.2.1.0^3,6]octan-3-ol (preferred)"]],
-    // (two rings can be the bridge between the same two places, and they say the opposite: nothing follows, and a hand alone has no letter)
-    ["C[C@@]12CCC3(CC1)CC2CO3", []],
+    // (the hand drawn at 5 alone says nothing: its two arms to 1 are alike until 4 has a hand, so no letter is lost)
+    ["C[C@@]12CCC3(CC1)CC2CO3", ["5-methyl-2-oxatricyclo[3.2.2.1^1,4]decane"]],
     // (rings of six, seven and eight about one atom: where the third is drawn hangs on which of the others it is put down against, and every way is asked, P-25.3.2.3.3)
     ["c1ccc2c(c1)OC1OCCCOc3cccc(c31)C2", ["6,7,8a,14-tetrahydro-5H-[1]benzoxepino[2,3,4-fg][1,5]benzodioxocine"]],
   ])("%s", (smiles, names) => inEveryOrder(smiles, said, names), 60_000);
