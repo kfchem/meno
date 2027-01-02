@@ -1024,8 +1024,8 @@ class Writer {
     const spotsOn = spots.filter((s) => !end || s.atom !== from || s.locant === "N");
     // (every hydrogen there is to replace has the same group: dimethylformamide, P-66.1.1.3.1.1)
     const filled = !end && own?.row.kind === "functional" && !!own.row.locants?.some(Boolean) && own.row.locants.every((l) => !l || l.startsWith("N")) && on.length > 1 && spots.every((s) => !s.locant.startsWith("N") || !left(s.atom)) && new Set(on.map((o) => this.part(o.to, o.atom).text)).size === 1;
-    // (carbamic acid has no other place than its N, and none is given: "(2-aminoethyl)carbamate", P-65.2.1.1)
-    const onlyN = !end && !!own && (own.row.ester || groups[0]?.rank === CLASS.carbonicAcid) && own.row.locants?.filter((l) => l && !/^[OS]$/.test(l)).join() === "N";
+    // (carbamic acid has no other place than its N, and none is given: "(2-aminoethyl)carbamate", P-65.2.1.1; the =N of carbonimidic acid is said, P-65.2.1.3)
+    const onlyN = !end && !!own && !own.row.structure?.includes("=N") && (own.row.ester || groups[0]?.rank === CLASS.carbonicAcid) && own.row.locants?.filter((l) => l && !/^[OS]$/.test(l)).join() === "N";
     // (one numbered place beside an N is said too: P-14.4)
     // (the one carbon of guanidine has no number that the name says)
     const unnumbered = core === GUANIDINE;
@@ -1418,7 +1418,8 @@ class Writer {
     // (two places that are alike in the acid need not be told apart: "ethyl methyl benzene-1,3-dicarboxylate", P-15.2.1.2)
     const lettered = items.some((i) => i.lettered);
     const alike = esters.length === 2 && items.length === 2 && items[0].part.text !== items[1].part.text && this.alikeIn(w, esters);
-    const placed = (best.count > 0 || w.kind === "ring" || /\d/.test(best.text)) && alike !== true;
+    // (the two groups of one carbonic acid are on its own O, and no number is theirs: P-65.6.3.3.7.2.1)
+    const placed = (best.count > 0 || w.kind === "ring" || /\d/.test(best.text)) && alike !== true && !(w.principal.length === 1 && items.length > 1);
     // (one hydrogen of carbonic acid left is a word of its own, P-65.6.3.3.5; not said to be preferred)
     const kept = esters.some((g) => g.rank === CLASS.carbonicAcid && g.atoms.some((x) => /^[OS]$/.test(this.m.atoms[x].el) && !!this.m.atoms[x].hs));
     // (two acids with S for one O: the letters alone say where each group is, unless the groups and their places both differ)

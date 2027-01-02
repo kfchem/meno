@@ -28,8 +28,16 @@ const WRITTEN: [rule: string, smiles: string, name: string][] = [
   ["P-66.1.6.1.2.2", "CCOC(N)=NCCCC(=O)O", "4-{[amino(ethoxy)methylidene]amino}butanoic acid"],
 ];
 
+/** Esters of carbonic acid with =NH for its =O (P-65.2.1.3): the letters of the elements its groups are on where it has both, as with its esters with S (P-65.6.3.3.7.2.1). */
+const OF_CARBONIC: [rule: string, smiles: string, name: string][] = [
+  ["P-65.2.1.3", "CCCOC(=N)OCCC", "dipropyl carbonimidate"],
+  ["P-65.2.1.3", "CCCOC(=NC1CCCC1)OCC", "ethyl propyl N-cyclopentylcarbonimidate"],
+  ["P-65.2.1.3", "CCCSC(=NC#N)SCCC", "dipropyl N-cyanocarbonimidodithioate"],
+  ["P-65.6.3.3.7.2.1", "CCCSC(=NC)OCC", "O-ethyl S-propyl N-methylcarbonimidothioate"],
+];
+
 describe("carbamimidic acid and its esters", () => {
-  it.each(WRITTEN)("%s: %s is %s, and is read back", (_, smiles, name) => {
+  it.each([...WRITTEN, ...OF_CARBONIC])("%s: %s is %s, and is read back", (_, smiles, name) => {
     const written = writeName(smilesInput(smiles));
     expect("name" in written ? written.name : written.none).toBe(name);
     same(name, smiles);
