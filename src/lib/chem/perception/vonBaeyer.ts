@@ -227,7 +227,22 @@ const compare = (p: readonly number[], q: readonly number[]) => {
  */
 export function vonBaeyer(atoms: readonly number[], nb: (a: number) => readonly number[], budget = 200_000): VonBaeyerNumbering[] | null {
   const set = new Set(atoms);
-  const nbIn = (a: number) => nb(a).filter((b) => set.has(b));
+  const near = new Map(atoms.map((a) => [a, nb(a).filter((b) => set.has(b))]));
+  const key = `${budget}|${[...near].map(([a, to]) => `${a}:${to.join(",")}`).join(";")}`;
+  let made = numberedLast.get(key);
+  if (made === undefined) {
+    made = numberingsOf(atoms, (a) => near.get(a)!, budget);
+    numberedLast.set(key, made);
+    for (const old of numberedLast.keys()) if (numberedLast.size > MOST_KEPT) numberedLast.delete(old);
+  }
+  return made && made.map((f) => ({ ...f, order: [...f.order] }));
+}
+
+/** The numberings of the systems asked last, by their atoms and bonds: one name asks for the same large ring for each group on it. */
+const numberedLast = new Map<string, VonBaeyerNumbering[] | null>();
+const MOST_KEPT = 4;
+
+function numberingsOf(atoms: readonly number[], nbIn: (a: number) => readonly number[], budget: number): VonBaeyerNumbering[] | null {
   const steps = { left: budget };
   const choices = choicesOf(atoms, nbIn, steps);
   if (!choices) return null;
