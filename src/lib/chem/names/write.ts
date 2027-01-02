@@ -1560,7 +1560,10 @@ function natural(m: IdentityInput): boolean {
     }
     return false;
   };
-  return m.atoms.some((a, i) => (a.el === "N" && cyclic(i)) || (rings(m) > 2 && angular(i)) || sugar(i) || chainOfSugar(i) || sphingoid(i) || phospholipid(i) || (acyl(i) && near[i].some((n) => el(n.to) === "N" && residue(n.to, i)) && near[i].some((a) => el(a.to) === "C" && near[a.to].some((n) => n.order === 1 && el(n.to) === "N"))));
+  // (the nitrogen of an amino acid's carbon: not a pyridine's, whose bond may be drawn single as well as double)
+  let either: ReadonlySet<string> | undefined;
+  const amino = (c: number) => near[c].some((n) => n.order === 1 && el(n.to) === "N" && !(either ??= eitherWay(m.atoms.length, m.bonds)).has([c, n.to].sort((p, q) => p - q).join()));
+  return m.atoms.some((a, i) => (a.el === "N" && cyclic(i)) || (rings(m) > 2 && angular(i)) || sugar(i) || chainOfSugar(i) || sphingoid(i) || phospholipid(i) || (acyl(i) && near[i].some((n) => el(n.to) === "N" && residue(n.to, i)) && near[i].some((a) => el(a.to) === "C" && amino(a.to))));
 }
 
 /** The bonds of an atom whose charge is said at the end of the name and left off while the rest is written. */

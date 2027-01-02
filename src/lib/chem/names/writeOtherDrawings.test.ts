@@ -32,4 +32,8 @@ describe("a name does not hang on which double bonds of an aromatic ring are dra
     const ofClass = drawings.map((s) => { const w = writeNames(of(s)); return "none" in w ? [] : w.names.filter((n) => n.kind === "class").map((n) => n.name); });
     expect(ofClass).toEqual(drawings.map(() => ["cadina-1,3,5,7,9-pentaene"]));
   });
+  // (P-44.2.1: the ring with nitrogen is the parent; what hangs on it is an amide, no peptide, P-103.3)
+  it.each(["O=C(C1=CC=CC=N1)N(CC)C1(C(=O)NC)CCCCC1", "O=C(C=1C=CC=CN1)N(CC)C1(C(=O)NC)CCCCC1"])("nor whether it is said to be preferred: %s", (drawn) => {
+    expect(writeName(of(drawn))).toEqual({ name: "N-ethyl-N-[1-(methylcarbamoyl)cyclohexyl]pyridine-2-carboxamide", preferred: true });
+  });
 });
