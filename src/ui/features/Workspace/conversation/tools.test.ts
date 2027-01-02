@@ -508,7 +508,7 @@ describe("a structure read: what is drawn and how Meno reads it, each part by it
     const { call } = page();
     const sha = "b".repeat(64);
     const pdf = () => call({ tool: "read", args: { id: "pdf:1" } }, { page: true });
-    expect(pdf()).toEqual({ ok: true, value: { ref: "pdf:1", name: "paper.pdf", pages: 1, compounds: [], compoundsFrom: "the figures read so far" } });
+    expect(pdf()).toEqual({ ok: true, value: { ref: "pdf:1", name: "paper.pdf", pages: 1, compounds: [], compoundsFrom: "the figures analyzed so far" } });
     // (its one page gone through: a figure numbering two structures, the second with its caption's line)
     const figure: [number, number, number, number] = [72, 100.25, 300, 400];
     const labels = [

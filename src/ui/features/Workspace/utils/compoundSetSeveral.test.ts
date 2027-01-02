@@ -153,8 +153,8 @@ describe("several PDFs' compounds as one set", () => {
     const { store, idOf, rows, read } = workspace(PAPER, SI);
     const id = compoundsAsSet(store, [idOf(PAPER), idOf(SI)])!;
     const said = () => fillReading(fillOf(useCompoundFills.getState().fills, documentOf(store), id));
-    expect(said()).toBe("reading p. 1 of 2 of paper.pdf");
-    await vi.waitFor(() => expect(said()).toBe("reading p. 1 of 2 of SI.pdf"));
+    expect(said()).toBe("analyzing paper.pdf, 0 %");
+    await vi.waitFor(() => expect(said()).toBe("analyzing SI.pdf, 0 %"));
     await vi.waitFor(() => expect(rows(id)).toEqual(["1: paper.pdf 1", "2: paper.pdf 1", "3: paper.pdf 2"]));
     go();
     await read(id);
@@ -288,7 +288,7 @@ describe("several PDFs' compounds as one set", () => {
     waits.set(DATA, new Promise((done) => (go = done)));
     const { store, idOf, rows, read } = workspace(PAPER, SI, DATA);
     const id = compoundsAsSet(store, [PAPER, SI, DATA].map(idOf))!;
-    await vi.waitFor(() => expect(fillReading(fillOf(useCompoundFills.getState().fills, documentOf(store), id))).toBe("reading p. 1 of 2 of data.pdf"));
+    await vi.waitFor(() => expect(fillReading(fillOf(useCompoundFills.getState().fills, documentOf(store), id))).toBe("analyzing data.pdf, 0 %"));
     await new Promise((done) => setTimeout(done, 50));
     expect(rows(id).filter((r) => r.startsWith("1"))).toEqual(["1: paper.pdf 1"]);
     go();

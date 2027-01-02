@@ -50,19 +50,29 @@ const told = (sha256: string) => {
   for (const f of listeners.get(sha256) ?? []) f();
 };
 
-/** How far a PDF's pages have been gone through for its numbers: how many read, of how many, and whether they are being gone through still. */
-export type IndexRead = { read: number; of: number; going: boolean };
+/**
+ * How far a PDF's pages have been gone through for its numbers: how many read, how many `past` - read, or left this time as they could
+ * not be -, of how many, whether they are being gone through still, and whether the person stopped it with pages left (`stopIndex`).
+ */
+export type IndexRead = { read: number; past: number; of: number; going: boolean; stopped: boolean };
 /** Those told as any PDF's pages are gone through (`onIndexRead`). */
 const readers = new Set<(sha256: string, now: IndexRead) => void>();
 const readTold = (sha256: string, going: boolean) => {
   const ix = indexes.get(sha256);
   if (ix?.of == null) return;
-  for (const f of readers) f(sha256, { read: ix.pages.size, of: ix.of, going });
+  const stopped = indexStopped(sha256);
+  for (const f of readers) f(sha256, { ...indexProgress(sha256)!, going: going && !stopped, stopped });
 };
 
 /**
+ * How much of a PDF has been analyzed, in percent, as it is said wherever it is (docs/PDF.md, *A PDF being analyzed*): of its pages,
+ * those gone through, a whole number rounded down - and never 100, which would say that it is done while it is still being said.
+ */
+export const analyzedPercent = ({ past, of }: { past: number; of: number }): number => (of > 0 ? Math.min(99, Math.floor((100 * past) / of)) : 0);
+
+/**
  * `f` told as any PDF's pages are gone through for its numbers: as they begin to be, after each page read, and once they have been -
- * a page that could not be read left: for the window's notice of a PDF being read (./pdfReadingNotice). What stops it is given back.
+ * a page that could not be read left - or been stopped: for what the window says of a PDF being analyzed (./pdfAnalysis). What stops it is given back.
  */
 export function onIndexRead(f: (sha256: string, now: IndexRead) => void): () => void {
   readers.add(f);
@@ -118,10 +128,10 @@ export function indexPlaces(sha256: string): { label: string; place: LabelPlace 
   return downAndAcross(all, ({ place }) => placeOn(place));
 }
 
-/** How many of a PDF's pages have been gone through for its numbers, of how many: none where it is not being gone through. */
-export function indexProgress(sha256: string): { read: number; of: number } | null {
+/** How many of a PDF's pages have been read for its numbers, and how many gone through, read or not (`past`), of how many: none where it has not been gone through. */
+export function indexProgress(sha256: string): { read: number; past: number; of: number } | null {
   const ix = indexes.get(sha256);
-  return ix?.of != null ? { read: ix.pages.size, of: ix.of } : null;
+  return ix?.of != null ? { read: ix.pages.size, past: ix.pages.size + (unreadNow.get(sha256) ?? 0), of: ix.of } : null;
 }
 
 /** The structures a number is set by in a PDF, as far as its figures have been read, in the order of its pages: none where none is. */
@@ -165,6 +175,10 @@ export function indexWhole(sha256: string): boolean {
 export type PageLabels = (page: number) => Promise<{ figure: Box; labels: CompoundLabel[]; picture?: boolean }[] | null>;
 
 const going = new Map<string, Promise<void>>();
+/** How many pages of each PDF could not be read, as it is gone through now or was last. */
+const unreadNow = new Map<string, number>();
+/** The PDFs the person stopped with pages left, till they ask for one again. */
+const stopped = new Set<string>();
 /** The PDFs whose index someone is waiting on - a number's card - each read on without waiting for the window to be idle. */
 const hurried = new Set<string>();
 /** For each PDF whose index is waiting for an idle moment now: what wakes it. */
@@ -173,6 +187,25 @@ const waking = new Map<string, () => void>();
 /** Whether a PDF's pages are being gone through for its numbers now: not once they have been - a page that could not be read left till asked again. */
 export function indexGoing(sha256: string): boolean {
   return going.has(sha256);
+}
+
+/** Whether the person stopped a PDF's pages being gone through, with pages left: from the press - the page under way still read - till it is asked for anew (`indexPdf`). */
+export function indexStopped(sha256: string): boolean {
+  return stopped.has(sha256);
+}
+
+/**
+ * A PDF's pages gone through no further, as the person asks (*Stop*): the page under way is read still, what has been read is kept, and
+ * nothing goes on with the rest by itself - what would (the pointer over the PDF, a set's next turn, a conversation) asks `indexStopped`
+ * first. Asked for anew (`indexPdf`), it goes on with the pages left. Nothing, where the PDF is not being gone through.
+ */
+export function stopIndex(sha256: string): void {
+  if (!going.has(sha256) || stopped.has(sha256)) return;
+  stopped.add(sha256);
+  // (waiting for an idle moment: none to wait for now)
+  waking.get(sha256)?.();
+  readTold(sha256, true);
+  told(sha256);
 }
 
 /**
@@ -193,7 +226,9 @@ export function hurryIndex(sha256: string): void {
  * rest (lib/core/calm): one page, then the next moment they rest, then the next - each page's
  * figures read as the column reads them (`readPage`), kept in the index. Once
  * for a PDF: asked again while it goes, the same; a page that could not be
- * read is left, and gone through again the next time it is asked. Hurried
+ * read is left, and gone through again the next time it is asked. Stopped
+ * (`stopIndex`), it ends after the page under way; asked again, it goes on
+ * with those left. Hurried
  * (`hurryIndex`), it waits for no idle moment, only yields - `next`, a task
  * of its own - between pages.
  */
@@ -207,7 +242,16 @@ export function indexPdf(
   const ix = indexOf(sha256);
   ix.of = pages;
   const now = going.get(sha256);
-  if (now) return now;
+  // (stopped, and asked for anew: on with the pages left - the page under way not done yet, the same going)
+  const again = stopped.delete(sha256);
+  if (now) {
+    if (again) {
+      readTold(sha256, true);
+      told(sha256);
+    }
+    return now;
+  }
+  unreadNow.delete(sha256);
   const run = (async () => {
     for (let p = 0; p < pages; p++) {
       if (ix.pages.has(p)) continue;
@@ -218,16 +262,25 @@ export function indexPdf(
         idle(go);
       });
       waking.delete(sha256);
+      if (stopped.has(sha256)) return;
       const figures = await readPage(p).catch(() => null);
-      if (!figures) continue;
+      if (!figures) {
+        unreadNow.set(sha256, (unreadNow.get(sha256) ?? 0) + 1);
+        readTold(sha256, true);
+        continue;
+      }
       for (const f of figures) labelsRead(sha256, p, f.figure, f.labels, !!f.picture);
       ix.pages.add(p);
       told(sha256);
       readTold(sha256, true);
     }
+    // (stopped as its last page was read: none is left to go on with)
+    stopped.delete(sha256);
   })().finally(() => {
     going.delete(sha256);
     hurried.delete(sha256);
+    // (ended with pages left, stopped or not read: those filling from it told that nothing more comes)
+    if (!indexWhole(sha256)) told(sha256);
     readTold(sha256, false);
   });
   going.set(sha256, run);
@@ -239,4 +292,6 @@ export function indexPdf(
 export function forgetIndex(sha256: string): void {
   indexes.delete(sha256);
   listeners.delete(sha256);
+  unreadNow.delete(sha256);
+  stopped.delete(sha256);
 }

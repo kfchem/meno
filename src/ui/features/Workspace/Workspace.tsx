@@ -104,7 +104,7 @@ import { setPdfTaker } from "../../views/pdfs";
 import { setPictureTaker } from "../../views/pictures";
 import { setFileTaker, type OpenedFile } from "../../views/files";
 import PageEdge from "./PageEdge";
-import { CornerPill, InCorner, phraseOf, PillWords } from "../../CornerStack";
+import { CornerPill, InCorner, phraseOf, PillStop, PillWords } from "../../CornerStack";
 import ConfirmDiscard from "../../layouts/ConfirmDiscard";
 import OverCanvas from "../../layouts/OverCanvas";
 import NameDialog from "../../layouts/NameDialog";
@@ -2655,12 +2655,7 @@ function WorkspaceContent({
                 {atomMaps.mapping.arrowId < 0 ? (atomMaps.mapping.phase === "3d" ? "Making the structures' 3D structures…" : "Mapping the structures' atoms…") : atomMaps.mapping.phase === "3d" ? "Making the reaction's 3D structures…" : "Mapping the reaction's atoms…"}
               </PillWords>
               <Elapsed since={atomMaps.mapping.since} />
-              <button
-                onClick={atomMaps.stopMapping}
-                className="rounded-full px-2 py-0.5 text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base"
-              >
-                Stop
-              </button>
+              <PillStop onClick={atomMaps.stopMapping} />
             </CornerPill>
           )}
           {active && arriving && <ArrivingPill key="arriving" line={arriving} />}
@@ -2680,12 +2675,7 @@ function WorkspaceContent({
               {making3d != null && working3d && chem.state !== "setting-up" && chem.state !== "starting" && (
                 <>
                   <Elapsed since={making3d} />
-                  <button
-                    onClick={() => stop3d.current?.()}
-                    className="rounded-full px-2 py-0.5 text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base"
-                  >
-                    Stop
-                  </button>
+                  <PillStop onClick={() => stop3d.current?.()} />
                 </>
               )}
             </CornerPill>

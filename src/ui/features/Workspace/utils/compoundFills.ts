@@ -5,13 +5,14 @@
  * first pages being read. By workspace: two open at once each have a set 1.
  */
 import { create } from "zustand";
+import { analyzedPercent } from "./compoundIndex";
 
 /**
- * How a set of a PDF's compounds stands as it fills: its PDF; how many pages have been read, of how many, and whether they are being
- * read now; how many numbered structures could not be read, and on which pages; and the page of each figure read that is a picture,
+ * How a set of a PDF's compounds stands as it fills: its PDF; how many pages have been read, and how many gone through (`past`), of how
+ * many, and whether they are being gone through now, or the person stopped it with pages left (`stopped`); how many numbered structures could not be read, and on which pages; and the page of each figure read that is a picture,
  * whose structures are not taken.
  */
-export type PdfFill = { sha256: string; pdf: number; read: number; of: number; reading: boolean; unread: { label: string; page: number }[]; pictures: number[]; /** The pages of the drawings left out as wide as their page, one for each. */ wide?: number[]; name?: string };
+export type PdfFill = { sha256: string; pdf: number; read: number; past: number; of: number; reading: boolean; stopped?: true; unread: { label: string; page: number }[]; pictures: number[]; /** The pages of the drawings left out as wide as their page, one for each. */ wide?: number[]; name?: string };
 /** How a set stands as it fills: how its PDF does - or, of one filled from several, how the first of them does, and the `rest` in their order, each by its `name`. */
 export type CompoundFill = PdfFill & { rest?: PdfFill[] };
 
@@ -25,11 +26,20 @@ export const fillParts = (fill: CompoundFill | undefined, pdfs?: readonly string
 /** Pages said of a PDF among several by its name: "SI.pdf, p. 2, p. 5" - of the only one, the pages alone. */
 export const inPdf = (part: PdfFill, said: string, parts: readonly PdfFill[]): string => (parts.length > 1 && part.name ? `${part.name}, ${said}` : said);
 
-/** What a set's table head says of its PDF being read: the page it is on, while its pages are being read - nothing once none is left to read, a page that could not be read included. Of several, the one being read, by its name. */
+/** What a set's table head says of its PDF being analyzed: how much of it has been, in percent, while its pages are being gone through - nothing once none is left to read, a page that could not be read included. Of several, the one being read, by its name. */
 export function fillReading(fill: CompoundFill | undefined, pdfs?: readonly string[]): string | null {
   const parts = fillParts(fill, pdfs);
-  const now = parts.find((p) => p.reading && p.read < p.of);
-  return now ? `reading p. ${Math.min(now.read + 1, now.of)} of ${now.of}${parts.length > 1 && now.name ? ` of ${now.name}` : ""}` : null;
+  const now = parts.find((p) => p.reading && p.past < p.of);
+  return now ? `analyzing ${parts.length > 1 && now.name ? now.name : "the PDF"}, ${analyzedPercent(now)} %` : null;
+}
+
+/** What a set's table head says of its PDF whose analysis the person stopped with pages left - *Go on* beside it (./compoundSetFill `compoundsGoOn`): how far it had come; of several, the one stopped, by its name, or how many were. */
+export function fillStopped(fill: CompoundFill | undefined, pdfs?: readonly string[]): string | null {
+  const parts = fillParts(fill, pdfs);
+  const [one, more] = parts.filter((p) => p.stopped);
+  if (!one) return null;
+  if (more) return `analysis of ${parts.filter((p) => p.stopped).length} PDFs stopped`;
+  return `analysis${parts.length > 1 && one.name ? ` of ${one.name}` : ""} stopped at ${analyzedPercent(one)} %`;
 }
 
 /** What a set's table head says of what gives none of its structures, `pagesOf` each PDF - and, resting on it, their pages: nothing where there is none. */

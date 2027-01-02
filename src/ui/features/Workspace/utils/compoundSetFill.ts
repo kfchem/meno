@@ -14,7 +14,7 @@ import { styleOf } from "../../../../lib/chem/style";
 import { actsSoFar, pressHeld, scrollsSoFar } from "../components/pressHeld";
 import { documentOf, type EditorStore } from "../store";
 import type { PdfItem } from "../store/types";
-import { figuresRead, indexGoing, indexProgress, onIndexGrown, wideLeft } from "./compoundIndex";
+import { figuresRead, indexGoing, indexProgress, indexStopped, onIndexGrown, wideLeft } from "./compoundIndex";
 import type { WorkspaceDocument } from "../document";
 import { setMembers } from "../workflow/entries";
 import { findSet } from "../workflow/flow";
@@ -31,8 +31,8 @@ import { conversationRooms, freeOutside, pageBoxes } from "./freePlace";
 import { comingIntoView } from "./appear";
 import { overlap } from "./thingBoxes";
 
-/** The sets filling now, by workspace and id (./compoundFills `fillKey`): what stops each listening to its PDFs' indexes, what reads them on, and what stands by one made now as it grows. */
-const filling = new Map<string, { stop: () => void; readOn: (pdfs: readonly PdfItem[]) => void; grows: Grows }>();
+/** The sets filling now, by workspace and id (./compoundFills `fillKey`): what stops each listening to its PDFs' indexes, what reads them on, what goes on with those stopped, and what stands by one made now as it grows. */
+const filling = new Map<string, { stop: () => void; readOn: (pdfs: readonly PdfItem[]) => void; goOn: () => void; grows: Grows }>();
 
 /** What is asked of a set made now each time rows are put in it: where it goes to have room for them (`off`), and that it is seen (`filled`). */
 type Grows = { off: (full: WorkspaceDocument, more: boolean) => { x: number; y: number } | null; filled: () => void };
@@ -183,8 +183,9 @@ function fillFrom(store: EditorStore, id: number, pdfs: readonly PdfItem[], grow
   const stops = new Map<string, () => void>();
   const say = () => {
     const parts = from.map(({ sha256, id: pdf, name, pages }): PdfFill => {
-      const progress = indexProgress(sha256) ?? { read: 0, of: pages.length };
-      return { sha256, pdf, read: progress.read, of: progress.of, reading: indexGoing(sha256), unread: unread.get(sha256) ?? [], pictures: figuresRead(sha256).flatMap((f) => (f.picture ? [f.page] : [])), wide: wideLeft(sha256), ...(from.length > 1 ? { name } : {}) };
+      const progress = indexProgress(sha256) ?? { read: 0, past: 0, of: pages.length };
+      const stopped = indexStopped(sha256);
+      return { sha256, pdf, ...progress, reading: indexGoing(sha256) && !stopped, ...(stopped ? { stopped: true as const } : {}), unread: unread.get(sha256) ?? [], pictures: figuresRead(sha256).flatMap((f) => (f.picture ? [f.page] : [])), wide: wideLeft(sha256), ...(from.length > 1 ? { name } : {}) };
     });
     const fill: CompoundFill = { ...parts[0], ...(parts.length > 1 ? { rest: parts.slice(1) } : {}) };
     useCompoundFills.setState((s) => ({ fills: { ...s.fills, [key]: fill } }));
@@ -257,9 +258,15 @@ function fillFrom(store: EditorStore, id: number, pdfs: readonly PdfItem[], grow
     if (from.length <= 1 && now.length > 1) reads.clear();
     from = now;
     for (const p of now) if (!stops.has(p.sha256)) stops.set(p.sha256, onIndexGrown(p.sha256, () => grown(p.sha256)));
+    inTurn(now);
+  };
+  const inTurn = (now: readonly PdfItem[]) => {
+    // (one stopped before this was asked is gone on with; one stopped since, its turn to come, is not begun again)
+    const before = new Set(now.filter((p) => indexStopped(p.sha256)).map((p) => p.sha256));
     const next = (k: number) => {
       const p = now[k];
       if (!p || !filling.has(key)) return;
+      if (indexStopped(p.sha256) && !before.has(p.sha256)) return next(k + 1);
       begun.add(p.sha256);
       void readCompounds(p.sha256, p.name, p.pages.length).then(() => {
         grown(p.sha256);
@@ -269,9 +276,15 @@ function fillFrom(store: EditorStore, id: number, pdfs: readonly PdfItem[], grow
     };
     next(0);
   };
-  filling.set(key, { stop: () => stops.forEach((stop) => stop()), readOn, grows });
+  filling.set(key, { stop: () => stops.forEach((stop) => stop()), readOn, goOn: () => inTurn(from.filter((p) => indexStopped(p.sha256))), grows });
   readOn(pdfs);
   say();
+}
+
+/** Set `id`'s PDFs whose analysis the person stopped gone on with, from where each was: the table's *Go on*. */
+export function compoundsGoOn(store: EditorStore, id: number): void {
+  const of = documentOf(store);
+  if (of) filling.get(fillKey(of, id))?.goOn();
 }
 
 /** The rows each state of a workspace's history gives set `id`, from what its PDFs gave (`given`): its one PDF's alone, or those of the ones its set is filled from, joined - worked out once for the states that ask alike. */

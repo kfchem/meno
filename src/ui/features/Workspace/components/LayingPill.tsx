@@ -1,4 +1,4 @@
-import { CornerPill, PillWords } from "../../../CornerStack";
+import { CornerPill, PillStop, PillWords } from "../../../CornerStack";
 import { Elapsed } from "../../../controls/Elapsed";
 import type { LayingLine } from "../layingOut";
 
@@ -8,9 +8,7 @@ export function LayingSaid({ line }: { line: LayingLine }) {
     <>
       <PillWords>{line.said}</PillWords>
       <Elapsed since={line.since} />
-      <button onClick={line.stop} className="rounded-full px-2 py-0.5 text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base">
-        Stop
-      </button>
+      <PillStop onClick={line.stop} />
     </>
   );
 }

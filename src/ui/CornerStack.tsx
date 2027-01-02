@@ -2,7 +2,8 @@
  * What stands at the page's bottom right: one stack, up from the corner
  * (./pageCorner), each thing over the one below it, the same distance
  * apart. At the bottom what a workspace says is under way (`InCorner`,
- * `CornerPill`: a structure made in 3D, atoms mapped), over it the notices
+ * `CornerPill`: a structure made in 3D, atoms mapped) and the PDFs being
+ * analyzed (./AnalysisPills), over it the notices
  * and the network's cards (./network/NetworkToasts). Nothing else is placed
  * there: a thing with a place of its own would lie on these, or under them.
  */
@@ -55,6 +56,15 @@ export function PillWords({ children, of = children }: { children: string; of?: 
         {children}
       </motion.span>
     </AnimatePresence>
+  );
+}
+
+/** A pill's *Stop*, at its right end: the same for whatever is under way. */
+export function PillStop({ onClick }: { onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="shrink-0 rounded-full px-2 py-0.5 text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base">
+      Stop
+    </button>
   );
 }
 

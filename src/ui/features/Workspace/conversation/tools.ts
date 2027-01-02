@@ -56,7 +56,7 @@ import { reactionsRead } from "../chem/atomMap";
 import { unitsDrawn } from "../chem/repeatUnits";
 import { cipAnswersOf, cipJobsOf, cipMarksFrom, cipSaid } from "../chem/cipMarks";
 import { labelTextOf } from "../utils/labelTyping";
-import { indexGoing, indexPlaces, indexWhole } from "../utils/compoundIndex";
+import { indexGoing, indexPlaces, indexStopped, indexWhole } from "../utils/compoundIndex";
 import { numbersIn } from "../utils/numbersLit";
 import { inScope, nameRead, seenId, selectedIn, structureHolding, wordsSeen, type InScope, type Scope, type Selected, type SeenId, type SeenKind } from "./scope";
 import { isFree, linkHeads, relationAtoms, type Relation } from "../../../../lib/chem/relation";
@@ -367,7 +367,7 @@ function relationsRead(d: WorkspaceDocument, s: InScope | undefined, ids: readon
 /**
  * A PDF's compounds as Meno holds them now (utils/compoundIndex `indexPlaces`): each number, where a structure in its figures is
  * numbered so, with the region of that figure and of the caption that gave the number - each place, a number drawn twice twice - in
- * the PDF's order, by page and then down and across it; and how much of the PDF they are from - the rest of it still being read, where it is. Nothing is read of the
+ * the PDF's order, by page and then down and across it; and how much of the PDF they are from - the rest of it still being analyzed, or stopped by the person, where it is. Nothing is read of the
  * PDF here: the table's `read` has its pages read first (./compounds `readAwhile`), as the person's Compounds as a set reads them.
  */
 function compoundsRead(sha256: string) {
@@ -383,7 +383,7 @@ function compoundsRead(sha256: string) {
   return {
     compounds,
     ...(all.length > COMPOUNDS_MOST ? { moreCompounds: all.length - COMPOUNDS_MOST } : {}),
-    compoundsFrom: indexWhole(sha256) ? "the whole PDF" : indexGoing(sha256) ? "the figures read so far, the rest of the PDF still being read" : "the figures read so far",
+    compoundsFrom: indexWhole(sha256) ? "the whole PDF" : indexStopped(sha256) ? "the figures analyzed so far, the person having stopped the analysis of the rest" : indexGoing(sha256) ? "the figures analyzed so far, the rest of the PDF still being analyzed" : "the figures analyzed so far",
   };
 }
 
