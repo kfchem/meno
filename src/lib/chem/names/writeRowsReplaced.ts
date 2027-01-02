@@ -97,6 +97,8 @@ export function withRows(m: IdentityInput, near: Near, inRing: readonly boolean[
     return best.map((b) => b.way);
   };
   let cut = -1;
+  // (most structures have no such chain anywhere, and nothing more is asked of them)
+  if (!rows((i) => able[i], null, []).length) return null;
   const substituent = (x: number, from: number): Way[] => {
     cut = from;
     const own = el(x) === "C" && able[x] && near[x].find((n) => n.to === from)?.order === 1 ? rows((i) => able[i] && i !== from && !capped(i), x, []) : [];
