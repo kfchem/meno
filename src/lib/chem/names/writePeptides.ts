@@ -148,7 +148,9 @@ function chainWritten(m: IdentityInput, groups: Groups, alone: boolean): string 
       if (own.has(to) || to === from) continue;
       // (the ring of 5-oxoproline, 3AA-15.2.6)
       const oxo = order === 2 && m.atoms[to].el === "O" && atoms[i].el === "C" && !alone && OXO.test(row.word) && atoms[i].locant === "5";
-      if ((order !== 1 && !oxo) || above.has(to)) return null;
+      // (a group on the nitrogen of a side chain by a double bond: arginine with its double bond drawn at the chain is a group on N-5 of ornithine)
+      const twice = order === 2 && m.atoms[to].el === "C" && atoms[i].el === "N" && !alone && i !== alpha && i !== end;
+      if ((order !== 1 && !oxo && !twice) || above.has(to)) return null;
       if (alone) {
         if (senior(hanging(to, own), !row.ester && atoms[end].el === "O")) return null;
         // (a hydrazine is no amino acid: 3-hydrazinylpropanoic acid)

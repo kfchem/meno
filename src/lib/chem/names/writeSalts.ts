@@ -8,6 +8,7 @@ import { CLASS, groupsOf } from "../perception/locantGroups";
 import { readName } from "./read";
 import * as say from "./refusals";
 import { amidiniumAt, chargeWays, ringedOf, sameButForCharge } from "./amidinium";
+import { bracketed } from "./brackets";
 import { bondsOf } from "./rings";
 import { beside, chargeOf, structureOf } from "./salts";
 import { TABLE } from "./table/index";
@@ -195,7 +196,7 @@ function endedAsAnions(name: string, charges: number, times: Times): string[] {
 function sugarAnions(name: string): string[] {
   const inRow = name.replace(NEU5AC_GROUP, (_, anomer: string) => `(${NEU5AC.rule(anomer)}${SUGAR_ENDS.osylonate.replace("%", NEU5AC.ring)})`).replace(ACIDS_IN_ROW, (_, w: string) => (w === "ur" ? SUGAR_ENDS.osyluronate : SUGAR_ENDS.osylonate).replace("%", "") + ")");
   // (a glycoside's in brackets, "(methyl ...osid)uronate", 2-Carb-22.2)
-  const ended = (w: string) => [w.replace(/^(.+osid)uronic acid$/, `($1)${SUGAR_ENDS.uronateAfter}`).replace(/onic acid$/, SUGAR_ENDS.onate)];
+  const ended = (w: string) => [w.replace(/^(.+osid)uronic acid$/, (_, glycoside: string) => bracketed(glycoside) + SUGAR_ENDS.uronateAfter).replace(/onic acid$/, SUGAR_ENDS.onate)];
   const made = [inRow, name].flatMap((w) => [...ended(w), w]);
   return [...new Set([...made.map(withAnions), ...made])].filter((w) => w !== name);
 }

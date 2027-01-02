@@ -72,10 +72,10 @@ describe("glycosides of uronic acids", () => {
     expect(written(`CC(=O)c1ccc(cc1)O${glc("b", 2, { six: ACID })}`)).toBe("4-acetylphenyl beta-D-glucopyranosiduronic acid");
     expect(written(`OC(=O)c1ccc(cc1)O${glc("b", 2, { six: ACID })}`)).not.toContain("osiduronic");
   });
-  it("the anion has the glycoside in brackets, with a row in it too (2-Carb-22.2)", () => {
+  it("the anion has the glycoside in brackets, with a row in it too (2-Carb-22.2, P-16.5.4)", () => {
     expect(written(`CO${glc("b", 1, { six: ANION })}`)).toBe("(methyl beta-D-glucopyranosid)uronate");
     const two = `CO${glc("b", 1, { six: ANION, o4: glc("b", 2, { six: ANION }) })}`;
-    expect(written(two)).toBe("(methyl (beta-D-glucopyranosyluronate)-(1->4)-beta-D-glucopyranosid)uronate");
+    expect(written(two)).toBe("[methyl (beta-D-glucopyranosyluronate)-(1->4)-beta-D-glucopyranosid]uronate");
   });
 });
 
