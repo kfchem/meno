@@ -18,6 +18,7 @@ import { coenzymeNamed } from "./coenzymes";
 import { nucleosideNamed } from "./nucleosides";
 import { peptideNamed, residuesApart } from "./peptides";
 import * as say from "./refusals";
+import { AMINOXIDE } from "./table/ions";
 import { ADDUCT } from "./table/simple";
 import { beside, chargeOf, saltRead, withCharge, type Role } from "./salts";
 import { signRead } from "./signs";
@@ -501,11 +502,18 @@ function lettersPart(...[name, ...more]: Parameters<typeof readPart>): NameRead 
 function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens | Ketals | OnHydroxy): NameRead {
   return oxygens ? partNow(name, role, plain, oxygens) : once(`part ${role} ${plain} ${name}`, () => partNow(name, role, plain));
 }
+/** Whether "aminoxide" is the older word for the oxide of an amine with three groups, "dimethylethylaminoxide" (P-62.5): as an ion of hydroxylamine the first group would be on the next one. */
+function oxideOfThree(name: string): boolean {
+  if (!(name.length > AMINOXIDE.length && name.toLowerCase().endsWith(AMINOXIDE))) return false;
+  const amine = readPart(`${name.slice(0, -AMINOXIDE.length)}amine`, "compound");
+  return "readings" in amine && amine.readings.some(({ input }) => input.atoms.every((a) => a.el !== "N" || !a.hs));
+}
 function partNow(name: string, role: Role, plain: boolean, oxygens?: Oxygens | Ketals | OnHydroxy): NameRead {
   const stopped = (said: string, at: number, to: number): NameRead => ({ stopped: { said, at, to } });
   const words = new Words(textOf(name));
   if (role === "compound" && UNCLEAR.has(words.text.low)) return stopped(say.unclear(name), 0, name.length);
   if (THIO_EITHER_WAY.test(words.text.low) || (role === "compound" && THIOL_OF_NOTHING.test(words.text.low))) return stopped(say.unclear(name), 0, name.length);
+  if (role !== "cation" && oxideOfThree(name)) return stopped(say.unclear(name), 0, name.length);
   const row = (words.text.low.match(TERPENYLS) ?? []).find((w) => !TABLE.some((r) => r.kind === "prefix" && r.word === w));
   if (row) return stopped(say.unclear(row), words.text.low.indexOf(row), words.text.low.indexOf(row) + row.length);
   let grammar = new Grammar(words);

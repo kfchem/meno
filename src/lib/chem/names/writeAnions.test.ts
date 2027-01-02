@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fromSmiles } from "../../layout/testdata/fromSmiles";
 import { identity, type IdentityInput } from "../identity";
 import { readName } from "./read";
-import { writeName } from "./write";
+import { writeName, writeNames } from "./write";
 
 const input = (smiles: string) => fromSmiles(smiles) as unknown as IdentityInput;
 const ids = (name: string) => { const r = readName(name); return "stopped" in r ? r.stopped.said : r.readings.map((x) => x.identity); };
@@ -126,4 +126,25 @@ describe("anions read by their names", () => {
     ["potassium ethyl xanthate", "[K+].CCOC(=S)[S-]"],
     ["lithium phenylacetylide", "[Li+].[C-]#Cc1ccccc1"],
   ])("%s", (name, smiles) => expect(ids(name)).toEqual([identity(input(smiles)).text]));
+});
+
+describe("the older word for an oxide of an amine is never read as an ion of hydroxylamine", () => {
+  // (P-62.5: an amine with three groups takes "N-oxide"; beside the name of a base "aminoxide" is that oxide, not a salt of hydroxylamine)
+  it.each(["atropine aminoxide", "trimethylamine aminoxide", "N-methylmorpholine aminoxide", "dimethylethylaminoxide", "diphenylmethylaminoxide", "dimethyldodecylaminoxide"])("%s is not read", (name) =>
+    expect(readName(name)).toHaveProperty("stopped"));
+  it.each([
+    ["sodium aminoxide", "[Na+].N[O-]"],
+    ["diethylaminoxide", "CCN(CC)[O-]"],
+    ["(diphenylmethyl)aminoxide", "[O-]NC(C1=CC=CC=C1)C1=CC=CC=C1"],
+    ["tert-butyl(methyl)aminoxide", "CC(C)(C)N(C)[O-]"],
+    ["2-hydroxyethylaminoxide", "OCCN[O-]"],
+  ])("%s is", (name, smiles) => expect(ids(name)).toEqual([identity(input(smiles)).text]));
+});
+
+describe("the anions of amino acids (P-103.2.4.2)", () => {
+  it.each([
+    ["glycinate", "NCC([O-])=O"],
+    ["L-alaninate", "C[C@H](N)C([O-])=O"],
+    ["sodium L-alaninate", "[Na+].C[C@H](N)C([O-])=O"],
+  ])("%s", (name, smiles) => expect(writeNames(input(smiles))).toMatchObject({ names: [{ name, preferred: false }, { preferred: false }] }));
 });

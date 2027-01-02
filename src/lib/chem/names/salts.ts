@@ -8,7 +8,7 @@ import type { Row } from "./table";
 import { alkaloidBefore, alkaloidSaid } from "./alkaloids";
 import { esterified, onlyBase } from "./derive";
 import * as say from "./refusals";
-import { CHOLINE, CHOLINE_ESTERS, WITH_HYDRIDE_IONS } from "./table/ions";
+import { AMINOXIDE, CHOLINE, CHOLINE_ESTERS, WITH_HYDRIDE_IONS } from "./table/ions";
 import { BASES_ON_ACID } from "./table/alkaloids";
 import { BITARTRATE } from "./table/everyday";
 import { LEAVES_ONE_ACID } from "./table/amino";
@@ -17,6 +17,9 @@ import { textOf, Words } from "./words";
 
 /** Whether what stands from `from` to `to` begins and ends with two marks of a kind: "bis(3-carboxypropanoate)", "bis[4-(methylcarbamoyl)benzoate]" (P-16.5.4). */
 const inMarks = (name: string, from: number, to: number): boolean => { const k = "([{".indexOf(name[from] ?? " "); return k >= 0 && name[to - 1] === ")]}"[k]; };
+
+/** Beside the name of a base "aminoxide" is the older word for its oxide, "atropine aminoxide" (P-62.5), and no salt of hydroxylamine. */
+const isOxideWord = (name: string): boolean => name.toLowerCase().endsWith(AMINOXIDE);
 
 export type Role = "compound" | "cation" | "anion";
 type Stop = { said: string; at: number; to: number };
@@ -169,7 +172,7 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
     if (/\d/.test(text[from])) return beside;
     const [base, acid] = [read(alkaloid.name, "compound"), ionAt(from, name.length, "anion")];
     if ("stopped" in acid) return acid;
-    if ("stopped" in base || acid.counted) return beside;
+    if ("stopped" in base || acid.counted || isOxideWord(name)) return beside;
     // (a known compound without a nitrogen is no base: with an acid's name after it, it is the ester, as "testosterone acetate")
     if (base.ways.every((w) => !w.atoms.some((a) => a.el === "N"))) {
       const esters = base.ways.flatMap((b) => acid.ways.flatMap((w) => acidOf(w) ?? []).flatMap((a) => esterified(b, a, 1) ?? []));
@@ -184,7 +187,7 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
   if (!cations.length) {
     // (the name of a base and that of an acid's anion, as on labels: "guanidine acetate" is the salt with one of each, P-77.1.1 has "guanidinium")
     const acid = ionAt(last, name.length, "anion");
-    if ("stopped" in acid || /^(?:di|pyro|tri)phosphate$/i.test(name.slice(last))) return null;
+    if ("stopped" in acid || isOxideWord(name) || /^(?:di|pyro|tri)phosphate$/i.test(name.slice(last))) return null;
     const base = read(name.slice(0, last - 1), "compound");
     if ("stopped" in base || !base.ways.every(onlyBase)) return null;
     const acids = acid.ways.flatMap((w) => acidOf(w) ?? []);
