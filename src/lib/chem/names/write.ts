@@ -157,6 +157,8 @@ function compare(p: readonly number[], q: readonly number[]): number {
 }
 /** The numbers of many, those of a group over two places ("4,5-epoxy") each for itself. */
 const ranks = (locants: readonly string[]): number[][] => locants.flatMap((l) => l.split(",")).map(rank);
+/** Of two lists of places the lower at the first difference, a list that ends before the other first. */
+const lower = (p: readonly number[][], q: readonly number[][]): number => p.map((x, i) => (q[i] ? compare(x, q[i]) : 1)).find((d) => d) || p.length - q.length;
 const byLocant = (p: string, q: string) => compare(rank(p), rank(q));
 const byLetters = (p: Part, q: Part) => (letters(p) < letters(q) ? -1 : letters(p) > letters(q) ? 1 : Number(!!q.heavy) - Number(!!p.heavy) || compare(numbers(p), numbers(q)) || (p.text < q.text ? -1 : p.text > q.text ? 1 : 0));
 
@@ -1612,11 +1614,11 @@ function peptideDrafted(input: IdentityInput, written = peptideWritten, whole?: 
     if (!lone.has(key)) lone.set(key, writer.part(x, from));
     return lone.get(key)!;
   };
-  const placed = (items: Parameters<Groups["cited"]>[0]) => cited(items.map(({ locant, x, from, text }) => ({ locant, part: text ? { text, plain: false, grouped: true, sure: false } : part(x, from) })), () => true).text;
+  const placed = (items: Parameters<Groups["cited"]>[0]) => cited(items.map(({ locant, x, from, text }) => ({ locant, part: text ? { text, plain: false, grouped: true, sure: false } : part(x, from) })), () => true);
   try {
     // (the parent of the whole needs no name here, so a long chain is no matter of its numbers)
     writer = new Writer(m, false, undefined, true, whole);
-    return written(m, { name: (x, from) => writer.part(x, from).text, cited: placed, centre: (x) => writer.centres.get(x), times: (n) => times(n, false) });
+    return written(m, { name: (x, from) => writer.part(x, from).text, cited: placed, centre: (x) => writer.centres.get(x), times: (n) => times(n, false), lower: (p, q) => lower(ranks(p), ranks(q)) });
   } catch (e) {
     if (e instanceof NoName) return null;
     throw e;
@@ -1782,8 +1784,7 @@ function onLaid(m: IdentityInput, lists: readonly Laying[][], of: ByClass["of"],
         return [];
       }
     });
-    const numbers = (p: number[][], q: number[][]) => p.map((x, i) => (q[i] ? compare(x, q[i]) : 1)).find((d) => d) ?? p.length - q.length;
-    made.sort((p, q) => p.by.map((x, i) => numbers(x, q.by[i])).find((d) => d) || Number(p.ent) - Number(q.ent) || (p.name < q.name ? -1 : p.name > q.name ? 1 : 0));
+    made.sort((p, q) => p.by.map((x, i) => lower(x, q.by[i])).find((d) => d) || Number(p.ent) - Number(q.ent) || (p.name < q.name ? -1 : p.name > q.name ? 1 : 0));
     for (const { name, operations } of made) {
       const own: ByClass = { name, sure: false, of, operations };
       if (reads(name)) return own;

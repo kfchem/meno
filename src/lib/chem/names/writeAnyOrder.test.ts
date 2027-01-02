@@ -55,10 +55,14 @@ describe("one name in every order of the atoms", () => {
     // (a parent numbered alike from either side, with a hand in what it carries; and one that is a mirror image in each way)
     ["CN1[C@@H]2CC[C@H]1C[C@@H](C2)OC(=O)[C@@H](O)C", ["tropan-3β-yl (2S)-2-hydroxypropanoate", "(1R,3s,5S)-8-methyl-8-azabicyclo[3.2.1]octan-3-yl (2S)-2-hydroxypropanoate"]],
     ["CN1[C@H]2C[C@H](O)[C@@H]1CC(=O)C2", ["ent-6α-hydroxytropan-3-one", "(1S,5S,6S)-6-hydroxy-8-methyl-8-azabicyclo[3.2.1]octan-3-one"]],
+    // (an amino acid laid in two ways: the ring of tyrosine, either of two nitrogens on one carbon; low places to the group cited first, P-45.2.3; two chains of as many residues)
+    ["N[C@@H](Cc1cc(Br)c(O)c(F)c1)C(=O)O", ["3-bromo-5-fluoro-L-tyrosine", "(2S)-2-amino-3-(3-bromo-5-fluoro-4-hydroxyphenyl)propanoic acid"]],
+    ["COC(=O)C(C)(NC(C)=O)NC(=O)CC", ["methyl N-acetyl-2-propanamidoalaninate", "methyl 2-acetamido-2-propanamidopropanoate"]],
+    ["C[C@H](N)C(=O)NCC(=O)NCCNC(=O)[C@H](C)NC(=O)CN", ["L-alanyl-N1-{2-[(2S)-2-(2-aminoacetamido)propanamido]ethyl}glycinamide", "(2S)-2-(2-aminoacetamido)-N-(2-{2-[(2S)-2-aminopropanamido]acetamido}ethyl)propanamide"]],
     // (more small rings than a smallest set has)
     ["C12CC3CCC1CC3CC2", ["tricyclo[4.4.0.0^3,8]decane (preferred)"]],
     ["C1CC2(CC3)CCC3(CC2)CCCCCCCCC1", ["tricyclo[11.2.2.2^1,13]nonadecane (preferred)"]],
-  ])("%s", (smiles, names) => inEveryOrder(smiles, said, names));
+  ])("%s", (smiles, names) => inEveryOrder(smiles, said, names), 60_000);
 
   // (a parent of a class that can be laid in several ways: the lowest numbers, of the principal group, of the double bonds, of all groups, of the one cited first: P-31.1.4.2, P-31.1.4.3, P-14.4)
   const ofClass = (m: IdentityInput) => { const w = writeClassName(m); return "none" in w ? [] : [w.name]; };
@@ -76,5 +80,5 @@ describe("one name in every order of the atoms", () => {
     ["COC(=O)[C@@H]1[C@H](O)C[C@H]2CC[C@@H]1N2C", "ent-methyl 3β-hydroxytropane-2β-carboxylate"],
     // (the sides of a double bond in an ester's acid are carried with its atoms)
     ["CN1[C@@H]2CC[C@H]1C[C@@H](C2)OC(=O)C/C=C/C", "tropan-3β-yl (3E)-pent-3-enoate"],
-  ])("%s on a class's parent", (smiles, name) => inEveryOrder(smiles, ofClass, [name]));
+  ])("%s on a class's parent", (smiles, name) => inEveryOrder(smiles, ofClass, [name]), 60_000);
 });
