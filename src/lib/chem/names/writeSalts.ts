@@ -673,13 +673,25 @@ function asOneIon(m: IdentityInput, written: (m: IdentityInput) => Written): Wri
   return read && "readings" in read && drawnTwoWays(read.readings, m) ? made : written(m);
 }
 
+/** The names read back while one structure is named: the drawings of its ion, and the ways tried for each, ask for the same ones again. */
+const asked = new Map<string, ReturnType<typeof readName>>();
+const readOnce = (word: string): ReturnType<typeof readName> => {
+  const known = asked.get(word);
+  if (known) return known;
+  const read = readName(word);
+  asked.set(word, read);
+  return read;
+};
+/** They are kept no longer than the structure is named. */
+export const forgetAsked = (): void => asked.clear();
+
 /** An ion alone, or a zwitterion, by a name that is read back as it. */
 export const ionWritten = (m: IdentityInput, draft: Draft, times: Times, ofClass = false): Written => asOneIon(m, (of) => ionAsDrawn(of, draft, times, ofClass));
 function ionAsDrawn(m: IdentityInput, draft: Draft, times: Times, ofClass: boolean): Written {
   if (m.groups?.length) return { none: say.noConfiguration };
   if (chargeShared(m)) return { none: say.noIons };
   const key = identity(m).text;
-  const same = (word: string) => { const r = readName(word); return "readings" in r && ((r.readings.length === 1 && (r.readings[0].identity === key || sameOnLikeAtoms(r.readings[0].input, m))) || drawnTwoWays(r.readings, m)); };
+  const same = (word: string) => { const r = readOnce(word); return "readings" in r && ((r.readings.length === 1 && (r.readings[0].identity === key || sameOnLikeAtoms(r.readings[0].input, m))) || drawnTwoWays(r.readings, m)); };
   const charge = chargeOf(m);
   // (the word for an ester's anion is a part of many names: the charge is said behind it, P-65.6.2.3.2)
   const number = charge && `(${Math.abs(charge)}${charge < 0 ? "-" : "+"})`;
@@ -735,7 +747,7 @@ function saltAsDrawn(m: IdentityInput, draft: Draft, times: Times, ofClass?: (io
     const reads = (ion: IdentityInput, word: string) => {
       const key = identity(ion).text;
       const [c, a] = k.charge > 0 ? [word, PROBE(-1)] : [PROBE(1), word];
-      const r = readName(`${c} ${a}`);
+      const r = readOnce(`${c} ${a}`);
       if (!("readings" in r)) return false;
       if (r.readings.length === 1) return partsOf(r.readings[0].input).some((p) => identity(p).text === key || sameOnLikeAtoms(p, ion));
       const ions = r.readings.flatMap((x) => partsOf(x.input).filter((p) => chargeOf(p) === k.charge).slice(0, 1)).map((input) => ({ input, identity: identity(input).text }));

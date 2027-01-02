@@ -20,7 +20,7 @@ import { hydrideUnsettled } from "./writeHydrides";
 import { aminoAcidWritten, endOfAminoAcid, peptideWritten, type Groups } from "./writePeptides";
 import { chargeElsewhereToo, drawingsOf, ringedOf, sameButForCharge } from "./amidinium";
 import { flavyliumPlain, flavyliumWritten } from "./writeFlavylium";
-import { chargedFirst, discharged, drawnTwoWays, ionNamed, lettersUp, ionWritten, saltWritten, systemOf, type Charges, type Likeness } from "./writeSalts";
+import { forgetAsked, chargedFirst, discharged, drawnTwoWays, ionNamed, lettersUp, ionWritten, saltWritten, systemOf, type Charges, type Likeness } from "./writeSalts";
 import { hasRows, withRows } from "./writeRowsReplaced";
 import { aboutOneGroup, centreKey, likeParts, nearOf, stepInwards, type Link, type Split } from "./writeMultiplied";
 import { JOINING } from "./table/centres";
@@ -2477,6 +2477,10 @@ export function writeClassName(input: IdentityInput): { name: string } | { none:
 
 /** The name of a structure, or why there is none. */
 export function writeName(drawn: IdentityInput): NameWritten {
+  try { return nameOf(drawn); } finally { forgetAsked(); }
+}
+
+function nameOf(drawn: IdentityInput): NameWritten {
   const input = withTied(drawn);
   // (a peptide by its residues, P-103.3: no name of the chapter on natural products is said to be the preferred one, P-100)
   const chain = peptideDrafted(input);
@@ -2605,6 +2609,10 @@ export const classFirst = ({ of, operations }: Pick<ByClass, "of" | "operations"
  * preferred one where there is one of its class: the rules name no preferred one for such compounds (P-100).
  */
 export function writeNames(drawn: IdentityInput): NamesWritten {
+  try { return namesOfDrawn(drawn); } finally { forgetAsked(); }
+}
+
+function namesOfDrawn(drawn: IdentityInput): NamesWritten {
   const input = withTied(drawn);
   const made = namesOf(input);
   // (a structure with no name as it is drawn: a hand drawn may say one that is not, or nothing)

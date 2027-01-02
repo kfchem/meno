@@ -86,6 +86,14 @@ describe("an ion with very many drawings", () => {
   }, 30_000);
 });
 
+describe("an N beside an O with the charge that answers its own", () => {
+  // (a nitro group, an N-oxide, a nitrone: no charge to be shared, so the one drawing there is)
+  it.each(["CN(C)c1cc[n+]([O-])cc1", "CN(C)C=CC=[N+](C)[O-]", "CN(C)C=[N+](C)[O-]", "Cn1cc[n+]([O-])c1", "CN(C)c1ccc([N+](=O)[O-])cc1"])("%s stays as it is drawn", (s) => {
+    const m = hydrogensFolded(input(s)), { named, others } = drawingsOf(m);
+    expect([...named, ...others].map((w) => identity(w).text)).toEqual([identity(m).text]);
+  });
+});
+
 describe("what has a name of its own by each drawing still", () => {
   it.each([
     // (a charge that no double bonds lead to another atom)

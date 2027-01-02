@@ -131,7 +131,8 @@ export function anionElsewhereToo(m: IdentityInput): boolean {
 /** Whether a charge drawn on `i` is one that its double bonds can share: an N with one, O or S with one in its ring, or a carbon with three single bonds (drawn so, a dye's). */
 function mobile(m: IdentityInput, i: number, within: readonly boolean[]): boolean {
   const on = m.bonds.flatMap((b, k) => (b.a === i || b.b === i ? [k] : [])), twice = on.filter((k) => m.bonds[k].order > 1);
-  if (m.atoms[i].charge !== 1) return false;
+  // (the N of a nitro group, an N-oxide or a nitrone has the O- it stands beside: one neutral group)
+  if (m.atoms[i].charge !== 1 || on.some((k) => (m.atoms[other(m.bonds[k], i)].charge ?? 0) < 0)) return false;
   if (m.atoms[i].el === "C") return !twice.length && on.length + (m.atoms[i].hs ?? 0) === 3;
   return twice.length === 1 && m.bonds[twice[0]].order === 2 && (m.atoms[i].el === "N" || (CHALCOGEN.test(m.atoms[i].el) && within[twice[0]]));
 }
