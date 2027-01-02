@@ -130,12 +130,17 @@ function chargedFirst(m: IdentityInput, charged: readonly number[], ringed: read
   const own = new Set(every.flatMap((g) => (g.rank === CLASS.carbonicAcid && g.atoms.some((x) => charged.includes(x)) ? g.atoms : [])));
   const others = every.filter((g) => !g.atoms.some((x) => charged.includes(x) || own.has(x)));
   const out = new Set(others.flatMap((g) => g.atoms.filter((x) => !ringed[x] && (m.atoms[x].el !== "C" || (x === g.carbon && (g.rank === CLASS.carboxylicAcid || g.rank === CLASS.nitrile))))));
+  let unsettled = false;
   // (the hydroxy of an oxime goes with its N: "(hydroxyimino)methyl", P-68.3.1.1.2)
-  for (const b of m.bonds) for (const [n, o] of [[b.a, b.b], [b.b, b.a]]) if (out.has(n) && m.atoms[n].el === "N" && m.atoms[o].el === "O" && !ringed[o] && !charged.includes(o)) out.add(o);
+  for (const b of m.bonds) for (const [n, o] of [[b.a, b.b], [b.b, b.a]]) if (out.has(n) && m.atoms[n].el === "N" && m.atoms[o].el === "O" && !ringed[o] && !charged.includes(o)) {
+    out.add(o);
+    // (of an amide with a hydroxy on its N the prefix, "hydroxycarbamoyl", is not settled here)
+    if (!m.bonds.some((d) => d.order === 2 && (d.a === n || d.b === n))) unsettled = true;
+  }
   const more = m.atoms.map(() => 0);
   // (carboxy and cyano are groups with their carbon, P-65.1.2.2.3: that one is out of the chain too)
   // (a =O on a ring changes where the ring has its hydrogen, which the likeness does not show)
-  let all = others.every((g) => g.rank > CLASS.imine || g.atoms.some((x) => out.has(x)));
+  let all = !unsettled && others.every((g) => g.rank > CLASS.imine || g.atoms.some((x) => out.has(x)));
   for (const b of m.bonds) for (const [x, c] of [[b.a, b.b], [b.b, b.a]]) if (out.has(x) && !out.has(c)) { more[c] += b.order - 1; if (b.order > 1 && ringed[c]) all = false; }
   // (an amino acid's ion has a name of its own, P-103.2.4.2, which is not written)
   const beside = (x: number) => m.bonds.flatMap((b) => (b.a === x ? [b.b] : b.b === x ? [b.a] : []));

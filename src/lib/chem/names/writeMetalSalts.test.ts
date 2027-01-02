@@ -49,4 +49,5 @@ describe("cations with an oxime on them", () => {
     ["C[n+]1ccccc1/C=N/O.[I-]", "2-[(E)-(hydroxyimino)methyl]-1-methylpyridin-1-ium iodide"],
     ["C[N+](C)(C)CC(C)=NO", "2-(hydroxyimino)-N,N,N-trimethylpropan-1-aminium"],
   ])("%s: %s", (smiles, name) => expect(written(smiles)[0]).toBe(name));
+  it("does not say that the prefix of a hydroxamic acid is the preferred one", () => expect(written("C[n+]1ccc(C(=O)NO)cc1")).toEqual(["4-(hydroxycarbamoyl)-1-methylpyridin-1-ium", false]));
 });
