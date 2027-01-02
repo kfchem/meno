@@ -43,6 +43,7 @@ import { sugarNucleotideNamed } from "./sugarNucleotides";
 import { AROMATIC_NAMES } from "./table/aromaticNames";
 import { ALKALOIDS } from "./table/alkaloids";
 import { otherwise, understood } from "./understood";
+import { onTheirNitrogen } from "./unplacedOnNitrogen";
 import { onEnds } from "./meantOnEnds";
 import { ANION_OF_ACID, MEANT_FIRST, THIO_EITHER_WAY, THIOL_OF_NOTHING, TOLUENE, UNCLEAR, WHOLE_ON_EACH, WORDS_MEANT_FIRST } from "./table/everyday";
 import { STEROID_NAMES } from "./table/steroidNames";
@@ -212,7 +213,7 @@ function wholeNow(typed: string): NameRead {
   const of = (r: NameRead) => ("stopped" in r ? [] : r.readings);
   const meant = [...(first === null ? [] : [first]), ...names].flatMap((name) => of(readWhole(name)));
   if (meant.length && !others) return { readings: eachOnce(meant.map((r) => r.input)) };
-  const all = glycosidesMeant(typed.trim(), wholeOnEach(typed, readGiven(typed)));
+  const all = onTheirNitrogen(typed.trim(), glycosidesMeant(typed.trim(), wholeOnEach(typed, readGiven(typed))), readWhole, eachOnce);
   const older = "stopped" in all && !meant.length && !THIOL_OF_NOTHING.test(low) ? otherwise(typed.trim(), readWhole) : null;
   if (older) return older;
   return meant.length ? { readings: eachOnce([...meant, ...of(all)].map((r) => r.input)) } : all;
