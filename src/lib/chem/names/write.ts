@@ -7,6 +7,7 @@ import { hydrogensFolded, identity, symmetryOrbits, type IdentityInput } from ".
 import { oxoBonding } from "../perception/bondingNumber";
 import { valencesAt } from "../perception/hydrogens";
 import { AROMATIC_BOND, kekuleOrders } from "../perception/kekule";
+import { eitherWay, leastDoubles } from "../perception/leastDoubles";
 import { joinedAlike, namingOf, type BridgedSystem, type Naming, type PartWord, type SystemAlone, type Way } from "../perception/locants";
 import { CLASS, groupsOf, type Group } from "../perception/locantGroups";
 import { readName } from "./read";
@@ -244,6 +245,8 @@ class Writer {
   private readonly near: { to: number; order: number; bond: number }[][];
   readonly centres = new Map<number, string>();
   private readonly sides = new Map<number, string>();
+  /** The bonds an aromatic ring may have single or double, once they are asked for. */
+  private either?: ReadonlySet<string>;
   readonly naming: Naming;
   constructor(private readonly m: IdentityInput, turned = false, seen: Likeness = m, parented = false, private readonly whole?: Whole, private readonly heavy?: Heavy, apart = false, cage = false) {
     if (m.atoms.length > MOST_ATOMS) throw new NoName(say.tooLarge);
@@ -642,8 +645,8 @@ class Writer {
   }
   /**
    * A bridged ring by its descriptor (P-23.2), or a spiro one (P-24.2), its atoms in place of carbon before it (P-23.3.1). Not said to be preferred: a skeleton with
-   * a name of its own that has other atoms or double bonds, one with the double bonds of a benzene ring, whose places hang on how they are
-   * drawn, a double bond that needs two locants, three rings or more with other atoms than carbon, and the skeletons of terpenes, tropanes,
+   * a name of its own that has other atoms or double bonds, one with three double bonds or more, as a benzene ring has (a phane's name or a
+   * fused one may come before it, P-52.2.4.1, P-52.2.5), a double bond that needs two locants, three rings or more with other atoms than carbon, and the skeletons of terpenes, tropanes,
    * penams and cephams (P-101.2.7); nor a spiro system without carbon (P-24.2.4.2, P-24.2.4.3); nor one that holds two rings of five atoms
    * or more with one bond in common, whose bridged fused name comes before it (P-25.4, P-52.2.4.1).
    */
@@ -770,12 +773,18 @@ class Writer {
   }
 
   private unsaturated(w: Way): { order: number; locant: string }[] {
-    // (a double bond to an atom that is not the next one has the other's locant too, P-31.1.4.2)
-    if (this.caged(w)) return this.inside(w).flatMap(({ a, b }) => {
-      const [low, high] = a < b ? [a, b] : [b, a];
-      const order = this.near[w.atoms[low]].find((n) => n.to === w.atoms[high])!.order;
-      return order > 1 ? [{ order, locant: high === low + 1 ? w.locants[low] : `${w.locants[low]}(${w.locants[high]})` }] : [];
-    }).sort((p, q) => byLocant(p.locant, q.locant));
+    // (a double bond to an atom that is not the next one has the other's locant too, P-31.1.4.2; an aromatic ring's are those its name says, however it is drawn)
+    const caged = this.caged(w);
+    const inside = caged || (w.kind === "ring" && !w.rings) ? this.inside(w) : [];
+    if (caged || (inside.length && inside.length === w.atoms.length)) {
+      this.either ??= eitherWay(this.m.atoms.length, this.m.bonds, (i) => this.sides.has(i));
+      const placed = inside.map(({ a, b }) => ({ a, b, order: this.near[w.atoms[a]].find((n) => n.to === w.atoms[b])!.order, either: this.either!.has([w.atoms[a], w.atoms[b]].sort((p, q) => p - q).join()) }));
+      return leastDoubles(placed).map(({ a, b, order }) => {
+        const [low, high] = a < b ? [a, b] : [b, a];
+        // (the last atom of one ring and its first: the last one's locant)
+        return { order, locant: high === low + 1 ? w.locants[low] : caged ? `${w.locants[low]}(${w.locants[high]})` : w.locants[high] };
+      }).sort((p, q) => byLocant(p.locant, q.locant));
+    }
     return w.atoms.flatMap((a, i) => {
       const next = w.atoms[i + 1] ?? (w.kind === "ring" ? w.atoms[0] : -1);
       const order = this.near[a].find((n) => n.to === next)?.order ?? 1;
@@ -1637,7 +1646,10 @@ function natural(m: IdentityInput): boolean {
     }
     return false;
   };
-  return m.atoms.some((a, i) => (a.el === "N" && cyclic(i)) || (rings(m) > 2 && angular(i)) || sugar(i) || chainOfSugar(i) || sphingoid(i) || phospholipid(i) || (acyl(i) && near[i].some((n) => el(n.to) === "N" && residue(n.to, i)) && near[i].some((a) => el(a.to) === "C" && near[a.to].some((n) => n.order === 1 && el(n.to) === "N"))));
+  // (the nitrogen of an amino acid's carbon: not a pyridine's, whose bond may be drawn single as well as double)
+  let either: ReadonlySet<string> | undefined;
+  const amino = (c: number) => near[c].some((n) => n.order === 1 && el(n.to) === "N" && !(either ??= eitherWay(m.atoms.length, m.bonds)).has([c, n.to].sort((p, q) => p - q).join()));
+  return m.atoms.some((a, i) => (a.el === "N" && cyclic(i)) || (rings(m) > 2 && angular(i)) || sugar(i) || chainOfSugar(i) || sphingoid(i) || phospholipid(i) || (acyl(i) && near[i].some((n) => el(n.to) === "N" && residue(n.to, i)) && near[i].some((a) => el(a.to) === "C" && amino(a.to))));
 }
 
 /** The bonds of an atom whose charge is said at the end of the name and left off while the rest is written. */

@@ -75,7 +75,8 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
   const el = (i: number) => atoms[i].el;
   const hs = (i: number) => atoms[i].hs;
   const heavy = (i: number) => el(i) !== "H";
-  const doubleTo = (i: number, e: string) => around[i].find((x) => x.order === 2 && el(x.to) === e)?.to;
+  // (not the O+ or S+ of a pyrylium or xanthylium ring, which is bound on both sides: no ketone, whichever of its bonds is drawn double)
+  const doubleTo = (i: number, e: string) => around[i].find((x) => x.order === 2 && el(x.to) === e && !((atoms[x.to].charge ?? 0) > 0 && around[x.to].length > 1))?.to;
   const singles = (i: number) => around[i].filter((x) => x.order === 1 && heavy(x.to)).map((x) => x.to);
   const out: Group[] = [];
   const used = new Set<number>();

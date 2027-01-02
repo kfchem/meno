@@ -211,25 +211,47 @@ export function said(m: IdentityInput, l: Laid, natural = false): Steroid | { no
   };
 }
 
-/** The same structure with its aromatic rings drawn so that the double bonds have the places a name gives them: the low ones, and one number before two, 1,3,5(10) and 5,7,9 (3S-2.5 and its examples). */
+/** Of two lists of places as long, the one that is lower where they first differ. */
+export const earlier = (p: readonly number[], q: readonly number[]): number => p.map((x, i) => x - q[i]).find((d) => d) ?? 0;
+
+/** The ways the double bonds of the rings of six among `of` can be drawn: of a parent's own rings alone, so that a phenyl on it takes no part. */
+export function drawings(m: IdentityInput, of: readonly number[]): number[][] {
+  const inside = new Set(of);
+  const around = m.atoms.map((_, i) => (inside.has(i) ? m.bonds.flatMap((b, k) => (b.a === i ? [[b.b, k]] : b.b === i ? [[b.a, k]] : [])).filter(([to]) => inside.has(to)) : []));
+  const sixes = new Map<string, number[]>();
+  const go = (path: number[], via: number[]): void => {
+    for (const [to, k] of around[path[path.length - 1]]) {
+      if (path.length === 6 && to === path[0]) sixes.set([...via, k].sort((p, q) => p - q).join(), [...via, k]);
+      if (path.length < 6 && to > path[0] && !path.includes(to)) go([...path, to], [...via, k]);
+    }
+  };
+  m.atoms.forEach((_, i) => go([i], []));
+  const first = m.bonds.map((b) => b.order);
+  const seen = new Map([[first.join(), first]]);
+  for (const orders of seen.values()) for (const ring of sixes.values()) {
+    if (seen.size > 64 || ring.some((b, i) => orders[b] + orders[ring[(i + 1) % 6]] !== 3)) continue;
+    const turned = orders.map((o, i) => (ring.includes(i) ? 3 - o : o));
+    seen.set(turned.join(), turned);
+  }
+  return [...seen.values()];
+}
+
+/**
+ * The same structure with its aromatic rings drawn so that the double bonds have the places a name gives them: the fewest with two numbers
+ * (P-31.1.4.2 (1)), then the low ones, and one number before two, 1,3,5(10) and 5,7,9 (3S-2.5 and its examples).
+ */
 export function placedDoubleBonds(m: IdentityInput, s: Steroid): IdentityInput {
   const n = (a: number) => parseFloat(s.locants[s.atoms.indexOf(a)].replace("^", "."));
-  const ids = new Map(m.bonds.flatMap((b, i) => [[`${b.a},${b.b}`, i], [`${b.b},${b.a}`, i]] as const));
   const parent = s.atoms.filter((a) => s.locants[s.atoms.indexOf(a)]);
-  const sixes = [[1, 2, 3, 4, 5, 10], [5, 6, 7, 8, 9, 10], [8, 14, 13, 12, 11, 9]].map((r) => r.map((x) => parent.find((a) => n(a) === x)!)).map((r) => r.map((a, i) => ids.get(`${a},${r[(i + 1) % 6]}`)!));
-  const list = (orders: readonly number[]) => orders.flatMap((o, i) => {
-    const [a, b] = [m.bonds[i].a, m.bonds[i].b];
-    if (o !== 2 || !parent.includes(a) || !parent.includes(b)) return [];
-    const [low, high] = [Math.min(n(a), n(b)), Math.max(n(a), n(b))];
-    return [low * 100 + (high === low + 1 ? 0 : high)];
-  }).sort((p, q) => p - q);
-  const seen = new Map([[m.bonds.map((b) => b.order).join(), m.bonds.map((b) => b.order)]]);
-  for (const orders of seen.values()) for (const ring of sixes) {
-    if (ring.some((b, i) => b == null || orders[b] + orders[ring[(i + 1) % 6]] !== 3)) continue;
-    const turned = orders.map((o, i) => (ring.includes(i) ? 3 - o : o));
-    if (!seen.has(turned.join())) seen.set(turned.join(), turned);
-  }
-  const before = (p: number[], q: number[]) => p.map((x, i) => x - q[i]).find((d) => d) ?? 0;
-  const best = [...seen.values()].sort((p, q) => before(list(p), list(q)))[0];
+  const list = (orders: readonly number[]) => {
+    const said = orders.flatMap((o, i) => {
+      const [a, b] = [m.bonds[i].a, m.bonds[i].b];
+      if (o !== 2 || !parent.includes(a) || !parent.includes(b)) return [];
+      const [low, high] = [Math.min(n(a), n(b)), Math.max(n(a), n(b))];
+      return [low * 100 + (high === low + 1 ? 0 : high)];
+    }).sort((p, q) => p - q);
+    return [said.filter((x) => x % 100).length, ...said];
+  };
+  const best = drawings(m, parent).sort((p, q) => earlier(list(p), list(q)))[0];
   return { ...m, bonds: m.bonds.map((b, i) => ({ ...b, order: best[i] })) };
 }

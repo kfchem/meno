@@ -22,6 +22,7 @@ import { factsOf } from "./facts";
 import { oxoBonding } from "./bondingNumber";
 import { valencesAt } from "./hydrogens";
 import { kekuleOrders, AROMATIC_BOND } from "./kekule";
+import { eitherWay, leastDoubles } from "./leastDoubles";
 import { LOCANT_PARENTS, type EntryLocant } from "./locantParents";
 import { aboutLarge, orientations, type Numbered } from "./locantFusion";
 import { vonBaeyer } from "./vonBaeyer";
@@ -157,6 +158,8 @@ type Ctx = {
   someAlike?: boolean;
   /** Each heavy atom's hydrogens of a given mass number (2H, 3H), the heaviest: 0 where it has none. */
   labelledH: number[];
+  /** The bonds an aromatic ring may have single or double (`eitherWay`), once they are asked for. */
+  either?: ReadonlySet<string>;
 };
 
 function contextOf(input: LocantsInput): Ctx {
@@ -652,62 +655,32 @@ function indicatedSet(c: Ctx, atoms: readonly number[], cand: Candidate, k: numb
   return out && out.length === k ? out.map((a) => key.get(a)!) : null;
 }
 
-/** A multiple bond's locant in an ane-named unit: its lower-numbered atom's, compound where its atoms are not numbered one after the other. */
-function multipleBonds(c: Ctx, cand: Candidate, unit: ReadonlySet<number>, ord: (a: number, b: number) => number = (a, b) => orderOf(c, a, b)): { key: Key; compound: boolean; triple: boolean }[] {
-  const key = keyIn(cand);
-  const place = new Map(cand.atoms.map((a, k) => [a, k]));
-  const out: { key: Key; compound: boolean; triple: boolean }[] = [];
-  for (const a of cand.atoms) {
-    for (const b of c.around[a]) {
-      if (!unit.has(b) || place.get(b)! < place.get(a)!) continue;
-      const o = ord(a, b);
-      if (o < 2) continue;
-      out.push({ key: key.get(a)!, compound: place.get(b)! - place.get(a)! !== 1, triple: o === 3 });
-    }
-  }
-  return out;
-}
+type Multiple = { key: Key; /** The place of its other atom, said where it is not the next one: a compound locant. */ other?: Key; triple: boolean };
 
 /**
- * A benzene ring inside an ane-named unit is compared over its Kekule forms, never the drawn one (K1; P-14.4's
- * bicyclo[4.1.0]hepta-1,3,5-triene): each form of each such ring tried, the best kept. The drawn bonds are not changed.
+ * The multiple bonds' locants in an ane-named unit, each its lower-numbered atom's. Those of an aromatic ring are never the drawn ones
+ * (K1; P-14.4's bicyclo[4.1.0]hepta-1,3,5-triene): they are the lowest that its arrangements give (`leastDoubles`), as the name says them.
  */
-function bestOverForms(c: Ctx, cand: Candidate, unit: ReadonlySet<number>): ReturnType<typeof multipleBonds> {
-  const benzenes = c.rings.filter((r) => r.length === 6 && r.every((a) => unit.has(a) && c.input.atoms[a].el === "C") && isBenzene(c, r));
-  let best: ReturnType<typeof multipleBonds> | null = null;
-  const flips = Math.min(benzenes.length, 4);
-  for (let mask = 0; mask < 1 << flips; mask++) {
-    const turned = new Map<number, number>();
-    for (let k = 0; k < flips; k++) {
-      if (!(mask & (1 << k))) continue;
-      const r = benzenes[k];
-      r.forEach((a, i) => {
-        const b = r[(i + 1) % 6];
-        const bi = c.bondIndex(a, b);
-        turned.set(bi, (turned.get(bi) ?? c.orders[bi]) === 2 ? 1 : 2);
-      });
-    }
-    const ord = (a: number, b: number) => {
-      const bi = c.bondIndex(a, b);
-      return bi < 0 ? 0 : (turned.get(bi) ?? c.orders[bi]);
-    };
-    // (a form in which an atom has two double bonds, or none where it had one, is no Kekule form)
-    if (turned.size && [...unit].some((a) => c.around[a].filter((b) => unit.has(b) && ord(a, b) === 2).length > 1)) continue;
-    const m = multipleBonds(c, cand, unit, ord);
-    if (!best || compareMultiple(m, best) < 0) best = m;
-  }
-  return best ?? multipleBonds(c, cand, unit);
+function multipleBonds(c: Ctx, cand: Candidate, unit: ReadonlySet<number>): Multiple[] {
+  const key = keyIn(cand);
+  const place = new Map(cand.atoms.map((a, k) => [a, k]));
+  const sides = c.input.descriptors?.bonds;
+  const either = (c.either ??= eitherWay(c.input.atoms.length, c.input.bonds.map((b, i) => ({ a: b.a, b: b.b, order: c.orders[i] })), (i) => !!sides?.has(i)));
+  const inside = c.input.bonds.flatMap((b, i) => (unit.has(b.a) && unit.has(b.b) ? [{ a: place.get(b.a)!, b: place.get(b.b)!, order: c.orders[i], either: either.has(`${Math.min(b.a, b.b)},${Math.max(b.a, b.b)}`) }] : []));
+  return leastDoubles(inside).map(({ a, b, order }) => {
+    const [low, high] = a < b ? [a, b] : [b, a];
+    return { key: key.get(cand.atoms[low])!, ...(high === low + 1 ? {} : { other: key.get(cand.atoms[high])! }), triple: order === 3 };
+  });
 }
 
 /** P-31.1.4.2, P-31.1.4.3 (K1): fewest compound locants; the set without the parentheses; with them; then the double bonds alone. */
-function compareMultiple(p: ReturnType<typeof multipleBonds>, q: ReturnType<typeof multipleBonds>): number {
-  const compound = (x: typeof p) => x.filter((m) => m.compound).length;
+function compareMultiple(p: readonly Multiple[], q: readonly Multiple[]): number {
+  const compound = (x: typeof p) => x.filter((m) => m.other).length;
   const d1 = compound(p) - compound(q);
   if (d1) return d1;
   const d2 = compareSets(p.map((m) => m.key), q.map((m) => m.key));
   if (d2) return d2;
-  // (with the second atom's number in parentheses: the compound ones last, which keeps the comparison where it was)
-  const withSecond = (x: typeof p) => x.map((m) => [...m.key, m.compound ? 1 : 0]);
+  const withSecond = (x: typeof p) => x.flatMap((m) => (m.other ? [m.key, m.other] : [m.key]));
   const d3 = compareSets(withSecond(p), withSecond(q));
   if (d3) return d3;
   if (p.some((m) => m.triple) || q.some((m) => m.triple)) return compareSets(p.filter((m) => !m.triple).map((m) => m.key), q.filter((m) => !m.triple).map((m) => m.key));
@@ -840,7 +813,7 @@ function a5(
     const enes = c.input.bonds.flatMap((b, i) => (c.orders[i] > 1 && set.has(b.a) && set.has(b.b) && (apart.has(b.a) || apart.has(b.b)) ? [[b.a, b.b]] : []));
     left = unit.mancude
       ? keepLeast(left, (cd) => { const k = keyIn(cd); return [...parts.flatMap((p) => saturatedPositions(c, p)).map((a) => k.get(a)!), ...enes.map((e) => e.map((a) => k.get(a)!).sort(compareKeys)[0])]; }, compareSets)
-      : keepLeast(left, (cd) => bestOverForms(c, cd, set), compareMultiple);
+      : keepLeast(left, (cd) => multipleBonds(c, cd, set), compareMultiple);
   }
   // (what hangs from this unit's atoms: a multiplied parent's twin and what hangs from it are not its own)
   // (and at level 2 what an amine's N carries besides the parent, as on that N's carbon: N1-(2-aminoethyl)ethane-1,2-diamine)
