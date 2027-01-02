@@ -151,28 +151,6 @@ source of its measures):
   `<RoundMaterial>`. **Along a line** - an arrow, a shape's line, brackets -
   the light has the line's own corners, and its two ends are half circles
   (`components/lineLight.ts`); a closed line has none.
-- **Anything else** - words, a table, a picture, a PDF, a sheet of text, a
-  slide, a charge, the box a drag draws - pointed at, held or chosen: **its
-  corners round by one rule** (`selectionShade.ts` `lightCorner`), the
-  radius that of the frame of the menu a right click opens (`rounded-md`, 6
-  page px) and at most half the shorter side of what is lit, so that a thin
-  bar's - a column's edge, a bond held - ends in half circles. **Round a thing with square
-  corners** - a picture, a PDF, a sheet, a slide - the light is as wide at
-  a corner as along the sides: square where the thing is, its outer corner
-  round about the thing's own by as much as the light is wide; the line on
-  the edge itself stays as square as the thing. **Along a line** - an
-  arrow, a shape's line, brackets, an orbital's edge
-  (`components/lineLight.ts`) - it ends in a half circle and is round
-  outside each corner, its pieces edge to edge, so that it is one shade
-  all along; the line's own ends and corners, and what leaves the page,
-  are as they were. Rows chosen one under another in a table of the
-  column are one area, round at its outer corners (`rounded-md`).
-  Running text lit - selected, found, shown - stays in lines, a little
-  round (a fifth of the line) where it starts and where it ends. All of it
-  is drawn one way, `components/roundLight.ts`: a mesh of `ROUND`,
-  `ROUND_BAND` or `ROUND_LINE` as large as what it lights, its material
-  from `roundLight` or `<RoundMaterial>`; never a plain square. To a press
-  it is the square it was.
 - **Moved or drawn out** - an atom or a bond dragged, a bond drawn out of
   an atom or the one a click with Option would draw: thin
   lines as wide as the drawing's own, and a small disc (radius 0.09 of a
