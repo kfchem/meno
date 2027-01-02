@@ -54,7 +54,7 @@ async function table(values: readonly number[]) {
   await act(async () => root.render(<ColumnTable name="t" rows={rows} columns={COLUMNS} said="" place="" of={rows} />));
   const drawn = () => at.all("div").filter((d) => d.getAttribute("role") === "row" && d.hasAttribute("aria-selected"));
   const row = (n: number) => drawn().find((d) => d.all("span")[0].textContent === String(n + 1))!;
-  return { drawn, row, sort: (head: string) => act(async () => told(at.all("button").find((b) => b.textContent.trim() === head)!).onClick({})), click: (el: FakeNode) => act(async () => told(el).onClick({})) };
+  return { drawn, row, sort: (head: string) => act(async () => told(at.all("button").find((b) => b.textContent.trim() === head)!).onClick({})), click: (el: FakeNode, keys: object = {}) => act(async () => told(el).onClick(keys)) };
 }
 const topOf = (el: FakeNode) => parseFloat(el.style.top);
 const live = () => runs.filter((r) => !r.cancelled);
@@ -146,10 +146,19 @@ describe("a table sorted by a column's head", () => {
   it("a row's colour comes and goes in `quick`, as a highlight does", async () => {
     const t = await table([3, 1, 2]);
     const look = (n: number) => t.row(n).getAttribute("class")!.split(" ");
-    expect(look(0)).toEqual(expect.arrayContaining(["transition-colors", "ease-meno-leave", "bg-white"]));
+    expect(look(0)).toEqual(expect.arrayContaining(["transition-[background-color,border-radius]", "ease-meno-leave", "bg-white"]));
     expect(t.row(0).style.transitionDuration).toBe(`${DURATION.quick * 1000}ms`);
     await t.click(t.row(0));
-    expect(look(0)).toEqual(expect.arrayContaining(["transition-colors", "ease-meno", "bg-gh-base"]));
+    expect(look(0)).toEqual(expect.arrayContaining(["transition-[background-color,border-radius]", "ease-meno", "bg-gh-base"]));
     expect(look(0)).not.toContain("bg-white");
+  });
+
+  it("rows chosen one under another are one area: round at its outer corners, and not between them", async () => {
+    const t = await table([1, 2, 3]);
+    const round = (n: number) => t.row(n).getAttribute("class")!.split(" ").filter((c) => c.startsWith("rounded"));
+    expect([0, 1, 2].map(round)).toEqual([0, 1, 2].map(() => ["rounded-t-md", "rounded-b-md"]));
+    await t.click(t.row(0));
+    await t.click(t.row(1), { shiftKey: true });
+    expect([0, 1, 2].map(round)).toEqual([["rounded-t-md"], ["rounded-b-md"], ["rounded-t-md", "rounded-b-md"]]);
   });
 });

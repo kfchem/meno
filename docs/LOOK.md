@@ -145,8 +145,17 @@ source of its measures):
   corners round by one rule** (`selectionShade.ts` `lightCorner`), the
   radius an atom's disc's and at most half the shorter side of what is lit,
   so that a low label's light ends in half circles, and so does a thin
-  bar's - a column's edge, a bond held. The line round a picture, a PDF, a sheet or a slide while
-  it is chosen has the same corners; at rest an edge is the thing's own.
+  bar's - a column's edge, a bond held. **Round a thing with square
+  corners** - a picture, a PDF, a sheet, a slide - the light is as wide at
+  a corner as along the sides: square where the thing is, its outer corner
+  round about the thing's own by as much as the light is wide; the line on
+  the edge itself stays as square as the thing. **Along a line** - an
+  arrow, a shape's line, brackets, an orbital's edge
+  (`components/lineLight.ts`) - it ends in a half circle and is round
+  outside each corner, its pieces edge to edge, so that it is one shade
+  all along; the line's own ends and corners, and what leaves the page,
+  are as they were. Rows chosen one under another in a table of the
+  column are one area, round at its outer corners (`rounded-md`).
   Running text lit - selected, found, shown - stays in lines, a little
   round (a fifth of the line) where it starts and where it ends. All of it
   is drawn one way, `components/roundLight.ts`: a mesh of `ROUND`,

@@ -196,7 +196,13 @@ export default function ColumnTable<R extends { at: number }>(p: {
                   aria-selected={chosen.has(r.at)}
                   onClick={(e) => choose(r, e)}
                   // (on the table's white, so that one going over another covers it; its colour comes and goes as a highlight does)
-                  className={clsx("absolute inset-x-0 grid pr-3 tabular-nums cursor-default select-none transition-colors motion-reduce:transition-none", chosen.has(r.at) ? "bg-gh-base ease-meno" : "bg-white ease-meno-leave hover:bg-gh-base/60 hover:ease-meno")}
+                  // (rows chosen one under another are one area: its outer corners round, none between them)
+                  className={clsx(
+                    "absolute inset-x-0 grid pr-3 tabular-nums cursor-default select-none transition-[background-color,border-radius] motion-reduce:transition-none",
+                    chosen.has(r.at) ? "bg-gh-base ease-meno" : "bg-white ease-meno-leave hover:bg-gh-base/60 hover:ease-meno",
+                    !(chosen.has(r.at) && index > 0 && chosen.has(sorted[index - 1].at)) && "rounded-t-md",
+                    !(chosen.has(r.at) && index + 1 < sorted.length && chosen.has(sorted[index + 1].at)) && "rounded-b-md",
+                  )}
                   style={{ gridTemplateColumns: grid, height: ROW_PX, top: index * ROW_PX, transitionDuration: `${DURATION.quick * 1000}ms` }}
                 >
                   <Cells columns={columns} row={r} />

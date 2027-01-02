@@ -152,7 +152,7 @@ describe("who draws by it", () => {
   it("nothing that writes a file, a copy or a slide knows of it: what leaves the page holds no selection", () => {
     const all = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? all(join(dir, e.name)) : /\.tsx?$/.test(e.name) && !e.name.includes(".test.") ? [join(dir, e.name)] : []));
     const root = join(HERE, "..");
-    const knows = [...all(root), ...all(join(root, "../../../lib"))].filter((f) => /\/(roundLight|RoundMaterial|selectionShade)"/.test(readFileSync(f, "utf8"))).map((f) => f.slice(root.length + 1).split("/")[0]);
+    const knows = [...all(root), ...all(join(root, "../../../lib"))].filter((f) => /\/(roundLight|RoundMaterial|selectionShade)"/.test(readFileSync(f, "utf8"))).map((f) => f.slice(root.length + 1).replace(/\\/g, "/").split("/")[0]);
     expect([...new Set(knows)].sort()).toEqual(["components", "pageGl"]);
   });
 });
