@@ -21,5 +21,7 @@ export const CAGES: Row[] = [
   { word: "quinuclidin(e)", kind: "parent", structure: "N12CCC(CC1)CC2", locants: ["1", "2", "3", "4", "5", "6", "8", "7"], rule: "P-23.7", status: "general", source: "read" },
   // (everyday words, only read; those that stand alone take no groups, their places not being the same everywhere)
   { word: "norbornan(e)", kind: "parent", structure: "C1CC2CCC1C2", locants: ["2", "3", "4", "5", "6", "1", "7"], rule: "P-23.2.2", status: "read", source: "calculated" },
+  // (its stem, whose double bonds have places: "norborn-5-en-2-ol", "5-norbornen-2-ol", "2,5-norbornadiene")
+  { word: "norborn", kind: "skeleton", structure: "C1CC2CCC1C2", locants: ["2", "3", "4", "5", "6", "1", "7"], last: ["6"], rule: "P-23.2.2", status: "read", source: "calculated" },
   ...([["norbornen(e)", "C1=CC2CCC1C2"], ["norbornadien(e)", "C1=CC2C=CC1C2"], ["dabco", "N12CCN(CC1)CC2"], ["dbu", "C1CCC2=NCCCN2CC1"], ["dbn", "C1CC2=NCCCN2C1"]] as const).map(([word, structure]): Row => ({ word, kind: "functional", structure, rule: "P-23.3.1", status: "read", source: "calculated", substitution: "none" })),
 ];

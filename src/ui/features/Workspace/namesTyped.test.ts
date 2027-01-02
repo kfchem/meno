@@ -3,10 +3,12 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { readName } from "../../../lib/chem/names/read";
+import { withBlock } from "../../../lib/chem/smilesBlock";
 import { compoundNamed, mayBeName, NameOfSeveral, namesListed } from "./chem/namesTyped";
 import { namesRead } from "./chem/patternOff";
 import { NameRows } from "./QuickAdd";
 import { enterDoes, fieldReadings, fieldRows, nameReadings, readingSaid, withNames } from "./quickAddSmiles";
+import { drawnFromSmiles } from "./utils/smilesDrawn";
 
 const field = (text: string) => withNames(fieldReadings(text, true), nameReadings(text, readName(text)));
 
@@ -24,6 +26,11 @@ describe("a name typed", () => {
     expect(new Set(readings.map((r) => r.as === "name" && r.smiles)).size).toBe(3);
     expect(fieldRows(readings, true).first).toBe(-1);
   });
+  it("of an ester without its space gives the ester, and the anion after it where that is one compound too", () => {
+    const smiles = (text: string) => field(text).readings.map((r) => r.as === "name" && r.smiles);
+    expect(smiles("methylbenzoate")).toEqual(smiles("methyl benzoate"));
+    expect(smiles("ethylacetate")).toEqual(["O(C(=O)C)CC", "[O-]C(=O)CCC"]);
+  });
   it("of several compounds: each row says the name Meno writes for its own, whole, and how many more there are", async () => {
     const [read] = await namesRead(["dichlorobenzene"], undefined, 2);
     const rows = nameReadings("dichlorobenzene", read);
@@ -40,6 +47,25 @@ describe("a name typed", () => {
   });
 });
 
+describe("a racemate by its name", () => {
+  // (P-93.1.3 rac and P-91.2.1.2.1 trans, which says how two centres stand and not which hand; of an alanine the one centre is atom 2 of N, C, C)
+  const block = (text: string) => withBlock(text).block;
+  it("is pasted with the block that says both hands, and drawn with it", async () => {
+    const dl = (await compoundNamed("DL-alanine")) as { smiles: string };
+    expect(block(dl.smiles)).toMatch(/^\|&1:\d\|$/);
+    expect(drawnFromSmiles(dl.smiles, "flat", true).atoms.map((a) => a.stereoGroup?.kind).filter(Boolean)).toEqual(["and"]);
+    const trans = (await compoundNamed("trans-cyclohexane-1,2-diol")) as { smiles: string };
+    expect(block(trans.smiles)).toMatch(/^\|o1:\d,\d\|$/);
+    expect(block(((await compoundNamed("L-alanine")) as { smiles: string }).smiles)).toBeUndefined();
+  });
+  it("keeps it on the field's row and in a list of names", async () => {
+    const row = field("DL-alanine").readings[0];
+    expect(row).toMatchObject({ as: "name", smiles: expect.stringMatching(/ \|&1:\d\|$/) });
+    const list = (await namesListed("DL-alanine\nL-alanine"))!;
+    expect(list.rows.map((e) => [block(e.smiles), e.name])).toEqual([[expect.stringMatching(/^\|&1:\d\|$/), "DL-alanine"], [undefined, "L-alanine"]]);
+  });
+});
+
 describe("what is asked about as a name", () => {
   it("is one line more like a name than anything else", () => {
     for (const t of ["(2R)-2-chlorobutan-1-ol", "pyridin-2(1H)-one", "tert-butyl methyl ether", "N,N-diethylaniline"]) expect([t, mayBeName(t)]).toEqual([t, true]);
@@ -53,6 +79,12 @@ describe("a name pasted", () => {
     expect(await compoundNamed("overnight")).toBeNull();
     const several = await compoundNamed("dichlorobenzene").catch((e: unknown) => e);
     expect(several instanceof NameOfSeveral && several.list.rows.map((r) => r.name)).toEqual(["1,2-dichlorobenzene", "1,3-dichlorobenzene", "1,4-dichlorobenzene"]);
+    // (an ester without its space, and the anion the same letters name)
+    const apart = (await compoundNamed("methyl benzoate")) as { smiles: string };
+    expect(apart).toHaveProperty("smiles");
+    expect(await compoundNamed("methylbenzoate")).toHaveProperty("smiles", apart.smiles);
+    const both = await compoundNamed("ethylacetate").catch((e: unknown) => e);
+    expect(both instanceof NameOfSeveral && both.list.rows).toHaveLength(2);
     expect((await namesListed("pentan-2-ol\nhexan-3-one"))?.rows.map((r) => r.name)).toEqual(["pentan-2-ol", "hexan-3-one"]);
   });
   it("is words where a line of it is no name", async () => {

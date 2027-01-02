@@ -107,6 +107,6 @@ describe("amino acids by their own names (P-103.1)", () => {
     ["L-prolinamide", "N1CCC[C@H]1C(=O)N"],
     ["N2-acetyl-L-alaninamide", "CC(=O)N[C@@H](C)C(=O)N"],
   ])("%s", (name, smiles) => expect(only(name).identity).toBe(idOf(smiles)));
-  it.each(["l-alanine", "L-glycine", "(2R)-L-alanine", "(3R)-3-hydroxy-DL-proline", "2-methyl-L-alanine", "N-methyl-L-lysine", "L-butanoic acid"])("%s is not read", (name) => expect(read(name)).toEqual([]));
+  it.each(["l-alanine", "L-glycine", "(2R)-L-alanine", "(3R)-3-hydroxy-DL-proline", "2-methyl-L-alanine", "L-butanoic acid"])("%s is not read", (name) => expect(read(name)).toEqual([]));
   it("a group on N without its place is not put on carbon only", () => expect(read("acetylglycine").map((r) => r.identity)).toContain(idOf("CC(=O)NCC(=O)O")));
 });

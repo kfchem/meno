@@ -6,7 +6,7 @@
  */
 import type { Core } from "./grammar";
 import * as say from "./refusals";
-import { arrangements, bondsOf } from "./rings";
+import { arrangements, bondsOf, HYDRO } from "./rings";
 import { fragmentOf, rowOfFusion, structuresOf, type Row } from "./table";
 import { SPIROBI } from "./table/fusion";
 import { TABLE } from "./table/index";
@@ -22,6 +22,7 @@ type Joint = { on: string; of: string; holds: string[] };
 const WORDS = TABLE.filter((r) => r.spiro);
 const PLACE = "(\\d+[a-z]?)('*)(?:\\((\\d+[a-z]?'*)h\\))?";
 const JOINT = new RegExp(`${PLACE},${PLACE}-`, "y");
+const ALIKE_ALONE = new RegExp(SPIROBI, "y");
 const OWN_HYDROGEN = /\((\d+[a-z]?)h\)-?/y;
 const OWN_PLACES = /\((\d+(?:,\d+)*)\)/y;
 const ALIKE = new RegExp(`${PLACE},${PLACE}-${SPIROBI}`, "y");
@@ -45,6 +46,15 @@ export class Spiros {
       const closed = low[from] === "(";
       return this.rings(closed ? from + 1 : from).flatMap((r) => (closed && low[r.end] !== ")" ? [] : this.made(place, [r, r], [jointOf(alike)], closed ? r.end + 1 : r.end)));
     }
+    const alone = match(ALIKE_ALONE, low, place);
+    if (alone) {
+      const from = place + alone[0].length;
+      const closed = low[from] === "(";
+      return this.rings(closed ? from + 1 : from).flatMap((r) => {
+        const own = onlyPlace(r.part);
+        return !own || (closed && low[r.end] !== ")") ? [] : this.made(place, [r, r], [{ on: own, of: `${own}'`, holds: [] }], closed ? r.end + 1 : r.end);
+      });
+    }
     return WORDS.filter((w) => low.startsWith(`${w.word}(`, place)).flatMap((w) => this.more(place, w.value!, this.rings(place + w.word.length + 1).map((r) => ({ rings: [r], joints: [] }))));
   }
 
@@ -66,6 +76,13 @@ export class Spiros {
     const places = match(OWN_PLACES, low, at);
     const inside = places ? this.cores(at + places[0].length).flatMap((c) => withPlaces(c, places[1])) : [];
     const plain = [...this.cores(at), ...inside].flatMap((c) => partsOf(c.core).map((part) => ({ part, end: c.end, whole: !c.core.cut })));
+    // (hydrogen by pairs in the ring's own name, "2,3-dihydronaphthalene": those places hold no double bond, P-31.1.4.2.4)
+    const by = this.words().locants(at);
+    const pairs = by && !by.added.length ? this.words().numerals(by.end).filter((n) => n.value === by.locants.length && n.value % 2 === 0 && low.startsWith(HYDRO, n.end)) : [];
+    for (const { end } of pairs) {
+      const after = end + HYDRO.length;
+      plain.push(...this.rings(low[after] === "-" ? after + 1 : after).flatMap((r) => (by!.locants.some((l) => r.part.holds.includes(l) || !r.part.locants.includes(l)) ? [] : [{ ...r, part: { ...r.part, holds: [...r.part.holds, ...by!.locants] } }])));
+    }
     return own ? [...plain, ...this.rings(at + own[0].length).map((r) => ({ ...r, part: { ...r.part, holds: [...r.part.holds, own[1]] } }))] : plain;
   }
 
@@ -95,6 +112,16 @@ export class Spiros {
   }
 }
 
+/**
+ * The place two such rings share where a name gives none, "spirobifluorene": the one carbon between two atoms where rings
+ * meet. Any other could be joined at more places than one.
+ */
+function onlyPlace(p: Part): string | null {
+  const near = p.els.map((_, i) => p.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : [])));
+  const free = p.locants.filter((_, i) => p.els[i] === "C" && near[i].length === 2 && near[i].every((n) => near[n].length > 2));
+  return free.length === 1 ? free[0] : null;
+}
+
 /** A ring with the places of its atoms that stood before it. */
 function withPlaces<C extends { core: Core }>(c: C, key: string): C[] {
   const { base } = c.core;
@@ -106,6 +133,10 @@ function withPlaces<C extends { core: Core }>(c: C, key: string): C[] {
   const atoms = base.atoms.map((a) => ({ ...a, locants: at.slice(from, (from += a.n)) }));
   return [{ ...c, core: { ...c.core, base: { ...base, atoms } } }];
 }
+
+/** The two ends of a double bond by its place: "9(13)", or the lower alone where the other is the next (P-31.1.4.1). */
+const doubledAt = (l: string, size: number) => /^(\d+)\((\d+)\)$/.exec(l)?.slice(1) ?? [l, String((Number(l) % size) + 1)];
+const joins = (bonds: Part["bonds"], a: string, b: string) => bonds.some((x) => (x.a === Number(a) - 1 && x.b === Number(b) - 1) || (x.b === Number(a) - 1 && x.a === Number(b) - 1));
 
 /** A ring by its name alone, nothing on it; a name that several rings have gives each. */
 function partsOf(core: Core): Part[] {
@@ -137,8 +168,8 @@ function partsOf(core: Core): Part[] {
   const locants = els.map((_, i) => String(i + 1));
   // (the double bonds of a ring that says each: "cyclohexa-2,5-diene"; the free atoms of a row pair one way only)
   if (core.unsaturated.some((e) => e.row.value !== 2 || (!e.locants && e.n > 1))) return [];
-  const doubled = core.unsaturated.flatMap((e) => e.locants ?? ["1"]).flatMap((l) => [l, String((Number(l) % size) + 1)]);
-  if (new Set(doubled).size !== doubled.length || (cage && doubled.length)) return [];
+  const doubled = core.unsaturated.flatMap((e) => e.locants ?? ["1"]).flatMap((l) => doubledAt(l, size));
+  if (new Set(doubled).size !== doubled.length || (cage && doubled.some((l, i) => i % 2 && !joins(cage.bonds, doubled[i - 1], l)))) return [];
   const full = !ending || ending.full;
   return [{ els, locants, bonds: cage ? cage.bonds : els.map((_, i) => ({ a: i, b: (i + 1) % size })), holds: [...stated, ...(full ? locants.filter((l) => !doubled.includes(l)) : [])] }];
 }

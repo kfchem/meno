@@ -34,7 +34,7 @@ describe("rings with S(=O) and S(=O)2", () => {
     expect(writeName(fromSmiles("O=S1CCS(=O)(=O)CC1") as never)).toMatchObject({ name: "1\u03bb6,4\u03bb4-dithiane-1,1,4-trione", preferred: false });
   });
 
-  it.each(["1L4-thiolane-1,1-dione", "2L6-thiolane-1,1-dione", "1L6-oxolane-1,1-dione", "1L5-thiolan-1-one", "1L6-cyclopentane-1,1-dione", "1L6-methylthiolane", "1L6-thiacyclododecane"])("%s is not read", (name) => {
+  it.each(["1L4-thiolane-1,1-dione", "2L6-thiolane-1,1-dione", "1L6-oxolane-1,1-dione", "1L5-thiolan-1-one", "1L6-cyclopentane-1,1-dione", "1L6-methylthiolane", "1L5-thiacyclododecane"])("%s is not read", (name) => {
     expect(read(name.replace(/L/g, "\u03bb"))).toBeNull();
   });
 });

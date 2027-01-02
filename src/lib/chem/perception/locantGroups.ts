@@ -201,11 +201,8 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
           continue;
         }
       }
-      // (a ketene: C=C=O)
-      const keteneC = around[c].find((x) => x.order === 2 && el(x.to) === "C" && doubleTo(x.to, "O") != null && around[x.to].length === 2)?.to;
-      if (keteneC != null && !used.has(keteneC)) {
-        add({ rank: CLASS.ketone, name: "ketene", built: true, at: keteneC, atoms: [keteneC, doubleTo(keteneC, "O")!] });
-      }
+      // (a ketene's own carbon, C=C=O: each of them, "propa-1,2-diene-1,3-dione")
+      if (oxo != null && around[c].length === 2 && around[c].some((x) => x.order === 2 && el(x.to) === "C")) add({ rank: CLASS.ketone, name: "ketene", built: true, at: c, atoms: [c, oxo] });
       if (thio != null) {
         const thioHetero = hetero.filter((x) => !inRing[x]);
         if (carbons.length === 2 && !thioHetero.length) add({ rank: CLASS.thioketone, name: "thioketone", built: true, at: c, atoms: [c, thio] });

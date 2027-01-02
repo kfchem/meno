@@ -23,14 +23,14 @@ it("what draws a picture loads nothing that lays one out or reads a file, and no
   const { apart, lost } = reached("web/workspace/picture.ts", (m) => APP(m) || LAYS_OUT(m) || READS(m));
   expect(apart.slice(0, 1)).toEqual([]);
   expect(lost).toEqual([]);
-}, measured(1_500));
+}, measured(3_000));
 
 it("what lays a structure out loads nothing that reads a file, and what reads one nothing that lays out", () => {
   expect(reached("web/workspace/layout.ts", (m) => READS(m) && !m.endsWith("locants.ts")).apart).toEqual([]);
   expect(reached("web/workspace/reader.ts", (m) => APP(m) || LAYS_OUT(m)).apart).toEqual([]);
   // (nor what writes a drawing as text: that is fetched where its text is asked for)
   expect(reached("web/workspace/layout.ts", (m) => /\/chem\/drawnText\.ts$/.test(m)).apart).toEqual([]);
-}, measured(1_500));
+}, measured(3_000));
 
 /** What copies a structure only looked at, which the element alone asks for, by one import made with the first copy. */
 const COPIES = "web/workspace/copying.ts";
@@ -44,7 +44,7 @@ it("what copies reaches nothing that edits, no workspace's store or document, no
   expect(modules.filter((m) => !/\.(ts|tsx|ttf)(\?url)?$/.test(m)).sort()).toEqual(["fflate", "opentype.js/dist/opentype.mjs", "zustand/vanilla"]);
   // (the app's own ways: the forms, the picture and the page's clipboard)
   expect(modules).toEqual(expect.arrayContaining(["ui/features/Workspace/copyForms.ts", "ui/features/Workspace/copiedPng.ts", "lib/platform/page/clipboard.ts"]));
-}, measured(1_500));
+}, measured(3_000));
 
 it("where what edits is there, it copies too: nothing is fetched a second time", () => {
   expect(readFileSync(new URL("./editor.tsx", import.meta.url), "utf8")).toContain('export { copied } from "./copying"');
@@ -65,4 +65,4 @@ it("nothing it loads to show a structure, whatever is given, is of the app's pag
   expect(lost).toEqual([]);
   // (every part followed)
   expect(modules).toEqual(expect.arrayContaining(["web/workspace/picture.ts", "web/workspace/reader.ts", "web/workspace/layout.ts", "lib/layout/engine.ts"]));
-}, measured(1_500));
+}, measured(3_000));

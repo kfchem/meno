@@ -6,6 +6,8 @@
  */
 import type { Row } from "../table";
 
+/** The places of lycopene, each methyl after the carbon it is on. */
+const LYCOPENE = [...[16, 1, 17, 2, 3, 4, 5, 18, 6, 7, 8, 9, 19, 10, 11, 12, 13, 20, 14, 15].map(String), ...[15, 14, 13, 20, 12, 11, 10, 9, 19, 8, 7, 6, 5, 18, 4, 3, 2, 1, 17, 16].map((n) => `${n}'`)];
 const upTo = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => String(from + i));
 const row = (word: string, kind: "functional" | "prefix", structure: string, locants: readonly string[] | null, more: Partial<Row> = {}): Row => ({ word, kind, structure, rule: "P-101.1", status: "read", source: "calculated", ...(locants ? { locants } : { substitution: "none" as const }), ...more });
 const whole = (word: string, structure: string, locants: readonly string[] | null = null, more: Partial<Row> = {}) => row(word, "functional", structure, locants, more);
@@ -26,7 +28,13 @@ const C10 = "CCC=C(C)C";
 const NEROL = ["1", "2", "3", "", "4", "5", "6", "7", "", "8"];
 const C15 = [...NEROL.slice(0, 9), "8", "9", "10", "11", "", "12"];
 const C20 = [...C15.slice(0, 14), "12", "13", "14", "15", "", "16"];
+const C25 = [...C20.slice(0, 19), "16", "17", "18", "19", "", "20"];
+/** An acid with its ester and acyl group. */
+const acid = (stem: string, rest: string, locants: readonly string[], more: Partial<Row> = {}): Row[] => [
+  whole(`${stem}ic acid`, `OC(=O)${rest}`, ["", "", "", ...locants], more), whole(`${stem}at(e)`, `OC(=O)${rest}`, ["", "", "", ...locants], { ...more, ester: true }), group(`${stem}oyl`, `*C(=O)${rest}`, ["", "", ...locants], { ...more, acyl: true }),
+];
 const ALL_TRANS = ["(E,E)-", "trans,trans-", "all-trans-"];
+const allTrans = (marks: string): Partial<Row> => ({ marks, hands: { ...Object.fromEntries(ALL_TRANS.map((w) => [w, marks])), "2Z-": marks.replace("2E", "2Z") } });
 const FARNESOL: Partial<Row> = { hands: Object.fromEntries(ALL_TRANS.map((w) => [w, "2E,6E"])) };
 
 /** Open chains. Farnesol, nerolidol and citral are sold as mixtures of E and Z, and say neither. */
@@ -35,37 +43,45 @@ const CHAINS: Row[] = [
     const [stem, marks] = w.split(" ");
     return [whole(`${stem}iol`.replace("neriol", "nerol"), `OCC=C(C)${C10}`, ["", ...NEROL], { marks }), group(`${stem}yl`, `*CC=C(C)${C10}`, NEROL, { marks }), whole(stem === "ner" ? "neral" : "geranial", `O=CC=C(C)${C10}`, ["", ...NEROL], { marks })];
   }),
+  ...acid("geran", `C=C(C)${C10}`, NEROL.slice(1), { marks: "2E", marksYield: true }), ...acid("ner", `C=C(C)${C10}`, NEROL.slice(1), { marks: "2Z" }),
   whole("citral", `O=CC=C(C)${C10}`, ["", ...NEROL]),
   whole("citronellol", `OCCC(C)${C10}`, ["", ...NEROL], signs("3R")),
   whole("citronellal", `O=CCC(C)${C10}`, ["", ...NEROL], signs("3R")),
   // (no hand by a sign: the bromide of (-)-citronellol turns light the other way)
   group("citronellyl", `*CCC(C)${C10}`, NEROL),
   whole("linalool", `OC(C)(C=C)${C10}`, ["", "3", "", "2", "1", ...NEROL.slice(4)], signs("3S")),
-  group("linalyl", `*C(C)(C=C)${C10}`, ["3", "", "2", "1", ...NEROL.slice(4)]),
+  group("linalyl", `*C(C)(C=C)${C10}`, ["3", "", "2", "1", ...NEROL.slice(4)], { ...signs("3S"), signedWith: ["acetate"] }),
   whole("farnesol", `OCC=C(C)CCC=C(C)${C10}`, ["", ...C15], FARNESOL),
   group("farnesyl", `*CC=C(C)CCC=C(C)${C10}`, C15, FARNESOL),
+  ...acid("farneso", `C=C(C)CCC=C(C)${C10}`, C15.slice(1), FARNESOL).map((r) => ({ ...r, word: r.word.replace("oo", "o") })),
+  // (castor oil's: of the hydroxy group beside the double bond one hand)
+  ...acid("ricinole", "CCCCCCCC=CCC(O)CCCCCC", [...upTo(2, 12), "", ...upTo(13, 18)], { marks: "9Z,12R" }),
   whole("nerolidol", `OC(C)(C=C)CCC=C(C)${C10}`, ["", "3", "", "2", "1", ...C15.slice(4)], { hands: { "trans-": "6E", "cis-": "6Z", "+": "3S", "-": "3R", ...signedBefore("trans-", "6E"), ...signedBefore("cis-", "6Z") } }),
-  whole("geranylgeraniol", `OCC=C(C)CCC=C(C)CCC=C(C)${C10}`, ["", ...C20], { marks: "2E,6E,10E", begins: true }),
-  group("geranylgeranyl", `*CC=C(C)CCC=C(C)CCC=C(C)${C10}`, C20, { marks: "2E,6E,10E", united: true }),
+  whole("geranylgeraniol", `OCC=C(C)CCC=C(C)CCC=C(C)${C10}`, ["", ...C20], { ...allTrans("2E,6E,10E"), begins: true }),
+  group("geranylgeranyl", `*CC=C(C)CCC=C(C)CCC=C(C)${C10}`, C20, { ...allTrans("2E,6E,10E"), united: true }),
+  ...acid("geranylgeran", `C=C(C)CCC=C(C)CCC=C(C)${C10}`, C20.slice(1), { marks: "2E,6E,10E" }),
+  // (a row head to tail by the names of its parts, the last of which has the free valence: nerylneryl is the all-cis one)
+  ...[["nerylneryl", "2Z,6Z,10Z"], ["geranylneryl", "2Z,6E,10E"]].map(([w, marks]) => group(w, `*CC=C(C)CCC=C(C)CCC=C(C)${C10}`, C20, { marks, united: true })),
+  ...["geranylfarnesyl", "farnesylgeranyl"].map((w) => group(w, `*CC=C(C)CCC=C(C)CCC=C(C)CCC=C(C)${C10}`, C25, { ...allTrans("2E,6E,10E,14E"), united: true })),
+  ...["geranylfarnesol", "farnesylgeraniol"].map((w) => whole(w, `OCC=C(C)CCC=C(C)CCC=C(C)CCC=C(C)${C10}`, ["", ...C25], { ...allTrans("2E,6E,10E,14E"), begins: true })),
   whole("phytol", "OCC=C(C)CCCC(C)CCCC(C)CCCC(C)C", ["", ...C20], { marks: "2E,7R,11R" }),
   group("phytyl", "*CC=C(C)CCCC(C)CCCC(C)CCCC(C)C", C20, { marks: "2E,7R,11R" }),
   whole("squalen(e)", "CC(C)=CCCC(C)=CCCC(C)=CCCC=C(C)CCC=C(C)CCC=C(C)C", ["1", "2", "", "3", "4", "5", "6", "", ...upTo(7, 10), "", ...upTo(11, 15), "", ...upTo(16, 19), "", ...upTo(20, 23), "", "24"], { marks: "6E,10E,14E,18E" }),
-  whole("lycopen(e)", "CC(C)=CCCC(C)=CC=CC(C)=CC=CC(C)=CC=CC=C(C)C=CC=C(C)C=CC=C(C)CCC=C(C)C", ["1", "2", "", ...upTo(3, 6), "", ...upTo(7, 10), "", ...upTo(11, 14), "", ...upTo(15, 19), "", ...upTo(20, 23), "", ...upTo(24, 27), "", ...upTo(28, 31), "", "32"], { marks: upTo(3, 13).map((i) => `${2 * Number(i)}E`).join() }),
+  // (the places are a carotenoid's: 1 is the carbon that has the two methyls, 16 and 17)
+  whole("lycopen(e)", "CC(C)=CCCC(C)=CC=CC(C)=CC=CC(C)=CC=CC=C(C)C=CC=C(C)C=CC=C(C)CCC=C(C)C", LYCOPENE, { marks: [5, 7, 9, 11, 13].flatMap((i) => [`${i}E`, `${i}'E`]).join() + ",15E", marksYield: true }),
   whole("myrcen(e)", "CC(C)=CCCC(=C)C=C"),
 ];
 
 const RING_END = "C=C(C)C=CC=C(C)C=CC1=C(C)CCCC1(C)C";
 const AFTER = ["14", "13", "20", "12", "11", "10", "9", "19", "8", "7", "6", "5", "18", "4", "3", "2", "1", "16", "17"];
-const RETINOID: Partial<Row> = { marks: "7E,9E,11E,13E", hands: { "all-trans-": "7E,9E,11E,13E", "9-cis-": "7E,9Z,11E,13E", "11-cis-": "7E,9E,11Z,13E", "13-cis-": "7E,9E,11E,13Z" } };
-const BARE = Array<string>(9).fill("");
-/** Vitamin A's, all-trans where the name does not say, and beta-carotene (numbered here along the chain between its rings, for its double bonds only). */
+const RETINOID: Partial<Row> = { marks: "7E,9E,11E,13E", marksYield: true, hands: { "all-trans-": "7E,9E,11E,13E", "9-cis-": "7E,9Z,11E,13E", "11-cis-": "7E,9E,11Z,13E", "13-cis-": "7E,9E,11E,13Z" } };
+/** Vitamin A's, all-trans where the name does not say, and beta-carotene, its chain between the rings numbered from 7 to 7' (P-101.1). */
 const POLYENES: Row[] = [
   whole("retinol", `OC${RING_END}`, ["", "15", ...AFTER], RETINOID),
   whole("retinal", `O=C${RING_END}`, ["", "15", ...AFTER], RETINOID),
   whole("retinoic acid", `OC(=O)${RING_END}`, ["", "15", "", ...AFTER], RETINOID),
   whole("retinoat(e)", `OC(=O)${RING_END}`, ["", "15", "", ...AFTER], { ...RETINOID, ester: true }),
   group("retinyl", `*C${RING_END}`, ["15", ...AFTER], RETINOID),
-  ...lettered("\u03b2", "beta", whole("caroten(e)", "CC1=C(C(C)(C)CCC1)C=CC(C)=CC=CC(C)=CC=CC=C(C)C=CC=C(C)C=CC1=C(C)CCCC1(C)C", [...BARE, "1", "2", "3", "", "4", "5", "6", "7", "", ...upTo(8, 12), "", ...upTo(13, 16), "", "17", "18", ...BARE], { marks: upTo(0, 8).map((i) => `${2 * Number(i) + 1}E`).join(), substitution: "none" })),
 ];
 
 /** Of a ring with a methyl and an isopropyl group. Menthol, menthone and carvone have the places of their systematic names, and 8 is the isopropyl group's. */
@@ -73,7 +89,7 @@ const RINGED: Row[] = [
   whole("limonen(e)", "CC1=CCC(CC1)C(C)=C", ["7", "1", "2", "3", "4", "5", "6", "8", "10", "9"], signs("4R")),
   whole("carvone", "CC1=CCC(CC1=O)C(C)=C", ["", "2", "3", "4", "5", "6", "1", "", "", "", ""], signs("5S")),
   ...([["menthol", "-", "1S,2R,5S"], ["neomenthol", "+", "1S,2S,5R"], ["isomenthol", "+", "1S,2R,5R"], ["neoisomenthol", "+", "1R,2R,5R"]] as const).map(([w, sign, plus]) => whole(w, "CC1CCC(C(C)C)C(O)C1", ["", "5", "4", "3", "2", "8", "", "", "1", "", "6"], met(sign, plus))),
-  group("menthyl", "*C1CC(C)CCC1C(C)C", ["1", "6", "5", "", "4", "3", "2", "8", "", ""], met("-", "1S,2R,5S")),
+  group("menthyl", "*C1CC(C)CCC1C(C)C", ["1", "6", "5", "", "4", "3", "2", "8", "", ""], { ...met("-", "1S,2R,5S"), signedWith: ["acetate", "benzoate", "chloride", "chloroformate"] }),
   ...([["menthone", "-", "2R,5S"], ["isomenthone", "+", "2R,5R"]] as const).map(([w, sign, plus]) => whole(w, "CC1CCC(C(C)C)C(=O)C1", ["", "5", "4", "3", "2", "8", "", "", "1", "", "6"], met(sign, plus))),
   whole("pulegone", "CC1CCC(=C(C)C)C(=O)C1", ["", "5", "4", "3", "2", "", "", "", "1", "", "6"], signs("5R")),
   ...lettered("\u03b1", "alpha", whole("terpineol", "CC1=CCC(CC1)C(C)(C)O", ["7", "1", "2", "3", "4", "5", "6", "8", "9", "10", ""], signs("4R"))),
@@ -94,8 +110,8 @@ const BRIDGED: Row[] = [
   whole("camphor", "CC1(C)C2CCC1(C)C(=O)C2", ["8", "7", "9", "4", "5", "6", "1", "10", "2", "", "3"], signs("1R,4R")),
   whole("fenchone", "CC1(C)C(=O)C2(C)CCC1C2", ["", "3", "", "2", "", "1", "", "6", "5", "4", "7"], signs("1S,4R")),
   ...([["borneol", "+", "1R,2S,4R"], ["isoborneol", "-", "1S,2S,4S"]] as const).map(([w, sign, plus]) => whole(w, "OC1CC2CCC1(C)C2(C)C", ["", "2", "3", "4", "5", "6", "1", "10", "7", "8", "9"], met(sign, plus))),
-  // (no hand by a sign: the acetate of (+)-borneol is not known to be (+) here)
-  ...([["bornyl", "1R,2S,4R"], ["isobornyl", "1R,2R,4R"]] as const).map(([w, related]) => group(w, "*C1CC2CCC1(C)C2(C)C", ["2", "3", "4", "5", "6", "1", "10", "7", "8", "9"], { related })),
+  // (the acetate of (+)-borneol is (+); of isobornyl's compounds no sign is known here)
+  ...([["bornyl", "+", "1R,2S,4R", ["acetate"]], ["isobornyl", "-", "1S,2S,4S", []]] as const).map(([w, sign, plus, signedWith]) => group(w, "*C1CC2CCC1(C)C2(C)C", ["2", "3", "4", "5", "6", "1", "10", "7", "8", "9"], { ...met(sign, plus), signedWith })),
   whole("muscone", `CC1${"C".repeat(12)}C(=O)C1`, ["", ...upTo(3, 15), "1", "", "2"], signs("3S")),
   whole("jasmone", "CC1=C(CC=CCC)C(=O)CC1"),
 ];

@@ -39,6 +39,13 @@ const ANSWERS: [string, string][] = [
   ["\u03b1-methylstyrene", "C=C(C)c1ccccc1"],
   ["4-bromo-\u03b1-methylbenzylamine", "CC(N)c1ccc(Br)cc1"],
   ["4-bromophenetole", "CCOc1ccc(Br)cc1"],
+  // (the amine on the chain as the word is used, then by P-62.2.1.2 the two groups on nitrogen)
+  ["4-chlorophenylisopropylamine", "CC(N)Cc1ccc(Cl)cc1 CC(C)Nc1ccc(Cl)cc1"],
+  ["3-chloro-4-methoxyphenylisopropylamine", "CC(N)Cc1ccc(OC)c(Cl)c1"],
+  ["beta-phenylisopropylamine", "CC(N)Cc1ccccc1"],
+  ["N-phenylisopropylamine", "CC(C)Nc1ccccc1"],
+  ["(4-chlorophenyl)isopropylamine", "CC(C)Nc1ccc(Cl)cc1"],
+  ["2-phenethyl propanoate", "CCC(=O)OCCc1ccccc1"],
 ];
 describe("whose place a number is", () => {
   it.each(ANSWERS)("%s", (name, smiles) => expect(read(name)).toEqual(known(smiles)));

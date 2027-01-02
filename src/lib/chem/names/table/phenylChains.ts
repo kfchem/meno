@@ -38,12 +38,16 @@ export const PHENYL_CHAINS: Row[] = [
   both("cinnamaldehyd(e)", "functional", "O=CC=C", "- - \u03b1 \u03b2", "P-66.6.1.2.1", TRANS),
   lettered("cinnamyl", "prefix", "*CC=C", "\u03b1 \u03b2 \u03b3", "P-32.3", { marks: "\u03b2E" }),
   ...["hydrocinnam", "dihydrocinnam"].flatMap((stem) => [...acid(stem, "CC", "\u03b1 \u03b2", KEPT_ACID), both(`${stem}aldehyd(e)`, "functional", "O=CCC", "- - \u03b1 \u03b2", "P-66.6.1.2.1")]),
-  ...acid("mandel", "C(O)", "\u03b1 -", KEPT_ACID).slice(0, 2),
+  ...acid("mandel", "C(O)", "\u03b1 -", KEPT_ACID),
   both("phenylacetic acid", "functional", "OC(=O)C", "- - - \u03b1", KEPT_ACID),
   both("phenylacetat(e)", "functional", "OC(=O)C", "- - - \u03b1", KEPT_ACID, { ester: true }),
   both("acetophenon(e)", "functional", "CC(=O)", "\u03b1 - -", "P-64.2.1.2", { status: "general" }, "chain"),
   both("propiophenon(e)", "functional", "CCC(=O)", "\u03b2 \u03b1 - -", "P-64.2.1.2", {}, "chain"),
   both("butyrophenon(e)", "functional", "CCCC(=O)", "\u03b3 \u03b2 \u03b1 - -", "P-64.2.1.2", {}, "chain"),
   lettered("benzylamin(e)", "functional", "NC", "N \u03b1", "P-62.2.1.1.1"),
+  // ("beta-methylphenylethylamine": the letter is the chain's)
+  lettered("phenylethylamin(e)", "functional", "NCC", "N \u03b1 \u03b2", "P-62.2.1.1.1"),
+  // (the phenyl group on the propyl chain's end, as the word is used: 1-phenylpropan-2-amine; the one on nitrogen is "N-phenylisopropylamine")
+  ...["phenyl", "beta-phenyl", "\u03b2-phenyl"].map((ring) => lettered(`${ring}isopropylamin(e)`, "functional", "NC(C)C", "N \u03b1 - \u03b2", "P-62.2.1.2")),
   lettered("phenetol(e)", "functional", "CCO", "\u03b2 \u03b1 -", "P-63.2.2.2"),
 ];

@@ -1,10 +1,11 @@
 /** An alkaloid's own name, or that of another natural product or drug, alone or with a hydrogen halide after it, said as the name it stands for: the text the reader then reads. */
 import { ALKALOIDS, WITHOUT_N_METHYL } from "./table/alkaloids";
+import { COENZYMES } from "./table/coenzymes";
 import { KNOWN_NAMES, KNOWN_TOO } from "./table/knownNames";
 import { HYDROHALIDES } from "./table/ions";
 
 const WITHOUT = new Map<string, string>(Object.entries(WITHOUT_N_METHYL).flatMap(([word, [at, name]]) => ["", "n-", `${at}-`].map((lead) => [`${lead}nor${word}`, name] as const)));
-const NAMES = new Map<string, string>([...Object.entries(ALKALOIDS), ...Object.entries(KNOWN_NAMES), ...Object.entries(KNOWN_TOO).map(([word, as]) => [word, KNOWN_NAMES[as]] as const)]);
+const NAMES = new Map<string, string>([...Object.entries(ALKALOIDS), ...Object.entries(KNOWN_NAMES), ...Object.entries(COENZYMES), ...Object.entries(KNOWN_TOO).map(([word, as]) => [word, KNOWN_NAMES[as] ?? as] as const)]);
 const SALT = new RegExp(` (?:(?:mono|di)?(?:${HYDROHALIDES.map((r) => r.word).join("|")}))$`);
 
 /** Null where the name is not one of these. */
