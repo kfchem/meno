@@ -10,7 +10,7 @@
  */
 import type { IdentityInput } from "../identity";
 import { fragmentOf, type Row } from "./table";
-import { ACID_SIDES, AMINO_ACIDS, AMINO_ACYLS, BOTH_HANDS, NO_ACID_END, UNKNOWN_HAND } from "./table/amino";
+import { ACID_SIDES, AMINO_ACIDS, AMINO_ACYLS, BOTH_HANDS, HYDRAZIDE_END, NO_ACID_END, UNKNOWN_HAND } from "./table/amino";
 
 /** What the writer of names gives for a group: its name as a prefix, and several of them cited with their places, and whether such places are the lower ones in the order they are cited; the R or S of a centre, whether an atom is a centre that the drawing leaves open, the word for so many alike, and whether the structure is a part cut out of another. */
 export type Groups = {
@@ -71,8 +71,9 @@ const laidOn = (m: IdentityInput, near: Near) => (row: Row, at: number, on: numb
 /** The ways the whole of a structure lies on the alcohol or the nitrile of an amino acid (P-103.2.8), whatever is said of its hand. */
 const bareEnds = (m: IdentityInput, near: Near): { row: Row; way: Map<number, number> }[] =>
   m.atoms.flatMap((a, c) => (a.el !== "C" || near[c].length !== 2 ? [] : BARE.flatMap((row) => {
-    const { atoms } = fragmentOf(row);
-    return atoms.length === m.atoms.length ? laidOn(m, near)(row, atoms.length - 2, c, -1).map((way) => ({ row, way })) : [];
+    const { atoms, bonds } = fragmentOf(row);
+    // (as many bonds too: one more closes a ring, and 2-oxa-5-azabicyclo[2.2.1]heptane is no prolinol)
+    return atoms.length === m.atoms.length && bonds.length === m.bonds.length ? laidOn(m, near)(row, atoms.length - 2, c, -1).map((way) => ({ row, way })) : [];
   })));
 /** Whether a structure is the alcohol or the nitrile of an amino acid and nothing more: two names of it may be used, and the rule prefers neither (P-103.2.8, P-100). */
 export const endOfAminoAcid = (m: IdentityInput): boolean => bareEnds(m, nearOf(m)).length > 0;
@@ -128,7 +129,7 @@ function chainWritten(m: IdentityInput, groups: Groups, alone: boolean): string 
       const changed = NO_ACID_END.test(row.word) && !/ /.test(row.word);
       if (other !== changed || (row.status === "read" && !(changed && ENDINGS.has(row.word))) || (from != null && (row.ester || !AMINO_ACYLS.some((a) => a.acid === row.word)))) return [];
       const { atoms } = fragmentOf(row);
-      const first = atoms.length - (changed ? 2 : 3);
+      const first = atoms.length - (changed ? 2 : HYDRAZIDE_END.test(row.word) ? 4 : 3);
       return (from == null ? ["1"] : Object.values(ACID_SIDES[row.word] ?? { "": "1" })).flatMap((by) => {
         const at = by === "1" ? first : atoms.findIndex((a) => a.locant === by);
         return laid(row, at, c, from == null ? -1 : at + 2).map((way) => ({ row, by, way }));
@@ -165,6 +166,7 @@ function chainWritten(m: IdentityInput, groups: Groups, alone: boolean): string 
     const heads: { side: string; text: string }[] = [];
     const end = atoms.length - 1;
     const alpha = atoms.findIndex((a) => a.el === "N");
+    const hydrazide = HYDRAZIDE_END.test(row.word);
     // (on tryptophan and histidine "N1" is the ring's own nitrogen, 3AA-2.2: an amide with a group on its nitrogen is not named by them)
     const ringN1 = atoms.some((a, k) => a.el === "N" && k !== alpha && k !== end && /^(?:1|N\u03c4)$/.test(a.locant));
     let before = "";
@@ -175,8 +177,16 @@ function chainWritten(m: IdentityInput, groups: Groups, alone: boolean): string 
       // (the ring of 5-oxoproline, 3AA-15.2.6)
       const oxo = order === 2 && m.atoms[to].el === "O" && atoms[i].el === "C" && !alone && OXO.test(row.word) && atoms[i].locant === "5";
       // (a group on the nitrogen of a side chain by a double bond: arginine with its double bond drawn at the chain is a group on N-5 of ornithine)
-      const twice = order === 2 && m.atoms[to].el === "C" && atoms[i].el === "N" && !alone && i !== alpha && i !== end;
+      const twice = order === 2 && m.atoms[to].el === "C" && atoms[i].el === "N" && !alone && i !== alpha && (i !== end || hydrazide);
       if ((order !== 1 && !oxo && !twice) || above.has(to)) return null;
+      if (from == null && atoms[end].el === "N") {
+        // (an amide with an N on its N is a hydrazide, P-66.3.1.1, and no "N1-amino" amide; a nitroso group or a diazene is none)
+        if (!hydrazide && i === end && m.atoms[to].el === "N" && !m.atoms[to].charge && !near[to].some((n) => n.order > 1 && m.atoms[n.to].el !== "C")) return null;
+        // (no number is said for the nearer N of one hydrazide beside an amine's N2, and of two hydrazides on one N-N the senior is not looked for: P-66.3.3.2, P-66.3.3.3)
+        if (hydrazide && (i === end - 1 || (i === end && m.atoms[to].el === "N"))) return null;
+        // (an amide goes before a hydrazide, P-41)
+        if (hydrazide && (alone || i === end) && [...hanging(to, own)].some((a) => m.atoms[a].el !== "N" && near[a].some((n) => n.order === 2 && /^(?:O|S|Se)$/.test(m.atoms[n.to].el)))) return null;
+      }
       if (alone) {
         if (senior(hanging(to, own), !row.ester && atoms[end].el === "O")) return null;
         // (a hydrazine is no amino acid: 3-hydrazinylpropanoic acid)
@@ -203,7 +213,7 @@ function chainWritten(m: IdentityInput, groups: Groups, alone: boolean): string 
       const acyl = atoms[i].el === "N" && carboxyl(to) ? residue(to, x, seen) : null;
       // (a group held twice closes a ring with the residue: the naphthyl of an alanine is no group on phenylalanine)
       if (!acyl && [...hanging(to, own)].reduce((n, a) => n + near[a].filter((b) => own.has(b.to)).length, 0) > 1) return null;
-      if (i === end && ringN1) return null;
+      if (i === end && ringN1 && !hydrazide) return null;
       if (acyl) residues += acyl.residues;
       if (acyl && i === alpha && !before) before = acyl.text;
       else if (!atoms[i].locant) return null;
