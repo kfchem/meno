@@ -119,6 +119,8 @@ describe("N, O or S before a compound whose group is a prefix", () => all([
   ["methyl N-acetyl-4-aminobenzoate", "COC(=O)c1ccc(cc1)NC(C)=O"],
   ["O-methyl-4-hydroxybenzoic acid", "COc1ccc(cc1)C(=O)O"],
   ["S-methyl-4-mercaptobenzoic acid", "CSc1ccc(cc1)C(=O)O"],
+  // (and of an acylamino prefix)
+  ["N-methyl-4-acetamidobenzoic acid", "CC(=O)N(C)c1ccc(cc1)C(O)=O"],
   // (a ring's nitrogen has a number by P-62.2.4.1.2, so that the letter may be either)
   ["N-Boc-4-aminopiperidine", "CC(C)(C)OC(=O)N1CCC(N)CC1", "CC(C)(C)OC(=O)NC1CCNCC1"],
   // (an acyl group is not put on an amide where there is an amine)
