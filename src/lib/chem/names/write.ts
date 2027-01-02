@@ -16,7 +16,7 @@ import { HELD_TWICE, KEPT_HYDROGEN, SULFONIC_ENDING } from "./table/others";
 import { ofSeniorAcid } from "./writeEsters";
 import { hydrideUnsettled } from "./writeHydrides";
 import { aminoAcidWritten, peptideWritten, type Groups } from "./writePeptides";
-import { ionWritten, saltWritten, type Charges, type Likeness } from "./writeSalts";
+import { drawnTwoWays, lettersUp, ionWritten, saltWritten, type Charges, type Likeness } from "./writeSalts";
 import { handsMeant } from "./writeHandsMeant";
 import { inositolDrafted } from "./writeInositols";
 import { lipidNamed } from "./writeLipids";
@@ -190,7 +190,7 @@ function apart(items: readonly Item[], placed: boolean | "always"): string {
 }
 
 /** "thioic s-acid" as it is written, "thioic S-acid", and on a ring with a letter for each of its `n` hydrogens: "dicarbothioic S,S-acid" (P-65.1.5.1, P-65.2.1.2). */
-const lettersUp = (word: string, n = 1): string => word.replace(/ ([so])-acid$/, (_, l: string) => ` ${Array.from({ length: n }, () => l.toUpperCase()).join()}-acid`);
+const withLetters = (word: string, n: number): string => lettersUp(word).replace(/ ([SO])(?=-acid$)/, (_, l: string) => ` ${Array.from({ length: n }, () => l).join()}`);
 
 /** An ending with its number, both in its word where it has brackets: "bis(thioic acid)", "(dithioic acid)" (P-16.3.5 (b), P-13.2.2.2). */
 const inItsBrackets = (row: Row, n: number): { word: string; n: number } =>
@@ -1099,7 +1099,7 @@ class Writer {
       // (an ester's row is for its group on either element; an acid's word without a letter does not say where the hydrogen is: P-65.1.5.1)
       if (r.kind !== kind || (r.at === "end") !== end || (thio && kind === "suffix" && r.swapped)) continue;
       const other = thio && groups[0].away != null && !this.placed(r, held[0], groups[0]) ? r.swapped?.[0].structure : undefined;
-      const row: Row = { ...r, ...(other ? { structure: other } : {}), ...(thio ? { word: lettersUp(r.word, r.apart ? 1 : groups.length) } : {}) };
+      const row: Row = { ...r, ...(other ? { structure: other } : {}), ...(thio ? { word: withLetters(r.word, r.apart ? 1 : groups.length) } : {}) };
       const f = fragmentOf(row);
       // (the row's own atoms laid on the group's: an N and an ester's oxygen may hold more)
       const laid = groups.map((g, i) => this.placed(row, held[i], g));
@@ -1604,7 +1604,7 @@ let lastRead: { name: string; read: ReturnType<typeof readName> } | null = null;
 const readsBack = (name: string, input: IdentityInput): boolean => {
   if (lastRead?.name !== name) lastRead = { name, read: readName(name) };
   const { read } = lastRead;
-  return !("stopped" in read) && read.readings.length === 1 && read.readings[0].identity === identity(input).text;
+  return !("stopped" in read) && ((read.readings.length === 1 && read.readings[0].identity === identity(input).text) || drawnTwoWays(read.readings, input));
 };
 
 const groups = (of: IdentityInput) => {
