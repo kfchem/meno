@@ -1,6 +1,6 @@
 /**
- * The oxides of a ring's nitrogen atoms by the class name "oxide" after the name without them: pyridine 1-oxide (P-62.5 (1), P-74.2.1.2). Two or
- * more are written the same way and not said to be preferred (P-62.5 (2) has a prefix there). An oxide stands before every other class (P-62.5,
+ * The oxides of a ring's nitrogen atoms by the class name "oxide" after the name without them: pyridine 1-oxide (P-62.5 (1), P-74.2.1.2). None is
+ * said to be preferred: the rules show such a name as the preferred one on amines and imines outside rings only. An oxide stands before every other class (P-62.5,
  * P-41): its ring is the parent, and an acid or an amine beside it is a prefix, 3-carboxypyridine 1-oxide. Two that are not in one parent are
  * not built. Outside rings one oxide is written, of an amine, an imine or a diazene.
  */
@@ -104,7 +104,5 @@ export function oxideWritten(m: IdentityInput, draft: Draft, many: (n: number) =
   const { orbit } = symmetryOrbits(rest);
   const lowest = way.atoms.filter((a) => orbit[a] === orbit[held[0]]).map(at).sort(byLocant)[0];
   const places = held.length === 1 ? [lowest] : held.map(at).sort(byLocant);
-  // (beside another nitrogen of the parent with a lower number: whether the oxide or the groups have the low numbers is not settled here)
-  const lowestN = way.atoms.filter((a) => rest.atoms[a].el === "N").map(at).sort(byLocant)[0] === places[0];
-  return { name: `${made.name} ${places.join(",")}-${held.length === 1 ? "" : many(held.length)}${OXIDE.word}`, sure: made.sure && held.length === 1 && lowestN && !way.principal.length };
+  return { name: `${made.name} ${places.join(",")}-${held.length === 1 ? "" : many(held.length)}${OXIDE.word}`, sure: false };
 }

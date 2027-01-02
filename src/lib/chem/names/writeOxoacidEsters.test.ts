@@ -32,6 +32,16 @@ test.each([
   expect("stopped" in read ? read.stopped : read.readings.map((r) => r.identity)).toEqual([identity(fromSmiles(s) as never).text]);
 });
 
+// (the rules have N before a group on sulfamoyl chloride and none before one on carbamic acid, and no example on sulfamic acid)
+test.each([
+  ["CCCCNS(=O)(=O)O", false],
+  ["CCCOS(=O)(=O)NC", false],
+  ["CCCOS(=O)(=O)N(CC)CC", false],
+  ["CCCOS(N)(=O)=O", true],
+  ["CCCOP(=O)(OCCC)N(C)C", true],
+  ["CNS(=O)(=O)NC", true],
+])("%s: whether its name is said to be preferred, by a group on the N of sulfamic acid (P-67.1.2.4.1.1)", (s, preferred) => expect(named(s)).toMatchObject({ preferred }));
+
 test("beside a senior class the two phosphorus are a group, by acyl groups and not said to be the preferred name (P-67.2.6)", () => {
   expect(named("OC(=O)CCOP(=O)(O)OP(=O)(O)O")).toEqual({ name: "3-{[hydroxy(phosphonooxy)phosphoryl]oxy}propanoic acid", preferred: false });
 });
