@@ -529,11 +529,17 @@ class Writer {
 
   /** Whether each atom of the ring with another bonding number is the one of its element there, so that no rule has to say which is first (P-25.6), and has O on it, not S. */
   private alone(w: Way, some: number): boolean {
-    return !some || w.atoms.every((a) => !this.raised(a) || (w.atoms.every((b) => b === a || this.m.atoms[b].el !== this.m.atoms[a].el) && this.near[a].every((n) => n.order === 1 || this.m.atoms[n.to].el === "O")));
+    // (with a charge its place is that of the ending, P-31.1.4.3.1; the hydrogen of fused rings comes before that)
+    const settled = (a: number) => this.shared(a) && (!this.fused(w) || this.caged(w));
+    return !some || w.atoms.every((a) => !this.raised(a) || settled(a) || (w.atoms.every((b) => b === a || this.m.atoms[b].el !== this.m.atoms[a].el) && (this.shared(a) || this.near[a].every((n) => n.order === 1 || this.m.atoms[n.to].el === "O"))));
   }
   /** The bonding number of a ring's atom that is not its usual one (P-14.1.3); 0 for any other atom. */
   private raised(a: number): number {
-    return oxoBonding(this.m.atoms, a, this.near[a]);
+    return oxoBonding(this.m.atoms, a, this.near[a]) || (this.shared(a) ? bondsOf(this.m.atoms[a].el) + 2 : 0);
+  }
+  /** An N or P, drawn here without its charge, whose four bonds are all in rings: one more there than it has in the ring of a neutral compound (P-73.3.1). */
+  private shared(a: number): boolean {
+    return /^(N|P)$/.test(this.m.atoms[a].el) && this.four(a) && !this.m.atoms[a].hs && this.near[a].every((n) => this.inRing(a, n.to));
   }
 
   /** The word of a ring with atoms that are not carbon, its hydrogen with it, by ./rings. `held`: the ring's atoms with a suffix or free valence that a double bond has no room beside. */

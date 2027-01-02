@@ -27,6 +27,9 @@ const OWN_HYDROGEN = /\((\d+[a-z]?)h\)-?/y;
 const OWN_PLACES = /\((\d+(?:,\d+)*)\)/y;
 const ALIKE = new RegExp(`${PLACE},${PLACE}-${SPIROBI}`, "y");
 
+/** What two rings can share: an atom with four bonds, or N and P as a cation (P-73.3.1, P-73.4); that they have a charge is seen when the whole is put together. */
+const SHARED: ReadonlySet<string> = new Set(["C", "Si", "Ge", "Sn", "Pb", "N", "P"]);
+
 const match = (re: RegExp, text: string, at: number) => ((re.lastIndex = at), re.exec(text));
 const jointOf = (m: RegExpExecArray): Joint => ({ on: m[1] + m[2], of: m[4] + m[5], holds: [m[3], m[6]].filter(Boolean) });
 
@@ -113,7 +116,7 @@ export class Spiros {
       const on = joint ? whole.locants.indexOf(joint.on) : -1;
       const of = joint ? part.locants.findIndex((l) => l + primes === joint.of) : -1;
       const near = (p: Part, i: number) => p.bonds.filter((b) => b.a === i || b.b === i).length;
-      if (joint && (on < 0 || of < 0 || whole.els[on] !== part.els[of] || near(whole, on) + near(part, of) !== 4 || bondsOf(part.els[of]) !== 4)) {
+      if (joint && (on < 0 || of < 0 || whole.els[on] !== part.els[of] || near(whole, on) + near(part, of) !== 4 || !SHARED.has(part.els[of]))) {
         this.why = this.why ?? { said: say.spiroUnfit(`${joint.on},${joint.of}`, name), at: place, to: end };
         return [];
       }
