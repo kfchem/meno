@@ -535,6 +535,8 @@ export class Builder {
     if (!groups.length && !free) return out;
     const all = groups.reduce((n, g) => n + g.n, 0);
     const on = { from: name.core.from, to: name.core.to };
+    // ("disulfanyl", "disilanyl" are groups of two atoms: two of the smaller one are "bis", P-16.3.6)
+    for (const item of groups) if (item.group !== "acid hydrogen" && item.n > 1 && !item.locants && this.chainsWithANumber(item.group)) this.stop(say.nowhere(this.said(item.from, item.to), this.said(on.from, on.to)), item);
     out = this.each(out, (p) => {
       if (free ? p.esters.length <= all : p.esters.length !== all) this.stop(say.groupsForPlaces(all, p.esters.length, this.said(on.from, on.to)), groups.length ? { from: groups[0].from, to: groups[groups.length - 1].to } : on);
       // (an acid with one acid group has no place to say for its ester, P-65.6.3.3.2.1: the 1 of "1-chloroethyl propanoate" is the ethyl group's own)
@@ -784,6 +786,13 @@ export class Builder {
     const beside = (x: number) => own.bonds.flatMap(({ a, b, order }) => (a === x ? [{ atom: b, order }] : b === x ? [{ atom: a, order }] : []));
     const amide = n != null && beside(n).some((c) => beside(c.atom).some((o) => o.order === 2 && own.atoms[o.atom].el === "O"));
     return amide && made.atoms[n!].h === 2 - before.n && p.open.filter((a) => p.atoms[a].h > 0).length > 1;
+  }
+
+  /** Whether a group is a hydride's of one atom but carbon, by its systematic word: with "di" before it, it is the next longer chain's ("sulfanyl", "silanyl", "azaniumyl", not "silyl"). */
+  private chainsWithANumber({ core, items }: Group): boolean {
+    if (items.length || this.name[core.from - 1] === "(" || !/an(?:ium|id)?yl$/i.test(this.name.slice(core.from, core.to))) return false;
+    const [{ atoms }] = this.core({ stereo: [], items: [], core });
+    return atoms.length === 1 && atoms[0].el !== "C";
   }
 
   /** What `make` gives for each; one that cannot be made is left out while another can. */
@@ -1458,8 +1467,8 @@ export class Builder {
     else if (e.n === 1 && (e.row.at === "end" || ring || (valence && !core.onWhole && p.atoms[p.open[0]].h >= need))) ways = [[p.open[0]]];
     else if (e.row.at === "end") ways = e.n === 2 && p.open.length > 1 ? [[p.open[0], p.open[p.open.length - 1]]] : [];
     else ways = this.few(choices(p.open.map((a) => Math.floor(p.atoms[a].h / need)), e.n)).map((w) => w.map((k) => p.open[k]));
-    // (an aldehyde's carbon is the chain's own last one: on a ring it is "carbaldehyde", P-66.6.1.1.3)
-    if (e.row.word === "al") {
+    // (an aldehyde's carbon is the chain's own last one: on a ring it is "carbaldehyde", P-66.6.1.1.3, and "carbothialdehyde", P-66.6.3)
+    if (e.row.at === "end" && /^\*=[OS]$/.test(e.row.structure ?? "")) {
       const chained = ways.filter((w) => !w.some((i) => ringBound(p, i)));
       if (ways.length && !chained.length) this.stop(say.nowhere(e.row.word, on), core);
       ways = chained;

@@ -47,8 +47,11 @@ const counted = (word: string): { n: number; group: string; unsaid?: boolean }[]
   { n: 1, group: word, unsaid: !/ ether$/i.test(word) },
 ];
 
-/** "dichloroacetate": two of chloroacetic acid, or one of dichloroacetic acid. The name does not say which (P-16.3.5 has brackets for the one), and is not read. */
-const sayable = (word: string, n: number, read: (text: string) => Read) => n < 2 || / ether$/i.test(word) || !groupOf(word, read)?.of.atoms.some((a) => a.el === "C");
+/**
+ * "dichloroacetate": two of chloroacetic acid, or one of dichloroacetic acid. The name does not say which (P-16.3.5 has brackets for the one), and is not read.
+ * So with an ether's group: "trimethylsilyl" is one group, never three of methylsilyl, which are "tris(methylsilyl)".
+ */
+const sayable = (word: string, n: number, read: (text: string) => Read) => n < 2 || !groupOf(word, read)?.of.atoms.some((a) => a.el === "C");
 
 /** The groups on the hydroxy groups of a compound whose letters are set, by the places of its name. */
 export function onPlaces(m: IdentityInput, places: ReadonlyMap<string, number>, { at: said, group, of }: OnHydroxy, name: string): IdentityInput {

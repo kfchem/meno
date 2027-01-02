@@ -42,7 +42,7 @@ Parents that keep a name (P-22.1.3, P-34.1, P-62.2.1.1, P-63.1.1, P-64.2.1.2): p
 
 Rings with heteroatoms: the kept names of P-22.2.1, the names made from the atoms and the size of the ring for three to ten members (P-22.2.2), and atoms in place of carbon in any ring or chain (P-22.2.3, P-15.4). A ring with as many double bonds as it can have gets them anew from the hydrogen its name gives: indicated ("2H-"), added for a suffix ("2(1H)-one"), and the `hydro` prefixes with or without places (P-14.7, P-31.2).
 
-Functional class names with groups of one free valence (P-15.2): ethers, sulfides, selenides, peroxides, disulfides, sulfoxides, sulfones, ketones, alcohols, halides, azides, isocyanates.
+Functional class names with groups of one free valence (P-15.2): ethers, sulfides, selenides, peroxides, disulfides, sulfoxides, sulfones, ketones, alcohols, halides, azides, isocyanates. Of "sulfanyl", "silanyl" and the like two are "bis(sulfanyl)", as "disulfanyl" is one group (P-16.3.6): "disulfanyl ether" is not read.
 
 A row also says what the rules let be put on it (`substitution`). That is for writing: a name that goes past it is read where the places are known, as such names were allowed before, and only a word without places ("mesitylene") takes nothing.
 
