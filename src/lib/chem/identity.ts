@@ -309,9 +309,11 @@ export type Place = GivenPlace | { kind: "axis" | "cumulated"; ends: readonly [n
  * was not complete two texts may be one structure, so a place is then taken to set something: never the other way. A place not given
  * is asked of `waysAt` - each sense of it written - as the page's menu asks it (chem/candidatesDrawn), off the drawing's thread. A
  * centre whose groups the constitution alone parts is not written at all (`groupsParted`): nearly every centre of a long chain, each
- * writing of which goes through the whole molecule.
+ * writing of which goes through the whole molecule. `untied`: as versions to 0.1.39 answered it, whose identity followed no tie
+ * (`identityUntied`) - what a signature kept in a file of theirs was made by (ui utils/drawnLink).
  */
-export function unitsOf(input: IdentityInput): (place: Place) => boolean {
+export function unitsOf(input: IdentityInput, untied = false): (place: Place) => boolean {
+  const textOf = (x: IdentityInput) => ((untied && identityUntied(x)) || identity(x)).text;
   const of = ownPlace(input);
   const drawn = new Map<IdentityInput, string>();
   const parted = new Map<IdentityInput, (at: number) => boolean>();
@@ -321,14 +323,14 @@ export function unitsOf(input: IdentityInput): (place: Place) => boolean {
     const { own, place } = found;
     if (place.kind === "centre") {
       let known = parted.get(own);
-      if (!known) parted.set(own, (known = groupsParted(own)));
+      if (!known) parted.set(own, (known = groupsParted(own, untied)));
       if (known(place.at)) return true;
     }
     const ways = waysAt(own, place);
     if (ways.length !== 2 || ways[0] !== own) return false;
     let text = drawn.get(own);
-    if (text == null) drawn.set(own, (text = identity(own).text));
-    return identity(ways[1]).text !== text;
+    if (text == null) drawn.set(own, (text = textOf(own)));
+    return textOf(ways[1]) !== text;
   };
 }
 
@@ -342,7 +344,7 @@ export function unitsOf(input: IdentityInput): (place: Place) => boolean {
  * once, on the first ask. False says only that it is to be asked by writing: two groups of one class, a centre identity's form
  * holds otherwise than it was given, and any in a structure with AND or OR groups or with ligands not stated.
  */
-export function groupsParted(input: IdentityInput): (at: number) => boolean {
+export function groupsParted(input: IdentityInput, untied = false): (at: number) => boolean {
   let asked: ((at: number) => boolean) | null = null;
   const worked = (): ((at: number) => boolean) => {
     if (input.groups?.length || notStated(input)) return () => false;
@@ -356,7 +358,7 @@ export function groupsParted(input: IdentityInput): (at: number) => boolean {
     // (each atom's place once the plain hydrogens are folded in: they are none of identity's atoms)
     let k = 0;
     const place = plainHydrogenAtoms(input).map((h) => (h ? -1 : k++));
-    const ties = tiesWithin(g);
+    const ties = untied ? [] : tiesWithin(g);
     return (at) => {
       const a = place[at] ?? -1;
       const t = a < 0 ? undefined : g.atoms[a]?.tetra;
