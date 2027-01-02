@@ -39,6 +39,13 @@ export const WORKSPACE = "meno-workspace";
 export const RECORD = "meno-structure";
 export type SavedKind = typeof WORKSPACE | typeof RECORD;
 
+/**
+ * What every file and copy says from now on, beside its form: the keys it keeps of its structures follow the ties of a small cage's
+ * bridgeheads (ui utils/tiesSettled, which makes those of one that does not say it so). No form of its own: a Meno that knows nothing of it
+ * opens the file as it did.
+ */
+export const TIES_FOLLOWED = { tiesFollowed: true } as const;
+
 /** One form made the next: by one converter, or by several run in turn, each on what the one before it gives. */
 export type Step = Converter | readonly Converter[];
 

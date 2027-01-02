@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { identity, identityBefore, identityKey } from "../identity";
+import { identity, identityBefore, identityKey, identityUntied } from "../identity";
 import { chance, figures, severalParts, shuffled } from "../testdata/severalParts";
 import { SEVERAL_PARTS_KNOWN } from "../testdata/severalPartsKnown";
 import { smilesInput } from "../../layout/smilesInput";
@@ -7,6 +7,17 @@ import { canonicalSearched, symmetryOrbits, type SymmetryInput } from "./symmetr
 
 /** Those with an unpaired electron on an oxygen of a carbonyl or a carboxyl: identity writes it as the pi system's since (./openShell), which no figure written down knows of. */
 const SHARED: Record<string, number[]> = { "alike but for an unpaired electron": [32, 96, 100, 124, 144, 156] };
+
+/**
+ * Those with a small cage written another way since its bridgeheads say each other's hand (./stereo/units `tiesWithin`) - norbornane,
+ * quinuclidine, cubane drawn plain. The figures written down are those of before, which `identityUntied` writes still.
+ */
+const TIED: Record<string, number[]> = {
+  "two kinds, each more than once": [0, 76, 116],
+  "salts of like ions": [36],
+  "alike but for a charge": [148, 160, 176],
+  "nothing alike": [32, 44, 100, 104],
+};
 
 /** How many of the list the plain search ran out of steps on. */
 const UNFINISHED = 249;
@@ -39,6 +50,7 @@ describe("a drawing in several parts, searched part by part", () => {
     const known = SEVERAL_PARTS_KNOWN[kind];
     const off: string[] = [];
     const shared: number[] = [];
+    const tied: number[] = [];
     list
       .filter((d) => d.kind === kind)
       .forEach(({ input }, i) => {
@@ -50,11 +62,15 @@ describe("a drawing in several parts, searched part by part", () => {
         const now = identity(input).text;
         const system = /~e\d/.test(now);
         if (system) shared.push(i);
-        // (one of those: as it was written before)
-        if (own !== "----" && figures(system ? identityBefore(input).text : now) !== own) off.push(`identity ${i}`);
+        if (own === "----" || figures(system ? identityBefore(input).text : now) === own) return;
+        // (a small cage's: as it was written before, and now one text whatever order its atoms came in)
+        const was = identityUntied(input);
+        if (!was || figures(was.text) !== own || identity(shuffled(input, chance(i))).text !== now) off.push(`identity ${i}`);
+        else tied.push(i);
       });
     expect(off).toEqual([]);
     expect(shared).toEqual(SHARED[kind] ?? []);
+    expect(tied).toEqual(TIED[kind] ?? []);
   });
 
   it("writes one text whatever order the atoms came in, and every symmetry it gives is one", { timeout: 120_000 }, () => {

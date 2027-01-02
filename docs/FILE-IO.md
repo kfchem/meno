@@ -2569,6 +2569,13 @@ opens: it is converted to the form this build saves as it is read, once.
   held them is read as it is, without. A circle of a ring the record does
   not hold is let go as it is read.
 
+  That a file's or a copy's keys of its structures follow the ties of a small
+  cage's bridgeheads (`tiesFollowed`, docs/CIP.md) is such a field too. Where
+  one does not say it, as none of version 0.1.39 or before does, each key it
+  keeps of a cage not wholly drawn is made this Meno's as it is read, where it
+  is the one that version gave the cage as it is drawn
+  (`utils/tiesSettled`); saved again, it says so, and is not looked at again.
+
   A slide's `steps` and its `change` (docs/PRESENTING.md, *Steps*), in a
   workspace and in a record, and a rendered picture's `entry`, are such
   fields as well, and the form stays: a file saved before holds none, and
