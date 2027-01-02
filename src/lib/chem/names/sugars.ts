@@ -35,14 +35,15 @@ const GLYCAL = new RegExp(`(?:^|[- ])([DL])-(${GLYCALS.join("|")})al$`);
 const PLAIN = oneOf(KEPT_SUGARS).split("|").filter((w) => !w.startsWith(WITHOUT_O)).join("|");
 const STEM = new RegExp(`(${oneOf(KEPT_SUGARS)})(?=${ENDS}(?![a-z]))`);
 /** A configurational prefix before its chain, where D or L may be missing: "altro-heptulose", "3-deoxy-arabino-hexonic acid". */
-const UNHANDED = new RegExp(`(?:${oneOf(PREFIXES)})-(?=(?:${oneOf(CHAINS)})(?:-\\d-en)?(?:os-\\d-ulose|odialdo(?:se|-)|(?:-\\d-ul|ul)?${ENDS})(?![a-z]))`);
+const UNHANDED = new RegExp(`(?:${oneOf(PREFIXES)})-(?=(?:${oneOf(CHAINS)})(?:-\\d-en)?(?:os-\\d-ulose|odialdo(?:se|-)|o-\\d,\\d-diulo(?:se|-)|(?:-\\d-ul|ul)?${ENDS})(?![a-z]))`);
 const AFTER_HAND = new RegExp(`(^|[- ])((?:(?:alpha|beta|[\u03b1\u03b2ab])[- ]?)?[DL]-)((?:\\d+(?:[,:]\\d+)*-|${oneOf(IN_PLACE_OF_O)})(?:(?![DL]-)[^ >])*?)-?(?=(?:${PLAIN})${ENDS}(?![a-z]))`);
 const TRIOSE = new RegExp(`(?:^|-)([DL])[- ]?${TRIOSE_WORD}$`);
 /** A place of a CHOH that is C=O, among the prefixes. */
 const DEHYDRO = new RegExp(`(?:^|-)\\d(?:,\\d-di)?-?${WITHOUT_2H}(?=-|$)`);
 /** A ring that has a second carbonyl group, as it is without that (P-102.5.2.4): "hexopyranos-2-ulose", "hexopyranosid-3-ulose", "hexopyranosyl-3-ulose". */
 const KETO_OPEN = new RegExp(`^(.+-(?:${oneOf(CHAINS)})os)-(\\d)-ulose$`);
-const DIKETO = new RegExp(`^(.+-(?:${oneOf(CHAINS)}))o-(\\d),(\\d)-di(ulose)$`);
+/** Two ketone groups (2-Carb-11), the ring said by the place of its anomeric atom and the one it closes at: "hexo-2,5-diulose", "hexo-2,4-diulo-2,5-furanose", "hexo-2,5-diulosonic acid". */
+const DIKETO = new RegExp(`^(.+-(?:${oneOf(CHAINS)}))o-(\\d),(\\d)-diul(?:o-(\\d),(\\d)-(${oneOf(SUGAR_RINGS)}))?(os(?:e|ide|yl)|${ACID_ENDS})$`);
 /** A second aldehyde group at the other end (2-Carb-9), the ring said by the place of its anomeric atom and the one it closes at: "hexodialdose", "hexodialdo-1,5-pyranoside". */
 const DIALDO = new RegExp(`^(.+-(?:${oneOf(CHAINS)})o)dialdo(?:se|-1,(\\d)-(${oneOf(SUGAR_RINGS)})(os(?:e|ide|yl)))$`);
 const KETO = /^(.+(?:pyran|furan)os)(id|yl)?-(\d)-ulos(e|yl)$/;
@@ -121,11 +122,17 @@ function parent(text: string): Sugar | null {
     const s = parent(stem + (ring ? ring + end : "se"));
     return s && (!ring || (+closes === 1 + SUGAR_RINGS[ring] && +closes < s.chain)) ? { ...s, text, ring: ring ?? "none", oxo: s.chain } : null;
   }
-  const chain2 = KETO_OPEN.exec(text);
   const two = DIKETO.exec(text);
-  if (chain2 || two) {
-    const s = parent(chain2 ? `${chain2[1]}e` : `${two![1]}-${two![2]}-${two![4]}`);
-    const oxo = +(chain2 ? chain2[2] : two![3]);
+  if (two) {
+    const [, stem, at, oxo, from, closes, ring, end] = two;
+    const s = parent(`${stem}-${at}-ul${ring ? `o${ring}` : ""}${end}`);
+    const closed = !ring || (from === at && +closes === +at + SUGAR_RINGS[ring] && closes !== oxo);
+    return s && closed && +oxo > s.carbonyl && +oxo < s.chain ? { ...s, text, oxo: +oxo } : null;
+  }
+  const chain2 = KETO_OPEN.exec(text);
+  if (chain2) {
+    const s = parent(`${chain2[1]}e`);
+    const oxo = +chain2[2];
     return s && oxo > s.carbonyl && oxo < s.chain ? { ...s, text, oxo } : null;
   }
   const triose = TRIOSE.exec(text);
@@ -239,7 +246,13 @@ function openHands(text: string): string[] | null {
 
 /** An alditol or aldaric acid said to be its own mirror image (P-102.5.6.5.2, P-102.5.6.6.5.1): read only where it is. */
 function symmetric(text: string, of: Of): string[] | null {
-  if (!/(?:itol|aric_acid)$/.test(text)) return null;
+  const open = /(?:odialdo|-diulo)se$/.test(text);
+  if (!open && !/(?:itol|aric_acid)$/.test(text)) return null;
+  // (it is the chain that is its own mirror image: a ring is not)
+  if (open) return symmetricLines(`${CHAIN_ONLY[1]}-${text}`, of);
+  return symmetricLines(text, of);
+}
+function symmetricLines(text: string, of: Of): string[] | null {
   const mirrored = text.replace(/(^|-)([DL])(?=-)/g, (_, before: string, hand: string) => `${before}${hand === "D" ? "L" : "D"}`);
   const sides = mirrored === text ? [eitherHand(text, of)] : [whole(text, of), whole(mirrored, of)];
   const kinds = new Set(sides.flatMap((lines) => (lines ?? [""]).map((l) => l && identity(readOf(l)).text)));
