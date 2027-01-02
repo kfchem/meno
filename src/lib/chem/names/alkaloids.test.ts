@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { identity } from "../identity";
 import { smilesInput } from "../../layout/smilesInput";
 import { readName } from "./read";
+import { writeName } from "./write";
 
 const read = (name: string) => { const r = readName(name); return "stopped" in r ? r.stopped.said : r.readings.map((x) => x.identity).join(" or "); };
 const of = (smiles: string) => identity(smilesInput(smiles)).text;
@@ -50,4 +51,15 @@ describe("alkaloids by their own names", () => {
     expect(read("berberine chloride")).toBe(of("COC1=C(OC)C2=C(C=C3C4=CC5=C(OCO5)C=C4CC[N+]3=C2)C=C1.[Cl-]"));
   });
   it.each(["galantamine", "lycorine", "physostigmine", "buprenorphine", "berberine"])("%s is no name Meno knows", (name) => expect(read(name)).toMatch(/is no part of a name/));
+});
+
+/** The figure of aconitane (P-101.2.7, Appendix 3) has nine centres. The ninth, 17, joins 7 and 11 and the nitrogen, and the other eight leave it one way to stand; 19 has two hydrogens. */
+describe("the centre of aconitane that its rings fix", () => {
+  const ACONITANE = "C1CC[C@@]2([C@H]3C[C@@H]4[C@@H]5[C@@H]6[C@H]([C@]13[C@@H]4NC2)C[C@@H](C6)CC5)C";
+  it("is read where the name says it as it stands, with all nine", () => expect(read("(17R)-aconitane")).toBe(of(ACONITANE)));
+  it("is never taken the other way: the name is refused, and no name is written", () => {
+    expect(read("(17S)-aconitane")).toMatch(/^The configurations at 17 cannot all be as the name says them/);
+    expect(writeName(smilesInput(ACONITANE.replace("[C@@H]4NC2", "[C@H]4NC2")))).toHaveProperty("none");
+    expect(writeName(smilesInput(ACONITANE))).toHaveProperty("name", expect.stringMatching(/^\(1R,2R,3R,5R,8S,9R,10R,13R,17R\)-/));
+  });
 });
