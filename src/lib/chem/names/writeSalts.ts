@@ -19,6 +19,7 @@ import { ANOMERS, NEU5AC, SUGAR_ENDS } from "./table/sugarEnds";
 import { anionOf } from "./writeAcids";
 import { nearOf } from "./writeMultiplied";
 import { withoutHydrogens } from "./writeNucleosides";
+import { PARENT_ELEMENTS } from "../perception/locants";
 import type { Row } from "./table";
 
 /** What an ion is named by: nitrogen with four bonds and no charge on it, and beside that cations as they are. */
@@ -271,8 +272,6 @@ function onOnium(m: IdentityInput, at: number, draft: Draft, reads: (word: strin
   return reads(word) ? { word, sure: made.sure && all } : null;
 }
 
-/** The order of the atoms that hold the charge of a cation, the senior first (P-73.7 (c)). */
-const CATIONS_ON = ["N", "P", "As", "Sb", "Bi", "Si", "Ge", "Sn", "Pb", "B", "Al", "Ga", "In", "Tl", "O", "S", "Se", "Te", "C"];
 /**
  * The name of a compound with cations of several kinds outside rings, or of one kind in unlike parts: the senior one is the parent and every other a prefix,
  * "6-(dimethylsulfaniumyl)-N,N,N-trimethylhexan-1-aminium" (P-73.6, P-73.7 (c)). Of several parents of one atom each the first name by the alphabet is written,
@@ -280,8 +279,9 @@ const CATIONS_ON = ["N", "P", "As", "Sb", "Bi", "Si", "Ge", "Sn", "Pb", "B", "Al
  */
 function cationsOfKinds(m: IdentityInput, charged: readonly number[], draft: Draft, reads: (word: string) => boolean, times: Times): Named | null {
   const ringed = ringedOf(m);
-  if (charged.some((i) => m.atoms[i].charge !== 1 || ringed[i] || !CATIONS_ON.includes(m.atoms[i].el))) return null;
-  const el = CATIONS_ON.find((e) => charged.some((i) => m.atoms[i].el === e))!;
+  if (charged.some((i) => m.atoms[i].charge !== 1 || ringed[i] || !PARENT_ELEMENTS.includes(m.atoms[i].el))) return null;
+  // (the atoms that hold a charge have the order of the classes, P-73.7 (c))
+  const el = PARENT_ELEMENTS.find((e) => charged.some((i) => m.atoms[i].el === e))!;
   const senior = charged.filter((i) => m.atoms[i].el === el);
   if (el !== "N") {
     const named = senior.flatMap((at) => onOnium(m, at, draft, reads, "cations") ?? []).sort((p, q) => (lettersOf(p.word) < lettersOf(q.word) ? -1 : 1));
