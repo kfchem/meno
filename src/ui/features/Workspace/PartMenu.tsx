@@ -63,7 +63,7 @@ export type MenuTarget = {
   measure?: number;
   /** A molecule's frames chip's: what its Copy items put on the clipboard. */
   copy?: ChipCopy;
-  /** A chip's: it hidden; unset, where it is no molecule's on the page. */
+  /** A chip of a structure's properties: it hidden; unset on a page only looked at, and on any other chip. */
   onHideChip?: () => void;
   /** A chip of a structure's properties: which of `lines` is the row under the pointer (-1, none), and what all of it copies. */
   properties?: { at: number; all: string };
