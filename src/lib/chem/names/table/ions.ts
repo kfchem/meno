@@ -6,6 +6,9 @@ const ion = (word: string, charge: "cation" | "anion", kind: Row["kind"], struct
 const metal = (word: string, structure: string) => ion(word, "cation", "salt", structure, "P-65.6.2.1");
 const simple = (word: string, structure: string, more: More = {}) => ion(word, "anion", "salt", structure, "P-77.1.1", more);
 
+/** The metals whose hydrides are salts of the ion H-; on the others hydrogen is bonded, or how it is held is not settled. */
+export const WITH_HYDRIDE_IONS: readonly string[] = ["Li", "Na", "K", "Rb", "Cs", "Ca", "Sr", "Ba"];
+
 /** The ions that are not organic in the salts of organic compounds, each a word of its own. */
 export const SIMPLE_IONS: Row[] = [
   metal("lithium", "[Li+]"),

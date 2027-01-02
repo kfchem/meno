@@ -382,6 +382,8 @@ function opened(text: string): { text: string; ester: string } {
   }
   const own = from ? plain.slice(from + 1, -1) : plain;
   const word = /^([^_]+)_(.+onate)$/.exec(own);
+  // (a branch's brackets hold its bond too, 2-Carb-37.3: around a sugar alone within a row they say a branch or nothing, and only an acid's two words ask for them)
+  if (from && !word && !own.endsWith("ic_acid") && ARROWS.test(plain.slice(0, from))) fault(say.sugarBranch(text));
   return { text: plain.slice(0, from) + (word ? word[2] : own), ester: word ? word[1] : "" };
 }
 
@@ -584,11 +586,19 @@ function glycosyl(text: string, of: Of): string[] | null {
 /** What is at the anomeric atom, or its oxygen's group; what an acid's C=O holds. */
 type Made = { /** A line that ends with the atom on the anomeric one. */ exo?: string; /** A line that begins with it, `exo` being empty. */ leaf?: string; group?: string; acyl?: string };
 
+/** The link that ends the main row of what stands before a sugar, the last outside brackets: what is before it is the next sugar's, prefixes too (P-102.7.2). */
+function lastLink(front: string): RegExpExecArray | undefined {
+  const depth = (at: number) => [...front.slice(0, at)].reduce((n, c) => n + (c === "(" ? 1 : c === ")" ? -1 : 0), 0);
+  return [...`${front}-`.matchAll(LINK)].filter((l) => !depth(l.index)).pop();
+}
+
 /** A group in place of the anomeric OH that "deoxy" has taken, and the prefixes without the two: "1-(adenin-9-yl)-1-deoxy-beta-D-ribofuranose". */
 function inPlaceOfAnomer(s: Sugar, front: string): { word: string; rest: string } | null {
   if (!s.carbonyl || !(s.ring || s.anomer)) return null;
   const at = String(s.carbonyl);
-  const parts = split(front.replace(/-$/, ""));
+  const link = lastLink(front);
+  const own = link ? link.index + link[0].length : 0;
+  const parts = split(front.slice(own).replace(/-$/, ""));
   const freed = new RegExp(`^(\\d(?:,\\d)*)-(?:${oneOf(TIMES)})?${WITHOUT_O}$`);
   const mine = parts.filter((p) => p.startsWith(`${at}-`) && !/^\d-[OCNS]-/.test(p) && !freed.test(p) && !(p.slice(2) in IN_PLACE_OF_O));
   if (mine.length !== 1 || !parts.some((p) => freed.exec(p)?.[1].split(",").includes(at))) return null;
@@ -596,7 +606,7 @@ function inPlaceOfAnomer(s: Sugar, front: string): { word: string; rest: string 
     const places = freed.exec(p)?.[1].split(",").filter((i) => i !== at);
     return !places ? [p] : places.length ? [`${places.join(",")}-${WITHOUT_O}`] : [];
   });
-  return { word: mine[0].slice(2), rest: left.join("-") };
+  return { word: mine[0].slice(2), rest: front.slice(0, own) + left.join("-") };
 }
 
 /** The lines of a sugar in each form its name can be of: as it says; else the rings of six and of five (P-102.3.4), then the chain, which has a name of its own. */
@@ -685,7 +695,7 @@ function placed(s: Sugar, front: string, size: number | null, of: Of, made: Made
   };
   // (the main row's link is the last outside brackets; after it, the branches in theirs, P-102.7.2)
   const depth = (at: number) => [...text.slice(0, at)].reduce((n, c) => n + (c === "(" ? 1 : c === ")" ? -1 : 0), 0);
-  const link = [...`${text}-`.matchAll(LINK)].filter((l) => !depth(l.index)).pop();
+  const link = lastLink(text);
   if (link) {
     if (!joined(text.slice(0, link.index), link[1], link[2])) return null;
     text = text.slice(link.index + link[0].length);

@@ -1413,9 +1413,10 @@ export function fusionNumbering(input: LocantsInput, name: string): { atoms: num
   const table = tableCandidates(c, c.systems[0].atoms)[0];
   const by = (cd: Candidate) => ({ atoms: cd.atoms, locants: cd.locants.map(written) });
   if (table && LOCANT_PARENTS.some((e) => (e.name === name || e.name === `${name}e`) && e.atoms.length === input.atoms.length)) return by(table);
-  const laid = laidOut(c, c.systems[0])?.cands;
+  const out = laidOut(c, c.systems[0]);
+  const laid = out?.cands;
   const own = laid ?? twoLarge(c, c.systems[0]) ?? threeLarge(c, c.systems[0]);
-  if (!own || (laid && inDoubt(c, own[0], c.systems[0]))) return null;
+  if (!own || (out && inDoubt(c, own[0], c.systems[0], out.by === null))) return null;
   if (!table) return by(own[0]);
   const of = ({ atoms, locants }: Candidate) => atoms.map((a, k) => `${input.atoms[a].el}${written(locants[k])}:${c.around[a].map((b) => written(locants[atoms.indexOf(b)])).sort().join()}`).sort().join(" ");
   return of(table) === of(own[0]) ? by(own[0]) : "own";
@@ -1458,15 +1459,17 @@ function inOrder(w: Numbered): Candidate {
  * the figure allow (P-25.3.2.3.1) and the numbers in general use do not go by: "pentaleno[1,6a-c]pyran" has its oxygen at 2, and by them at 8.
  * So too where a ring of three is at that carbon and there are more than three rings: "cyclopropa[c]pyrrolo[3,2-e]indole" is in use with other
  * numbers than the shapes give, and not with one set of them.
- * And where there are six rings or more: which of them lie in the row hangs on a figure that the rules do not show.
+ * And where there are six rings or more: which of them lie in the row hangs on a figure that the rules do not show. Such a system gets no fused name; one that
+ * is given to read (`settled`) is numbered where no rule of `OPEN` was needed, whichever way the rings of five lie: then there is no other numbering to mean.
  */
-function inDoubt(c: Ctx, own: Candidate, { atoms, rings }: Ctx["systems"][number]): boolean {
+function inDoubt(c: Ctx, own: Candidate, { atoms, rings }: Ctx["systems"][number], settled = false): boolean {
   const shared = heldByFour(c, atoms);
   if (!shared.length) return false;
-  if (rings.length > 5) return true;
+  const many = rings.length > 5;
+  if (many && !settled) return true;
   if (rings.length > 3 && rings.some((r) => c.rings[r].length === 3 && shared.some((a) => c.rings[r].includes(a)))) return true;
   const apart = laidOut(c, { atoms, rings }, false);
-  return !apart || saidOf(c, apart.cands[0]) !== saidOf(c, own);
+  return !apart || (many && apart.by !== null) || saidOf(c, apart.cands[0]) !== saidOf(c, own);
 }
 
 /** The atoms of a system that hold four others of it: a carbon that three rings share, not a sulfone's S nor one with two methyls. */

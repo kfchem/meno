@@ -43,7 +43,7 @@ const MOLECULES: readonly Named[] = [
   ["O=S(O)O", "sulfurous acid"], ["O=S(=O)(O)Cl", "sulfurochloridic acid", "chlorosulfonic acid", "chlorosulfuric acid"], ["O=S(=O)(O)F", "sulfurofluoridic acid", "fluorosulfonic acid", "fluorosulfuric acid"], ["O=S(=O)(O)OS(=O)(=O)O", "disulfuric acid"], ["O=NO", "nitrous acid"],
   ["OF", "hypofluorous acid"], ["OCl", "hypochlorous acid"], ["OBr", "hypobromous acid"], ["OI", "hypoiodous acid"], ["O=ClO", "chlorous acid"], ["O=Cl(=O)O", "chloric acid"], ["O=Cl(=O)(=O)O", "perchloric acid"], ["O=Br(=O)O", "bromic acid"], ["O=I(=O)O", "iodic acid"],
   ["O=I(=O)(=O)O", "metaperiodic acid"], ["O=I(O)(O)(O)(O)O", "orthoperiodic acid"],
-  ["[AlH3]", "alumane", "alane", "aluminium hydride"],
+  ["[AlH3]", "alumane", "alane", "aluminium hydride", "aluminium trihydride"],
   // (salts with an ion that is in no other table: the hydrides of nitrogen and sulfur less a hydron, P-72.2.2.1)
   ...([["Li", "lithium"], ["Na", "sodium"], ["K", "potassium"]] as const).flatMap(([m, w]) => [
     [`[${m}+].[${m}+].[O-][O-]`, `di${w} peroxide`, `${w} peroxide`], [`[${m}+].[NH2-]`, `${w} azanide`],

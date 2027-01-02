@@ -55,6 +55,7 @@ export const bridgeUnfit = (on: string) => `The bridges of ${quoted(on)} do not 
 export const fusedOwn = (on: string) => `The rings of ${quoted(on)} have a name and numbers of their own, and these are not the rule's: Meno reads that name only.`;
 export const fusedUnnumbered = (on: string) => `Meno does not number the rings of ${quoted(on)} yet.`;
 export const overBudget = "The name can be read in more ways than Meno tries.";
+export const boundHydride = (name: string) => `The hydrogen of ${quoted(name)} is not known to be the ion H-: Meno reads hydrides of ions only of lithium to caesium and calcium to barium.`;
 export const unbalanced = "The charges of the ions named do not cancel.";
 export const notAnIon = (what: string, role: string) => `${quoted(what)} is not ${role === "anion" ? "an anion" : "a cation"}, which has to stand here.`;
 export const nothing = "There is no name to read.";
@@ -92,6 +93,7 @@ export const openLipid = (name: string) => `${quoted(name)} is a class of compou
 export const lipidShorthand = (name: string) => `${quoted(name)} counts atoms and double bonds: where the double bonds are is not said.`;
 export const openAcyl = (name: string) => `${quoted(name)} is a class of compounds: the acid on its nitrogen is not said.`;
 export const sugarPlaces = (group: string, name: string) => `${quoted(group)} is named for another number of places than it is given in ${quoted(name)}.`;
+export const sugarBranch = (row: string) => `${quoted(row)} has a bracket that closes before its bond: a branch is written with the bond in its brackets, "[...yl-(1->6)]-", and a sugar of the chain without brackets.`;
 export const sugarDeoxy = (group: string, locant: string, name: string) => `${quoted(group)} at ${locant} of ${quoted(name)} needs "deoxy" there, or an O before it.`;
 export const sugarAnomer = (name: string) => `The centre that alpha and beta of ${quoted(name)} are told by is not there.`;
 export const nucleosideGroup = (name: string) => `What stands on the nucleoside of ${quoted(name)} is not read: its sugar's places have primes, its base's none.`;

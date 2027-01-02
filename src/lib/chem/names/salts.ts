@@ -8,7 +8,7 @@ import type { Row } from "./table";
 import { alkaloidBefore, alkaloidSaid } from "./alkaloids";
 import { esterified, onlyBase } from "./derive";
 import * as say from "./refusals";
-import { CHOLINE, CHOLINE_ESTERS } from "./table/ions";
+import { CHOLINE, CHOLINE_ESTERS, WITH_HYDRIDE_IONS } from "./table/ions";
 import { BASES_ON_ACID } from "./table/alkaloids";
 import { BITARTRATE } from "./table/everyday";
 import { LEAVES_ONE_ACID } from "./table/amino";
@@ -182,6 +182,9 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
   }
   const anion = ionAt(at, name.length, "anion");
   if ("stopped" in anion) return anion;
+  // (alumane and the hydridoaluminates have rows of their own, P-68.1 and P-72.3)
+  const bonded = (w: IdentityInput) => w.atoms.length === 1 && !WITH_HYDRIDE_IONS.includes(w.atoms[0].el);
+  if (anion.ways.some((w) => w.atoms.length === 1 && w.atoms[0].el === "H") && cations.some((c) => c.ways.some(bonded))) return { stopped: { said: say.boundHydride(name), at: 0, to: name.length } };
   const parts = [...cations, anion];
   const first: IdentityInput[] = [];
   if (ratio && cations.length === 1 && !parts.some((p) => p.counted)) {
