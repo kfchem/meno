@@ -802,7 +802,8 @@ class Writer {
   private named(spots: { atom: number; locant: string }[], inside: ReadonlySet<number>, core: string, told: (l: string) => boolean, way: Way | null, from: number | null, prefix = false, ending: ReadonlySet<number> = new Set()): Named {
     const items = spots.flatMap(({ atom, locant }) => this.near[atom].filter((n) => !inside.has(n.to) && n.to !== this.mark).map((n): Item => ({ locant, part: this.part(n.to, atom) })));
     const placed = spots.some((s) => s.atom === this.saidAt) ? () => true : told;
-    let { text, order } = cited(items, placed);
+    const made = cited(items, placed), { order } = made;
+    let { text } = made;
     // (an N of its ending or of a word of its own stands outside the chain or ring, and holds its double bond to a group as well)
     const size = way?.atoms.length ?? 0;
     const at = [...(way?.atoms ?? []).map((a, i) => ({ a, locant: way!.locants[i] })), ...spots.filter((s) => !way?.atoms.includes(s.atom)).map((s) => ({ a: s.atom, locant: /^\d/.test(s.locant) ? s.locant : "" }))];
