@@ -17,6 +17,7 @@ import { NUMBER_FIRST } from "./table/lipids";
 import { ofSeniorAcid } from "./writeEsters";
 import { hydrideUnsettled } from "./writeHydrides";
 import { aminoAcidWritten, peptideWritten, type Groups } from "./writePeptides";
+import { sameButForCharge } from "./amidinium";
 import { flavyliumPlain, flavyliumWritten } from "./writeFlavylium";
 import { drawnTwoWays, lettersUp, ionWritten, saltWritten, type Charges, type Likeness } from "./writeSalts";
 import { centreKey, likeParts, nearOf, stepInwards, type Link } from "./writeMultiplied";
@@ -1915,7 +1916,7 @@ let lastRead: { name: string; read: ReturnType<typeof readName> } | null = null;
 const readsBack = (name: string, input: IdentityInput): boolean => {
   if (lastRead?.name !== name) lastRead = { name, read: readName(name) };
   const { read } = lastRead;
-  return !("stopped" in read) && ((read.readings.length === 1 && read.readings[0].identity === identity(input).text) || drawnTwoWays(read.readings, input));
+  return !("stopped" in read) && ((read.readings.length === 1 && read.readings[0].identity === identity(input).text) || drawnTwoWays(read.readings, input) || (read.readings.length === 1 && sameButForCharge(read.readings[0].input, input)));
 };
 
 const groups = (of: IdentityInput) => {
