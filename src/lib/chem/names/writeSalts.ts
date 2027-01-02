@@ -7,6 +7,7 @@ import { identity, type IdentityInput } from "../identity";
 import { CLASS, groupsOf } from "../perception/locantGroups";
 import { readName } from "./read";
 import * as say from "./refusals";
+import { amidiniumAt, chargeWays, ringedOf, sameButForCharge } from "./amidinium";
 import { bondsOf } from "./rings";
 import { beside, chargeOf, structureOf } from "./salts";
 import { TABLE } from "./table/index";
@@ -113,21 +114,18 @@ export function partsOf(m: IdentityInput): IdentityInput[] {
   });
 }
 
-const ringedOf = (m: IdentityInput): boolean[] => {
-  const around = (x: number, not: number) => m.bonds.flatMap((b, i) => (i === not ? [] : b.a === x ? [b.b] : b.b === x ? [b.a] : []));
-  const out = m.atoms.map(() => false);
-  m.bonds.forEach((b, i) => {
-    const seen = new Set([b.a]);
-    for (const x of seen) for (const y of around(x, i)) seen.add(y);
-    if (seen.has(b.b)) out[b.a] = out[b.b] = true;
-  });
-  return out;
-};
-
 /** Whether a charge is held by a thio acid's group, which has no name here (P-65.1.5, P-65.2.1.5): a thiolate or an olate beside =S would be no name of it. */
 const ofThioAcid = (plain: IdentityInput, charged: readonly number[], ringed: readonly boolean[]): boolean =>
   groupsOf(plain.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, charge: a.charge })), plain.bonds, ringed)
     .some((g) => g.rank === CLASS.thioAcid && plain.bonds.some((b) => (b.a === g.at && charged.includes(b.b)) || (b.b === g.at && charged.includes(b.a))));
+
+/** Of two names of one ion, whether the first has the lower places on N: all together, then as they are cited (P-31.1.4.2.4, P-31.1.4.3.4). */
+function lowerOnN(p: string, q: string): boolean {
+  const [a, b] = [p, q].map((w) => (w.match(/(?<![A-Za-z])N'*(?=[,-])/g) ?? []).map((x) => x.length));
+  const sorted = (v: number[]) => [...v].sort((x, y) => x - y);
+  for (const [v, w] of [[sorted(a), sorted(b)], [a, b]]) { const i = v.findIndex((x, k) => x !== w[k]); if (i >= 0) return v[i] < w[i]; }
+  return false;
+}
 
 /**
  * An ion is senior to every class of neutral groups (P-41), and the parent is the one with the charge (P-73.7 (a)): a likeness of the
@@ -138,7 +136,9 @@ function chargedFirst(m: IdentityInput, charged: readonly number[], ringed: read
   // (the nitrogen of carbamic acid is the acid's own, and no amine beside it)
   const own = new Set(every.flatMap((g) => (g.rank === CLASS.carbonicAcid && g.atoms.some((x) => charged.includes(x)) ? g.atoms : [])));
   const others = every.filter((g) => !g.atoms.some((x) => charged.includes(x) || own.has(x)));
-  const out = new Set(others.flatMap((g) => g.atoms.filter((x) => !ringed[x] && (m.atoms[x].el !== "C" || (x === g.carbon && (g.rank === CLASS.carboxylicAcid || g.rank === CLASS.nitrile))))));
+  // (each N on the carbon of an amidine or a guanidine is of that group)
+  const fellows = new Set(charged.flatMap((n) => amidiniumAt(m, n, ringed)?.others.map((o) => o.n) ?? []));
+  const out = new Set(others.flatMap((g) => g.atoms.filter((x) => !ringed[x] && !fellows.has(x) && (m.atoms[x].el !== "C" || (x === g.carbon && (g.rank === CLASS.carboxylicAcid || g.rank === CLASS.nitrile))))));
   let unsettled = false;
   // (the hydroxy of an oxime goes with its N: "(hydroxyimino)methyl", P-68.3.1.1.2)
   for (const b of m.bonds) for (const [n, o] of [[b.a, b.b], [b.b, b.a]]) if (out.has(n) && m.atoms[n].el === "N" && m.atoms[o].el === "O" && !ringed[o] && !charged.includes(o)) {
@@ -149,7 +149,7 @@ function chargedFirst(m: IdentityInput, charged: readonly number[], ringed: read
   const more = m.atoms.map(() => 0);
   // (carboxy and cyano are groups with their carbon, P-65.1.2.2.3: that one is out of the chain too)
   // (a =O on a ring changes where the ring has its hydrogen, which the likeness does not show)
-  let all = !unsettled && others.every((g) => g.rank > CLASS.imine || g.atoms.some((x) => out.has(x)));
+  let all = !unsettled && others.every((g) => g.rank > CLASS.imine || g.atoms.some((x) => out.has(x) || fellows.has(x)));
   for (const b of m.bonds) for (const [x, c] of [[b.a, b.b], [b.b, b.a]]) if (out.has(x) && !out.has(c)) { more[c] += b.order - 1; if (b.order > 1 && ringed[c]) all = false; }
   // (an amino acid's ion has a name of its own, P-103.2.4.2, which is not written)
   const beside = (x: number) => m.bonds.flatMap((b) => (b.a === x ? [b.b] : b.b === x ? [b.a] : []));
@@ -213,6 +213,13 @@ function systemOf(m: IdentityInput, at: number): number[] | null {
 type ReadsAs = (ion: IdentityInput, word: string, exact?: true) => boolean;
 /** An ion's name, and whether it is the preferred one. `readsAs`: whether a name is that of an ion. */
 function ionNamed(m: IdentityInput, draft: Draft, readsAs: ReadsAs, times: Times, turned = false): Named | null {
+  const only = m.atoms.flatMap((a, i) => (a.charge ? [i] : []));
+  const ways = only.length === 1 && !turned ? chargeWays(m, only[0]) : [m];
+  if (ways.length > 1) {
+    const made = ways.map((w) => ionBy(w, draft, readsAs, times, false));
+    const first = made.reduce((p, q) => (p && q ? (lowerOnN(q.word, p.word) ? q : p) : p ?? q), null);
+    if (first) return { ...first, sure: first.sure && made.every(Boolean) };
+  }
   const usual = ionBy(m, draft, readsAs, times, turned) ?? asDiazonium(m, draft, (word) => readsAs(m, word), times);
   const charged = m.atoms.flatMap((a, i) => (a.charge && !m.bonds.some((b) => (b.a === i && m.atoms[b.b].charge) || (b.b === i && m.atoms[b.a].charge)) ? [i] : []));
   if (usual || charged.length !== 1 || m.atoms[charged[0]].charge !== 1) return usual;
@@ -294,6 +301,14 @@ function onChalcogen(m: IdentityInput, at: number, ring: readonly number[], draf
   return null;
 }
 
+/** Whether every N that can have the charge of an imine's N has been asked for its name: those of its own carbon, outside rings, and no other N beside a double bond. */
+function chargeSettled(m: IdentityInput, charged: readonly number[], ringed: readonly boolean[]): boolean {
+  const at = charged.length === 1 ? amidiniumAt(m, charged[0], ringed) : null;
+  const own = [charged[0], ...(at?.others.map((o) => o.n) ?? [])];
+  const near = (x: number) => m.bonds.flatMap((b) => (b.a === x ? [b.b] : b.b === x ? [b.a] : []));
+  return charged.length === 1 && (at?.others ?? []).every((o) => o.free) && m.atoms.every((a, i) => a.el !== "N" || own.includes(i) || (at && near(i).every((x) => m.bonds.every((b) => b.order === 1 || (b.a !== x && b.b !== x)))));
+}
+
 function ionBy(m: IdentityInput, draft: Draft, readsAs: ReadsAs, times: Times, turned: boolean, within?: readonly number[]): Named | null {
   const reads = (word: string) => readsAs(m, word);
   const same = identity(m).text;
@@ -327,7 +342,7 @@ function ionBy(m: IdentityInput, draft: Draft, readsAs: ReadsAs, times: Times, t
     const word = endedAs(stem, to, charged.length, times);
     // (an alkoxide of a short chain with groups has a second way, and several such endings are written with brackets: neither is settled here)
     // (a charge that an imine shares with another N can be drawn on either, and which one the name has is not settled here)
-    const shared = to.structure!.includes("=[NH2+]") && m.atoms.filter((a) => a.el === "N").length > 1;
+    const shared = to.structure!.includes("=[NH2+]") && !chargeSettled(m, charged, ringed);
     if (reads(word)) return { word, sure: made.sure && all && !shared && (to.kind !== "ion" || (charged.length === 1 && to.structure !== "*[O-]")) };
   }
   for (const name of withAndWithout(made.name)) for (const at of charged.length === 2 && chargeOf(m) === 2 && charged.every((i) => ringed[i]) ? pairsOn(made.name) : []) {
@@ -524,7 +539,7 @@ export function ionWritten(m: IdentityInput, draft: Draft, times: Times, ofClass
   if (m.groups?.length) return { none: say.noConfiguration };
   if (chargeShared(m)) return { none: say.noIons };
   const key = identity(m).text;
-  const same = (word: string) => { const r = readName(word); return "readings" in r && ((r.readings.length === 1 && r.readings[0].identity === key) || drawnTwoWays(r.readings, m)); };
+  const same = (word: string) => { const r = readName(word); return "readings" in r && ((r.readings.length === 1 && (r.readings[0].identity === key || sameButForCharge(r.readings[0].input, m))) || drawnTwoWays(r.readings, m)); };
   const charge = chargeOf(m);
   // (the word for an ester's anion is a part of many names: the charge is said behind it, P-65.6.2.3.2)
   const number = charge && `(${Math.abs(charge)}${charge < 0 ? "-" : "+"})`;
@@ -577,7 +592,7 @@ export function saltWritten(m: IdentityInput, draft: Draft, times: Times, ofClas
       const [c, a] = k.charge > 0 ? [word, PROBE(-1)] : [PROBE(1), word];
       const r = readName(`${c} ${a}`);
       if (!("readings" in r)) return false;
-      if (r.readings.length === 1) return partsOf(r.readings[0].input).some((p) => identity(p).text === key);
+      if (r.readings.length === 1) return partsOf(r.readings[0].input).some((p) => identity(p).text === key || sameButForCharge(p, ion));
       const ions = r.readings.flatMap((x) => partsOf(x.input).filter((p) => chargeOf(p) === k.charge).slice(0, 1)).map((input) => ({ input, identity: identity(input).text }));
       return drawnTwoWays(ions, ion);
     };
