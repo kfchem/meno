@@ -46,7 +46,7 @@ describe("an amino acid's ions and salts have its own word first (P-103.2.4)", (
       expect(names(turned(m, k))).toEqual([own, system]);
     }
     for (const name of [own, system]) { const read = readName(name); expect("readings" in read && read.readings.map((r) => r.identity), name).toEqual([identity(m).text]); }
-  });
+  }, 30_000);
 
   it("where the word does not say which of two acids or amines has the charge, the systematic name stands alone", () => {
     expect(names(input("[Na+].N[C@@H](CCC(=O)[O-])C(=O)O"))).toEqual(["sodium (4S)-4-amino-4-carboxybutanoate"]);

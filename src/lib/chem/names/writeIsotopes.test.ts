@@ -79,3 +79,20 @@ describe("isotopes written before the part that holds them", () => {
   it("heavy water has no name, and not that of water", () =>
     expect(writeNames(input("[2H]O[2H]"))).toEqual({ none: "Meno does not yet know how to say in a name where the isotopes of this structure are." }));
 });
+
+describe("ions and salts with isotopes, each ion by itself (P-82.2.1, P-65.6.2)", () => {
+  it.each([
+    ["[Na+].[2H]C(=O)[O-]", "sodium (2H)formate"],
+    ["C[13C](=O)[O-]", "(1-13C)acetate"],
+    ["[Na+].[2H]C([2H])([2H])C(=O)[O-]", "sodium (2,2,2-2H3)acetate"],
+    ["[I-].[2H]C([2H])([2H])[N+](C([2H])([2H])[2H])(C([2H])([2H])[2H])C([2H])([2H])[2H]", "N,N,N-tri[(2H3)methyl](2H3)methanaminium iodide"],
+    ["[Cl-].OCC[N+](C([2H])([2H])[2H])(C([2H])([2H])[2H])C([2H])([2H])[2H]", "2-hydroxy-N,N,N-tri[(2H3)methyl]ethan-1-aminium chloride"],
+  ])("%s", (smiles, name) => {
+    expect(written(smiles)).toBe(name);
+    expect(writeName(input(smiles))).toEqual({ name, preferred: false });
+    expect("names" in writeNames(input(smiles))).toBe(true);
+  });
+
+  it("an ion that has them on the atom with the charge has no name, and does not stop the others", () =>
+    expect("none" in writeNames(input("[Na+].[2H][C-]([2H])[2H]"))).toBe(true));
+});

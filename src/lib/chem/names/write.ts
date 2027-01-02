@@ -1839,12 +1839,22 @@ function draftedApart(input: IdentityInput, fourOnN: Charges = false, seen?: Lik
 
 function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean; way?: Way; bare?: boolean } | { none: string } {
   const light = withoutIsotopes(hydrogensFolded(input));
+  // (what the choice of a parent sees has its hydrogen isotopes folded as the structure has)
+  if (light && seen) seen = withoutIsotopes(seen)?.plain ?? seen;
   const folded = light?.plain ?? hydrogensFolded(input);
   const m = doublesDrawn(folded);
   const none = unsaid(m, fourOnN);
   // (von Baeyer's name of a bridged fused system is that of its ions and salts too)
   const part: typeof drafted = (of, four, like, all, caged = cage) => drafted(of, four, like, all, caged);
   const alike = (ion: IdentityInput) => (light || fourOnN || cage ? null : cationsAlike(ion));
+  // (each ion by itself with its isotopes, those of hydrogen last; one on the atom with the charge has no way built, P-82.2.1)
+  const marked = light && (none === say.noSeveral || none === say.noIons) ? doublesDrawn(light.heavy.seen) : null;
+  if (marked) {
+    const onCharge = marked.bonds.some((b) => [[b.a, b.b], [b.b, b.a]].some(([x, h]) => marked.atoms[h].el === "H" && marked.atoms[x].charge));
+    if (onCharge || fourOnN) return { none: say.noIsotopes };
+    const made = (none === say.noSeveral ? saltWritten : ionWritten)(marked, part, (n, grouped = false) => times(n, grouped));
+    return "none" in made ? made : { name: made.name, sure: false };
+  }
   if (none === say.noSeveral) return byRoad("salt", saltWritten(m, part, (n, grouped = false) => times(n, grouped), alike));
   const ions = none === say.noIons ? alike(m) : null;
   if (ions) return byRoad("ion", ions);
