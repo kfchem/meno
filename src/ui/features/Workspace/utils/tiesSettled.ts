@@ -62,14 +62,14 @@ function mayTie(m: { atoms?: unknown; bonds?: unknown }): boolean {
 }
 
 /** Each structure of `page` with such a tie, or a label that may hold one, as a drawing of its own: the page gone through once, however many it holds. */
-function tiedIn(page: Model): { part: Model; ids: number[] }[] {
+function tiedIn(page: Model): { part: () => Model; ids: number[] }[] {
   const all = structuresOf(page);
   const at = new Map(all.flatMap((ids, k) => ids.map((id) => [id, k] as const)));
   const atoms: Model["atoms"][] = all.map(() => []);
   const bonds: Model["bonds"][] = all.map(() => []);
   for (const a of page.atoms) atoms[at.get(a.id)!]?.push(a);
   for (const b of page.bonds) bonds[at.get(b.a)!]?.push(b);
-  return all.flatMap((ids, k) => (mayTie({ atoms: atoms[k], bonds: bonds[k] }) ? [{ part: heldTogether(page, new Set(ids), { atoms: atoms[k], bonds: bonds[k] }), ids }] : []));
+  return all.flatMap((ids, k) => (mayTie({ atoms: atoms[k], bonds: bonds[k] }) ? [{ part: () => heldTogether(page, new Set(ids), { atoms: atoms[k], bonds: bonds[k] }), ids }] : []));
 }
 
 /** The identities of a structure with such a tie open: those versions to 0.1.39 gave it, and this Meno's. */
@@ -92,9 +92,10 @@ function namedOf(input: IdentityInput, asked: Map<string, Named | null>): Named 
   return named;
 }
 
-/** The structure `part`, whole, its keys of then and now; none where no tie of it is open, or a damaged file's cannot be drawn out. */
-function cageOf(part: Model, ids: readonly number[], asked: Map<string, Named | null>): Cage | null {
+/** The structure `drawn`, whole, its keys of then and now; none where no tie of it is open, or a damaged file's cannot be drawn out. */
+function cageOf(drawn: () => Model, ids: readonly number[], asked: Map<string, Named | null>): Cage | null {
   try {
+    const part = drawn();
     const { input, unread, units } = recordInputOf(part);
     const named = namedOf(input, asked);
     if (!named) return null;
@@ -154,7 +155,7 @@ export function tiesSettled(data: SavedData, read: (drawn: { atoms: unknown; bon
     member: (m) => (isObject(m) && Array.isArray(m.structure) ? record(m, cageAt.get(m.structure[0])) : m),
     model: (m) => {
       const model = isObject(m) && isObject(m.record) && isText(m.record.of) ? modelOf(m) : null;
-      return model ? record(m as Saved, cageOf(model, model.atoms.map((a) => a.id), asked)) : m;
+      return model ? record(m as Saved, cageOf(() => model, model.atoms.map((a) => a.id), asked)) : m;
     },
   });
   if (!cages.length) return any ? off : data;
