@@ -60,10 +60,12 @@ export function withRows(m: IdentityInput, near: Near, inRing: readonly boolean[
   /** The best chains (with their numbers) whose atoms are all `may`; with `x` those that have it, its free valence counted in the place of a suffix. */
   const rows = (may: (i: number) => boolean, x: number | null, groups: readonly Group[]): Way[] => {
     let best: { key: number[]; way: Way }[] = [];
-    const weigh = (path: readonly number[]) => {
+    const weigh = (path: readonly number[], others: number) => {
+      // (most of the ways through a large molecule have fewer than the best there is: P-44.3.1)
+      if (others < LEAST || others === path.length || (!groups.length && best.length && others < -best[0].key[1])) return;
       const els = path.map(el);
       const hetero = els.flatMap((e, i) => (e === "C" ? [] : [i + 1]));
-      if (hetero.length < LEAST || hetero.length === els.length || (x != null && !path.includes(x)) || (unitsOf(els) ?? 0) < LEAST) return;
+      if ((x != null && !path.includes(x)) || (unitsOf(els) ?? 0) < LEAST) return;
       const on = new Set(path);
       const principal = groups.filter((g) => !g.atoms.some((a) => on.has(a) && el(a) !== "C") && (g.carbon != null ? g.carbon === path[0] || g.carbon === path[path.length - 1] : on.has(g.at) || beside(g.at).some((a) => on.has(a))));
       const ending = new Set(principal.flatMap((g) => g.atoms));
@@ -81,12 +83,17 @@ export function withRows(m: IdentityInput, near: Near, inRing: readonly boolean[
       const made = { key, way: { kind: "chain" as const, atoms: [...path], locants: path.map((_, i) => String(i + 1)), principal, replaced: true as const } };
       best = by < 0 ? [made] : [...best, made];
     };
-    const walk = (path: number[]) => {
+    const on = near.map((b, i) => (may(i) ? b.flatMap((n) => (may(n.to) ? [n.to] : [])) : []));
+    // (a group's free valence is on `x`: only what hangs together with it)
+    const reached = new Set(x == null ? m.atoms.keys() : [x]);
+    if (x != null) for (const i of reached) for (const n of on[i]) reached.add(n);
+    if ([...reached].filter((i) => may(i) && el(i) !== "C").length < LEAST) return [];
+    const walk = (path: number[], others: number) => {
       const last = path[path.length - 1];
-      if (path.length > LEAST && ENDS.has(el(last))) weigh(path);
-      for (const n of near[last]) if (n.to !== path[path.length - 2] && may(n.to)) { path.push(n.to); walk(path); path.pop(); }
+      if (path.length > LEAST && ENDS.has(el(last))) weigh(path, others);
+      for (const n of on[last]) if (n !== path[path.length - 2]) { path.push(n); walk(path, others + (el(n) === "C" ? 0 : 1)); path.pop(); }
     };
-    for (const i of m.atoms.keys()) if (may(i) && ENDS.has(el(i))) walk([i]);
+    for (const i of reached) if (may(i) && ENDS.has(el(i))) walk([i], el(i) === "C" ? 0 : 1);
     return best.map((b) => b.way);
   };
   let cut = -1;
