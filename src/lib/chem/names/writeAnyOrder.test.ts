@@ -47,6 +47,7 @@ describe("one name in every order of the atoms", () => {
     ["CN1[C@H]2C[C@H](O)[C@@H]1CC(=O)C2", ["ent-6α-hydroxytropan-3-one", "(1S,5S,6S)-6-hydroxy-8-methyl-8-azabicyclo[3.2.1]octan-3-one"]],
     // (more small rings than a smallest set has)
     ["C12CC3CCC1CC3CC2", ["tricyclo[4.4.0.0^3,8]decane (preferred)"]],
+    ["C12C3C1C4C2C5C3C45", ["pentacyclo[3.3.0.0^2,4.0^3,7.0^6,8]octane (preferred)"]],
     ["C1CC2(CC3)CCC3(CC2)CCCCCCCCC1", ["tricyclo[11.2.2.2^1,13]nonadecane (preferred)"]],
   ])("%s", (smiles, names) => {
     const m = input(smiles);

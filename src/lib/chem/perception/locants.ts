@@ -337,7 +337,8 @@ function vonBaeyerKind(c: Ctx, sys: { atoms: number[]; rings: number[] }): "von 
       }
     }
   }
-  const large = rings.filter((r) => r.length >= 5).length;
+  // (how many, of a smallest set: their sizes are the same in every one, and cuneane has one of its two pentagons there)
+  const large = own.filter((r) => r.length >= 5).length;
   if (bridged) return fusedLarge ? "bridged fused" : "von Baeyer";
   if (sharesBond && large < 2) return "von Baeyer";
   return null;
