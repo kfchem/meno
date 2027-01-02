@@ -4,10 +4,10 @@ import type { Reagent, ReagentUse } from "./reagents";
 /**
  * Short names of whole compounds - EDTA, AIBN, TEMPOL, DMSO-d6 - and reagents called by who made them - Meldrum's acid, Koser's reagent -,
  * beside the reagents of ./reagents, whose list they are a part of (docs/CTFILE.md, *Short names*): as journals' lists of standard
- * abbreviations have them. Each is its letters, its structure in SMILES, the systematic name of it, which Meno's own reading of names
- * gives the same structure (shortNames.test), and what else it is called. A salt is its ions. A centre whose hand the name does not say
- * has none until a descriptor before the name says it: (R)-MTPA. What a rule or another list reads is not here: DMS is Me2S
- * (`SHORT_FOR`). Nor are letters that no one compound is meant by: TPP, TBAC.
+ * abbreviations have them. Each is its letters, its structure in SMILES, the name a chemist says it by, the systematic one where no
+ * other is read, which Meno's own reading of names gives the same structure (shortNames.test), and what else it is called. A salt is
+ * its ions. A centre whose hand the name does not say has none until a descriptor before the name says it: (R)-MTPA. What a rule or
+ * another list reads is not here: DMS is Me2S (`SHORT_FOR`). Nor are letters that no one compound is meant by: TPP, TBAC.
  */
 type Row = readonly [label: string, smiles: string, name: string, also?: readonly string[], enantiomers?: Enantiomers];
 
@@ -18,7 +18,7 @@ const S: Enantiomers = { as: ["(S)"], mirror: ["(R)"] };
 
 const ROWS: readonly (readonly [use: ReagentUse, rows: readonly Row[]])[] = [
   ["solvent", [
-    ["MIBK", "CC(=O)CC(C)C", "4-methylpentan-2-one"],
+    ["MIBK", "CC(=O)CC(C)C", "methyl isobutyl ketone", ["4-methylpentan-2-one"]],
     ["o-DCB", "Clc1ccccc1Cl", "1,2-dichlorobenzene", ["ODCB", "1,2-DCB"]],
     ["TCB", "Clc1ccc(Cl)c(Cl)c1", "1,2,4-trichlorobenzene"],
     ["TCE", "ClC=C(Cl)Cl", "trichloroethene", ["trichloroethylene"]],
@@ -53,7 +53,7 @@ const ROWS: readonly (readonly [use: ReagentUse, rows: readonly Row[]])[] = [
     ["C6D5NO2", "[2H]c1c([2H])c([2H])c([N+](=O)[O-])c([2H])c1[2H]", "nitrobenzene-d5", ["PhNO2-d5"]],
   ]],
   ["base", [
-    ["NMI", "Cn1ccnc1", "1-methyl-1H-imidazole", ["N-methylimidazole", "1-methylimidazole"]],
+    ["NMI", "Cn1ccnc1", "N-methylimidazole", ["1-methylimidazole"]],
     ["DTBMP", "Cc1cc(nc(c1)C(C)(C)C)C(C)(C)C", "2,6-di-tert-butyl-4-methylpyridine"],
     ["2,6-di-tert-butylpyridine", "CC(C)(C)c1cccc(n1)C(C)(C)C", "2,6-di-tert-butylpyridine"],
     ["TMP", "CC1(C)CCCC(C)(C)N1", "2,2,6,6-tetramethylpiperidine"],
@@ -61,9 +61,9 @@ const ROWS: readonly (readonly [use: ReagentUse, rows: readonly Row[]])[] = [
     ["PMDTA", "CN(C)CCN(C)CCN(C)C", "N1-[2-(dimethylamino)ethyl]-N1,N2,N2-trimethylethane-1,2-diamine", ["PMDETA"]],
     ["HMTA", "C1N2CN3CN1CN(C2)C3", "hexamethylenetetramine", ["urotropine"]],
     ["DMEDA", "CNCCNC", "N,N'-dimethylethane-1,2-diamine"],
-    ["MEA", "NCCO", "2-aminoethan-1-ol", ["ethanolamine"]],
-    ["diethanolamine", "OCCNCCO", "2,2'-azanediyldi(ethan-1-ol)"],
-    ["triethanolamine", "OCCN(CCO)CCO", "2,2',2''-nitrilotri(ethan-1-ol)"],
+    ["MEA", "NCCO", "ethanolamine"],
+    ["diethanolamine", "OCCNCCO", "diethanolamine"],
+    ["triethanolamine", "OCCN(CCO)CCO", "triethanolamine"],
     ["N-ethylmorpholine", "CCN1CCOCC1", "4-ethylmorpholine"],
     ["TBAOH", `${BU4N}.[OH-]`, "tetrabutylammonium hydroxide"],
     ["TMAH", "C[N+](C)(C)C.[OH-]", "tetramethylammonium hydroxide"],
@@ -91,7 +91,7 @@ const ROWS: readonly (readonly [use: ReagentUse, rows: readonly Row[]])[] = [
   ]],
   ["reduction", [
     ["TCEP", "OC(=O)CCP(CCC(=O)O)CCC(=O)O", "3,3',3''-phosphanetriyltripropanoic acid"],
-    ["BME", "OCCS", "2-sulfanylethan-1-ol", ["2-mercaptoethanol"]],
+    ["BME", "OCCS", "2-mercaptoethanol"],
     ["TMDSO", "C[SiH](C)O[SiH](C)C", "1,1,3,3-tetramethyldisiloxane", ["TMDS"]],
     ["B2cat2", "O1B(Oc2ccccc12)B1Oc2ccccc2O1", "2,2'-bi-1,3,2-benzodioxaborole"],
     ["Rongalite", "OCS(=O)[O-].[Na+]", "sodium hydroxymethanesulfinate"],
@@ -101,7 +101,7 @@ const ROWS: readonly (readonly [use: ReagentUse, rows: readonly Row[]])[] = [
     ["DIH", "CC1(C)N(I)C(=O)N(I)C1=O", "1,3-diiodo-5,5-dimethylimidazolidine-2,4-dione", ["DIDMH"]],
     ["NBSac", "O=C1N(Br)S(=O)(=O)c2ccccc12", "2-bromo-1,2-benzothiazol-3(2H)-one 1,1-dioxide", ["N-bromosaccharin"]],
     ["NBA", "CC(=O)NBr", "N-bromoacetamide"],
-    ["NPSP", "O=C1N([Se]c2ccccc2)C(=O)c2ccccc12", "2-(phenylselanyl)-1H-isoindole-1,3(2H)-dione", ["N-PSP"]],
+    ["NPSP", "O=C1N([Se]c2ccccc2)C(=O)c2ccccc12", "N-(phenylseleno)phthalimide", ["N-PSP"]],
     ["Chloramine-T", "Cc1ccc(cc1)S(=O)(=O)[N-]Cl.[Na+]", "sodium chloro(4-methylbenzenesulfonyl)azanide", ["Chloramine T"]],
     ["Vilsmeier reagent", "C[N+](C)=CCl.[Cl-]", "(chloromethylidene)dimethylammonium chloride"],
   ]],
@@ -117,17 +117,17 @@ const ROWS: readonly (readonly [use: ReagentUse, rows: readonly Row[]])[] = [
     ["DSC", "O=C(ON1C(=O)CCC1=O)ON1C(=O)CCC1=O", "bis(2,5-dioxopyrrolidin-1-yl) carbonate"],
     ["DEPC", "CCOP(=O)(C#N)OCC", "diethyl phosphorocyanidate"],
     ["FDPP", "O=P(Oc1c(F)c(F)c(F)c(F)c1F)(c1ccccc1)c1ccccc1", "pentafluorophenyl diphenylphosphinate"],
-    ["IBCF", "CC(C)COC(=O)Cl", "2-methylpropyl carbonochloridate", ["isobutyl chloroformate"]],
+    ["IBCF", "CC(C)COC(=O)Cl", "isobutyl chloroformate"],
     ["IIDQ", "CC(C)COC1C=Cc2ccccc2N1C(=O)OCC(C)C", "2-methylpropyl 2-(2-methylpropoxy)quinoline-1(2H)-carboxylate"],
     ["MSNT", "Cc1cc(C)cc(C)c1S(=O)(=O)n1cnc(n1)[N+](=O)[O-]", "1-(2,4,6-trimethylbenzenesulfonyl)-3-nitro-1H-1,2,4-triazole"],
     ["TCDI", "S=C(n1ccnc1)n1ccnc1", "di(1H-imidazol-1-yl)methanethione"],
-    ["DTBAD", "CC(C)(C)OC(=O)N=NC(=O)OC(C)(C)C", "di-tert-butyl diazenedicarboxylate", ["DBAD"]],
+    ["DTBAD", "CC(C)(C)OC(=O)N=NC(=O)OC(C)(C)C", "di-tert-butyl azodicarboxylate", ["DBAD"]],
     ["TMAD", "CN(C)C(=O)N=NC(=O)N(C)C", "N1,N1,N2,N2-tetramethyldiazene-1,2-dicarboxamide"],
     ["ADDP", "O=C(N=NC(=O)N1CCCCC1)N1CCCCC1", "diazene-1,2-diylbis(piperidin-1-ylmethanone)"],
     ["2-chloro-1,3-dimethylimidazolinium chloride", "CN1CC[N+](C)=C1Cl.[Cl-]", "2-chloro-1,3-dimethyl-4,5-dihydro-1H-imidazol-3-ium chloride"],
   ]],
   ["electrophile", [
-    ["CSI", "O=C=NS(=O)(=O)Cl", "sulfurisocyanatidic chloride", ["chlorosulfonyl isocyanate"]],
+    ["CSI", "O=C=NS(=O)(=O)Cl", "chlorosulfonyl isocyanate"],
     ["dimethyl sulfate", "COS(=O)(=O)OC", "dimethyl sulfate", ["Me2SO4"]],
     ["trimethyl phosphate", "COP(=O)(OC)OC", "trimethyl phosphate"],
     ["diethyl pyrocarbonate", "CCOC(=O)OC(=O)OCC", "diethyl dicarbonate"],
@@ -139,7 +139,7 @@ const ROWS: readonly (readonly [use: ReagentUse, rows: readonly Row[]])[] = [
     ["MSTFA", "CN([Si](C)(C)C)C(=O)C(F)(F)F", "2,2,2-trifluoro-N-methyl-N-(trimethylsilyl)acetamide"],
     ["SESCl", "C[Si](C)(C)CCS(=O)(=O)Cl", "2-(trimethylsilyl)ethane-1-sulfonyl chloride", ["SES-Cl"]],
     ["MTPA-Cl", "CO[C@](C(=O)Cl)(c1ccccc1)C(F)(F)F", "3,3,3-trifluoro-2-methoxy-2-phenylpropanoyl chloride", ["Mosher's acid chloride"], { as: ["(R)"], mirror: ["(S)"] }],
-    ["NEM", "CCN1C(=O)C=CC1=O", "1-ethyl-1H-pyrrole-2,5-dione", ["N-ethylmaleimide"]],
+    ["NEM", "CCN1C(=O)C=CC1=O", "N-ethylmaleimide"],
     ["PMSF", "O=S(=O)(F)Cc1ccccc1", "phenylmethanesulfonyl fluoride"],
     ["PITC", "S=C=Nc1ccccc1", "isothiocyanatobenzene", ["Edman's reagent"]],
     ["FDNB", "Fc1ccc(cc1[N+](=O)[O-])[N+](=O)[O-]", "1-fluoro-2,4-dinitrobenzene", ["DNFB", "Sanger's reagent"]],
@@ -155,18 +155,18 @@ const ROWS: readonly (readonly [use: ReagentUse, rows: readonly Row[]])[] = [
   ]],
   ["photocatalyst", [["9,10-dicyanoanthracene", "N#Cc1c2ccccc2c(C#N)c2ccccc12", "anthracene-9,10-dicarbonitrile"]]],
   ["other", [
-    ["AIBN", "CC(C)(C#N)N=NC(C)(C)C#N", "2,2'-(diazene-1,2-diyl)bis(2-methylpropanenitrile)"],
+    ["AIBN", "CC(C)(C#N)N=NC(C)(C)C#N", "azobisisobutyronitrile"],
     ["ACHN", "N#CC1(CCCCC1)N=NC1(CCCCC1)C#N", "1,1'-(diazene-1,2-diyl)di(cyclohexane-1-carbonitrile)"],
     ["ninhydrin", "O=C1C(O)(O)C(=O)c2ccccc12", "2,2-dihydroxy-1H-indene-1,3(2H)-dione"],
     ["TosMIC", "Cc1ccc(cc1)S(=O)(=O)C[N+]#[C-]", "1-(isocyanomethanesulfonyl)-4-methylbenzene"],
-    ["HMPT", "CN(C)P(N(C)C)N(C)C", "N,N,N',N',N'',N''-hexamethylphosphanetriamine"],
+    ["HMPT", "CN(C)P(N(C)C)N(C)C", "hexamethylphosphorous triamide"],
     ["ethyl diazoacetate", "CCOC(=O)C=[N+]=[N-]", "ethyl diazoacetate"],
-    ["DMAD", "COC(=O)C#CC(=O)OC", "dimethyl but-2-ynedioate"],
+    ["DMAD", "COC(=O)C#CC(=O)OC", "dimethyl acetylenedicarboxylate"],
     ["PTAD", "O=C1N=NC(=O)N1c1ccccc1", "4-phenyl-3H-1,2,4-triazole-3,5(4H)-dione", ["Cookson's reagent"]],
-    ["TCNE", "N#CC(C#N)=C(C#N)C#N", "ethenetetracarbonitrile"],
+    ["TCNE", "N#CC(C#N)=C(C#N)C#N", "tetracyanoethylene"],
     ["TCNQ", "N#CC(C#N)=C1C=CC(C=C1)=C(C#N)C#N", "[4-(dicyanomethylidene)cyclohexa-2,5-dien-1-ylidene]propanedinitrile"],
     ["TTF", "S1C=CSC1=C1SC=CS1", "2,2'-bi(1,3-dithiolylidene)"],
-    ["MVK", "CC(=O)C=C", "but-3-en-2-one"],
+    ["MVK", "CC(=O)C=C", "methyl vinyl ketone"],
     ["tetrafluoroethylene", "FC(F)=C(F)F", "tetrafluoroethene"],
     ["BHT", "Cc1cc(c(O)c(c1)C(C)(C)C)C(C)(C)C", "2,6-di-tert-butyl-4-methylphenol"],
     ["DPPH", "[O-][N+](=O)c1cc(cc(c1[N]N(c1ccccc1)c1ccccc1)[N+](=O)[O-])[N+](=O)[O-]", "2,2-diphenyl-1-(2,4,6-trinitrophenyl)hydrazin-1-yl"],

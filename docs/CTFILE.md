@@ -631,7 +631,7 @@ its digits not counts (T3P, 9-BBN); a formula's are (NaBH4, B2pin2).
 the letters of journals' lists of standard abbreviations for a whole compound
 (EDTA, AIBN, CSI, HCTU), the solvents of spectra (DMSO-d6, (CD3)2SO, C6D6) and
 reagents by who made them (Meldrum's acid, Koser's reagent). Each has the
-structure its systematic name is read as, but for the few whose name Meno does
+structure the name beside it is read as, but for the few whose name Meno does
 not read, which the test lists; a salt is its ions, and a hand the name does
 not say is none (MTPA; (R)-MTPA has it). `SHORT_FOR` has the letters for a
 compound listed by another label, read where a name is and no label on the

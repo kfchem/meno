@@ -42,7 +42,7 @@ describe("Quick Add's field, where a plugin looks names up", () => {
 
   it("letters two compounds are called by: both offered, each by its name, and Enter draws the one chosen", () => {
     const names = (typed: string) => resolve(typed, "molecule").readings.flatMap((r) => (r.as === "label" ? [`${r.label}: ${r.name}`] : []));
-    expect(names("TEA")).toEqual(["TEA: triethylamine", "triethanolamine: 2,2',2''-nitrilotri(ethan-1-ol)"]);
+    expect(names("TEA")).toEqual(["TEA: triethylamine", "triethanolamine: triethanolamine"]);
     expect(names("dms")).toEqual(["Me2S: dimethyl sulfide", "dimethyl sulfate: dimethyl sulfate"]);
     expect(names("DMA")).toEqual(["DMA: N,N-dimethylacetamide", "PhNMe2: N,N-dimethylaniline"]);
     expect(names("DMF")).toHaveLength(1);
