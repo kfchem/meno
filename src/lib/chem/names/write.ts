@@ -21,7 +21,7 @@ import { aminoAcidWritten, endOfAminoAcid, peptideWritten, type Groups } from ".
 import { sameButForCharge } from "./amidinium";
 import { flavyliumPlain, flavyliumWritten } from "./writeFlavylium";
 import { drawnTwoWays, lettersUp, ionWritten, saltWritten, type Charges, type Likeness } from "./writeSalts";
-import { centreKey, likeParts, nearOf, stepInwards, type Link } from "./writeMultiplied";
+import { aboutOneGroup, centreKey, likeParts, nearOf, stepInwards, type Link } from "./writeMultiplied";
 import { JOINING } from "./table/centres";
 import { smallNames } from "./writeSimple";
 import { HALIDES } from "./table/simple";
@@ -1793,7 +1793,7 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
     if (groups.length && /[RS]/.exec(name.replace(/\b[A-QT-Z]\w*/g, ""))?.[0] === "S") ({ name, sure, way, bare } = new Writer(m, true, undefined, false, undefined, light?.heavy, apart, cage).name());
     const kind = groups[0] && ROWS.filter((r) => r.kind === "stereo")[groups[0].kind === "and" ? 0 : 1].word;
     const road = own ? `atom parent ${own.word}` : groups.length ? "racemate" : !first ? "no suffix" : first.away != null ? `ester ${first.name}` : / (?:fluoride|chloride|bromide|iodide)$/.test(name) ? "halide" : "suffix";
-    return byRoad(road, { name: (kind ?? "") + name, sure: sure && !writer.unranked(own?.on[0].atom), way, bare });
+    return byRoad(road, { name: (kind ?? "") + name, sure: sure && !writer.unranked(own?.on[0].atom) && !multipliedElse(m, writer), way, bare });
   } catch (e) {
     if (e instanceof NoName) return { none: e.message };
     throw e;
@@ -1981,6 +1981,14 @@ function orNull<T>(make: () => T): T | null {
   }
 }
 
+/** Whether the preferred name would multiply the parent of a structure that has another name here (P-51.3.1, P-15.3.3.1): a ring, or a parent with its principal groups. */
+function multipliedElse(m: IdentityInput, writer: Writer): boolean {
+  const [whole] = writer.naming.parents;
+  if (!whole || (!whole.principal.length && whole.kind !== "ring") || whole.principal.some((g) => g.away != null)) return false;
+  // (rings without an ending: those of fewer groups may be the ones multiplied, P-51.3.2.1)
+  return [whole.atoms, ...(whole.principal.length ? [] : writer.ringsLike(whole.atoms))].some((u) => aboutOneGroup(m, u, whole.principal.flatMap((g) => g.atoms)));
+}
+
 /** The name of two or more parents all alike about one group (P-15.3, P-51.3): their places by primes, the group, and the parent as often as it is there. Null where the structure is not so, or its middle has no word. */
 function multipliedName(m: IdentityInput, writer: Writer): { name: string; sure: boolean } | null {
   const { parents, top } = writer.naming;
@@ -2013,7 +2021,8 @@ function multipliedName(m: IdentityInput, writer: Writer): { name: string; sure:
   // (an acid with N beside its carboxy group is an amino acid, and those have names of their own, P-103.1)
   const amino = m.atoms[like.links[0].y].el === "N" && whole.principal.some((g) => g.rank === CLASS.carboxylicAcid && g.carbon != null && whole.atoms.includes(g.carbon) && writer.beside(g.carbon, like.links));
   // (no name of the text shows whether a double bond of ethene between two parts has its place beside E or Z)
-  return readsBack(name, m) ? { name, sure: own.sure && middle.sure && !/[EZ]\)-ethene-/.test(word) && settled && !amino && !writer.otherKind(whole.principal) } : null;
+  // (no name of the text multiplies about one carbon with four arms, P-51.3.2.1)
+  return readsBack(name, m) ? { name, sure: own.sure && middle.sure && !/^\(?methanetetrayl\w+kis/.test(word) && !/[EZ]\)-ethene-/.test(word) && settled && !amino && !writer.otherKind(whole.principal) } : null;
 }
 
 /** A structure with the double bonds of its aromatic rings drawn. */
