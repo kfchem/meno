@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { factsOf } from "./facts";
 import { LOCANT_PARENTS, skeletonOf } from "./locantParents";
+import { longestRow, orientations } from "./locantFusion";
 import { laidOut } from "./locants";
 
 /** What the rules by themselves say of a skeleton: its atoms, each with its locant, and its bonds between them. */
@@ -134,4 +135,52 @@ describe("rings about one atom that do not close up (P-25.3.2.3.3)", () => {
     for (const sizes of [[4, 7, 7], [7, 5, 7], [7, 5, 8], [6, 7, 8], [6, 5, 7], [6, 6, 5], [5, 8, 6], [6, 6, 6]] as const) expect([sizes, answers(sizes).length]).toEqual([sizes, 1]);
   });
   it("is in doubt where the choice of the ring put down first decides", () => expect(answers([7, 5, 7])).toEqual(["in doubt"]));
+});
+
+describe("how many rings stand in a row (P-25.3.2.3.3 (a), P-25.3.2.4 (g))", () => {
+  /** A system in many orders: its rings in another order, each begun elsewhere and run the other way, its atoms numbered otherwise. */
+  const orders = (rings: readonly (readonly number[])[]) =>
+    Array.from({ length: 12 }, (_, k) => {
+      const now = rings.map((r, i) => {
+        const from = (k * (i + 1)) % r.length;
+        const turned = [...r.slice(from), ...r.slice(0, from)].map((a) => (a * 7 + k) % 101);
+        return (k >> (i % 3)) & 1 ? turned.reverse() : turned;
+      });
+      const first = k % rings.length;
+      const on = [...now.slice(first), ...now.slice(0, first)];
+      return k % 2 ? on.reverse() : on;
+    });
+  const rows = (rings: readonly (readonly number[])[]) => [...new Set(orders(rings).map(longestRow))];
+  /** Three rings of `sizes` about atom 0. */
+  const about = (...sizes: number[]) => {
+    let n = 4;
+    return sizes.map((size, i) => [0, 1 + i, ...Array.from({ length: size - 3 }, () => n++), 1 + ((i + 1) % 3)]);
+  };
+
+  it("counts three in anthracene, two in phenanthrene and in three rings of six about one atom", () => {
+    expect(rows([[1, 2, 3, 4, 5, 6], [5, 4, 7, 8, 9, 10], [9, 8, 11, 12, 13, 14]])).toEqual([3]);
+    expect(rows([[1, 2, 3, 4, 5, 6], [5, 4, 7, 8, 9, 10], [8, 7, 11, 12, 13, 14]])).toEqual([2]);
+    expect(rows(about(6, 6, 6))).toEqual([2]);
+  });
+  it("is not known where three rings about one atom cannot close up and the side left open decides", () => {
+    expect(rows(about(4, 5, 5))).toEqual([null]);
+  });
+  it("keeps a row whole that only the order of putting the rings down would break: six, six and five with an eight above the last two, its nitrogen 2", () => {
+    const rings = [[0, 1, 2, 3, 4, 5], [2, 3, 8, 7, 6], [8, 3, 4, 13, 12, 11, 10, 9], [5, 0, 17, 16, 15, 14]];
+    expect(rows(rings)).toEqual([3]);
+    const pairs = new Map(rings.flatMap((r) => r.map((x, i) => [x, r[(i + 1) % r.length]].sort((x, y) => x - y))).map((q) => [q.join(), q]));
+    const atoms = Array.from({ length: 18 }, (_, i) => ({ el: i === 12 ? "N" : "C" }));
+    const way = laidOut({ input: { atoms, bonds: [...pairs.values()].map(([x, b]) => ({ a: x, b, order: 1 })) }, rings }, { atoms: atoms.map((_, i) => i), rings: [0, 1, 2, 3] })?.cands[0];
+    expect(way?.locants[way.atoms.indexOf(12)].base).toBe("2");
+  });
+  it("says one thing, as the numbers do, in every order of a system with many ways to be drawn", () => {
+    // (four rings about atom 0, the first and the last with a side left open between them; rings of five on three sides of one of six, and one more)
+    const four = [[0, 1, 2, 3, 4], [1, 0, 5, 6, 7], [5, 0, 8, 9, 10, 11], [0, 4, 12, 13, 14]];
+    const five = [[0, 1, 2, 3, 4, 5], [4, 3, 6, 7, 8], [3, 2, 9, 10, 11], [5, 4, 12, 13, 14], [4, 8, 15, 16, 17]];
+    for (const rings of [four, five]) {
+      const said = (now: number[][], free: boolean) => orientations(now, () => true, free) !== null;
+      expect(rows(rings).length).toBe(1);
+      for (const free of [false, true]) expect(new Set(orders(rings).map((now) => said(now, free))).size).toBe(1);
+    }
+  });
 });

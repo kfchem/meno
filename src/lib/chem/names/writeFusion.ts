@@ -110,6 +110,8 @@ export function fusionWord(els: readonly string[], bonds: readonly Bond[], words
   };
   const parts = all.filter(stands);
 
+  /** Whether the row of a part that was ranked is not known: what is chosen then may be another one's place, and no name is said to be the preferred one. */
+  let rowOpen = false;
   /** P-25.3.2.4 (a) to (i), the senior one lower. */
   const ranked = new Map<Part, number[][]>();
   const rank = (p: Part): number[][] => {
@@ -117,6 +119,9 @@ export function fusionWord(els: readonly string[], bonds: readonly Bond[], words
     return ranked.get(p)!;
   };
   const rankOf = (p: Part): number[][] => {
+    // (one ring or two stand in a row always)
+    const row = p.rings.length > 2 ? longestRow(p.rings.map((r) => rings[r])) : 0;
+    if (row === null) rowOpen = true;
     const has = p.atoms.map((a) => els[a]).filter((el) => el !== "C");
     const least = (kind: (el: string) => boolean) => p.ways.map((w) => sorted(w.atoms.flatMap((a, i) => (kind(els[a]) ? [key(w.locants[i])] : [])))).sort(order)[0];
     return [
@@ -126,8 +131,7 @@ export function fusionWord(els: readonly string[], bonds: readonly Bond[], words
       [-has.length],
       [-new Set(has).size],
       THEN.map((el) => -has.filter((h) => h === el).length),
-      // (one ring or two stand in a row always)
-      [p.rings.length > 2 ? -longestRow(p.rings.map((r) => rings[r])) : 0],
+      [-(row ?? 0)],
       least((el) => el !== "C"),
       THEN.flatMap((el) => least((e) => e === el)),
     ];
@@ -179,7 +183,7 @@ export function fusionWord(els: readonly string[], bonds: readonly Bond[], words
       const first = all.filter((p) => !p.benzo).sort(senior)[0];
       // (pairs with more between them than one part, P-25.3.7.3, are not built)
       const more = about.some((a) => a.last.length === most && !(a.middle && partOf(a.middle))) || about.some((a) => a.last.length < most && !built.some((m) => a.last.every((p) => m.last.includes(p))));
-      return { word: said(made[0]) + named, sure: !other && !more && !part.benzo && called(first) === called(core!) && !doubt(core!) };
+      return { word: said(made[0]) + named, sure: !other && !more && !part.benzo && called(first) === called(core!) && !rowOpen && !doubt(core!) };
     }
   }
 
@@ -225,7 +229,7 @@ export function fusionWord(els: readonly string[], bonds: readonly Bond[], words
   const last = top.plain ? `[${rings[top.rings[0]].length}]annulen(e)` : `${top.places ? `[${top.places}]` : ""}${top.word}`;
   const text = top.plain && best.puts.length === 1 && best.puts[0].part.plain ? best.puts[0].part.word : best.text;
   // (the text shows a place left out between two others only, P-25.3.8.4)
-  return { word: text + last, sure: sure && !doubt(top) && !best.puts.some((p) => p.bare) };
+  return { word: text + last, sure: sure && !rowOpen && !doubt(top) && !best.puts.some((p) => p.bare) };
 
   /** Every way the senior part of a group is on the last one and the rest of the group, one part, on it (P-25.3.4.2.2); none where that is not built. */
   function onPart(base: Part, group: readonly number[]) {
