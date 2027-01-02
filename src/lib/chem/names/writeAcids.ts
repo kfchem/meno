@@ -62,7 +62,6 @@ function hydroxylamineOf(m: IdentityInput, near: readonly { to: number; order: n
 export function atomParents(m: IdentityInput): AtomParent[] {
   const near = m.atoms.map((_, i) => m.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : [])));
   const el = (i: number) => m.atoms[i].el;
-  const plain = (i: number) => !m.atoms[i].charge;
   const like = (change: Change): IdentityInput => ({
     atoms: m.atoms.map((a, i) => (change.has(i) ? { ...a, ...change.get(i)!, tetra: undefined } : a)),
     bonds: m.bonds.map((b) => (change.has(b.a) && change.has(b.b) ? { ...b, order: 1 } : b)),

@@ -28,7 +28,10 @@ function oxidesIn(m: IdentityInput): { n: number; o: number }[] {
 /** The one nitrogen outside rings that has an oxide: of an amine, of an imine, or of a diazene (`other`, its second nitrogen). Null where there is none, or more than one. */
 function looseIn(m: IdentityInput): { n: number; o: number; other?: number } | null {
   const near = m.atoms.map((): { to: number; order: number }[] => []);
-  for (const b of m.bonds) near[b.a].push({ to: b.b, order: b.order }), near[b.b].push({ to: b.a, order: b.order });
+  for (const b of m.bonds) {
+    near[b.a].push({ to: b.b, order: b.order });
+    near[b.b].push({ to: b.a, order: b.order });
+  }
   const charged = (i: number, el: string, charge: number) => m.atoms[i].el === el && m.atoms[i].charge === charge;
   const found = m.atoms.flatMap((_, n) => {
     const o = charged(n, "N", 1) ? near[n].filter((x) => x.order === 1 && charged(x.to, "O", -1) && near[x.to].length === 1 && !m.atoms[x.to].hs) : [];

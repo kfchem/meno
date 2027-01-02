@@ -272,6 +272,8 @@ class Writer {
     // (carbonic acid has two groups as an ester, on either of its O or S: P-65.6.3.3.7.2.1)
     // (carbonic and dicarbonic acid: no carbon on another)
     const carbonic = f.atoms.some((a) => a.el === "C") && f.bonds.every((b) => f.atoms[b.a].el !== "C" || f.atoms[b.b].el !== "C");
+    // (oxalic acid has a second: O with its hydrogen on a carbon with =O)
+    const acidOH = (i: number) => f.atoms[i].el === "O" && f.atoms[i].h > 0 && f.bonds.some((b) => (b.a === i || b.b === i) && f.bonds.some((o) => o.order === 2 && f.atoms[o.a].el !== f.atoms[o.b].el && [o.a, o.b].includes(b.a === i ? b.b : b.a)));
     const go = (): boolean => {
       for (const b of [...f.joins.map((j) => ({ a: -1, b: j.atom, order: j.order })), ...f.bonds, ...f.bonds.map((b) => ({ a: b.b, b: b.a, order: b.order }))]) {
         const from = b.a < 0 ? hub : at[b.a] >= 0 ? at[b.a] : null;
@@ -284,7 +286,7 @@ class Writer {
         }
         return false;
       }
-      return at.every((x, i) => x >= 0 && same(i, x) && ("ester" in row && row.ester && (i === 0 || (carbonic && /^[OS]$/.test(f.atoms[i].el) && f.atoms[i].h > 0)) ? carbonic || !this.m.atoms[x].hs : this.holds(f.atoms[i], x, at, hub, "substitution" in row && !!row.substitution)));
+      return at.every((x, i) => x >= 0 && same(i, x) && ("ester" in row && row.ester && (i === 0 || acidOH(i) || (carbonic && /^[OS]$/.test(f.atoms[i].el) && f.atoms[i].h > 0)) ? carbonic || !this.m.atoms[x].hs : this.holds(f.atoms[i], x, at, hub, "substitution" in row && !!row.substitution)));
     };
     if (!go()) return null;
     // (and no bond among them that the row has not: a cage is not its ring)
@@ -1112,8 +1114,6 @@ class Writer {
     if (!w.principal.length && w.atoms.some(held)) return true;
     // (a condensed urea is an amide of an imidopolycarbonic acid, P-66.1.6.1.4)
     const urea = (i: number) => held(i) && this.near[i].filter((n) => el(n.to) === "N").length === 2;
-    // (the ester of oxalic acid has the acid's kept name, oxalate, P-65.1.1.1: its two groups are not laid on that word yet)
-    if (/ethanedioate$/.test(name)) return true;
     if (/urea$/.test(name) && this.m.atoms.some((a, i) => a.el === "N" && !this.near[i].some((n) => this.inRing(i, n.to)) && this.near[i].filter((n) => urea(n.to)).length > 1)) return true;
     return false;
   }

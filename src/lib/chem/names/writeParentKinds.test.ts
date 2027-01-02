@@ -24,7 +24,6 @@ describe("a name whose parent the rules choose otherwise", () => {
     ["a sugar's acid with a branch (P-102.5.6.6)", "2,3,4,5-tetrahydroxy-2-methylpentanoic acid", "OC(=O)C(C)(O)C(O)C(O)CO"],
     ["an acid of a ketose (P-102.5.6.6.3)", "4,5-dihydroxy-2-oxopentanoic acid", "OCC(O)CC(=O)C(=O)O"],
     ["a sugar's alcohol with both ends bare (P-102.5.3)", "hexane-2,3,4,5-tetrol", "CC(O)C(O)C(O)C(C)O"],
-    ["an ester of oxalic acid (P-65.1.1.1)", "dimethyl ethanedioate", "COC(=O)C(=O)OC"],
   ])("%s: not said to be preferred", (_, name, smiles) => expect(written(smiles)).toMatchObject(name ? { name, preferred: false } : { preferred: false }));
 
   it.each([
