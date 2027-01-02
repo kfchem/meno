@@ -63,8 +63,12 @@ describe("the place of a ring's negative charge", () => {
 });
 
 describe("two O- on one N+", () => {
-  // (an azinate, which is senior to a ketone and an alcohol, P-41, P-72.7: the name of the neutral parent would be wrong)
-  it.each(["CCC(C)=[N+]([O-])[O-]", "CC1=CC(=[N+]([O-])[O-])C(=O)C=C1", "OCCC(C)=[N+]([O-])[O-]"])("%s has no name as an uncharged compound", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
+  // (an azinate, which is senior to a ketone and an alcohol, P-41, P-72.7: never the name of the neutral parent)
+  it.each([
+    ["(butan-2-ylidene)azinate", "CCC(C)=[N+]([O-])[O-]"],
+    ["(3-methyl-6-oxocyclohexa-2,4-dien-1-ylidene)azinate", "CC1=CC(=[N+]([O-])[O-])C(=O)C=C1"],
+    ["(4-hydroxybutan-2-ylidene)azinate", "OCCC(C)=[N+]([O-])[O-]"],
+  ])("%s, %s", (name, smiles) => expect(writeName(input(smiles))).toEqual({ name, preferred: false }));
 });
 
 it("an acid's ion with a row of three O is only not named", () => expect(writeName(input("CC(=O)OO[O-]"))).toHaveProperty("none"));

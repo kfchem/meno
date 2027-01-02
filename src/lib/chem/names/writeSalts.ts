@@ -17,6 +17,7 @@ import { LAMBDA } from "./table/rings";
 import { ADDUCT, namedAsMetal, HYDRATES } from "./table/simple";
 import { ANOMERS, NEU5AC, SUGAR_ENDS } from "./table/sugarEnds";
 import { anionOf } from "./writeAcids";
+import { anionNamed } from "./writeAnions";
 import { nearOf } from "./writeMultiplied";
 import { withoutHydrogens } from "./writeNucleosides";
 import { PARENT_ELEMENTS } from "../perception/locants";
@@ -31,7 +32,7 @@ type Draft = (input: IdentityInput, fourOnN?: Charges, seen?: Likeness) => { nam
 type Named = { word: string; row?: Row; sure: boolean };
 
 const full = (w: string) => w.replace(/\((\w)\)/g, "$1");
-const neutral = (s = "") => s.replace(/\[O-\]/g, "O").replace(/\[S-\]/g, "S").replace(/\[NH(?:[23]\+|-)\]/g, "N");
+const neutral = (s = "") => s.replace(/\[O-\]/g, "O").replace(/\[S-\]/g, "S").replace(/\[Se-\]/g, "[SeH]").replace(/\[NH(?:[23]\+|-)\]/g, "N");
 /** The letters of a thio acid as they are written: "thioic S-acid" (P-65.1.5.1). */
 export const lettersUp = (word: string): string => word.replace(/ [so](?:,[so])*(?=-acid$)/, (l) => l.toUpperCase());
 
@@ -40,9 +41,9 @@ function onSulfur(m: IdentityInput): IdentityInput {
   const near = m.atoms.map((_, i) => m.bonds.flatMap((b, bond) => (b.a === i ? [{ to: b.b, order: b.order, bond }] : b.b === i ? [{ to: b.a, order: b.order, bond }] : [])));
   const [atoms, bonds] = [m.atoms.slice(), m.bonds.slice()];
   m.atoms.forEach((a, c) => {
-    const ends = a.el === "C" ? near[c].filter((n) => near[n.to].length === 1 && /^[OS]$/.test(m.atoms[n.to].el) && !m.atoms[n.to].hs) : [];
+    const ends = a.el === "C" ? near[c].filter((n) => near[n.to].length === 1 && /^(?:O|S|Se)$/.test(m.atoms[n.to].el) && !m.atoms[n.to].hs) : [];
     const o = ends.find((n) => n.order === 1 && m.atoms[n.to].el === "O" && m.atoms[n.to].charge === -1);
-    const s = ends.find((n) => n.order === 2 && m.atoms[n.to].el === "S" && !m.atoms[n.to].charge);
+    const s = ends.find((n) => n.order === 2 && m.atoms[n.to].el !== "O" && !m.atoms[n.to].charge);
     if (ends.length !== 2 || !o || !s) return;
     atoms[o.to] = { ...atoms[o.to], charge: 0 };
     atoms[s.to] = { ...atoms[s.to], charge: -1 };
@@ -53,7 +54,7 @@ function onSulfur(m: IdentityInput): IdentityInput {
 }
 /** Whether two readings are one ion, its charge drawn on the one or the other atom of its thio acid group, and `input` is that ion: then the name says one ion, this one. */
 export function drawnTwoWays(readings: readonly { input: IdentityInput; identity: string }[], input: IdentityInput): boolean {
-  if (readings.length !== 2 || !input.atoms.some((a) => a.charge === -1 && /^[OS]$/.test(a.el))) return false;
+  if (readings.length !== 2 || !input.atoms.some((a) => a.charge === -1 && /^(?:O|S|Se)$/.test(a.el))) return false;
   // (of two such groups the drawing may have one charge on O and one on S: that ion too)
   const own = identity(onSulfur(input)).text;
   return readings.every((r) => identity(onSulfur(r.input)).text === own);
@@ -616,11 +617,11 @@ function anyIon(m: IdentityInput, draft: Draft, reads: (word: string, exact?: tr
   if (chargeShared(m)) return null;
   const near = chargesBeside(m);
   const charge = chargeOf(m);
-  // (two O- on one N+, as in a nitronate, are an acid's anion, which is senior to every neutral parent, P-41: no name of it is known here)
-  if (charge !== holders(m).reduce((n, i) => n + m.atoms[i].charge!, 0)) return null;
+  // (two O- on one N+, as in a nitronate, are an acid's anion, which is senior to every neutral parent, P-41: of no other way a name; a carbanion beside a nitro group so)
+  if (charge !== holders(m).reduce((n, i) => n + m.atoms[i].charge!, 0)) return anionNamed(m, draft, reads);
   const signs = new Set(m.atoms.map((a, i) => (near[i].some((c) => c !== 0) ? 0 : Math.sign(a.charge ?? 0))));
   const nitride = m.atoms.findIndex((a, i) => a.el === "N" && a.charge === -1 && near[i].every((c) => !c));
-  return (signs.has(1) && signs.has(-1) ? (charge > 0 ? null : zwitterionNamed(m, draft, reads, times)) : ionNamed(m, draft, readsAs, times)) ?? (near.every((_, i) => !m.atoms[i].charge || i === nitride || near[i].includes(-m.atoms[i].charge!)) && nitride >= 0 ? onNitride(m, nitride, draft, (word) => reads(word, true)) : null) ?? severalKinds(m, draft, reads, times, ofClass);
+  return (signs.has(1) && signs.has(-1) ? (charge > 0 ? null : zwitterionNamed(m, draft, reads, times)) : ionNamed(m, draft, readsAs, times)) ?? (near.every((_, i) => !m.atoms[i].charge || i === nitride || near[i].includes(-m.atoms[i].charge!)) && nitride >= 0 ? onNitride(m, nitride, draft, (word) => reads(word, true)) : null) ?? severalKinds(m, draft, reads, times, ofClass) ?? anionNamed(m, draft, reads);
 }
 
 type Written = { name: string; sure: boolean } | { none: string };
@@ -708,7 +709,7 @@ function saltAsDrawn(m: IdentityInput, draft: Draft, times: Times, ofClass?: (io
     const plain = ion!.row ? !ion!.row.apart : TABLE.some((r) => r.ester && full(r.word) === ion!.word);
     // (bis(methanaminium), P-77.1.1, and tris(3-carboxypropanoate), P-65.6.2.3.1; a plain word of an acid would have "di", P-65.6.3.2.2)
     const brackets = /^\(*\d/.test(ion!.word) || (k.charge > 0 && ion!.word.endsWith(AMINIUM));
-    return { charge: k.charge, word: ion!.word, text: k.n === 1 ? ion!.word : plain ? times(k.n, false) + ion!.word : times(k.n, true) + bracketed(ion!.word), sure: ion!.sure && (!!ion!.row || !anionElsewhereToo(k.m)) && (k.n === 1 || plain || brackets) };
+    return { charge: k.charge, word: ion!.word, text: k.n === 1 ? ion!.word : plain ? times(k.n, false) + ion!.word : times(k.n, true) + bracketed(ion!.word), sure: ion!.sure && (!!ion!.row || (!anionElsewhereToo(k.m) && !k.m.atoms.some((a, i) => a.el === "C" && a.charge === -1 && k.m.bonds.every((b) => (b.a !== i && b.b !== i) || !(k.m.atoms[b.a].charge! > 0 || k.m.atoms[b.b].charge! > 0))))) && (k.n === 1 || plain || brackets) };
   });
   // (several anions in the order of the alphabet, as P-65.6.2.1 has it for cations: of anions beside one cation the text has no example, and the name is not said to be preferred)
   const inOrder = said.sort((p, q) => Number(p.charge < 0) - Number(q.charge < 0) || (lettersOf(p.word) < lettersOf(q.word) ? -1 : 1));

@@ -238,6 +238,11 @@ const IONS: Row[] = [
   ...([["boranuid(e)", "[BH4-]", "general"], ["alumanuid(e)", "[AlH4-]", "general"], ["tetrahydridoborat(e)", "[BH4-]", "read"], ["tetrahydridoaluminat(e)", "[AlH4-]", "read"]] as const).map(([w, s, status]) => old(w, "salt", s, "P-72.3", undefined, { ion: "anion", status })),
   old("borohydrid(e)", "salt", "[BH4-]", "P-77.1.1", undefined, { ion: "anion" }),
   old("cyanoborohydrid(e)", "salt", "[BH3-]C#N", "P-77.1.1", undefined, { ion: "anion" }),
+  // (four groups on boron leave no ester of boric acid to be meant; "tetraphenylboranuide" by P-72.3)
+  ...([["tetraphenylborat(e)", "C1=CC=CC=C1"], ["tetrakis(pentafluorophenyl)borat(e)", "C1=C(F)C(F)=C(F)C(F)=C1F"]] as const).map(([w, ring]) => old(w, "salt", `[B-](${ring})(${ring})(${ring})${ring}`, "P-72.3", undefined, { ion: "anion" })),
+  ...["triflimid(e)", "bistriflimid(e)"].map((w) => old(w, "salt", "FC(F)(F)S(=O)(=O)[N-]S(=O)(=O)C(F)(F)F", "P-72.2.2.2.4", undefined, { ion: "anion" })),
+  old("phenylacetylid(e)", "salt", "[C-]#CC1=CC=CC=C1", "P-72.2.2.1", undefined, { ion: "anion" }),
+  ...([["ethyl", "CC"], ["isopropyl", "CC(C)"], ["butyl", "CCCC"], ["isobutyl", "CC(C)C"]] as const).flatMap(([w, s]) => [`${w} xanthat(e)`, `${w}xanthat(e)`].map((x) => old(x, "salt", `${s}OC(=S)[S-]`, "P-65.6.3.3.5", undefined, { ion: "anion" }))),
   old("triacetoxyborohydrid(e)", "salt", "[BH-](OC(C)=O)(OC(C)=O)OC(C)=O", "P-77.1.1", undefined, { ion: "anion" }),
   old("phthalimid(e)", "salt", "[N-]1C(=O)C2=CC=CC=C2C1=O", "P-72.2.2.2.3", undefined, { ion: "anion" }),
   old("amid(e)", "functional", "[NH2-]", "P-72.2.2.2.3", ["N"], { ion: "anion" }),

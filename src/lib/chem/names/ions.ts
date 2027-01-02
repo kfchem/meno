@@ -64,10 +64,12 @@ export function orIon<T extends object>(name: string, compound: Read<T>, charges
 
 /** The parent with a hydron gone ("ide") or a hydride ("ylium") at the places named, or at its one place. */
 export function recharged(p: Piece, { row, n, locants }: Ending, stop: (said: string) => never, on: string): Piece[] {
-  const charge = row.value === -1 ? -1 : 1;
+  const charge = row.value! < 0 ? -1 : 1;
+  // (a hydride ion comes with its hydrogen, a hydron leaves one, and a hydride gone takes one)
+  const hydrogens = row.value === -2 ? 1 : -1;
   const room = p.open.filter((a) => p.atoms[a].h > 0 && !p.atoms[a].charge);
   const at = locants ? locants.map((l) => p.places.get(l) ?? stop(say.noPlace(l, on))) : n === 1 && (room.length === 1 || p.even) ? [room[0]] : [];
   if (!at.length || new Set(at).size < at.length || at.some((a) => !room.includes(a))) return stop(say.nowhere(row.word.replace(/[()]/g, ""), on));
-  const next = { ...p, atoms: p.atoms.map((a, i) => (at.includes(i) ? { ...a, charge, h: a.h - 1 } : { ...a })) };
+  const next = { ...p, atoms: p.atoms.map((a, i) => (at.includes(i) ? { ...a, charge, h: a.h + hydrogens } : { ...a })) };
   return [{ ...next, open: p.open.filter((a) => next.atoms[a].h > 0) }];
 }
