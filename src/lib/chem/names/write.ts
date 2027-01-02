@@ -957,8 +957,10 @@ class Writer {
     // (one nuclide on a parent whose places are all alike, "(1-13C)ethane", or on the ring of toluene: no name of the text shows how it is said)
     const lone = !!this.heavy && ((needed && all === 0 && !groups.length && w.atoms.filter((a) => this.heavy!.at.has(a)).length === 1 && (size === 2 || (w.kind === "ring" && this.oneKind(w)))) || (!!own && !groups.length && own.at.some((a) => !w.atoms.includes(a) && this.m.atoms[a].el === "C")));
     const doubt = lone || dial || (!!end && !!ring && !fused && !w.rings && !cage && size > 3 && all === 1 && this.oneKind(w)) || (cage && !!own && size === 8 && all === 1) || (!!ring && groups.length > 0 && /hydro/.test(ring.before) && /\dH-/.test(ring.before + ring.word) && this.otherSide(w, groups)) || (fused && from != null && /hydro/.test(ring!.before) && /\dH-/.test(ring!.before));
-    const other = w.kind === "atom" && this.m.atoms[w.atoms[0]].el !== "C" && (groups.length > 0 || hydrideUnsettled(this.m, w.atoms[0], true, () => true));
-    return { ...made, sure: made.sure && !doubt && !other && !kept && !(alike && (ring || (ends > 0 && !silent))) && (ring?.sure ?? true) && !(row && !hydrazine && this.rowUnsettled(w)) && !(ring && even && silent && on.length + groups.length > 0) && !(ring?.added && silent) && !this.unsettled(groups, on.length) && !(w.kind === "chain" && w.atoms.some((x) => this.unread(x, from ?? undefined))) && !this.replaced(w, groups) };
+    // (trimethylsilanol, dimethylsilanediol, 1,1,1-trimethylsilanamine: P-63.1.3, P-68.2.5, P-62.2.1.2; of several N no name of the text shows both ways of the numbers)
+    const onSilicon = w.kind === "atom" && this.m.atoms[w.atoms[0]].el === "Si" && (groups.every((g) => g.rank === CLASS.hydroxy) || (groups.length === 1 && groups[0].rank === CLASS.amine));
+    const other = w.kind === "atom" && this.m.atoms[w.atoms[0]].el !== "C" && (!(groups.length === 0 || onSilicon) || hydrideUnsettled(this.m, w.atoms[0], true, () => true));
+    return { ...made, sure: made.sure && !doubt && !other && !kept && !(alike && !onSilicon && (ring || (ends > 0 && !silent))) && (ring?.sure ?? true) && !(row && !hydrazine && this.rowUnsettled(w)) && !(ring && even && silent && on.length + groups.length > 0) && !(ring?.added && silent) && !this.unsettled(groups, on.length) && !(w.kind === "chain" && w.atoms.some((x) => this.unread(x, from ?? undefined))) && !this.replaced(w, groups) };
   }
 
   /**

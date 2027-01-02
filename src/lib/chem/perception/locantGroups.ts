@@ -62,8 +62,8 @@ const HALOGEN = new Set(["F", "Cl", "Br", "I"]);
 /** The elements an acyl group may hang on besides carbon, as A3 step 0's parents: Si, Ge, Sn, Pb, B. */
 const STEP_ZERO = new Set(["Si", "Ge", "Sn", "Pb", "B"]);
 
-/** The characteristic groups of the molecule given by its heavy atoms and bonds (indices), each once. */
-export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[], inRing: readonly boolean[]): Group[] {
+/** The characteristic groups of the molecule given by its heavy atoms and bonds (indices), each once; for `naming` the N of a nitrosamine too. */
+export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[], inRing: readonly boolean[], naming = false): Group[] {
   const n = atoms.length;
   const around: { to: number; order: number }[][] = atoms.map(() => []);
   for (const b of bonds) {
@@ -413,7 +413,11 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
         const on = s1[0];
         // (on a ring's P with =O or =S it is a prefix always: that is a heterone, before any OH)
         const phosphorus = el(on) === "P" && inRing[on] && oxoBonding(atoms, on, around[on]) > 0;
-        if (!(el(on) === "N" && !inRing[on])) add({ rank: CLASS.hydroxy, name: phosphorus ? "hydroxy" : "hydroxy on a heteroatom", built: phosphorus, at: on, atoms: [c] });
+        // (on an acyclic Si a suffix as on carbon, P-68.2.5; four O on it are silicic acid's, P-67.1.1.1, and not built are a halogen on it and a siloxane's chain, P-21.2.3.1)
+        const onSi = el(on) === "Si" && !inRing[on] && !atoms[on].charge && around[on].every((x) => x.order === 1 && !HALOGEN.has(el(x.to)));
+        const silanol = onSi && around[on].filter((x) => el(x.to) === "O").length < 4 && !around[on].some((x) => !/^(C|H|Si)$/.test(el(x.to)) && around[x.to].some((y) => y.to !== on && el(y.to) === "Si"));
+        const built = phosphorus || silanol;
+        if (!(el(on) === "N" && !inRing[on])) add({ rank: CLASS.hydroxy, name: built ? "hydroxy" : "hydroxy on a heteroatom", built, at: on, atoms: [c] });
       }
     }
     if (e === "N" && !inRing[c]) {
@@ -426,6 +430,12 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
       const onCarbon = s1.filter((y) => el(y) === "C");
       // (NH2 on an N of a ring is that ring's amine: piperidin-1-amine, P-62.2.1.3)
       const ringN = s1.filter((y) => el(y) === "N" && inRing[y]).length;
+      // (the amine with a nitroso group on it, the name for general use of a nitrous amide, P-67.1.2.6.3)
+      const nitroso = s1.filter((y) => el(y) === "N" && !inRing[y] && around[y].length === 2 && doubleTo(y, "O") != null);
+      if (naming && nitroso.length === 1 && onCarbon.length && !acylOrSulfonyl && s1.every((y) => y === nitroso[0] || /^[CH]$/.test(el(y)))) {
+        add({ rank: CLASS.amine, name: "amine", built: true, at: c, atoms: [c] });
+        continue;
+      }
       if (acylOrSulfonyl || (toN && !(ringN === 1 && s1.every((y) => el(y) === "C" || el(y) === "H" || (el(y) === "N" && inRing[y]))))) continue;
       if (toHalogen) {
         add({ rank: CLASS.amine, name: "N-halo amine", built: false, at: c, atoms: [c] });
