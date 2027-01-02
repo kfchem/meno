@@ -220,6 +220,49 @@ exports[`with every part of the page given > structures 1`] = `
 ]
 `;
 
+exports[`with every part of the page given > structures whose properties are not shown 1`] = `
+[
+  "These structures",
+  "Clean up these structures | Clean up these structures (⇧⌘K)",
+  "3D structures | 3D structures",
+  "Colour… | Colour…",
+  "Cut | Cut (⌘X)",
+  "Copy | Copy (⌘C)",
+  "Delete | Delete (⌫)",
+  "Show properties",
+  "--",
+  "Copy as SMILES",
+  "Export…",
+  "Render…",
+  "--",
+  "Turn over left to right",
+  "Turn over top to bottom",
+  "--",
+  "Slide around these",
+  "Add a step",
+  "Add a step",
+  "Print frame around these",
+  "Box around these",
+  "Brackets around these",
+  "--",
+  "Use as input",
+  "Open as a table",
+  "Save as abbreviation…",
+  "Save as template…",
+]
+`;
+
+exports[`with every part of the page given > the chip of a structure's properties 1`] = `
+[
+  "Copy molecular weight",
+  "--",
+  "Copy formula",
+  "Copy all",
+  "--",
+  "Hide",
+]
+`;
+
 exports[`with every part of the page given > the empty page 1`] = `
 [
   "Paste | Paste (⌘V)",
@@ -402,6 +445,28 @@ exports[`with the drawing alone > structures 1`] = `
   "Brackets around these",
 ]
 `;
+
+exports[`with the drawing alone > structures whose properties are not shown 1`] = `
+[
+  "These structures",
+  "Clean up these structures | Clean up these structures (⇧⌘K)",
+  "Colour… | Colour…",
+  "Cut | Cut (⌘X)",
+  "Copy | Copy (⌘C)",
+  "Delete | Delete (⌫)",
+  "Show properties",
+  "--",
+  "Copy as SMILES",
+  "--",
+  "Turn over left to right",
+  "Turn over top to bottom",
+  "--",
+  "Box around these",
+  "Brackets around these",
+]
+`;
+
+exports[`with the drawing alone > the chip of a structure's properties 1`] = `[]`;
 
 exports[`with the drawing alone > the empty page 1`] = `
 [

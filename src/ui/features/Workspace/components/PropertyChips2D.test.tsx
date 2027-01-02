@@ -4,6 +4,8 @@ import { chipPlate, CHIP_SHUT } from "../pageGl/chips";
 import type { Model } from "../store/types";
 import { drawnBox } from "../../../../utils/importers";
 import { mountedOn } from "./pageMounted.fixture";
+import { propertiesBoxes } from "../utils/propertiesPlace";
+import { styleOf } from "../../../../lib/chem/style";
 import PropertyChips2D from "./PropertyChips2D";
 
 // What a structure shows of its properties, as the page places it (docs/WORKSPACE.md, *Properties under a structure*).
@@ -57,6 +59,15 @@ describe("the chip of a structure's properties", () => {
     expect(at().y).toBeLessThan(-2);
     await numbered.unmount();
   });
+  it("stands in the very room kept for it", async () => {
+    const p = await page(methanol(3));
+    for (let i = 0; i < 60; i++) await p.frame();
+    const { x, y } = the()!.anchor.position;
+    const drawn = the()!.draw({ x, y }, { zoom: 1, dpr: 1 }).box!;
+    const [room] = propertiesBoxes(p.store.getState(), styleOf(p.store.getState().docStyle));
+    for (const k of ["x0", "x1", "y0", "y1"] as const) expect(room[k]).toBeCloseTo(drawn[k], 2);
+  });
+
   it("gives its menu the row under the pointer, every value and all of it, and is hidden from there but on a page only looked at", async () => {
     const p = await page(methanol());
     const ask = () => p.does(() => the()!.on!.menu!("properties:1", "exactMass", { screen: { x: 1, y: 2 } } as never));
