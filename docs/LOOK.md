@@ -140,6 +140,17 @@ source of its measures):
 - **Pointed at, an atom**: a filled disc of `highlight` at `ALPHA.highlight`
   (0.6), radius 0.26 of a bond, swelling in (`AtomsHoverRings2D`); **a
   bond**: a band 0.16 of a bond wide (`HoverOverlay2D`).
+- **Anything else, pointed at, held or chosen: its light takes the form of
+  what it lies over.** What is square - a picture, a PDF, a sheet of text,
+  a slide, a table, a row, a box - is lit square. **What has no form of its
+  own** - words, a compound's number in them, a charge - is lit with the
+  round corners of the frame of the menu a right click opens
+  (`rounded-md`: `selectionShade.ts` `CORNER`, 6 page px), at most half the
+  shorter side of what is lit; drawn by `components/roundLight.ts`: a mesh
+  of `ROUND` as large as what it lights, its material from `roundLight` or
+  `<RoundMaterial>`. **Along a line** - an arrow, a shape's line, brackets -
+  the light has the line's own corners, and its two ends are half circles
+  (`components/lineLight.ts`); a closed line has none.
 - **Anything else** - words, a table, a picture, a PDF, a sheet of text, a
   slide, a charge, the box a drag draws - pointed at, held or chosen: **its
   corners round by one rule** (`selectionShade.ts` `lightCorner`), the

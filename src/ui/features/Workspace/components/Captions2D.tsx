@@ -35,7 +35,7 @@ import { WholeTexts2D, type SeenAs } from "./Labels2D";
 import LettersOnWay from "./LettersOnWay";
 import { useWordsAnew, type WordsStood } from "./wordsAnew";
 import { ROUND, roundLight } from "./roundLight";
-import { SELECTION_SHADE } from "./selectionShade";
+import { CORNER, SELECTION_SHADE } from "./selectionShade";
 import { holdCursor, setCursor, type CursorName } from "../../../theme/cursors";
 import { captionPointer } from "./captionPointer";
 import { EDGE_HOLD_PX, EDGE_PX, EDGE_STRENGTH, TableEdges2D, type EdgePress } from "./TableEdges2D";
@@ -839,6 +839,8 @@ function CaptionHold({ laid, room = { x: 0, y: 0, halfW: laid.halfW, halfH: laid
     window.addEventListener("pointerup", onUp, true);
   };
 
+  // (words have no form of their own, and are lit with round corners; a table is square, and its light with it)
+  const corner = c.grid ? 0 : CORNER;
   const box = { x0: -(halfW + margin), x1: halfW + margin, y0: -(halfH + margin), y1: halfH + margin };
   return (
     <group
@@ -861,8 +863,8 @@ function CaptionHold({ laid, room = { x: 0, y: 0, halfW: laid.halfW, halfH: laid
       {!leaving && !(c.name && !c.text) && pressedIn(c, laid, margin).map((b, i) => (
         <mesh key={i} args={[SQUARE, UNSEEN]} position={[(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, 0]} scale={[b.x1 - b.x0, b.y1 - b.y0, 1]} />
       ))}
-      {glowing && <LitAndShaded boxes={drawnRoom(pressedIn(c, laid, margin, TO_ARROW * fs), laid, room)} lit={hovered} shaded={selected} leaving={leaving} as={drawnAs} gone={() => setGlowing(false)} />}
-      {held && <HeldGlow held={held} b={box} at={held} z={0.005} gone={() => setHeld(null)} />}
+      {glowing && <LitAndShaded boxes={drawnRoom(pressedIn(c, laid, margin, TO_ARROW * fs), laid, room)} lit={hovered} shaded={selected} leaving={leaving} as={drawnAs} corner={corner} gone={() => setGlowing(false)} />}
+      {held && <HeldGlow held={held} b={box} at={held} z={0.005} corner={corner} gone={() => setHeld(null)} />}
       {edges && c.grid && (
         <TableEdges2D c={{ ...c, grid: c.grid }} fs={fs} halfW={halfW} halfH={halfH} margin={margin} active={hovered || resizing} toWorld={toWorld} onResizing={setResizing} onPointer={onEdge} onPress={onDown} gone={() => setEdges(false)} />
       )}
@@ -884,20 +886,22 @@ function CaptionHold({ laid, room = { x: 0, y: 0, halfW: laid.halfW, halfH: laid
  * As strong as the words themselves (`as`): with words that come it is
  * there from the first frame of them, no sooner and no later, and with
  * words that go (`leaving`) it stays as it was behind them and goes as they
- * do.
+ * do. `corner`, how round its corners are.
  */
-function LitAndShaded({ boxes, lit: litNow, shaded: shadedNow, leaving, as, gone }: { boxes: readonly PartBox[]; lit: boolean; shaded: boolean; leaving: boolean; as: DrawnAs; gone: () => void }) {
+function LitAndShaded({ boxes, lit: litNow, shaded: shadedNow, leaving, as, corner, gone }: { boxes: readonly PartBox[]; lit: boolean; shaded: boolean; leaving: boolean; as: DrawnAs; corner: number; gone: () => void }) {
   const stood = useRef({ lit: litNow, shaded: shadedNow });
   if (!leaving) stood.current = { lit: litNow, shaded: shadedNow };
   const { lit, shaded } = stood.current;
   const invalidate = useThree((st) => st.invalidate);
-  const light = useMemo(() => roundLight(new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false })), []);
+  const most = useMemo(() => ({ value: 0 }), []);
+  most.value = corner;
+  const light = useMemo(() => roundLight(new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false }), most), [most]);
   // (shaded as a structure is, under the drawing: the page's white going over to the shade - opaque, so behind the bonds)
   const noPaper = useNoPaper();
   const shade = useMemo(() => {
     const solid = new THREE.MeshBasicMaterial({ color: "#ffffff", visible: false, toneMapped: false, ...UNDER_INK });
-    return roundLight(noPaper ? cutOut(solid, SHADE_COLOR) : solid);
-  }, [noPaper]);
+    return roundLight(noPaper ? cutOut(solid, SHADE_COLOR) : solid, most);
+  }, [most, noPaper]);
   useEffect(
     () => () => {
       light.dispose();

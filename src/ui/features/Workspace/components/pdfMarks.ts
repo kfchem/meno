@@ -107,10 +107,10 @@ export function marksOn(
   const spot = spotMark(pdf.sha256, page);
   if (spot) out.push(spot);
   // (a box drawn there, outlined, and a box shown, marked for a moment: no letters wanted)
-  if (box?.id === pdf.id && box.page === page) out.push({ rects: [box.box], color: COLORS.highlight, opacity: BOX, edge: true, area: true });
+  if (box?.id === pdf.id && box.page === page) out.push({ rects: [box.box], color: COLORS.highlight, opacity: BOX, edge: true });
   if (flash?.box && flash.id === pdf.id && flash.from.page === page) {
     const o = flashOf(flash.start, performance.now());
-    if (o > 0) out.push({ rects: [flash.box], color: COLORS.highlight, opacity: o, area: true });
+    if (o > 0) out.push({ rects: [flash.box], color: COLORS.highlight, opacity: o });
   }
   const mine = found.filter((f) => f.id === pdf.id && f.page === page);
   const selected = sel?.id === pdf.id ? sel : null;
@@ -120,7 +120,7 @@ export function marksOn(
   if (!t) return out;
   const isNow = (f: PdfFound) => !!now && now.id === f.id && now.page === f.page && now.from === f.from;
   const others = mine.filter((f) => !isNow(f));
-  for (const f of others) out.push({ rects: marksBetween(t, f.from, f.to), color: FOUND_COLOR, opacity: FOUND });
+  if (others.length) out.push({ rects: others.flatMap((f) => marksBetween(t, f.from, f.to)), color: FOUND_COLOR, opacity: FOUND });
   const there = mine.find(isNow);
   if (there) out.push({ rects: marksBetween(t, there.from, there.to), color: FOUND_COLOR, opacity: FOUND_NOW });
   const range = selected ? onPage(selected, page, t.codes.length) : null;

@@ -74,6 +74,7 @@ import { itemsOnWay, offNow, roomNow, standing, useWordsWay, type Room } from ".
 import { PartFramesProvider, usePartFrames } from "./partFrames";
 import { ROUND } from "./roundLight";
 import { RoundMaterial } from "./RoundMaterial";
+import { CORNER } from "./selectionShade";
 import { TableEdges2D } from "./TableEdges2D";
 import { TableRules2D } from "./TableRules2D";
 import { setCursor } from "../../../theme/cursors";
@@ -92,7 +93,7 @@ type Pt = { x: number; y: number };
 /** The words as they are drawn: about which middle, and the room lit round them. */
 type Drawn = WritingDrawn & { mid: Pt; room: Room };
 /** The light round words being written, as far as it has come, and the room it has: `margin` round the words'. */
-type Glow = { light: Light; room: Room; margin: number };
+type Glow = { light: Light; room: Room; margin: number; /** How round its corners are: words' are, a table's are not (./Captions2D). */ corner: number };
 
 export default function CaptionTyping2D() {
   const edit = useEditor((s) => s.captionEdit);
@@ -129,7 +130,7 @@ export default function CaptionTyping2D() {
  * The light round words being written, as words under the pointer are lit: there as they open (`on`), and out as every light goes,
  * evenly (./ringTiming), `gone` told once none of it is left.
  */
-function WordsLight({ of: { light, room, margin }, on, gone }: { of: Glow; on: boolean; gone?: () => void }) {
+function WordsLight({ of: { light, room, margin, corner }, on, gone }: { of: Glow; on: boolean; gone?: () => void }) {
   const seen = useRef<THREE.MeshBasicMaterial>(null);
   const [first] = useState(LIT * light.s);
   const invalidate = useThree((s) => s.invalidate);
@@ -142,7 +143,7 @@ function WordsLight({ of: { light, room, margin }, on, gone }: { of: Glow; on: b
   });
   return (
     <mesh position={[room.x, room.y, 0.04]} geometry={ROUND} scale={[2 * (room.halfW + margin), 2 * (room.halfH + margin), 1]} renderOrder={5}>
-      <RoundMaterial ref={seen} color={COLORS.highlight} transparent opacity={first} depthTest={false} depthWrite={false} toneMapped={false} />
+      <RoundMaterial corner={corner} ref={seen} color={COLORS.highlight} transparent opacity={first} depthTest={false} depthWrite={false} toneMapped={false} />
     </mesh>
   );
 }
@@ -504,7 +505,7 @@ function Writing({ edit, caption, glows, from, left = false, lent = false }: { e
   const lit = d ?? now;
   // (lit round as they open, and no longer as they are kept or let go: told of, to go on out once they are gone from here)
   const [light] = useState(() => from ?? (edit.words ? whole() : unlit()));
-  const glow: Glow = { light, room: lit.room, margin };
+  const glow: Glow = { light, room: lit.room, margin, corner: grid ? 0 : CORNER };
   useLayoutEffect(() => void glows.set(n, glow));
   return (
     <group>

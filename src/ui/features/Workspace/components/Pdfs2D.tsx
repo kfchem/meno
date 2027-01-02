@@ -73,8 +73,6 @@ import { figureStructuresHad } from "../utils/pdfStructures";
 import { structureAt } from "../utils/structureAt";
 import { DOUBLE_CLICK_MS, MOV_PX } from "../constants";
 import { HeldLight } from "./HeldLight";
-import { bandTaken, ROUND, ROUND_BAND } from "./roundLight";
-import { RoundMaterial } from "./RoundMaterial";
 import { IS_MAC } from "../../../../lib/doc/shortcuts";
 import { pressWithKeys } from "../utils/dragCopy";
 import { waitsToSee } from "../utils/pressKeys";
@@ -978,11 +976,12 @@ function PdfStack(props: {
   const pg = pageLength(1);
   const pad = LIT_PAD_PX * pg;
   const light = lit > 0.001 && (
-    <mesh position={[(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, -0.02]} scale={[b.x1 - b.x0 + 2 * pad, b.y1 - b.y0 + 2 * pad, 1]} geometry={ROUND}>
-      <RoundMaterial look={{ most: pad }} color={COLORS.highlight} transparent opacity={lit} depthWrite={false} toneMapped={false} />
+    <mesh position={[(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, -0.02]} scale={[b.x1 - b.x0 + 2 * pad, b.y1 - b.y0 + 2 * pad, 1]}>
+      <planeGeometry args={[1, 1]} />
+      <meshBasicMaterial color={COLORS.highlight} transparent opacity={lit} depthWrite={false} toneMapped={false} />
     </mesh>
   );
-  const held = motion?.held && <HeldLight b={{ x0: b.x0 - pad, x1: b.x1 + pad, y0: b.y0 - pad, y1: b.y1 + pad }} at={{ x: p.x + motion.held.x, y: p.y + motion.held.y }} held={motion.held} now={now} corner={pad} />;
+  const held = motion?.held && <HeldLight b={{ x0: b.x0 - pad, x1: b.x1 + pad, y0: b.y0 - pad, y1: b.y1 + pad }} at={{ x: p.x + motion.held.x, y: p.y + motion.held.y }} held={motion.held} now={now} />;
   // its name under it, in the drawing's type: at its left as a page, as
   // small on the screen however near it is seen; under its middle as an
   // icon, at the size of the drawing's labels, as a file's under its icon -
@@ -1035,7 +1034,7 @@ function PdfStack(props: {
       <group position={[shift.dx, shift.dy, 0]} userData={atLevel(p.level)} {...(gone ? NO_POINTER : { onPointerOver: props.onOver, onPointerOut: props.onOut, onPointerDown: props.onDown, onPointerMove: (e: { point: THREE.Vector3 }) => props.onHover(e.point) })}>
         {/* (selected: the selection's frame round each page - a page selected alone, round it only) */}
         {sheets.map(({ s }, i) =>
-          props.selected || props.selectedPage === i ? <SelectedFrame key={`f${i}`} b={{ x0: s.x - s.w / 2, x1: s.x + s.w / 2, y0: s.y - s.h / 2, y1: s.y + s.h / 2 }} off={pad} w={2 * pg} z={0.02 * p.pages.length + 0.22} /> : null,
+          props.selected || props.selectedPage === i ? <SelectedFrame key={`f${i}`} b={{ x0: s.x - s.w / 2 - pad, x1: s.x + s.w / 2 + pad, y0: s.y - s.h / 2 - pad, y1: s.y + s.h / 2 + pad }} w={2 * pg} z={0.02 * p.pages.length + 0.22} /> : null,
         )}
         {/* (those in their rows lowest, then those put in places of their own, the last put there on top) */}
         {(g ? g.order : spreadOrder(p)).map((i, n) => {
@@ -1046,8 +1045,9 @@ function PdfStack(props: {
         {/* (lit round each page, not round all of them: they may lie far apart) */}
         {lit > 0.001 &&
           sheets.map(({ s }, i) => (
-            <mesh key={`lit${i}`} position={[s.x, s.y, -0.02]} scale={[s.w + 2 * pad, s.h + 2 * pad, 1]} geometry={ROUND}>
-              <RoundMaterial look={{ most: pad }} color={COLORS.highlight} transparent opacity={lit} depthWrite={false} toneMapped={false} />
+            <mesh key={`lit${i}`} position={[s.x, s.y, -0.02]} scale={[s.w + 2 * pad, s.h + 2 * pad, 1]}>
+              <planeGeometry args={[1, 1]} />
+              <meshBasicMaterial color={COLORS.highlight} transparent opacity={lit} depthWrite={false} toneMapped={false} />
             </mesh>
           ))}
         {held}
@@ -1082,7 +1082,7 @@ function PdfStack(props: {
   const inPx = px / k;
   return (
     <group position={[shift.dx, shift.dy, 0]} userData={atLevel(p.level)} {...(gone ? NO_POINTER : { onPointerOver: props.onOver, onPointerOut: props.onOut, onPointerDown: props.onDown, onPointerMove: (e: { point: THREE.Vector3 }) => props.onHover(e.point) })}>
-      {props.selected && <SelectedFrame b={b} off={pad} w={2 * pg} z={0.45} />}
+      {props.selected && <SelectedFrame b={{ x0: b.x0 - pad, x1: b.x1 + pad, y0: b.y0 - pad, y1: b.y1 + pad }} w={2 * pg} z={0.45} />}
       {atSize(
         <>
           {under.map((s, i) => (
@@ -1145,13 +1145,23 @@ function shifted(m: Motion | undefined, now: number): { dx: number; dy: number }
   return k <= 0 ? { dx: 0, dy: 0 } : { dx: s.dx * k, dy: s.dy * k };
 }
 
-/** The selection's frame round a box of the page, `off` from it and `w` thick: its corners round about the box's own, as far from it there as along its sides. */
-function SelectedFrame({ b, off, w, z }: { b: { x0: number; x1: number; y0: number; y1: number }; off: number; w: number; z: number }) {
-  const out = off + w;
+/** The selection's frame round a box of the page, `w` thick, on the screen's pixels as `px` says. */
+function SelectedFrame({ b, w, z }: { b: { x0: number; x1: number; y0: number; y1: number }; w: number; z: number }) {
+  const sides: [number, number, number, number][] = [
+    [(b.x0 + b.x1) / 2, b.y1 + w / 2, b.x1 - b.x0 + 2 * w, w],
+    [(b.x0 + b.x1) / 2, b.y0 - w / 2, b.x1 - b.x0 + 2 * w, w],
+    [b.x0 - w / 2, (b.y0 + b.y1) / 2, w, b.y1 - b.y0],
+    [b.x1 + w / 2, (b.y0 + b.y1) / 2, w, b.y1 - b.y0],
+  ];
   return (
-    <mesh position={[(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, z]} scale={[b.x1 - b.x0 + 2 * out, b.y1 - b.y0 + 2 * out, 1]} geometry={ROUND_BAND} userData={OVER_ALL} raycast={bandTaken(w)}>
-      <RoundMaterial look={{ band: w, most: out }} color={COLORS.highlight} toneMapped={false} />
-    </mesh>
+    <>
+      {sides.map(([x, y, sw, sh], i) => (
+        <mesh key={i} position={[x, y, z]} scale={[sw, sh, 1]} userData={OVER_ALL}>
+          <planeGeometry args={[1, 1]} />
+          <meshBasicMaterial color={COLORS.highlight} toneMapped={false} />
+        </mesh>
+      ))}
+    </>
   );
 }
 

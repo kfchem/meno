@@ -11,10 +11,7 @@
  * soft shadow under it.
  */
 import * as THREE from "three";
-import { BAND_OF_DISC, CORNER, DISC_OF_BOND } from "./selectionShade";
-import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { ROUND, ROUND_LINE, roundLight, roundOf, TEXT_LIT, textRound } from "./roundLight";
-import { RoundMaterial } from "./RoundMaterial";
+import { BAND_OF_DISC, DISC_OF_BOND } from "./selectionShade";
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
 import { drawPart, type DrawnPart } from "../../../../lib/pdf/reader";
 import { isLocked } from "../../../../lib/doc/locked";
@@ -60,8 +57,6 @@ export type Mark = {
   color: string;
   opacity: number;
   edge?: boolean;
-  /** It lies over an area of the page, not over running text: its corners as round as a light's. */
-  area?: boolean;
   ring?: boolean;
   /**
    * A structure shaded as the canvas shades a selection (./selectionShade): a
@@ -78,8 +73,6 @@ export type Mark = {
  * is - each place once, the depth test turning away a second disc or band
  * over the first. One material for each colour.
  */
-/** A light's corners' radius in points, a drawing's bonds as long on a page as docs/DRAWING-STANDARD.md has them. */
-const CORNER_PT = (CORNER / NOMINAL_BOND_LENGTH) * 14.4;
 const shadeMaterials = new Map<string, THREE.MeshBasicMaterial>();
 function shadeMaterial(color: string): THREE.MeshBasicMaterial {
   let m = shadeMaterials.get(color);
@@ -492,8 +485,6 @@ export function Page(props: {
   // (the units a point: the sheet's width over the page's)
   const unit = s.w / props.pt[0];
   const edges = useMemo(() => new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1)), []);
-  // (the corners of a light over a part of the page: as round as a light's on the canvas)
-  const corner = CORNER_PT * unit;
   const fade = (born: number) => Math.min(1, (now - born) / FADE_MS) * opacity;
   // A picture come and faded in is drawn opaque, and first: the graphics
   // card then leaves out, pixel by pixel, all of the page behind it - its
@@ -548,12 +539,15 @@ export function Page(props: {
             </mesh>
           ) : (
           <group key={`${k}:${i}`} position={[left + ((x0 + x1) / 2) * unit, topY - ((y0 + y1) / 2) * unit, 0.0025]}>
-            <mesh scale={[(x1 - x0) * unit, (y1 - y0) * unit, 1]} geometry={m.area ? ROUND : textRound(i === 0, i === m.rects.length - 1)}>
-              <RoundMaterial look={m.area ? { most: corner } : TEXT_LIT} color={m.color} transparent opacity={m.opacity * opacity} depthWrite={false} toneMapped={false} />
+            <mesh scale={[(x1 - x0) * unit, (y1 - y0) * unit, 1]}>
+              <planeGeometry args={[1, 1]} />
+              <meshBasicMaterial color={m.color} transparent opacity={m.opacity * opacity} depthWrite={false} toneMapped={false} />
             </mesh>
             {/* (a box drawn, outlined) */}
             {m.edge && (
-              <BoxEdge w={(x1 - x0) * unit} h={(y1 - y0) * unit} corner={corner} color={m.color} opacity={opacity} />
+              <lineSegments geometry={edges} scale={[(x1 - x0) * unit, (y1 - y0) * unit, 1]} position={[0, 0, 0.0002]}>
+                <lineBasicMaterial color={m.color} transparent opacity={opacity} toneMapped={false} />
+              </lineSegments>
             )}
           </group>
           ),
@@ -592,17 +586,6 @@ export function Page(props: {
       )}
     </group>
   );
-}
-
-/** The line round a box drawn on a page, its corners as round as its light's. */
-function BoxEdge({ w, h, corner, color, opacity }: { w: number; h: number; corner: number; color: string; opacity: number }) {
-  const round = useMemo(() => roundOf(), []);
-  round.most.value = corner;
-  const material = useMemo(() => roundLight(new THREE.LineBasicMaterial({ transparent: true, toneMapped: false }), round), [round]);
-  useEffect(() => () => material.dispose(), [material]);
-  material.color.set(color);
-  material.opacity = opacity;
-  return <lineSegments geometry={ROUND_LINE} material={material} scale={[w, h, 1]} position={[0, 0, 0.0002]} />;
 }
 
 /** Writing on a page: over its pictures (tiles up to about 0.0024) and under its marks (0.0025, a ring's 0.0026) - each piece in its pen, its points the page's. */

@@ -51,7 +51,6 @@ import { dragSelection } from "../utils/dragSelection";
 import { setViewGoal } from "./viewGoal";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { HeldLight } from "./HeldLight";
-import { bandTaken, ROUND_BAND, roundLight } from "./roundLight";
 import { heldShows, type Held } from "./held";
 import { spotMoving, spotOn } from "./figureTie";
 import { atomAtSpot } from "../utils/figurePlaces";
@@ -572,21 +571,35 @@ function MatteMaterial({ texture, matte }: { texture: THREE.Texture; matte: Matt
 /** The light round a picture (Picture's), coming as it is `on` and going as it is not - `out` called once gone - its band the same width on the screen at any zoom. */
 function LightRound({ p, on, out }: { p: PictureItem; on: boolean; out: () => void }) {
   const invalidate = useThree((s) => s.invalidate);
-  const material = useMemo(() => roundLight(new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }), { band: pageLength(LIT_PAD_PX), square: true }), []);
+  const material = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }), []);
   useEffect(() => () => material.dispose(), [material]);
-  const mesh = useRef<THREE.Mesh>(null);
+  const bars = useRef<(THREE.Mesh | null)[]>([]);
   const lit = useRef(restingAt(0));
-  // (as wide on the page at every zoom)
-  const pad = pageLength(LIT_PAD_PX);
-  const taken = useMemo(() => bandTaken(pad), [pad]);
   usePartFrame((_px, dt) => {
-    mesh.current?.scale.set(p.w + 2 * pad, p.h + 2 * pad, 1);
+    // (as wide on the page at every zoom)
+    const pad = pageLength(LIT_PAD_PX);
+    const at = [
+      [0, (p.h + pad) / 2, p.w + 2 * pad, pad],
+      [0, -(p.h + pad) / 2, p.w + 2 * pad, pad],
+      [(p.w + pad) / 2, 0, pad, p.h],
+      [-(p.w + pad) / 2, 0, pad, p.h],
+    ];
+    bars.current.forEach((b, k) => {
+      b?.position.set(at[k][0], at[k][1], 0);
+      b?.scale.set(at[k][2], at[k][3], 1);
+    });
     if (!levelStep(lit.current, on ? LIT : 0, dt)) return on ? undefined : out();
     material.opacity = lit.current.at;
     invalidate();
   });
-  // (round it, not under it: a light under a picture shows through it at so near a depth)
-  return <mesh ref={mesh} position={[0, 0, -Z_STEP / 2]} scale={[p.w + 2 * pad, p.h + 2 * pad, 1]} geometry={ROUND_BAND} material={material} raycast={taken} />;
+  return (
+    // (round it, not under it: a light under a picture shows through it at so near a depth)
+    <group position={[0, 0, -Z_STEP / 2]}>
+      {[0, 1, 2, 3].map((k) => (
+        <mesh key={k} ref={(m) => void (bars.current[k] = m)} geometry={PLANE} material={material} />
+      ))}
+    </group>
+  );
 }
 
 /**

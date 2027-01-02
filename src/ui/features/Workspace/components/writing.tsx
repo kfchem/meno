@@ -25,9 +25,6 @@ import { roomAsked, roomFreed, type MenuRoom } from "../menuRoom";
 import { useEditorStore } from "../store";
 import { heardAt, usePage } from "../../../page";
 import { setViewGoal, viewGoalOf, viewStopOf } from "./viewGoal";
-import { SQUARE } from "./partFrames";
-import { TEXT_LIT, textRound } from "./roundLight";
-import { RoundMaterial } from "./RoundMaterial";
 
 type Pt = { x: number; y: number };
 
@@ -65,14 +62,11 @@ export function writingMarks(d: WritingDrawn, o: { fs: number; lineH: number; in
   // (drawn in order with the letters: what is selected under them, the rest over them)
   const text = o.text ?? 30;
   const out: ReactNode[] = [];
-  const box = (key: string, x0: number, x1: number, y: number, h: number, color: string, opacity: number, order: number, ref?: RefObject<THREE.Mesh | null>, lit?: THREE.BufferGeometry) =>
+  const box = (key: string, x0: number, x1: number, y: number, h: number, color: string, opacity: number, order: number, ref?: RefObject<THREE.Mesh | null>) =>
     out.push(
-      <mesh key={key} ref={ref} position={[(x0 + x1) / 2, y, z]} scale={[Math.max(px, x1 - x0), h, 1]} renderOrder={order} geometry={lit ?? SQUARE}>
-        {lit ? (
-          <RoundMaterial look={TEXT_LIT} color={color} transparent opacity={opacity} depthTest={false} depthWrite={false} toneMapped={false} />
-        ) : (
-          <meshBasicMaterial color={color} transparent opacity={opacity} depthTest={false} depthWrite={false} toneMapped={false} />
-        )}
+      <mesh key={key} ref={ref} position={[(x0 + x1) / 2, y, z]} scale={[Math.max(px, x1 - x0), h, 1]} renderOrder={order}>
+        <planeGeometry args={[1, 1]} />
+        <meshBasicMaterial color={color} transparent opacity={opacity} depthTest={false} depthWrite={false} toneMapped={false} />
       </mesh>,
     );
   const dc = d.c;
@@ -87,7 +81,7 @@ export function writingMarks(d: WritingDrawn, o: { fs: number; lineH: number; in
     for (let i = a.line; i <= b.line; i++) {
       const l = d.places.lines[i];
       const o = off(onLine(d.places, from, i));
-      box(`s${i}`, (i === a.line ? a.x : l.x0) + o.x, (i === b.line ? b.x : l.x1 + fs * 0.25) + o.x, l.y + o.y, lineH, COLORS.highlight, SELECTED, text - 0.5, undefined, textRound(i === a.line, i === b.line));
+      box(`s${i}`, (i === a.line ? a.x : l.x0) + o.x, (i === b.line ? b.x : l.x1 + fs * 0.25) + o.x, l.y + o.y, lineH, COLORS.highlight, SELECTED, text - 0.5);
     }
   }
   if (dc) {

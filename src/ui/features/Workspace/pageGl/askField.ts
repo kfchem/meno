@@ -14,7 +14,6 @@ import type { Region } from "./hits";
 import type { Shape } from "./shapes";
 import { lineOf, textWidth, type PageText } from "./texts";
 import { pagePx } from "./units";
-import { LINE_ENDS } from "../components/selectionShade";
 
 /** Its lengths, in page px: the room round its box in the card's foot, the room inside it, its words' size and line, the most lines it shows, how wide Stop is and the gap before it, its corners. */
 export const ASK = { margin: 8, padX: 10, padY: 4, size: 13, line: 19, most: 4, gap: 8, radius: 8, stopSize: 11 } as const;
@@ -263,11 +262,10 @@ export function askParts(f: AskOf): AskDrawn {
     texts.push(...lineOf(`${f.key}:ask:said`, p.x, p.y - P(ASK.line / 2), "start", [{ text: said, color: COLORS.quiet }], ASK.size, { baseline: "middle", opacity: o, z: z + 3 }));
   }
   if (!f.running) {
-    const selected = selectionBoxes(f.value, lines, f.start, f.end);
-    for (const b of selected) {
+    for (const b of selectionBoxes(f.value, lines, f.start, f.end)) {
       if (b.line < first || b.line >= first + ASK.most) continue;
       const p = textAt(b.line, b.x0);
-      shapes.push({ kind: "box", key: `${f.key}:ask:selected:${b.line}`, x0: p.x, x1: p.x + P(b.x1 - b.x0), y1: p.y, y0: p.y - P(ASK.line), radiusPx: selected.length === 1 ? LINE_ENDS * ASK.line : 0, fill: COLORS.base, fillAlpha: 0.2, opacity: o, z: z + 2 });
+      shapes.push({ kind: "box", key: `${f.key}:ask:selected:${b.line}`, x0: p.x, x1: p.x + P(b.x1 - b.x0), y1: p.y, y0: p.y - P(ASK.line), radiusPx: 0, fill: COLORS.base, fillAlpha: 0.2, opacity: o, z: z + 2 });
     }
     lines.forEach((l, line) => {
       if (line < first || line >= first + ASK.most) return;

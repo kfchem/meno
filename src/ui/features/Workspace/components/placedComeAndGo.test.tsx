@@ -88,8 +88,7 @@ describe("slides, cycles and writing come and go eased", () => {
     const rest = last(came);
     const line = (f: Seen[]) => f.filter((x) => x.order === 40).map((x) => x.ink);
     const disc = (f: Seen[]) => f.filter((x) => x.order === 44).map((x) => x.ink);
-    // (one band round it)
-    expect(line(rest)).toHaveLength(1);
+    expect(line(rest)).toHaveLength(4);
     for (const k of [0, 2, 5]) {
       expect(disc(came[k])[0]).toBeCloseTo(coming(k), 6);
       for (const v of line(came[k])) expect(v / line(rest)[0]).toBeCloseTo(coming(k), 6);
