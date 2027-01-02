@@ -42,4 +42,10 @@ describe("a name does not hang on which double bonds of an aromatic ring are dra
   it("but the two compounds that a cyclooctatetraene's ring is, its double bonds one way or the other, have each its name", () => {
     expect(["C1CC2=C1C=CC=CC=C2", "C1CC2=CC=CC=CC=C12"].map(name)).toEqual(["bicyclo[6.2.0]deca-1(8),2,4,6-tetraene", "bicyclo[6.2.0]deca-1,3,5,7-tetraene"]);
   });
+  // (a phenoxazin-5-ium with an amine at 3 and one at 7: which ring is numbered first is settled by what is on it, not by a ketone that is none)
+  it("nor do the numbers of a ring with O+, whose double bond is at either side of it", () => {
+    const drawings = ["CN(C)C1=CC=C2N=C3C=C(C)C(N)=CC3=[O+]C2=C1", "CN(C)C1=CC2=[O+]C3=CC(N)=C(C)C=C3N=C2C=C1", "CN(C)C=1C=CC2=NC=3C=C(C)C(N)=CC3[O+]=C2C1"];
+    const at = drawings.map((s) => { const p = page(s), { atoms, bonds } = of(s); return p.map((l, i) => `${l}${atoms[i].el}${bonds.filter((b) => b.a === i || b.b === i).length}`).sort().join(); });
+    expect(new Set(at).size).toBe(1);
+  });
 });
