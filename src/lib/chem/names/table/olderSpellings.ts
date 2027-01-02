@@ -13,7 +13,7 @@ const places = (from: number, to: number) => Array.from({ length: to - from + 1 
 
 /**
  * Rings of five with one double bond, by the number of the atom it begins at: kept with these endings in the rules of 1979 (B-2.12), hydro prefixes today
- * (P-31.1.4.2.4). Without a number the one meant is that of C=N between the two atoms, or beside them; of the pyrrolines none is.
+ * (P-31.2.2). Without a number the one meant is that of C=N between the two atoms, or beside them; of the pyrrolines none is.
  */
 const ONE_DOUBLE_BOND: Row[] = ([
   ["pyrrol", ["N1=CCCC1", "N1C=CCC1", "N1CC=CC1"], 1, false],
@@ -22,7 +22,7 @@ const ONE_DOUBLE_BOND: Row[] = ([
   ["oxazol", ["O1C=NCC1", "O1CN=CC1", "O1CNC=C1"], 2, true],
   ["thiazol", ["S1C=NCC1", "S1CN=CC1", "S1CNC=C1"], 2, true],
 ] as const).flatMap(([ring, structures, from, alone]) =>
-  structures.flatMap((structure, i) => [`${from + i}-`, ...(alone && !i ? [""] : [])].map((place) => old(`${place}${ring}in(e)`, "parent", structure, "P-31.1.4.2.4", places(1, 5)))));
+  structures.flatMap((structure, i) => [`${from + i}-`, ...(alone && !i ? [""] : [])].map((place) => old(`${place}${ring}in(e)`, "parent", structure, "P-31.2.2", places(1, 5)))));
 
 /** Pteroic acid and what has hydrogens on its ring of pteridine: what says them, the ring from carbon 6 on, and its places ("-" has none). */
 const PTEROIC = ([

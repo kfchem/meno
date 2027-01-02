@@ -66,7 +66,7 @@ describe("a fused ring's name that leaves the place of its hydrogen out", () => 
     expect(found).not.toContain(key("C1CCC=C2C1=CC=C1C=CC=CC1=N2"));
   });
 
-  // (P-31.1.4.1, P-31.1.4.2.4, P-31.1.4.3: no other atom beside it has a double bond left, so that the hydrogen can be nowhere else)
+  // (P-14.7.1, P-25.7.1.3.1: no other atom beside it has a double bond left, so that the hydrogen can be nowhere else)
   it.each([
     ["pyrimidine-2,4-dione", "O=C1C=CNC(=O)N1"],
     ["6-methyl-1,2,4-triazine-3,5-dione", "CC1=NNC(=O)NC1=O"],

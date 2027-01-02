@@ -55,7 +55,7 @@ describe("sugars' names as they are met", () => {
   ])("%s is not read", (name) => expect(stops(name)).toBe(true));
 });
 
-describe("a hand with a place on a chain whose double bond has none (P-31.1.4.3.4)", () => {
+describe("a hand with a place on a chain whose double bond has none (P-93.4.2.1.1)", () => {
   it.each([
     ["(9Z)-octadecenoic acid", "CCCCCCCC/C=C\\CCCCCCCC(=O)O"],
     ["(9Z)-octadecenoyl chloride", "CCCCCCCC/C=C\\CCCCCCCC(=O)Cl"],

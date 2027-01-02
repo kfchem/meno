@@ -69,7 +69,7 @@ describe("bridged rings (P-23)", () => {
 
   it("gives every place of a double bond that is left out", () => expect(ids("bicyclo[2.2.1]heptene")).toHaveLength(3));
 
-  it("names a fused system with a bridge as such (P-25.4, P-31.1.4.2.4)", () => {
+  it("names a fused system with a bridge as such (P-25.4, P-31.2.2)", () => {
     expect(writeName(of("C1CC2C(C1)C3CCC2C3"))).toEqual({ name: "octahydro-1H-4,7-methanoindene", preferred: true });
   });
 

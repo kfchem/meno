@@ -131,7 +131,7 @@ describe("a last e left out or one too many", () => {
     ["2-chlorothiophen", "Clc1cccs1"],
     ["pyridin hydrochloride", "c1ccncc1.Cl"],
   ]);
-  // (the acids of cholane, by the place of the double bond before the whole word: P-31.1.4.2.4 has it in the name)
+  // (the acids of cholane, by the place of the double bond before the whole word: P-14.3.2 has it in the name)
   // (the rings and the hands of cholesterol, without its hydroxy group and with the acid at 24)
   const CHOLENIC = (acid: string) => `C[C@H](CC${acid})[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2CC=C4[C@@]3(CCCC4)C)C`;
   all([

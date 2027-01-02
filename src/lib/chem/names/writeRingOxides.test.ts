@@ -36,7 +36,7 @@ describe("sulfur with O in fused rings (P-25.6, P-64.4.2)", () => {
     expect(writeName(smilesInput(smiles) as never)).toMatchObject({ name });
     expect(read(name)).toEqual([key(smiles)]);
   });
-  // (eight atoms with double bonds and no hydrogen of its own, so that the C=O decides the numbers: P-31.1.4.2.4, P-31.1.4.3.1)
+  // (eight atoms with double bonds and no hydrogen of its own, so that the C=O decides the numbers: P-14.4 (c))
   it("counts the sulfur among the atoms with double bonds when it numbers the ring", () =>
     expect(writeName(smilesInput("O=S1(=O)CCC=CC(=O)C=C1") as never)).toMatchObject({ name: "7,8-dihydro-1\u03bb6-thiocine-1,1,4-trione", preferred: true }));
 });
@@ -60,4 +60,16 @@ describe("boron, silicon and phosphorus beside benzene and nitrogen (P-25.2.2.4,
     ["CP1C=Cc2ncccc21", "1-methyl-1H-phospholo[3,2-b]pyridine", false],
     ["C[Si]1(C)C=Cc2ncccc21", "1,1-dimethyl-1H-silolo[3,2-b]pyridine", false],
   ]);
+});
+
+describe("two oxides on nitrogens that are alike without them have the lowest places together (P-14.4), however the ring is drawn", () => {
+  it.each([
+    ["pyrazino[2,3-b]pyrazine 1,5-dioxide", "c1cnc2c([n+]1[O-])ncc[n+]2[O-]", "n1c2[n+]([O-])ccnc2[n+]([O-])cc1", "[O-][n+]1ccnc2[n+]([O-])ccnc12"],
+    ["pyrazino[2,3-b]pyrazine 1,4-dioxide", "c1cnc2c(n1)[n+]([O-])cc[n+]2[O-]", "[O-][n+]1cc[n+]([O-])c2nccnc12"],
+    ["1,2,4,5-tetrazine 1,5-dioxide", "c1n[n+]([O-])c[n+]([O-])n1", "[O-][n+]1ncn[n+]([O-])c1"],
+    ["1,2,4,5-tetrazine 1,4-dioxide", "n1c[n+]([O-])nc[n+]1[O-]", "c1[n+]([O-])nc[n+]([O-])n1"],
+  ])("%s", (name, ...drawn) => {
+    for (const smiles of drawn) expect([smiles, writeName(smilesInput(smiles) as never)]).toMatchObject([smiles, { name, preferred: false }]);
+    expect(read(name)).toContain(key(drawn[0]));
+  });
 });
