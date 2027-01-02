@@ -6,7 +6,7 @@
  * A group is found by a pattern on the graph and by what that pattern must not match: a carboxylic acid is an acyl carbon (=O, its
  * third neighbour C or H) with OH - not one on an acyclic N or O (carbamic, carbonic acids); an ester ranks as its acid; a lactone,
  * a lactam or a cyclic anhydride is a ring ketone (P-64); an acyl group on a ring N is a ketone on the chain. A class Meno does not
- * build is said (`built: false`): the carbonic family, peroxy acids, thio acids and their kin, anhydrides, hydrazides, amidines, the oxoacids of
+ * build is said (`built: false`): the carbonic family, peroxy acids, thio acids and their kin, imidic acids, anhydrides, hydrazides, amidines, the oxoacids of
  * P, B, S, Si and their esters and amides, N-halo and N-nitroso amines, hydroxylamines.
  */
 import { oxoBonding } from "./bondingNumber";
@@ -24,17 +24,19 @@ export const CLASS = {
   carboxylicAcid: 10,
   peroxyAcid: 11,
   thioAcid: 12,
-  sulfonicAcid: 13,
-  sulfinicAcid: 14,
-  carbonicAcid: 15,
-  oxoacid: 16,
-  anhydride: 17,
+  imidicAcid: 13,
+  sulfonicAcid: 14,
+  sulfinicAcid: 15,
+  carbonicAcid: 16,
+  oxoacid: 17,
+  anhydride: 18,
   carboxylicEster: 20,
   peroxyEster: 21,
   thioEster: 22,
-  sulfonateEster: 23,
-  sulfinateEster: 24,
-  carbonicEster: 25,
+  imidicEster: 23,
+  sulfonateEster: 24,
+  sulfinateEster: 25,
+  carbonicEster: 26,
   carboxylicHalide: 30,
   sulfonylHalide: 31,
   sulfinylHalide: 32,
@@ -100,13 +102,14 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
     const far = next(at)[0];
     return el(far) === "N" && !inRing[far] && !atoms[far].charge && around[far].every((y) => y.to === at || /^[CH]$/.test(el(y.to))) ? { at, beside } : null;
   };
-  /** An acid with S for one of its O or both, or its ester, on the carbon `c` held at `at`: a name is built on it, its ester's group no acyl group (P-65.1.5.1, P-65.6.3.3.7.1). */
-  const thioic = (c: number, twice: number, x: number | undefined, at: number): boolean => {
+  /** An acid with S for one of its O or both, or with =N for its =O (`imidic`), or its ester, on the carbon `c` held at `at`: a name is built on it, its ester's group no acyl group (P-65.1.5.1, P-65.1.3.1, P-65.6.3.3.7.1). */
+  const thioic = (c: number, twice: number, x: number | undefined, at: number, imidic = false): boolean => {
+    const [acid, ester, name] = imidic ? ([CLASS.imidicAcid, CLASS.imidicEster, "imidic"] as const) : ([CLASS.thioAcid, CLASS.thioEster, "thio"] as const);
     if (x == null || inRing[c] || inRing[x] || atoms[x].charge || !/^[OS]$/.test(el(x))) return false;
     const away = singles(x).filter((y) => y !== c && el(y) !== "H");
     const atomsOf = [c, twice, x];
-    if (!away.length && hs(x) >= 1) add({ rank: CLASS.thioAcid, name: "thio", built: false, at, carbon: c, atoms: atomsOf });
-    else if (away.length === 1 && el(away[0]) === "C" && !around[away[0]].some((y) => y.order > 1 && /^[NOS]$/.test(el(y.to)) && !inRing[away[0]])) add({ rank: CLASS.thioEster, name: "thio", built: false, at, carbon: c, atoms: atomsOf, away: away[0] });
+    if (!away.length && hs(x) >= 1) add({ rank: acid, name, built: false, at, carbon: c, atoms: atomsOf });
+    else if (away.length === 1 && el(away[0]) === "C" && !around[away[0]].some((y) => y.order > 1 && /^[NOS]$/.test(el(y.to)) && !inRing[away[0]])) add({ rank: ester, name, built: false, at, carbon: c, atoms: atomsOf, away: away[0] });
     else return false;
     return true;
   };
@@ -334,6 +337,9 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
       if (imino != null) {
         const amid = hetero.filter((x) => !inRing[x]);
         const onN = singles(imino).some((y) => el(y) === "N");
+        // (an imidic acid or its ester, with C, O or S on its N, and held by a carbon or the N of a ring: P-65.1.3.1, P-65.1.3.3)
+        const ringN = hetero.find((x) => el(x) === "N" && inRing[x]);
+        const imidicOn = inRing[c] || inRing[imino] || atoms[imino].charge || !singles(imino).every((y) => /^[CHOS]$/.test(el(y))) || hetero.length !== (ringN == null ? 1 : 2) ? null : ringN == null ? carbons[0] ?? c : carbons.length ? null : ringN;
         // (the suffix of P-66.4.1.1: one N beside the imino one, and no N on either)
         const both = [imino, ...amid];
         if (amid.length === 1 && hetero.length === 1 && !inRing[c] && both.every((x) => el(x) === "N" && !atoms[x].charge && singles(x).every((y) => /^[CHO]$/.test(el(y)))))
@@ -345,7 +351,8 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
         else if (!inRing[c] && !atoms[imino].charge && singles(imino).every((y) => /^[CH]$/.test(el(y))) && onHydrazine(c, hetero)) {
           const { at, beside } = onHydrazine(c, hetero)!;
           add({ rank: CLASS.amidine, name: "amidine", built: false, at, carbon: c, atoms: [c, imino, beside] });
-        } else if (amid.length) add({ rank: CLASS.amidine, name: "amidine", built: false, at: c, atoms: [c, imino, ...amid] });
+        } else if (imidicOn != null && thioic(c, imino, hetero.find((x) => /^[OS]$/.test(el(x))), imidicOn, true)) continue;
+        else if (amid.length) add({ rank: CLASS.amidine, name: "amidine", built: false, at: c, atoms: [c, imino, ...amid] });
         else if (!onN) add({ rank: CLASS.imine, name: "imine", built: true, at: c, atoms: [c, imino] });
         continue;
       }

@@ -36,7 +36,7 @@ function shown(row: Row): [string, string] | null {
   if (row.swapped || (row.kind === "ester" && row.rule === "P-65.6.3.3.7.1")) return null;
   if (row.only) return [`cyclopentane-1,2-di${row.word}`, row.structure!.replace(/^\*(.*)$/, "C1(CCCC1$1)$1")];
   if (row.kind === "suffix") return row.at === "end" ? [`pentane${row.word}`, `CCCC${row.structure!.slice(1).replace(/^/, "C")}`] : [`cyclopentane${row.word}`, row.structure!.replace("*", "C1(CCCC1)")];
-  if (row.kind === "ester") return row.at === "end" ? [`methyl pentane${row.word}`.replace("aneo", "ano"), "CCCCC(=O)OC"] : [`methyl cyclopentane${row.word}`, `${on("C1(CCCC1)", "C")}`];
+  if (row.kind === "ester") return row.at === "end" ? [`methyl pentane${row.word}`.replace(/ane(?=[oi])/, "an"), on("CCCCC", "C")] : [`methyl cyclopentane${row.word}`, `${on("C1(CCCC1)", "C")}`];
   if (row.kind === "stem") return [`${row.word}ane`, "C".repeat(row.value!)];
   if (row.kind === "functional" && row.ester) return null;
   if (row.attached) return [`(2-${row.word})cyclopentane`, row.structure!.replace(/^(.)(\d+)(=?)C/, "$1$2$3C(C9CCCC9)")];

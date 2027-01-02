@@ -1735,7 +1735,7 @@ function lead(c: Ctx, naming = false): Group | "charge" | null {
   const named = (g: Group) => g.built || (naming && g.carbon != null);
   // (below another class these are groups with names of their own, "hydrazinecarbonyl", "carbamimidoyl", P-66.3.2.1, P-66.4.1.3.1, or an end of a chain)
   // (and an acyl group on the O of N-O is "acetyloxy")
-  const asGroup = (g: Group) => naming && ((g.name === "pseudoester" && g.rank === CLASS.ketone) || g.carbon != null) && [CLASS.ketone, CLASS.hydrazide, CLASS.amidine, CLASS.peroxyAcid, CLASS.peroxyEster, CLASS.thioAcid, CLASS.thioEster].some((k) => k === g.rank);
+  const asGroup = (g: Group) => naming && ((g.name === "pseudoester" && g.rank === CLASS.ketone) || g.carbon != null) && [CLASS.ketone, CLASS.hydrazide, CLASS.amidine, CLASS.peroxyAcid, CLASS.peroxyEster, CLASS.thioAcid, CLASS.thioEster, CLASS.imidicAcid, CLASS.imidicEster].some((k) => k === g.rank);
   const below = top.find((g) => !named(g)) ?? groups.find((g) => !g.built && g.rank > first && endsChain(g) && !asGroup(g));
   // (B7: a cation or an anion that is not of the principal class - the aminium beside an ester - stands above it: not built)
   if (c.input.atoms.some((a, i) => (a.charge ?? 0) !== 0 && !groups.some((g) => g.rank === first && (g.atoms.includes(i) || g.at === i)) && !neutralInside(c, i))) return "charge";
