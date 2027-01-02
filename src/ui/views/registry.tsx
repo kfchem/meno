@@ -1,6 +1,7 @@
 import type { JSX } from "react";
 import type { DocumentStore } from "../../lib/doc";
 import SettingsPanel from "../features/SettingsPanel";
+import Arriving from "./arriving";
 
 import type {
   TabId,
@@ -74,6 +75,11 @@ export const viewRegistry: Record<TabKind, ViewEntry> = {
       />
     ),
     create: (label) => create(label, "workspace", {}),
+  },
+  arriving: {
+    kind: "arriving",
+    Component: Arriving,
+    create: (label) => create(label, "arriving", {}),
   },
 };
 

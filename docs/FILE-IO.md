@@ -3055,6 +3055,32 @@ so a workspace file double-clicked opens in Meno, with an icon of its own.
     is registered"). So nothing is registered for them until the user asks
     for a format in Meno's own Settings (*Meno as the default app*, below).
     A file opened with Meno by the user's own choice is taken as on macOS.
+- **Meno started by a file** begins with that file's tab. The page asks the
+  app for the files it was started with before it asks for anything else
+  (`askOpenedFiles`), and has the answer before it draws (`startUp.ts`): the
+  app has them in memory, where the plugins in place and Settings, which the
+  first draw waits for anyway, are read from files. A late answer is waited
+  for no longer than 50 ms after those; the page then starts with an empty
+  workspace, and the file takes its place as it comes.
+  - The tab is named for the file from the first frame, its ground plain
+    white while the file is read (`ui/views/arriving.tsx`), and what the file
+    holds comes into the same tab: a workspace file's workspace, or a PDF or
+    a text read in the column filling the workspace (docs/PDF.md, *Step 1*).
+    Of several workspace files the first has it, and the others' tabs come
+    as tabs come.
+  - The first PDF among them is read from the moment the files are known,
+    beside the plugins and Settings, not once the page is drawn
+    (`lib/pdf/reader` `holdFirstAhead`).
+  - The tab is for those files alone: what else is opened while they are read
+    - another file double-clicked, one picked with *Open...* - has a tab of its
+    own, and the file comes into its tab once it is read.
+  - A file that could not be read leaves an empty workspace there, and the
+    notice that says so; where another workspace is open by then, its tab is
+    shut, and what is in front stays there.
+  - A structure's file goes onto an empty workspace, which is there from the
+    first and stays: the file's structure is put on it.
+  - A file that comes after the page asked and before it hears the app is
+    asked for again as soon as it does (`watchOpenedFiles`).
 - **Each format's own icon** (2026-10-28): where Meno opens a format by
   default, its files show that format's icon - Meno's sheet and mark with
   the format's short name on a band (`src-tauri/icons/formats`, drawn for

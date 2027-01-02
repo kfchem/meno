@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { MENO_MEDIA_TYPE } from "./doc/menoFile";
-import { watchOpenedFiles } from "./openedFiles";
+import { askOpenedFiles, takeOpenedFiles, watchOpenedFiles } from "./openedFiles";
 
 const settle = () => new Promise((go) => setTimeout(go, 0));
 
@@ -18,6 +18,21 @@ describe("workspace files opened from outside Meno", () => {
     expect(said).toContain("none known");
     expect(said).toContain("failed known");
     expect(said).not.toContain("never");
+  });
+
+  it("takes those asked for before the page was drawn first, once, and asks the app after that", async () => {
+    const early = askOpenedFiles(async () => ["/a.pdf"]);
+    expect(await early).toEqual(["/a.pdf"]);
+    expect(await takeOpenedFiles(async () => ["/never"])).toEqual(["/a.pdf"]);
+    expect(await takeOpenedFiles(async () => ["/b.pdf"])).toEqual(["/b.pdf"]);
+  });
+
+  it("opens one that came after the page asked and before it heard the app", async () => {
+    const kept: string[][] = [[], ["/late.pdf"]];
+    const opened: string[][] = [];
+    watchOpenedFiles((paths) => opened.push(paths), async () => kept.shift() ?? [], (async () => () => {}) as never);
+    await settle();
+    expect(opened).toEqual([["/late.pdf"]]);
   });
 
   it("opens those opened before the page was up, then each lot the app says there is - each once", async () => {

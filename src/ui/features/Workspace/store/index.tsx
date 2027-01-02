@@ -404,7 +404,8 @@ export function connectStoreToDocument(
       // (and the list of the slides' steps, until a text or a PDF comes: a slide taken away leaves it open)
       const stepListShown = prev.stepListShown && !texts.open && !pdf.open;
       const textsOpen = (texts.shown != null || pdf.shown != null || setTableShown != null || talk != null || stepListShown) && (texts.open ?? pdf.open ?? prev.textsOpen);
-      return { ...prev, ...mirrored, ...held, textShown: texts.shown, pdfShown: pdf.shown, setsRead, setTableShown, stepListShown, textsOpen };
+      // (the last of what it shows shut, the column shuts, and no longer fills the workspace: what is read next opens beside the canvas)
+      return { ...prev, ...mirrored, ...held, textShown: texts.shown, pdfShown: pdf.shown, setsRead, setTableShown, stepListShown, textsOpen, columnFilled: prev.columnFilled && textsOpen };
     });
     if (lost) sayOfWorkspace({ id: "slide-steps-lost", ...stepsLostSaid(lost) }, undefined, doc);
   };
@@ -427,6 +428,17 @@ function trialOf(doc: DocumentStore<WorkspaceDocument>, view: View3D): Trial {
   return { page: copy.getState, calls: store.getState(), run: tried, done };
 }
 
+/**
+ * What the column shows as the canvas is made: known with the store, before the page is first drawn. Found only as the store is joined
+ * to its document (`connectStoreToDocument`), which is after that, a PDF came to a column not there yet: the canvas was seen, and the
+ * column slid in over it.
+ */
+function columnAsMade(doc: DocumentStore<WorkspaceDocument>): Pick<EditorState, "textShown" | "pdfShown" | "textsOpen"> {
+  const { texts, pdfs = [] } = doc.getState();
+  const textShown = (texts ?? []).filter((t) => t.reading !== false).slice(-1)[0]?.id ?? null;
+  return { textShown, pdfShown: shownPdf(pdfs, pdfs, null, { shown: textShown }).shown, textsOpen: textShown != null || opensReadingFilled(doc) };
+}
+
 export function createEditorStore(
   doc: DocumentStore<WorkspaceDocument>,
 ): EditorStore {
@@ -436,16 +448,13 @@ export function createEditorStore(
     // Document state, mirrored. Never written directly: the slices edit the
     // document and the subscription below brings the change back here.
     ...mirrorOf(doc.getState(), NO_RECORDS),
-    // (a canvas opened for a text shows it)
-    textShown: doc.getState().texts?.slice(-1)[0]?.id ?? null,
-    // (and one made for a PDF opened from outside Meno, its PDF: read in the column, which fills the workspace)
-    textsOpen: !!doc.getState().texts?.length || opensReadingFilled(doc),
+    // (a canvas opened for a text shows it, and one made for a document opened from outside Meno, that one: read in the column, which fills the workspace)
+    ...columnAsMade(doc),
     cover: 0,
     shownMarks: null,
     columnWidth: COLUMN_WIDTH,
     columnFilled: opensReadingFilled(doc),
     pdfColumnWidth: null,
-    pdfShown: null,
     setsRead: [],
     setTableShown: null,
     litPdf: null,

@@ -272,12 +272,13 @@ export const newPageId = (): number => ++pages;
  * on it again (workflow/held); none, its molecules stay held.
  */
 /**
- * The documents of canvases opened for PDFs from outside Meno (`data.readFilled`, App): their first PDF is read in the column, which
- * fills the workspace (store `columnFilled`) - what the canvas shows as it opens, not part of its document.
+ * The documents of canvases opened for PDFs and texts from outside Meno (`data.readFilled`, ui/views/documents): the one of them that
+ * came first is read in the column, which fills the workspace (store `columnFilled`) - what the canvas shows as it opens, not part of
+ * its document.
  */
 const opensFilled = new WeakSet<object>();
 
-/** Whether `doc` was made for a PDF opened from outside Meno, to show it filling the workspace. */
+/** Whether `doc` was made for a document opened from outside Meno, to show it filling the workspace. */
 export const opensReadingFilled = (doc: object): boolean => opensFilled.has(doc);
 
 export function createWorkspaceDocument(
@@ -294,11 +295,16 @@ export function createWorkspaceDocument(
   );
   // (PDFs opened on a canvas of their own: in a row from the middle of the page - and pictures likewise)
   const held = (data as { pdfs?: unknown } | null | undefined)?.pdfs;
-  let doc = addTexts(emptyWorkspaceDocument(style, style3d), texts).doc;
+  // (a canvas made for documents opened from outside: each lies on the page, a text by its sheet, and the first - of its PDFs, or of its
+  //  texts - is read in the column, no other: where the document starts, as its pages are)
+  const first = (data as { readFilled?: unknown } | null | undefined)?.readFilled;
+  let doc = emptyWorkspaceDocument(style, style3d);
+  if (!first) doc = addTexts(doc, texts).doc;
   for (const p of pdfsInRow(Array.isArray(held) ? held : [], { x: 0, y: 0 })) doc = addPdf(doc, p);
-  // (a canvas made for a PDF opened from outside: the first is read in the column - where the document starts, as its pages are)
-  const readFilled = !!(data as { readFilled?: unknown } | null | undefined)?.readFilled && !!doc.pdfs?.length;
-  if (readFilled) doc = { ...doc, pdfs: doc.pdfs!.map((p, i) => (i ? p : { ...p, reading: { at: p.page, zoom: 1 } })) };
+  if (first) doc = addTexts(doc, textsInRow(texts, { x: 0, y: 0 }, doc)).doc;
+  const readFilled = (first === "pdf" && !!doc.pdfs?.length) || (first === "text" && !!doc.texts?.length);
+  if (readFilled && first === "pdf") doc = { ...doc, pdfs: doc.pdfs!.map((p, i) => (i ? p : { ...p, reading: { at: p.page, zoom: 1 } })) };
+  if (readFilled) for (const t of (doc.texts ?? []).slice(first === "text" ? 1 : 0)) doc = setTextReading(doc, t.id, false);
   const pictures = (data as { pictures?: unknown } | null | undefined)?.pictures;
   for (const p of picturesInRow(Array.isArray(pictures) ? (pictures as PictureToAdd[]) : [], { x: 0, y: 0 })) doc = addPicture(doc, p);
   // (each edit's sets fitted to their members, as
