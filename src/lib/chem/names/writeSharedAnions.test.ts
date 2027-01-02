@@ -35,6 +35,16 @@ const ONE: [name: string, smiles: string][] = [
 describe("names of anions whose charge another atom can have", () => {
   it.each(BOTH)("%s has the name of its drawing, %s, and is not said to be preferred (%s)", (name, smiles) => expect(writeName(input(smiles))).toEqual({ name, preferred: false }));
   it.each(ONE)("%s is said to be preferred, %s", (name, smiles) => expect(writeName(input(smiles))).toEqual({ name, preferred: true }));
+  // (one ion, drawn with its charges on O, on S and on one of each: P-72.2.2.2.1.1)
+  it.each([
+    ["pentanebis(thioate)", "[S-]C(=O)CCCC(=O)[S-]", "[O-]C(=S)CCCC([O-])=S", "[S-]C(=O)CCCC([O-])=S"],
+    ["diethylcarbamothioate", "CCN(CC)C(=O)[S-]", "CCN(CC)C([O-])=S"],
+    ["sodium 3-oxopentanethioate", "[Na+].CCC(=O)CC(=O)[S-]", "[Na+].CCC(=O)CC([O-])=S"],
+  ])("%s is the name of each drawing", (name, first, ...others) => {
+    const said = writeName(input(first));
+    expect(said).toMatchObject({ name });
+    for (const other of others) expect(writeName(input(other))).toEqual(said);
+  });
   it("so beside a cation", () => {
     expect(writeName(input("[Na+].CCC[N-]c1ccccn1"))).toEqual({ name: "sodium N-propylpyridin-2-aminide", preferred: false });
     expect(writeName(input("[Na+].CCCc1ccc([O-])cc1"))).toEqual({ name: "sodium 4-propylphenoxide", preferred: true });

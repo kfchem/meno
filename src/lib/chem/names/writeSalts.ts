@@ -51,12 +51,12 @@ function onSulfur(m: IdentityInput): IdentityInput {
   });
   return { ...m, atoms, bonds };
 }
-/** Whether two readings are `input` and that same ion with the charge drawn on the other atom of its thio acid group: then the name says one ion, this one. */
+/** Whether two readings are one ion, its charge drawn on the one or the other atom of its thio acid group, and `input` is that ion: then the name says one ion, this one. */
 export function drawnTwoWays(readings: readonly { input: IdentityInput; identity: string }[], input: IdentityInput): boolean {
   if (readings.length !== 2 || !input.atoms.some((a) => a.charge === -1 && /^[OS]$/.test(a.el))) return false;
-  const own = identity(input).text;
-  const [p, q] = readings.map((r) => identity(onSulfur(r.input)).text);
-  return p === q && readings.some((r) => r.identity === own);
+  // (of two such groups the drawing may have one charge on O and one on S: that ion too)
+  const own = identity(onSulfur(input)).text;
+  return readings.every((r) => identity(onSulfur(r.input)).text === own);
 }
 
 const SALT = TABLE.filter((r) => r.kind === "salt" && r.status !== "read");
@@ -623,8 +623,18 @@ function anyIon(m: IdentityInput, draft: Draft, reads: (word: string, exact?: tr
   return (signs.has(1) && signs.has(-1) ? (charge > 0 ? null : zwitterionNamed(m, draft, reads, times)) : ionNamed(m, draft, readsAs, times)) ?? (near.every((_, i) => !m.atoms[i].charge || i === nitride || near[i].includes(-m.atoms[i].charge!)) && nitride >= 0 ? onNitride(m, nitride, draft, (word) => reads(word, true)) : null) ?? severalKinds(m, draft, reads, times, ofClass);
 }
 
+type Written = { name: string; sure: boolean } | { none: string };
+/** One name for both drawings of a thio acid's ion (P-72.2.2.2.1.1), where it says neither; a name that says which atom has the charge, "4-oxo-4-sulfidobutanoate", is given to its own drawing only. */
+function asOneIon(m: IdentityInput, written: (m: IdentityInput) => Written): Written {
+  const one = onSulfur(m);
+  if (one.atoms.every((a, i) => a.charge === m.atoms[i].charge)) return written(m);
+  const made = written(one), read = "name" in made ? readName(made.name) : null;
+  return read && "readings" in read && drawnTwoWays(read.readings, m) ? made : written(m);
+}
+
 /** An ion alone, or a zwitterion, by a name that is read back as it. */
-export function ionWritten(m: IdentityInput, draft: Draft, times: Times, ofClass = false): { name: string; sure: boolean } | { none: string } {
+export const ionWritten = (m: IdentityInput, draft: Draft, times: Times, ofClass = false): Written => asOneIon(m, (of) => ionAsDrawn(of, draft, times, ofClass));
+function ionAsDrawn(m: IdentityInput, draft: Draft, times: Times, ofClass: boolean): Written {
   if (m.groups?.length) return { none: say.noConfiguration };
   if (chargeShared(m)) return { none: say.noIons };
   const key = identity(m).text;
@@ -638,7 +648,8 @@ export function ionWritten(m: IdentityInput, draft: Draft, times: Times, ofClass
   return same(ion.word) ? { name: ion.word, sure: ion.sure && (!!ion.row || !anionElsewhereToo(m)) } : same(ion.word + number) ? { name: ion.word + number, sure: false } : { none: say.noIons };
 }
 
-export function saltWritten(m: IdentityInput, draft: Draft, times: Times, ofClass?: (ion: IdentityInput) => { name: string; sure: boolean } | null): { name: string; sure: boolean } | { none: string } {
+export const saltWritten = (m: IdentityInput, draft: Draft, times: Times, ofClass?: (ion: IdentityInput) => { name: string; sure: boolean } | null): Written => asOneIon(m, (of) => saltAsDrawn(of, draft, times, ofClass));
+function saltAsDrawn(m: IdentityInput, draft: Draft, times: Times, ofClass?: (ion: IdentityInput) => { name: string; sure: boolean } | null): Written {
   if (m.groups?.length) return { none: say.noConfiguration };
   const kinds = new Map<string, { m: IdentityInput; n: number }>();
   for (const p of partsOf(m)) {

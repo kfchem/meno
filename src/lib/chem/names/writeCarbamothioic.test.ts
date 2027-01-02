@@ -17,7 +17,7 @@ const BOTH: [rule: string, smiles: string, name: string, preferred: boolean][] =
   ["P-65.6.2.1", "[NH4+].[S-]C(=S)Nc1ccccc1", "ammonium phenylcarbamodithioate", false],
   ["P-72.2.2.2.1.1", "CCCNC(=S)[S-]", "propylcarbamodithioate", false],
   ["P-72.2.2.2.1.1", "[K+].CCCN(C)C(=O)[S-]", "potassium methyl(propyl)carbamothioate", true],
-  ["P-72.2.2.2.1.1", "[K+].CCCN(C)C(=S)[O-]", "potassium methyl(propyl)carbamothioate", false],
+  ["P-72.2.2.2.1.1", "[K+].CCCN(C)C(=S)[O-]", "potassium methyl(propyl)carbamothioate", true],
 ];
 
 describe("carbonic and carbamic acid with sulfur", () => {
