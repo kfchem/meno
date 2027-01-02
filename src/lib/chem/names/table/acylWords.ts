@@ -15,3 +15,6 @@ export const DIACYL: readonly (readonly [acid: string, acyl: string])[] = [
 
 /** Two halides alike, as a word after the acyl group's (P-65.5.1). */
 export const DIHALIDES: Readonly<Record<string, string>> = { F: "difluoride", Cl: "dichloride", Br: "dibromide", I: "diiodide" };
+
+/** The class words of the pseudohalogens on an acyl group (P-65.5.2.1, Table 6.3), by their atoms from the acyl group on. */
+export const PSEUDOHALIDES: Readonly<Record<string, string>> = { "N=N+=N-": "azide", "C#N": "cyanide", "N=C=O": "isocyanate", "N=C=S": "isothiocyanate", "N=C=Se": "isoselenocyanate" };

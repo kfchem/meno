@@ -35,7 +35,7 @@ import { BRIDGES } from "./table/stereoparents";
 import { placedDoubleBonds, steroidOf, type Steroid } from "./writeStereoparents";
 import { SYMBOLS, placesNeeded, placesOf, symbols, withoutIsotopes, type Heavy, type Spot } from "./writeIsotopes";
 import { oxideWritten } from "./writeOxides";
-import { anhydrideWritten, dihalideWritten } from "./acylPairs";
+import { anhydrideWritten, dihalideWritten, pseudohalideWritten } from "./acylPairs";
 import * as say from "./refusals";
 import { fusedNumberings } from "../perception/locants";
 import { HYDRO, bondsOf, hydrogenOf, paired, replacing, ringWord, withNumbers } from "./rings";
@@ -1241,6 +1241,9 @@ class Writer {
     const oxo = (x: number) => this.near[x].some((n) => n.order === 2 && this.m.atoms[n.to].el === "O");
     const nitramide = (x: number) => this.m.atoms[x].el === "N" && !oxo(x) && this.near[x].every((n) => !this.inRing(x, n.to)) && this.near[x].some((n) => this.m.atoms[n.to].el === "N" && oxo(n.to));
     if (this.m.atoms.some((_, x) => x !== own && nitramide(x))) return true;
+    // (an isocyanate or isothiocyanate on the C=O of an ester or amide is a carbonic acid's, P-65.6.3.3.7.2, and no amine's group)
+    const cumulated = (x: number) => this.m.atoms[x].el === "N" && this.near[x].some((n) => n.order === 2 && this.near[n.to].filter((y) => y.order === 2).length > 1) && this.near[x].some((n) => n.order === 1 && oxo(n.to));
+    if (this.m.atoms.some((_, x) => cumulated(x))) return true;
     const { orbit } = symmetryOrbits({ atoms: this.m.atoms.map((a) => ({ ...a, tetra: undefined })), bonds: this.m.bonds.map((b) => ({ ...b, stereo: undefined })) });
     const stated = [...this.centres.keys()];
     return stated.some((c) => orbit.some((o, x) => o === orbit[c] && !this.centres.has(x))) && stated.some((c) => new Set(this.near[c].map((n) => orbit[n.to])).size < this.near[c].length);
@@ -1655,7 +1658,7 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
   if (none) return { none };
   const oxide = light || fourOnN || seen || whole ? null : oxideWritten(m, (rest, within, only) => draftedOnce(rest, apart, false, only != null ? { ...rest, only } : within && { ...rest, within, prefixed: true, ...(within.length === 2 ? { placed: within[0] } : {}) }), (n) => full(numeral(n)), byLocant);
   if (oxide) return oxide;
-  const acyls = light || fourOnN || seen || whole || m.groups?.length ? null : (anhydrideWritten(m, drafted, (p, q) => byLetters({ text: p } as Part, { text: q } as Part)) ?? dihalideWritten(m, drafted));
+  const acyls = light || fourOnN || seen || whole || m.groups?.length ? null : (anhydrideWritten(m, drafted, (p, q) => byLetters({ text: p } as Part, { text: q } as Part)) ?? dihalideWritten(m, drafted) ?? pseudohalideWritten(m, drafted));
   if (acyls) return acyls;
   const hands = m.atoms.flatMap((a, i) => (a.tetra ? [i] : []));
   const groups = m.groups ?? [];
