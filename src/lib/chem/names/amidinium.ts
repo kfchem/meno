@@ -95,6 +95,35 @@ export function chargeElsewhereToo(drawings: readonly IdentityInput[]): boolean 
   return charged(m).some((n) => rank(n) >= 0 && !m.bonds.some((b) => (b.a === n || b.b === n) && (m.atoms[other(b, n)].charge ?? 0) < 0)
     && sharedWith(m, n, (x) => !!m.atoms[x].charge || (rank(x) >= 0 && rank(x) <= rank(n) && !named.has(x))).length > 0);
 }
+/**
+ * Whether the charge of an anion could as well be on an atom that is no less senior (P-72.7 (d)), over the double bonds that run on from it, and make a drawing that is
+ * another structure: "N-phenylpyridin-2-aminide" and "2-(phenylimino)-1,2-dihydropyridin-1-ide". The rules name each as it is drawn (P-72.2.2.2.4 an azanide, P-72.2.2.2.1.1 an imidate)
+ * and say of none that it is the one of the ion. The O and S of one thio acid are no two places: its name has neither (P-72.2.2.2.1.1).
+ */
+export function anionElsewhereToo(m: IdentityInput): boolean {
+  const on: { to: number; bond: number }[][] = m.atoms.map(() => []);
+  m.bonds.forEach((b, bond) => { on[b.a].push({ to: b.b, bond }); on[b.b].push({ to: b.a, bond }); });
+  const rank = (x: number) => PARENT_ELEMENTS.indexOf(m.atoms[x].el);
+  const chalcogen = (x: number) => /^(?:O|S|Se|Te)$/.test(m.atoms[x].el);
+  const same = identity(m).text;
+  return m.atoms.some((a, n) => {
+    if (a.charge !== -1 || rank(n) < 0 || on[n].some((b) => (m.atoms[b.to].charge ?? 0) > 0)) return false;
+    // (from an atom with the charge over a single bond and a multiple one to the next that can have it: the shortest way to each)
+    const way = new Map<number, { from: number; over: number; once: number; twice: number }>();
+    const reached = new Set([n]);
+    for (const x of reached) for (const once of on[x]) if (m.bonds[once.bond].order === 1) for (const twice of on[once.to]) {
+      if (m.bonds[twice.bond].order < 2 || m.atoms[twice.to].charge || reached.has(twice.to)) continue;
+      reached.add(twice.to);
+      way.set(twice.to, { from: x, over: once.to, once: once.bond, twice: twice.bond });
+    }
+    return [...way].some(([to, { from, over }]) => {
+      if (rank(to) < 0 || rank(to) > rank(n) || (from === n && m.atoms[over].el === "C" && chalcogen(n) && chalcogen(to))) return false;
+      const more = new Map<number, number>();
+      for (let x = to; x !== n; x = way.get(x)!.from) { const { once, twice } = way.get(x)!; more.set(once, 1).set(twice, -1); }
+      return identity({ ...m, atoms: m.atoms.map((q, i) => (i === n ? { ...q, charge: 0 } : i === to ? { ...q, charge: -1 } : q)), bonds: m.bonds.map((b, i) => (more.has(i) ? { ...b, order: b.order + more.get(i)! } : b)) }).text !== same;
+    });
+  });
+}
 /** An ion with each charge that an N on a ring shares with one of the ring on that of the ring; in several ways where several N of the ring can have it, the same ones whichever it is drawn on. */
 function chargesInRings(m: IdentityInput): IdentityInput[] {
   const ringed = ringedOf(m);

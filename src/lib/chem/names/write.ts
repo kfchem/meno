@@ -502,9 +502,10 @@ class Writer {
   private acyls(x: number, from?: number): number[] {
     return this.near[x].flatMap(({ to, order }) => {
       const on = this.near[to].filter((n) => n.to !== x);
-      const oxygens = on.filter((n) => n.order === 2 && this.m.atoms[n.to].el === "O").length;
       const rest = on.filter((n) => n.order === 1);
       const { el, hs } = this.m.atoms[to];
+      // (on carbon S or Se for the O as well: "ethanethioamido", P-66.1.4.4)
+      const oxygens = on.filter((n) => n.order === 2 && (el === "C" ? /^(?:O|S|Se)$/ : /^O$/).test(this.m.atoms[n.to].el)).length;
       return to !== from && order === 1 && oxygens && oxygens + rest.length === on.length && rest.every((n) => this.m.atoms[n.to].el === "C") && (el === "C" ? rest.length === 1 || !!hs : el === "S" && rest.length === 1) ? [to] : [];
     });
   }
@@ -917,7 +918,10 @@ class Writer {
     // (two ways that only the order of their names tells apart, P-45.5: right either way, and not said to be the preferred one)
     // (isotopes come last in choosing a numbering but for the hands they make, P-82.5.1: where the two choose differently none is said preferred)
     const crossed = sorted.some((s) => by(first, s) === 0 && letters(s) === letters(first) && nuclides(first, s) > 0);
-    return { ...first, sure: first.sure && !open && !crossed && sorted.every((s) => by(first, s) !== 0 || letters(s) === letters(first)) };
+    // (of two parents the one whose first group is on N has the lower row by P-14.3.5 and P-45.2.3; an example of P-73.4, "2-ethoxy-N-{2-[...]ethyl}-N,N-dimethylethanaminium", has the other, so none is said preferred)
+    const onN = (s: Named) => { const i = first.order.findIndex((x, k) => s.order[k] && compare(x, s.order[k])); return i >= 0 && first.order[i][0] !== s.order[i][0]; };
+    const byN = sorted.some((s) => s.chain !== first.chain && s.count === first.count && !lists(first.set, s.set) && onN(s));
+    return { ...first, sure: first.sure && !open && !crossed && !byN && sorted.every((s) => by(first, s) !== 0 || letters(s) === letters(first)) };
   }
 
   /** A parent or a substituent's own: `end` its free valence (`from` the atom it is on), or none for the whole name. */
@@ -1759,7 +1763,8 @@ function unsaid(m: IdentityInput, fourOnN: Charges = false): string | null {
   if (m.unstated) return say.noRepeats;
   if (m.atoms.some((a) => !/^[A-Z][a-z]?$/.test(a.el) || a.el === "R")) return say.noOpen;
   // (a charge and its opposite side by side are one neutral group: nitro)
-  if (fourOnN !== "cations" && m.atoms.some((a, i) => a.charge && !m.bonds.some((b) => (b.a === i || b.b === i) && m.atoms[b.a === i ? b.b : b.a].charge === -a.charge!))) return say.noIons;
+  // (two O- on one N+ leave one over: a nitronate, which is no neutral group either)
+  if (fourOnN !== "cations" && (m.atoms.reduce((n, a) => n + (a.charge ?? 0), 0) || m.atoms.some((a, i) => a.charge && !m.bonds.some((b) => (b.a === i || b.b === i) && m.atoms[b.a === i ? b.b : b.a].charge === -a.charge!)))) return say.noIons;
   if (!m.atoms.some((a) => a.el === "C") && !haloHydride(m)) {
     // (the atom that the compound is built on, not a halogen or an O on it)
     const hub = m.atoms.find((a) => a.el !== "O" && !HALOGENS.includes(a.el)) ?? m.atoms.find((a) => !HALOGENS.includes(a.el)) ?? m.atoms[0];

@@ -7,7 +7,7 @@ import { identity, type IdentityInput } from "../identity";
 import { CLASS, groupsOf } from "../perception/locantGroups";
 import { readName } from "./read";
 import * as say from "./refusals";
-import { amidiniumAt, chargeWays, ringedOf, sameButForCharge } from "./amidinium";
+import { amidiniumAt, anionElsewhereToo, chargeWays, ringedOf, sameButForCharge } from "./amidinium";
 import { bracketed } from "./brackets";
 import { bondsOf } from "./rings";
 import { beside, chargeOf, structureOf } from "./salts";
@@ -589,14 +589,18 @@ function onNitride(m: IdentityInput, at: number, draft: Draft, reads: (word: str
   if (!ringed[at] && m.bonds.some((b) => (b.a === at && m.atoms[b.b].el === "N") || (b.b === at && m.atoms[b.a].el === "N"))) return null;
   const plain = { ...m, atoms: m.atoms.map((a, i) => (i === at ? { ...a, el: ringed[at] ? "N" : "P", charge: 0, hs: (a.hs ?? 0) + 1 } : a)) };
   const { seen = plain } = chargedFirst(plain, [at], ringed);
-  const made = draft(plain, false, { ...seen, within: ringed[at] ? systemOf(m, at)! : [at] });
+  const likeness = { ...seen, within: ringed[at] ? systemOf(m, at)! : [at] };
+  const made = draft(plain, false, likeness);
   if ("none" in made) return null;
   if (!ringed[at]) {
     const word = made.name.endsWith(PHOSPHANE) ? made.name.slice(0, -PHOSPHANE.length) + AZANE.slice(0, -1) + IDE : "";
     return word && reads(word) ? { word, sure: false } : null;
   }
-  for (let k = 1; k <= m.atoms.length; k++) {
-    const word = `${made.name.replace(LAST_E, "")}-${k}-${IDE}`;
+  // (the low place to the charge before "hydro" and the groups, P-14.4 (c), P-72.5.2: "5-methyl-2,4-dioxoimidazolidin-1-ide")
+  const low = draft(plain, false, { ...likeness, low: at });
+  const names = [low, made].flatMap((d) => ("none" in d || hydrogenAt(d.name) > hydrogenAt(made.name) ? [] : [d.name]));
+  for (const name of new Set(names)) for (let k = 1; k <= m.atoms.length; k++) {
+    const word = `${name.replace(LAST_E, "")}-${k}-${IDE}`;
     if (reads(word)) return { word, sure: false };
   }
   return null;
@@ -612,6 +616,8 @@ function anyIon(m: IdentityInput, draft: Draft, reads: (word: string, exact?: tr
   if (chargeShared(m)) return null;
   const near = chargesBeside(m);
   const charge = chargeOf(m);
+  // (two O- on one N+, as in a nitronate, are an acid's anion, which is senior to every neutral parent, P-41: no name of it is known here)
+  if (charge !== holders(m).reduce((n, i) => n + m.atoms[i].charge!, 0)) return null;
   const signs = new Set(m.atoms.map((a, i) => (near[i].some((c) => c !== 0) ? 0 : Math.sign(a.charge ?? 0))));
   const nitride = m.atoms.findIndex((a, i) => a.el === "N" && a.charge === -1 && near[i].every((c) => !c));
   return (signs.has(1) && signs.has(-1) ? (charge > 0 ? null : zwitterionNamed(m, draft, reads, times)) : ionNamed(m, draft, readsAs, times)) ?? (near.every((_, i) => !m.atoms[i].charge || i === nitride || near[i].includes(-m.atoms[i].charge!)) && nitride >= 0 ? onNitride(m, nitride, draft, (word) => reads(word, true)) : null) ?? severalKinds(m, draft, reads, times, ofClass);
@@ -629,7 +635,7 @@ export function ionWritten(m: IdentityInput, draft: Draft, times: Times, ofClass
   const reads = (word: string, exact?: true) => same(word) || (!exact && charge < 0 && same(word + number));
   const ion = anyIon(m, draft, reads, (_, word, exact) => reads(word, exact), times, ofClass);
   if (!ion) return { none: say.noIons };
-  return same(ion.word) ? { name: ion.word, sure: ion.sure } : same(ion.word + number) ? { name: ion.word + number, sure: false } : { none: say.noIons };
+  return same(ion.word) ? { name: ion.word, sure: ion.sure && (!!ion.row || !anionElsewhereToo(m)) } : same(ion.word + number) ? { name: ion.word + number, sure: false } : { none: say.noIons };
 }
 
 export function saltWritten(m: IdentityInput, draft: Draft, times: Times, ofClass?: (ion: IdentityInput) => { name: string; sure: boolean } | null): { name: string; sure: boolean } | { none: string } {
@@ -691,7 +697,7 @@ export function saltWritten(m: IdentityInput, draft: Draft, times: Times, ofClas
     const plain = ion!.row ? !ion!.row.apart : TABLE.some((r) => r.ester && full(r.word) === ion!.word);
     // (bis(methanaminium), P-77.1.1, and tris(3-carboxypropanoate), P-65.6.2.3.1; a plain word of an acid would have "di", P-65.6.3.2.2)
     const brackets = /^\(*\d/.test(ion!.word) || (k.charge > 0 && ion!.word.endsWith(AMINIUM));
-    return { charge: k.charge, word: ion!.word, text: k.n === 1 ? ion!.word : plain ? times(k.n, false) + ion!.word : `${times(k.n, true)}(${ion!.word})`, sure: ion!.sure && (k.n === 1 || plain || brackets) };
+    return { charge: k.charge, word: ion!.word, text: k.n === 1 ? ion!.word : plain ? times(k.n, false) + ion!.word : `${times(k.n, true)}(${ion!.word})`, sure: ion!.sure && (!!ion!.row || !anionElsewhereToo(k.m)) && (k.n === 1 || plain || brackets) };
   });
   // (several anions in the order of the alphabet, as P-65.6.2.1 has it for cations: of anions beside one cation the text has no example, and the name is not said to be preferred)
   const inOrder = said.sort((p, q) => Number(p.charge < 0) - Number(q.charge < 0) || (lettersOf(p.word) < lettersOf(q.word) ? -1 : 1));
