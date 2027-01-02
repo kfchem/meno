@@ -15,7 +15,7 @@ describe("like rings joined in a row, hydrogenated in part (P-31.2.3.3.5, P-54.3
     // (the places in one row, 3 before 5', P-14.3.5: not each ring's together)
     ["O1CC=CC1C1CC=CO1", "2,2',3,5'-tetrahydro-2,2'-bifuran"],
     ["C1C=Cc2ccccc2C1c1ccc2CCCCc2c1", "1,2,5',6',7',8'-hexahydro-1,2'-binaphthalene"],
-    ["NC1CCN(CC1)c1ncccc1", "3,4,5,6-tetrahydro-2H-[1,2'-bipyridin]-4-amine"],
+    ["C1CCN(CC1)c1ncccc1", "3,4,5,6-tetrahydro-2H-1,2'-bipyridine"],
     ["C1CNCCC1c1ccnc(c1)-c1ccncc1", "3^1,3^2,3^3,3^4,3^5,3^6-hexahydro-1^4,2^2:2^4,3^4-terpyridine"],
   ])("%s", (smiles, name) => expect(written(smiles)).toEqual({ name, preferred: true }));
 });
@@ -26,7 +26,7 @@ describe("hydro before a row of rings in its brackets, with no hyphen between, a
     ["Nc1ccc(nc1)C1CCCNC1", "1',2',3',4',5',6'-hexahydro[2,3'-bipyridin]-5-amine"],
     ["Cc1cc(N)ccc1-c1ccccc1", "2-methyl[1,1'-biphenyl]-4-amine"],
     // (after an indicated hydrogen the hyphen stays)
-    ["NC1CCN(CC1)c1ncccc1", "3,4,5,6-tetrahydro-2H-[1,2'-bipyridin]-4-amine"],
+    ["Nc1ccc(nc1)N1CCCCC1", "3,4,5,6-tetrahydro-2H-[1,2'-bipyridin]-5'-amine"],
   ])("%s", (smiles, name) => expect(written(smiles)).toEqual({ name, preferred: true }));
 });
 

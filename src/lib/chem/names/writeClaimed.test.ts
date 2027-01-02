@@ -34,6 +34,20 @@ describe("a name said to be the preferred one", () => {
   ])("is not one of %s: %s", (_, name, smiles) => expect(written(smiles)).toEqual({ name, preferred: false }));
 
   it.each([
+    ["hydrogen beside hydro prefixes, which stands at the ending's place (P-58.2.3.1.1)", "2,3-dihydro-1H-inden-2-ol", "OC1Cc2ccccc2C1"],
+    ["the same in a row of like rings", "3,4,5,6-tetrahydro-2H-[1,2'-bipyridin]-4-amine", "NC1CCN(CC1)c1ncccc1"],
+    ["and at no atom of two rings (P-58.2.1.2)", "4,7-dihydro-3aH-indene", "C1=CC2CC=CCC2=C1"],
+    ["the number raised on the N of a carboximidic acid (P-65.1.3.3.1)", "N-methyl-1H-pyrrole-3-carboximidic acid", "CN=C(O)c1cc[nH]c1"],
+  ])("leaves open %s: %s", (_, name, smiles) => expect(written(smiles)).toEqual({ name, preferred: false }));
+
+  it.each([
+    ["1-methyl-2,3-dihydro-1H-inden-1-ol", "CC1(O)CCc2ccccc12"],
+    ["1,1-dimethyl-2,3-dihydro-1H-indene", "CC1(C)CCc2ccccc12"],
+    ["2,3-dihydro-1H-inden-5-ol", "Oc1ccc2CCCc2c1"],
+    ["N-methylcyclohexanecarboximidic acid", "CN=C(O)C1CCCCC1"],
+  ])("stays one where the place is the rule's: %s", (name, smiles) => expect(written(smiles)).toEqual({ name, preferred: true }));
+
+  it.each([
     ["propane-1,2,3-triol", "OCC(O)CO"],
     ["2,3-dihydroxybutanedioic acid", "OC(=O)C(O)C(O)C(=O)O"],
     ["diethyl 2-methoxyethyl phosphate", "CCOP(=O)(OCC)OCCOC"],
