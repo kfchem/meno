@@ -13,13 +13,14 @@ type Case = [name: string, smiles: string];
 const KINDS: Case[] = [
   // (an O- on a group of phosphorus is "oxido", P-72.6.2, cited by its letter)
   ["{[methoxy(oxido)phosphoryl]oxy}acetate", "COP(=O)([O-])OCC(=O)[O-]"],
-  ["2-{[(carboxylatomethoxy)(oxido)phosphoryl]oxy}ethane-1-sulfonate", "[O-]C(=O)COP(=O)([O-])OCCS(=O)(=O)[O-]"],
+  // (the acid of carbon before those of sulfur and phosphorus, P-41)
+  ["{[oxido(2-sulfonatoethoxy)phosphoryl]oxy}acetate", "[O-]C(=O)COP(=O)([O-])OCCS(=O)(=O)[O-]"],
   // (beside cations, P-74.1.3)
   ["2-azaniumyl-3-{[methoxy(oxido)phosphoryl]oxy}propanoate", "COP(=O)([O-])OCC([NH3+])C(=O)[O-]"],
   // (an acid of phosphorus as the parent, the charge said behind it where "phosphate" leaves it open)
   ["4-oxidophenyl phosphate(3-)", "[O-]c1ccc(OP(=O)([O-])[O-])cc1"],
   ["(2-carboxylatoethyl)(methyl)phosphinate", "CP(=O)([O-])CCC(=O)[O-]"],
-  ["2-azaniumylethyl (2-carboxylatoethyl)phosphonate", "[O-]C(=O)CCP(=O)([O-])OCC[NH3+]"],
+  ["3-[(2-azaniumylethoxy)(oxido)phosphoryl]propanoate", "[O-]C(=O)CCP(=O)([O-])OCC[NH3+]"],
 ];
 const CATIONS: Case[] = [
   // (more cations than anions, P-73.6, P-74.1.3; "diazaniumyl" would be a group of N-N, P-16.3.6)

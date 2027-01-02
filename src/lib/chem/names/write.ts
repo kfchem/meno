@@ -1696,7 +1696,7 @@ function unsaid(m: IdentityInput, fourOnN: Charges = false): string | null {
 }
 
 /** The name as it is put together, before it is read back: `written` is what there is to give. Where a row of like rings has none, each ring has its own. */
-export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean; bare?: boolean } | { none: string } {
+export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean; way?: Way; bare?: boolean } | { none: string } {
   const small = fourOnN || seen || whole || cage ? null : smallNames(input);
   if (small?.name) return { name: small.name, sure: !!small.preferred };
   const made = draftedByRule(input, fourOnN, seen, whole, cage);
@@ -1706,7 +1706,7 @@ export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: L
 }
 
 /** The same by rule alone, where the compound has a name of its own too. */
-function draftedByRule(input: IdentityInput, fourOnN: Charges = false, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean; bare?: boolean } | { none: string } {
+function draftedByRule(input: IdentityInput, fourOnN: Charges = false, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean; way?: Way; bare?: boolean } | { none: string } {
   const made = draftedOnce(input, false, fourOnN, seen, whole, cage);
   const apart = "none" in made ? draftedApart(input, fourOnN, seen, whole, cage) : null;
   if (apart && "name" in apart) return apart;

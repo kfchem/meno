@@ -25,7 +25,7 @@ export type Charges = boolean | "cations";
 /** A structure as the choice of a parent sees it: `within`, the ring that is the parent whatever the others are; `prefixed`, every group of it said before the parent, for a class that stands before them all; `only`, the nitrogen whose amine or imine alone has the ending; `placed`, an atom whose unit has the place of every group said. */
 export type Likeness = IdentityInput & { within?: readonly number[]; prefixed?: boolean; only?: number; placed?: number; /** The atom of a like part its middle hangs from; the last atom is there in the middle's place, and is not said. */ linked?: number };
 type Times = (n: number, grouped?: boolean) => string;
-type Draft = (input: IdentityInput, fourOnN?: Charges, seen?: Likeness) => { name: string; sure: boolean; of?: string } | { none: string };
+type Draft = (input: IdentityInput, fourOnN?: Charges, seen?: Likeness) => { name: string; sure: boolean; of?: string; /** The parent: a chain or a ring, and its atoms. */ way?: { kind: string; atoms: readonly number[] } } | { none: string };
 type Named = { word: string; row?: Row; sure: boolean };
 
 const full = (w: string) => w.replace(/\((\w)\)/g, "$1");
@@ -487,16 +487,33 @@ function severalKinds(m: IdentityInput, draft: Draft, reads: (word: string, exac
   const onPhosphorus = (i: number) => m.bonds.some((b) => (b.a === i && m.atoms[b.b].el === "P") || (b.b === i && m.atoms[b.a].el === "P"));
   const kinds = new Map<number, number[]>();
   for (const i of minus) { const g = all.find((x) => x.atoms.includes(i)); const rank = g?.rank ?? (onPhosphorus(i) ? CLASS.oxoacid : null); if (rank != null) kinds.set(rank, [...(kinds.get(rank) ?? []), i]); }
-  for (const ending of [...[...kinds].sort(([p], [q]) => p - q).map(([, at]) => at), ...(alone ? [[]] : [])]) {
+  const ended = (ending: readonly number[]): (Named & { parent: readonly number[] }) | null => {
     const plain = without(ending);
     const { seen = neutral } = ending.length ? chargedFirst(neutral, ending, ringed) : {};
     const made = draft(plain, "cations", seen);
-    if ("none" in made) continue;
+    if ("none" in made) return null;
+    // (a ring before a chain, then the longer: P-44.1.2.2, P-44.3.2)
+    const parent = made.way ? [made.way.kind === "chain" ? 1 : 0, -made.way.atoms.length] : [2, 0];
     const words = ending.length ? ENDINGS.flatMap(({ from, to }) => (made.name.endsWith(from) && to.ion !== "cation" ? [endedAs(made.name.slice(0, -from.length), to, ending.length, times)] : [])) : [made.name];
-    for (const word of [...words, ...endedAsAnions(made.name, ending.length, times)]) if (reads(word, true)) return { word, sure: false };
-    for (const word of ending.some(onPhosphorus) ? [anionOf(made.name, ending.length, times), withoutHydrogens(made.name, ending.length)] : []) if (word && reads(word)) return { word, sure: false };
+    for (const word of [...words, ...endedAsAnions(made.name, ending.length, times)]) if (reads(word, true)) return { word, sure: false, parent };
+    // (two acids of phosphorus, one the parent and the other on it: the charge of both is said behind the ester's word)
+    const behind = ending.some(onPhosphorus) ? [...endedAsAnions(made.name, ending.length, times), anionOf(made.name, ending.length, times), withoutHydrogens(made.name, ending.length)] : [];
+    for (const word of behind) if (word && reads(word)) return { word, sure: false, parent };
+    return null;
+  };
+  // (where acids of one kind have lost their hydrons and others like them have not, one ion at a time is the ending and the others are prefixes, P-72.6.1:
+  // the one on the senior parent, and of several such the shortest name, then the first by the alphabet, whatever the order of the atoms)
+  const eachEnded = (ending: readonly number[]): Named | null => {
+    const centre = (i: number) => m.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : []))[0];
+    const units = [...new Set(ending.map(centre))].map((c) => ending.filter((i) => centre(i) === c));
+    if (units.length < 2) return null;
+    return units.flatMap((u) => ended(u) ?? []).sort((p, q) => p.parent[0] - q.parent[0] || p.parent[1] - q.parent[1] || p.word.length - q.word.length || (p.word < q.word ? -1 : 1))[0] ?? null;
+  };
+  for (const [, ending] of [...kinds].sort(([p], [q]) => p - q)) {
+    const named = ended(ending) ?? eachEnded(ending);
+    if (named) return named;
   }
-  return null;
+  return alone ? ended([]) : null;
 }
 
 /**
