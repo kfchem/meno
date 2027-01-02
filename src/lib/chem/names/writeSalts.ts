@@ -21,7 +21,8 @@ import { ANOMERS, NEU5AC, SUGAR_ENDS } from "./table/sugarEnds";
 import { anionOf } from "./writeAcids";
 import { anionNamed } from "./writeAnions";
 import { nearOf } from "./writeMultiplied";
-import { symbols, withoutIsotopes } from "./writeIsotopes";
+import { symbolOf } from "./isotopes";
+import { placesNeeded, symbols, withoutIsotopes } from "./writeIsotopes";
 import { withoutHydrogens } from "./writeNucleosides";
 import { PARENT_ELEMENTS } from "../perception/locants";
 import type { Row } from "./table";
@@ -425,7 +426,16 @@ function markedWord(m: IdentityInput, reads: (word: string) => boolean): Named |
   if (!row) return null;
   // (before the word that holds them: "hydrogen (13C)carbonate", P-82.2.4)
   const word = full(row.word), last = word.lastIndexOf(" ") + 1;
-  const said = word.slice(0, last) + symbols(light.heavy, light.plain.atoms.map((a, atom) => ({ atom, locant: "", el: a.el, room: a.hs ?? 0 })), false, () => 0) + word.slice(last);
+  const spots = light.plain.atoms.map((a, atom) => ({ atom, locant: "", el: a.el, room: a.hs ?? 0 }));
+  const said = word.slice(0, last) + symbols(light.heavy, spots, false, () => 0) + word.slice(last);
+  // (some of the atoms of a row that has places: the lowest that are the ion's, "(1-15N)azide", P-82.6.2)
+  const all = [...light.heavy.at.values()].flat();
+  if (row.locants && !last && all[0].el !== "H" && all.every((x) => symbolOf(x) === symbolOf(all[0])) && placesNeeded(light.heavy, spots)) {
+    const places = structureOf(row).atoms.flatMap((a, i) => (a.el === all[0].el && row.locants![i] ? [row.locants![i]] : []));
+    const some = (from: number, n: number): string[][] => (n ? places.slice(from).flatMap((l, i) => some(from + i + 1, n - 1).map((rest) => [l, ...rest])) : [[]]);
+    const placed = some(0, all.length).map((at) => `(${at.join(",")}-${symbolOf(all[0])}${at.length > 1 ? at.length : ""})${word}`).find(reads);
+    return placed ? { word: placed, row, sure: false } : null;
+  }
   return (!last || !/\dH/.test(said)) && reads(said) ? { word: said, row, sure: false } : null;
 }
 
@@ -751,7 +761,7 @@ function anyIon(m: IdentityInput, draft: Draft, reads: (word: string, exact?: tr
   const near = chargesBeside(m);
   const charge = chargeOf(m);
   // (two O- on one N+, as in a nitronate, are an acid's anion, which is senior to every neutral parent, P-41: of no other way a name; a carbanion beside a nitro group so)
-  if (charge !== holders(m).reduce((n, i) => n + m.atoms[i].charge!, 0)) return anionNamed(m, draft, reads);
+  if (charge !== holders(m).reduce((n, i) => n + m.atoms[i].charge!, 0)) return markedWord(m, reads) ?? anionNamed(m, draft, reads);
   const signs = new Set(m.atoms.map((a, i) => (near[i].some((c) => c !== 0) ? 0 : Math.sign(a.charge ?? 0))));
   const nitride = m.atoms.findIndex((a, i) => a.el === "N" && a.charge === -1 && near[i].every((c) => !c));
   return (signs.has(1) && signs.has(-1) ? zwitterionNamed(m, draft, reads, times) : ionNamed(m, draft, readsAs, times)) ?? (near.every((_, i) => !m.atoms[i].charge || i === nitride || near[i].includes(-m.atoms[i].charge!)) && nitride >= 0 ? onNitride(m, nitride, draft, (word) => reads(word, true)) : null) ?? severalKinds(m, draft, reads, times, ofClass) ?? anionNamed(m, draft, reads) ?? withHydrogens(m, draft, reads, times);

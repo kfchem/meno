@@ -35,9 +35,9 @@ describe("an ion by itself", () => {
   });
 
   it("the older word of an anion is read and not written", () => expect(written("OS(=O)[O-]")).toEqual([["hydrogen sulfite", false]]));
-  it("one with an isotope is not named as the plain one", () => {
+  it("one with an isotope is not named as the plain one (P-81.3)", () => {
     const w = writeNames({ atoms: [{ el: "H", hs: 0, charge: 1, isotope: 2 }], bonds: [] });
-    expect("none" in w).toBe(true);
+    expect("names" in w && w.names.map((x) => x.name)).toEqual(["deuteron"]);
   });
   it("as an ion of a salt each has the word it had", () => {
     expect(written("[Na+].[Cl-]")).toEqual([["sodium chloride", false]]);
