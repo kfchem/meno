@@ -9,10 +9,10 @@ import { analyzedPercent } from "./compoundIndex";
 
 /**
  * How a set of a PDF's compounds stands as it fills: its PDF; how many pages have been read, and how many gone through (`past`), of how
- * many, and whether they are being gone through now, or the person stopped it with pages left (`stopped`); how many numbered structures could not be read, and on which pages; and the page of each figure read that is a picture,
+ * many, and whether they are being gone through now, or the person stopped it with pages left (`stopped`), or it ended so as the PDF was taken off the page and is open nowhere else (`left`); how many numbered structures could not be read, and on which pages; and the page of each figure read that is a picture,
  * whose structures are not taken.
  */
-export type PdfFill = { sha256: string; pdf: number; read: number; past: number; of: number; reading: boolean; stopped?: true; unread: { label: string; page: number }[]; pictures: number[]; /** The pages of the drawings left out as wide as their page, one for each. */ wide?: number[]; name?: string };
+export type PdfFill = { sha256: string; pdf: number; read: number; past: number; of: number; reading: boolean; stopped?: true; left?: true; unread: { label: string; page: number }[]; pictures: number[]; /** The pages of the drawings left out as wide as their page, one for each. */ wide?: number[]; name?: string };
 /** How a set stands as it fills: how its PDF does - or, of one filled from several, how the first of them does, and the `rest` in their order, each by its `name`. */
 export type CompoundFill = PdfFill & { rest?: PdfFill[] };
 
@@ -40,6 +40,15 @@ export function fillStopped(fill: CompoundFill | undefined, pdfs?: readonly stri
   if (!one) return null;
   if (more) return `analysis of ${parts.filter((p) => p.stopped).length} PDFs stopped`;
   return `analysis${parts.length > 1 && one.name ? ` of ${one.name}` : ""} stopped at ${analyzedPercent(one)} %`;
+}
+
+/** What a set's table head says of its PDF taken off the page before all of it was analyzed (./compoundIndex `leaveIndex`): how far it had come; of several, the one, by its name, or how many were. Nothing to press: put back on the page, it goes on. */
+export function fillCutShort(fill: CompoundFill | undefined, pdfs?: readonly string[]): string | null {
+  const parts = fillParts(fill, pdfs);
+  const [one, more] = parts.filter((p) => p.left);
+  if (!one) return null;
+  if (more) return `${parts.filter((p) => p.left).length} PDFs no longer on the page, analyzed in part`;
+  return `${parts.length > 1 && one.name ? one.name : "the PDF"} no longer on the page, analyzed to ${analyzedPercent(one)} %`;
 }
 
 /** What a set's table head says of what gives none of its structures, `pagesOf` each PDF - and, resting on it, their pages: nothing where there is none. */

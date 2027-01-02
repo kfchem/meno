@@ -12,7 +12,7 @@ import { partOf } from "../chem/structuresIn";
 import { drawnWritten } from "../chem/drawnSmiles";
 import { readerOf } from "../components/pdfColumnReader";
 import { pagesSaid, PDF_GONE, regionOf, rowNumbers, rowPages, rowPdfs, rowsCopied } from "../utils/compoundSet";
-import { fillOf, fillParts, fillPictures, fillWide, fillReading, fillStopped, inPdf, useCompoundFills } from "../utils/compoundFills";
+import { fillOf, fillCutShort, fillParts, fillPictures, fillWide, fillReading, fillStopped, inPdf, useCompoundFills } from "../utils/compoundFills";
 import { compoundsGoOn } from "../utils/compoundSetFill";
 import { chosenDrawn } from "../utils/compoundsExported";
 import { rowCheck } from "../utils/rowCheck";
@@ -235,6 +235,7 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
   const parts = fillParts(fill, filledFrom);
   const reading = fillReading(fill, filledFrom);
   const stopped = fillStopped(fill, filledFrom);
+  const cutShort = fillCutShort(fill, filledFrom);
   const notRead = parts.filter((p) => p.unread.length);
   const unread = notRead.length ? `${notRead.reduce((k, p) => k + p.unread.length, 0)} not read` : null;
   const pictures = fillPictures(fill, filledFrom);
@@ -250,6 +251,7 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
           {picked.length ? `${picked.length.toLocaleString("en-US")} of ${n.toLocaleString("en-US")} chosen` : `${n.toLocaleString("en-US")} ${n === 1 ? "compound" : "compounds"}`}
           {reading ? ` · ${reading}` : ""}
           {stopped ? ` · ${stopped}` : ""}
+          {cutShort ? ` · ${cutShort}` : ""}
           {unread ? ` · ${unread}` : ""}
           {pictures ? ` · ${pictures.said}` : ""}
           {wide ? ` · ${wide.said}` : ""}

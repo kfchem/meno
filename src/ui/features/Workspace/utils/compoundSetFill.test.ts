@@ -24,9 +24,10 @@ vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.rej
 const { connectStoreToDocument, documentOf, storeOf } = await import("../store");
 const { createWorkspaceDocument } = await import("../document");
 const { compoundsAsSet, compoundsGoOn, forgetCompoundFills } = await import("./compoundSetFill");
-const { fillOf, fillPictures, fillWide, fillReading, fillStopped, useCompoundFills } = await import("./compoundFills");
-const { forgetIndex, indexGoing, labelsRead, stopIndex, wideRead } = await import("./compoundIndex");
+const { fillCutShort, fillOf, fillPictures, fillWide, fillReading, fillStopped, useCompoundFills } = await import("./compoundFills");
+const { forgetIndex, indexGoing, indexLeft, labelsRead, stopIndex, wideRead } = await import("./compoundIndex");
 const { heard, scrolled } = await import("../components/pressHeld");
+const { workspaceOpened, workspaceShut } = await import("./pdfsOpen");
 
 const SHA = "e".repeat(64);
 const A4: [number, number] = [595, 842];
@@ -165,6 +166,62 @@ describe("a PDF's compounds as a set, filled as it is read", () => {
     await vi.waitFor(() => expect(fill(id)).toMatchObject({ read: 3, reading: false }));
     expect(fillStopped(fill(id))).toBeNull();
     expect(begun).toEqual([0, 1, 2]);
+  });
+
+  it("its PDF deleted from the page: keeps the compounds it has and says how far it had come, with nothing to press; that undone, goes on from there and fills to the end", async () => {
+    const begun: number[] = [];
+    const waits: (() => void)[] = [];
+    readPage = async (p) => {
+      begun.push(p);
+      await new Promise<void>((go) => waits.push(go));
+      return [{ figure: FIGURE, labels: [drawn(p, String(p + 1))] }];
+    };
+    const { store, pdf, rows, fill } = workspace();
+    const doc = documentOf(store)!;
+    workspaceOpened(doc);
+    const id = compoundsAsSet(store, pdf)!;
+    await vi.waitFor(() => expect(begun).toEqual([0]));
+    waits[0]();
+    await vi.waitFor(() => expect([rows(id), begun]).toEqual([1, [0, 1]]));
+    store.getState().removePdf(pdf);
+    await vi.waitFor(() => expect(fillCutShort(fill(id))).toBe("the PDF no longer on the page, analyzed to 33 %"));
+    expect([fillReading(fill(id)), fillStopped(fill(id))]).toEqual([null, null]);
+    waits[1]();
+    await vi.waitFor(() => expect([rows(id), indexGoing(SHA), begun]).toEqual([2, false, [0, 1]]));
+    await vi.waitFor(() => expect(fillCutShort(fill(id))).toBe("the PDF no longer on the page, analyzed to 66 %"));
+    // (the last step the chemist made, the PDF's deletion: what was found since is no step)
+    doc.undo();
+    await vi.waitFor(() => expect(begun).toEqual([0, 1, 2]));
+    await vi.waitFor(() => expect([fillCutShort(fill(id)), fillReading(fill(id))]).toEqual([null, "analyzing the PDF, 66 %"]));
+    waits[2]();
+    await vi.waitFor(() => expect([rows(id), fill(id).reading]).toEqual([3, false]));
+    workspaceShut(doc);
+  });
+
+  it("its workspace shut: nothing more is put in it, and the next of its PDFs, open in another tab, is not begun for it", async () => {
+    const SI = "d".repeat(64);
+    const begun: number[] = [];
+    const waits: (() => void)[] = [];
+    readPage = async (p) => {
+      begun.push(p);
+      await new Promise<void>((go) => waits.push(go));
+      return [{ figure: FIGURE, labels: [drawn(p, String(p + 1))] }];
+    };
+    const [{ store, pdf, rows }, other] = [workspace(), workspace()];
+    const [doc, its] = [documentOf(store)!, documentOf(other.store)!];
+    for (const s of [store, other.store]) s.getState().addPdfs([{ name: "SI.pdf", sha256: SI, pages: [A4] }], { x: 900, y: 0 });
+    other.store.getState().removePdf(other.pdf);
+    for (const d of [doc, its]) workspaceOpened(d);
+    const id = compoundsAsSet(store, [pdf, store.getState().pdfs[1].id])!;
+    await vi.waitFor(() => expect(begun).toEqual([0]));
+    workspaceShut(doc);
+    await vi.waitFor(() => expect(indexLeft(SHA)).toBe(true));
+    waits[0]();
+    await vi.waitFor(() => expect(indexGoing(SHA)).toBe(false));
+    await new Promise((done) => setTimeout(done, 20));
+    expect([begun, indexGoing(SI), indexLeft(SI), rows(id), fillOf(useCompoundFills.getState().fills, doc, id)]).toEqual([[0], false, false, 0, undefined]);
+    workspaceShut(its);
+    forgetIndex(SI);
   });
 
   it("goes through a page that could not be read again when asked for again, and fills to the end", async () => {
@@ -389,6 +446,15 @@ describe("what a set's head says of its PDF being analyzed", () => {
     expect(fillReading(fill(9, 9, true))).toBeNull();
     expect(fillReading(fill(9, 9, false))).toBeNull();
     expect(fillReading(undefined)).toBeNull();
+  });
+
+  it("says how far a PDF taken off the page had been analyzed - of several, the one, by its name, or how many -, and nothing of one undone from the set", () => {
+    const part = (name: string, left?: true) => ({ sha256: name, pdf: 1, read: 7, past: 7, of: 20, reading: false, unread: [], pictures: [], name, ...(left ? { left } : {}) });
+    expect(fillCutShort({ ...part("a.pdf", true) })).toBe("the PDF no longer on the page, analyzed to 35 %");
+    expect(fillCutShort({ ...part("a.pdf"), rest: [part("SI.pdf", true)] })).toBe("SI.pdf no longer on the page, analyzed to 35 %");
+    expect(fillCutShort({ ...part("a.pdf", true), rest: [part("SI.pdf", true)] })).toBe("2 PDFs no longer on the page, analyzed in part");
+    expect(fillCutShort({ ...part("a.pdf"), rest: [part("SI.pdf", true)] }, ["a.pdf"])).toBeNull();
+    expect([fillCutShort(part("a.pdf")), fillCutShort(undefined)]).toEqual([null, null]);
   });
 
   it("says how many drawings as wide as their page were left out, and on which pages - and nothing where none was", () => {

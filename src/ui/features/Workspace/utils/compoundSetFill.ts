@@ -14,7 +14,8 @@ import { styleOf } from "../../../../lib/chem/style";
 import { actsSoFar, pressHeld, scrollsSoFar } from "../components/pressHeld";
 import { documentOf, type EditorStore } from "../store";
 import type { PdfItem } from "../store/types";
-import { figuresRead, indexGoing, indexProgress, indexStopped, onIndexGrown, wideLeft } from "./compoundIndex";
+import { figuresRead, indexGoing, indexLeft, indexProgress, indexStopped, onIndexGrown, wideLeft } from "./compoundIndex";
+import { whenShut } from "./pdfsOpen";
 import type { WorkspaceDocument } from "../document";
 import { setMembers } from "../workflow/entries";
 import { findSet } from "../workflow/flow";
@@ -184,8 +185,10 @@ function fillFrom(store: EditorStore, id: number, pdfs: readonly PdfItem[], grow
   const say = () => {
     const parts = from.map(({ sha256, id: pdf, name, pages }): PdfFill => {
       const progress = indexProgress(sha256) ?? { read: 0, past: 0, of: pages.length };
-      const stopped = indexStopped(sha256);
-      return { sha256, pdf, ...progress, reading: indexGoing(sha256) && !stopped, ...(stopped ? { stopped: true as const } : {}), unread: unread.get(sha256) ?? [], pictures: figuresRead(sha256).flatMap((f) => (f.picture ? [f.page] : [])), wide: wideLeft(sha256), ...(from.length > 1 ? { name } : {}) };
+      // (its PDF taken off the page, and open nowhere else: no more of it is read, and there is nothing to go on with)
+      const left = indexLeft(sha256);
+      const stopped = !left && indexStopped(sha256);
+      return { sha256, pdf, ...progress, reading: indexGoing(sha256) && !stopped && !left, ...(stopped ? { stopped: true as const } : {}), ...(left && progress.past < progress.of ? { left: true as const } : {}), unread: unread.get(sha256) ?? [], pictures: figuresRead(sha256).flatMap((f) => (f.picture ? [f.page] : [])), wide: wideLeft(sha256), ...(from.length > 1 ? { name } : {}) };
     });
     const fill: CompoundFill = { ...parts[0], ...(parts.length > 1 ? { rest: parts.slice(1) } : {}) };
     useCompoundFills.setState((s) => ({ fills: { ...s.fills, [key]: fill } }));
@@ -202,7 +205,7 @@ function fillFrom(store: EditorStore, id: number, pdfs: readonly PdfItem[], grow
       do {
         again = false;
         const doc = documentOf(store);
-        if (doc !== of) break;
+        if (doc !== of || !filling.has(key)) break;
         const now = from.filter((p) => begun.has(p.sha256));
         const several = from.length > 1;
         const given: { p: PdfItem; read: CompoundsRead }[] = [];
@@ -276,6 +279,12 @@ function fillFrom(store: EditorStore, id: number, pdfs: readonly PdfItem[], grow
     };
     next(0);
   };
+  // (its workspace shut: nothing more is put in it, nor the next of its PDFs begun)
+  whenShut(of, () => {
+    stops.forEach((stop) => stop());
+    filling.delete(key);
+    useCompoundFills.setState(({ fills: { [key]: _, ...fills } }) => ({ fills }));
+  });
   filling.set(key, { stop: () => stops.forEach((stop) => stop()), readOn, goOn: () => inTurn(from.filter((p) => indexStopped(p.sha256))), grows });
   readOn(pdfs);
   say();

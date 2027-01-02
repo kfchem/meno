@@ -17,6 +17,8 @@ import { beingWritten } from "./lib/doc/beingWritten";
 import { IS_MAC } from "./lib/doc/shortcuts";
 import type { TabsController } from "./ui/layouts/TopBar";
 import { useNotices } from "./ui/notices";
+import { usePdfAnalyses } from "./ui/pdfAnalyses";
+import { forgetIndex, indexPdf } from "./ui/features/Workspace/utils/compoundIndex";
 import type { WorkspaceDocument } from "./ui/features/Workspace/document";
 import { storeOf } from "./ui/features/Workspace/store";
 import type { LeavingAsked } from "./ui/views/leaving";
@@ -305,6 +307,35 @@ describe("the app's shell, left", () => {
     for (const id of [first, second]) storeOf(w.docOf(id) as DocumentStore<WorkspaceDocument>).setState({ leaveSteps: () => void left.push(id) });
     await w.does(() => w.ctl().close(second));
     expect(left).toEqual([second]);
+  });
+
+  it("has a PDF's analysis end as the last tab that has the PDF is closed, and go on as the PDF is opened again", async () => {
+    const w = await shell();
+    const sha256 = "a".repeat(64);
+    const has = (id: string) => w.does(() => w.docOf(id).edit("PDF", (d) => ({ ...d, pdfs: [{ id: 1, name: "paper.pdf", sha256, pages: [[595, 842]], page: 0, x: 0, y: 0 }] })));
+    const said = () => usePdfAnalyses.getState().all.map((a) => a.name);
+    const another = async () => {
+      const were = w.ctl().tabOrder;
+      await w.does(() => w.ctl().add());
+      return w.ctl().tabOrder.find((id) => !were.includes(id))!;
+    };
+    const closes = async (id: string) => {
+      await w.does(() => w.ctl().close(id));
+      await w.does(w.asked()!.onDiscard);
+    };
+    const [second, third] = [await another(), await another()];
+    for (const id of [second, third]) await has(id);
+    // (its pages waiting for the hands to rest, for good)
+    void indexPdf(sha256, 3, async () => [], () => {});
+    expect(said()).toEqual(["paper.pdf"]);
+    await closes(second);
+    expect(said()).toEqual(["paper.pdf"]);
+    await closes(third);
+    expect(said()).toEqual([]);
+    await has(await another());
+    expect(said()).toEqual(["paper.pdf"]);
+    forgetIndex(sha256);
+    usePdfAnalyses.setState({ all: [] });
   });
 
   it("lets go of a page's document once the page is closed, the first one's as any other's: its undo history goes with it", async () => {
