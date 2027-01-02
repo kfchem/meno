@@ -77,6 +77,11 @@ describe("one name in every order of the atoms", () => {
     ["CC1CC2CCC13CCCCC3C2", ["4-methyloctahydro-2H-2,4a-ethanonaphthalene"]],
     ["C=C1CC23CCC(=O)C(C)C2CC1CC3", ["8-methyl-3-methylideneoctahydro-7H-2,4a-ethanonaphthalen-7-one"]],
     ["FC1CC23CCC1CC2c1ccccc1C3", ["2-fluoro-1,2,3,4,4a,9-hexahydro-3,9a-ethanofluorene"]],
+    // (a cage with one of its hands drawn: the others follow from it one after the other, each by its short bridges)
+    ["C[C@]12CC3OC1CC3C2", ["(1S,3S,5S,7S)-5-methyl-2-oxatricyclo[3.3.0.0^3,7]octane"]],
+    ["O[C@]12CC3CC1C(C2)C3", ["(1S,3S,5S,6S)-tricyclo[3.2.1.0^3,6]octan-3-ol (preferred)"]],
+    // (two rings can be the bridge between the same two places, and they say the opposite: nothing follows, and a hand alone has no letter)
+    ["C[C@@]12CCC3(CC1)CC2CO3", []],
   ])("%s", (smiles, names) => inEveryOrder(smiles, said, names), 60_000);
 
   // (a parent of a class that can be laid in several ways: the lowest numbers, of the principal group, of the double bonds, of all groups, of the one cited first: P-31.1.4.2, P-31.1.4.3, P-14.4)
