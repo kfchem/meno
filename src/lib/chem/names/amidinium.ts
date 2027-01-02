@@ -89,18 +89,19 @@ export function chargeOnGroupToo(m: IdentityInput): boolean {
   const within = bondsInRings(m, ringed);
   return at.some((n) => ringed[n] && overRing(m, n, ringed, within).size > 0);
 }
-/** An ion with each charge that an N on a ring shares with one of the ring on that of the ring; in several ways where several N of the ring can have it. */
+/** An ion with each charge that an N on a ring shares with one of the ring on that of the ring; in several ways where several N of the ring can have it, the same ones whichever it is drawn on. */
 function chargesInRings(m: IdentityInput): IdentityInput[] {
-  const ringed = ringedOf(m), at = sharing(m).filter((n) => !ringed[n]);
+  const ringed = ringedOf(m), at = sharing(m);
   if (!at.length) return [m];
   const within = bondsInRings(m, ringed);
+  const moved = (w: IdentityInput, n: number) => [...overRing(w, n, ringed, within)].map(([to, path]) => ({
+    to,
+    ion: { ...w, atoms: w.atoms.map((a, i) => (i === n ? { ...a, charge: 0 } : i === to ? { ...a, charge: 1 } : a)), bonds: w.bonds.map((b, i) => (path.includes(i) ? { ...b, order: 3 - b.order } : b)) },
+  }));
   return at.reduce<IdentityInput[]>((ways, n) => ways.flatMap((w) => {
-    const over = [...overRing(w, n, ringed, within)];
-    return over.length ? over.map(([to, path]) => ({
-      ...w,
-      atoms: w.atoms.map((a, i) => (i === n ? { ...a, charge: 0 } : i === to ? { ...a, charge: 1 } : a)),
-      bonds: w.bonds.map((b, i) => (path.includes(i) ? { ...b, order: 3 - b.order } : b)),
-    })) : [w];
+    // (from the ring's N out to one that the ring carries, and from there to each N of the ring)
+    const over = ringed[n] ? moved(w, n).slice(0, 1).flatMap((o) => moved(o.ion, o.to)) : moved(w, n);
+    return over.length ? over.map((o) => o.ion) : [w];
   }), [m]);
 }
 

@@ -69,6 +69,8 @@ describe("the charge that an N of a ring and one on that ring share: on the one 
     ["CN1C=C[N+](C)=C1N", "CN1C=CN(C)C1=[NH2+]", "2-amino-1,3-dimethyl-1H-imidazol-3-ium"],
     // (a ring without other double bonds too)
     ["C[N+]1=C(N)CCC1", "CN1CCCC1=[NH2+]", "5-amino-1-methyl-3,4-dihydro-2H-pyrrol-1-ium"],
+    // (two N of the ring, apart)
+    ["CN1C=CC(N)=[NH+]C1=O", "CN1C=CC(=[NH2+])NC1=O", "4-amino-1-methyl-2-oxo-2,3-dihydropyrimidin-1-ium"],
     // (over three rings)
     ["C[n+]1c2cc(N(C)C)ccc2cc2ccc(N(C)C)cc12", "CN1c2cc(N(C)C)ccc2C=C2C=CC(=[N+](C)C)C=C12", "3,6-bis(dimethylamino)-10-methylacridin-10-ium"],
     // (beside an anion)
