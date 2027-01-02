@@ -677,6 +677,13 @@ function severalKinds(m: IdentityInput, draft: Draft, reads: (word: string, exac
   return alone ? ended([]) : null;
 }
 
+/** The anion of a ring's dihydro form, its charge at the one of the two places and the hydrogen at the other: "pyridin-1(2H)-ide" (P-72.2.2.1.1), none for a ring with more hydro or a hydrogen of its own. */
+function withAddedHydrogen(name: string): string[] {
+  const [, before, p, q, ring] = /^(.*?)-?(\d+),(\d+)-dihydro([a-z].*)$/.exec(name) ?? [];
+  if (!ring || /hydro/.test(before + ring)) return [];
+  return [[p, q], [q, p]].map(([k, h]) => `${before}${ring.replace(LAST_E, "")}-${k}(${h}H)-${IDE}`);
+}
+
 /**
  * An anion with its charge on nitrogen (P-72.2.2.1): outside a ring an azanide, written as the hydride that stands in for it and that one's word
  * changed; in a ring the ring's name with "ide", every other group before it.
@@ -697,6 +704,10 @@ function onNitride(m: IdentityInput, at: number, draft: Draft, reads: (word: str
   // (the low place to the charge before "hydro" and the groups, P-14.4 (c), P-72.5.2: "5-methyl-2,4-dioxoimidazolidin-1-ide")
   const low = draft(plain, false, { ...likeness, low: at });
   const names = [low, made].flatMap((d) => ("none" in d || hydrogenAt(d.name) > hydrogenAt(made.name) ? [] : [d.name]));
+  for (const name of new Set(names)) {
+    const word = withAddedHydrogen(name).find(reads);
+    if (word) return { word, sure: false };
+  }
   for (const name of new Set(names)) for (let k = 1; k <= m.atoms.length; k++) {
     const word = `${name.replace(LAST_E, "")}-${k}-${IDE}`;
     if (reads(word)) return { word, sure: false };

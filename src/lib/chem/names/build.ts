@@ -1193,7 +1193,8 @@ export class Builder {
     const leaving = (i: number) => (hydride && high.has(i) && (!hydride.locants || hydride.locants.includes(r.locants[i])) ? 1 : 0);
     const can = r.atoms.flatMap((a, i) => ((bondsOf(a.el) > 2 || high.has(i)) && a.h - leaving(i) > 0 && !row?.bridge?.includes(r.locants[i]) ? [i] : []));
     const { end } = core;
-    const need = !end ? 0 : end.row.kind === "valence" ? end.row.value! : end.row.structure ? fragmentOf(end.row).joins.reduce((n, j) => n + j.order, 0) + (end.row.at === "end" ? 1 : 0) : 0;
+    // ("pyridin-1(2H)-ide": the other of the two hydrogens added is at the charge, which takes it as a hydron, P-72.2.2.1.1)
+    const need = !end ? 0 : end.row.kind === "valence" ? end.row.value! : end.added?.length && end.row.kind === "ion" && end.row.value === -1 ? 1 : end.row.structure ? fragmentOf(end.row).joins.reduce((n, j) => n + j.order, 0) + (end.row.at === "end" ? 1 : 0) : 0;
     const said = [...(core.hydrogens ?? []), ...(row?.holds ?? []), ...(end?.added ?? [])];
     // (each place the suffix may be at, where its own is left out)
     const hydronated = !core.ium || core.high || hydronGone(core.ium) ? [] : (core.ium.locants?.map(at) ?? this.onlyOne(r, core.ium));

@@ -11,7 +11,7 @@ const input = (smiles: string) => fromSmiles(smiles) as unknown as IdentityInput
  */
 const BOTH: [name: string, smiles: string, kind: string][] = [
   ["N-propylpyridin-2-aminide", "CCC[N-]c1ccccn1", "P-72.2.2.2.3"],
-  ["2-(propylimino)-1,2-dihydropyridin-1-ide", "CCCN=C1C=CC=C[N-]1", "P-72.2.2.1"],
+  ["2-(propylimino)pyridin-1(2H)-ide", "CCCN=C1C=CC=C[N-]1", "P-72.2.2.1"],
   ["N-ethylbutanimidate", "CCCC([O-])=NCC", "P-72.2.2.2.1.1"],
   ["butanoyl(ethyl)azanide", "CCCC(=O)[N-]CC", "P-72.2.2.2.4"],
   ["4-propanoylphenoxide", "CCC(=O)c1ccc([O-])cc1", "P-72.2.2.2.2"],

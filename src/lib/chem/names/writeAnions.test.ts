@@ -17,6 +17,11 @@ const SAID: [name: string, smiles: string, rule: string][] = [
   ["1-nitropropan-1-ide", "CC[CH-][N+](=O)[O-]", "P-72.2.2.1"],
   ["(ethanesulfonyl)methanide", "CCS(=O)(=O)[CH2-]", "P-72.2.2.1"],
   ["1-cyanoethan-1-ide", "C[CH-]C#N", "P-72.2.2.1"],
+  // the other hydrogen of the pair beside the charge's place (P-72.2.2.1.1, P-14.7); a ring with more hydro has all of it before its name
+  ["pyridin-1(2H)-ide", "C1=CC=C[N-]C1", "P-72.2.2.1.1"],
+  ["3-methylpyridin-1(4H)-ide", "CC1=C[N-]C=CC1", "P-72.2.2.1.1"],
+  ["quinolin-1(4H)-ide", "C1=C[N-]c2ccccc2C1", "P-72.2.2.1.1"],
+  ["1,2,3,6-tetrahydropyridin-1-ide", "C1=CCC[N-]C1", "P-72.2.2.1"],
   ["3-methylcyclopenta-2,4-dien-1-ide", "CC1=C[CH-]C=C1", "P-72.2.2.1"],
   ["6-methyl-1H-inden-1-ide", "Cc1ccc2C=C[CH-]c2c1", "P-72.2.2.1"],
   ["9-methyl-9H-fluoren-9-ide", "C[C-]1c2ccccc2-c2ccccc12", "P-72.2.2.1"],
