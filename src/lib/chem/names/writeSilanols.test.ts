@@ -48,4 +48,8 @@ describe("a suffix on silicon", () => {
       expect("readings" in read && read.readings[0].identity).toBe(identity(smilesInput(smiles)!).text);
     }
   });
+
+  it("has the amine's ending on germanium, tin and lead too, and does not say that name is preferred (P-68.2.5)", () => {
+    for (const [smiles, name] of [["C[GeH2]N", "1-methylgermanamine"], ["C[Sn](C)(C)N", "1,1,1-trimethylstannanamine"], ["C[Pb](C)(C)N", "1,1,1-trimethylplumbanamine"]]) expect(named(smiles)).toEqual({ name, preferred: false });
+  });
 });
