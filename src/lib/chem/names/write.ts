@@ -218,13 +218,13 @@ function joined(start: string, endings: readonly Ending[], stem: boolean): strin
 
 /** The letters of its centres. */
 const centresOf = (p: Named) => p.marks.replace(/[EZ]/g, "");
-/** Of two chains of a substituent the one with more isotopically modified atoms (P-46.2.1), more Z (P-46.3.1), more R (P-46.3.2); a whole name's parents are chosen before (perception/parentSeniority). */
+/** Of two chains of a substituent the one with more isotopically modified atoms (P-46.2.1), heavier nuclides (P-46.2.2), more Z (P-46.3.1), more R (P-46.3.2); a whole name's parents are chosen before (perception/parentSeniority). */
 const seniorChain = (p: Named, q: Named) => {
   const modified = (x: Named) => x.nuclides.slice(1).reduce((n, places) => n + places.length, 0);
   const many = (x: Named, letter: string) => x.marks.split(letter).length;
-  return modified(q) - modified(p) || many(q, "Z") - many(p, "Z") || many(q, "R") - many(p, "R");
+  return modified(q) - modified(p) || compare(q.masses, p.masses) || many(q, "Z") - many(p, "Z") || many(q, "R") - many(p, "R");
 };
-type Named = Part & { count: number; set: number[][]; order: number[][]; /** R before S, of the centres there are without isotopes, then of those they make (P-82.5.1). */ hands: number[][]; marks: string; chain: string; /** The places of its isotopes, and of the groups that have any (P-82.5.2). */ nuclides: number[][][] };
+type Named = Part & { count: number; set: number[][]; order: number[][]; /** R before S, of the centres there are without isotopes, then of those they make (P-82.5.1). */ hands: number[][]; marks: string; chain: string; /** The places of its isotopes, and of the groups that have any (P-82.5.2). */ nuclides: number[][][]; /** The mass numbers of its isotopes, the highest first. */ masses: number[] };
 
 /** More atoms than this are not named: every atom is held against every other to find the like ones. */
 const MOST_ATOMS = 1000;
@@ -871,6 +871,7 @@ class Writer {
       sure: items.every((i) => i.part.sure) && !(enclosed && spots.some((s) => !way?.atoms.includes(s.atom))) && !marks.some((k) => k.out) && !/[(,]N/.test(symbol) && !(symbol && !needed && items.some((i) => placed(i.locant))) && !(symbol && /hydro|\[|-[\d,]*(?:[ab]\b|bi)/.test(core)),
       heavy: !!symbol || items.some((i) => i.part.heavy) || [...ending].some((a) => this.heavy?.at.has(a)),
       nuclides,
+      masses: own.flatMap((s) => (this.heavy!.at.get(s.atom) ?? []).map((x) => x.mass)).sort((p, q) => q - p),
       count: items.length,
       set: items.map((i) => rank(i.locant)).sort(compare),
       order: order.map(rank),
