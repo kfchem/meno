@@ -12,7 +12,7 @@ import type { IdentityInput } from "../identity";
 import { fragmentOf, type Row } from "./table";
 import { ACID_SIDES, AMINO_ACIDS, AMINO_ACYLS, BOTH_HANDS, NO_ACID_END, UNKNOWN_HAND } from "./table/amino";
 
-/** What the writer of names gives for a group: its name as a prefix, and several of them cited with their places, and whether such places are the lower ones in the order they are cited; the R or S of a centre, whether an atom is a centre that the drawing leaves open, and the word for so many alike. */
+/** What the writer of names gives for a group: its name as a prefix, and several of them cited with their places, and whether such places are the lower ones in the order they are cited; the R or S of a centre, whether an atom is a centre that the drawing leaves open, the word for so many alike, and whether the structure is a part cut out of another. */
 export type Groups = {
   name: (x: number, from: number) => string;
   cited: (items: { locant: string; x: number; from: number; text?: string }[]) => { text: string; order: string[] };
@@ -20,23 +20,66 @@ export type Groups = {
   centre: (x: number) => string | undefined;
   open: (x: number) => boolean;
   times: (n: number) => string;
+  cut: boolean;
 };
 type Named = { text: string; residues: number; size?: number };
 /** With the places of its groups: all together, and as they are cited. */
 type Ranked = Named & { rank: string; order: string[]; groups: number };
 type Item = { locant: string; x: number; from: number; text?: string };
 
+const ofWrittenAcid = (word: string) => AMINO_ACIDS.some((a) => a.status !== "read" && a.word.replace(/e$/, "") === word);
 /** The alcohols and aldehydes that are written, each with a centre: what is on the nitrogen of a 2-hydroxyethyl amide is no residue. */
-const ENDINGS: ReadonlySet<string> = new Set(AMINO_ACIDS.filter((r) => NO_ACID_END.test(r.word) && fragmentOf(r).centres?.length && AMINO_ACIDS.some((a) => a.status !== "read" && a.word.replace(/e$/, "") === r.word.slice(0, -2))).map((r) => r.word));
+const ENDINGS: ReadonlySet<string> = new Set(AMINO_ACIDS.filter((r) => NO_ACID_END.test(r.word) && fragmentOf(r).centres?.length && ofWrittenAcid(r.word.slice(0, -2))).map((r) => r.word));
+/** The atoms of glycine's nitrile. */
+const GLYCINE = 4;
+/** The alcohols and nitriles of amino acids that are written as they stand, with nothing on them: of glycine, which has no centre, the nitrile only, the rule's own example. */
+const BARE: readonly Row[] = AMINO_ACIDS.filter((r) => (ENDINGS.has(r.word) && /ol$/.test(r.word)) || (/onitrile$/.test(r.word) && ofWrittenAcid(r.word.replace(/onitrile$/, "")) && (!!fragmentOf(r).centres?.length || fragmentOf(r).atoms.length === GLYCINE)));
 const OXO = /^prolin/;
 
 export const peptideWritten = (m: IdentityInput, groups: Groups): string | null => (m.groups?.length ? null : chainWritten(m, groups, false));
 /** An amino acid that is no part of a peptide, or its ester, its amide, or any of them with groups on it (P-103.2.3, P-103.2.6, P-103.2.7). */
 export const aminoAcidWritten = (m: IdentityInput, groups: Groups): string | null => chainWritten(m, groups, true);
 
-function chainWritten(m: IdentityInput, groups: Groups, alone: boolean): string | null {
+type Near = readonly (readonly { to: number; order: number }[])[];
+const nearOf = (m: IdentityInput): Near => {
   const near = m.atoms.map((): { to: number; order: number }[] => []);
   for (const b of m.bonds) for (const [p, q] of [[b.a, b.b], [b.b, b.a]]) near[p].push({ to: q, order: b.order });
+  return near;
+};
+
+/** Every way `row`'s atoms but `but` lie on a structure, its atom `at` on `on`. */
+const laidOn = (m: IdentityInput, near: Near) => (row: Row, at: number, on: number, but: number): Map<number, number>[] => {
+  const { atoms, bonds } = fragmentOf(row);
+  const order = [at];
+  for (const i of order) for (const b of bonds) for (const [p, q] of [[b.a, b.b], [b.b, b.a]]) if (p === i && q !== but && !order.includes(q)) order.push(q);
+  const double = (i: number) => bonds.some((b) => b.order === 2 && (b.a === i || b.b === i)) && atoms[i].el !== "O";
+  let ways = [new Map([[at, on]])];
+  for (const i of order.slice(1)) ways = ways.flatMap((way) => {
+    const held = bonds.flatMap((b) => (b.a === i && way.has(b.b) ? [{ to: way.get(b.b)!, b }] : b.b === i && way.has(b.a) ? [{ to: way.get(b.a)!, b }] : []));
+    const taken = new Set(way.values());
+    // (the double bonds of a ring may be drawn the other way round)
+    const fits = (x: number) => !taken.has(x) && m.atoms[x].el === atoms[i].el && !m.atoms[x].charge && !m.atoms[x].isotope && held.every(({ to, b }) => near[x].some((n) => n.to === to && (n.order === b.order || (double(b.a) && double(b.b)))));
+    return near[held[0].to].flatMap(({ to }) => (fits(to) ? [new Map([...way, [i, to]])] : []));
+  });
+  // (a cyclohexyl group is no phenyl group with its double bonds drawn the other way)
+  return ways.filter((way) => {
+    const own = new Set(way.values());
+    return [...way].every(([i, x]) => !double(i) || near[x].some((n) => n.order === 2 && own.has(n.to)));
+  });
+};
+
+/** The ways the whole of a structure lies on the alcohol or the nitrile of an amino acid (P-103.2.8), whatever is said of its hand. */
+const bareEnds = (m: IdentityInput, near: Near): { row: Row; way: Map<number, number> }[] =>
+  m.atoms.flatMap((a, c) => (a.el !== "C" || near[c].length !== 2 ? [] : BARE.flatMap((row) => {
+    const { atoms } = fragmentOf(row);
+    return atoms.length === m.atoms.length ? laidOn(m, near)(row, atoms.length - 2, c, -1).map((way) => ({ row, way })) : [];
+  })));
+/** Whether a structure is the alcohol or the nitrile of an amino acid and nothing more: two names of it may be used, and the rule prefers neither (P-103.2.8, P-100). */
+export const endOfAminoAcid = (m: IdentityInput): boolean => bareEnds(m, nearOf(m)).length > 0;
+
+function chainWritten(m: IdentityInput, groups: Groups, alone: boolean): string | null {
+  const near = nearOf(m);
+  const laid = laidOn(m, near);
   const carboxyl = (i: number) => m.atoms[i].el === "C" && near[i].some((n) => n.order === 2 && m.atoms[n.to].el === "O");
   if (!alone && !m.atoms.some((a, i) => a.el === "N" && near[i].some((n) => carboxyl(n.to)))) return null;
   const leaf = (i: number, el: string, order: number) => near[i].filter((n) => n.order === order && m.atoms[n.to].el === el && near[n.to].length === 1);
@@ -53,27 +96,6 @@ function chainWritten(m: IdentityInput, groups: Groups, alone: boolean): string 
   };
   /** Whether a group has an acid, or beside an ester or an amide an ester, on carbon: the amino acid is then not the one the name ends in. */
   const senior = (inside: ReadonlySet<number>, acid: boolean) => [...inside].some((a) => near[a].some((n) => n.order === 2 && m.atoms[n.to].el === "O") && near[a].some((n) => n.order === 1 && m.atoms[n.to].el === "O" && (near[n.to].length === 1 || (!acid && carboxyl(a)))) && near[a].some((n) => m.atoms[n.to].el === "C") && (carboxyl(a) || !acid));
-
-  /** Every way `row`'s atoms but `but` lie on the structure, its atom `at` on `on`. */
-  const laid = (row: Row, at: number, on: number, but: number): Map<number, number>[] => {
-    const { atoms, bonds } = fragmentOf(row);
-    const order = [at];
-    for (const i of order) for (const b of bonds) for (const [p, q] of [[b.a, b.b], [b.b, b.a]]) if (p === i && q !== but && !order.includes(q)) order.push(q);
-    const double = (i: number) => bonds.some((b) => b.order === 2 && (b.a === i || b.b === i)) && atoms[i].el !== "O";
-    let ways = [new Map([[at, on]])];
-    for (const i of order.slice(1)) ways = ways.flatMap((way) => {
-      const held = bonds.flatMap((b) => (b.a === i && way.has(b.b) ? [{ to: way.get(b.b)!, b }] : b.b === i && way.has(b.a) ? [{ to: way.get(b.a)!, b }] : []));
-      const taken = new Set(way.values());
-      // (the double bonds of a ring may be drawn the other way round)
-      const fits = (x: number) => !taken.has(x) && m.atoms[x].el === atoms[i].el && !m.atoms[x].charge && !m.atoms[x].isotope && held.every(({ to, b }) => near[x].some((n) => n.to === to && (n.order === b.order || (double(b.a) && double(b.b)))));
-      return near[held[0].to].flatMap(({ to }) => (fits(to) ? [new Map([...way, [i, to]])] : []));
-    });
-    // (a cyclohexyl group is no phenyl group with its double bonds drawn the other way)
-    return ways.filter((way) => {
-      const own = new Set(way.values());
-      return [...way].every(([i, x]) => !double(i) || near[x].some((n) => n.order === 2 && own.has(n.to)));
-    });
-  };
 
   /** The hand of a residue as it lies: "" where it has no centre, null where a centre is not stated or stands neither way. */
   const handOf = (row: Row, way: Map<number, number>): string | null => {
@@ -209,6 +231,11 @@ function chainWritten(m: IdentityInput, groups: Groups, alone: boolean): string 
 
   if (alone) {
     const all = m.atoms.flatMap((_, c) => { const r = carboxyl(c) ? residue(c, null, new Set()) : null; return r && r.residues === 1 ? [r] : []; });
+    // (with a group on it, or as a part of a drug, such an alcohol has the systematic name alone)
+    if (!all.length && !groups.cut) for (const { row, way } of bareEnds(m, near)) {
+      const named = ofRow(row, "1", way, null, new Set());
+      if (named && named !== "stop") all.push({ ...named, size: way.size });
+    }
     return all.sort((p, q) => q.size! - p.size! || p.text.length - q.text.length || (p.text < q.text ? -1 : 1))[0]?.text ?? null;
   }
   let most: Named | null = null as Named | null;
