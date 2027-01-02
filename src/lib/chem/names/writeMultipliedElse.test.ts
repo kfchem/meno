@@ -1,0 +1,26 @@
+/** Names that are right and not said to be the preferred ones, where the preferred name multiplies like parents about one group that is not symmetrical (P-15.3.3.1, P-51.3.1). Structures made for this file. */
+import { describe, expect, it } from "vitest";
+import { smilesInput } from "../../layout/smilesInput";
+import type { IdentityInput } from "../identity";
+import { writeNames } from "./write";
+
+const written = (smiles: string) => {
+  const w = writeNames(smilesInput(smiles) as IdentityInput);
+  return "names" in w ? w.names.map((n) => [n.name, n.preferred]) : [w.none];
+};
+
+it.each([
+  ["CC(Cc1ccc(F)cc1)c1ccc(F)cc1", "1-fluoro-4-[1-(4-fluorophenyl)propan-2-yl]benzene"],
+  ["OC(=O)CCCCc1cccnc1CCCCC(=O)O", "5-[2-(4-carboxybutyl)pyridin-3-yl]pentanoic acid"],
+  // the two phenyl groups on one chain, though the ring with fluorine has more on it
+  ["Fc1ccc(cc1)C(C)(c1ccccc1)Cc1ccccc1", "1-(1,2-diphenylpropan-2-yl)-4-fluorobenzene"],
+])("%s is not said to be preferred", (smiles, name) => expect(written(smiles)).toEqual([[name, false]]));
+
+describe("what keeps its claim", () => {
+  it.each([
+    // parts that are not alike
+    ["Fc1ccc(cc1)CCCc1ccccc1", "1-fluoro-4-(3-phenylpropyl)benzene"],
+    // the chain between them has the ending, so the rings are groups on it
+    ["OC(CC(C)c1ccccc1)c1ccccc1", "1,3-diphenylbutan-1-ol"],
+  ])("%s", (smiles, name) => expect(written(smiles)).toEqual([[name, true]]));
+});

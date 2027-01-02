@@ -22,7 +22,7 @@ import { sameButForCharge } from "./amidinium";
 import { flavyliumPlain, flavyliumWritten } from "./writeFlavylium";
 import { drawnTwoWays, lettersUp, ionWritten, saltWritten, type Charges, type Likeness } from "./writeSalts";
 import { withRows } from "./writeRowsReplaced";
-import { centreKey, likeParts, nearOf, stepInwards, type Link } from "./writeMultiplied";
+import { aboutOneGroup, centreKey, likeParts, nearOf, stepInwards, type Link } from "./writeMultiplied";
 import { JOINING } from "./table/centres";
 import { numberAtHead, saidBis } from "./writeSeveral";
 import { smallNames } from "./writeSimple";
@@ -772,7 +772,7 @@ class Writer {
 
   /** The double bonds of a spiro name's parts that are named by their saturated words, each part's own way, with its primes. */
   private besideSpiro(w: Way): { order: number; locant: string }[] {
-    return w.spiro!.flatMap((p, k) => (p.mancude ? [] : this.unsaturated({ kind: "ring", atoms: p.atoms, locants: p.atoms.map((a) => (a === this.spiroAtom(w) ? p.on : w.locants[w.atoms.indexOf(a)].replace(/'$/, ""))), principal: [] }).map((u) => ({ ...u, locant: u.locant.replace(/(?=\()|(?=\))|(?<!\))$/g, "'".repeat(k)) }))));
+    return w.spiro!.flatMap((p, k) => (p.mancude ? [] : this.unsaturated({ kind: "ring", atoms: p.atoms, locants: p.atoms.map((a) => (a === this.spiroAtom(w) ? p.on : w.locants[w.atoms.indexOf(a)].replace(/'$/, ""))), principal: [] }).map((u) => ({ ...u, locant: u.locant.replace(/(?=\()|(?=\))|(?<!\))$/g, "'".repeat(k)) })))).sort((p, q) => byLocant(p.locant, q.locant));
   }
   private spiroAtom(w: Way): number {
     return w.spiro![0].atoms.find((a) => w.spiro![1].atoms.includes(a))!;
@@ -978,7 +978,7 @@ class Writer {
     const all = numbered.length + unsaturated.length + ends + (end ? 1 : 0);
     // (every place of it alike: a chain of two, or a ring of one kind of atom)
     // (a ring of three has one place as a group too, "oxiranylmethoxy", P-44.1.2.1; of a larger one, "pyrazinyl" or "pyrazin-2-yl", the rule does not say, and no such name is said preferred)
-    const even = needed || own?.row.kind === "functional" || w.rings || cage ? false : size <= 2 || (ring ? !fused && (!end || size === 3) && this.oneKind(w) : w.kind === "ring" && w.atoms.every((a) => this.m.atoms[a].el === this.m.atoms[w.atoms[0]].el && this.near[a].filter((n) => w.atoms.includes(n.to)).length === 2));
+    const even = needed || own?.row.kind === "functional" || w.rings || cage ? false : size <= 2 || (ring ? (fused ? !end && !w.spiro && !w.open && !/\dH-|hydro/.test(ring.before + ring.word) && this.oneKindFused(w) : (!end || size === 3) && this.oneKind(w)) : w.kind === "ring" && w.atoms.every((a) => this.m.atoms[a].el === this.m.atoms[w.atoms[0]].el && this.near[a].filter((n) => w.atoms.includes(n.to)).length === 2));
     const left = (a: number) => this.m.atoms[a].hs ?? 0;
     const free = w.atoms.filter((a) => (!own || !!own.row.locants?.[own.at.indexOf(a)]) && left(a) + numbered.filter((o) => o.atom === a).length > 0 && !((atEnd || acyl) && groups.some((g) => g.carbon === a)));
     const alike = numbered.length > 1 && w.atoms.every((a) => !left(a) || (atEnd && groups.some((g) => g.carbon === a))) && new Set(numbered.map((o) => this.part(o.to, o.atom).text)).size === 1 && !unsaturated.length;
@@ -1003,12 +1003,14 @@ class Writer {
       (size === 2 && unsaturated.length === 1 && numbered.length === free.length * 1 && free.every((a) => !left(a)) && !ends && !end && numbered.length === 4 && new Set(numbered.map((o) => this.part(o.to, o.atom).text)).size === 1) ||
       // (one group on the far atom of a triple bond, or held there by a double one, can stand nowhere else: "phenylethynyl", "oxoethenyl", P-14.3.4.4)
       (size === 2 && w.kind === "chain" && !!end && !suffix && unsaturated.length === 1 && numbered.length === 1 && on.length === 1 && (unsaturated[0].order === 3 || this.near[numbered[0].atom].some((n) => n.to === numbered[0].to && n.order === 2))) ||
+      // (the one CH2 of ethenone: "difluoroethenone", P-14.3.4.4, P-14.3.4.5)
+      (size === 2 && w.kind === "chain" && !end && suffix?.n === 1 && !onN && groups.length === 1 && groups[0].rank === CLASS.ketone && this.near[groups[0].at].filter((n) => n.order === 2).length === 2) ||
       // (a triple bond keeps its place though there is no other: "prop-2-ynoic acid", P-14.3.4.4)
       (atEnd && !onN && !unsaturated.length && groups[0].rank !== CLASS.aldehyde && (free.length === 1 || (suffix!.n === 2 && size === 4 && all === 1))));
     const endings: Ending[] = [];
     for (const order of [2, 3]) {
       const these = unsaturated.filter((u) => u.order === order);
-      if (these.length) endings.push({ word: word("unsaturated", order), n: these.length, locants: silent || (size === 2 && !needed) || (all === 1 && even) ? null : these.map((u) => u.locant) });
+      if (these.length) endings.push({ word: word("unsaturated", order), n: these.length, locants: silent || (size === 2 && (!needed || diazene)) || (all === 1 && even) ? null : these.map((u) => u.locant) });
     }
     const contracted = end && !acyl && !own && !w.replaced && !ring?.word && !endings.length && first === "1";
     if (!endings.length && !own && !hydrazine && !contracted && !(ring && !ring.unsaturated)) endings.push({ word: word("saturated"), n: 1, locants: null });
@@ -1028,7 +1030,7 @@ class Writer {
     const unnumbered = core === GUANIDINE;
     const named = this.named(spotsOn, inside, core, (l) => (/^[A-Z]/.test(l) ? !filled && !onlyN : (!silent || lettered) && !unnumbered), w, from, false, ending);
     // (the prime of a fusion atom's place is before its letter, P-14.3.1: "4'a")
-    const made = w.spiro ? { ...named, text: named.text.replace(/(\d)([a-z])('+)(?=[,\-HRSrs(])/g, "$1$3$2") } : named;
+    const made = w.spiro || w.rings ? { ...named, text: named.text.replace(/(\d)([a-z])('+)(?=[,\-HRSrs(])/g, "$1$3$2") } : named;
     const kept = !end && KEPT_PARENTS.some((k) => {
       const at = this.laid(k, null, w);
       return at && groups.every((g) => g.atoms.every((a) => at.includes(a))) && (k.part || w.atoms.every((a) => at.includes(a)));
@@ -1049,7 +1051,7 @@ class Writer {
     const other = w.kind === "atom" && this.m.atoms[w.atoms[0]].el !== "C" && (!(groups.length === 0 || onSilicon) || hydrideUnsettled(this.m, w.atoms[0], true, () => true));
     const kind = w.rings ? "rings in a row" : w.spiro ? "rings at one atom" : w.kind === "atom" ? `atom ${this.m.atoms[w.atoms[0]].el}` : fused ? (w.open ? "bridged fused" : "fused") : cage ? "cage" : w.kind;
     const road = (own?.row.rule ? true : onRoad("parent", `${kind}${hetero && w.kind !== "atom" ? " hetero" : ""}${w.kind === "ring" && !fused && !cage && !w.spiro && !w.rings && size > 10 ? " large" : ""}${ring && /hydro/.test(ring.before) ? " hydro" : ""}${ring?.added ? " added" : ""}`)) && groups.every((g) => onRoad("end", endKind(g.rank, w.kind === "ring")));
-    return { ...made, sure: made.sure && road && !doubt && !other && !kept && !(alike && !onSilicon && (ring || (ends > 0 && !silent))) && (ring?.sure ?? true) && !(row && !hydrazine && this.rowUnsettled(w, diazene ? groups : [])) && !(lettered && (numbered.length > 0 || ends > 1)) && !(ring && even && silent && on.length + groups.length > 0) && !(ring?.added && silent) && !this.unsettled(groups, on.length) && !(w.kind === "chain" && w.atoms.some((x) => this.unread(x, from ?? undefined))) && !this.replaced(w, groups) };
+    return { ...made, sure: made.sure && road && !doubt && !other && !kept && !(alike && !onSilicon && (ring || (ends > 0 && !silent))) && (ring?.sure ?? true) && !(row && !hydrazine && this.rowUnsettled(w, diazene ? groups : [])) && !(lettered && (numbered.length > 0 || ends > 1)) && !(ring && !fused && even && silent && on.length + groups.length > 0) && !(ring?.added && silent) && !this.unsettled(groups, on.length) && !(w.kind === "chain" && w.atoms.some((x) => this.unread(x, from ?? undefined))) && !this.replaced(w, groups) };
   }
 
   /**
@@ -1186,6 +1188,18 @@ class Writer {
     const open = els.flatMap((el, i) => (bondsOf(el) > (bonds.every((o) => o === 1) ? 2 : 3) ? [i] : []));
     const turns = els.flatMap((_, t) => [els.map((_, i) => (i + t) % n), els.map((_, i) => (t - i + n) % n)]).filter((to) => els.every((el, i) => els[to[i]] === el));
     return full && open.every((i) => turns.some((to) => to[open[0]] === i));
+  }
+
+  /** The same of a fused ring with as many double bonds as it holds ("bromocoronene", P-14.3.4.3): its CH alike by their neighbours, and these by theirs, all the way round; the name is read back besides. */
+  private oneKindFused(w: Way): boolean {
+    const near = w.atoms.map((a) => this.near[a].flatMap((n) => (w.atoms.includes(n.to) ? [w.atoms.indexOf(n.to)] : [])));
+    let kinds = w.atoms.map((a, i) => `${this.m.atoms[a].el}${near[i].length}`);
+    for (let round = 0; round < w.atoms.length; round++) {
+      const next = kinds.map((k, i) => `${k}(${near[i].map((j) => kinds[j]).sort().join()})`);
+      const order = [...new Set(next)].sort();
+      kinds = next.map((k) => String(order.indexOf(k)));
+    }
+    return new Set(w.atoms.flatMap((a, i) => (bondsOf(this.m.atoms[a].el) > 3 && near[i].length === 2 ? [kinds[i]] : []))).size === 1;
   }
 
   /** Whether the rules take another parent than `w`, of a kind that is not built: then the name is right, and not the preferred one. */
@@ -1789,7 +1803,7 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
     if (groups.length && /[RS]/.exec(name.replace(/\b[A-QT-Z]\w*/g, ""))?.[0] === "S") ({ name, sure, way, bare } = new Writer(m, true, undefined, false, undefined, light?.heavy, apart, cage).name());
     const kind = groups[0] && ROWS.filter((r) => r.kind === "stereo")[groups[0].kind === "and" ? 0 : 1].word;
     const road = own ? `atom parent ${own.word}` : groups.length ? "racemate" : !first ? "no suffix" : first.away != null ? `ester ${first.name}` : / (?:fluoride|chloride|bromide|iodide)$/.test(name) ? "halide" : "suffix";
-    return byRoad(road, { name: (kind ?? "") + name, sure: sure && !writer.unranked(own?.on[0].atom), way, bare });
+    return byRoad(road, { name: (kind ?? "") + name, sure: sure && !writer.unranked(own?.on[0].atom) && !multipliedElse(m, writer), way, bare });
   } catch (e) {
     if (e instanceof NoName) return { none: e.message };
     throw e;
@@ -1977,6 +1991,14 @@ function orNull<T>(make: () => T): T | null {
   }
 }
 
+/** Whether the preferred name would multiply the parent of a structure that has another name here (P-51.3.1, P-15.3.3.1): a ring, or a parent with its principal groups. */
+function multipliedElse(m: IdentityInput, writer: Writer): boolean {
+  const [whole] = writer.naming.parents;
+  if (!whole || (!whole.principal.length && whole.kind !== "ring") || whole.principal.some((g) => g.away != null)) return false;
+  // (rings without an ending: those of fewer groups may be the ones multiplied, P-51.3.2.1)
+  return [whole.atoms, ...(whole.principal.length ? [] : writer.ringsLike(whole.atoms))].some((u) => aboutOneGroup(m, u, whole.principal.flatMap((g) => g.atoms)));
+}
+
 /** The name of two or more parents all alike about one group (P-15.3, P-51.3): their places by primes, the group, and the parent as often as it is there. Null where the structure is not so, or its middle has no word. */
 function multipliedName(m: IdentityInput, writer: Writer): { name: string; sure: boolean } | null {
   const { parents, top } = writer.naming;
@@ -2009,7 +2031,8 @@ function multipliedName(m: IdentityInput, writer: Writer): { name: string; sure:
   // (an acid with N beside its carboxy group is an amino acid, and those have names of their own, P-103.1)
   const amino = m.atoms[like.links[0].y].el === "N" && whole.principal.some((g) => g.rank === CLASS.carboxylicAcid && g.carbon != null && whole.atoms.includes(g.carbon) && writer.beside(g.carbon, like.links));
   // (no name of the text shows whether a double bond of ethene between two parts has its place beside E or Z)
-  return readsBack(name, m) ? { name, sure: own.sure && middle.sure && !/[EZ]\)-ethene-/.test(word) && settled && !amino && !writer.otherKind(whole.principal) } : null;
+  // (no name of the text multiplies about one carbon with four arms, P-51.3.2.1)
+  return readsBack(name, m) ? { name, sure: own.sure && middle.sure && !/^\(?methanetetrayl\w+kis/.test(word) && !/[EZ]\)-ethene-/.test(word) && settled && !amino && !writer.otherKind(whole.principal) } : null;
 }
 
 /** A structure with the double bonds of its aromatic rings drawn. */
