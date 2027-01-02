@@ -38,6 +38,8 @@ export function compositionOfDrawn(part: Model): { whole: Composition; parts: Co
     if (why) return { why };
   }
   if (model.bonds.some((b) => b.query)) return { why: QUERY };
+  // (a group at any of a ring's atoms takes an H of one of them, which the count of each atom's own bonds does not see)
+  if (model.bonds.some((b) => b.endpoints?.length && b.attach !== "all")) return { why: "A bond goes to any of several atoms, so the hydrogens are not known" };
   const hs = undrawnHydrogens(model);
   const drawnAs = (id: number) => from.get(id) ?? id;
   const made = (of: readonly Model["atoms"][number][], over: number): Composition => {

@@ -60,6 +60,9 @@ describe("the masses of a structure drawn", () => {
     expect(smiles("*C")).toEqual(["R has no formula"]);
     expect(of(drawn([atom(1, "C"), atom(2, "R#", { rgroups: [1] })], [{ id: 1, a: 1, b: 2, order: 1 }]))).toEqual(["R1 has no formula"]);
     expect(of(drawn([atom(1, "C"), atom(2, "X")], [{ id: 1, a: 1, b: 2, order: 1 }]))).toEqual(["X has no formula"]);
+    const ring = [1, 2, 3, 4, 5, 6];
+    const anyOf = drawn([...ring.map((id) => atom(id, "C")), atom(7, "*"), atom(8, "C")], [...ring.map((a) => ({ id: a, a, b: (a % 6) + 1, order: a % 2 ? 2 : 1 })), { id: 9, a: 7, b: 8, order: 1, endpoints: ring, attach: "any" }]);
+    expect(of(anyOf)).toEqual(["A bond goes to any of several atoms, so the hydrogens are not known"]);
     expect(of(drawn([atom(1, "C"), atom(2, "L", { list: { elements: ["N", "O"] } })], [{ id: 1, a: 1, b: 2, order: 1 }]))).toEqual(["A query has no one formula"]);
   });
 });
