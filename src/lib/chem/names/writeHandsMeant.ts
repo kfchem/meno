@@ -22,9 +22,10 @@ const sureTies = (m: IdentityInput): Tie[] => tiesOf(m).filter((t) => t.metal ==
 /**
  * The hands at the other ends of its cages and small fused rings, each where only one end has its hand, and from there on to the next. Found
  * in rounds, each from the hands that stand before it, so that the order of the atoms has no part in it: an end that two others make one way
- * and the other stays open.
+ * and the other stays open. `m` itself where none is added. The two are one compound to `identity`, so a name with one letter would read back as
+ * well: the name is written from this one, with both.
  */
-function withTied(m: IdentityInput): IdentityInput {
+export function withTied(m: IdentityInput): IdentityInput {
   const near: number[][] = m.atoms.map(() => []);
   const single = m.atoms.map(() => true);
   for (const b of m.bonds) {

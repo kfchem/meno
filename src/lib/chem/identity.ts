@@ -41,7 +41,7 @@ import { endsShared, unchargedEnds } from "./perception/chalcogenEnds";
 import { donorsShared } from "./perception/donorEnds";
 import { faceOnShared, faceOnStarred } from "./perception/faceOnForm";
 import { openShellShared } from "./perception/openShell";
-import { blanksOf, filledIn, valuesOf } from "./perception/stereo/units";
+import { blanksOf, filledIn, tiesWithin, valuesOf } from "./perception/stereo/units";
 import { smallRingSidesDropped } from "./perception/stereo/candidates";
 import { alikeIn, type AlikeTest } from "./perception/stereo/alike";
 import { openIn, type Place as OpenPlace, type Places } from "./perception/stereo/open";
@@ -242,6 +242,26 @@ export function identityBefore({ shaped: _shaped, ...input }: IdentityInput): Id
   return oneQuestion(() => (input.groups?.length ? grouped(g, input) : written(g)));
 }
 
+/**
+ * The identity versions to 0.1.39 gave a structure two of whose centres its rings tie to each other - a small cage's bridgeheads, a small
+ * fused bicycle's junctions (perception/stereo/units `tiesWithin`) - and not both given: no hand was taken to say the other's then. What a
+ * key kept in a file of theirs was made of, asked once, as such a file is read (ui utils/tiesSettled). None for any other structure, whose
+ * identity is as it was.
+ */
+export function identityUntied(input: IdentityInput): Identity | undefined {
+  if (notStated(input)) return undefined;
+  const g = compared(input);
+  if (!tiesWithin(g).some((t) => !g.atoms[t.a].tetra || !g.atoms[t.b].tetra)) return undefined;
+  const untied: SymmetryInput = { ...g, untied: true };
+  return oneQuestion(() => (input.groups?.length ? grouped(untied, input) : written(untied)));
+}
+
+/** The centres given in `input` that say the hand of one not given, its rings tying the two: by place, in order. */
+export function handsSaidForAnother(input: IdentityInput): number[] {
+  const given = (i: number) => !!input.atoms[i].tetra;
+  return [...new Set(tiesWithin(input).flatMap(({ a, b }) => (given(a) === given(b) ? [] : [given(a) ? a : b])))].sort((p, q) => p - q);
+}
+
 /** Whether a structure's composition is not stated: a repeat unit's count (`unstated`), or a metal's ligands (./ligandsNotStated `notStatedAt`). */
 export const notStated = (input: Pick<IdentityInput, "atoms" | "bonds" | "unstated">): boolean =>
   !!input.unstated ||
@@ -322,8 +342,9 @@ export function unitsOf(input: IdentityInput): (place: Place) => boolean {
  * Whether the centre given at an atom of `input` sets something by its constitution alone: no two of its groups share a class of it
  * (perception/symmetry `symmetryClasses`), so turned over it is another structure, whatever else is given. Every map of the structure
  * onto one alike keeps the classes, so each centre of that class keeps its sense as its groups' classes order it, and how many of
- * them have one sense is the same in both; turning one over changes that number by one. (Such a centre is never one identity's fill
- * takes off or gives: perception/stereo/units `filledIn`.) Asked of the structure as identity compares it, its classes worked out
+ * them have one sense is the same in both; turning one over changes that number by one. (Such a centre is one identity's fill gives only
+ * with the centres its rings tie to it: perception/stereo/units `filledIn`. So one tied to a centre of its own class that is given none
+ * is left to be asked by writing: norbornene with one bridgehead drawn, which the other follows, is norbornene either way.) Asked of the structure as identity compares it, its classes worked out
  * once, on the first ask. False says only that it is to be asked by writing: two groups of one class, a centre identity's form
  * holds otherwise than it was given, and any in a structure with AND or OR groups or with ligands not stated.
  * The same of the double bond at a place of `input`'s bonds, between two carbons in no ring: where the two groups on each end, a
@@ -343,6 +364,7 @@ export function groupsParted(input: IdentityInput): (at: number, kind?: "centre"
     // (each atom's place once the plain hydrogens are folded in: they are none of identity's atoms)
     let k = 0;
     const place = plainHydrogenAtoms(input).map((h) => (h ? -1 : k++));
+    const ties = tiesWithin(g);
     /** Whether the far end of a bond is reached without it. */
     const inRing = (from: number, to: number): boolean => {
       const seen = new Set([from]);
@@ -364,6 +386,7 @@ export function groupsParted(input: IdentityInput): (at: number, kind?: "centre"
       const a = place[at] ?? -1;
       const t = a < 0 ? undefined : g.atoms[a]?.tetra;
       if (!t || (g.atoms[a].hs ?? 0) > 1) return false;
+      if (ties.some((x) => (x.a === a || x.b === a) && rank[x.a] === rank[x.b] && !(g.atoms[x.a].tetra && g.atoms[x.b].tetra))) return false;
       const groups = t.neighbours.filter((m) => m >= 0);
       if (groups.length !== near[a].length || t.neighbours.length - groups.length > 1 || !near[a].every((m) => groups.includes(m))) return false;
       return new Set(groups.map((m) => rank[m])).size === groups.length;
