@@ -98,3 +98,26 @@ describe("no ring is drawn out of shape where none needs to be (P-25.3.2.3.2)", 
     expect(byRule([..."CCCCCCCCCCC"], pairs("0-1 1-2 2-3 0-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 6-10 2-10"))).toBe("1-2 1-7b 2-2a 2a-3 2a-7b 3-4 4-4a 4a-5 4a-7a 5-6 6-7 7-7a 7a-7b");
   });
 });
+
+describe("rings about one atom that do not close up (P-25.3.2.3.3)", () => {
+  /** Three rings of `sizes` about atom 0, an oxygen in the last: what is said with the rings in each order, each begun at each of three atoms. */
+  const answers = (sizes: readonly [number, number, number]) => {
+    let n = 4;
+    const rings = sizes.map((size, i) => [0, 1 + i, ...Array.from({ length: size - 3 }, () => n++), 1 + ((i + 1) % 3)]);
+    const atoms = Array.from({ length: n }, (_, i) => ({ el: i === n - 1 ? "O" : "C" }));
+    const pairs = new Map(rings.flatMap((r) => r.map((a, i) => [a, r[(i + 1) % r.length]].sort((x, y) => x - y))).map((p) => [p.join(), p]));
+    const input = { atoms, bonds: [...pairs.values()].map(([a, b]) => ({ a, b, order: 1 })) };
+    const said = new Set<string>();
+    for (const order of [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]])
+      for (const turn of [0, 1, 2]) {
+        const now = order.map((i) => [...rings[i].slice(turn), ...rings[i].slice(0, turn)]);
+        const way = laidOut({ input, rings: now }, { atoms: atoms.map((_, i) => i), rings: [0, 1, 2] })?.cands[0];
+        said.add(way ? way.locants[way.atoms.indexOf(n - 1)].base : "in doubt");
+      }
+    return [...said];
+  };
+  it("says one thing in every order of the rings", () => {
+    for (const sizes of [[4, 7, 7], [7, 5, 7], [7, 5, 8], [6, 7, 8], [6, 5, 7], [6, 6, 5], [5, 8, 6], [6, 6, 6]] as const) expect([sizes, answers(sizes).length]).toEqual([sizes, 1]);
+  });
+  it("is in doubt where the choice of the ring put down first decides", () => expect(answers([7, 5, 7])).toEqual(["in doubt"]));
+});
