@@ -270,7 +270,7 @@ class Writer {
     this.byIsotopes = new Set(without ? [...this.centres.keys()].filter((i) => !stated(without.get(i) ?? {})) : []);
     this.saidAt = seen.placed;
     if (seen.linked != null) this.mark = m.atoms.length - 1;
-    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, prefixed: seen.prefixed, only: seen.only, linked: seen.linked, apart, orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: new Map([...this.centres].filter(([i]) => !this.byIsotopes.has(i))), bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants), cage ? undefined : (atoms, number) => this.bridgedPart(atoms, number), cage ? (atoms, locants) => this.fusedName(atoms, locants) : undefined);
+    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, prefixed: seen.prefixed, only: seen.only, linked: seen.linked, apart, ...(heavy ? { nuclides: heavy.at } : {}), orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: new Map([...this.centres].filter(([i]) => !this.byIsotopes.has(i))), bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants), cage ? undefined : (atoms, number) => this.bridgedPart(atoms, number), cage ? (atoms, locants) => this.fusedName(atoms, locants) : undefined);
     const why = "stopped" in naming ? (typeof naming.stopped === "object" ? say.noClass(naming.stopped.name) : naming.stopped === "charge" ? say.noIons : naming.stopped === "not built" ? say.noRing : say.tooLarge) : null;
     // (on a parent of a class the rings need no name of their own, but a group's do)
     if (why && !parented) throw new NoName(why);
@@ -1435,7 +1435,7 @@ class Writer {
     const carbonic = w.atoms.length === 1 && this.near[w.atoms[0]].length > 2 && w.principal.some((g) => g.rank === CLASS.imidicAcid || g.rank === CLASS.imidicEster);
     // (where the ending has a number the N has it raised in the one name of the text, N2-hydroxy-1H-pyrrole-2-carboximidic acid, P-65.1.3.3.1)
     const raised = /\d[a-z']*-[a-z ]+$/.test(best.text) && w.principal.some((g) => (g.rank === CLASS.imidicAcid || g.rank === CLASS.imidicEster) && g.carbon != null && !w.atoms.includes(g.carbon) && g.atoms.some((x) => this.m.atoms[x].el === "N" && this.near[x].length > 1));
-    const sure = best.sure && !carbonic && !raised && !((w.rings && inRings) || (this.hung && w.kind === "ring")) && !multiplied && !this.byReplacement(w.principal) && !this.otherParent(w, best.text) && !this.phaneLike() && !(acids > 1 && w.principal.length < acids && acids >= 2 * w.principal.length) && !lettersTwice && !(this.sulfonylOnRing() && (w.principal[0]?.rank ?? CLASS.ketone) >= CLASS.ketone);
+    const sure = best.sure && !carbonic && !raised && !((w.rings && inRings) || (this.hung && w.kind === "ring")) && !multiplied && !this.naming.parentOpen && !this.byReplacement(w.principal) && !this.otherParent(w, best.text) && !this.phaneLike() && !(acids > 1 && w.principal.length < acids && acids >= 2 * w.principal.length) && !lettersTwice && !(this.sulfonylOnRing() && (w.principal[0]?.rank ?? CLASS.ketone) >= CLASS.ketone);
     if (!w.principal.some((g) => g.away != null)) return { name: best.text, sure, way: w, bare: !best.count };
     // (an ester's groups are words of their own before the acid's, in alphanumerical order: P-65.6.3.3)
     const itemsOf = (way: Way) => way.principal.flatMap((g): Item[] => {

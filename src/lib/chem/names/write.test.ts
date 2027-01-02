@@ -44,7 +44,7 @@ const KNOWN: [rule: string, smiles: string, name: string, preferred: boolean][] 
   ["P-44.4.1.12.2", "C([C@H](C)O)([C@H](C)O)[C@@H](C)O", "(2S,4S)-3-[(1R)-1-hydroxyethyl]pentane-2,4-diol", true],
   ["P-44.4.1.12.3", "Cl[C@H](C)/C(=C/C)[C@H](C)Cl", "(2E,4R)-4-chloro-3-[(1S)-1-chloroethyl]pent-2-ene", true],
   ["P-44.4.1.12", "CC[C@H](C)C([C@@H](C)CC)C(C)CC", "(3S)-4-[(2S)-butan-2-yl]-3,5-dimethylheptane", false],
-  ["P-44.4.1.12", "CC[C@H](C)C(C(C)CC)C(C)CC", "4-[(2S)-butan-2-yl]-3,5-dimethylheptane", false],
+  ["P-44.4.1.12", "CC[C@H](C)C(C(C)CC)C(C)CC", "(3S)-4-(butan-2-yl)-3,5-dimethylheptane", false],
   // (a pseudoasymmetric centre between two hands)
   ["P-92", "O[C@H]([C@H](C)Cl)[C@@H](C)Cl", "(2R,3r,4S)-2,4-dichloropentan-3-ol", true],
   // (the double bonds of a ring of ten are stated, and the name does not say them)

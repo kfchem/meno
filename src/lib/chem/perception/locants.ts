@@ -28,6 +28,7 @@ import { aboutLarge, orientations, type Numbered } from "./locantFusion";
 import { vonBaeyer } from "./vonBaeyer";
 import { MACROCYCLE, ringsAlike, sharesThreeAtoms } from "./rings";
 import { CLASS, groupsOf, type Group } from "./locantGroups";
+import { seniorByHands, stereoPlaces, type NuclideAt, type ParentFacts, type PlaceAt } from "./parentSeniority";
 
 /** A locant as written: its base ("1", "4a", "2'") and a superscript where it has one (pyrene's 3a with a superscript 1). */
 export type Locant = { base: string; sup?: string };
@@ -36,6 +37,8 @@ export type Locant = { base: string; sup?: string };
 export type OwnWhy = "needs the name" | "not built" | "over the budget";
 
 export type LocantAtom = ChemAtom & { isotope?: number };
+
+type Descriptors = { atoms?: ReadonlyMap<number, string>; bonds?: ReadonlyMap<number, string> };
 
 export type LocantsInput = {
   /** Like rings joined in a row are not one parent: each has a name of its own, as in 2-(piperidin-2-yl)pyridine. */
@@ -48,7 +51,11 @@ export type LocantsInput = {
    */
   orbits?: readonly number[];
   /** Each atom's CIP descriptor where it has one (R, S, r, s), and each double bond's by its index (E, Z): P-14.4 (j). */
-  descriptors?: { atoms?: ReadonlyMap<number, string>; bonds?: ReadonlyMap<number, string> };
+  descriptors?: Descriptors;
+  /** The same, worked out only where like parents are left to choose among (P-44.4.1.12): for the page, whose numbers ask no other rule of them. */
+  descriptorsAsked?: () => Descriptors;
+  /** The nuclides at each atom, its own and its hydrogens', of a structure whose atoms are given without them: a name says them apart. */
+  nuclides?: ReadonlyMap<number, readonly { el: string; mass: number }[]>;
   /** The work tied parents may take (`TIED_PARENTS_BUDGET`, the default): a test sets it lower to reach the guard without the wait. */
   tiedParentsBudget?: number;
 };
@@ -156,6 +163,8 @@ type Ctx = {
   tied?: readonly Unit[];
   /** Level 3: some of the tied parents are alike, which the rules would multiply (P-15.3.3.2.1). */
   someAlike?: boolean;
+  /** Level 3: by another reading of P-44.4.1.11 or P-44.4.1.12 another parent is the senior one. */
+  parentOpen?: boolean;
   /** Each heavy atom's hydrogens of a given mass number (2H, 3H), the heaviest: 0 where it has none. */
   labelledH: number[];
   /** The bonds an aromatic ring may have single or double (`eitherWay`), once they are asked for. */
@@ -661,6 +670,12 @@ function indicatedSet(c: Ctx, atoms: readonly number[], cand: Candidate, k: numb
 
 type Multiple = { key: Key; /** The place of its other atom, said where it is not the next one: a compound locant. */ other?: Key; triple: boolean };
 
+/** The bonds an aromatic ring may have single or double, as "a,b"; none that has a side drawn. */
+function eitherOf(c: Ctx): ReadonlySet<string> {
+  const sides = c.input.descriptors?.bonds;
+  return (c.either ??= eitherWay(c.input.atoms.length, c.input.bonds.map((b, i) => ({ a: b.a, b: b.b, order: c.orders[i] })), (i) => !!sides?.has(i)));
+}
+
 /**
  * The multiple bonds' locants in an ane-named unit, each its lower-numbered atom's. Those of an aromatic ring are never the drawn ones
  * (K1; P-14.4's bicyclo[4.1.0]hepta-1,3,5-triene): they are the lowest that its arrangements give (`leastDoubles`), as the name says them.
@@ -668,8 +683,7 @@ type Multiple = { key: Key; /** The place of its other atom, said where it is no
 function multipleBonds(c: Ctx, cand: Candidate, unit: ReadonlySet<number>): Multiple[] {
   const key = keyIn(cand);
   const place = new Map(cand.atoms.map((a, k) => [a, k]));
-  const sides = c.input.descriptors?.bonds;
-  const either = (c.either ??= eitherWay(c.input.atoms.length, c.input.bonds.map((b, i) => ({ a: b.a, b: b.b, order: c.orders[i] })), (i) => !!sides?.has(i)));
+  const either = eitherOf(c);
   const inside = c.input.bonds.flatMap((b, i) => (unit.has(b.a) && unit.has(b.b) ? [{ a: place.get(b.a)!, b: place.get(b.b)!, order: c.orders[i], either: either.has(`${Math.min(b.a, b.b)},${Math.max(b.a, b.b)}`) }] : []));
   return leastDoubles(inside).map(({ a, b, order }) => {
     const [low, high] = a < b ? [a, b] : [b, a];
@@ -776,6 +790,35 @@ function onNitrogen(c: Ctx, unit: ReadonlySet<number>, parent: ReadonlySet<numbe
   });
 }
 
+/** How a unit is numbered: whether it is mancude-named, with how many indicated hydrogens, and its parts that are. */
+type NumberedAs = { atoms: readonly number[]; mancude: boolean; indicated: number; parts?: readonly number[][]; /** A spiro system: its atoms in no part are in rings whose double bonds are "-ene", low together with hydro (P-31.2.3.3.3). */ spiro?: boolean };
+
+/** The parts of a unit each with its own double bonds and saturated positions, an assembly's rings; of a bridged fused system the one the numbers are for: two rows alike can each be its bridge. */
+const partsIn = (unit: NumberedAs, cd: Candidate) => (cd.bridge ? [cd.bridge.of] : (unit.parts ?? [unit.atoms]));
+
+/** The places of a mancude-named unit's indicated hydrogens, by a numbering of it; null where there is no such set. */
+function indicatedOf(c: Ctx, unit: NumberedAs): (cd: Candidate) => Key[] | null {
+  const counts = unit.parts ? unit.parts.map((p) => indicatedCount(c, p)) : [unit.indicated];
+  return (cd) => {
+    const all: Key[] = [];
+    for (let i = 0; i < counts.length; i++) {
+      const one = counts[i] ? indicatedSet(c, partsIn(unit, cd)[i], cd, counts[i]) : [];
+      if (!one) return null;
+      all.push(...one);
+    }
+    return all;
+  };
+}
+const compareIndicated = (p: Key[] | null, q: Key[] | null) => (p && q ? compareSets(p, q) : p ? -1 : q ? 1 : 0);
+
+/** The places of a mancude-named unit's hydro prefixes, its indicated hydrogens among them, and of a spiro system's "-ene". */
+function hydroOf(c: Ctx, cd: Candidate, unit: NumberedAs, set: ReadonlySet<number>): Key[] {
+  const k = keyIn(cd);
+  const apart = new Set(unit.spiro ? unit.atoms.filter((a) => !partsIn(unit, cd)[0].includes(a)) : []);
+  const enes = c.input.bonds.flatMap((b, i) => (c.orders[i] > 1 && set.has(b.a) && set.has(b.b) && (apart.has(b.a) || apart.has(b.b)) ? [[b.a, b.b]] : []));
+  return [...partsIn(unit, cd).flatMap((p) => saturatedPositions(c, p)).map((a) => k.get(a)!), ...enes.map((e) => e.map((a) => k.get(a)!).sort(compareKeys)[0])];
+}
+
 /**
  * A5: on the candidates left after a unit's own rules, P-14.4 (b) to (j) - indicated hydrogen, saturation, substituents, (the first-cited
  * prefix: not built), isotopes, configuration. Returns those left and, where they still differ by more than a symmetry, the atoms whose
@@ -794,44 +837,20 @@ function heldIn(c: Ctx, g: Group, unit: ReadonlySet<number>): number | null {
 function a5(
   c: Ctx,
   cands: Candidate[],
-  unit: { atoms: readonly number[]; mancude: boolean; indicated: number; parts?: readonly number[][]; /** A spiro system: its atoms in no part are in rings whose double bonds are "-ene", low together with hydro (P-31.2.3.3.3). */ spiro?: boolean },
+  unit: NumberedAs,
   parent: ReadonlySet<number>,
   from = 1,
 ): { left: Candidate[]; own: { atoms: number[]; why: OwnWhy } | null } {
   let left = cands;
   const set = new Set(unit.atoms);
-  // (an assembly's rings each its own system: their double bonds and saturated positions are each ring's)
-  const parts = unit.parts ?? [unit.atoms];
-  // (of a bridged fused system the one the numbers are for: two rows alike can each be its bridge)
-  const partsOf = (cd: Candidate) => (cd.bridge ? [cd.bridge.of] : parts);
-  if (from <= 1 && unit.mancude) {
-    const counts = unit.parts ? parts.map((p) => indicatedCount(c, p)) : [unit.indicated];
-    if (counts.some((k) => k)) {
-      const sets = (cd: Candidate) => {
-        const all: Key[] = [];
-        for (let i = 0; i < parts.length; i++) {
-          const one = indicatedSet(c, partsOf(cd)[i], cd, counts[i]);
-          if (!one) return null;
-          all.push(...one);
-        }
-        return all;
-      };
-      left = keepLeast(left, sets, (p, q) => (p && q ? compareSets(p, q) : p ? -1 : q ? 1 : 0));
-    }
-  }
+  if (from <= 1 && unit.mancude) left = keepLeast(left, indicatedOf(c, unit), compareIndicated);
   // (level 2, P-14.4 (c): the principal groups' locants as a set, lowest - after indicated hydrogen, before saturation)
   if (from <= 1 && c.principal?.length) {
     const held = c.principal.flatMap((g) => heldIn(c, g, set) ?? []);
     if (held.length) left = keepLeast(left, (cd) => { const k = keyIn(cd); return held.map((a) => k.get(a)!); }, compareSets);
   }
   if (from <= 3) {
-    const enesOf = (cd: Candidate) => {
-      const apart = new Set(unit.spiro ? unit.atoms.filter((a) => !partsOf(cd)[0].includes(a)) : []);
-      return c.input.bonds.flatMap((b, i) => (c.orders[i] > 1 && set.has(b.a) && set.has(b.b) && (apart.has(b.a) || apart.has(b.b)) ? [[b.a, b.b]] : []));
-    };
-    left = unit.mancude
-      ? keepLeast(left, (cd) => { const k = keyIn(cd); return [...partsOf(cd).flatMap((p) => saturatedPositions(c, p)).map((a) => k.get(a)!), ...enesOf(cd).map((e) => e.map((a) => k.get(a)!).sort(compareKeys)[0])]; }, compareSets)
-      : keepLeast(left, (cd) => multipleBonds(c, cd, set), compareMultiple);
+    left = unit.mancude ? keepLeast(left, (cd) => hydroOf(c, cd, unit, set), compareSets) : keepLeast(left, (cd) => multipleBonds(c, cd, set), compareMultiple);
   }
   // (what hangs from this unit's atoms: a multiplied parent's twin and what hangs from it are not its own)
   // (and at level 2 what an amine's N carries besides the parent: N1-(2-aminoethyl)ethane-1,2-diamine. The numbers of the parent's own
@@ -1178,7 +1197,7 @@ function parentOf2(c: Ctx, atoms: readonly number[]): ParentPick {
   const orbits = c.input.orbits;
   const distinct = best.filter((p, i) => best.findIndex((q) => q.length === p.length && new Set(q).size === new Set([...q, ...p]).size) === i);
   const disjoint = distinct.every((p, i) => distinct.every((q, j) => j <= i || !p.some((a) => q.includes(a))));
-  if (orbits && disjoint && distinct.length > 1 && distinct.every((p) => p.length === distinct[0].length) && sameOrbitSets(orbits, distinct) && !principal.some((g) => distinct.some((p) => !p.includes(g.at)) && distinct.every((p) => c.around[g.at].some((a) => p.includes(a)) && !p.includes(g.at)))) {
+  if (orbits && disjoint && distinct.length > 1 && distinct.every((p) => p.length === distinct[0].length) && sameOrbitSets(orbits, distinct) && !markedApart(c, distinct.map((atoms) => ({ kind: "chain", atoms }))) && !principal.some((g) => distinct.some((p) => !p.includes(g.at)) && distinct.every((p) => c.around[g.at].some((a) => p.includes(a)) && !p.includes(g.at)))) {
     const units = [...distinct].sort((p, q) => Math.min(...p) - Math.min(...q)).map((p) => ({ kind: "chain", atoms: p }) as Unit);
     c.principal = units.flatMap((u) => heldBy(u.atoms));
     c.tied = units;
@@ -1251,27 +1270,69 @@ function leastByList(xs: number[][], score: (x: number[]) => number[]): number[]
  */
 export const TIED_PARENTS_BUDGET = 30_000;
 
+/** Every nuclide, and every place of a configuration, in a unit numbered so; a group that is its suffix is in it for the nuclides. */
+function factsOfParent(c: Ctx, cand: Candidate, groups: readonly Group[], places: ReturnType<typeof stereoPlaces>, drawn: Descriptors | undefined): ParentFacts {
+  const key = keyIn(cand);
+  const nuclides = (a: number, at: Key, ending?: true): NuclideAt[] =>
+    (c.input.nuclides?.get(a) ?? [a, ...(c.labelledH[a] ? c.input.bonds.flatMap((b) => (b.a === a && !c.heavy[b.b] ? [b.b] : b.b === a && !c.heavy[b.a] ? [b.a] : [])) : [])]
+      .flatMap((x) => (c.input.atoms[x].isotope ? [{ el: c.input.atoms[x].el, mass: c.input.atoms[x].isotope! }] : [])))
+      .map((x) => ({ z: ATOMIC_NUMBER.get(x.el) ?? 0, mass: x.mass, at, ...(ending ? { ending } : {}) }));
+  const set = new Set(cand.atoms);
+  const place = (at: Key, is: string | undefined, undrawn: "sure" | "perhaps" | undefined): PlaceAt[] => (is || undrawn ? [{ at, ...(is ? { is } : {}), ...(undrawn === "perhaps" ? { perhaps: true } : {}) }] : []);
+  return {
+    nuclides: [...cand.atoms.flatMap((a) => nuclides(a, key.get(a)!)), ...groups.flatMap((g) => g.atoms.filter((a) => !set.has(a)).flatMap((a) => nuclides(a, key.get(heldIn(c, g, set)!)!, true)))],
+    centres: cand.atoms.flatMap((a) => place(key.get(a)!, drawn?.atoms?.get(a), places.atoms.get(a))),
+    doubles: c.input.bonds.flatMap((b, i) => (set.has(b.a) && set.has(b.b) ? place([key.get(b.a)!, key.get(b.b)!].sort(compareKeys)[0], drawn?.bonds?.get(i), places.bonds.get(i)) : [])),
+  };
+}
+
 /**
- * Parents still tied (A3 step 5), each with its own numbering: the lower places of the principal groups (P-44.4.1.8), of two chains those
- * of the double and triple bonds (P-44.4.1.10.1), more groups (P-45.2.1), the lower set of places for them (P-45.2.2). A group on the N of
- * a principal group is one of them, and N is lower than any number (P-14.3.5). Still tied and the parents one orbit apart, either (the same
- * numbering, the molecule turned); otherwise Meno's own.
+ * Parents still tied (A3 step 5), each with its own numbering. For the parent of the whole: of rings of one skeleton the lower places of
+ * the indicated hydrogen (P-44.4.1.4); then the lower places of the principal groups (P-44.4.1.8) and those of the double and triple
+ * bonds or of hydro (P-44.4.1.10, of rings and of chains); the isotopes and the stereogenic places in the parent (P-44.4.1.11,
+ * P-44.4.1.12). Then more groups (P-45.2.1), the lower set of places for them (P-45.2.2). A group on the N of a principal group is one of
+ * them, and N is lower than any number (P-14.3.5). A substituent's chain has its isotopes and its stereogenic places after its groups
+ * (P-46.2, P-46.3): not asked. Still tied and the parents one orbit apart, either (the same numbering, the molecule turned); otherwise
+ * Meno's own.
  */
 function mostSubstituted(c: Ctx, units: readonly Unit[], attach?: number): { u: Unit }[] {
   const scored = units.map((u) => {
     const set = new Set(u.atoms);
-    const cand = numberUnit(c, u, set, attach).cand;
+    const { cand, as, left, own: why } = numberUnit(c, u, set, attach);
     const key = keyIn(cand);
     const places = (atoms: readonly number[]) => atoms.map((a) => key.get(a)!);
     const own = places(hangers(c, set).map((h) => h.on));
     const onN = places(onNitrogen(c, set, set).map((h) => h.on));
-    return { u, ending: places((c.principal ?? []).flatMap((g) => heldIn(c, g, set) ?? [])), multiple: u.kind === "chain" ? multipleBonds(c, cand, set) : [], groups: [...onN.map((): Key => [0]), ...own], onN };
+    const held = (c.principal ?? []).filter((g) => heldIn(c, g, set) != null);
+    return { u, set, cand, ways: left, byName: !!why, as, held, ending: places(held.map((g) => heldIn(c, g, set)!)), groups: [...onN.map((): Key => [0]), ...own], onN };
   });
-  let left = keepLeast(scored, (s) => s.ending, compareSets);
-  left = keepLeast(left, (s) => s.multiple, compareMultiple);
-  left = keepLeast(left, (s) => -s.groups.length, (p, q) => p - q);
-  left = keepLeast(left, (s) => s.groups, compareSets);
-  return keepLeast(left, (s) => s.onN, compareSets);
+  const ring = (u: Unit) => u.kind === "ring" || u.kind === "assembly";
+  const oneSkeleton = attach == null && units.every(ring) && new Set(units.map((u) => skeletonText(c, u.atoms))).size === 1 && new Set(scored.map((s) => s.as.mancude)).size === 1;
+  let left = scored;
+  if (oneSkeleton && scored[0].as.mancude) left = keepLeast(left, (s) => indicatedOf(c, s.as)(s.cand), compareIndicated);
+  left = keepLeast(left, (s) => s.ending, compareSets);
+  if (oneSkeleton && scored[0].as.mancude) left = keepLeast(left, (s) => hydroOf(c, s.cand, s.as, s.set), compareSets);
+  else if (oneSkeleton || left[0].u.kind === "chain") left = keepLeast(left, (s) => multipleBonds(c, s.cand, s.set), compareMultiple);
+  const byGroups = (of: typeof scored) => {
+    let most = keepLeast(of, (s) => -s.groups.length, (p, q) => p - q);
+    most = keepLeast(most, (s) => s.groups, compareSets);
+    return keepLeast(most, (s) => s.onN, compareSets);
+  };
+  if (attach != null || left.length < 2) return byGroups(left);
+  const drawn = c.input.descriptors ?? c.input.descriptorsAsked?.();
+  if (!drawn?.atoms?.size && !drawn?.bonds?.size && !c.input.nuclides && !c.input.atoms.some((a) => a.isotope)) return byGroups(left);
+  const places = stereoPlaces(c.input, c.input.bonds.map((b, i) => (eitherOf(c).has(`${Math.min(b.a, b.b)},${Math.max(b.a, b.b)}`) ? AROMATIC_BOND : c.orders[i])));
+  const ways = new Map(left.map((s) => [s, s.ways.map((cd) => factsOfParent(c, cd, s.held, places, drawn))]));
+  // (of a parent's numberings left, the one with its isotopes and its hands low: P-14.4 (i), (j))
+  const facts = new Map(left.map((s) => [s, seniorByHands(ways.get(s)!, (x) => x, compareSets, (of) => of).left[0]]));
+  const senior = seniorByHands(left, (s) => facts.get(s)!, compareSets, byGroups);
+  // (where the names of its groups settle the numbering first, that is not seen here: each way is asked)
+  const settled = (s: (typeof left)[number], x: ParentFacts) => {
+    const other = seniorByHands(left, (t) => (t === s ? x : facts.get(t)!), compareSets, byGroups).left;
+    return other.length === senior.left.length && other.every((t) => senior.left.includes(t));
+  };
+  if (senior.open || left.some((s) => s.byName && ways.get(s)!.some((x) => !settled(s, x)))) c.parentOpen = true;
+  return senior.left;
 }
 
 function tiedParents(c: Ctx, units: Unit[], heteroatoms = false): ParentPick {
@@ -1279,7 +1340,7 @@ function tiedParents(c: Ctx, units: Unit[], heteroatoms = false): ParentPick {
   //  P-51.3.1, P-15.3; each numbered alike. Never a carbon chain: P-15.3.1.1 (b))
   const orbits = c.input.orbits;
   const rings = heteroatoms || units.every((u) => u.kind === "ring" || u.kind === "assembly");
-  if (rings && orbits && units.every((u) => u.atoms.length === units[0].atoms.length) && sameOrbitSets(orbits, units.map((u) => u.atoms))) {
+  if (rings && orbits && units.every((u) => u.atoms.length === units[0].atoms.length) && sameOrbitSets(orbits, units.map((u) => u.atoms)) && !markedApart(c, units)) {
     const first = [...units].sort((p, q) => Math.min(...p.atoms) - Math.min(...q.atoms));
     c.tied = first;
     return { unit: first[0], own: null, multiplied: first };
@@ -1295,10 +1356,22 @@ function tiedParents(c: Ctx, units: Unit[], heteroatoms = false): ParentPick {
   const left = mostSubstituted(c, units);
   c.tied = left.map((s) => s.u);
   if (left.length === 1) return { unit: left[0].u, own: someAlike ? "needs the name" : null };
-  const oneOrbit = !!orbits && left.every((s) => s.u.atoms.length === left[0].u.atoms.length) && sameOrbitSets(orbits, left.map((s) => s.u.atoms));
+  const oneOrbit = !!orbits && left.every((s) => s.u.atoms.length === left[0].u.atoms.length) && sameOrbitSets(orbits, left.map((s) => s.u.atoms)) && !markedApart(c, left.map((s) => s.u));
   // (in one orbit: either, nothing said; else the first in the molecule's order, said)
   const first = [...left].sort((p, q) => Math.min(...p.u.atoms) - Math.min(...q.u.atoms))[0];
   return { unit: first.u, own: oneOrbit ? null : "needs the name" };
+}
+
+/** Whether parents alike as they are built differ in their isotopes or their hands, where the symmetry given knows neither (the page's): then one is senior (P-44.4.1.11, P-44.4.1.12), and they are not multiplied. */
+function markedApart(c: Ctx, units: readonly Unit[]): boolean {
+  const drawn = c.input.descriptors ?? c.input.descriptorsAsked?.();
+  const marks = units.map((u) => {
+    const on = u.atoms.map((a) => [c.input.orbits![a], c.input.atoms[a].isotope ?? 0, c.labelledH[a], drawn?.atoms?.get(a) ?? ""].join(" "));
+    const set = new Set(u.atoms);
+    drawn?.bonds?.forEach((d, i) => { const b = c.input.bonds[i]; if (set.has(b.a) && set.has(b.b)) on.push(d); });
+    return on.sort().join(",");
+  });
+  return marks.some((m) => m !== marks[0]);
 }
 
 function sameOrbitSets(orbits: readonly number[], sets: readonly (readonly number[])[]): boolean {
@@ -1617,7 +1690,7 @@ function assemblyCandidates(c: Ctx, parts: readonly number[][], systems: readonl
  * `link`, for a multiplied parent: the atom the linking group hangs from, as low as its numbering allows (P-15.3.1.3) before A5; `primes`,
  * its primes.
  */
-function numberUnit(c: Ctx, unit: Unit, parent: ReadonlySet<number>, attach?: number, link?: number, primes = 0): { cand: Candidate; own: { atoms: number[]; why: OwnWhy } | null; left: readonly Candidate[]; open?: true } {
+function numberUnit(c: Ctx, unit: Unit, parent: ReadonlySet<number>, attach?: number, link?: number, primes = 0): { cand: Candidate; own: { atoms: number[]; why: OwnWhy } | null; left: readonly Candidate[]; as: NumberedAs; open?: true } {
   let cands: Candidate[];
   let mancude = false;
   let indicated = 0;
@@ -1650,8 +1723,9 @@ function numberUnit(c: Ctx, unit: Unit, parent: ReadonlySet<number>, attach?: nu
   //  then as a substituent)
   const holdsPrincipal = !!c.principal?.some((g) => heldIn(c, g, new Set(unit.atoms)) != null);
   if (link != null && cands.length > 1 && !holdsPrincipal) cands = keepLeast(cands, (cd) => [keyIn(cd).get(link)!], compareSets);
-  if (ownAll) return { cand: cands[0], own: { atoms: [...cands[0].atoms], why: ownAll }, left: cands };
-  let r = a5(c, cands, { atoms: unit.atoms, mancude, indicated, parts, spiro: unit.kind === "ring" && !!parts }, parent, attach != null ? 3 : 1);
+  const as: NumberedAs = { atoms: unit.atoms, mancude, indicated, parts, spiro: unit.kind === "ring" && !!parts };
+  if (ownAll) return { cand: cands[0], own: { atoms: [...cands[0].atoms], why: ownAll }, left: cands, as };
+  let r = a5(c, cands, as, parent, attach != null ? 3 : 1);
   // (for a name the link is as low as the principal groups allow, before the other groups, P-15.3.1.3; what else it would change is not settled)
   if (c.laid && link != null && holdsPrincipal && cands.length > 1) {
     const at = (cd: Candidate) => keyIn(cd).get(link)!;
@@ -1659,10 +1733,10 @@ function numberUnit(c: Ctx, unit: Unit, parent: ReadonlySet<number>, attach?: nu
     const first = r.left[0];
     const same = cands.filter((cd) => compareSets(held(cd), held(first)) === 0);
     const low = keepLeast(same, (cd) => [at(cd)], compareSets);
-    if (low.length && compareSets([at(low[0])], [at(first)]) < 0) { r = a5(c, low, { atoms: unit.atoms, mancude, indicated, parts, spiro: unit.kind === "ring" && !!parts }, parent, 1); open = true; }
+    if (low.length && compareSets([at(low[0])], [at(first)]) < 0) { r = a5(c, low, as, parent, 1); open = true; }
     else r = { ...r, left: keepLeast(r.left, (cd) => [at(cd)], compareSets) };
   }
-  return { cand: r.left[0], own: r.own, left: r.left, ...(open ? { open } : {}) };
+  return { cand: r.left[0], own: r.own, left: r.left, as, ...(open ? { open } : {}) };
 }
 
 // ---------------------------------------------------------------- A6: the order 1 to N
@@ -1838,6 +1912,8 @@ export type Naming = {
   parents: Way[];
   /** Identical parents the rules would multiply (P-45.1.1), or a set of them: each is in `parents`, and named alone it is not the preferred name. */
   multiplied: boolean;
+  /** By another reading of the rules on isotopes and configuration another parent is the senior one: the name is not said to be preferred. */
+  parentOpen?: true;
   /** How many groups of the principal class there are, on any parent. */
   top: number;
   /** How many esters there are: where one parent does not hold them all, several acids could be it (P-65.6.3.3.4). */
@@ -1903,5 +1979,5 @@ export function namingOf(input: LocantsInput & { within?: readonly number[]; pre
   const tied = (c.tied ?? []).some((u) => u.atoms === pick.unit.atoms) ? c.tied! : [pick.unit];
   const parents = waysOf(tied, true);
   if (typeof parents === "string") return { stopped: parents, substituent };
-  return { parents, multiplied: !!pick.multiplied || !!c.someAlike, top: top.length, acids: top.filter((g) => g.rank === CLASS.carboxylicEster || g.rank === CLASS.peroxyEster).length, substituent };
+  return { parents, multiplied: !!pick.multiplied || !!c.someAlike, ...(c.parentOpen ? { parentOpen: true as const } : {}), top: top.length, acids: top.filter((g) => g.rank === CLASS.carboxylicEster || g.rank === CLASS.peroxyEster).length, substituent };
 }
