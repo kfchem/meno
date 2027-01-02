@@ -23,6 +23,10 @@ describe("a carotene by its two end groups", () => {
     ["\u03b2,\u03b5-carotene", `CC1=C(C(C)(C)CCC1)${CHAIN}C1C(C)=CCCC1(C)C`],
     ["gamma,gamma-carotene", `C=C1C(C(C)(C)CCC1)${CHAIN}C1C(=C)CCCC1(C)C`],
     ["beta,kappa-caroten-6'-one", `CC1=C(C(C)(C)CCC1)${CHAIN}C(=O)C1(C)CCCC1(C)C`],
+    // (phi has its methyl groups beside the chain and next to one of them, chi in a row from the chain)
+    ["chi,chi-carotene", `Cc1c(C)c(C)ccc1${CHAIN}c1ccc(C)c(C)c1C`],
+    ["phi,chi-carotene", `Cc1ccc(C)c(C)c1${CHAIN}c1ccc(C)c(C)c1C`],
+    ["chi,chi-caroten-18-ol", `Cc1c(C)c(CO)ccc1${CHAIN}c1ccc(C)c(C)c1C`],
     ["phi,phi-carotene", `Cc1ccc(C)c(C)c1${CHAIN}c1c(C)ccc(C)c1C`],
     ["beta-caroten-4-ol", `CC1=C(C(C)(C)CCC1O)${CHAIN}C1=C(C)CCCC1(C)C`],
     ["all-trans-alpha-carotene", `CC1=C(C(C)(C)CCC1)${CHAIN}C1C(C)=CCCC1(C)C`],
@@ -57,6 +61,6 @@ describe("a carotene by its two end groups", () => {
   });
 
   it("an end group whose figure is not at hand, a place there is not, and one letter without its end are not read", () => {
-    for (const name of ["beta,chi-carotene", "16-apo-beta,beta-carotene", "4'-apo-beta-carotene", "1,6-seco-beta,beta-carotene"]) expect(ofName(name)).toEqual([]);
+    for (const name of ["16-apo-beta,beta-carotene", "4'-apo-beta-carotene", "1,6-seco-beta,beta-carotene"]) expect(ofName(name)).toEqual([]);
   });
 });
