@@ -152,7 +152,7 @@ function chainWritten(m: IdentityInput, groups: Groups, alone: boolean): string 
         if (i === end && atoms[i].el === "N" && !fragmentOf(row).centres?.length) return null;
       }
       // (a peroxy acid or its ester is not named on the amino acid, P-65.1.4.1, nor is a peroxide of a side chain)
-      if (atoms[i].el === "O" && m.atoms[to].el === "O") return row.ester && i === end ? null : "stop";
+      if (atoms[i].el === "O" && m.atoms[to].el === "O") return near[x].some((n) => carboxyl(n.to)) ? null : "stop";
       if (from == null && i === end && row.ester) {
         head = `${groups.name(to, x)} `;
         heads.push({ side: "1", text: groups.name(to, x) });
