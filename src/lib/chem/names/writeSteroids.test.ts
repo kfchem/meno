@@ -71,6 +71,8 @@ const KNOWN: readonly (readonly [what: string, smiles: string, hands: string, na
   ["cholesteryl benzoate", "C1CC(OC(=O)C5=CC=CC=C5)CC2=CCC3C(C12(C))CCC4(C)C3CCC4C(C)CCCC(C)C", "2S 16S 17S 18R 22R 24S 27R 28R", "cholest-5-en-3\u03b2-yl benzoate"],
   ["hydrocortisone acetate", "C1CC(=O)C=C2CCC3C(C12(C))C(O)CC4(C)C3CCC4(O)C(=O)COC(=O)C", "8S 9S 10R 12S 15S 17S 20R", "11\u03b2,17-dihydroxy-3,20-dioxopregn-4-en-21-yl acetate"],
   ["digitoxigenin", "C1CC(O)CC2CCC3C(C12(C))CCC4(C)C3(O)CCC4C5=CC(=O)OC5", "2S 5R 8R 9S 10S 14R 16S 20R", "3\u03b2,14-dihydroxy-5\u03b2-card-20(22)-enolide"],
+  // (14 is always said of bufanolide: 3S-3.2 of 1989 and the figure of Appendix 3 have its hydrogen on opposite sides)
+  ["the same with a six-membered lactone", "C1CC(O)CC2CCC3C(C12(C))CCC4(C)C3(O)CCC4C5=COC(=O)C=C5", "2S 5R 8R 9S 10S 14R 16S 20R", "3\u03b2,14-dihydroxy-5\u03b2,14\u03b2-bufa-20,22-dienolide"],
   ["diosgenin", "C[C@@H]1CC[C@@]2([C@H]([C@H]3[C@@H](O2)C[C@@H]4[C@@]3(CC[C@H]5[C@H]4CC=C6[C@@]5(CC[C@@H](C6)O)C)C)C)OC1", "", "(25R)-spirost-5-en-3\u03b2-ol"],
 ];
 describe("a steroid's name written", () => {
