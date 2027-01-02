@@ -36,7 +36,7 @@ describe("a name whose parent the rules choose otherwise", () => {
     ["P-65.1.2.4, one oxo group", "3-oxobutanoic acid", "CC(=O)CC(=O)O"],
     ["P-102.1.2, an O on every other carbon only", "3,5,7-trihydroxyoctanal", "CC(O)CC(O)CC(O)CC=O"],
     ["P-31.1.4.3.1, a ring of carbon", "3,4,5-trihydroxycyclohexan-1-one", "OC1CC(=O)CC(O)C1O"],
-    ["P-31.1.4.3.1, a ring of carbon with two groups on one atom", "4,4-bis(hydroxymethyl)cyclopentane-1,2-diol", "OCC1(CO)CC(O)C(O)C1"],
+    ["P-31.1.4.3.1, a ring of carbon between two CH2OH", "1,2-bis(hydroxymethyl)cyclohexane-1,2-diol", "OCC1(O)CCCCC1(O)CO"],
     ["P-41, an alcohol is senior to an amine", "2-aminododecan-1-ol", "CCCCCCCCCCC(N)CO"],
   ])("%s: %s", (_, name, smiles) => expect(written(smiles)).toEqual({ name, preferred: true }));
 });
