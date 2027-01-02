@@ -71,8 +71,9 @@ const laidOn = (m: IdentityInput, near: Near) => (row: Row, at: number, on: numb
 /** The ways the whole of a structure lies on the alcohol or the nitrile of an amino acid (P-103.2.8), whatever is said of its hand. */
 const bareEnds = (m: IdentityInput, near: Near): { row: Row; way: Map<number, number> }[] =>
   m.atoms.flatMap((a, c) => (a.el !== "C" || near[c].length !== 2 ? [] : BARE.flatMap((row) => {
-    const { atoms } = fragmentOf(row);
-    return atoms.length === m.atoms.length ? laidOn(m, near)(row, atoms.length - 2, c, -1).map((way) => ({ row, way })) : [];
+    const { atoms, bonds } = fragmentOf(row);
+    // (as many bonds too: one more closes a ring, and 2-oxa-5-azabicyclo[2.2.1]heptane is no prolinol)
+    return atoms.length === m.atoms.length && bonds.length === m.bonds.length ? laidOn(m, near)(row, atoms.length - 2, c, -1).map((way) => ({ row, way })) : [];
   })));
 /** Whether a structure is the alcohol or the nitrile of an amino acid and nothing more: two names of it may be used, and the rule prefers neither (P-103.2.8, P-100). */
 export const endOfAminoAcid = (m: IdentityInput): boolean => bareEnds(m, nearOf(m)).length > 0;

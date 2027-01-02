@@ -31,6 +31,8 @@ const AMINO_FIRST: readonly (readonly [smiles: string, name: string])[] = [
   // amides (P-103.2.7)
   ["N[C@@H](C)C(=O)N", "L-alaninamide"],
   ["NCC(=O)N", "glycinamide"],
+  // the alcohol (P-103.2.8)
+  ["N[C@@H](CC1=CNC=N1)CO", "L-histidinol"],
   // groups on them (P-103.2.3)
   ["CC(=O)N[C@@H](C)C(=O)OC", "methyl N-acetyl-L-alaninate"],
   ["N[C@@H](CSCC1=CC=CC=C1)C(=O)O", "S-benzyl-L-cysteine"],
@@ -53,7 +55,6 @@ const AMINO_NOT: readonly string[] = [
   "CCN(CC)CC(=O)NC1=C(C)C=CC=C1C",
   "OC(=O)CNCC(=O)O",
   "OC(=O)CN1C(=O)CCC1=O",
-  "N[C@@H](CC1=CNC=N1)CO",
   "NCCC[C@@H](N)CC(=O)O",
 ];
 
