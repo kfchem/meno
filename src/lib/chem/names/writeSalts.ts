@@ -13,7 +13,7 @@ import { beside, chargeOf, structureOf } from "./salts";
 import { TABLE } from "./table/index";
 import { KEPT_HYDROGEN } from "./table/others";
 import { LAMBDA } from "./table/rings";
-import { ADDUCT, isMetal, HYDRATES } from "./table/simple";
+import { ADDUCT, namedAsMetal, HYDRATES } from "./table/simple";
 import { ANOMERS, NEU5AC, SUGAR_ENDS } from "./table/sugarEnds";
 import { anionOf } from "./writeAcids";
 import { withoutHydrogens } from "./writeNucleosides";
@@ -562,7 +562,7 @@ export function saltWritten(m: IdentityInput, draft: Draft, times: Times, ofClas
   const organic = (k: { m: IdentityInput }) => k.m.atoms.some((a) => a.el === "C");
   // (a metal that is no ion beside other compounds is the middle of a complex, and water beside an ion of one atom is on it)
   const alone = all.filter((k) => k.m.atoms.length === 1);
-  if (alone.some((k) => !k.charge && isMetal(k.m.atoms[0].el)) || (all.length === 2 && all.some((k) => k.key === WATER) && alone.some((k) => k.charge))) return { none: say.noSeveral };
+  if (alone.some((k) => !k.charge && namedAsMetal(k.m.atoms[0].el)) || (all.length === 2 && all.some((k) => k.key === WATER) && alone.some((k) => k.charge))) return { none: say.noSeveral };
   // (water beside one compound or salt: its hydrate)
   const water = all.find((k) => k.key === WATER);
   const others = all.filter((k) => k !== water);

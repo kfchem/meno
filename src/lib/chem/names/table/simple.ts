@@ -98,7 +98,7 @@ const ANIONS: readonly { structure: string; name: string; read: boolean }[] = [.
   .map((r) => ({ structure: r.structure!, name: r.word.replace(/\((\w)\)/g, "$1"), read: r.status === "read" }));
 
 /** The metals: an atom alone is the element's name (IR-3.1, IR-3.4), its ion that name and the charge in brackets, "iron(3+)" (IR-5.3.2.2). */
-const METALS: ReadonlyMap<string, string> = new Map(
+const METAL_WORDS: ReadonlyMap<string, string> = new Map(
   [...[...CHARGES, ...ONLY_CHARGED].map(([metals]) => metals), "titanium:Ti zirconium:Zr hafnium:Hf niobium:Nb tantalum:Ta molybdenum:Mo tungsten:W rhenium:Re osmium:Os iridium:Ir thorium:Th uranium:U radium:Ra"]
     .flatMap((metals) => metals.split(" ").map((m) => m.split(":") as [string, string]))
     // (of two spellings the first)
@@ -108,7 +108,7 @@ const METALS: ReadonlyMap<string, string> = new Map(
 /** The most charges a metal's ion of one atom is named with. */
 const MOST_CHARGES = 4;
 /** Whether the element is a metal: an atom of one beside other compounds is the middle of a complex, which has no name here. */
-export const isMetal = (el: string): boolean => METALS.has(el);
+export const namedAsMetal = (el: string): boolean => METAL_WORDS.has(el);
 
 const ROMAN = ["", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii"];
 /** The numbers before a halide, and before an oxide, whose "a" may be left out there. */
@@ -146,7 +146,7 @@ function simpleNames(): Map<string, string> {
       for (const oxide of OXIDE[+n]) if (oxide !== "oxide" || ["zinc", "cadmium", "nickel"].includes(word)) all.set(`${word} ${oxide}`, structure);
       if (+n > 1) written.push({ structure, name: `${word} ${OXIDE[+n][OXIDE[+n].length - 1]}` });
     }
-  for (const [el, word] of METALS)
+  for (const [el, word] of METAL_WORDS)
     for (let n = 0; n <= MOST_CHARGES; n++) {
       const [structure, name] = n ? [`[${el}+${n > 1 ? n : ""}]`, `${word}(${n}+)`] : [`[${el}]`, word];
       all.set(name, structure);
