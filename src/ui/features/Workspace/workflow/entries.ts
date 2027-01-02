@@ -244,13 +244,15 @@ const whenCut = new Map<string, string | undefined>();
  */
 export function drawnHashUntied(model: Model, ids: readonly number[]): string | undefined {
   const drawn = drawingKey(model, ids);
-  if (!whenUntied.has(drawn)) {
+  // (the drawing's key leaves out a bridgehead's hand that sets nothing now: as it was written then, or the cage plain and half drawn are one here)
+  const at = `${drawn}|${structureText(model, ids, true, true)}`;
+  if (!whenUntied.has(at)) {
     const { input, unread, units } = recordInputOf(partOf(model, new Set(ids)));
     const found = identityUntied(input);
     if (whenUntied.size >= IDENTITIES_KEPT) whenUntied.clear();
-    whenUntied.set(drawn, found && hash(keyText(found, unread, () => drawn) + units).toString(36));
+    whenUntied.set(at, found && hash(keyText(found, unread, () => drawn) + units).toString(36));
   }
-  return whenUntied.get(drawn);
+  return whenUntied.get(at);
 }
 const whenUntied = new Map<string, string | undefined>();
 
