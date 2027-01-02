@@ -898,6 +898,8 @@ class Writer {
     const unsaturated = w.spiro ? this.besideSpiro(w) : own || (ring && !ring.unsaturated) ? [] : this.unsaturated(w);
     const on = spots.flatMap((s) => this.near[s.atom].filter((n) => !inside.has(n.to)).map((n) => ({ ...s, to: n.to })));
     const numbered = on.filter((o) => /^\d/.test(o.locant));
+    // (a group on the N of an amide of diazene: the group on the far N has its place then, as in "N',2-diphenyldiazenecarbohydrazide", P-68.3.1.3.4, and two amides have theirs)
+    const lettered = diazene && on.some((o) => /^N/.test(o.locant));
     const atEnd = suffix?.row.at === "end";
     const ends = suffix && !atEnd ? suffix.locants.length : 0;
     const first = end && from != null ? w.locants[w.atoms.findIndex((a) => this.near[a].some((n) => n.to === from))] : null;
@@ -939,7 +941,7 @@ class Writer {
     const contracted = end && !acyl && !own && !ring?.word && !endings.length && first === "1";
     if (!endings.length && !own && !hydrazine && !contracted && !(ring && !ring.unsaturated)) endings.push({ word: word("saturated"), n: 1, locants: null });
     const heavy = suffix && this.endingIsotopes(ending, suffix.n);
-    if (suffix) endings.push({ ...(heavy && "heavy" in heavy && heavy.heavy ? { word: suffix.row.word, n: suffix.n } : inItsBrackets(suffix.row, suffix.n)), locants: atEnd || size === 1 || silent || (all === 1 && even) ? null : suffix.locants, added: ring?.added, ...heavy });
+    if (suffix) endings.push({ ...(heavy && "heavy" in heavy && heavy.heavy ? { word: suffix.row.word, n: suffix.n } : inItsBrackets(suffix.row, suffix.n)), locants: atEnd || size === 1 || (silent && !(lettered && suffix.n > 1)) || (all === 1 && even) ? null : suffix.locants, added: ring?.added, ...heavy });
     if (end) endings.push({ word: end.word, n: 1, locants: contracted || size === 1 || silent || (acyl && (end.at === "end" || (all === 1 && even))) ? null : [first!], added: ring?.added });
     const stem = own ? lettersUp(own.word) : hydrazine ? HYDRAZINE : ring ? ring.before + ring.word : row ?? (w.kind === "ring" ? word("ring") : "") + (size < 5 ? word("stem", size) : bare(numeral(size)));
     // (a free valence or a group of its own on a whole stem needs no vowel put in)
@@ -952,7 +954,7 @@ class Writer {
     // (one numbered place beside an N is said too: P-14.4)
     // (the one carbon of guanidine has no number that the name says)
     const unnumbered = core === GUANIDINE;
-    const named = this.named(spotsOn, inside, core, (l) => (/^[A-Z]/.test(l) ? !filled && !onlyN : !silent && !unnumbered), w, from, false, ending);
+    const named = this.named(spotsOn, inside, core, (l) => (/^[A-Z]/.test(l) ? !filled && !onlyN : (!silent || lettered) && !unnumbered), w, from, false, ending);
     // (the prime of a fusion atom's place is before its letter, P-14.3.1: "4'a")
     const made = w.spiro ? { ...named, text: named.text.replace(/(\d)([a-z])('+)(?=[,\-HRSrs(])/g, "$1$3$2") } : named;
     const kept = !end && KEPT_PARENTS.some((k) => {
@@ -969,7 +971,7 @@ class Writer {
     // (trimethylsilanol, dimethylsilanediol, 1,1,1-trimethylsilanamine: P-63.1.3, P-68.2.5, P-62.2.1.2; of several N no name of the text shows both ways of the numbers)
     const onSilicon = w.kind === "atom" && this.m.atoms[w.atoms[0]].el === "Si" && (groups.every((g) => g.rank === CLASS.hydroxy) || (groups.length === 1 && groups[0].rank === CLASS.amine));
     const other = w.kind === "atom" && this.m.atoms[w.atoms[0]].el !== "C" && (!(groups.length === 0 || onSilicon) || hydrideUnsettled(this.m, w.atoms[0], true, () => true));
-    return { ...made, sure: made.sure && !doubt && !other && !kept && !(alike && !onSilicon && (ring || (ends > 0 && !silent))) && (ring?.sure ?? true) && !(row && !hydrazine && this.rowUnsettled(w)) && !(ring && even && silent && on.length + groups.length > 0) && !(ring?.added && silent) && !this.unsettled(groups, on.length) && !(w.kind === "chain" && w.atoms.some((x) => this.unread(x, from ?? undefined))) && !this.replaced(w, groups) };
+    return { ...made, sure: made.sure && !doubt && !other && !kept && !(alike && !onSilicon && (ring || (ends > 0 && !silent))) && (ring?.sure ?? true) && !(row && !hydrazine && this.rowUnsettled(w, diazene ? groups : [])) && !(lettered && (numbered.length > 0 || ends > 1)) && !(ring && even && silent && on.length + groups.length > 0) && !(ring?.added && silent) && !this.unsettled(groups, on.length) && !(w.kind === "chain" && w.atoms.some((x) => this.unread(x, from ?? undefined))) && !this.replaced(w, groups) };
   }
 
   /**
@@ -993,11 +995,11 @@ class Writer {
 
   /**
    * Whether another row of the same element is there, or another atom of it but N: which is the parent, or whether both are, is not settled here (P-51.3).
-   * Nor is it where a carbon on the row has =O or its like: that may be the senior group (P-64.1.2.1).
+   * Nor is it where a carbon on the row, but one of its endings' (`groups`), has =O or its like: that may be the senior group (P-64.1.2.1).
    */
-  private rowUnsettled(w: Way): boolean {
+  private rowUnsettled(w: Way, groups: readonly Group[]): boolean {
     const { el } = this.m.atoms[w.atoms[0]];
-    if (w.atoms.some((a) => this.near[a].some((n) => this.m.atoms[n.to].el === "C" && this.near[n.to].some((o) => o.order > 1 && this.m.atoms[o.to].el !== "C" && !w.atoms.includes(o.to))))) return true;
+    if (w.atoms.some((a) => this.near[a].some((n) => this.m.atoms[n.to].el === "C" && !groups.some((g) => g.carbon === n.to) && this.near[n.to].some((o) => o.order > 1 && this.m.atoms[o.to].el !== "C" && !w.atoms.includes(o.to))))) return true;
     return this.m.atoms.some((a, i) => a.el === el && !w.atoms.includes(i) && !this.near[i].some((n) => this.inRing(i, n.to)) && (el !== "N" || this.near[i].some((n) => !w.atoms.includes(n.to) && this.m.atoms[n.to].el === el)));
   }
 

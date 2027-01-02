@@ -61,7 +61,7 @@ const joinedBefore = (word: string, rest: string) => STEROID_AFTER.test(rest) ||
 const wordAfter = (words: readonly string[]) => new RegExp(`^(?:${words.join("|")})(?:[)\\]} ]|$)`);
 const ONE_PLACE_AFTER = wordAfter(ONE_PLACE);
 const RING_AFTER = wordAfter(ONE_PLACE_FOR_RING);
-export type Item = { /** It stands before the "perfluoro" of its parent, and keeps its hydrogens. */ beforePerfluoro?: true; /** A "phenyl" that begins a word of the parent's as well. */ held?: boolean; from: number; to: number; locants: string[] | null; n: number; group: Group | "acid hydrogen"; /** What joins two places, or one more bond between them: its word. */ bridge?: string; /** ... of a parent that is no steroid, flavonoid or lignan. */ anyParent?: true; /** An acyl word right after another group, and whether the two stand in the order of their letters (P-14.5). */ close?: { ordered: boolean }; /** Said to be on the parent's nitrogen, and only tried on the group after it. */ apart?: boolean; /** As `close`, of any other word without brackets or a place. */ strung?: { ordered: boolean } };
+export type Item = { /** It stands before the "perfluoro" of its parent, and keeps its hydrogens. */ beforePerfluoro?: true; /** A "phenyl" that begins a word of the parent's as well. */ held?: boolean; /** The number before an ester's group may be that group's own: "2-chloroethyl". */ either?: true; from: number; to: number; locants: string[] | null; n: number; group: Group | "acid hydrogen"; /** What joins two places, or one more bond between them: its word. */ bridge?: string; /** ... of a parent that is no steroid, flavonoid or lignan. */ anyParent?: true; /** An acyl word right after another group, and whether the two stand in the order of their letters (P-14.5). */ close?: { ordered: boolean }; /** Said to be on the parent's nitrogen, and only tried on the group after it. */ apart?: boolean; /** As `close`, of any other word without brackets or a place. */ strung?: { ordered: boolean } };
 export type Hydro = { from: number; to: number; locants: string[] | null; n: number };
 export type Stereo = { word: string } | { label: string; locant: string };
 export type Group = { /** "perfluoro" in it, and where: fluorine for every hydrogen on carbon of what stands after it. */ perfluoro?: number; stereo: Stereo[]; items: Item[]; core: Core; /** Said before its groups, of them and of the parent. */ isotopes?: Isotope[]; /** Its group stands right before it without brackets: "row" where it is a word that stands alone too, and can be meant to hold it. */ loose?: "bracket" | "acyl" | "row"; hydro?: Hydro[] };
@@ -203,13 +203,17 @@ export class Grammar {
   /** The groups of an ester, each a word of its own, then the acid (P-65.6.3.2.1). */
   private esters(at: number, groups: Item[], free = false): Whole[] {
     const out: Whole[] = [];
-    if (groups.length || free)
+    // (the groups of an ester all have their places or none has: in "2-chloroethyl ethyl benzene-1,2-dicarboxylate" the 2 is the chlorine's)
+    const mixed = groups.some((g) => g.either) && groups.some((g) => !g.locants && g.group !== "acid hydrogen");
+    if ((groups.length || free) && !mixed)
       for (const g of this.group(at)) if (g.end === this.low.length && roleOf(g.group.core) === "ester") out.push({ groups, name: g.group });
     for (const t of groups.length || free ? [{ n: 1, end: at }, ...this.words.times(at)] : [])
       for (const h of this.words.at(t.end, "acid hydrogen"))
         if (this.low[h.end] === " ") out.push(...this.esters(h.end + 1, [...groups, { from: at, to: h.end, locants: null, n: t.n, group: "acid hydrogen" }], free));
-    for (const { item, end } of this.item(at)) if (this.low[end] === " ") out.push(...this.esters(end + 1, [...groups, item], free));
-    for (const { group, end } of this.group(at))
+    const whole = this.group(at);
+    for (const { item, end } of this.item(at))
+      if (this.low[end] === " ") out.push(...this.esters(end + 1, [...groups, item.locants && whole.some((g) => g.end === end && g.group.items.length) ? { ...item, either: true } : item], free));
+    for (const { group, end } of whole)
       if (this.low[end] === " " && roleOf(group.core) === "substituent" && (group.items.length || group.stereo.length || this.words.locants(at) || this.words.said(at).length))
         out.push(...this.esters(end + 1, [...groups, { from: at, to: end, locants: null, n: 1, group }], free));
     return out;

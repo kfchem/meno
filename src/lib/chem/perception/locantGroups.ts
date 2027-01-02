@@ -87,9 +87,11 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
   const isOH = (o: number, on: number) => el(o) === "O" && hs(o) >= 1 && singles(o).every((x) => x === on) && (atoms[o].charge ?? 0) === 0;
   const isOminus = (o: number, on: number) => el(o) === "O" && (atoms[o].charge ?? 0) === -1 && singles(o).every((x) => x === on);
 
-  /** The N of a hydrazine that a carbonic C has on it, and the C's other N, O or S: both out of rings and without charge, and the other with C and H only. */
+  /** The N of a hydrazine or a diazene that a carbonic C has on it, and the C's other N, O or S: both out of rings and without charge, and the other with C and H only. */
   const onHydrazine = (c: number, hetero: readonly number[]): { at: number; beside: number } | null => {
-    if (hetero.length !== 2 || !hetero.every((x) => /^[NOS]$/.test(el(x)) && !inRing[x] && !atoms[x].charge && around[x].every((y) => y.order === 1))) return null;
+    const single = (x: number) => around[x].every((y) => y.order === 1);
+    const ofDiazene = (x: number) => el(x) === "N" && doubleTo(x, "N") != null;
+    if (hetero.length !== 2 || !hetero.every((x) => /^[NOS]$/.test(el(x)) && !inRing[x] && !atoms[x].charge && (single(x) || ofDiazene(x)))) return null;
     const next = (x: number) => around[x].map((y) => y.to).filter((y) => y !== c && el(y) !== "C" && el(y) !== "H");
     const at = hetero.find((x) => el(x) === "N" && next(x).length === 1);
     const beside = hetero.find((x) => x !== at);
