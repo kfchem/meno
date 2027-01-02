@@ -1238,7 +1238,14 @@ class Writer {
       const ends = mayEnd(i) ? 0 : Number.NEGATIVE_INFINITY;
       return own + Math.max(ends, ...this.near[i].filter((n) => n.to !== last && chain(n.to)).map((n) => along(n.to, i, last)));
     };
-    return this.m.atoms.some((_, i) => chain(i) && mayEnd(i) && along(i) > 3);
+    // (the carbon of a urea or a carbamate may end such a chain as the carbon of its amide or ester, one of its N or O in the chain: an amide is senior to urea, P-51.4.1.3)
+    const fromIt = (g: Group) => this.near[g.at].some((n) => {
+      if (n.order !== 1 || !out.delete(n.to)) return false;
+      const units = along(g.at);
+      out.add(n.to);
+      return units > 3;
+    });
+    return this.m.atoms.some((_, i) => chain(i) && mayEnd(i) && along(i) > 3) || own.some((g) => [CLASS.urea, CLASS.carbonicAcid, CLASS.carbonicEster].some((r) => r === g.rank) && fromIt(g));
   }
 
   /** Where the preferred name may be of a kind not built: every bond of a ring double, two amines on one carbon, and a methanediimine with one group, whose place the text does not show (P-62.3.1.4). */
