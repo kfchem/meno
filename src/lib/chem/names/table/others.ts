@@ -132,6 +132,8 @@ const DERIVED: Row[] = [
   ...["sulfuric diamid(e)", "sulfamid(e)"].map((w, i) => row(w, "functional", "O=S(=O)(N)N", "P-67.1.2.6.1", i ? "read" : "general", ["", "", "", "N", "N'"])),
   row("phosphinic amid(e)", "functional", "O=[PH2]N", "P-67.1.2.6", "general", ["", "P", "N"]),
   row("phosphonic diamid(e)", "functional", "O=[PH](N)N", "P-67.1.2.6", "general", ["", "P", "N", "N'"]),
+  row("nitrous amid(e)", "functional", "O=NN", "P-67.1.2.6.3", "general", ["", "", "N"]),
+  row("nitramid(e)", "functional", "O=[N+]([O-])N", "P-67.1.2.6.3", "general", ["", "", "", "N"]),
   row("phosphoric triamid(e)", "functional", "O=P(N)(N)N", "P-67.1.2.6", "general", ["", "", "N", "N'", "N''"]),
   row("phosphorous triamid(e)", "functional", "P(N)(N)N", "P-67.1.2.6", "general", ["", "N", "N'", "N''"]),
   row("phosphono", "prefix", "*P(=O)(O)O", "P-67.1.4.1.1", "preferred"),
@@ -202,6 +204,8 @@ export const KEPT_HYDROGEN = "hydrogen";
 /** An oxide of phosphane, with the ending of a ketone (P-74.2.1.4), and the row Si-O-Si (P-21.2.3.1), as they are written. */
 export const PHOSPHANE_OXIDE = "\u03bb5-phosphanone";
 export const ARSANE_OXIDE = "\u03bb5-arsanone";
+/** The amides of nitrous and of nitric acid, parents of their own (P-67.1.2.6.3). */
+export const NITROUS_AMIDE = "nitrous amide", NITRAMIDE = "nitramide";
 export const SILOXANE = "disiloxane";
 /** Acids that one group may hold several of, by element, =O, -OH and what the group is joined to: the word for one of them after "bis" (P-65.6.3.3.3.1, P-67.1.1.2). */
 export const ALIKE_ACIDS: Readonly<Record<string, string>> = { "P 1 2 O": "dihydrogen phosphate", "S 2 1 O": "hydrogen sulfate", "P 1 2 C": "phosphonic acid", "As 1 2 C": "arsonic acid", "B 0 2 C": "boronic acid" };

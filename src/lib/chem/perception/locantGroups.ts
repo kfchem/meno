@@ -463,7 +463,7 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
         add({ rank: CLASS.amine, name: "hydroxylamine", built: false, at: c, atoms: [c] });
         continue;
       }
-      if (onCarbon.length || ringN || s1.some((y) => el(y) === "Si" || el(y) === "B")) add({ rank: CLASS.amine, name: "amine", built: true, at: c, atoms: [c] });
+      if (onCarbon.length || ringN || s1.some((y) => /^(Si|Ge|Sn|Pb|B)$/.test(el(y)))) add({ rank: CLASS.amine, name: "amine", built: true, at: c, atoms: [c] });
     }
   }
   return out;

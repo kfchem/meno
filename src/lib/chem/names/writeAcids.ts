@@ -7,7 +7,7 @@
 import { identity, type IdentityInput } from "../identity";
 import { CLASS, groupsOf } from "../perception/locantGroups";
 import { MADE_WITH } from "./table/everyday";
-import { ALIKE_ACIDS, ARSANE_OXIDE, ATOM_ACIDS, ATOM_DERIVED, CYANIDIC, HALIDIC, KEPT_HYDROGEN, PHOSPHANE_OXIDE, POLYPHOSPHORIC, SILOXANE, THIO_ACIDS } from "./table/others";
+import { ALIKE_ACIDS, ARSANE_OXIDE, ATOM_ACIDS, ATOM_DERIVED, CYANIDIC, HALIDIC, KEPT_HYDROGEN, NITRAMIDE, NITROUS_AMIDE, PHOSPHANE_OXIDE, POLYPHOSPHORIC, SILOXANE, THIO_ACIDS } from "./table/others";
 
 export interface AtomParent {
   /** What the name ends with, and with groups before it in words of their own. */
@@ -58,6 +58,26 @@ function hydroxylamineOf(m: IdentityInput, near: readonly { to: number; order: n
   return beside.some((g) => g.rank <= CLASS.amine) ? null : { n, o, on };
 }
 
+/**
+ * The atoms of ON-NH2 or O2N-NH2 with groups of carbon on the amine, where that is the parent: "dimethylnitrous amide" (P-67.1.2.6.3). One of
+ * them, the amine in no ring (that is the ring's nitrogen) and with no acyl group, and no senior class beside it (P-41).
+ */
+function nitrousAmideOf(m: IdentityInput, near: Near): { n: number; x: number; oxygens: number[] } | null {
+  const el = (i: number) => m.atoms[i].el;
+  const found = m.atoms.flatMap((a, x) => {
+    const oxygens = near[x].filter((o) => el(o.to) === "O" && near[o.to].length === 1).map((o) => o.to);
+    const n = near[x].find((y) => el(y.to) === "N")?.to;
+    return a.el === "N" && n != null && near[x].some((o) => o.order === 2 && oxygens.includes(o.to)) && oxygens.length === near[x].length - 1 ? [{ n, x, oxygens }] : [];
+  });
+  if (found.length !== 1) return null;
+  const { n, x } = found[0];
+  const on = near[n].filter((y) => y.to !== x);
+  if (m.atoms[n].charge || !on.length || on.some((c) => c.order !== 1 || el(c.to) !== "C" || joined(near, c.to, n) || near[c.to].some((y) => y.order > 1 && el(y.to) !== "C"))) return null;
+  const ringed = m.atoms.map((_, i) => near[i].some((y) => joined(near, y.to, i, i)));
+  const beside = groupsOf(m.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, charge: a.charge })), m.bonds, ringed, true).filter((g) => !g.atoms.includes(n));
+  return beside.some((g) => g.rank < CLASS.nitrile) ? null : found[0];
+}
+
 /** The parents of this kind a structure may be named on, one but where it has several such acids none of which comes first. */
 export function atomParents(m: IdentityInput): AtomParent[] {
   const near = m.atoms.map((_, i) => m.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : [])));
@@ -68,6 +88,12 @@ export function atomParents(m: IdentityInput): AtomParent[] {
   });
   const ether = hydroxylamineOf(m, near);
   if (ether) return [{ word: HYDROXYLAMINE, esters: [], kept: 0, on: [{ atom: ether.o, groups: [ether.on] }], letters: true, room: 0, seen: like(new Map([[ether.n, { el: "C", hs: 3 }], [ether.o, { el: "C", hs: 2 }]])), after: CLASS.amine }];
+  const nitrous = nitrousAmideOf(m, near);
+  if (nitrous) {
+    const { n, x, oxygens: of } = nitrous;
+    const seen = like(new Map([[n, { el: "C", hs: (m.atoms[n].hs ?? 0) + 1 }], [x, { el: "Si", hs: 0 }], ...of.map((o) => [o, { el: "F", hs: 0 }] as const)]));
+    return [{ word: of.length > 1 ? NITRAMIDE : NITROUS_AMIDE, esters: [], kept: 0, on: [{ atom: n, groups: near[n].filter((y) => y.to !== x).map((y) => y.to) }], room: 0, seen, after: CLASS.urea }];
+  }
   const silicon = m.atoms.flatMap((a, i) => (a.el === "Si" ? [i] : []));
   const between = m.atoms.findIndex((a, i) => a.el === "O" && near[i].length === 2 && near[i].every((n) => el(n.to) === "Si"));
   if (between >= 0) {

@@ -1208,8 +1208,8 @@ class Writer {
     return found.length === 1 ? { row: found[0].row, part: this.part(found[0].c, found[0].o) } : null;
   }
 
-  /** Whether the name rests on what is not built: O and S in a row in a chain (P-68.4.2) but a peroxide or disulfide of a hydrocarbon chain and a hydroperoxy group, an amide of nitric or nitrous acid, which is senior to amines and imines (P-67.1.2.6.3), a double bond of a ring stated E or Z that has no descriptor, or a centre whose two like branches are told apart only by one being stated and the other not. */
-  unranked(): boolean {
+  /** Whether the name rests on what is not built: O and S in a row in a chain (P-68.4.2) but a peroxide or disulfide of a hydrocarbon chain and a hydroperoxy group, an amide of nitric or nitrous acid that is not the parent (`own`: the atom that is), which is senior to amines and imines (P-67.1.2.6.3), a double bond of a ring stated E or Z that has no descriptor, or a centre whose two like branches are told apart only by one being stated and the other not. */
+  unranked(own?: number): boolean {
     const chalcogen = (x: number) => /^(O|S|Se|Te)$/.test(this.m.atoms[x].el) && !this.near[x].some((n) => n.order > 1);
     const pair = (x: number, y: number) => this.near[x].some((n) => n.to !== y && this.peroxyOfChain(x, n.to));
     const large = (a: number, b: number) => {
@@ -1220,7 +1220,7 @@ class Writer {
     if (this.m.bonds.some((b, i) => (chalcogen(b.a) && chalcogen(b.b) && !this.inRing(b.a, b.b) && !pair(b.a, b.b) && !pair(b.b, b.a) && !this.hydroperoxy(b.a, b.b) && !this.hydroperoxy(b.b, b.a)) || (b.order === 2 && b.stereo && !this.sides.has(i) && large(b.a, b.b)))) return true;
     const oxo = (x: number) => this.near[x].some((n) => n.order === 2 && this.m.atoms[n.to].el === "O");
     const nitramide = (x: number) => this.m.atoms[x].el === "N" && !oxo(x) && this.near[x].every((n) => !this.inRing(x, n.to)) && this.near[x].some((n) => this.m.atoms[n.to].el === "N" && oxo(n.to));
-    if (this.m.atoms.some((_, x) => nitramide(x))) return true;
+    if (this.m.atoms.some((_, x) => x !== own && nitramide(x))) return true;
     const { orbit } = symmetryOrbits({ atoms: this.m.atoms.map((a) => ({ ...a, tetra: undefined })), bonds: this.m.bonds.map((b) => ({ ...b, stereo: undefined })) });
     const stated = [...this.centres.keys()];
     return stated.some((c) => orbit.some((o, x) => o === orbit[c] && !this.centres.has(x))) && stated.some((c) => new Set(this.near[c].map((n) => orbit[n.to])).size < this.near[c].length);
@@ -1625,7 +1625,7 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
     // (of its two hands the one whose first centre is R is written, P-93.1.3)
     if (groups.length && /[RS]/.exec(name.replace(/\b[A-QT-Z]\w*/g, ""))?.[0] === "S") ({ name, sure, way, bare } = new Writer(m, true, undefined, false, undefined, light?.heavy, apart, cage).name());
     const kind = groups[0] && ROWS.filter((r) => r.kind === "stereo")[groups[0].kind === "and" ? 0 : 1].word;
-    return { name: (kind ?? "") + name, sure: sure && !writer.unranked(), way, bare };
+    return { name: (kind ?? "") + name, sure: sure && !writer.unranked(own?.on[0].atom), way, bare };
   } catch (e) {
     if (e instanceof NoName) return { none: e.message };
     throw e;

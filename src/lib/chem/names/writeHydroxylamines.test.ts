@@ -1,9 +1,11 @@
 /**
- * Names on hydroxylamine with a group on its oxygen (P-68.3.1.1.1.2) and of amines with a nitroso group, which are for general use: the
- * preferred name is a nitrous amide's, in the order of the classes. Each name is worked out by the rule beside it.
+ * Names on hydroxylamine with a group on its oxygen (P-68.3.1.1.1.2) and on the amides of nitrous and nitric acid, which come
+ * before amines in the order of the classes. Each name is worked out by the rule beside it.
  */
 import { describe, expect, it } from "vitest";
+import { identity } from "../identity";
 import { smilesInput } from "../../layout/smilesInput";
+import { readName } from "./read";
 import { writeName } from "./write";
 
 const named = (smiles: string) => writeName(smilesInput(smiles)!);
@@ -25,11 +27,26 @@ describe("hydroxylamine with a group on its oxygen", () => {
   });
 });
 
-describe("an amine with a nitroso group", () => {
+describe("the amides of nitrous and nitric acid (P-67.1.2.6.3)", () => {
   const ROWS: [string, string][] = [
-    ["CN(C)N=O", "N-methyl-N-nitrosomethanamine"],
-    ["CCCCN(CC)N=O", "N-ethyl-N-nitrosobutan-1-amine"],
-    ["CN(N=O)c1ccccc1", "N-methyl-N-nitrosoaniline"],
+    ["CN(C)N=O", "dimethylnitrous amide"],
+    ["CNN=O", "methylnitrous amide"],
+    ["CCCCN(CC)N=O", "butyl(ethyl)nitrous amide"],
+    ["CN(N=O)c1ccccc1", "methyl(phenyl)nitrous amide"],
+    ["OCCN(CCO)N=O", "bis(2-hydroxyethyl)nitrous amide"],
+    ["NCCN(C)N=O", "(2-aminoethyl)(methyl)nitrous amide"],
+    ["CN(C)[N+](=O)[O-]", "dimethylnitramide"],
+    ["CN(CCl)[N+](=O)[O-]", "(chloromethyl)(methyl)nitramide"],
   ];
-  it.each(ROWS)("%s is %s, not said to be preferred", (smiles, name) => expect(named(smiles)).toEqual({ name, preferred: false }));
+  it.each(ROWS)("%s is %s", (smiles, name) => {
+    expect(named(smiles)).toEqual({ name, preferred: true });
+    const read = readName(name);
+    expect("readings" in read && read.readings[0].identity).toBe(identity(smilesInput(smiles)!).text);
+  });
+
+  it("is no parent beside an amide or an acid of carbon, which come first (P-41), nor with its nitrogen in a ring", () => {
+    expect(named("NC(=O)N(C)N=O")).toMatchObject({ name: "N-methyl-N-nitrosourea" });
+    expect(named("CN(N=O)CCC(=O)O")).toMatchObject({ name: expect.stringMatching(/propanoic acid$/) });
+    for (const smiles of ["CC(=O)N(C)N=O", "O=NN1CCCCC1", "CN(N=O)CCN(C)N=O"]) expect(JSON.stringify(named(smiles))).not.toMatch(/nitrous|nitramide/);
+  });
 });
