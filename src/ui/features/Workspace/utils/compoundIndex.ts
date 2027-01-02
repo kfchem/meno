@@ -131,7 +131,7 @@ export function indexPlaces(sha256: string): { label: string; place: LabelPlace 
 /** How many of a PDF's pages have been read for its numbers, and how many gone through, read or not (`past`), of how many: none where it has not been gone through. */
 export function indexProgress(sha256: string): { read: number; past: number; of: number } | null {
   const ix = indexes.get(sha256);
-  return ix?.of != null ? { read: ix.pages.size, past: ix.pages.size + (unreadNow.get(sha256) ?? 0), of: ix.of } : null;
+  return ix?.of != null ? { read: ix.pages.size, past: ix.pages.size + (unreadNow.get(sha256)?.size ?? 0), of: ix.of } : null;
 }
 
 /** The structures a number is set by in a PDF, as far as its figures have been read, in the order of its pages: none where none is. */
@@ -175,8 +175,8 @@ export function indexWhole(sha256: string): boolean {
 export type PageLabels = (page: number) => Promise<{ figure: Box; labels: CompoundLabel[]; picture?: boolean }[] | null>;
 
 const going = new Map<string, Promise<void>>();
-/** How many pages of each PDF could not be read, as it is gone through now or was last. */
-const unreadNow = new Map<string, number>();
+/** The pages of each PDF that could not be read, as it is gone through now or was last: one stopped and gone on with is still the same going through. */
+const unreadNow = new Map<string, Set<number>>();
 /** The PDFs the person stopped with pages left, till they ask for one again. */
 const stopped = new Set<string>();
 /** The PDFs whose index someone is waiting on - a number's card - each read on without waiting for the window to be idle. */
@@ -228,7 +228,7 @@ export function hurryIndex(sha256: string): void {
  * for a PDF: asked again while it goes, the same; a page that could not be
  * read is left, and gone through again the next time it is asked. Stopped
  * (`stopIndex`), it ends after the page under way; asked again, it goes on
- * with those left. Hurried
+ * with those not come to. Hurried
  * (`hurryIndex`), it waits for no idle moment, only yields - `next`, a task
  * of its own - between pages.
  */
@@ -251,10 +251,13 @@ export function indexPdf(
     }
     return now;
   }
-  unreadNow.delete(sha256);
+  // (the pages that could not be read tried again - not where it goes on from a stop: with those not come to, its percent from where it was)
+  if (!again) unreadNow.delete(sha256);
+  const unread = unreadNow.get(sha256) ?? new Set<number>();
+  unreadNow.set(sha256, unread);
   const run = (async () => {
     for (let p = 0; p < pages; p++) {
-      if (ix.pages.has(p)) continue;
+      if (ix.pages.has(p) || unread.has(p)) continue;
       // (waiting for the hands to rest, or - hurried, now or while it waits - only for the window's next turn)
       await new Promise<void>((go) => {
         if (hurried.has(sha256)) return next(go);
@@ -265,7 +268,7 @@ export function indexPdf(
       if (stopped.has(sha256)) return;
       const figures = await readPage(p).catch(() => null);
       if (!figures) {
-        unreadNow.set(sha256, (unreadNow.get(sha256) ?? 0) + 1);
+        unread.add(p);
         readTold(sha256, true);
         continue;
       }

@@ -5,7 +5,7 @@
  * time the pointer is over it.
  */
 import { letterAt, marksBetween, type PageText } from "../../../../lib/pdf/text";
-import { indexPdf } from "./compoundIndex";
+import { indexPdf, indexStopped } from "./compoundIndex";
 import { mentionAt } from "./compoundMentions";
 import { pdfPageLabels } from "./pdfStructures";
 import { pdfNamed } from "./pdfAnalysis";
@@ -37,7 +37,7 @@ const indexed = new Set<string>();
 /** A PDF's compounds' numbers read through in idle time, from the first time the pointer is over it: once a PDF - one the person stopped is not begun again so (components/CompoundCard has *Go on*). `name`, the PDF's, for what is said of it being analyzed. */
 export function indexOnce(sha256: string, pages: number, name?: string): void {
   if (name) pdfNamed(sha256, name);
-  if (indexed.has(sha256)) return;
+  if (indexed.has(sha256) || indexStopped(sha256)) return;
   indexed.add(sha256);
   void indexPdf(sha256, pages, pdfPageLabels(sha256));
 }

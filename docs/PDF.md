@@ -3246,7 +3246,9 @@ it says where the chemist reads.
   set keeps its rows. Nothing begins it again by itself - not the pointer
   over the PDF, not a set's next turn, not a conversation's call, which is
   told that the person stopped it (`indexStopped`). What waited for the rest
-  says so and offers *Go on*, which reads the pages left: a number's card
+  says so and offers *Go on*, which reads the pages not come to, from the
+  percent it was stopped at - one that could not be read is not tried again
+  in the same going: a number's card
   ("Not found yet: the analysis of this PDF was stopped.") and the head of
   the set's table ("12 compounds · analysis stopped at 35 %"). *Compounds as
   a set* chosen again goes on too. A set of several PDFs goes on with the

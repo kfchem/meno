@@ -8,6 +8,7 @@ import { useNotices } from "../../../notices";
 import { usePdfAnalyses } from "../../../pdfAnalyses";
 import { usePresentingWindow } from "../../../presenting";
 import { analyzedPercent, forgetIndex, hurryIndex, indexGoing, indexPdf, indexProgress, indexStopped, labelPlaces, onIndexGrown, stopIndex, type PageLabels } from "./compoundIndex";
+import { indexOnce } from "./compoundLens";
 import { analysisNoticeId, pdfNamed } from "./pdfAnalysis";
 
 const SHA = "a".repeat(64);
@@ -158,6 +159,41 @@ describe("a PDF's analysis stopped", () => {
     await again;
     expect(begun).toEqual([0, 1, 2]);
     expect(pill()).toBeUndefined();
+  });
+
+  it("goes on from the percent it was stopped at, past a page that could not be read, which is tried again the next time it is asked for", async () => {
+    const { read, next, begun } = pages([0]);
+    const first = indexPdf(SHA, 4, read, now, now);
+    await next();
+    await vi.waitFor(() => expect(begun).toEqual([0, 1]));
+    stopIndex(SHA);
+    await next();
+    await first;
+    const at = analyzedPercent(indexProgress(SHA)!);
+    expect(at).toBe(50);
+    const again = indexPdf(SHA, 4, read, now, now);
+    expect(pill()?.percent).toBe(at);
+    await next();
+    expect(pill()?.percent).toBe(75);
+    await next();
+    await again;
+    expect(begun).toEqual([0, 1, 2, 3]);
+    expect(notice()?.text).toBe("1 of 4 pages could not be analyzed.");
+    const last = indexPdf(SHA, 4, read, now, now);
+    await next();
+    await last;
+    expect([begun[4], indexProgress(SHA)]).toEqual([0, { read: 4, past: 4, of: 4 }]);
+  });
+
+  it("is not begun again by the pointer coming over the PDF, for the first time too", async () => {
+    const { read, next, begun } = pages();
+    const first = indexPdf(SHA, 3, read, now, now);
+    await vi.waitFor(() => expect(begun).toEqual([0]));
+    stopIndex(SHA);
+    await next();
+    await first;
+    indexOnce(SHA, 3, "paper.pdf");
+    expect([indexGoing(SHA), indexStopped(SHA), pill()]).toEqual([false, true, undefined]);
   });
 
   it("goes on in the same going where it is asked for while the page under way is read still", async () => {
