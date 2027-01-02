@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { holdShowsAfterMs, longPressMs } from "../longPress";
-import { holdProgress } from "./held";
+import { holdProgress, holdShowsAfterMs, longPressMs } from "../longPress";
 
 /**
  * 0.1.11 (the maintainer, 2026-10-13): a click on an atom glowed, every

@@ -8,6 +8,19 @@ export const longPressMs = (): number => LONG_PRESSES[useAppSettings.getState().
 export const holdShowsAfterMs = (): number => Math.min(LONG_PRESS_SHOW_MS, longPressMs() - LONG_PRESS_SPREAD_MS);
 
 /**
+ * How far a press held still has come, 0 to 1, at `now`: nothing for its
+ * first part (`holdShowsAfterMs`), then on to the long press - and no further once
+ * it is let go (`letAt`). Its light fades from there: a click, let go
+ * before anything shows, shows nothing as it fades (it glowed on every
+ * click, the time running on in the fade).
+ */
+export function holdProgress(start: number, now: number, letAt?: number): number {
+  const t = Math.min(now, letAt ?? now) - start;
+  const after = holdShowsAfterMs();
+  return Math.min(1, Math.max(0, (t - after) / (longPressMs() - after)));
+}
+
+/**
  * How long a press on an atom held still takes to be a long press, in ms -
  * none with Option or Alt held: that press is the one-click bond's, and a
  * press made slowly with it never selects the structure instead (the

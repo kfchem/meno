@@ -1,7 +1,7 @@
 import { stereoSaidRows } from "../utils/stereoSaid";
 import { useNoPaper } from "../pageParts";
 import { lowestElsewhere } from "../utils/lowest";
-import { holdProgress } from "./held";
+import { holdProgress } from "../longPress";
 import PageHtml from "./PageHtml";
 import MeasureField from "./MeasureField";
 import { useFrame, useThree } from "@react-three/fiber";
