@@ -7,7 +7,7 @@
  */
 import { cipLabels } from "../cip";
 import { hydrogensFolded, identity, type IdentityInput } from "../identity";
-import { TIE_BRIDGE_MOST, TIE_FUSED_MOST, tiesOf, type Tie } from "../perception/stereo/ties";
+import { tiesOf, type Tie } from "../perception/stereo/ties";
 
 type Hand = { neighbours: readonly number[]; volume: 1 | -1 };
 /** The sense of `hand` with its neighbours in the order `order`, a hydrogen or a fourth group not named there first. */
@@ -16,39 +16,8 @@ function sense(hand: Hand, order: readonly number[]): 1 | -1 {
   return at.reduce((v, a, i) => at.slice(i + 1).reduce((w, b) => (b < a ? -w : w), v), hand.volume as number) as 1 | -1;
 }
 
-/**
- * The ties between its centres that say one thing only. Where a bridgehead's fourth group leads to the other one as well, as short a way as a
- * bridge (bicyclo[2.2.2]octane with -CH2-O- from 2 to 4), the three bridges can be chosen in more than one way, and two of them may make the one
- * bridgehead stand both ways to the other: such a pair says nothing by itself, and which way was found first hangs on the order of the atoms.
- */
-function sureTies(m: IdentityInput): Tie[] {
-  const near: number[][] = m.atoms.map(() => []);
-  for (const b of m.bonds) {
-    near[b.a].push(b.b);
-    near[b.b].push(b.a);
-  }
-  return tiesOf(m).filter(({ a, b, ta, tb, metal }) => {
-    if (metal != null) return false;
-    if (near[a].length > 4 || near[b].length > 4) return true;
-    const ways: number[][] = [];
-    const from = (way: number[]) => {
-      for (const y of near[way.length ? way[way.length - 1] : a]) {
-        if (y === b && way.length) ways.push(way);
-        else if (y !== a && y !== b && !way.includes(y) && way.length < TIE_BRIDGE_MOST) from([...way, y]);
-      }
-    };
-    from([]);
-    const fused = ta.includes(b);
-    const way = (firsts: readonly number[], lasts: readonly number[]) => sense({ neighbours: near[a], volume: 1 }, firsts) * sense({ neighbours: near[b], volume: 1 }, lasts);
-    const said = way(ta, tb);
-    const apart = (p: readonly number[], q: readonly number[]) => !p.some((x) => q.includes(x));
-    return ways.every((p, i) => ways.slice(i + 1).every((q, j) => {
-      if (!apart(p, q)) return true;
-      if (fused) return p.length + q.length > TIE_FUSED_MOST || way([b, p[0], q[0]], [a, p[p.length - 1], q[q.length - 1]]) === said;
-      return ways.slice(i + j + 2).every((r) => !apart(p, r) || !apart(q, r) || way([p[0], q[0], r[0]], [p, q, r].map((x) => x[x.length - 1])) === said);
-    }));
-  });
-}
+/** The ties between its centres but those on a metal. */
+const sureTies = (m: IdentityInput): Tie[] => tiesOf(m).filter((t) => t.metal == null);
 
 /**
  * The hands at the other ends of its cages and small fused rings, each where only one end has its hand, and from there on to the next. Found

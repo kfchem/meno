@@ -17,7 +17,7 @@ import { HELD_TWICE, KEPT_HYDROGEN, METHYLENE_WITH_GROUPS, PHOSPHANE_OXIDE, SULF
 import { NUMBER_FIRST } from "./table/lipids";
 import { ofSeniorAcid } from "./writeEsters";
 import { hydrideUnsettled } from "./writeHydrides";
-import { aminoAcidWritten, peptideWritten, type Groups } from "./writePeptides";
+import { aminoAcidWritten, endOfAminoAcid, peptideWritten, type Groups } from "./writePeptides";
 import { sameButForCharge } from "./amidinium";
 import { flavyliumPlain, flavyliumWritten } from "./writeFlavylium";
 import { drawnTwoWays, lettersUp, ionWritten, saltWritten, type Charges, type Likeness } from "./writeSalts";
@@ -1995,11 +1995,15 @@ function multipliedName(m: IdentityInput, writer: Writer): { name: string; sure:
   return readsBack(name, m) ? { name, sure: own.sure && middle.sure && !/[EZ]\)-ethene-/.test(word) && settled && !amino && !writer.otherKind(whole.principal) } : null;
 }
 
+/** A structure with the double bonds of its aromatic rings drawn. */
+function doublesDrawn(folded: IdentityInput): IdentityInput {
+  const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;
+  return orders ? { ...folded, bonds: folded.bonds.map((b, i) => ({ ...b, order: orders[i] })) } : folded;
+}
+
 /** A peptide's name, or by `aminoAcidWritten` that of an amino acid alone, before it is read back; null where the structure is none, or a group on it has no name. */
 function peptideDrafted(input: IdentityInput, written = peptideWritten, whole?: Whole): string | null {
-  const folded = hydrogensFolded(input);
-  const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;
-  const m: IdentityInput = orders ? { ...folded, bonds: folded.bonds.map((b, i) => ({ ...b, order: orders[i] })) } : folded;
+  const m = doublesDrawn(hydrogensFolded(input));
   if (unsaid(m)) return null;
   let writer: Writer;
   let places: Places | undefined;
@@ -2017,7 +2021,7 @@ function peptideDrafted(input: IdentityInput, written = peptideWritten, whole?: 
   try {
     // (the parent of the whole needs no name here, so a long chain is no matter of its numbers)
     writer = new Writer(m, false, undefined, true, whole);
-    return written(m, { name: (x, from) => writer.part(x, from).text, cited: placed, centre: (x) => writer.centres.get(x), open: (x) => (places ??= openIn(m)).centre(x) === "open", times: (n) => times(n, false), lower: (p, q) => lower(ranks(p), ranks(q)) });
+    return written(m, { name: (x, from) => writer.part(x, from).text, cited: placed, centre: (x) => writer.centres.get(x), open: (x) => (places ??= openIn(m)).centre(x) === "open", times: (n) => times(n, false), lower: (p, q) => lower(ranks(p), ranks(q)), cut: !!whole });
   } catch (e) {
     if (e instanceof NoName) return null;
     throw e;
@@ -2127,9 +2131,7 @@ function aminoDrafted(input: IdentityInput, fourOnN: Charges = false): ByClass |
 /** The name of a phospholipid, or of coenzyme A with what is on its sulfur, or of an ion or a salt of one, before it is read back. */
 function lipidDrafted(input: IdentityInput): ByClass | { none: string } {
   if (!input.atoms.some((a) => a.el === "P")) return { none: say.noName };
-  const folded = hydrogensFolded(input);
-  const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;
-  const m: IdentityInput = orders ? { ...folded, bonds: folded.bonds.map((b, i) => ({ ...b, order: orders[i] })) } : folded;
+  const m = doublesDrawn(hydrogensFolded(input));
   const none = unsaid(m, "cations");
   if (none === say.noSeveral) return saltByClass(m, lipidDrafted, say.noName) ?? { none: say.noName };
   if (none || m.groups?.length) return { none: none ?? say.noConfiguration };
@@ -2154,9 +2156,7 @@ const flavyliumByClass = (m: IdentityInput): ByClass | null => {
 
 /** A steroid's name before it is read back, or a sugar's or a nucleoside's. */
 function steroidDrafted(input: IdentityInput, fourOnN: Charges = false): ByClass | { none: string } {
-  const folded = hydrogensFolded(input);
-  const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;
-  const m: IdentityInput = orders ? { ...folded, bonds: folded.bonds.map((b, i) => ({ ...b, order: orders[i] })) } : folded;
+  const m = doublesDrawn(hydrogensFolded(input));
   const none = unsaid(m, fourOnN);
   if (none === say.noSeveral) {
     return saltByClass(m, steroidDrafted, say.noSteroid, flavyliumByClass) ?? { none: say.noSteroid };
@@ -2251,7 +2251,7 @@ function bySystem(input: IdentityInput): NameWritten {
   }
   if (!made) return { none: light ? say.noIsotopes : say.noName };
   // (no name of a compound without carbon is said to be the preferred one, P-12.2)
-  return { name: made.name, preferred: made.sure && input.atoms.some((a) => a.el === "C") && !oxideBeside(input, made.name) && !("name" in lipidDrafted(input)) && ![natural, ofAminoAcid, onNamedSkeleton].some((of) => of(hydrogensFolded(light?.plain ?? input))) };
+  return { name: made.name, preferred: made.sure && input.atoms.some((a) => a.el === "C") && !oxideBeside(input, made.name) && !("name" in lipidDrafted(input)) && ![natural, ofAminoAcid, onNamedSkeleton, (m: IdentityInput) => endOfAminoAcid(doublesDrawn(m))].some((of) => of(hydrogensFolded(light?.plain ?? input))) };
 }
 
 /** Of the names of a structure, which way it is made: by the systematic rules, or by those of its class (steroids, sugars, peptides and the others of P-100). */

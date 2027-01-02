@@ -515,18 +515,20 @@ function amideRead(name: string, last: number, read: (text: string) => Read): Re
     const end = AMIDE_OF.find(([e]) => said.toLowerCase().endsWith(e));
     if (!end) return null;
     const group = said.slice(0, -end[0].length);
-    return group || end[0] === "anilide" ? read(group + end[1]) : { ways: [AMMONIA] };
+    return group || end[2] !== "ammonia" ? read(group + end[1]) : { ways: [AMMONIA] };
   };
   // (a number is the amine's own where it can be: "4-nitroanilide")
   const side = SIDE.exec(word);
   const own = amine(word);
   const bare = side && amine(side[2]);
-  const placed = bare && (!own || "stopped" in own || sameOne(own, bare)) ? side : null;
+  // (of a hydrazide "2-" is the hydrazine's: "2-phenylhydrazide")
+  const hydrazide = AMIDE_OF.some(([e, , of]) => of === "two nitrogens" && word.toLowerCase().replace(/\)$/, "").endsWith(e));
+  const placed = bare && (!own || "stopped" in own || (!hydrazide && sameOne(own, bare))) ? side : null;
   const made = placed ? bare : own;
   if (!made || "stopped" in made || (placed && made.ways.length > 1)) return null;
   const base = read(before);
   if ("stopped" in base) return base;
-  const ways = base.ways.flatMap((m) => made.ways.flatMap((a) => amideOf(m, placed ? sideOf(m, lettered(placed[1])) : only(acidic(m)), a) ?? []));
+  const ways = base.ways.flatMap((m) => made.ways.flatMap((a) => amideOf(m, placed ? sideOf(m, lettered(placed[1])) : only(acidic(m)), a, hydrazide ? hydrazideOn(a, !placed && /\d/.test(word)) : undefined) ?? []));
   return ways.length ? { ways: once(ways) } : { stopped: { said: say.noDerivative(word, before), at: last, to: name.length } };
 }
 
