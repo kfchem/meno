@@ -16,16 +16,16 @@ const minus = (t: string) => t.replace(/-/g, "\u2212");
 /** A formula's text with its digits low and its charge high; a nuclide's number before its symbol high. */
 export function formulaRuns(formula: string): SetRun[] {
   const out: SetRun[] = [];
-  // (one sign at the end is a charge of one, the digits before it the last atom's count: C2H3O2-)
-  const charge = /[+-]$/.exec(formula)?.[0] ?? "";
-  const rest = charge ? formula.slice(0, -1) : formula;
+  // (its charge as `lib/chem/masses` writes it, the sign first - O4S-2 - and as it is drawn, the number first)
+  const charge = /([+-])(\d*)$/.exec(formula);
+  const rest = charge ? formula.slice(0, charge.index) : formula;
   for (const m of rest.matchAll(/\[(\d+)([A-Z][a-z]?)\]|(\d+)|(\D)/g)) {
     if (m[1]) out.push({ text: "[" }, { text: m[1], set: "high" }, { text: `${m[2]}]` });
     else if (m[3]) out.push({ text: m[3], set: "low" });
     else if (out.length && !out[out.length - 1].set) out[out.length - 1].text += m[4];
     else out.push({ text: m[4] });
   }
-  if (charge) out.push({ text: minus(charge), set: "high" });
+  if (charge) out.push({ text: charge[2] + minus(charge[1]), set: "high" });
   return out;
 }
 
@@ -45,7 +45,7 @@ export function propertyRows(part: Model): PropertyRow[] {
       : { key, label: [{ text: label }], value: [{ text: of.text }], copy: { name: `Copy ${name}`, text: of.text }, line: `${label}: ${of.text}` };
   const plain = minus(m.formula);
   return [
-    { ...row("formula", "Formula", "formula", { text: plain }), value: chargedFormula(m.formula, m.charge) },
+    { ...row("formula", "Formula", "formula", { text: plain }), value: formulaRuns(m.formula) },
     row("weight", "Mol. wt.", "molecular weight", m.weight),
     row("exactMass", "Exact mass", "exact mass", m.exactMass),
     // (as an experimental part has it: Anal. Calcd: C, 52.14; H, 13.13)
@@ -62,14 +62,6 @@ export function propertyRows(part: Model): PropertyRow[] {
       };
     }),
   ];
-}
-
-/** `formula` set, its charge's digits high with its sign where it is more than one: SO4 2-. */
-function chargedFormula(formula: string, charge: number): SetRun[] {
-  const n = Math.abs(charge);
-  if (n < 2) return formulaRuns(formula);
-  const body = formula.slice(0, formula.length - `${n}+`.length);
-  return [...formulaRuns(body), { text: minus(formula.slice(body.length)).trim(), set: "high" }];
 }
 
 /** A chip to draw: the atom that says it, its structure's atoms by their places in the drawing, and its rows. */

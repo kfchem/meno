@@ -33,6 +33,11 @@ describe("what a structure's chip says", () => {
     expect(said(formulaRuns("C2H3O2-"))).toBe("Clow(2)Hlow(3)Olow(2)high(\u2212)");
     expect(said(formulaRuns("C5[13C]H12O6"))).toBe("Clow(5)[high(13)C]Hlow(12)Olow(6)");
   });
+  it("sets a charge of two as it is drawn, the number before the sign, the last atom's count still low", () => {
+    expect(said(formulaRuns("O4S-2"))).toBe("Olow(4)Shigh(2\u2212)");
+    expect(said(formulaRuns("Ca+2"))).toBe("Cahigh(2+)");
+    expect(said(formulaRuns("CO3-2"))).toBe("COlow(3)high(2\u2212)");
+  });
   it("is one row with the reason where the structure has no numbers, and nothing of it is copied as a value", () => {
     const rows = propertyRows({ atoms: [atom(1, "C", 0), atom(2, "R#", 1)], bonds: [{ id: 1, a: 1, b: 2, order: 1 }] } as unknown as Model);
     expect(rows).toHaveLength(1);
@@ -52,11 +57,13 @@ describe("when the numbers are asked for", () => {
     const read = propertiesReader(rowsOf);
     let model = page();
     // (each ethanol has ids of its own, so each is asked once)
-    expect(read(model)).toHaveLength(20);
+    const first = read(model);
+    expect(first).toHaveLength(20);
     expect(rowsOf).toHaveBeenCalledTimes(20);
     for (let f = 0; f < 60; f++) {
       model = { ...model, atoms: model.atoms.map((a) => (a.id < 10 ? { ...a, x: a.x + 0.1 } : a)) };
-      read(model);
+      // (the very chips: the structures are not told apart again)
+      expect(read(model)).toBe(first);
     }
     expect(rowsOf).toHaveBeenCalledTimes(20);
     const edited = { ...model, atoms: model.atoms.map((a) => (a.id === 3 ? { ...a, el: "S" } : a)) };
