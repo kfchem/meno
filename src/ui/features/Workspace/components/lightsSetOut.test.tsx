@@ -20,6 +20,7 @@ import PushArrows2D from "./PushArrows2D";
 import Shapes2D from "./Shapes2D";
 import { mountedOn } from "./pageMounted.fixture";
 import { levelStep, lightStep, restingAt, unlit } from "./ringTiming";
+import { ROUND } from "./roundLight";
 
 vi.mock("../../../fonts/typefaces", async (real) => ({ ...(await real<object>()), useLabelFontUrl: () => "a.woff", useCutUrls: () => ({ "": "a.woff" }), useTypefaces: () => 0 }));
 vi.mock("@react-three/drei", () => ({ Text: () => null }));
@@ -120,7 +121,7 @@ describe("everything selected together", () => {
         const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
         if (!m?.color || Array.isArray(m)) return;
         if (m.color.equals(blue)) out.set(m, m.opacity);
-        else if (m.visible && !m.transparent && (o as THREE.Mesh).geometry?.type === "PlaneGeometry") out.set(m, 1 - m.color.r);
+        else if (m.visible && !m.transparent && (o as THREE.Mesh).geometry === ROUND) out.set(m, 1 - m.color.r);
       });
       return out;
     };

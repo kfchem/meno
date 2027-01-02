@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { useEffect, useMemo, useState } from "react";
 import { useThree } from "@react-three/fiber";
 import { ALPHA, COLORS } from "../../../theme/colors";
+import { ROUND, ROUNDED_AT } from "./roundLight";
 import { SHADE } from "./selectionShade";
 import { HELD_FADE_MS, heldShows, type Held } from "./held";
 import { holdProgress } from "../longPress";
@@ -12,9 +13,11 @@ const VERTEX = /* glsl */ `
 uniform vec2 uMiddle;
 uniform vec2 uSize;
 varying vec2 vAt;
+${ROUNDED_AT}
 void main() {
-  vAt = uMiddle + position.xy * uSize;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vec2 at = roundedAt(position.xy, modelMatrix);
+  vAt = uMiddle + at * uSize;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 0.0, 1.0);
 }
 `;
 // language=GLSL
@@ -40,9 +43,10 @@ void main() {
  * it is taken hold of - and going once it is let go. `b` and `at` are in
  * the frame of what it is drawn in, turned with it; `z`, how far over it;
  * `reach`, how far from `at` the light goes as the hold is done, where it
- * is one of many lit together.
+ * is one of many lit together; `corner`, how round its corners are:
+ * not at all over a thing that is square itself; words' are.
  */
-export function HeldLight({ b, at, held, now, z = 0.45, reach }: { b: { x0: number; x1: number; y0: number; y1: number }; at: { x: number; y: number }; held: Held; now: number; z?: number; reach?: number }) {
+export function HeldLight({ b, at, held, now, z = 0.45, reach, corner = 0 }: { b: { x0: number; x1: number; y0: number; y1: number }; at: { x: number; y: number }; held: Held; now: number; z?: number; reach?: number; corner?: number }) {
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -54,6 +58,7 @@ export function HeldLight({ b, at, held, now, z = 0.45, reach }: { b: { x0: numb
           uSoft: { value: 1 },
           uOpacity: { value: 0 },
           uColor: { value: new THREE.Color(COLORS.highlight) },
+          roundMost: { value: 0 },
         },
         vertexShader: VERTEX,
         fragmentShader: FRAGMENT,
@@ -73,15 +78,14 @@ export function HeldLight({ b, at, held, now, z = 0.45, reach }: { b: { x0: numb
   material.uniforms.uMiddle.value.set(middle.x, middle.y);
   material.uniforms.uSize.value.set(b.x1 - b.x0, b.y1 - b.y0);
   material.uniforms.uAt.value.set(at.x, at.y);
+  material.uniforms.roundMost.value = corner;
   material.uniforms.uReach.value = (far + soft) * (1 - (1 - u) ** 3);
   material.uniforms.uSoft.value = soft;
   material.uniforms.uOpacity.value = ALPHA.highlight * SHADE * fade;
   if (fade <= 0) return null;
   return (
     // (a light, never pressed: what lies under it is - words' edges, still pressed as it fades)
-    <mesh position={[middle.x, middle.y, z]} scale={[b.x1 - b.x0, b.y1 - b.y0, 1]} material={material} raycast={NO_RAYCAST}>
-      <planeGeometry args={[1, 1]} />
-    </mesh>
+    <mesh position={[middle.x, middle.y, z]} scale={[b.x1 - b.x0, b.y1 - b.y0, 1]} geometry={ROUND} material={material} raycast={NO_RAYCAST} />
   );
 }
 
@@ -91,7 +95,7 @@ export function HeldLight({ b, at, held, now, z = 0.45, reach }: { b: { x0: numb
  * callback, the part itself not drawn again - and `gone` told once it no
  * longer shows, the part then at rest.
  */
-export function HeldGlow({ held, b, at, z, gone }: { held: Held; b: { x0: number; x1: number; y0: number; y1: number }; at: { x: number; y: number }; z?: number; gone: () => void }) {
+export function HeldGlow({ held, b, at, z, corner, gone }: { held: Held; b: { x0: number; x1: number; y0: number; y1: number }; at: { x: number; y: number }; z?: number; corner?: number; gone: () => void }) {
   const invalidate = useThree((s) => s.invalidate);
   const [now, setNow] = useState(() => performance.now());
   usePartFrame(() => {
@@ -103,5 +107,5 @@ export function HeldGlow({ held, b, at, z, gone }: { held: Held; b: { x0: number
     setNow(t);
     invalidate();
   });
-  return heldShows(held, now) ? <HeldLight b={b} at={at} held={held} now={now} z={z} /> : null;
+  return heldShows(held, now) ? <HeldLight b={b} at={at} held={held} now={now} z={z} corner={corner} /> : null;
 }

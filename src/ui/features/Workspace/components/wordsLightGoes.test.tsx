@@ -70,7 +70,7 @@ async function page() {
   const lights = () => {
     const out: { s: number; w: number; x: number }[] = [];
     three.scene.traverse((o) => {
-      if (o instanceof THREE.Mesh && o.renderOrder === 5) out.push({ s: (o.material as THREE.MeshBasicMaterial).opacity / LIT, w: (o.geometry as THREE.PlaneGeometry).parameters.width, x: o.position.x });
+      if (o instanceof THREE.Mesh && o.renderOrder === 5) out.push({ s: (o.material as THREE.MeshBasicMaterial).opacity / LIT, w: o.scale.x, x: o.position.x });
     });
     return out;
   };

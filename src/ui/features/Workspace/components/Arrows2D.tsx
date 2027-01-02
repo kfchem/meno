@@ -20,7 +20,7 @@ import { placeOver } from "../utils/stepPutIn";
 import { headAimed } from "../utils/wordsTyped";
 import { copyTakesOver, pressWithKeys, withKeys } from "../utils/dragCopy";
 import { waitsToSee } from "../utils/pressKeys";
-import { strokeTriangles } from "../../../../lib/chem/shapes";
+import { lineLight } from "./lineLight";
 import { dragSelection } from "../utils/dragSelection";
 import { holdOrMove, watchHold } from "../utils/holdPress";
 import { pressMovedUnder } from "./viewGoal";
@@ -775,7 +775,7 @@ function ArrowLightDrawn({ points, shown, gone }: { points: readonly { x: number
   });
   const key = JSON.stringify(points);
   const geometry = useMemo(() => {
-    const t = strokeTriangles(points, false, 2 * pageLength(LIT_PX));
+    const t = lineLight(points, false, 2 * pageLength(LIT_PX));
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(t.positions.flatMap((v, i) => (i % 2 ? [v, 0] : [v])), 3));
     g.setIndex(t.indices);

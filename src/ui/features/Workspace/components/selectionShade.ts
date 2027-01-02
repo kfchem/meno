@@ -1,6 +1,7 @@
 import { ALPHA, COLORS } from "../../../theme/colors";
 import { easeOut } from "../../../theme/motion";
 import { ATOM_HOVER_RING_RADIUS_RATIO } from "../constants";
+import { PAGE_PX } from "../utils/pageScale";
 
 /** How strongly what is selected is shaded, against the hover highlight's. */
 export const SHADE = 0.45;
@@ -27,6 +28,10 @@ export const SELECTION_SHADE = overWhite(COLORS.highlight, ALPHA.highlight * SHA
  */
 export const DISC_OF_BOND = ATOM_HOVER_RING_RADIUS_RATIO;
 export const BAND_OF_DISC = 1.1;
+/** How round the corners of a light over words, numbers or a charge are, on the page: as the frame of the menu a right click opens (`rounded-md`), 6 of the page's pixels. */
+export const CORNER = 6 * PAGE_PX;
+/** The radius of such a light's corners (./roundLight draws it): `most`, and at most half the shorter side of what is lit - nothing, where it lies over a thing that is square itself. */
+export const lightCorner = (w: number, h: number, most = CORNER): number => Math.max(0, Math.min(most, w / 2, h / 2));
 /**
  * A bond's round end where its atom is not shaded - a bond selected
  * without its atoms - as a share of an atom's disc's radius: a disc as wide
