@@ -60,7 +60,7 @@ describe("a fused system named from its parts", () => {
     ["the same rule with two rings: N 1,4,6,9 either way round, 4 or 6 where they meet", "7-methyl-5H-imidazo[2,1-b][1,3,5]triazepine", "C1N=C(C)C=NC2=NC=CN12"],
   ])("not said to be preferred - %s: %s", (_, name, smiles) => expect(writeName(smilesInput(smiles))).toEqual({ name, preferred: false }));
 
-  it.each([
-    ["two parts on a part that is put on the last", "c1occ2c1-c1ccccc1C=Cc1ccccc1-2"],
-  ])("not written: %s", (_, smiles) => expect(writeName(smilesInput(smiles))).toHaveProperty("none"));
+  // (by hand: 19 atoms in the two bridges' ring, the furan and the two benzene rings closed by the three others; a fused name there is none for yet)
+  it("two parts on a part that is put on the last: by von Baeyer's descriptor, not said to be preferred", () =>
+    expect(writeName(smilesInput("c1occ2c1-c1ccccc1C=Cc1ccccc1-2"))).toEqual({ name: "4-oxatetracyclo[13.4.0.0^2,6.0^7,12]nonadeca-1(19),2,5,7,9,11,13,15,17-nonaene", preferred: false }));
 });

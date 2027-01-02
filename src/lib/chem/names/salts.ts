@@ -129,6 +129,8 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
   const cations: Part[] = [];
   let at = 0;
   for (let end = text.indexOf(" "); end >= 0; end = text.indexOf(" ", at)) {
+    // (an anion of several words whose first is a metal's too: "lithium aluminium hydride")
+    if (cations.length && !("stopped" in ionAt(at, name.length, "anion"))) break;
     const whole = text.lastIndexOf(" ");
     // (a cation with a sugar on it is of several words too: "cyanidin 3-O-beta-D-glucopyranoside chloride")
     const sweet = !cations.length && whole > end && /oside\)?$/.test(text.slice(end, whole)) ? ionAt(at, whole, "cation") : null;
