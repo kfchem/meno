@@ -243,8 +243,8 @@ class Writer {
   /** The bonds an aromatic ring may have single or double, once they are asked for. */
   private either?: ReadonlySet<string>;
   readonly naming: Naming;
-  /** Whether a chain by replacement is in the name. */
-  rowed = false;
+  /** The atoms in place of carbon of a chain by replacement in the name, "tetraoxa"; null where it has none. */
+  rowed: string | null = null;
   constructor(private readonly m: IdentityInput, turned = false, seen: Likeness = m, parented = false, private readonly whole?: Whole, private readonly heavy?: Heavy, apart = false, cage = false, rows = false) {
     if (m.atoms.length > MOST_ATOMS) throw new NoName(say.tooLarge);
     this.near = m.atoms.map(() => []);
@@ -916,7 +916,7 @@ class Writer {
   /** A parent or a substituent's own: `end` its free valence (`from` the atom it is on), or none for the whole name. */
   private unit(w: Way, from: number | null, end: Row | null, amide: { n: number; acyl: number; on: number } | null = null): Named {
     const inside = new Set(w.atoms);
-    if (w.replaced) this.rowed = true;
+    if (w.replaced) this.rowed = replacing(w.atoms.map((a) => this.m.atoms[a].el), numeral, false);
     if (from != null) inside.add(from);
     const groups = end ? [] : w.principal;
     const principal = new Set(groups.flatMap((g) => g.atoms));
@@ -1979,6 +1979,10 @@ function chainWord(length: number): string {
 const armsWord = (parts: readonly string[], count: number): string =>
   `${times(count, parts.length > 1 || !/\d/.test(parts[0]))}(${parts.reduce((text, p) => text + (text && /^\d/.test(p) ? "-" : "") + p, "")})`;
 
+/** The same for a middle between `count` parts; of one N at the end of each arm, which holds two of them, "dinitrilo" (P-15.3.2.1). */
+const armsOf = ({ outer, arms }: Middle, count: number): string =>
+  !outer.length ? "" : arms && outer.length === 1 ? times(arms, false) + outer[0] : armsWord(outer, arms ?? count);
+
 /** Whether the word of a middle is asked for now: it is taken from a name with one parent, so none with several is looked for. */
 let ofOneParent = false;
 const oneParent = <T>(make: () => T): T => {
@@ -1992,7 +1996,7 @@ const oneParent = <T>(make: () => T): T => {
 };
 
 /** A middle: its centre's word, whether that has no groups of its own, and the parts of each arm from there out. */
-type Middle = { word: string; sure: boolean; bare: boolean; outer: readonly string[] };
+type Middle = { word: string; sure: boolean; bare: boolean; outer: readonly string[]; /** How many of `outer` there are, where each holds two parts. */ arms?: number };
 
 /** What a structure is between its like parts: one atom or a row of two by the table, a row of sulfur, or any group by its likeness with sulfonic acids; else a centre with like arms (P-15.3.1.2). */
 function middleWord(m: IdentityInput, writer: Writer, middle: ReadonlySet<number>, links: readonly Link[]): Middle | null {
@@ -2028,13 +2032,21 @@ function middleWord(m: IdentityInput, writer: Writer, middle: ReadonlySet<number
     if (like && el === "S") return plain(times(row.length, false) + centre("*S*"));
     if (like && row.length === 2 && ((el === "O" && !hs) || (el === "N" && hs === (double ? 0 : 1)))) return plain(centre(`*${el}${double ? "=" : ""}${el}*`));
   }
+  // (two parts on each of several like N, which are the ends of a middle of their own: "ethane-1,2-diyldinitrilo")
+  const ends = [...new Set(links.map((l) => l.y))];
+  if (count >= 4 && ends.length * 2 === count && ends.every((n) => m.atoms[n].el === "N" && !m.atoms[n].charge && !writer.ringAtom(n) && near[n].length === 3 && near[n].every((b) => b.order === 1 && !ends.includes(b.to)) && links.filter((l) => l.y === n).length === 2)) {
+    const about = ends.map((x) => ({ x, y: near[x].find((b) => !links.some((l) => l.y === x && l.x === b.to))!.to }));
+    const inner = middleWord(m, writer, new Set([...middle].filter((a) => !ends.includes(a))), about);
+    // (no name of the text with parts in pairs is said to be the preferred one)
+    return inner && !inner.arms ? { ...inner, sure: false, outer: [...inner.outer, centre("*N(*)*")!], arms: ends.length } : null;
+  }
   const held = links.map((l) => l.x);
   const made = new Set(held).size === count ? oneParent(() => drafted(lettered(m, withSulfonic(m, (i) => middle.has(i) || held.includes(i), held)))) : { none: "" };
   const direct = "name" in made ? heldWord(made.name, count)?.replace(...METHYLENE_WITH_GROUPS) : null;
   if (direct && "name" in made) return { word: direct, sure: made.sure, bare: !!made.bare, outer: [] };
   const step = stepInwards(m, near, links);
   const inner = step && middleWord(m, writer, new Set([...middle].filter((a) => !step.gone.has(a))), step.links);
-  if (!step || !inner) return null;
+  if (!step || !inner || inner.arms) return null;
   const word = "atom" in step.step ? centre(`*${step.step.atom}*`) : "chain" in step.step ? chainWord(step.step.chain) : step.step.phenylene + HELD_TWICE[1][1].slice("$1".length);
   return word ? { ...inner, outer: [...inner.outer, word] } : null;
 }
@@ -2102,7 +2114,7 @@ function multipliedBy(m: IdentityInput, writer: Writer, units: readonly Way[], {
   const primed = (places: string) => links.map((_, k) => places.split(",").map((p) => p.replace(/^N?\d*/, `$&${"'".repeat(k)}`)).join()).join();
   // (the letters of hands on the parent itself stand before the whole name, each with the primes of its place, P-91.3)
   const [, hands = "", word] = /^(?:\((\d+[RSEZ](?:,\d+[RSEZ])*)\)-)?(.*)$/.exec(own.name)!;
-  const arms = middle.outer.length ? armsWord(middle.outer, count) : "";
+  const arms = armsOf(middle, count);
   const group = arms ? (middle.bare ? middle.word : bracketed(middle.word)) + arms : middle.word;
   const name = (hands && `(${primed(hands)})-`) + (place && `${primed(place)}-`) + (/^[a-z]+$/.test(group) && middle.bare ? group : bracketed(group)) + severalOf(word, count, !!own.bare);
   // (a parent's own groups without their places, or a like ring among the groups of the middle: not settled here)
@@ -2133,7 +2145,7 @@ function cationsAlike(m: IdentityInput): string | null {
       const plain = discharged(m, charged);
       const middle = middleWord(plain, new Writer(plain, false, undefined, true), split.middle, split.links);
       if (!middle) return null;
-      const arms = middle.outer.length ? armsWord(middle.outer, split.links.length) : "";
+      const arms = armsOf(middle, split.links.length);
       const group = arms ? (middle.bare ? middle.word : bracketed(middle.word)) + arms : middle.word;
       const half = { ...split.half, ...lettered(m, split.half) };
       let place = "";
@@ -2425,19 +2437,20 @@ function byRows(input: IdentityInput): string | null {
   const draft = (of: IdentityInput, seen?: Likeness) => orNull(() => {
     const writer = new Writer(of, false, seen, true, undefined, undefined, false, false, true);
     const { name, way } = writer.name();
-    return writer.rowed ? { name, way, sure: false } : null;
+    return writer.rowed ? { name, way, sure: false, rowed: writer.rowed } : null;
   });
   let made = none ? null : draft(m)?.name ?? null;
   if ((none === say.noIons || none === say.noSeveral) && hasRows(m, nearOf(m), ringedOf(m))) {
     // (an ion has the name of the compound without its charge, P-73.4, and a salt those of its ions)
-    let rowed = false;
+    const rows: string[] = [];
     const named = none === say.noIons ? ionWritten : saltWritten;
     const ion = named(m, (of, four, seen) => {
       const own = unsaid(doublesDrawn(of), four) ? null : draft(doublesDrawn(of), seen);
-      rowed ||= !!own;
+      if (own) rows.push(own.rowed);
       return own ?? drafted(of, four, seen);
     }, (n, grouped = false) => times(n, grouped));
-    made = rowed && "name" in ion ? ion.name : null;
+    // (where such a chain's name was of no use here, the ion has its usual one)
+    made = "name" in ion && rows.some((w) => ion.name.includes(w)) ? ion.name : null;
   }
   return made && readsBack(made, input) ? made : null;
 }
