@@ -41,7 +41,7 @@ import { endsShared, unchargedEnds } from "./perception/chalcogenEnds";
 import { donorsShared } from "./perception/donorEnds";
 import { faceOnShared, faceOnStarred } from "./perception/faceOnForm";
 import { openShellShared } from "./perception/openShell";
-import { blanksOf, filledIn, valuesOf } from "./perception/stereo/units";
+import { blanksOf, filledIn, tiesWithin, valuesOf } from "./perception/stereo/units";
 import { smallRingSidesDropped } from "./perception/stereo/candidates";
 import { alikeIn, type AlikeTest } from "./perception/stereo/alike";
 import { openIn, type Place as OpenPlace, type Places } from "./perception/stereo/open";
@@ -322,8 +322,9 @@ export function unitsOf(input: IdentityInput): (place: Place) => boolean {
  * Whether the centre given at an atom of `input` sets something by its constitution alone: no two of its groups share a class of it
  * (perception/symmetry `symmetryClasses`), so turned over it is another structure, whatever else is given. Every map of the structure
  * onto one alike keeps the classes, so each centre of that class keeps its sense as its groups' classes order it, and how many of
- * them have one sense is the same in both; turning one over changes that number by one. (Such a centre is never one identity's fill
- * takes off or gives: perception/stereo/units `filledIn`.) Asked of the structure as identity compares it, its classes worked out
+ * them have one sense is the same in both; turning one over changes that number by one. (Such a centre is one identity's fill gives only
+ * with the centres its rings tie to it: perception/stereo/units `filledIn`. So one tied to a centre of its own class that is given none
+ * is left to be asked by writing: norbornene with one bridgehead drawn, which the other follows, is norbornene either way.) Asked of the structure as identity compares it, its classes worked out
  * once, on the first ask. False says only that it is to be asked by writing: two groups of one class, a centre identity's form
  * holds otherwise than it was given, and any in a structure with AND or OR groups or with ligands not stated.
  */
@@ -341,10 +342,12 @@ export function groupsParted(input: IdentityInput): (at: number) => boolean {
     // (each atom's place once the plain hydrogens are folded in: they are none of identity's atoms)
     let k = 0;
     const place = plainHydrogenAtoms(input).map((h) => (h ? -1 : k++));
+    const ties = tiesWithin(g);
     return (at) => {
       const a = place[at] ?? -1;
       const t = a < 0 ? undefined : g.atoms[a]?.tetra;
       if (!t || (g.atoms[a].hs ?? 0) > 1) return false;
+      if (ties.some((x) => (x.a === a || x.b === a) && rank[x.a] === rank[x.b] && !(g.atoms[x.a].tetra && g.atoms[x.b].tetra))) return false;
       const groups = t.neighbours.filter((m) => m >= 0);
       if (groups.length !== near[a].length || t.neighbours.length - groups.length > 1 || !near[a].every((m) => groups.includes(m))) return false;
       return new Set(groups.map((m) => rank[m])).size === groups.length;

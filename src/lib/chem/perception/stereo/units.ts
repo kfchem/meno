@@ -12,6 +12,7 @@ import { canonicalSearched, canonicalWritten, oneQuestion, piLinks, ranOut, sett
 import { CENTRE_ELEMENTS, inSmallRing } from "./candidates";
 import { lonePairCentres, trigonalEnd } from "./lonePairs";
 import { runsOf } from "./runs";
+import { tiesOf, volumeOfThree, type Tie } from "./ties";
 import { BRIDGE_MOST } from "../cages";
 
 /**
@@ -272,6 +273,47 @@ function unconfigured(g: SymmetryInput): SymmetryInput {
 }
 
 /**
+ * The centres the rings of `g` tie to each other (./ties `tiesOf`): a cage's bridgeheads, which stand only out,out, and a small fused
+ * bicycle's junctions, which join only cis. Found through no metal: a donor's hand follows from how its metal holds it.
+ */
+export function tiesWithin(g: SymmetryInput): Tie[] {
+  const at = (i: number) => isMetal(elementOf(g.atoms[i].el));
+  const bonds = g.bonds.filter((b) => !at(b.a) && !at(b.b));
+  // (two rings sharing an atom, at the least: an atom with three bonds or more at each of a tie's two ends)
+  const count = g.atoms.map(() => 0);
+  for (const b of bonds) [b.a, b.b].forEach((i) => count[i]++);
+  return count.filter((k) => k > 2).length < 2 ? [] : tiesOf({ atoms: g.atoms, bonds });
+}
+
+/**
+ * `g` with each centre that is given none, and is tied to one that is given (`tiesWithin`), given the one sense it can have: camphor
+ * drawn with a wedge at one bridgehead is camphor drawn with both. Gone on with until nothing more follows - adamantane's four from
+ * one. Two that were drawn the way no cage can have stay as drawn, and a centre two others say opposite things of stays with none, so
+ * it never turns on the order the atoms came in. None is given to one of `none`, whose sense says nothing.
+ */
+function tiesFollowed(g: SymmetryInput, ties: readonly Tie[], none?: ReadonlySet<number>): SymmetryInput {
+  const blank = (i: number) => !g.atoms[i].tetra && !none?.has(i);
+  let now = g;
+  while (ties.some((t) => (now.atoms[t.a].tetra && blank(t.b) && !now.atoms[t.b].tetra) || (now.atoms[t.b].tetra && blank(t.a) && !now.atoms[t.a].tetra))) {
+    const blanks = new Map(blanksOf(now).flatMap((b) => (b.kind === "centre" && blank(b.at) ? [[b.at, b.neighbours] as const] : [])));
+    const said = new Map<number, Set<1 | -1>>();
+    for (const t of ties)
+      for (const [from, to, three, toward] of [[t.a, t.b, t.ta, t.tb], [t.b, t.a, t.tb, t.ta]] as const) {
+        const tetra = now.atoms[from].tetra;
+        const neighbours = blanks.get(to);
+        if (!tetra || !neighbours || three.some((x) => !tetra.neighbours.includes(x)) || toward.some((x) => !neighbours.includes(x))) continue;
+        // (the two volumes opposite: ./ties `Tie`)
+        const volume = volumeOfThree(tetra.neighbours, tetra.volume, three) === volumeOfThree(neighbours, 1, toward) ? -1 : 1;
+        said.set(to, (said.get(to) ?? new Set<1 | -1>()).add(volume));
+      }
+    const follows = new Map([...said].flatMap(([i, volumes]) => (volumes.size === 1 ? [[i, [...volumes][0]] as const] : [])));
+    if (!follows.size) return now;
+    now = { ...now, atoms: now.atoms.map((a, i) => (follows.has(i) ? { ...a, tetra: { neighbours: blanks.get(i)!, volume: follows.get(i)! } } : a)) };
+  }
+  return now;
+}
+
+/**
  * The structure with every configuration that sets nothing filled in, so
  * that it is one structure whether that configuration is drawn or not
  * (a rule of the chemistry check): nothing drawn is ever taken out, but
@@ -337,8 +379,17 @@ function unconfigured(g: SymmetryInput): SymmetryInput {
  * taken out: its plain form is a biaryl drawn with none.
  *
  * Its filled form is identity's own - never shown, drawn or saved.
+ * The centres a structure's rings tie to each other (./ties: a small cage's
+ * bridgeheads, a small fused bicycle's junctions) are filled as one, as
+ * ./open asks them as one: given one, the others follow (`tiesFollowed`),
+ * before anything else and with each place filled or tried. So camphor with
+ * one bridgehead drawn is camphor with both, and a cage whose two ways round
+ * are one structure - 1-chloro-4-methylbicyclo[2.2.2]octane, norbornene - is
+ * one however much of it is drawn. Two drawn as no cage can have them stay.
+ *
  * A place no two of whose groups (on one side, for a double bond's or a
- * run's ends) share a class of the structure's constitution is not tried:
+ * run's ends) share a class of the structure's constitution is not tried,
+ * unless it is tied to an open centre of its own class (norbornene's two):
  * every symmetry then keeps each place's sense, so how many places are
  * written one way is kept, and its two senses could only write two texts
  * (found in the chemistry check). Two texts the same are one
@@ -354,7 +405,10 @@ export function filledIn(asGiven: SymmetryInput): Filled {
 type Filled = { input: SymmetryInput; complete: boolean; text?: string; searches: number; settledMetals: number[] };
 
 function filledNow(asGiven: SymmetryInput): Filled {
-  const input = shapesRead(asGiven);
+  // (what a file of an older version says of a structure followed no tie, and is read as that version wrote it: identity `identityBefore`)
+  const ties = asGiven.atomByAtom ? [] : tiesWithin(asGiven);
+  // (one bridgehead of a cage given says the other: half given is the same as wholly given from here on)
+  const input = tiesFollowed(shapesRead(asGiven), ties);
   // (a cis or trans or an allene's sense given where it sets nothing, the rest as given - a cyclohexylidene's with its ring's
   //  C4 left open - taken off: perception/symmetry `settingCisTrans`, as every canonical reading takes it)
   let g = settingCisTrans(input);
@@ -443,6 +497,14 @@ function filledNow(asGiven: SymmetryInput): Filled {
   //  part of what was given there and was found above to set something: asked again by itself it can have but the one way - a porphyrin's
   //  four N and its two others - and, taken off as setting nothing, would come back with the shape, the same question without end)
   const shapedHere = new Set(shapedAt);
+  // (a place filled, or tried, with what its ring system ties to it; and one tied to an open place of its own class)
+  const followed = (h: SymmetryInput) => tiesFollowed(h, ties, plainAt);
+  const tiedAlike = (b: Blank, cs: readonly number[]) =>
+    b.kind === "centre" &&
+    ties.some((t) => {
+      const other = t.a === b.at ? t.b : t.b === b.at ? t.a : null;
+      return other != null && cs[other] === cs[b.at] && !g.atoms[other].tetra && !plainAt.has(other);
+    });
   const open = (b: Blank) => !settledHere(b) && !(b.kind === "metal" && (plainMetal.has(b.at) || shapedHere.has(b.at))) && !leftNone.has(noneKey(b) ?? "");
   // (an axis or a cumulene of alike end atoms: filled, as before)
   for (const b of blanksOf(g)) if ((b.kind === "axis" || b.kind === "cumulated") && b.sides.some((side) => ends(side))) g = given(g, b, true);
@@ -458,7 +520,7 @@ function filledNow(asGiven: SymmetryInput): Filled {
     if (round > most || ranOut()) return { input: g, complete: false, text: undefined, searches, settledMetals };
     classes ??= symmetryClasses(unconfigured(input));
     const cs = classes;
-    const tried = blanks.filter((b) => b.sides.some((side) => new Set(side.map((m) => cs[m])).size < side.length));
+    const tried = blanks.filter((b) => b.sides.some((side) => new Set(side.map((m) => cs[m])).size < side.length) || tiedAlike(b, cs));
     if (!tried.length) return { input: g, complete, text, searches, settledMetals };
     // (one search of the structure as it is, where it is needed: the canonical order of its places, and its symmetries)
     let now: ReturnType<typeof canonicalSearched> | null = null;
@@ -478,7 +540,7 @@ function filledNow(asGiven: SymmetryInput): Filled {
       if (b.kind !== "biaryl" && b.kind !== "metal" && turnedOver(b, searched().automorphisms)) {
         const none = noneKey(b);
         if (none) leftNone.add(none);
-        next = none ? g : given(g, b, true);
+        next = none ? g : followed(given(g, b, true));
         text = undefined;
         break;
       }
@@ -488,7 +550,7 @@ function filledNow(asGiven: SymmetryInput): Filled {
         const byClass = b.pairings.map((pairs) => pairs.map(([x, y]) => [cs[x], cs[y]].sort((m, n) => m - n).join(",")).sort().join(" "));
         if (new Set(byClass).size > 1) continue;
       }
-      const values = valuesOf(g, b);
+      const values = valuesOf(g, b).map(followed);
       const u = written(values[0]);
       // (the first value that writes another text, if any: a metal's fifteen pairings are not all written where two differ)
       let d: ReturnType<typeof canonicalWritten> | null = null;

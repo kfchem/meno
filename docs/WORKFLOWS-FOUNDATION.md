@@ -1127,7 +1127,10 @@ drawn, aromatic rings as one form.* What that means, plainly:
   nothing more settles, a place whose groups are alike but for places of
   their own that settled first (tri-tert-butylmethanol). Two arms of a
   ring are no cage (cis- and trans-1,4-dimethylcyclohexane), nor are
-  bridges to different atoms (tropine and pseudotropine). So its identity never turns on which
+  bridges to different atoms (tropine and pseudotropine). A cage's
+  bridgeheads that do say something, or that each bear a group of their
+  own, are filled as one (`tiesFollowed`): one given, the other follows,
+  so a cage drawn half is the cage drawn whole. So its identity never turns on which
   way it was filled in, as it could where a search runs out of steps. A double bond's cis or trans that sets nothing with the
   rest as given - its end's two groups alike while another place is open:
   a cyclohexylidene's C=C with its ring's C4 plain - is none, in the
