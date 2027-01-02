@@ -1,5 +1,5 @@
 /**
- * The names of ions whose nitrogen is in a cage (P-31.1.4.3.4, P-52.2.4.3, P-73.1, P-93.5.1, P-93.5.2): a bridged fused system whose bridged
+ * The names of ions whose nitrogen is in a cage (P-14.4, P-52.2.4.3, P-73.1, P-93.5.1, P-93.5.2): a bridged fused system whose bridged
  * name is not read back has von Baeyer's as its neutral compound has; hands that a cage gives its bridgeheads anyway are not said; and the
  * letter of a place between two mirror halves is that of the ion, not of its drawing without the charge.
  */

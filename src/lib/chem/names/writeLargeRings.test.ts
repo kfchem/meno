@@ -27,7 +27,7 @@ describe("beside one benzene ring", () => {
     ["C1OCCCCCCCCCCc2ccccc12", "3,4,5,6,7,8,9,10,11,12-decahydro-1H-2-benzoxacyclotetradecine"],
     // 1,5,10 and not 1,6,10; oxygen is cited before sulfur, sulfur before nitrogen
     ["S1CCCNCCCCOc2ccccc12", "2,3,4,5,6,7,8,9-octahydro-10,1,5-benzoxathiaazacyclododecine"],
-    // 1,6,9 and not 2,5,10; beside the ketone at 10 the lowest place with hydrogen that lets all others be in pairs is 7 (P-31.1.4.3.4)
+    // 1,6,9 and not 2,5,10; beside the ketone at 10 the lowest place with hydrogen that lets all others be in pairs is 7 (P-14.4 (d))
     ["C1(=O)NCCOCCCCOc2ccccc12", "2,3,4,5,8,9-hexahydro-1,6,9-benzodioxaazacyclododecin-10(7H)-one"],
   ])("%s", (smiles, name) => named(smiles, name));
 });

@@ -96,7 +96,7 @@ export class Spiros {
     const places = match(OWN_PLACES, low, at);
     const inside = places ? this.cores(at + places[0].length).flatMap((c) => withPlaces(c, places[1])) : [];
     const plain = [...this.cores(at), ...inside].flatMap((c) => partsOf(c.core).map((part) => ({ part, end: c.end, whole: !c.core.cut })));
-    // (hydrogen by pairs in the ring's own name, "2,3-dihydronaphthalene": those places hold no double bond, P-31.1.4.2.4)
+    // (hydrogen by pairs in the ring's own name, "2,3-dihydronaphthalene": those places hold no double bond, P-31.2.2)
     const by = this.words().locants(at);
     const pairs = by && !by.added.length ? this.words().numerals(by.end).filter((n) => n.value === by.locants.length && n.value % 2 === 0 && low.startsWith(HYDRO, n.end)) : [];
     for (const { end } of pairs) {

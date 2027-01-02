@@ -36,7 +36,7 @@ describe("sulfur with O in fused rings (P-25.6, P-64.4.2)", () => {
     expect(writeName(smilesInput(smiles) as never)).toMatchObject({ name });
     expect(read(name)).toEqual([key(smiles)]);
   });
-  // (eight atoms with double bonds and no hydrogen of its own, so that the C=O decides the numbers: P-31.1.4.2.4, P-31.1.4.3.1)
+  // (eight atoms with double bonds and no hydrogen of its own, so that the C=O decides the numbers: P-14.4 (c))
   it("counts the sulfur among the atoms with double bonds when it numbers the ring", () =>
     expect(writeName(smilesInput("O=S1(=O)CCC=CC(=O)C=C1") as never)).toMatchObject({ name: "7,8-dihydro-1\u03bb6-thiocine-1,1,4-trione", preferred: true }));
 });

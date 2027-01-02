@@ -46,7 +46,7 @@ const NO_NUMBER = "(?:(?:tert|sec)-?|iso|neo|n-)?(?:meth|eth|prop|but|pent|hex|h
 /** A chain by its number of carbons, and that chain with double bonds and nothing between: "hexadecadien", "deca-2,4-dien". */
 const CHAIN = "(?:but|pent|hex|hept|oct|non|(?:un|do|tri|tetra|penta|hexa|hepta|octa|nona)?dec|(?:hen|do|tri|tetra|penta|hexa|hepta|octa|nona)?(?:e?i)?cos|triacont)";
 const WITH_DOUBLES = `${CHAIN}a?(?:-[\\d,]+-)?(?:di|tri|tetra|penta|hexa)?en(?:e|o|al|am|yl|-)`;
-/** At each double bond of such a chain there is one hydrogen on either carbon, so that trans is E and cis Z (P-31.1.4.3.4). */
+/** At each double bond of such a chain there is one hydrogen on either carbon, so that trans is E and cis Z (P-93.4.2.1.1). */
 const LETTER_OF: Readonly<Record<string, string>> = { cis: "Z", trans: "E" };
 const SIDE = "(?:cis|trans|[EZ])";
 const letterAt = (place: string, side: string) => place + (LETTER_OF[side.toLowerCase()] ?? side.toUpperCase());
@@ -82,7 +82,7 @@ export const OLDER_WORDS: readonly Older[] = [
   [new RegExp(`^\\(?((?:${SIDE},)+${SIDE})\\)?-(\\d+(?:,\\d+)+)-(?=${WITH_DOUBLES})`, "i"), (all, sides, places) => { const s = sides.split(","), p = places.split(","); return s.length === p.length ? `(${p.map((n, i) => letterAt(n, s[i])).join(",")})-${places}-` : all; }],
   // (the letters stand before the groups on the chain, P-91.2.1.1)
   [new RegExp(`^((?:\\d+(?:,\\d+)*-[a-z]+-)+)(\\(\\d+[EZ](?:,\\d+[EZ])*\\)-)(?=${WITH_DOUBLES})`, "i"), "$2$1"],
-  // (P-31.1.4.2.4: the "a" before two double bonds and more)
+  // (P-16.8.2: the "a" before two double bonds and more)
   [new RegExp(`(cyclo${CHAIN})(?=-\\d+(?:,\\d+)+-(?:di|tri|tetra)en)`, "i"), "$1a"],
   [new RegExp(`(^|[-)a-z])iso(${ISO})(?=(?:an|-\\d+-en)o(?:ic acid|ate|yl))`, "i"), (_, before, stem) => { const n = BRANCHED.indexOf(stem.toLowerCase()); return `${before}${/[a-z)]/i.test(before) ? "-" : ""}${n - 2}-methyl${BRANCHED[n - 1]}`; }],
   [/(^|[-)a-z])isostear(?:o(?=yl)|(?=ic acid|ate))/i, (_, before) => `${before}${/[a-z)]/i.test(before) ? "-" : ""}16-methylheptadecano`],

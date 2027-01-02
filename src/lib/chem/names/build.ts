@@ -212,7 +212,7 @@ function inItsForm(g: Group): Group {
   return { ...g, core: { ...g.core, base: { ...base, row: { ...base.row, structure, locants } } } };
 }
 
-/** A chain whose double bonds have no places of their own but hands with places: each is the lower place of its double bond (P-31.1.4.3.4), "(9Z)-octadecenoic acid". */
+/** A chain whose double bonds have no places of their own but hands with places: each is the lower place of its double bond (P-93.4.2.1.1), "(9Z)-octadecenoic acid". */
 function placedByHands(g: Group): Group {
   const { base, unsaturated } = g.core;
   const [e] = unsaturated;
@@ -892,7 +892,7 @@ export class Builder {
     if (ends.some((a) => a == null)) return this.stop(say.nowhere(word, on), item);
     if (!DEHYDRO[word] && ends.length > 2) return [0, 2].reduce((q, k) => this.bridged(q, { ...item, locants: item.locants!.slice(k, k + 2) }, word, on, front), p);
     const [a, b] = ends as number[];
-    // (an atom that has a double bond already is bridged by "dihydro" said too, P-31.1.4.2.4)
+    // (an atom that has a double bond already is bridged by "dihydro" said too, P-31.2.2)
     // (two oxygen atoms with carbon between close a ring over two neighbours, of an aromatic ring too)
     if (item.anyParent && DIOXY.includes(word)) {
       if (!p.bonds.some((i) => (i.a === a && i.b === b) || (i.a === b && i.b === a))) return this.stop(say.nowhere(word, on), item);
@@ -1250,7 +1250,7 @@ export class Builder {
           }
         }
       }
-      // ("1,4-epoxynaphthalene" is refused as on any parent: its "dihydro" is to be said, P-31.1.4.2.4)
+      // ("1,4-epoxynaphthalene" is refused as on any parent: its "dihydro" is to be said, P-31.2.2)
       const under = (row?.epoxy ?? []).map(at).filter((i) => can.includes(i));
       const whole = ways;
       ways = ways.filter((w) => under.every((i) => w.without.has(i)));
@@ -1272,7 +1272,7 @@ export class Builder {
   }
 
   /**
-   * A ring whose word says which nitrogens have hydrogen, with hydro prefixes: these add what they say and no more (P-31.1.4.2.4). Where they leave
+   * A ring whose word says which nitrogens have hydrogen, with hydro prefixes: these add what they say and no more (P-31.2.2). Where they leave
    * no double bonds for the word's own form, as many other nitrogens have the hydrogen, as few as can be moved; where none can, it is refused.
    */
   private ofForms(ring: Bare, core: Group["core"], hydro: Hydro[], items: Group["items"], row: Row, held: (on: readonly string[], only: boolean) => Piece[]): Piece[] {

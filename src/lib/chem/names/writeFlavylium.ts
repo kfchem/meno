@@ -54,7 +54,7 @@ export function flavyliumWritten(m: IdentityInput, { cited }: Groups): string | 
     const group = new Set([x]);
     for (const a of group) for (const n of near[a]) if (!(a === x && n.to === from)) { if (image.includes(n.to)) return null; group.add(n.to); }
   }
-  // (all the places together as low as they can be, then those cited first, P-31.1.4.3.4)
+  // (all the places together as low as they can be, then those cited first, P-14.4 (f), (g))
   const best = ways.reduce((p, q) => (lower(q.places, p.places) < 0 ? q : p)).places;
   const names = ways.filter((w) => !lower(w.places, best)).map((w) => cited(w.items));
   return names.reduce((p, q) => (lower(q.order.map(rank), p.order.map(rank)) < 0 ? q : p)).text + ROW.word;

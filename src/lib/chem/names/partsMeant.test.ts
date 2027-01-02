@@ -42,7 +42,7 @@ describe("places and parts a name says", () => {
     expect(first("6-oxo-5alpha-campestanol")).toBe(first("6-oxocampestanol"));
     expect(first("androst-16-en-3-one")).not.toBe(first("androstenone"));
   });
-  // the two sides of the ring told apart by the oxygen on 1 or by the hydrogen on 1 and 3 (P-25.1.3, P-31.1.4.2.4)
+  // the two sides of the ring told apart by the oxygen on 1 or by the hydrogen on 1 and 3 (P-25.1.3, P-14.7.1)
   it.each([
     ["4-aminoisoindolin-1-one", "O=C1NCc2c(N)cccc12"],
     ["7-aminoisoindolin-1-one", "O=C1NCc2cccc(N)c12"],

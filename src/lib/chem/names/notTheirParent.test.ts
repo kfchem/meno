@@ -24,7 +24,7 @@ describe("names that are not their parent's", () => {
     expect(written("CC(C)([O-])C(=S)OC.[Na+]")?.preferred).not.toBe(true);
   });
 
-  // each =C=O is a ketone's group (P-64.2.2.4, P-31.1.4.3.1): as many as there are
+  // each =C=O is a ketone's group (P-64.2.2.4, P-44.1.1): as many as there are
   it.each([
     ["O=C=C=C=O", "propa-1,2-diene-1,3-dione"],
     ["O=C=CCCC=C=O", "hexa-1,5-diene-1,6-dione"],

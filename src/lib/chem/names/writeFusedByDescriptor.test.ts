@@ -28,7 +28,7 @@ describe("a part of a spiro name", () => {
     // (an atom inside it, 3a^1, has no need to be said: P-25.3.3.3)
     ["P-24.5.1", "spiro[cyclohexane-1,2'-naphtho[1,8-de][1,3]dioxine]", "C1CC2(CCC1)Oc1cccc3cccc(c13)O2"],
     // (each place of a double bond has the primes of its part, as in "[1,1'-bi...]-1(1')-ene")
-    ["P-31.1.4.2.4", "spiro[cyclopentane-1,4'-tricyclo[6.2.1.0^2,6]undecan]-2'(6')-ene", "C1CCC2(C1)CC1=C(CC3CCC1C3)C2"],
+    ["P-31.1.4.2", "spiro[cyclopentane-1,4'-tricyclo[6.2.1.0^2,6]undecan]-2'(6')-ene", "C1CCC2(C1)CC1=C(CC3CCC1C3)C2"],
   ])("%s: %s", (_, name, smiles) => {
     expect(written(smiles)).toMatchObject({ name });
     same(name, smiles);

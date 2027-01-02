@@ -18,8 +18,8 @@ test.each([
   ["P-29.6.1, a group on it", "CC(=O)OC(c1ccccc1)OC(C)=O", "phenylmethylene diacetate"],
   ["P-29.6.1, phenylene", "CCC(=O)Oc1ccc(OC(=O)CC)cc1", "1,4-phenylene dipropanoate"],
   ["P-29.6.1, phenylene with a group", "CC(=O)Oc1cc(C)cc(OC(C)=O)c1", "5-methyl-1,3-phenylene diacetate"],
-  ["P-31.1.4.3.1", "CC(=O)OC1CCCCC1OC(C)=O", "cyclohexane-1,2-diyl diacetate"],
-  ["P-31.1.4.3.1, three on benzene", "CC(=O)Oc1cc(OC(C)=O)cc(OC(C)=O)c1", "benzene-1,3,5-triyl triacetate"],
+  ["P-14.4 (c)", "CC(=O)OC1CCCCC1OC(C)=O", "cyclohexane-1,2-diyl diacetate"],
+  ["P-14.4 (c), three on benzene", "CC(=O)Oc1cc(OC(C)=O)cc(OC(C)=O)c1", "benzene-1,3,5-triyl triacetate"],
 ])("the acid of all the esters is multiplied, %s: %s", (_, s, name) => expect(named(s)).toEqual({ name, preferred: true }));
 
 test.each([

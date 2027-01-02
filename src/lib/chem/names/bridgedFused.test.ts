@@ -39,7 +39,7 @@ const KNOWN: [string, string, string][] = [
 describe("bridges on a fused system", () => {
   it.each(KNOWN)("%s %s", (_, name, smiles) => expect(read(name)).toEqual([of(smiles)]));
 
-  it("epoxy on an atom that keeps a double bond is refused, as on any parent (P-31.1.4.2.4)", () => {
+  it("epoxy on an atom that keeps a double bond is refused, as on any parent (P-31.2.2)", () => {
     expect(typeof read("1,4-epoxynaphthalene")).toBe("string");
     expect(typeof read("1,4-dihydro-1,4:5,8-diepoxyanthracene")).toBe("string");
   });

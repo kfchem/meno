@@ -15,7 +15,7 @@ const formula = (name: string) => {
   return `C${atoms.filter((a) => a.el === "C").length}H${atoms.reduce((n, a) => n + (a.hs ?? 0), 0)}N${atoms.filter((a) => a.el === "N").length}`;
 };
 
-describe("porphyrins with hydro prefixes have the hydrogens the name says, and no more (P-31.1.4.2.4)", () => {
+describe("porphyrins with hydro prefixes have the hydrogens the name says, and no more (P-31.2.2)", () => {
   // (porphyrin is C20H14N4)
   it.each([
     ["2,3-dihydroporphyrin", "C20H16N4"],
