@@ -24,7 +24,7 @@ const PHOSPHAZENES: Row[] = ([["cyclotriphosphazen(e)", 3], ["cyclotetraphosphaz
 /** What makes, with a number before it, a chain of like atoms (P-21.2.2): "triazane", "tetrasulfane". */
 const CHAINED: Row[] = ([["az", "N"], ["phosph", "P"], ["ars", "As"], ["stib", "Sb"], ["bismuth", "Bi"], ["sil", "Si"], ["germ", "Ge"], ["stann", "Sn"], ["plumb", "Pb"], ["oxid", "O"], ["sulf", "S"], ["sel", "Se"], ["tell", "Te"]] as const).map(([w, el]) => row(w, "atom stem", el.length > 1 ? `[${el}]` : el, "P-21.2.2", "general"));
 /** The atoms at both ends of a chain of two elements in turn, and those between them (P-21.2.3.1): "disiloxane", "trisilazane". */
-export const IN_TURN = { ends: ["Si", "Ge", "Sn", "Pb", "P", "As", "Sb", "B"], between: ["O", "S", "Se", "Te", "N"] } as const;
+export const IN_TURN = { ends: ["S", "Se", "Te", "Si", "Ge", "Sn", "Pb", "P", "As", "Sb", "B"], between: ["O", "S", "Se", "Te", "N"] } as const;
 
 /** Older names of tin and aluminium compounds, two words that are read as one: each with as many groups as its atom has left. */
 const OLDER_METAL_NAMES: Row[] = ([["tin", "Sn", 4], ["aluminium", "Al", 3], ["aluminum", "Al", 3]] as const).flatMap(([w, el, bonds]) => [

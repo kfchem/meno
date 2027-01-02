@@ -196,6 +196,9 @@ export class Words {
       const turn = this.at(n.end, "atom").flatMap((a) =>
         this.at(a.end, "atom").flatMap((b) => {
           const [ends, between] = [a.row, b.row].map((r) => r.structure!.replace(/[[\]]/g, ""));
+          // (the element at the ends is the later one, O > S > Se > Te > N: "dithioxane" is HS-O-SH, and "dithiaselenane" a ring)
+          const [last, inner] = [ends, between].map((e) => (IN_TURN.between as readonly string[]).indexOf(e));
+          if (last >= 0 && last <= inner) return [];
           if (!b.elided || !(IN_TURN.ends as readonly string[]).includes(ends) || !(IN_TURN.between as readonly string[]).includes(between)) return [];
           return [{ rows: Array.from({ length: 2 * n.value - (ring ? 0 : 1) }, (_, i) => (i % 2 ? b.row : a.row)), like: false, end: b.end }];
         }),
