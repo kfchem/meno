@@ -33,8 +33,44 @@ describe("a chain with four units of other atoms than carbon or more (P-51.4.1.1
     // (a group's own chain, its free valence by the chain's numbers: P-15.4.3.2.2)
     ["P-15.4.3.2.2", "COCCOCCOCCOCCOc1ccc(C(=O)O)cc1", "4-[(2,5,8,11-tetraoxatridecan-13-yl)oxy]benzoic acid"],
     ["P-15.4.3.2.2", "CC(=O)NCCOCCOCCOCCOC", "N-(2,5,8,11-tetraoxatridecan-13-yl)acetamide"],
+    // (beside a ring the senior atom chooses, N before Si before O before S before C; of one element the ring: P-44.1.2, P-52.2.8)
+    ["P-44.1.2", "COCCOCCOCCOCc1ccccc1", "1-phenyl-2,5,8,11-tetraoxadodecane"],
+    ["P-44.1.2", "COCCOCCOCCOCC1CCCCC1", "1-cyclohexyl-2,5,8,11-tetraoxadodecane"],
+    ["P-44.1.2", "COCCOCCOCCOCC1CCCCS1", "1-(thian-2-yl)-2,5,8,11-tetraoxadodecane"],
+    ["P-44.1.2", "COCCOCCOCCOCc1ccccn1", "2-(2,5,8,11-tetraoxadodecan-1-yl)pyridine"],
+    ["P-52.2.8", "COCCOCCOCCOCC1CCCCO1", "2-(2,5,8,11-tetraoxadodecan-1-yl)oxane"],
+    ["P-52.2.8", "COCCOCCOCCOCc1ccc(O)cc1", "4-(2,5,8,11-tetraoxadodecan-1-yl)phenol"],
+    // (two rings are not multiplied about a chain that is senior to them: P-51.1.4)
+    ["P-51.1.4", "Clc1ccc(cc1)COCCOCCOCCOCc1ccc(Cl)cc1", "1,12-bis(4-chlorophenyl)-2,5,8,11-tetraoxadodecane"],
+    // (Si is before the oxygen of the ring, so a chain is the parent, and of two chains the one with oxygen: P-44.1.2, P-44.3)
+    ["P-44.1.2", "COCCOCCOCCOCC1COCC(C1)C[SiH2]C[SiH2]C[SiH2]C[SiH2]C", "1-[5-(2,4,6,8-tetrasilanonan-1-yl)oxan-3-yl]-2,5,8,11-tetraoxadodecane"],
   ])("%s %s is %s, and not said to be preferred", (_rule, smiles, name) => {
     expect(named(smiles)).toEqual({ name, preferred: false });
+    expect(same((readName(name) as { readings: { smiles: string }[] }).readings[0].smiles, smiles)).toBe(true);
+  });
+
+  // (the name of an ion is made from that of the amine or acid, chain and all: P-73.4, P-51.4.1.3)
+  test.each([
+    ["COCCOCCOCCOCC[N+](C)(C)C", "N,N,N-trimethyl-2,5,8,11-tetraoxatridecan-13-aminium"],
+    // (a cation of sulfur or phosphorus stands in the chain, as many as can be, with its place before that of any group: P-73.4, P-73.7 (a))
+    ["CCCOCCOCCOCC[S+](C)CC", "3-methyl-6,9,12-trioxa-3-thiapentadecan-3-ium"],
+    ["CCC[S+](C)CCOCCOCC[S+](C)CCC", "4,13-dimethyl-7,10-dioxa-4,13-dithiahexadecane-4,13-diium"],
+    ["COCCOCCOCC[P+](C)(C)CCO.[Br-]", "13-hydroxy-11,11-dimethyl-2,5,8-trioxa-11-phosphatridecan-11-ium bromide"],
+    // (a chain with more oxygens and no cation is not the parent)
+    ["COCCOCCOCCOC(C[S+](C)C)COCCOC", "12-[(2-methoxyethoxy)methyl]-14-methyl-2,5,8,11-tetraoxa-14-thiapentadecan-14-ium"],
+    // (one on nitrogen comes before it, P-73.7 (c))
+    ["C[S+](C)CCOCCOCCOCC[N+](C)(C)C", "2-(2-{2-[2-(dimethylsulfaniumyl)ethoxy]ethoxy}ethoxy)-N,N,N-trimethylethan-1-aminium"],
+    // (and the charge of an imidazolium ion is on either N: one name)
+    ["CCn1cc[n+](CCOCCOCCOCCOC)c1", "1-ethyl-3-(2,5,8,11-tetraoxatridecan-13-yl)-1H-imidazol-3-ium"],
+    ["COCCOCCOCCOCC[N+](C)(C)Cc1ccccc1.[Cl-]", "N-benzyl-N,N-dimethyl-2,5,8,11-tetraoxatridecan-13-aminium chloride"],
+    ["C[N+](C)(C)CCOCCOCCOCCOCC[N+](C)(C)C", "N1,N1,N1,N14,N14,N14-hexamethyl-3,6,9,12-tetraoxatetradecane-1,14-bis(aminium)"],
+    ["COCCOCCOCCOCC[n+]1ccccc1", "1-(2,5,8,11-tetraoxatridecan-13-yl)pyridin-1-ium"],
+    ["COCCOCCOCCOCC(=O)[O-].[Na+]", "sodium 2,5,8,11-tetraoxatridecan-13-oate"],
+    ["COCCOCCOCCOCCS(=O)(=O)[O-].[K+]", "potassium 2,5,8,11-tetraoxatridecane-13-sulfonate"],
+    // (the cation is the parent and has three units in each chain: none is named by replacement)
+    ["COCCOCCOCC[N+](C)(C)C", "2-[2-(2-methoxyethoxy)ethoxy]-N,N,N-trimethylethan-1-aminium"],
+  ])("with a charge at its end, %s is %s", (smiles, name) => {
+    expect((named(smiles) as { name: string }).name).toBe(name);
     expect(same((readName(name) as { readings: { smiles: string }[] }).readings[0].smiles, smiles)).toBe(true);
   });
 

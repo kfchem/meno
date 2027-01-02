@@ -134,6 +134,7 @@ export const SUFFIXES: Row[] = [
   suffix("sulfonimidoyl", "*S(=O)=N", { kind: "acyl", rule: "P-65.3.2.2.2" }),
   // (an amide's group held by its N: the last "e" of the amide's name turned into "o")
   ...([["amido", "*(=O)N", { at: "end" }], ["carboxamido", "*C(=O)N", {}], ["sulfonamido", "*S(=O)(=O)N", {}], ["sulfinamido", "*S(=O)N", {}]] as const).map(([w, s, more]) => suffix(w, s, { kind: "acyl", rule: "P-66.1.1.4.3", ...more })),
+  ...([["thioamido", "*(=S)N", { at: "end" }], ["carbothioamido", "*C(=S)N", {}], ["selenoamido", "*(=[Se])N", { at: "end" }], ["carboselenoamido", "*C(=[Se])N", {}]] as const).map(([w, s, more]) => suffix(w, s, { kind: "acyl", rule: "P-66.1.4.4", ...more })),
   suffix("oate", "*(=O)O", { kind: "ester", at: "end", rule: "P-65.6.3.2.1" }),
   suffix("carboxylate", "*C(=O)O", { kind: "ester", rule: "P-65.6.3.2.1" }),
 ];

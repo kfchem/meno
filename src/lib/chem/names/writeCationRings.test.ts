@@ -30,3 +30,35 @@ describe("cations whose charge is on an atom of a ring", () => {
     expect(writeName(fromSmiles(smiles) as unknown as IdentityInput)).toMatchObject({ name, preferred });
   });
 });
+
+describe("the charge of a ring has the low place before the groups (P-73.5.3.2), behind the indicated hydrogen (P-14.4 (b), (c))", () => {
+  it.each([
+    ["Clc1ccnc[n+]1C", "6-chloro-1-methylpyrimidin-1-ium"],
+    ["C[n+]1c2cc(Cl)ccc2nc2ccccc12", "3-chloro-5-methylphenazin-5-ium"],
+    ["CC1C[NH2+]CCN1", "3-methylpiperazin-1-ium"],
+    // (one place of a ring that is alike all round is left out without the charge, and said with it)
+    ["C[n+]1ccncc1", "1-methylpyrazin-1-ium"],
+    ["Cc1c[nH+]ccn1", "3-methylpyrazin-1-ium"],
+    ["C[n+]1cncnc1", "1-methyl-1,3,5-triazin-1-ium"],
+    ["C[n+]1cnc2c(c1)ncn2C", "1,9-dimethyl-9H-purin-1-ium"],
+  ])("%s", (smiles, name) => expect(writeName(smilesInput(smiles) as never)).toMatchObject({ name }));
+});
+
+describe("a zwitterion's charge on its ring has the low place before the anion on it (P-74.1.2)", () => {
+  it.each([
+    ["C[n+]1cnccc1C(=O)[O-]", "1-methylpyrimidin-1-ium-6-carboxylate"],
+    ["C[n+]1cncc(Cl)c1C(=O)[O-]", "5-chloro-1-methylpyrimidin-1-ium-6-carboxylate"],
+    ["C[n+]1ccncc1S(=O)(=O)[O-]", "1-methylpyrazin-1-ium-2-sulfonate"],
+    ["C[n+]1cccc(C(=O)[O-])c1", "1-methylpyridin-1-ium-3-carboxylate"],
+  ])("%s", (smiles, name) => expect(writeName(smilesInput(smiles) as never)).toMatchObject({ name, preferred: true }));
+  // (the indicated hydrogen comes first, P-14.4 (b))
+  it("but not before the indicated hydrogen", () => expect(writeName(smilesInput("Cn1cc(C(=O)[O-])[n+](C)c1") as never)).toMatchObject({ name: "1,3-dimethyl-1H-imidazol-3-ium-4-carboxylate" }));
+});
+
+describe("a ring's charge beside one on a group", () => {
+  it("has the low place before the ending (P-73.5.3.2)", () => expect(writeName(smilesInput("C[n+]1ccc2c(c1)ccnc2[N+](C)(C)C") as never)).toMatchObject({ name: "N,N,N,2-tetramethyl-2,6-naphthyridin-2-ium-5-aminium" }));
+  it("and the amines between two rings that hold all the charges have none; the parent is the ring with the lower places (P-73.7 (d), P-45.2.2)", () => {
+    const name = "1-methyl-2-({2-[(1-methylpyridin-1-ium-4-yl)amino]ethyl}amino)pyridin-1-ium";
+    for (const s of ["C[n+]1ccc(NCCNc2cccc[n+]2C)cc1", "C[n+]1ccccc1NCCNc1cc[n+](C)cc1", "CN1C=CC(=[NH+]CCNc2cccc[n+]2C)C=C1"]) expect(writeName(smilesInput(s) as never)).toMatchObject({ name, preferred: false });
+  });
+});

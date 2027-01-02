@@ -89,3 +89,17 @@ describe("like parents about any group with a place for each (P-15.3.3.1, P-51.3
 
 test("an acyl group and its chain said as two parts of an arm are not said to be preferred (P-65.1.7)", () =>
   expect(named("OC(=O)c1ccc(CC(=O)OCCOC(=O)Cc2ccc(C(=O)O)cc2)cc1")).toHaveProperty("preferred", false));
+
+describe("parts in pairs on like N at the ends of the group between (P-15.3.2.1)", () => {
+  test.each([
+    ["OC(=O)CN(CC(=O)O)CCCN(CC(=O)O)CC(=O)O", "2,2',2'',2'''-(propane-1,3-diyldinitrilo)tetraacetic acid"],
+    ["OC(=O)CN(CC(=O)O)c1ccccc1N(CC(=O)O)CC(=O)O", "2,2',2'',2'''-(1,2-phenylenedinitrilo)tetraacetic acid"],
+    // (a middle of two words is in brackets whatever they are)
+    ["OC(=O)CN(CC(=O)O)CN(CC(=O)O)CC(=O)O", "2,2',2'',2'''-(methylenedinitrilo)tetraacetic acid"],
+    ["OCCCN(CCCO)CCN(CCCO)CCCO", "3,3',3'',3'''-(ethane-1,2-diyldinitrilo)tetra(propan-1-ol)"],
+    // (the arms are counted, not the parts they hold)
+    ["OC(=O)CN(CC(=O)O)CCOCCN(CC(=O)O)CC(=O)O", "2,2',2'',2'''-[oxybis(ethane-2,1-diylnitrilo)]tetraacetic acid"],
+    // (three alike and one that is not)
+    ["OC(=O)CN(CC(=O)O)CCN(CC(=O)O)CCO", "2,2'-({2-[(carboxymethyl)(2-hydroxyethyl)amino]ethyl}azanediyl)diacetic acid"],
+  ])("%s is %s, and not said to be preferred", (smiles, name) => expect(named(smiles)).toEqual({ name, preferred: false }));
+});

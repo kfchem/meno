@@ -18,10 +18,10 @@ import { NUMBER_FIRST } from "./table/lipids";
 import { ofSeniorAcid } from "./writeEsters";
 import { hydrideUnsettled } from "./writeHydrides";
 import { aminoAcidWritten, endOfAminoAcid, peptideWritten, type Groups } from "./writePeptides";
-import { sameButForCharge } from "./amidinium";
+import { chargeElsewhereToo, drawingsOf, ringedOf, sameButForCharge } from "./amidinium";
 import { flavyliumPlain, flavyliumWritten } from "./writeFlavylium";
-import { drawnTwoWays, lettersUp, ionWritten, saltWritten, type Charges, type Likeness } from "./writeSalts";
-import { withRows } from "./writeRowsReplaced";
+import { chargedFirst, discharged, drawnTwoWays, ionNamed, lettersUp, ionWritten, saltWritten, systemOf, type Charges, type Likeness } from "./writeSalts";
+import { hasRows, withRows } from "./writeRowsReplaced";
 import { aboutOneGroup, centreKey, likeParts, nearOf, stepInwards, type Link, type Split } from "./writeMultiplied";
 import { JOINING } from "./table/centres";
 import { numberAtHead, saidBis } from "./writeSeveral";
@@ -70,6 +70,8 @@ type Item = { locant: string; part: Part; /** The locant is the letter of the el
 type Ending = { word: string; n: number; locants: string[] | null; added?: string[] | null; /** The symbols of its own isotopes, before its word (P-82.2.1). */ heavy?: string };
 
 const ROWS = TABLE.filter((r) => r.status === "preferred");
+/** The prefixes, one that two drawings of an ion have ("carbothioato", P-72.6.1) for each of them. */
+const PREFIX_ROWS = ROWS.flatMap((r): Row[] => (r.kind !== "prefix" ? [] : [r, ...(r.swapped ?? []).map((s) => ({ ...r, ...s, swapped: undefined }))]));
 /** The same, an ester's word once for each of its structures: which O is S its letters say. */
 const PARENTS = ROWS.flatMap((r): Row[] => (r.kind === "functional" && r.ester && r.swapped ? [{ ...r, swapped: undefined }, ...r.swapped.map((s) => ({ ...r, ...s, swapped: undefined }))] : [r]));
 const word = (kind: Kind, value?: number) => ROWS.find((r) => r.kind === kind && r.value === value && !r.structure)!.word;
@@ -218,13 +220,13 @@ function joined(start: string, endings: readonly Ending[], stem: boolean): strin
 
 /** The letters of its centres. */
 const centresOf = (p: Named) => p.marks.replace(/[EZ]/g, "");
-/** Of two chains of a substituent the one with more isotopically modified atoms (P-46.2.1), more Z (P-46.3.1), more R (P-46.3.2); a whole name's parents are chosen before (perception/parentSeniority). */
+/** Of two chains of a substituent the one with more isotopically modified atoms (P-46.2.1), heavier nuclides (P-46.2.2), more Z (P-46.3.1), more R (P-46.3.2); a whole name's parents are chosen before (perception/parentSeniority). */
 const seniorChain = (p: Named, q: Named) => {
   const modified = (x: Named) => x.nuclides.slice(1).reduce((n, places) => n + places.length, 0);
   const many = (x: Named, letter: string) => x.marks.split(letter).length;
-  return modified(q) - modified(p) || many(q, "Z") - many(p, "Z") || many(q, "R") - many(p, "R");
+  return modified(q) - modified(p) || compare(q.masses, p.masses) || many(q, "Z") - many(p, "Z") || many(q, "R") - many(p, "R");
 };
-type Named = Part & { count: number; set: number[][]; order: number[][]; /** R before S, of the centres there are without isotopes, then of those they make (P-82.5.1). */ hands: number[][]; marks: string; chain: string; /** The places of its isotopes, and of the groups that have any (P-82.5.2). */ nuclides: number[][][] };
+type Named = Part & { count: number; set: number[][]; order: number[][]; /** R before S, of the centres there are without isotopes, then of those they make (P-82.5.1). */ hands: number[][]; marks: string; chain: string; /** The places of its isotopes, and of the groups that have any (P-82.5.2). */ nuclides: number[][][]; /** The mass numbers of its isotopes, the highest first. */ masses: number[] };
 
 /** More atoms than this are not named: every atom is held against every other to find the like ones. */
 const MOST_ATOMS = 1000;
@@ -243,9 +245,9 @@ class Writer {
   /** The bonds an aromatic ring may have single or double, once they are asked for. */
   private either?: ReadonlySet<string>;
   readonly naming: Naming;
-  /** Whether a chain by replacement is in the name. */
-  rowed = false;
-  constructor(private readonly m: IdentityInput, turned = false, seen: Likeness = m, parented = false, private readonly whole?: Whole, private readonly heavy?: Heavy, apart = false, cage = false, rows = false) {
+  /** The atoms in place of carbon of a chain by replacement in the name, "tetraoxa"; null where it has none. */
+  rowed: string | null = null;
+  constructor(private readonly m: IdentityInput, turned = false, seen: Likeness = m, parented = false, private readonly whole?: Whole, private readonly heavy?: Heavy, apart = false, cage = false, rows: boolean | "cations" = false) {
     if (m.atoms.length > MOST_ATOMS) throw new NoName(say.tooLarge);
     this.near = m.atoms.map(() => []);
     m.bonds.forEach((b, i) => {
@@ -272,14 +274,14 @@ class Writer {
     this.byIsotopes = new Set(without ? [...this.centres.keys()].filter((i) => !stated(without.get(i) ?? {})) : []);
     this.saidAt = seen.placed;
     if (seen.linked != null) this.mark = m.atoms.length - 1;
-    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, prefixed: seen.prefixed, only: seen.only, linked: seen.linked, apart, ...(heavy ? { nuclides: heavy.at } : {}), orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: new Map([...this.centres].filter(([i]) => !this.byIsotopes.has(i))), bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants), cage ? undefined : (atoms, number) => this.bridgedPart(atoms, number), cage ? (atoms, locants) => this.fusedName(atoms, locants) : undefined);
+    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, prefixed: seen.prefixed, only: seen.only, linked: seen.linked, charged: seen.low, apart, ...(heavy ? { nuclides: heavy.at } : {}), orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: new Map([...this.centres].filter(([i]) => !this.byIsotopes.has(i))), bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants), cage ? undefined : (atoms, number) => this.bridgedPart(atoms, number), cage ? (atoms, locants) => this.fusedName(atoms, locants) : undefined);
     const why = "stopped" in naming ? (typeof naming.stopped === "object" ? say.noClass(naming.stopped.name) : naming.stopped === "charge" ? say.noIons : naming.stopped === "not built" ? say.noRing : say.tooLarge) : null;
     // (on a parent of a class the rings need no name of their own, but a group's do)
     if (why && !parented) throw new NoName(why);
     // (an N of three bonds outside rings turns over by itself; a letter that no part of the name says is found where the name is read back)
     if ([...this.centres.keys()].some((i) => !LETTERED.test(m.atoms[i].el) || (m.atoms[i].el === "N" && !m.atoms[i].charge && this.near[i].length < 4 && !this.near[i].some((n) => this.inRing(i, n.to))))) throw new NoName(say.noConfiguration);
     this.naming = "stopped" in naming ? { parents: [], multiplied: false, top: 0, acids: 0, substituent: naming.substituent ?? (() => { throw new NoName(why!); }) } : naming;
-    const rowed = rows ? withRows(m, this.near, m.atoms.map((_, i) => this.near[i].some((n) => this.inRing(i, n.to))), this.naming) : null;
+    const rowed = rows ? withRows(m, this.near, m.atoms.map((_, i) => this.near[i].some((n) => this.inRing(i, n.to))), this.naming, rows === "cations") : null;
     if (rows && !rowed) throw new NoName(say.noName);
     if (rowed) this.naming = rowed;
   }
@@ -389,8 +391,8 @@ class Writer {
   private worded(x: number, from: number, ways: readonly Way[], amide = false): { size: number; named: Named[] } | null {
     let best: { size: number; named: Named[] } | null = null;
     const el0 = this.m.atoms[x].el;
-    for (const row of ROWS) {
-      if (row.kind !== "prefix" || /amido$/.test(row.word) !== amide) continue;
+    for (const row of PREFIX_ROWS) {
+      if (/amido$/.test(row.word) !== amide) continue;
       const held = PHOSPHORUS_GROUPS[row.word];
       const on = this.near[x].filter((n) => n.to !== from && n.order === 1);
       if (held && ((row.filled ?? on.length) !== on.length || on.some((n) => this.m.atoms[n.to].el !== held))) continue;
@@ -471,9 +473,13 @@ class Writer {
       const on = imidic ? all.filter((n) => !(n.order === 2 && this.m.atoms[n.to].el === "N" && this.near[n.to].length === 1 && !this.m.atoms[n.to].charge)) : all;
       if (imidic ? amide != null || all.length - on.length !== 1 || (this.principal?.rank ?? Infinity) >= CLASS.ketone : f.atoms.some((a) => a.el === "N") !== (amide != null)) continue;
       const rest = on.filter((n) => n.order === 1);
-      const oxygens = on.filter((n) => n.order === 2 && this.m.atoms[n.to].el === "O").length;
-      if (rest.length !== 1 || oxygens !== on.length - 1 || oxygens !== f.atoms.filter((a) => a.el === "O").length || !/^[CN]$/.test(this.m.atoms[rest[0].to].el)) continue;
-      const r = rest[0].to;
+      // (on carbon the acid may have S or Se for its O: "ethanethioyl", "benzenecarbothioyl", P-65.1.7.2.2)
+      const twice = (this.m.atoms[x].el === "C" && f.atoms.find((a) => a.el === "S" || a.el === "Se")?.el) || "O";
+      const oxygens = on.filter((n) => n.order === 2 && this.m.atoms[n.to].el === twice && this.near[n.to].length === 1).length;
+      // (the group of one carbon, "methanethioyl", is the chain itself, as formyl has a word of its own)
+      const alone = !rest.length && row.at === "end" && twice !== "O";
+      if ((rest.length !== 1 && !alone) || oxygens !== on.length - rest.length || oxygens !== f.atoms.filter((a) => a.el === twice).length || (!alone && !/^[CN]$/.test(this.m.atoms[rest[0].to].el))) continue;
+      const r = alone ? x : rest[0].to;
       const inRing = this.near[r].some((n) => this.inRing(r, n.to));
       // (the acid of a ring's N: "piperidine-1-sulfonyl")
       if (this.m.atoms[r].el === "N" && !(inRing && this.m.atoms[x].el === "S" && amide == null)) continue;
@@ -483,7 +489,8 @@ class Writer {
       if (!units.length) throw new NoName(say.noRing);
       const named = this.best(units.map((w) => this.unit(w, end ? from : x, row, amide == null ? null : { n: from, acyl: x, on: amide })));
       const l = end ? undefined : this.centres.get(x);
-      if (!l) return { ...named, plain: named.plain && end, sure: named.sure && !imidic };
+      // (in brackets, "4-(ethanethioyl)benzoic acid", P-65.1.5.1)
+      if (!l) return { ...named, plain: named.plain && end && twice === "O", sure: named.sure && !imidic };
       // (the letter of the sulfur stands before its group, P-91.3; beside one of the group's own chain no rule shows the order)
       if (named.marks) throw new NoName(say.noConfiguration);
       return { ...named, text: `(${l})-${named.text}`, plain: false, sure: named.sure && !imidic, hand: { l, bare: named.text } };
@@ -495,9 +502,10 @@ class Writer {
   private acyls(x: number, from?: number): number[] {
     return this.near[x].flatMap(({ to, order }) => {
       const on = this.near[to].filter((n) => n.to !== x);
-      const oxygens = on.filter((n) => n.order === 2 && this.m.atoms[n.to].el === "O").length;
       const rest = on.filter((n) => n.order === 1);
       const { el, hs } = this.m.atoms[to];
+      // (on carbon S or Se for the O as well: "ethanethioamido", P-66.1.4.4)
+      const oxygens = on.filter((n) => n.order === 2 && (el === "C" ? /^(?:O|S|Se)$/ : /^O$/).test(this.m.atoms[n.to].el)).length;
       return to !== from && order === 1 && oxygens && oxygens + rest.length === on.length && rest.every((n) => this.m.atoms[n.to].el === "C") && (el === "C" ? rest.length === 1 || !!hs : el === "S" && rest.length === 1) ? [to] : [];
     });
   }
@@ -871,6 +879,7 @@ class Writer {
       sure: items.every((i) => i.part.sure) && !(enclosed && spots.some((s) => !way?.atoms.includes(s.atom))) && !marks.some((k) => k.out) && !/[(,]N/.test(symbol) && !(symbol && !needed && items.some((i) => placed(i.locant))) && !(symbol && /hydro|\[|-[\d,]*(?:[ab]\b|bi)/.test(core)),
       heavy: !!symbol || items.some((i) => i.part.heavy) || [...ending].some((a) => this.heavy?.at.has(a)),
       nuclides,
+      masses: own.flatMap((s) => (this.heavy!.at.get(s.atom) ?? []).map((x) => x.mass)).sort((p, q) => q - p),
       count: items.length,
       set: items.map((i) => rank(i.locant)).sort(compare),
       order: order.map(rank),
@@ -909,13 +918,16 @@ class Writer {
     // (two ways that only the order of their names tells apart, P-45.5: right either way, and not said to be the preferred one)
     // (isotopes come last in choosing a numbering but for the hands they make, P-82.5.1: where the two choose differently none is said preferred)
     const crossed = sorted.some((s) => by(first, s) === 0 && letters(s) === letters(first) && nuclides(first, s) > 0);
-    return { ...first, sure: first.sure && !open && !crossed && sorted.every((s) => by(first, s) !== 0 || letters(s) === letters(first)) };
+    // (of two parents the one whose first group is on N has the lower row by P-14.3.5 and P-45.2.3; an example of P-73.4, "2-ethoxy-N-{2-[...]ethyl}-N,N-dimethylethanaminium", has the other, so none is said preferred)
+    const onN = (s: Named) => { const i = first.order.findIndex((x, k) => s.order[k] && compare(x, s.order[k])); return i >= 0 && first.order[i][0] !== s.order[i][0]; };
+    const byN = sorted.some((s) => s.chain !== first.chain && s.count === first.count && !lists(first.set, s.set) && onN(s));
+    return { ...first, sure: first.sure && !open && !crossed && !byN && sorted.every((s) => by(first, s) !== 0 || letters(s) === letters(first)) };
   }
 
   /** A parent or a substituent's own: `end` its free valence (`from` the atom it is on), or none for the whole name. */
   private unit(w: Way, from: number | null, end: Row | null, amide: { n: number; acyl: number; on: number } | null = null): Named {
     const inside = new Set(w.atoms);
-    if (w.replaced) this.rowed = true;
+    if (w.replaced) this.rowed = replacing(w.atoms.map((a) => this.m.atoms[a].el), numeral, false);
     if (from != null) inside.add(from);
     const groups = end ? [] : w.principal;
     const principal = new Set(groups.flatMap((g) => g.atoms));
@@ -976,7 +988,7 @@ class Writer {
     if (amide) for (const a of [amide.n, amide.acyl, amide.on]) inside.add(a);
     if (amide) spots.push({ atom: amide.n, locant: "N" });
     // (the double bonded oxygen of an acyl group is in its ending)
-    if (acyl && end.at === "end") for (const n of this.near[w.atoms[0]]) if (n.order === 2 && this.m.atoms[n.to].el === "O") inside.add(n.to);
+    if (acyl && end.at === "end") for (const n of this.near[w.atoms[0]]) if (n.order === 2 && /^(?:O|S|Se)$/.test(this.m.atoms[n.to].el)) inside.add(n.to);
     const hung = (a: number) => (from != null ? this.near[a].find((n) => n.to === from) : groups.length ? this.near[a].find((n) => principal.has(n.to) && !w.atoms.includes(n.to)) : undefined);
     const held = new Set(w.atoms.filter((a) => { const n = hung(a); return !!n && (n.order > 1 || this.m.atoms[a].el !== "C" || (fused && this.near[a].filter((o) => w.atoms.includes(o.to)).length > 2)); }));
     const ring = mixed && !own ? this.ringOf(w, held, !end && !groups.length && !w.atoms.some((a) => this.near[a].some((n) => !w.atoms.includes(n.to))) && !this.unsaturated(w).length) : null;
@@ -1751,7 +1763,8 @@ function unsaid(m: IdentityInput, fourOnN: Charges = false): string | null {
   if (m.unstated) return say.noRepeats;
   if (m.atoms.some((a) => !/^[A-Z][a-z]?$/.test(a.el) || a.el === "R")) return say.noOpen;
   // (a charge and its opposite side by side are one neutral group: nitro)
-  if (fourOnN !== "cations" && m.atoms.some((a, i) => a.charge && !m.bonds.some((b) => (b.a === i || b.b === i) && m.atoms[b.a === i ? b.b : b.a].charge === -a.charge!))) return say.noIons;
+  // (two O- on one N+ leave one over: a nitronate, which is no neutral group either)
+  if (fourOnN !== "cations" && (m.atoms.reduce((n, a) => n + (a.charge ?? 0), 0) || m.atoms.some((a, i) => a.charge && !m.bonds.some((b) => (b.a === i || b.b === i) && m.atoms[b.a === i ? b.b : b.a].charge === -a.charge!)))) return say.noIons;
   if (!m.atoms.some((a) => a.el === "C") && !haloHydride(m)) {
     // (the atom that the compound is built on, not a halogen or an O on it)
     const hub = m.atoms.find((a) => a.el !== "O" && !HALOGENS.includes(a.el)) ?? m.atoms.find((a) => !HALOGENS.includes(a.el)) ?? m.atoms[0];
@@ -1776,6 +1789,45 @@ export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: L
 
 /** The same by rule alone, where the compound has a name of its own too. */
 function draftedByRule(input: IdentityInput, fourOnN: Charges = false, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean; way?: Way; bare?: boolean } | { none: string } {
+  const alone = !fourOnN && !seen && !whole && !cage && input.atoms.some((a) => a.charge === 1);
+  const drawn = alone ? doublesDrawn(hydrogensFolded(input)) : input;
+  const ways = alone && input.atoms.some((a) => a.el === "N" && a.charge === 1) ? drawingsOf(drawn) : [];
+  // (one charge outside rings is settled where the ion is named, writeSalts.ts)
+  const made = ways.length > 1 && ways.length <= MOST_DRAWINGS ? ofDrawings(ways.map((w) => draftedAsDrawn(w))) : draftedAsDrawn(ways[0] ?? input, fourOnN, seen, whole, cage);
+  if ("none" in made || !made.sure || !alone) return made;
+  return ways.length > MOST_DRAWINGS || chargeElsewhereToo(ways.length ? ways : [drawn]) ? { ...made, sure: false } : made;
+}
+
+/** How many drawings of one ion are named. */
+const MOST_DRAWINGS = 8;
+/** The places of a name outside its brackets in the order in which they are to be low (P-14.4): indicated hydrogen, the cation, "hydro", all together, then as they are cited; behind them those of free valences and of all. */
+function outerPlaces(name: string): number[][] {
+  let depth = 0;
+  const outer = [...name].map((c) => { if (/[([{]/.test(c)) depth++; const at = depth; if (/[)\]}]/.test(c)) depth--; return at ? "" : c; }).join("");
+  const numbers = (w: string) => (w.match(/\d+/g) ?? []).map(Number);
+  const before = (ending: string, w = outer) => [...w.matchAll(new RegExp(`((?:\\d+[a-z]?'*,)*\\d+[a-z]?'*)-?${ending}`, "g"))].flatMap((x) => numbers(x[1]));
+  const all = numbers(outer);
+  return [before("H-"), before("(?:di|bis\\()?(?:yl)?ium"), before("(?:di|tetra|hexa|octa|deca)hydro"), [...all].sort((a, b) => a - b), all, before("yl(?![a-z])", name), numbers(name)];
+}
+/**
+ * Of the names that the drawings of one ion have, the one with the lowest places (P-14.4). Where the drawings have parents of several kinds, one with the ending of an imine or amidine
+ * comes before a ring (P-73.7 (d)), then the shortest name, as that with like parents multiplied is; which of them is the preferred one is not said.
+ */
+function ofDrawings(all: readonly ReturnType<typeof draftedOnce>[]): ReturnType<typeof draftedOnce> {
+  const made = all.flatMap((d) => ("name" in d ? [{ ...d, words: d.name.replace(/[^a-z]/g, ""), places: outerPlaces(d.name) }] : []));
+  if (!made.length) return all[0];
+  const rank = (d: (typeof made)[number]) => [/(?:imin|amidin|guanidin)ium\)*(?: |$)/.test(d.name) ? 0 : 1, d.words.length];
+  const [first] = [...made].sort((p, q) => lowest([rank(p)], [rank(q)]) || (p.words < q.words ? -1 : p.words > q.words ? 1 : 0) || lowest(p.places, q.places));
+  const { words: _words, places: _places, ...own } = first;
+  return { ...own, sure: own.sure && made.length === all.length && made.every((d) => d.words === first.words) };
+}
+/** Which of two lists of rows of numbers is the lower, at the first place where they differ. */
+function lowest(p: readonly number[][], q: readonly number[][]): number {
+  for (const [k, row] of p.entries()) { const i = row.findIndex((x, n) => x !== q[k][n]); if (i >= 0) return row[i] - (q[k][i] ?? 0); }
+  return 0;
+}
+
+function draftedAsDrawn(input: IdentityInput, fourOnN: Charges = false, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean; way?: Way; bare?: boolean } | { none: string } {
   const made = draftedOnce(input, false, fourOnN, seen, whole, cage);
   const apart = "none" in made ? draftedApart(input, fourOnN, seen, whole, cage) : null;
   if (apart && "name" in apart) return apart;
@@ -1798,7 +1850,10 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
   const none = unsaid(m, fourOnN);
   // (von Baeyer's name of a bridged fused system is that of its ions and salts too)
   const part: typeof drafted = (of, four, like, all, caged = cage) => drafted(of, four, like, all, caged);
-  if (none === say.noSeveral) return byRoad("salt", saltWritten(m, part, (n, grouped = false) => times(n, grouped)));
+  const alike = (ion: IdentityInput) => (light || fourOnN || cage ? null : cationsAlike(ion));
+  if (none === say.noSeveral) return byRoad("salt", saltWritten(m, part, (n, grouped = false) => times(n, grouped), alike));
+  const ions = none === say.noIons ? alike(m) : null;
+  if (ions) return byRoad("ion", ions);
   if (none === say.noIons && !fourOnN) return byRoad("ion", ionWritten(m, part, (n, grouped = false) => times(n, grouped)));
   if (none) return { none };
   const oxide = light || fourOnN || seen || whole ? null : oxideWritten(m, (rest, within, only) => draftedOnce(rest, apart, false, only != null ? { ...rest, only } : within && { ...rest, within, prefixed: true, ...(within.length === 2 ? { placed: within[0] } : {}) }), (n) => full(numeral(n)), byLocant);
@@ -1975,6 +2030,10 @@ function chainWord(length: number): string {
 const armsWord = (parts: readonly string[], count: number): string =>
   `${times(count, parts.length > 1 || !/\d/.test(parts[0]))}(${parts.reduce((text, p) => text + (text && /^\d/.test(p) ? "-" : "") + p, "")})`;
 
+/** The same for a middle between `count` parts; of one N at the end of each arm, which holds two of them, "dinitrilo" (P-15.3.2.1). */
+const armsOf = ({ outer, arms }: Middle, count: number): string =>
+  !outer.length ? "" : arms && outer.length === 1 ? times(arms, false) + outer[0] : armsWord(outer, arms ?? count);
+
 /** Whether the word of a middle is asked for now: it is taken from a name with one parent, so none with several is looked for. */
 let ofOneParent = false;
 const oneParent = <T>(make: () => T): T => {
@@ -1988,7 +2047,7 @@ const oneParent = <T>(make: () => T): T => {
 };
 
 /** A middle: its centre's word, whether that has no groups of its own, and the parts of each arm from there out. */
-type Middle = { word: string; sure: boolean; bare: boolean; outer: readonly string[] };
+type Middle = { word: string; sure: boolean; bare: boolean; outer: readonly string[]; /** How many of `outer` there are, where each holds two parts. */ arms?: number };
 
 /** What a structure is between its like parts: one atom or a row of two by the table, a row of sulfur, or any group by its likeness with sulfonic acids; else a centre with like arms (P-15.3.1.2). */
 function middleWord(m: IdentityInput, writer: Writer, middle: ReadonlySet<number>, links: readonly Link[]): Middle | null {
@@ -2024,13 +2083,21 @@ function middleWord(m: IdentityInput, writer: Writer, middle: ReadonlySet<number
     if (like && el === "S") return plain(times(row.length, false) + centre("*S*"));
     if (like && row.length === 2 && ((el === "O" && !hs) || (el === "N" && hs === (double ? 0 : 1)))) return plain(centre(`*${el}${double ? "=" : ""}${el}*`));
   }
+  // (two parts on each of several like N, which are the ends of a middle of their own: "ethane-1,2-diyldinitrilo")
+  const ends = [...new Set(links.map((l) => l.y))];
+  if (count >= 4 && ends.length * 2 === count && ends.every((n) => m.atoms[n].el === "N" && !m.atoms[n].charge && !writer.ringAtom(n) && near[n].length === 3 && near[n].every((b) => b.order === 1 && !ends.includes(b.to)) && links.filter((l) => l.y === n).length === 2)) {
+    const about = ends.map((x) => ({ x, y: near[x].find((b) => !links.some((l) => l.y === x && l.x === b.to))!.to }));
+    const inner = middleWord(m, writer, new Set([...middle].filter((a) => !ends.includes(a))), about);
+    // (no name of the text with parts in pairs is said to be the preferred one)
+    return inner && !inner.arms ? { ...inner, sure: false, outer: [...inner.outer, centre("*N(*)*")!], arms: ends.length } : null;
+  }
   const held = links.map((l) => l.x);
   const made = new Set(held).size === count ? oneParent(() => drafted(lettered(m, withSulfonic(m, (i) => middle.has(i) || held.includes(i), held)))) : { none: "" };
   const direct = "name" in made ? heldWord(made.name, count)?.replace(...METHYLENE_WITH_GROUPS) : null;
   if (direct && "name" in made) return { word: direct, sure: made.sure, bare: !!made.bare, outer: [] };
   const step = stepInwards(m, near, links);
   const inner = step && middleWord(m, writer, new Set([...middle].filter((a) => !step.gone.has(a))), step.links);
-  if (!step || !inner) return null;
+  if (!step || !inner || inner.arms) return null;
   const word = "atom" in step.step ? centre(`*${step.step.atom}*`) : "chain" in step.step ? chainWord(step.step.chain) : step.step.phenylene + HELD_TWICE[1][1].slice("$1".length);
   return word ? { ...inner, outer: [...inner.outer, word] } : null;
 }
@@ -2098,9 +2165,9 @@ function multipliedBy(m: IdentityInput, writer: Writer, units: readonly Way[], {
   const primed = (places: string) => links.map((_, k) => places.split(",").map((p) => p.replace(/^N?\d*/, `$&${"'".repeat(k)}`)).join()).join();
   // (the letters of hands on the parent itself stand before the whole name, each with the primes of its place, P-91.3)
   const [, hands = "", word] = /^(?:\((\d+[RSEZ](?:,\d+[RSEZ])*)\)-)?(.*)$/.exec(own.name)!;
-  const arms = middle.outer.length ? armsWord(middle.outer, count) : "";
+  const arms = armsOf(middle, count);
   const group = arms ? (middle.bare ? middle.word : bracketed(middle.word)) + arms : middle.word;
-  const name = (hands && `(${primed(hands)})-`) + (place && `${primed(place)}-`) + (/^[a-z]+$/.test(group) && middle.bare ? group : bracketed(group)) + severalOf(word, count, !!own.bare);
+  const name = (hands && `(${primed(hands)})-`) + (place && `${primed(place)}-`) + (/^[a-z]+$/.test(group) && middle.bare && !(arms && middle.arms) ? group : bracketed(group)) + severalOf(word, count, !!own.bare);
   // (a parent's own groups without their places, or a like ring among the groups of the middle: not settled here)
   const settled = (own.bare || /\d/.test(word) || way.atoms.length === 1) && !way.open && (whole.principal.length > 0 || middle.bare || ![...between].some((a) => writer.ringAtom(a)));
   // (an acid with N beside its carboxy group is an amino acid, and those have names of their own, P-103.1)
@@ -2111,6 +2178,67 @@ function multipliedBy(m: IdentityInput, writer: Writer, units: readonly Way[], {
   // (no name of the text multiplies about one carbon with four arms, P-51.3.2.1)
   const asParts = /carbonyl(?:methylene|[a-z]+ane-)/.test(arms) || /^\([RSEZ]\)-/.test(word);
   return { name, place, sure: !asParts && !/^\(?methanetetrayl\w+kis/.test(group) && own.sure && middle.sure && !/[EZ]\)-ethene-/.test(group) && settled && !amino && !(hands && !own.bare) && writer.naming.top === count * whole.principal.length && !writer.otherKind(whole.principal) };
+}
+
+/** The parents that like cations can have, one charge on each: the ring that holds it, the one atom of phosphorus, sulfur or oxygen, or what has the amine's ending where the charge is on N (P-73.5.1). */
+function parentsOfCations(m: IdentityInput, charged: readonly number[]): { atoms: readonly number[]; groups: readonly number[] }[] {
+  const ringed = ringedOf(m), [first] = charged;
+  const ring = ringed[first] ? systemOf(m, first) : null;
+  if (ring) return charged.every((i) => ringed[i]) && !charged.slice(1).some((i) => ring.includes(i)) ? [{ atoms: ring, groups: [] }] : [];
+  if (charged.some((i) => ringed[i] || m.atoms[i].el !== m.atoms[first].el)) return [];
+  if (m.atoms[first].el !== "N") return [{ atoms: [first], groups: [] }];
+  const plain = discharged(m, charged);
+  const { parents } = new Writer(plain, false, chargedFirst(plain, charged, ringed).seen).naming;
+  return parents.map((w) => ({ atoms: w.atoms, groups: w.principal.flatMap((g) => g.atoms) })).filter((w) => w.groups.length === 1 && charged.includes(w.groups[0]));
+}
+
+/**
+ * The name of an ion with like cations about one group, a charge on each: "4,4'-(ethane-1,2-diyl)bis(1-methylpyridin-1-ium)", "(1,4-phenylene)bis(phosphanium)" (P-73.5.1.1),
+ * "2,2'-oxybis(N,N,N-trimethylethan-1-aminium)" (P-73.5.1.2). Null where there is another charge, or the parts are not alike. Of rings it is not said to be the preferred one:
+ * which cation is senior is not asked here (P-73.7).
+ */
+function cationsAlike(m: IdentityInput): { name: string; sure: boolean } | null {
+  const charged = m.atoms.flatMap((a, i) => (a.charge ? [i] : []));
+  if (charged.length < 2 || m.groups?.length || !charged.every((i) => m.atoms[i].charge === 1)) return null;
+  const units = orNull(() => parentsOfCations(m, charged)) ?? [];
+  const onRings = ringedOf(m)[charged[0]];
+  for (const split of units.length ? likeParts(m, units, true) : []) {
+    if (split.links.length !== charged.length || charged.some((i) => split.middle.has(i))) continue;
+    const made = orNull(() => {
+      const plain = discharged(m, charged);
+      const middle = middleWord(plain, new Writer(plain, false, undefined, true), split.middle, split.links);
+      if (!middle) return null;
+      const arms = armsOf(middle, split.links.length);
+      const group = arms ? (middle.bare ? middle.word : bracketed(middle.word)) + arms : middle.word;
+      const half = { ...split.half, ...lettered(m, split.half) };
+      let place = "";
+      const read = new Map<string, string>();
+      const primed = (places: string) => split.links.map((_, k) => places.split(",").map((p) => p.replace(/^(?:N|\d+)/, `$&${"'".repeat(k)}`)).join()).join();
+      // (its groups and their places are those of the one ring, held where the middle is)
+      const own = ionNamed(half, (of, _four, seen) => {
+        const one = orNull(() => new Writer(of, false, { ...(seen ?? of), linked: half.linked }).name());
+        const held = one?.way ? one.way.atoms.indexOf(half.linked) : -1;
+        // (on the N of its amine; and the one atom of a parent has no place to say, P-15.3.1.3 (a))
+        const onN = held < 0 && one?.way?.principal.length === 1 && charged.includes(half.from[half.linked]);
+        place = onN ? "N" : one?.way?.atoms.length === 1 && m.atoms[charged[0]].el !== "N" ? "" : held < 0 ? "?" : one!.way!.locants[held];
+        return /^(?:N|\d*)$/.test(place) ? one! : { none: say.noIons };
+      }, (_, word) => {
+        // (indicated hydrogen has the lowest place before the middle does, P-14.4 (b): a numbering for the middle alone is not taken)
+        if (onRings && Number(/(\d+)H-/.exec(word)?.[1] ?? 0) > Number(place)) return false;
+        const [, hands = "", bare] = /^(?:\((\d+[RSEZ](?:,\d+[RSEZ])*)\)-)?(.*)$/.exec(word)!;
+        const name = (hands && `(${primed(hands)})-`) + (place && `${primed(place)}-`) + `${/^[a-z]+$/.test(group) && middle.bare ? group : bracketed(group)}${severalOf(bare, split.links.length, false)}`;
+        if (!readsBack(name, m)) return false;
+        read.set(word, name);
+        return true;
+      }, (n, grouped = false) => times(n, grouped));
+      const name = own && read.get(own.word);
+      // (a hand or a side of a double bond, and a ring among the groups of the middle, are not settled here)
+      const settled = middle.sure && !/\d[RSEZ]/.test(name ?? "") && !/^\(?methanetetrayl/.test(group) && (middle.bare || ![...split.middle].some((a) => ringedOf(m)[a]));
+      return name ? { name, sure: !onRings && own.sure && settled } : null;
+    });
+    if (made) return made;
+  }
+  return null;
 }
 
 /** A structure with the double bonds of its aromatic rings drawn. */
@@ -2219,7 +2347,7 @@ function saltByClass(m: IdentityInput, own: (part: IdentityInput, fourOnN?: Char
   }, (n, grouped = false) => times(n, grouped), (ion) => {
     const made = cation?.(ion);
     if (made) found.push(made);
-    return made?.name ?? null;
+    return made ? { name: made.name, sure: false } : null;
   });
   if ("none" in salt) return salt;
   return found.length ? { ...salt, of: found[0].of, operations: Math.max(...found.map((f) => f.operations)) } : null;
@@ -2366,18 +2494,57 @@ function chargesAndHands(m: IdentityInput): boolean {
     m.bonds.every((b) => !b.stereo || onRoad("hand", [m.atoms[b.a].el, m.atoms[b.b].el].sort().join("=")));
 }
 
+/** The name of a cation of sulfur, phosphorus or their kin whose atom is in a chain by replacement, or of its salt: "3,12-dimethyl-6,9-dioxa-3,12-dithiatetradecane-3,12-diium" (P-73.4). Null where no chain has one. */
+function cationsInRow(m: IdentityInput, none: string | null): string | null {
+  const own = (ion: IdentityInput): string | null => orNull(() => {
+    const charged = ion.atoms.flatMap((a, i) => (a.charge ? [i] : []));
+    // (a cation on nitrogen comes before these, P-73.7 (c))
+    if (!charged.length || charged.some((i) => ion.atoms[i].charge !== 1 || ion.atoms[i].el === "N") || !hasRows(ion, nearOf(ion), ringedOf(ion), true)) return null;
+    // (the parent is the one that the compound has without the charges, until the chain is found)
+    const { name, way } = new Writer(ion, false, discharged(ion, charged), true, undefined, undefined, false, false, "cations").name();
+    const at = charged.flatMap((i) => { const k = way ? way.atoms.indexOf(i) : -1; return k < 0 ? [] : [way!.locants[k]]; }).sort(byLocant);
+    return at.length ? `${at.length > 1 ? name : name.replace(/e$/, "")}-${at.join()}-${at.length > 1 ? times(at.length, false) : ""}${CATION}` : null;
+  });
+  if (none === say.noIons) return own(m);
+  if (none !== say.noSeveral) return null;
+  const found: string[] = [];
+  const salt = saltWritten(m, drafted, (n, grouped = false) => times(n, grouped), (ion) => { const name = own(ion); if (name) found.push(name); return name ? { name, sure: false } : null; });
+  return "name" in salt && found.length ? salt.name : null;
+}
+const CATION = TABLE.find((r) => r.kind === "ion" && r.value === 1)!.word;
+
 /**
  * A name with a chain by replacement, its parent's or a group's, where four units or more of other atoms than carbon are in one (P-51.4.1.1). Which
  * parts of it the rules leave open is not asked, and it is not said to be the preferred one.
  */
 function byRows(input: IdentityInput): string | null {
+  const ways = input.atoms.some((a) => a.el === "N" && a.charge === 1) ? drawingsOf(doublesDrawn(hydrogensFolded(input))) : [];
+  if (ways.length < 2 || ways.length > MOST_DRAWINGS) return byRowsAsDrawn(ways[0] ?? input);
+  const named = ofDrawings(ways.map((w) => { const name = byRowsAsDrawn(w); return name ? { name, sure: false } : { none: say.noName }; }));
+  return "name" in named ? named.name : null;
+}
+
+function byRowsAsDrawn(input: IdentityInput): string | null {
   const m = doublesDrawn(hydrogensFolded(input));
-  if (m.groups?.length || withoutIsotopes(m) || unsaid(m, false)) return null;
-  const made = orNull(() => {
-    const writer = new Writer(m, false, undefined, true, undefined, undefined, false, false, true);
-    const { name } = writer.name();
-    return writer.rowed ? name : null;
+  const none = m.groups?.length || withoutIsotopes(m) ? say.noName : unsaid(m);
+  const draft = (of: IdentityInput, seen?: Likeness) => orNull(() => {
+    const writer = new Writer(of, false, seen, true, undefined, undefined, false, false, true);
+    const { name, way } = writer.name();
+    return writer.rowed ? { name, way, sure: false, rowed: writer.rowed } : null;
   });
+  let made = none ? cationsInRow(m, none) : draft(m)?.name ?? null;
+  if (!made && (none === say.noIons || none === say.noSeveral) && hasRows(m, nearOf(m), ringedOf(m))) {
+    // (an ion has the name of the compound without its charge, P-73.4, and a salt those of its ions)
+    const rows: string[] = [];
+    const named = none === say.noIons ? ionWritten : saltWritten;
+    const ion = named(m, (of, four, seen) => {
+      const own = unsaid(doublesDrawn(of), four) ? null : draft(doublesDrawn(of), seen);
+      if (own) rows.push(own.rowed);
+      return own ?? drafted(of, four, seen);
+    }, (n, grouped = false) => times(n, grouped));
+    // (where such a chain's name was of no use here, the ion has its usual one)
+    made = "name" in ion && rows.some((w) => ion.name.includes(w)) ? ion.name : null;
+  }
   return made && readsBack(made, input) ? made : null;
 }
 

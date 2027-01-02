@@ -23,6 +23,12 @@ describe("of a substituent's chains alike but for isotopes and hands", () => {
     // P-46.2.1: the one with more atoms that are isotopically modified, before its hands are asked
     ["OC(=O)c1ccc(cc1)C(C[C@H](F)C)(C[C@H](F)C)C[C@@H](F)[13CH3]", "4-{(2R,6S)-2,6-difluoro-4-[(2R)-2-fluoropropyl](7-13C)heptan-4-yl}benzoic acid"],
     ["OC(=O)c1ccc(cc1)C(CCC)(CC[13CH3])CCC", "4-[4-propyl(1-13C)heptan-4-yl]benzoic acid"],
+    // P-46.2.2: of as many, the one with the heavier nuclide, wherever it stands, and before the hands
+    ["OC(=O)c1ccccc1OCCC(C[2H])[14CH3]", "2-[3-(2H1)methyl(4-14C)butoxy]benzoic acid"],
+    ["OC(=O)c1ccc(cc1)C(CCC)([13CH2]CC)[14CH2]CC", "4-[4-propyl(5-13C,3-14C)heptan-4-yl]benzoic acid"],
+    ["OC(=O)c1ccc(cc1)OCCC([14CH2]C)[13CH2]C", "4-{[3-(1-13C)ethyl(4-14C)pentyl]oxy}benzoic acid"],
+    ["OC(=O)c1ccc(cc1)OCCC(C[C@H](F)[13CH3])C[C@@H](F)[14CH3]", "4-({(5S)-5-fluoro-3-[(2R)-2-fluoro(3-13C)propyl](6-14C)hexyl}oxy)benzoic acid"],
+    ["OC(=O)c1ccc(cc1)OCCC(C[C@@H](F)[13CH3])C[C@H](F)[14CH3]", "4-({(5R)-5-fluoro-3-[(2S)-2-fluoro(3-13C)propyl](6-14C)hexyl}oxy)benzoic acid"],
   ])("%s", (smiles, name) => {
     const w = writeName(input(smiles));
     expect("name" in w ? w.name : w).toBe(name);

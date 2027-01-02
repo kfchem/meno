@@ -23,7 +23,7 @@ function sideOf(near: Near, x: number, y: number): Set<number> | null {
 
 /** The elements a link is held by while its parent is named alone: one that the parent does not have. */
 const MARKS = ["I", "Br", "Cl", "F"];
-/** An amine is held by a methyl group instead: with a halogen on its nitrogen it is of another class. */
+/** An amine is held by a methyl group instead, and a cation of one atom too: with a halogen on its nitrogen or phosphorus it is of another class. */
 const MARK_ON_AMINE = "C";
 
 /** The first of like parts as a compound of its own, a halogen (its last atom) where the middle was; `from`: the atom of the whole each is. */
@@ -48,8 +48,9 @@ export type Split = { half: Half; links: Link[]; middle: Set<number> };
 /**
  * Every way to cut like parts from a structure, each with a parent of `units` and its groups (P-15.3.1.1): the parts are alike by themselves, whatever the middle is (P-15.3.3.1),
  * and the more of them come first (P-15.3.3.2.1, P-51.3.2.1). Of parts that are not all at one place of the middle those that are make a way of their own.
+ * `charged`: the parts are ions.
  */
-export function likeParts(m: IdentityInput, units: readonly { atoms: readonly number[]; groups: readonly number[] }[]): Split[] {
+export function likeParts(m: IdentityInput, units: readonly { atoms: readonly number[]; groups: readonly number[] }[], charged = false): Split[] {
   if (m.axes?.length || m.cumulated?.length || m.arrangements?.length || m.shaped?.length || m.groups?.length) return [];
   const near = nearOf(m);
   const kindOf = (side: ReadonlySet<number>) => [...side].map((a) => m.atoms[a].el + m.atoms[a].hs).sort().join();
@@ -60,8 +61,8 @@ export function likeParts(m: IdentityInput, units: readonly { atoms: readonly nu
       if (order !== 1 || own.has(y) || (!unit.atoms.includes(x) && m.atoms[x].el !== "N") || seen.has(`${x} ${y}`)) continue;
       const side = sideOf(near, x, y);
       const amine = m.atoms[x].el === "N" && !unit.atoms.includes(x) && near[x].every((n) => n.order === 1 && near[n.to].every((o) => o.order === 1 || m.atoms[o.to].el === "C"));
-      const mark = side && (amine ? MARK_ON_AMINE : MARKS.find((el) => ![...side].some((a) => m.atoms[a].el === el)));
-      if (!side || !mark || ![...own].every((a) => side.has(a)) || [...side].some((a) => m.atoms[a].charge && near[a].every((n) => !m.atoms[n.to].charge))) continue;
+      const mark = side && (amine || (charged && unit.atoms.length === 1 && m.atoms[x].charge) ? MARK_ON_AMINE : MARKS.find((el) => ![...side].some((a) => m.atoms[a].el === el)));
+      if (!side || !mark || ![...own].every((a) => side.has(a)) || !charged && [...side].some((a) => m.atoms[a].charge && near[a].every((n) => !m.atoms[n.to].charge))) continue;
       const half = halfOf(m, side, x, mark), { text } = identity(half), kind = kindOf(side);
       const links: Link[] = [{ x, y }], sides = [side];
       for (const b of m.bonds) for (const [p, q] of [[b.a, b.b], [b.b, b.a]]) {
@@ -92,8 +93,10 @@ export function likeParts(m: IdentityInput, units: readonly { atoms: readonly nu
  * "1,1',1''-[benzene-1,2,4-triyltri(propane-3,1-diyl)]tris(4-methylbenzene)" (P-51.3.1). Parts about two groups of different kinds, -CH2-NH-, are not meant (P-15.3.4.1.1).
  */
 export function aboutOneGroup(whole: IdentityInput, parent: readonly number[], groups: readonly number[]): boolean {
-  // (parts that differ in configuration alone count as like ones: then the name is not said to be the preferred one either)
   const m = { atoms: whole.atoms.map(({ el, hs, charge, isotope }) => ({ el, hs, charge, isotope })), bonds: whole.bonds.map(({ a, b, order }) => ({ a, b, order })) } as IdentityInput;
+  // (the same with a mark on what has a hand drawn: two parts may be said to differ in their hands only where both are drawn at the same places)
+  const turned = new Set(whole.bonds.flatMap((b) => (b.stereo ? [b.a, b.b] : [])));
+  const drawn = { ...m, atoms: m.atoms.map((a, i) => (whole.atoms[i].tetra || turned.has(i) ? { ...a, isotope: 900 + (a.isotope ?? 0) } : a)) } as IdentityInput;
   const near = nearOf(m);
   const own = new Set([...parent, ...groups]);
   const ring = (x: number, y: number) => !sideOf(near, x, y);
@@ -108,18 +111,11 @@ export function aboutOneGroup(whole: IdentityInput, parent: readonly number[], g
     const between = !inRing && m.atoms[y].el !== "C";
     if (!between) for (const a of one) for (const n of near[a]) if (!side.has(n.to) && ring(a, n.to) === inRing && (inRing || (m.atoms[n.to].el === "C" && !near[n.to].some((k) => ring(n.to, k.to))))) one.add(n.to);
     const leaving = [...one].flatMap((q) => near[q].filter((n) => n.order === 1 && m.atoms[n.to].el !== "H" && !side.has(n.to) && !one.has(n.to)).map((n) => ({ p: n.to, q })));
-    if (!between) {
-      const text = identity(halfOf(m, side, x, mark)).text;
-      for (const { p, q } of leaving) {
-        const other = sideOf(near, p, q);
-        if (other && other.size === side.size && identity(halfOf(m, other, p, mark)).text === text) return true;
-      }
-    } else if (leaving.some(({ p, q }) => {
-      // (one atom between two parts alike but for their hands, R and S about an oxygen: no name of the text shows whether they are multiplied)
-      const other = sideOf(near, p, q);
-      const alike = (of: IdentityInput) => identity(halfOf(of, side, x, mark)).text === identity(halfOf(of, other!, p, mark)).text;
-      return other?.size === side.size && alike(m) && !alike(whole);
-    })) return true;
+    const like = (of: IdentityInput, l: { p: number; q: number }) => identity(halfOf(of, side, x, mark)).text === identity(halfOf(of, sideOf(near, l.p, l.q)!, l.p, mark)).text;
+    const others = leaving.filter((l) => sideOf(near, l.p, l.q)?.size === side.size && like(m, l));
+    // (two parts alike but for their hands, R and S, are not multiplied: one is the parent and the other a group on it, P-45.6.2. With a third nothing is settled)
+    const byHands = others.length === 1 && like(drawn, others[0]) && !like(whole, others[0]);
+    if (others.length && !byHands && (!between || !others.every((l) => like(whole, l)))) return true;
     return leaving.some(({ p, q }) => about(q, p));
   };
   return parent.some((x) => near[x].some(({ to: y, order }) => order === 1 && !own.has(y) && m.atoms[y].el !== "H" && about(x, y)));

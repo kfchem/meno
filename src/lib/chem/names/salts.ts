@@ -1,5 +1,5 @@
 /**
- * The names of salts (P-65.6.2, P-77.1): the cations, each a word, then the anion, and how many there are of each, their charges cancelling;
+ * The names of salts (P-65.6.2, P-77.1): the cations, each a word, then the anion, or each of several, and how many there are of each, their charges cancelling;
  * or a base by its unaltered name and the acid of a halogen beside it. Each ion is read as a name of its own and the parts are set side by side.
  */
 import type { IdentityInput } from "../identity";
@@ -14,6 +14,9 @@ import { BITARTRATE } from "./table/everyday";
 import { LEAVES_ONE_ACID } from "./table/amino";
 import { MONO } from "./table/numbers";
 import { textOf, Words } from "./words";
+
+/** Whether what stands from `from` to `to` begins and ends with two marks of a kind: "bis(3-carboxypropanoate)", "bis[4-(methylcarbamoyl)benzoate]" (P-16.5.4). */
+const inMarks = (name: string, from: number, to: number): boolean => { const k = "([{".indexOf(name[from] ?? " "); return k >= 0 && name[to - 1] === ")]}"[k]; };
 
 export type Role = "compound" | "cation" | "anion";
 type Stop = { said: string; at: number; to: number };
@@ -107,7 +110,7 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
   const rowAt = (from: number, to: number, kind: "salt" | "hydrohalide"): Part | null => {
     const words = new Words(textOf(name.slice(from, to)));
     for (const t of [{ n: 1, end: 0 }, ...counts(words)]) {
-      const held = t.n > 1 && name[from + t.end] === "(" && name[to - 1] === ")" ? 1 : 0;
+      const held = t.n > 1 && inMarks(name, from + t.end, to) ? 1 : 0;
       const f = words.at(t.end + held, kind).find((x) => x.end === to - from - held && !(x.row.apart && t.n > 1 && !held));
       if (f) return { n: t.n, counted: t.end > 0, ways: [structureOf(f.row)], kind: f.row.ion ?? kind };
     }
@@ -132,7 +135,7 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
     const one = read(name.slice(from, to), role);
     if (!("stopped" in one)) return { n: 1, counted: false, ways: one.ways, kind: role };
     for (const t of counts(new Words(textOf(name.slice(from, to))))) {
-      const held = name[from + t.end] === "(" && name[to - 1] === ")" ? 1 : 0;
+      const held = inMarks(name, from + t.end, to) ? 1 : 0;
       const many = read(name.slice(from + t.end + held, to - held), role, ...(held ? [] : [true as const]));
       if (!("stopped" in many)) return { n: t.n, counted: true, ways: many.ways, kind: role };
     }
@@ -193,7 +196,14 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
     return acids.length && made.length ? { ways: made } : null;
   }
   const anion = ionAt(at, name.length, "anion");
-  if ("stopped" in anion) return anion;
+  if ("stopped" in anion) {
+    // (anions of several kinds, a word each, as the cations before them: "calcium bromide chloride"; their numbers are those that are said)
+    const words = [...name.slice(at).matchAll(/\S+/g)].map((w) => ionAt(at + w.index!, at + w.index! + w[0].length, "anion"));
+    const anions = words.flatMap((w) => ("stopped" in w ? [] : [w]));
+    const hydride = anions.some((a) => a.ways.some((w) => w.atoms.length === 1 && w.atoms[0].el === "H"));
+    const ways = ratio || hydride || words.length < 2 || anions.length < words.length ? [] : across([...cations, ...anions]).filter((m) => chargeOf(m) === 0);
+    return ways.length ? { ways } : anion;
+  }
   // (alumane and the hydridoaluminates have rows of their own, P-68.1 and P-72.3)
   const bonded = (w: IdentityInput) => w.atoms.length === 1 && !WITH_HYDRIDE_IONS.includes(w.atoms[0].el);
   if (anion.ways.some((w) => w.atoms.length === 1 && w.atoms[0].el === "H") && cations.some((c) => c.ways.some(bonded))) return { stopped: { said: say.boundHydride(name), at: 0, to: name.length } };

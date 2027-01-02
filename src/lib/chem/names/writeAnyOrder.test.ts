@@ -113,3 +113,24 @@ describe("one name in every order of the atoms", () => {
     ["CN1[C@@H]2CC[C@H]1C[C@@H](C2)OC(=O)C/C=C/C", "tropan-3β-yl (3E)-pent-3-enoate"],
   ])("%s on a class's parent", (smiles, name) => inEveryOrder(smiles, ofClass, [name]), 60_000);
 });
+
+describe("like rings with a charge each, held at unlike places", () => {
+  // (the group on the charged nitrogen counts as every other, and no order of the atoms settles which ring is the parent: P-73.7 (d), P-45.2)
+  it.each([
+    // (more groups, P-45.2.1)
+    ["C[n+]1ccc(CCc2cccc[nH+]2)cc1", "1-methyl-4-[2-(pyridin-1-ium-2-yl)ethyl]pyridin-1-ium"],
+    ["C[n+]1ccccc1CCCC[n+]1ccccc1", "1-methyl-2-[4-(pyridin-1-ium-1-yl)butyl]pyridin-1-ium"],
+    ["C[n+]1ccc(CCc2cc[n+](C)cc2C)cc1", "1,3-dimethyl-4-[2-(1-methylpyridin-1-ium-4-yl)ethyl]pyridin-1-ium"],
+    // (the lower places, P-45.2.2)
+    ["C[n+]1ccc(CCc2cccc[n+]2C)cc1", "1-methyl-2-[2-(1-methylpyridin-1-ium-4-yl)ethyl]pyridin-1-ium"],
+    ["C[n+]1ccc(Cc2ccc[n+](C)c2)cc1", "1-methyl-3-[(1-methylpyridin-1-ium-4-yl)methyl]pyridin-1-ium"],
+    ["C[n+]1ccc(/C=C/c2cccc[n+]2C)cc1", "1-methyl-2-[(1E)-2-(1-methylpyridin-1-ium-4-yl)ethen-1-yl]pyridin-1-ium"],
+    // (the lower place to the group cited first, P-45.2.3)
+    ["CC[n+]1ccc(CCc2cc[n+](C)cc2)cc1", "1-ethyl-4-[2-(1-methylpyridin-1-ium-4-yl)ethyl]pyridin-1-ium"],
+    // (a ring without a charge is no parent beside them, P-73.7 (a))
+    ["C[n+]1ccc(CCc2cc(CCc3cccc[n+]3C)ccn2)cc1", "1-methyl-2-(2-{2-[2-(1-methylpyridin-1-ium-4-yl)ethyl]pyridin-4-yl}ethyl)pyridin-1-ium"],
+    ["C[n+]1ccc(Cc2cnc3ccccc3c2Cc2cccc[n+]2C)cc1", "1-methyl-2-({3-[(1-methylpyridin-1-ium-4-yl)methyl]quinolin-4-yl}methyl)pyridin-1-ium"],
+    // (and their salt)
+    ["C[n+]1ccc(CCc2cccc[n+]2C)cc1.[Br-].[Br-]", "1-methyl-2-[2-(1-methylpyridin-1-ium-4-yl)ethyl]pyridin-1-ium dibromide"],
+  ])("%s", (smiles, name) => inEveryOrder(smiles, said, [name]));
+});

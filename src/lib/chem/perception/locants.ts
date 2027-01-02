@@ -77,7 +77,7 @@ const RING_SENIORITY = ["N", "F", "Cl", "Br", "I", "O", "S", "Se", "Te", "P", "A
 /** The order of P-44.2.1 (g): N after Te. */
 const RING_COUNT_SENIORITY = NUMBERING_SENIORITY;
 /** P-44.1.2: the element a parent is chosen by, earliest first (carbon last). */
-const PARENT_ELEMENTS = ["N", "P", "As", "Sb", "Bi", "Si", "Ge", "Sn", "Pb", "B", "Al", "Ga", "In", "Tl", "O", "S", "Se", "Te", "C"];
+export const PARENT_ELEMENTS = ["N", "P", "As", "Sb", "Bi", "Si", "Ge", "Sn", "Pb", "B", "Al", "Ga", "In", "Tl", "O", "S", "Se", "Te", "C"];
 /** Of those, the ones an acyclic atom counts for (P-44.1.2; N only in an N-N chain: class 21). */
 const ACYCLIC_PARENT = new Set(["P", "As", "Sb", "Bi", "Si", "Ge", "Sn", "Pb", "B", "Al", "Ga", "In", "Tl"]);
 /** Elements that never hold a ring double bond (K2): their ring bonds use all they have. */
@@ -1690,7 +1690,7 @@ function assemblyCandidates(c: Ctx, parts: readonly number[][], systems: readonl
  * `link`, for a multiplied parent: the atom the linking group hangs from, as low as its numbering allows (P-15.3.1.3) before A5; `primes`,
  * its primes.
  */
-function numberUnit(c: Ctx, unit: Unit, parent: ReadonlySet<number>, attach?: number, link?: number, primes = 0): { cand: Candidate; own: { atoms: number[]; why: OwnWhy } | null; left: readonly Candidate[]; as: NumberedAs; open?: true } {
+function numberUnit(c: Ctx, unit: Unit, parent: ReadonlySet<number>, attach?: number, link?: number, primes = 0, charge = false): { cand: Candidate; own: { atoms: number[]; why: OwnWhy } | null; left: readonly Candidate[]; as: NumberedAs; open?: true } {
   let cands: Candidate[];
   let mancude = false;
   let indicated = 0;
@@ -1720,9 +1720,9 @@ function numberUnit(c: Ctx, unit: Unit, parent: ReadonlySet<number>, attach?: nu
   }
   if (attach != null && cands.length > 1) cands = keepLeast(cands, (cd) => [keyIn(cd).get(attach)!], compareSets);
   // (the link low, unless the unit holds a principal group: that comes first - 4,4'-azanediyldibenzonitrile, P-14.4 (c) - and the link
-  //  then as a substituent)
+  //  then as a substituent; a ring's charge comes before the groups, P-73.5.3.2, P-74.1.2)
   const holdsPrincipal = !!c.principal?.some((g) => heldIn(c, g, new Set(unit.atoms)) != null);
-  if (link != null && cands.length > 1 && !holdsPrincipal) cands = keepLeast(cands, (cd) => [keyIn(cd).get(link)!], compareSets);
+  if (link != null && cands.length > 1 && (!holdsPrincipal || charge)) cands = keepLeast(cands, (cd) => [keyIn(cd).get(link)!], compareSets);
   const as: NumberedAs = { atoms: unit.atoms, mancude, indicated, parts, spiro: unit.kind === "ring" && !!parts };
   if (ownAll) return { cand: cands[0], own: { atoms: [...cands[0].atoms], why: ownAll }, left: cands, as };
   let r = a5(c, cands, as, parent, attach != null ? 3 : 1);
@@ -1841,7 +1841,8 @@ function lead(c: Ctx, naming = false): Group | "charge" | null {
   const named = (g: Group) => g.built || (naming && g.carbon != null);
   // (below another class these are groups with names of their own, "hydrazinecarbonyl", "carbamimidoyl", P-66.3.2.1, P-66.4.1.3.1, or an end of a chain)
   // (and an acyl group on the O of N-O is "acetyloxy")
-  const asGroup = (g: Group) => naming && ((g.name === "pseudoester" && g.rank === CLASS.ketone) || g.carbon != null) && [CLASS.ketone, CLASS.hydrazide, CLASS.amidine, CLASS.guanidine, CLASS.peroxyAcid, CLASS.peroxyEster, CLASS.thioAcid, CLASS.thioEster, CLASS.imidicAcid, CLASS.imidicEster].some((k) => k === g.rank);
+  // (=S on a carbon with a halogen, a hydrogen or a hydrazine, below the principal class: "carbonochloridothioyl", P-65.2.1.5)
+  const asGroup = (g: Group) => naming && ((g.name === "thio" && !g.built) || (g.name === "pseudoester" && g.rank === CLASS.ketone) || g.carbon != null) && [CLASS.ketone, CLASS.hydrazide, CLASS.amidine, CLASS.guanidine, CLASS.peroxyAcid, CLASS.peroxyEster, CLASS.thioAcid, CLASS.thioEster, CLASS.imidicAcid, CLASS.imidicEster].some((k) => k === g.rank);
   const below = top.find((g) => !named(g)) ?? groups.find((g) => !g.built && g.rank > first && endsChain(g) && !asGroup(g));
   // (B7: a cation or an anion that is not of the principal class - the aminium beside an ester - stands above it: not built)
   if (c.input.atoms.some((a, i) => (a.charge ?? 0) !== 0 && !groups.some((g) => g.rank === first && (g.atoms.includes(i) || g.at === i)) && !neutralInside(c, i))) return "charge";
@@ -1928,9 +1929,10 @@ export type Naming = {
  * substituents have theirs all the same: a parent of a class is numbered elsewhere. `within`: the atoms of the ring that is the parent
  * whatever the others are, the one with a cation's charge (P-73.7 (a)); `prefixed`: no group of it has an ending, for a class that stands
  * before them all, and the parent is the row of like rings that `within` is in; `linked`: the atom of the parent that a middle between like
- * parents hangs from, its place the lowest after those of the principal groups (P-15.3.1.3).
+ * parents hangs from, its place the lowest after those of the principal groups (P-15.3.1.3); `charged`: the atom of the parent that holds a charge,
+ * its place the lowest before theirs (P-73.5.3.2, P-74.1.2).
  */
-export function namingOf(input: LocantsInput & { within?: readonly number[]; prefixed?: boolean; only?: number; linked?: number }, word?: WordOf, bridged?: BridgedOf, fusedName?: FusedName): Naming | { stopped: Group | "charge" | OwnWhy; substituent?: Naming["substituent"] } {
+export function namingOf(input: LocantsInput & { within?: readonly number[]; prefixed?: boolean; only?: number; linked?: number; charged?: number }, word?: WordOf, bridged?: BridgedOf, fusedName?: FusedName): Naming | { stopped: Group | "charge" | OwnWhy; substituent?: Naming["substituent"] } {
   const c: Ctx = { ...contextOf(input), laid: true, word, bridged, fusedName };
   const heavyAtoms = input.atoms.map((_, i) => i).filter((i) => c.heavy[i]);
   const stop = lead(c, true);
@@ -1948,7 +1950,8 @@ export function namingOf(input: LocantsInput & { within?: readonly number[]; pre
       // (three acids hung on a chain that holds none of their carbons, B2.3, or the groups that the unit holds)
       const inside = top.some((g) => g.carbon != null && set.has(g.carbon));
       c.principal = parent ? top.filter((g) => heldIn(c, g, set) != null && (u.kind === "ring" || !inside || g.carbon == null || set.has(g.carbon))) : undefined;
-      const n = numberUnit(c, u, set, attach, parent && input.linked != null && set.has(input.linked) ? input.linked : undefined);
+      const low = input.linked ?? input.charged;
+      const n = numberUnit(c, u, set, attach, parent && low != null && set.has(low) ? low : undefined, 0, input.linked == null);
       if (n.own && n.own.why !== "needs the name") return n.own.why;
       for (const cd of n.left) out.push({ kind: u.kind, atoms: cd.atoms, locants: cd.locants.map(written), principal: c.principal ?? [], ...(n.open ? { open: n.open } : {}), ...(cd.spiro ? { spiro: cd.spiro } : {}), ...(cd.bridge ? { bridge: cd.bridge } : {}), ...(u.parts ? { rings: u.parts.map((_, k) => cd.atoms.slice((k * cd.atoms.length) / u.parts!.length, ((k + 1) * cd.atoms.length) / u.parts!.length)) } : {}) });
     }

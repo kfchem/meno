@@ -20,6 +20,12 @@ const KINDS: Case[] = [
   // (an acid of phosphorus as the parent, the charge said behind it where "phosphate" leaves it open)
   ["4-oxidophenyl phosphate(3-)", "[O-]c1ccc(OP(=O)([O-])[O-])cc1"],
   ["(2-carboxylatoethyl)(methyl)phosphinate", "CP(=O)([O-])CCC(=O)[O-]"],
+  // P-72.6.1: the prefix is the ending of the anion with "ato"
+  ["4-(carbodithioato)-3-chlorobenzoate", "[S-]C(=S)c1ccc(cc1Cl)C(=O)[O-]"],
+  ["{2-[(carbodithioato)amino]ethyl}carbamodithioate", "[S-]C(=S)NCCNC(=S)[S-]"],
+  // P-14.5: "sulfanylidene" before "sulfido", though "sulfanyl" is before it
+  ["2-methyl-4-sulfanylidene-6-sulfidoheptanoate", "[S-]C(C)CC(=S)CC(C)C(=O)[O-]"],
+  ["4-sulfanylidene-4-sulfidobutanoate", "[S-]C(=S)CCC(=O)[O-]"],
   ["3-[(2-azaniumylethoxy)(oxido)phosphoryl]propanoate", "[O-]C(=O)CCP(=O)([O-])OCC[NH3+]"],
 ];
 const CATIONS: Case[] = [
@@ -55,4 +61,38 @@ describe("ions with charges on groups of several kinds", () => {
     const w = writeNames(smilesInput("O=P([O-])([O-])OC[C@H]1OC(O)(COP(=O)([O-])[O-])[C@@H](O)[C@@H]1O") as unknown as IdentityInput);
     expect("names" in w && w.names!.map((n) => [n.name, n.preferred])).toContainEqual(["1,6-di-O-phosphonato-D-fructofuranose", false]);
   });
+});
+
+describe("like rings with a charge each about one group (P-73.5.1.1)", () => {
+  it.each([
+    ["C[n+]1ccccc1CCc1cccc[n+]1C", "2,2'-(ethane-1,2-diyl)bis(1-methylpyridin-1-ium)"],
+    ["CC[n+]1cc(C)ccc1CCCc1ccc(C)c[n+]1CC", "2,2'-(propane-1,3-diyl)bis(1-ethyl-5-methylpyridin-1-ium)"],
+    ["c1cc[n+](cc1)CCC[n+]1ccccc1.[Br-].[Br-]", "1,1'-(propane-1,3-diyl)bis(pyridin-1-ium) dibromide"],
+    ["C[N+]1(CCCC[N+]2(C)CCOCC2)CCOCC1", "4,4'-(butane-1,4-diyl)bis(4-methylmorpholin-4-ium)"],
+    ["c1cc[n+](cc1)Cc1cc(C[n+]2ccccc2)cc(C[n+]2ccccc2)c1", "1,1',1''-[benzene-1,3,5-triyltris(methylene)]tris(pyridin-1-ium)"],
+    ["C[n+]1ccn(c1)CCCn1cc[n+](C)c1", "1,1'-(propane-1,3-diyl)bis(3-methyl-1H-imidazol-3-ium)"],
+    // (drawn with the charge beside the middle it is the same ion, and has the same name)
+    ["Cn1cc[n+](c1)CCC[n+]1ccn(C)c1", "1,1'-(propane-1,3-diyl)bis(3-methyl-1H-imidazol-3-ium)"],
+    // (parts that are not alike, and a ring with no charge)
+    ["C[n+]1ccc(CCc2cc[n+](CC)cc2)cc1", "1-ethyl-4-[2-(1-methylpyridin-1-ium-4-yl)ethyl]pyridin-1-ium"],
+    ["C[n+]1ccccc1CCc1ccncc1", "1-methyl-2-[2-(pyridin-4-yl)ethyl]pyridin-1-ium"],
+  ])("%s", (smiles, name) => expect(written(smiles)).toEqual([name, false]));
+});
+
+it.each(["[S-]C(=O)c1ccc(cc1Cl)C(=O)[O-]", "[O-]C(=S)c1ccc(cc1Cl)C(=O)[O-]"])("%s: a monothio acid's ion is one, whichever atom has the charge (P-72.6.1, P-72.2.2.2.1.1)", (smiles) =>
+  expect(written(smiles)).toEqual(["4-(carbothioato)-3-chlorobenzoate", false]));
+
+describe("anions of two kinds beside their cations, each a word in the order of the alphabet as cations are (P-65.6.2.1), and not said to be preferred", () => {
+  it.each([
+    ["C[N+](C)(C)CCCC[N+](C)(C)C.[Cl-].[Br-]", "N1,N1,N1,N4,N4,N4-hexamethylbutane-1,4-bis(aminium) bromide chloride"],
+    ["[Cl-].[NH3+]CC[NH3+].CC([O-])=O", "ethane-1,2-bis(aminium) acetate chloride"],
+    ["C[n+]1ccc(CCc2cccc[n+]2C)cc1.[Cl-].[Br-]", "1-methyl-2-[2-(1-methylpyridin-1-ium-4-yl)ethyl]pyridin-1-ium bromide chloride"],
+  ])("%s", (smiles, name) => {
+    expect(written(smiles)).toEqual([name, false]);
+    const r = readName(name);
+    expect("readings" in r && r.readings.map((x) => x.identity)).toEqual([identity(input(smiles)).text]);
+  });
+  it("has no name for what may be two salts", () => expect(writeName(input("C[N+](C)(C)C.CC[NH3+].[Cl-].[Br-]"))).toHaveProperty("none"));
+  // (the charges are to cancel with the numbers that are said)
+  it.each(["sodium bromide chloride", "ethane-1,2-bis(aminium) dichloride iodide"])("does not read %s", (name) => expect(readName(name)).toHaveProperty("stopped"));
 });
