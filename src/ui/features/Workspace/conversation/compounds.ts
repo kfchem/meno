@@ -12,7 +12,7 @@ import type { WorkspaceDocument } from "../document";
 import type { PdfItem } from "../store/types";
 import { rowNumbers, type CompoundRow } from "../utils/compoundSet";
 import { compoundRowsIn, compoundSetPlace, readCompounds } from "../utils/compoundRowsNow";
-import { analyzedPercent, indexGoing, indexPlaces, indexProgress, indexStopped, numbersRead } from "../utils/compoundIndex";
+import { analyzedPercent, indexGoing, indexLeft, indexPlaces, indexProgress, indexStopped, numbersRead } from "../utils/compoundIndex";
 import { familyOf } from "../utils/compoundWords";
 import { compoundsFilled, compoundSetAdded, compoundSetOf, compoundsThere } from "../utils/compoundSetPage";
 import { findSet } from "../workflow/flow";
@@ -79,6 +79,8 @@ export async function planCompounds(page: WorkspaceDocument, scope: Scope, args:
   if (new Set(asked).size !== asked.length) return { ok: false, why: `Name each number once: ${COMPOUNDS_EXAMPLE}` };
   // (its pages read for their numbers first, as the person's Compounds as a set reads them - for a while, then what is held)
   const reading = await readAwhile(pdf);
+  // (deleted from the page meanwhile, and open nowhere else: analyzed no further, and not there to be asked of)
+  if (indexLeft(pdf.sha256)) return { ok: false, why: NO_SUCH };
   const held = numbersRead(pdf.sha256);
   const not = asked.filter((n) => !held.has(n));
   if (not.length) {

@@ -21,7 +21,7 @@ import { useEffect, useRef, useState } from "react";
 import { DURATION } from "../../../theme/motion";
 import { useEditor, useEditorStore } from "../store";
 import type { PdfLens } from "../store/types";
-import { cardPlaces, hurryIndex, indexGoing, indexProgress, indexStopped, indexWhole } from "../utils/compoundIndex";
+import { cardPlaces, hurryIndex, indexGoing, indexLeft, indexProgress, indexStopped, indexWhole } from "../utils/compoundIndex";
 import { readCompounds } from "../utils/compoundRowsNow";
 import { pickedStructure } from "../utils/pdfStructures";
 import { lensDpi, lensPictureOf, lensRegion, onPicture } from "../utils/lensPicture";
@@ -86,7 +86,7 @@ export default function CompoundCard() {
   const s: PageStructure | null = held && first ? pickedStructure(held.sha256, { page: first.page, figure: first.figure, key: first.key }) : null;
   // (its PDF's figures still being read, or its figure: looked at again shortly)
   const model = s && "model" in s.read ? s.read.model : null;
-  const holds = held ? cardHolds({ placed: !!first, read: !!s, whole: indexWhole(held.sha256), going: indexGoing(held.sha256), stopped: indexStopped(held.sha256) }) : null;
+  const holds = held ? cardHolds({ placed: !!first, read: !!s, whole: indexWhole(held.sha256), going: indexGoing(held.sha256) || indexLeft(held.sha256), stopped: indexStopped(held.sha256) }) : null;
   // (stopped: it may be gone on with from elsewhere, a set's table)
   const waiting = holds === "reading" || holds === "stopped";
   useEffect(() => {

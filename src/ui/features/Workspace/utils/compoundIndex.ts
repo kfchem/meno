@@ -52,7 +52,8 @@ const told = (sha256: string) => {
 
 /**
  * How far a PDF's pages have been gone through for its numbers: how many read, how many `past` - read, or left this time as they could
- * not be -, of how many, whether they are being gone through still, and whether the person stopped it with pages left (`stopIndex`).
+ * not be -, of how many, whether they are being gone through still, and whether that was ended with pages left (`stopped`): by the
+ * person (`stopIndex`), or as the PDF was no longer open anywhere (`leaveIndex`).
  */
 export type IndexRead = { read: number; past: number; of: number; going: boolean; stopped: boolean };
 /** Those told as any PDF's pages are gone through (`onIndexRead`). */
@@ -60,7 +61,7 @@ const readers = new Set<(sha256: string, now: IndexRead) => void>();
 const readTold = (sha256: string, going: boolean) => {
   const ix = indexes.get(sha256);
   if (ix?.of == null) return;
-  const stopped = indexStopped(sha256);
+  const stopped = ended(sha256);
   for (const f of readers) f(sha256, { ...indexProgress(sha256)!, going: going && !stopped, stopped });
 };
 
@@ -174,11 +175,18 @@ export function indexWhole(sha256: string): boolean {
 /** A page's figures read, as the column reads them: each figure's box and its numbers, and whether it is a picture - none where its page cannot be read. */
 export type PageLabels = (page: number) => Promise<{ figure: Box; labels: CompoundLabel[]; picture?: boolean }[] | null>;
 
-const going = new Map<string, Promise<void>>();
+/** The PDFs being gone through now: what ends with each, and what asks for it again as it was asked for. */
+const going = new Map<string, { done: Promise<void>; again: () => void }>();
 /** The pages of each PDF that could not be read, as it is gone through now or was last: one stopped and gone on with is still the same going through. */
 const unreadNow = new Map<string, Set<number>>();
 /** The PDFs the person stopped with pages left, till they ask for one again. */
 const stopped = new Set<string>();
+/** The PDFs held by no open workspace any more, each till one holds it again (./pdfsOpen). */
+const away = new Set<string>();
+/** Of those, the ones to be gone on with once they are open again - being gone through as they were shut, or asked for since: what asks, and whether someone waits on it (`hurryIndex`). */
+const goesOn = new Map<string, { again: () => void; hurry: boolean }>();
+/** Whether a PDF's pages are to be gone through no further now: stopped by the person, or open nowhere. */
+const ended = (sha256: string): boolean => stopped.has(sha256) || away.has(sha256);
 /** The PDFs whose index someone is waiting on - a number's card - each read on without waiting for the window to be idle. */
 const hurried = new Set<string>();
 /** For each PDF whose index is waiting for an idle moment now: what wakes it. */
@@ -208,6 +216,37 @@ export function stopIndex(sha256: string): void {
   told(sha256);
 }
 
+/** Whether a PDF is open nowhere any more, its pages gone through no further till it is (`leaveIndex`). */
+export function indexLeft(sha256: string): boolean {
+  return away.has(sha256);
+}
+
+/**
+ * A PDF no open workspace holds any more (./pdfsOpen): its pages gone through no further, as where the person stops it (`stopIndex`) -
+ * the page under way read still, what has been read kept - but gone on with by itself once it is open again (`returnIndex`), unless the
+ * person had stopped it. Asked for meanwhile - by a set whose turn for it comes, its PDF taken off the page - it is begun then.
+ */
+export function leaveIndex(sha256: string): void {
+  if (away.has(sha256)) return;
+  away.add(sha256);
+  const now = going.get(sha256);
+  if (now && !stopped.has(sha256)) {
+    goesOn.set(sha256, { again: now.again, hurry: hurried.has(sha256) });
+    waking.get(sha256)?.();
+    readTold(sha256, true);
+  }
+  told(sha256);
+}
+
+/** A PDF open again that was open nowhere (`leaveIndex`): gone on with from where it was, where it was being gone through or has been asked for since. Nothing, for one not shut, or stopped by the person. */
+export function returnIndex(sha256: string): void {
+  if (!away.delete(sha256)) return;
+  const later = goesOn.get(sha256);
+  later?.again();
+  if (later?.hurry) hurryIndex(sha256);
+  told(sha256);
+}
+
 /**
  * A PDF's index read on at once: a number's card waits on it, so the window
  * being idle is no longer the time to wait for - on Windows, whose webview
@@ -216,6 +255,8 @@ export function stopIndex(sha256: string): void {
  * holds the pointer up.
  */
 export function hurryIndex(sha256: string): void {
+  const later = away.has(sha256) ? goesOn.get(sha256) : undefined;
+  if (later) later.hurry = true;
   if (!going.has(sha256) || hurried.has(sha256)) return;
   hurried.add(sha256);
   waking.get(sha256)?.();
@@ -228,7 +269,8 @@ export function hurryIndex(sha256: string): void {
  * for a PDF: asked again while it goes, the same; a page that could not be
  * read is left, and gone through again the next time it is asked. Stopped
  * (`stopIndex`), it ends after the page under way; asked again, it goes on
- * with those not come to. Hurried
+ * with those not come to. Of a PDF open nowhere (`leaveIndex`) nothing is
+ * begun: it is once it is open again. Hurried
  * (`hurryIndex`), it waits for no idle moment, only yields - `next`, a task
  * of its own - between pages.
  */
@@ -242,22 +284,30 @@ export function indexPdf(
   const ix = indexOf(sha256);
   ix.of = pages;
   const now = going.get(sha256);
-  // (stopped, and asked for anew: on with the pages left - the page under way not done yet, the same going)
-  const again = stopped.delete(sha256);
+  const asks = () => void indexPdf(sha256, pages, readPage, idle, next);
+  if (away.has(sha256)) {
+    if (!stopped.delete(sha256) && !goesOn.has(sha256)) unreadNow.delete(sha256);
+    goesOn.set(sha256, { again: asks, hurry: goesOn.get(sha256)?.hurry ?? false });
+    return now?.done ?? Promise.resolve();
+  }
+  // (stopped, and asked for anew, or open again: on with the pages left - the page under way not done yet, the same going)
+  const [anew, back] = [stopped.delete(sha256), goesOn.delete(sha256)];
+  const again = anew || back;
   if (now) {
     if (again) {
       readTold(sha256, true);
       told(sha256);
     }
-    return now;
+    return now.done;
   }
-  // (the pages that could not be read tried again - not where it goes on from a stop: with those not come to, its percent from where it was)
+  // (the pages that could not be read tried again - not where it goes on from where it was ended: with those not come to, its percent from where it was)
   if (!again) unreadNow.delete(sha256);
   const unread = unreadNow.get(sha256) ?? new Set<number>();
   unreadNow.set(sha256, unread);
   const run = (async () => {
     for (let p = 0; p < pages; p++) {
       if (ix.pages.has(p) || unread.has(p)) continue;
+      if (ended(sha256)) return;
       // (waiting for the hands to rest, or - hurried, now or while it waits - only for the window's next turn)
       await new Promise<void>((go) => {
         if (hurried.has(sha256)) return next(go);
@@ -265,10 +315,11 @@ export function indexPdf(
         idle(go);
       });
       waking.delete(sha256);
-      if (stopped.has(sha256)) return;
+      if (ended(sha256)) return;
       const figures = await readPage(p).catch(() => null);
       if (!figures) {
-        unread.add(p);
+        // (not read as its PDF was shut meanwhile: a page not come to)
+        if (!away.has(sha256)) unread.add(p);
         readTold(sha256, true);
         continue;
       }
@@ -277,8 +328,8 @@ export function indexPdf(
       told(sha256);
       readTold(sha256, true);
     }
-    // (stopped as its last page was read: none is left to go on with)
-    stopped.delete(sha256);
+    // (stopped as its last page was read: none is left to go on with - but for one not read as its PDF was shut)
+    if (ix.pages.size + unread.size >= pages) stopped.delete(sha256);
   })().finally(() => {
     going.delete(sha256);
     hurried.delete(sha256);
@@ -286,7 +337,7 @@ export function indexPdf(
     if (!indexWhole(sha256)) told(sha256);
     readTold(sha256, false);
   });
-  going.set(sha256, run);
+  going.set(sha256, { done: run, again: asks });
   readTold(sha256, true);
   return run;
 }
@@ -297,4 +348,6 @@ export function forgetIndex(sha256: string): void {
   listeners.delete(sha256);
   unreadNow.delete(sha256);
   stopped.delete(sha256);
+  away.delete(sha256);
+  goesOn.delete(sha256);
 }

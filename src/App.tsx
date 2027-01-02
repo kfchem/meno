@@ -55,6 +55,7 @@ import { ALL_PLUGINS, READERS } from "./lib/calc/catalog";
 import { computerResources, fileNow, limitsOf, writeJobLimits } from "./lib/jobs";
 import { madeStoreOf } from "./ui/features/Workspace/store";
 import { stopRenders } from "./ui/features/Workspace/render/renders";
+import { workspaceOpened, workspaceShut } from "./ui/features/Workspace/utils/pdfsOpen";
 import { hearOpenKey } from "./ui/features/Workspace/saveKey";
 import ConfirmDiscard from "./ui/layouts/ConfirmDiscard";
 import { ErrorBoundary, StoppedCard } from "./ui/layouts/ErrorBoundary";
@@ -136,6 +137,9 @@ export default function App({ opened = [] }: { opened?: readonly string[] }) {
     if (held && held.kind === tab.content.kind) return held.doc;
     const doc = entry.createDocument(tab.content.data);
     documentsRef.current.set(tab.meta.id, { kind: tab.content.kind, doc });
+    // (the PDFs each workspace has are open while it is: ./ui/features/Workspace/utils/pdfsOpen)
+    if (held?.kind === "workspace") workspaceShut(held.doc);
+    if (tab.content.kind === "workspace") workspaceOpened(doc);
     // (a workspace's first edit - a structure put down, a paste - the user's first action, where nothing came before it: lib/firstAction)
     if (tab.content.kind === "workspace") watchFirstEdit(doc);
     return doc;
@@ -300,11 +304,14 @@ export default function App({ opened = [] }: { opened?: readonly string[] }) {
 
   // A tab's document let go of - its tab closed, or another put in its
   // place: a workspace's renders stopped with it, since what they make
-  // would come to no page (render/renders). Resolved once they are asked.
+  // would come to no page (render/renders), and its PDFs analyzed no
+  // further where no other tab has them (utils/pdfsOpen). Resolved once the
+  // renders are asked.
   const letGoOf = (id: string): Promise<void> => {
     const held = documentsRef.current.get(id);
     documentsRef.current.delete(id);
     forgetFiles(id);
+    if (held?.kind === "workspace") workspaceShut(held.doc);
     const store = held?.kind === "workspace" ? madeStoreOf(held.doc as DocumentStore<WorkspaceDocument>) : undefined;
     store?.getState().leaveSteps();
     return store ? stopRenders(store) : Promise.resolve();

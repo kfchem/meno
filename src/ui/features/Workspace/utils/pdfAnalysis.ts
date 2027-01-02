@@ -4,7 +4,8 @@
  * analyzed*): while its pages are gone through for its compounds' numbers
  * (./compoundIndex `indexPdf`) - from the column or the page, for a
  * number's card or a set - its name, how much of it has been analyzed, and
- * *Stop*. Once it is done, or stopped, that goes, and nothing more is said;
+ * *Stop*. Once it is done, or stopped, or the PDF is open nowhere any more
+ * (./pdfsOpen), that goes, and nothing more is said;
  * only pages that could not be analyzed are, in one of Meno's notices
  * (ui/notices). Never anything over the PDF itself.
  */
