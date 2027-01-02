@@ -31,7 +31,7 @@ export function hasNoHand(m: IdentityInput): boolean {
   const { orbit } = symmetryOrbits({ atoms: m.atoms.map(({ tetra: _, ...a }) => a), bonds: m.bonds.map(({ stereo: _, ...b }) => b) });
   /** An atom that may be a centre: three or four groups, no two of them alike but in a ring, where the ways round it may differ. */
   const centre = (i: number): boolean => {
-    const { el, hs } = m.atoms[i];
+    const { el, hs = 0 } = m.atoms[i];
     const n = near[i].length;
     if (flat[i] && !["S", "Se", "P"].includes(el)) return false;
     if (n + hs < 3 || hs > 1 || (n < 3 && el !== "P" && el !== "S" && el !== "Se")) return false;
