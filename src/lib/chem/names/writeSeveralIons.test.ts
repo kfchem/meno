@@ -35,8 +35,8 @@ const CATIONS: Case[] = [
   ["3-[(3-azaniumylpropyl)azaniumyl]propanoate", "[NH3+]CCC[NH2+]CCC(=O)[O-]"],
   // (an acyl group on N+ is a group on azaniumyl, no amide)
   ["(acetylazaniumyl)acetate", "CC(=O)[NH2+]CC(=O)[O-]"],
-  // (a ring with its charge and acids that are not on it: the anions as prefixes, P-72.6.1)
-  ["7-(diethylamino)-3-(sulfonatomethyl)chromenylium", "CCN(CC)c1ccc2cc(CS(=O)(=O)[O-])c[o+]c2c1"],
+  // (the anion is senior to a ring with its charge too, P-41, P-74.1.3)
+  ["[7-(diethylamino)chromenylium-3-yl]methanesulfonate", "CCN(CC)c1ccc2cc(CS(=O)(=O)[O-])c[o+]c2c1"],
 ];
 const NITRIDES: Case[] = [
   // (P-72.2.2.1: of an amide the anion is an azanide with its acyl group)

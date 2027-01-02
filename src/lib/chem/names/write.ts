@@ -19,7 +19,7 @@ import { NUMBER_FIRST } from "./table/lipids";
 import { ofSeniorAcid } from "./writeEsters";
 import { hydrideUnsettled } from "./writeHydrides";
 import { aminoAcidWritten, endOfAminoAcid, peptideWritten, type Groups } from "./writePeptides";
-import { chargeElsewhereToo, drawingsOf, ringedOf, sameButForCharge } from "./amidinium";
+import { chargeElsewhereToo, drawingsOf, pickedHere, ringedOf, sameButForCharge } from "./amidinium";
 import { flavyliumPlain, flavyliumWritten } from "./writeFlavylium";
 import { forgetAsked, chargedFirst, discharged, drawnTwoWays, ionNamed, lettersUp, ionWritten, saltWritten, systemOf, type Charges, type Likeness } from "./writeSalts";
 import { hasRows, withRows } from "./writeRowsReplaced";
@@ -1791,7 +1791,7 @@ function draftedByRule(input: IdentityInput, fourOnN: Charges = false, seen?: Li
   // (an ion that has no name from the drawings it is to be named from has one from the others)
   if ("none" in made && others.length) { const next = ofAll(others); return "none" in next ? made : { ...next, sure: false }; }
   if ("none" in made || !made.sure || !alone) return made;
-  return ways.length > MOST_DRAWINGS || chargeElsewhereToo(ways.length ? ways : [drawn]) ? { ...made, sure: false } : made;
+  return ways.length > MOST_DRAWINGS || chargeElsewhereToo(ways.length ? ways : [drawn]) || pickedHere(ways[0] ?? drawn, others) ? { ...made, sure: false } : made;
 }
 
 /** How many drawings of one ion are named. */

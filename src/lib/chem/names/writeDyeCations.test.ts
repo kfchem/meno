@@ -114,12 +114,26 @@ describe("what has a name of its own by each drawing still", () => {
   });
 });
 
+describe("no name is said to be the preferred one where a rule of Meno's own picks the drawing", () => {
+  it.each([
+    // (the charge on a carbon would leave one benzene ring more)
+    ["COc1ccc(cc1)C(c1ccc(OC)cc1)=C1C=CC(C=C1)=[N+](C)C", "4-[bis(4-methoxyphenyl)methylidene]-N,N-dimethylcyclohexa-2,5-dien-1-iminium"],
+    ["C[N+](C)=C1C=CC=CC1=C", "N,N-dimethyl-6-methylidenecyclohexa-2,4-dien-1-iminium"],
+    ["C[N+](C)=C1C=CC(=Cc2ccccc2)C=C1.[I-]", "4-benzylidene-N,N-dimethylcyclohexa-2,5-dien-1-iminium iodide"],
+    // (or it could be on an S or O of a ring that the N is not in)
+    ["CN(C)c1scc[s+]1", "N,N-dimethyl-2H-1,3-dithiol-2-iminium"], ["CC[N+](C)=C1OCCO1", "N-ethyl-N-methyl-1,3-dioxolan-2-iminium"],
+    // (but in one ring it is on N, P-73.7 (c), as in the rules' own "3-methyl-1,3-thiazol-3-ium", and a chain or a ring without such a carbon leaves no choice)
+    ["C[n+]1ccoc1", "3-methyl-1,3-oxazol-3-ium (preferred)"], ["CN1C=C[S+]=C1", "3-methyl-1,3-thiazol-3-ium (preferred)"], ["C[N+](C)=CC=Cc1ccccc1", "N,N-dimethyl-3-phenylprop-2-en-1-iminium (preferred)"],
+    ["C[N+](C)=C1c2ccccc2-c2ccccc12", "N,N-dimethyl-9H-fluoren-9-iminium (preferred)"],
+  ])("%s", (smiles, name) => expect(said(input(smiles))).toBe(name));
+});
+
 describe("the O or S of a ring with three bonds there, by its bonding number (P-73.3.1) where the ring has no word of its own (P-73.3.2)", () => {
   it.each([
     ["c1ccc2[s+]c3ccccc3nc2c1", "5λ4-phenothiazin-5-ylium"], ["c1ccc2[o+]c3ccccc3nc2c1", "5λ4-phenoxazin-5-ylium"], ["C1=CSC=[S+]1", "1λ4,3-dithiol-1-ylium"],
     ["Clc1ccc2nc3ccccc3[s+]c2c1", "3-chloro-5λ4-phenothiazin-5-ylium"], ["C1=C[S+]=CC=C1", "thiopyrylium (preferred)"],
-    // (with an anion the ring is the parent)
-    ["CCN(CC)c1ccc2cc(CC(=O)[O-])c[o+]c2c1", "3-(carboxylatomethyl)-7-(diethylamino)chromenylium"],
+    // (with an anion the anion is the parent, P-74.1.3)
+    ["CCN(CC)c1ccc2cc(CC(=O)[O-])c[o+]c2c1", "[7-(diethylamino)chromenylium-3-yl]acetate"],
     ["CN(C)c1ccc2nc3ccc(=[N+](C)C)cc3sc2c1.[Cl-]", "3,7-bis(dimethylamino)-5λ4-phenothiazin-5-ylium chloride"],
   ])("%s", (smiles, name) => expect(said(input(smiles))).toBe(name));
 });
