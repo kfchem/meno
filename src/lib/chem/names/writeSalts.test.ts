@@ -40,6 +40,13 @@ describe("names of salts as they are written", () => {
   it.each(PREFERRED)("%s", (name, smiles) => expect(writeName(input(smiles))).toEqual({ name, preferred: true }));
   it.each(SAID)("%s, not said to be preferred", (name, smiles) => expect(writeName(input(smiles))).toEqual({ name, preferred: false }));
   it("an amino acid's ion is not said to have its preferred name (P-103.2.4.2)", () => expect(writeName(input("[NH3+]CC(=O)O.[Cl-]"))).toMatchObject({ preferred: false }));
+  // (an acid without carbon, by the whole of its name: P-67.1.3.1, P-67.2.1)
+  it.each([
+    ["sodium trihydrogen diphosphate", "[Na+].OP(=O)([O-])OP(=O)(O)O"],
+    ["tetrasodium diphosphate", "[Na+].[Na+].[Na+].[Na+].[O-]P(=O)([O-])OP(=O)([O-])[O-]"],
+    ["ammonium sulfamate", "[NH4+].NS(=O)(=O)[O-]"],
+  ])("%s", (name, smiles) => expect(writeName(input(smiles))).toEqual({ name, preferred: false }));
+  it("two hydrogens of a diphosphate may be on one phosphorus or on both, and no name says which", () => expect(writeName(input("[Na+].[Na+].OP(=O)([O-])OP(=O)([O-])O"))).toHaveProperty("none"));
   it.each(["[Na+].[BH-](OC(C)=O)(OC(C)=O)OC(C)=O"])("%s has no name", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
   it("an aminide is read", () => {
     const r = readName("sodium benzenaminide");

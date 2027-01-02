@@ -39,6 +39,9 @@ const KNOWN: [string, string, string][] = [
 describe("bridges on a fused system", () => {
   it.each(KNOWN)("%s %s", (_, name, smiles) => expect(read(name)).toEqual([of(smiles)]));
 
+  it("epoxy on two atoms that can have no double bond beside it needs no hydro prefix (P-25.4.3.4.1)", () =>
+    expect(read("4a,8a-epoxynaphthalene")).toEqual([of("C1=CC23C=CC=CC2(C=C1)O3")]));
+
   it("epoxy on an atom that keeps a double bond is refused, as on any parent (P-31.2.2)", () => {
     expect(typeof read("1,4-epoxynaphthalene")).toBe("string");
     expect(typeof read("1,4-dihydro-1,4:5,8-diepoxyanthracene")).toBe("string");
