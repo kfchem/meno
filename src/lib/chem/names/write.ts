@@ -10,6 +10,7 @@ import { AROMATIC_BOND, kekuleOrders } from "../perception/kekule";
 import { eitherWay, leastDoubles } from "../perception/leastDoubles";
 import { joinedAlike, namingOf, type BridgedSystem, type Naming, type PartWord, type SystemAlone, type Way } from "../perception/locants";
 import { CLASS, groupsOf, type Group } from "../perception/locantGroups";
+import { HANDS_BEFORE, alphabetical } from "./alphabet";
 import { readName } from "./read";
 import { PHOSPHORUS_GROUPS } from "./table/others";
 import { alikeAcids, alikeEsters, atomParents, withSulfonic, type Alike, type AtomParent } from "./writeAcids";
@@ -42,7 +43,7 @@ import { SPIROBI } from "./table/fusion";
 import { BRIDGES } from "./table/stereoparents";
 import { steroidOf, type Steroid, type Way as Laying } from "./writeStereoparents";
 import { chargeKind, endKind, onRoad, prefixKind } from "./writeRoads";
-import { SYMBOLS, placesNeeded, placesOf, symbols, withoutIsotopes, type Heavy, type Spot } from "./writeIsotopes";
+import { placesNeeded, placesOf, symbols, withoutIsotopes, type Heavy, type Spot } from "./writeIsotopes";
 import { oxideWritten } from "./writeOxides";
 import { anhydrideWritten, dihalideWritten, oximeEsterWritten, imidoylHalideWritten, pseudohalideWritten } from "./acylPairs";
 import { order as compare } from "./ordered";
@@ -137,17 +138,8 @@ const stemOf = (size: number) => word("stem", size);
 /** A row's bonds by the order of its locants. */
 const byLocants = (r: Row) => fragmentOf(r).bonds.map(({ a, b }) => ({ a: Number(r.locants![a]) - 1, b: Number(r.locants![b]) - 1 }));
 
-/** The configuration before a part, "(2R,3'aS)-": of no account in the order of groups. */
-const HANDS_BEFORE = /\((?:(?:\d+(?:\^\d+)?'*[a-z]?'*)?[RSrsEZ],?)+\)-/g;
-/** The letters in the brackets of a fused ring's word, "[1,2-a]", "[b,d]"; those of a place, "4a", "3'a". */
-const OF_FUSION = /\[(?:[\d',:-]|(?<![a-z])[a-z]{1,4}(?![a-z]))*\]/g;
-const OF_PLACES = /(\d'*)[a-z](?=[-,')^H])/g;
-/** What a group is put in order by (P-14.5): its Roman letters, then the italic ones of its fusion (P-14.5.3), then its numbers; the letter of a place, a configuration, an isotope's symbol and "tert" do not count. */
-const letters = (p: Part) => {
-  const text = p.text.replace(SYMBOLS, "").replace(HANDS_BEFORE, "").replace(/tert-/g, "");
-  const italic = (text.match(OF_FUSION) ?? []).join("").replace(/[^a-z]/g, "");
-  return text.replace(OF_FUSION, "").replace(OF_PLACES, "$1").replace(/[^a-z]/g, "") + (italic && `\u0001${italic}`);
-};
+/** What a group is put in order by (P-14.5), see `alphabetical`. */
+const letters = (p: Part) => alphabetical(p.text);
 const numbers = (p: Part) => (p.text.replace(HANDS_BEFORE, "").match(/\d+/g) ?? []).map(Number);
 
 /** A letter before any number, N before N' and N1 before N2 (P-14.3.5). */

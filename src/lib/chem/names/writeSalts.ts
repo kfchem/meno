@@ -2,6 +2,7 @@
  * The name of a salt (P-65.6.2, P-77.1). An organic ion is named as the neutral compound it comes from, its ending changed for the ion's
  * (the rows of ./table/ions), and that name stands only where it is read back as the ion.
  */
+import { alphabetical } from "./alphabet";
 import { OXALIC_GROUP } from "./table/ions";
 import { identity, type IdentityInput } from "../identity";
 import { CLASS, groupsOf } from "../perception/locantGroups";
@@ -285,7 +286,7 @@ function cationsOfKinds(m: IdentityInput, charged: readonly number[], draft: Dra
   const el = PARENT_ELEMENTS.find((e) => charged.some((i) => m.atoms[i].el === e))!;
   const senior = charged.filter((i) => m.atoms[i].el === el);
   if (el !== "N") {
-    const named = senior.flatMap((at) => onOnium(m, at, draft, reads, "cations") ?? []).sort((p, q) => (lettersOf(p.word) < lettersOf(q.word) ? -1 : 1));
+    const named = senior.flatMap((at) => onOnium(m, at, draft, reads, "cations") ?? []).sort((p, q) => (alphabetical(p.word) < alphabetical(q.word) ? -1 : 1));
     return named.length ? { ...named[0], sure: named[0].sure && senior.length === 1 && charged.length === 2 } : null;
   }
   // (the others are no cations to the choice of the parent, only to the words)
@@ -299,7 +300,6 @@ function cationsOfKinds(m: IdentityInput, charged: readonly number[], draft: Dra
   }
   return null;
 }
-const lettersOf = (w: string) => w.replace(/[^a-z]/g, "");
 
 const SULFONIC = TABLE.find((r) => r.kind === "suffix" && r.structure === "*S(=O)(=O)O")!.word;
 const DIAZONIUM = TABLE.find((r) => r.kind === "ion" && r.structure === "*[N+]#N")!.word;
@@ -712,6 +712,6 @@ function saltAsDrawn(m: IdentityInput, draft: Draft, times: Times, ofClass?: (io
     return { charge: k.charge, word: ion!.word, text: k.n === 1 ? ion!.word : plain ? times(k.n, false) + ion!.word : times(k.n, true) + bracketed(ion!.word), sure: ion!.sure && (!!ion!.row || (!anionElsewhereToo(k.m) && !k.m.atoms.some((a, i) => a.el === "C" && a.charge === -1 && k.m.bonds.every((b) => (b.a !== i && b.b !== i) || !(k.m.atoms[b.a].charge! > 0 || k.m.atoms[b.b].charge! > 0))))) && (k.n === 1 || plain || brackets) };
   });
   // (several anions in the order of the alphabet, as P-65.6.2.1 has it for cations: of anions beside one cation the text has no example, and the name is not said to be preferred)
-  const inOrder = said.sort((p, q) => Number(p.charge < 0) - Number(q.charge < 0) || (lettersOf(p.word) < lettersOf(q.word) ? -1 : 1));
+  const inOrder = said.sort((p, q) => Number(p.charge < 0) - Number(q.charge < 0) || (alphabetical(p.word) < alphabetical(q.word) ? -1 : 1));
   return { name: inOrder.map((s) => s.text).join(" "), sure: minus.length === 1 && all.some(organic) && said.every((s) => s.sure) };
 }

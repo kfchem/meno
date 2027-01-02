@@ -82,6 +82,18 @@ describe("names of anions of no neutral class", () => {
   it.each(["[CH2-]CC([O-])=O", "C[S+](C)[CH2-]", "C[N-]N(C)C", "CC[S-].[CH3-]"])("%s has no name", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
 });
 
+describe("the words of an anion in the order of the alphabet (P-14.5)", () => {
+  // (the H of a place, a configuration before a group and "tert" do not count)
+  it.each([
+    ["(tert-butoxycarbonyl)(1H-indol-3-yl)azanide", "CC(C)(C)OC(=O)[N-]C1=CNC2=CC=CC=C12"],
+    ["ethanimidoyl(1H-indol-3-yl)azanide", "CC(=N)[N-]C1=CNC2=CC=CC=C12"],
+    ["(1H-indol-3-yl)(propoxycarbonyl)azanide", "CCCOC(=O)[N-]C1=CNC2=CC=CC=C12"],
+    ["carbamimidoyl[(2R)-2-hydroxypropyl]azanide", "NC(=N)[N-]C[C@@H](C)O"],
+    ["calcium tert-butoxide chloride", "[Ca+2].CC(C)(C)[O-].[Cl-]"],
+    ["calcium tert-butoxide ethoxide", "[Ca+2].CC(C)(C)[O-].CC[O-]"],
+  ])("%s", (name, smiles) => expect(writeName(input(smiles))).toEqual({ name, preferred: false }));
+});
+
 describe("their salts", () => {
   it.each([
     ["sodium O,O-dipropyl phosphorothioate", "[Na+].CCCOP(=O)([S-])OCCC", false],
