@@ -8,7 +8,7 @@ import { ITALIC } from "./table/stereo";
 type Span = { from: number; to: number };
 
 /** Letters for a configuration, each after its locant or none, whole in round brackets: (2R,3S), (E), (3aR,7aS), (1r,4r) (P-16.6.4). */
-const DESCRIPTORS = /\((?:\d+[a-z]?'*)?[RSEZMPrs]\*?(?:,(?:\d+[a-z]?'*)?[RSEZMPrs]\*?)*\)/g;
+const DESCRIPTORS = /\((?:\d+[a-z]?(?:\^\d+)?'*)?[RSEZMPrs]\*?(?:,(?:\d+[a-z]?(?:\^\d+)?'*)?[RSEZMPrs]\*?)*\)/g;
 /** An element's symbol for a locant, with its primes or number: N,N-, O-, N'- (P-16.6.2). */
 const ELEMENT = /(?<![\p{L}\d'])(?:As|Se|Te|Si|Ge|Sn|Pb|Sb|Bi|[NOSPBC])(?='*\d*'*[,-])/gu;
 /** Indicated or added hydrogen: 1H-, 2(1H)- (P-16.6.3). */

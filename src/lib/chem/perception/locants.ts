@@ -1350,11 +1350,12 @@ function systemNumbering(c: Ctx, k: number): SystemNumbering {
     });
     return { cands, mancude: true, indicated: indicatedCount(c, of), ownAll: null, hold: [...of], ...(sure ? {} : { open: true }) };
   }
+  // (the heteroatoms after the hydrocarbon's numbering: the set, then by seniority - P-23.3.2.1, .2)
+  const descriptorWays = (found: readonly { order: number[] }[]) => heteroFirst(found.map((f) => ({ atoms: f.order, keys: f.order.map((_, i) => plain(i + 1).key), locants: f.order.map((_, i) => plain(i + 1).locant) })));
   if (bridged) {
     const found = vonBaeyer(sys.atoms, (a) => c.around[a]);
     if (!found || !found.length) return { cands: inOrder(), mancude: false, indicated: 0, ownAll: found ? "not built" : "over the budget" };
-    // (heteroatoms after the hydrocarbon's numbering: the set, then by seniority - P-23.3.2.1, .2)
-    const cands = heteroFirst(found.map((f) => ({ atoms: f.order, keys: f.order.map((_, i) => plain(i + 1).key), locants: f.order.map((_, i) => plain(i + 1).locant) })));
+    const cands = descriptorWays(found);
     // (the page's numbers of a bridged fused system are those of its preferred name; its von Baeyer name is a name all the same)
     const fusedToo = bridged === "bridged fused";
     return { cands, mancude: false, indicated: 0, ownAll: fusedToo && !c.laid ? "not built" : null, ...(fusedToo ? { open: true } : {}) };
@@ -1363,7 +1364,14 @@ function systemNumbering(c: Ctx, k: number): SystemNumbering {
   if (spiro === "over the budget") return { cands: inOrder(), mancude: false, indicated: 0, ownAll: spiro };
   if (spiro && spiro.length) return { cands: heteroFirst(spiro), mancude: false, indicated: 0, ownAll: null };
   const own = c.laid ? laidOut(c, sys) : null;
-  if (own) return { cands: own.cands, mancude: true, indicated: indicatedCount(c, sys.atoms), ownAll: null, ...(own.by ? { open: true } : {}) };
+  if (own && !inDoubt(c, own.cands[0], sys)) {
+    // (the rules at hand show no figure with a carbon that three rings share by four bonds: a name, not said to be the preferred one)
+    const four = sys.atoms.some((a) => c.around[a].length > 3);
+    return { cands: own.cands, mancude: true, indicated: indicatedCount(c, sys.atoms), ownAll: null, ...(own.by || four ? { open: true } : {}) };
+  }
+  // (fused, its numbers in doubt: by von Baeyer's descriptor, which says the rings without them)
+  const plainly = own && vonBaeyer(sys.atoms, (a) => c.around[a]);
+  if (plainly?.length) return { cands: descriptorWays(plainly), mancude: false, indicated: 0, ownAll: null, open: true };
   // (with a ring that the figure of the shapes does not show: a name, not said to be the preferred one)
   const large = c.laid ? threeLarge(c, sys) : null;
   if (large) return { cands: large, mancude: true, indicated: indicatedCount(c, sys.atoms), ownAll: null, open: true };
@@ -1396,7 +1404,7 @@ export function fusionNumbering(input: LocantsInput, name: string): { atoms: num
   if (table && LOCANT_PARENTS.some((e) => (e.name === name || e.name === `${name}e`) && e.atoms.length === input.atoms.length)) return by(table);
   const laid = laidOut(c, c.systems[0])?.cands;
   const own = laid ?? twoLarge(c, c.systems[0]) ?? threeLarge(c, c.systems[0]);
-  if (!own || (laid && inDoubt(c, own[0]))) return null;
+  if (!own || (laid && inDoubt(c, own[0], c.systems[0]))) return null;
   if (!table) return by(own[0]);
   const of = ({ atoms, locants }: Candidate) => atoms.map((a, k) => `${input.atoms[a].el}${written(locants[k])}:${c.around[a].map((b) => written(locants[atoms.indexOf(b)])).sort().join()}`).sort().join(" ");
   return of(table) === of(own[0]) ? by(own[0]) : "own";
@@ -1439,13 +1447,14 @@ function inOrder(w: Numbered): Candidate {
  * the figure allow (P-25.3.2.3.1) and the numbers in general use do not go by: "pentaleno[1,6a-c]pyran" has its oxygen at 2, and by them at 8.
  * So too where a ring of three is at that carbon and there are more than three rings: "cyclopropa[c]pyrrolo[3,2-e]indole" is in use with other
  * numbers than the shapes give, and not with one set of them.
+ * And where there are six rings or more: which of them lie in the row hangs on a figure that the rules do not show.
  */
-function inDoubt(c: Ctx, own: Candidate): boolean {
+function inDoubt(c: Ctx, own: Candidate, { atoms, rings }: Ctx["systems"][number]): boolean {
   const shared = own.atoms.filter((a) => c.around[a].length > 3);
   if (!shared.length) return false;
-  const { rings } = c.systems[0];
+  if (rings.length > 5) return true;
   if (rings.length > 3 && rings.some((r) => c.rings[r].length === 3 && shared.some((a) => c.rings[r].includes(a)))) return true;
-  const apart = laidOut(c, c.systems[0], false);
+  const apart = laidOut(c, { atoms, rings }, false);
   return !apart || saidOf(c, apart.cands[0]) !== saidOf(c, own);
 }
 
