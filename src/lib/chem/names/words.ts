@@ -11,7 +11,7 @@ import { finderOf, type Found, type Kind, type Row } from "./table";
 import { TABLE } from "./table/index";
 import { NITROGEN_LETTERS } from "./table/amino";
 import { SPELLED_PLACES } from "./table/conjunctive";
-import { IN_TURN } from "./table/others";
+import { inTurn } from "./table/others";
 import { LAMBDAS } from "./table/rings";
 import { SIGNS } from "./table/naturalNames";
 import { TIMES } from "./table/sugars";
@@ -196,7 +196,7 @@ export class Words {
       const turn = this.at(n.end, "atom").flatMap((a) =>
         this.at(a.end, "atom").flatMap((b) => {
           const [ends, between] = [a.row, b.row].map((r) => r.structure!.replace(/[[\]]/g, ""));
-          if (!b.elided || !(IN_TURN.ends as readonly string[]).includes(ends) || !(IN_TURN.between as readonly string[]).includes(between)) return [];
+          if (!b.elided || !inTurn(ends, between)) return [];
           return [{ rows: Array.from({ length: 2 * n.value - (ring ? 0 : 1) }, (_, i) => (i % 2 ? b.row : a.row)), like: false, end: b.end }];
         }),
       );

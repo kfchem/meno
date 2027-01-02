@@ -23,8 +23,12 @@ const PHOSPHAZENES: Row[] = ([["cyclotriphosphazen(e)", 3], ["cyclotetraphosphaz
   row(w, "functional", `N1=[PH2]${"N=[PH2]".repeat(n - 2)}N=[PH2]1`, "P-22.2.6", "read", Array.from({ length: 2 * n }, (_, i) => String(i + 1)), { other: `P1=N${"PN".repeat(n - 2)}PN1` }));
 /** What makes, with a number before it, a chain of like atoms (P-21.2.2): "triazane", "tetrasulfane". */
 const CHAINED: Row[] = ([["az", "N"], ["phosph", "P"], ["ars", "As"], ["stib", "Sb"], ["bismuth", "Bi"], ["sil", "Si"], ["germ", "Ge"], ["stann", "Sn"], ["plumb", "Pb"], ["oxid", "O"], ["sulf", "S"], ["sel", "Se"], ["tell", "Te"]] as const).map(([w, el]) => row(w, "atom stem", el.length > 1 ? `[${el}]` : el, "P-21.2.2", "general"));
-/** The atoms at both ends of a chain of two elements in turn, and those between them (P-21.2.3.1): "disiloxane", "trisilazane". */
-export const IN_TURN = { ends: ["Si", "Ge", "Sn", "Pb", "P", "As", "Sb", "B"], between: ["O", "S", "Se", "Te", "N"] } as const;
+/**
+ * The elements of a chain of two in turn, in their order (P-21.2.3.1): the one at both ends is the later of the two, "disiloxane", "dithioxane" (HS-O-SH), "trisilazane".
+ * Those with N at the ends are amines by name and are not read here.
+ */
+const TURN_ORDER: readonly string[] = ["O", "S", "Se", "Te", "N", "P", "As", "Sb", "Bi", "Si", "Ge", "Sn", "Pb", "B"];
+export const inTurn = (ends: string, between: string): boolean => ends !== "N" && TURN_ORDER.indexOf(between) >= 0 && TURN_ORDER.indexOf(between) <= TURN_ORDER.indexOf("N") && TURN_ORDER.indexOf(ends) > TURN_ORDER.indexOf(between);
 
 /** Older names of tin and aluminium compounds, two words that are read as one: each with as many groups as its atom has left. */
 const OLDER_METAL_NAMES: Row[] = ([["tin", "Sn", 4], ["aluminium", "Al", 3], ["aluminum", "Al", 3]] as const).flatMap(([w, el, bonds]) => [
