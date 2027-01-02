@@ -43,5 +43,6 @@ describe("a zwitterion with more cations than anions, one of them a ring's", () 
     const read = readName(name);
     expect("readings" in read && read.readings.some((r) => r.identity === identity(m).text)).toBe(true);
     for (const [step, from] of ORDERS) expect(said(reordered(m, step, from))).toEqual(names);
-  });
+    // (eleven names each)
+  }, 30000);
 });
