@@ -57,6 +57,5 @@ export function flavyliumWritten(m: IdentityInput, { cited }: Groups): string | 
   // (all the places together as low as they can be, then those cited first, P-31.1.4.3.4)
   const best = ways.reduce((p, q) => (lower(q.places, p.places) < 0 ? q : p)).places;
   const names = ways.filter((w) => !lower(w.places, best)).map((w) => cited(w.items));
-  const inOrder = (name: string) => (name.match(/\d+'?/g) ?? []).map(rank);
-  return names.reduce((p, q) => (lower(inOrder(q), inOrder(p)) < 0 ? q : p)) + ROW.word;
+  return names.reduce((p, q) => (lower(q.order.map(rank), p.order.map(rank)) < 0 ? q : p)).text + ROW.word;
 }

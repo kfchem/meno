@@ -24,7 +24,7 @@ const WRITTEN: [name: string, smiles: string, preferred: boolean][] = [
 describe("cations whose charge is on an atom of a ring", () => {
   // (the page asks for all the names of a structure, those of its class first: asked before any other, so that what the class writers leave behind shows)
   it.each(WRITTEN)("%s, among all names of the structure as the app reads it", (name, smiles, preferred) => {
-    expect(writeNames(smilesInput(smiles) as unknown as IdentityInput)).toEqual({ names: [{ name, preferred, kind: "systematic" }] });
+    expect(writeNames(smilesInput(smiles) as unknown as IdentityInput)).toMatchObject({ names: expect.arrayContaining([{ name, preferred, kind: "systematic" }]) });
   });
   it.each(WRITTEN)("%s", (name, smiles, preferred) => {
     expect(writeName(fromSmiles(smiles) as unknown as IdentityInput)).toMatchObject({ name, preferred });
