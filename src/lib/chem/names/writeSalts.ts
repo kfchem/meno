@@ -275,28 +275,49 @@ function onOnium(m: IdentityInput, at: number, draft: Draft, reads: (word: strin
 }
 
 /**
- * The name of a compound with cations of several kinds outside rings, or of one kind in unlike parts: the senior one is the parent and every other a prefix,
- * "6-(dimethylsulfaniumyl)-N,N,N-trimethylhexan-1-aminium" (P-73.6, P-73.7 (c)). Of several parents of one atom each the first name by the alphabet is written,
+ * The name of a compound with cations of several kinds, or of one kind in unlike parts: the senior one is the parent and every other a prefix,
+ * "6-(dimethylsulfaniumyl)-N,N,N-trimethylhexan-1-aminium" (P-73.6, P-73.7 (c)); the ring with a charge on its N where no N outside rings has one, "1-methyl-2-[2-(trimethylphosphaniumyl)ethyl]pyridin-1-ium". Of several parents of one atom each the first name by the alphabet is written,
  * and that is not said to be settled.
  */
 function cationsOfKinds(m: IdentityInput, charged: readonly number[], draft: Draft, reads: (word: string) => boolean, times: Times): Named | null {
   const ringed = ringedOf(m);
-  if (charged.some((i) => m.atoms[i].charge !== 1 || ringed[i] || !PARENT_ELEMENTS.includes(m.atoms[i].el))) return null;
+  if (charged.some((i) => m.atoms[i].charge !== 1 || !PARENT_ELEMENTS.includes(m.atoms[i].el))) return null;
   // (the atoms that hold a charge have the order of the classes, P-73.7 (c))
   const el = PARENT_ELEMENTS.find((e) => charged.some((i) => m.atoms[i].el === e))!;
-  const senior = charged.filter((i) => m.atoms[i].el === el);
+  const first = charged.filter((i) => m.atoms[i].el === el);
   if (el !== "N") {
-    const named = senior.flatMap((at) => onOnium(m, at, draft, reads, "cations") ?? []).sort((p, q) => (lettersOf(p.word) < lettersOf(q.word) ? -1 : 1));
-    return named.length ? { ...named[0], sure: named[0].sure && senior.length === 1 && charged.length === 2 } : null;
+    if (charged.some((i) => ringed[i])) return null;
+    const named = first.flatMap((at) => onOnium(m, at, draft, reads, "cations") ?? []).sort((p, q) => (lettersOf(p.word) < lettersOf(q.word) ? -1 : 1));
+    return named.length ? { ...named[0], sure: named[0].sure && first.length === 1 && charged.length === 2 } : null;
   }
   // (the others are no cations to the choice of the parent, only to the words)
   const neutral = discharged(m, charged);
+  const inRings = charged.filter((i) => ringed[i]), outside = first.filter((i) => !ringed[i]);
+  // (of N outside rings those of the senior class, amidium before aminium before iminium, P-73.7 (d); only rings where there are none)
+  const classes = groupsOf(neutral.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, charge: a.charge })), neutral.bonds, ringed);
+  const rank = (i: number) => Math.min(...classes.filter((g) => g.atoms.includes(i)).map((g) => g.rank));
+  const senior = outside.length ? outside.filter((i) => rank(i) === Math.min(...outside.map(rank))) : first;
   const { seen = neutral, all } = chargedFirst(neutral, senior, ringed);
-  const made = draft(discharged(m, senior), "cations", seen);
+  const plain = discharged(m, [...senior, ...inRings]);
+  const usual = draft(plain, "cations", outside.length ? seen : { ...seen, within: [...new Set(first.flatMap((i) => systemOf(m, i)!))] });
+  // (the charge of the one ring has the low place behind the indicated hydrogen, P-14.4 (b), (c))
+  const low = outside.length || first.length > 1 ? usual : draft(plain, "cations", { ...seen, within: systemOf(m, first[0])!, low: first[0] });
+  const made = "none" in low || "none" in usual || hydrogenAt(low.name) > hydrogenAt(usual.name) ? usual : low;
   if ("none" in made) return null;
+  if (!outside.length) {
+    const names = withAndWithout(made.name);
+    if (inRings.length > 1) { const word = names.reduce<string | null>((found, name) => found ?? cationsIn(name, inRings.length, true, reads, times), null); return word ? { word, sure: false } : null; }
+    // (a place that only the charge makes one of several is left out of the name without it: "3-[2-(dimethylsulfaniumyl)ethyl]pyrazin-1-ium")
+    if (/^[a-z([{]/.test(made.name)) names.push(...[1, 2, 3, 4, 5, 6].map((k) => `${k}-${made.name}`));
+    for (let k = 1; k <= 10; k++) for (const name of names) { const word = `${beforeEnding(name.replace(LAST_E, ""))}-${k}-${chargeAt(name, k)}`; if (reads(word)) return { word, sure: false }; }
+    return null;
+  }
   for (const { from, to } of ENDINGS) {
     const word = to.ion === "cation" && made.name.endsWith(from) ? endedAs(made.name.slice(0, -from.length), to, senior.length, times) : "";
-    if (word && reads(word)) return { word, sure: made.sure && all && to.structure === "*[NH3+]" };
+    if (word && inRings.length) {
+      for (const way of hydronated(word)) if (reads(way.word)) return { word: way.word, sure: false };
+      for (const way of ringsCharged(word, inRings.length, false)) if (reads(way)) return { word: way, sure: false };
+    } else if (word && reads(word)) return { word, sure: made.sure && all && senior.length === first.length && to.structure === "*[NH3+]" };
   }
   return null;
 }
@@ -466,7 +487,24 @@ function cationsIn(name: string, charges: number, allInRings: boolean, reads: (w
       if (way.at && reads(way.word)) return way.word;
     }
   }
+  for (const word of charges > 2 ? (allInRings ? [said] : ends) : []) for (const way of ringsCharged(word, charges - 1, allInRings)) if (reads(way)) return way;
   return null;
+}
+
+/**
+ * A name with the charges of two of its rings or more said, `most` beside the parent's, each way they can stand, the low places first: "1-methyl-2-{3-(1-methylpyridin-1-ium-4-yl)-2-[...]propyl}pyridin-1-ium".
+ * `parent`: one is the parent's own too.
+ */
+function* ringsCharged(word: string, most: number, parent: boolean): Generator<string> {
+  const ends = [...word.matchAll(/[a-z]-\d+(?:,\d+)*-(?=[a-z])/g)].map((x) => x.index! + 1);
+  const some = (from: readonly number[], n: number): number[][] => (n ? from.flatMap((x, i) => some(from.slice(i + 1), n - 1).map((more) => [x, ...more])) : [[]]);
+  const places = (n: number, sum: number): number[][] => (n === 1 ? [[sum]] : Array.from({ length: Math.max(0, sum - n + 1) }, (_, k) => k + 1).flatMap((k) => places(n - 1, sum - k).map((more) => [k, ...more])));
+  let tried = 0;
+  for (let n = 2; n <= Math.min(most, ends.length); n++) for (let sum = n + +parent; sum <= 6 * n; sum++) for (const at of some(ends, n)) for (const ks of places(n + +parent, sum)) {
+    if (++tried > MOST_TRIED) return;
+    const all = parent ? [...at, word.length] : at;
+    yield all.map((to, i) => { const part = word.slice(i ? all[i - 1] : 0, to); return `${(to === word.length ? beforeEnding(part) : part).replace(LAST_E, "")}-${ks[i]}-${chargeAt(part, ks[i])}`; }).join("") + word.slice(all[all.length - 1]);
+  }
 }
 
 /** The pairs of places that two charges of one parent can have, the lowest first: of a ring, or of two like rings joined (P-73.5.1.1). */
