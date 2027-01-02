@@ -87,9 +87,9 @@ const ROW_OF_RINGS = /(^|.)-?(\d+[a-z]?'*,\d+[a-z]?'+(?::\d+[a-z]?'*,\d+[a-z]?'+
 const beforeEnding = (name: string): string => name.replace(ROW_OF_RINGS, (_, before: string, row: string) => `${before}${/^$|[a-z)\]}]/.test(before) ? "" : "-"}[${row}]`);
 const withAndWithout = (name: string): string[] => (name.search(RAISED) < 0 ? [name] : [name, name.replace(RAISED, "")]);
 
-/** The prefix of each acid's group, and of a thiol's, and the ion's (P-72.6.1, P-72.6.2): "-" before the word where it is a part of other prefixes too. */
+/** The prefix of each acid's group, and of a thiol's, and the ion's (P-72.6.1, P-72.6.2): "-" before the word where it is a part of other prefixes too. A thiol's is none beside "carbonyl": that is a thio acid, whose ion has a word of its own. */
 const PREFIXES = TABLE.filter((r) => r.kind === "prefix" && r.status === "preferred" && r.structure !== "*[O-]" && /\[[OS]-\]/.test(r.structure ?? "")).flatMap((to) =>
-  TABLE.filter((from) => from.kind === "prefix" && from.status === "preferred" && from.structure === neutral(to.structure)).map((from) => ({ at: new RegExp(`${from.apart ? "(^|[-([{])" : "()"}${from.word}(?!${to.word.startsWith(from.word) ? `${to.word[from.word.length]}|` : ""}idene)`, "g"), as: `$1${to.word}` })),
+  TABLE.filter((from) => from.kind === "prefix" && from.status === "preferred" && from.structure === neutral(to.structure)).map((from) => ({ at: new RegExp(`${from.apart ? "(^|[-([{])" : "()"}${from.word}(?!${to.word.startsWith(from.word) ? `${to.word[from.word.length]}|` : ""}idene${from.structure === "*S" ? "|carbon" : ""})`, "g"), as: `$1${to.word}` })),
 );
 /** What is left of oxalic acid has no word for its ion in the rules: it is said by its two parts, in brackets, "2-[(carboxylatocarbonyl)amino]benzoate". Left as it is, and so without a name, behind a group that would then stand after it. */
 const OXALO = {

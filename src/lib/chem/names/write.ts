@@ -70,6 +70,8 @@ type Item = { locant: string; part: Part; /** The locant is the letter of the el
 type Ending = { word: string; n: number; locants: string[] | null; added?: string[] | null; /** The symbols of its own isotopes, before its word (P-82.2.1). */ heavy?: string };
 
 const ROWS = TABLE.filter((r) => r.status === "preferred");
+/** The prefixes, one that two drawings of an ion have ("carbothioato", P-72.6.1) for each of them. */
+const PREFIX_ROWS = ROWS.flatMap((r): Row[] => (r.kind !== "prefix" ? [] : [r, ...(r.swapped ?? []).map((s) => ({ ...r, ...s, swapped: undefined }))]));
 /** The same, an ester's word once for each of its structures: which O is S its letters say. */
 const PARENTS = ROWS.flatMap((r): Row[] => (r.kind === "functional" && r.ester && r.swapped ? [{ ...r, swapped: undefined }, ...r.swapped.map((s) => ({ ...r, ...s, swapped: undefined }))] : [r]));
 const word = (kind: Kind, value?: number) => ROWS.find((r) => r.kind === kind && r.value === value && !r.structure)!.word;
@@ -389,8 +391,8 @@ class Writer {
   private worded(x: number, from: number, ways: readonly Way[], amide = false): { size: number; named: Named[] } | null {
     let best: { size: number; named: Named[] } | null = null;
     const el0 = this.m.atoms[x].el;
-    for (const row of ROWS) {
-      if (row.kind !== "prefix" || /amido$/.test(row.word) !== amide) continue;
+    for (const row of PREFIX_ROWS) {
+      if (/amido$/.test(row.word) !== amide) continue;
       const held = PHOSPHORUS_GROUPS[row.word];
       const on = this.near[x].filter((n) => n.to !== from && n.order === 1);
       if (held && ((row.filled ?? on.length) !== on.length || on.some((n) => this.m.atoms[n.to].el !== held))) continue;

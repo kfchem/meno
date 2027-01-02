@@ -64,6 +64,9 @@ export const CHARGED_PREFIXES: Row[] = [
   charged("sulfido", "*[S-]", "P-72.6.2"),
   charged("azanidyl", "*[NH-]", "P-72.6.3", onAtom("N")),
   charged("carboxylato", "*C(=O)[O-]", "P-72.6.1"),
+  // (the ending of the anion, "carbodithioate", with "ato"; that of -CO-S(-) and -CS-O(-) is one word, P-72.2.2.2.1.1. In brackets as the acids' own words are, P-65.2.1.6)
+  charged("carbodithioato", "*C(=S)[S-]", "P-72.6.1", { enclosed: true }),
+  charged("carbothioato", "*C(=O)[S-]", "P-72.6.1", { enclosed: true, swapped: [{ structure: "*C(=S)[O-]" }] }),
   charged("sulfonato", "*S(=O)(=O)[O-]", "P-72.6.1"),
   charged("sulfinato", "*S(=O)[O-]", "P-72.6.1"),
   charged("phosphinato", "*[PH](=O)[O-]", "P-72.6.1", { locants: ["P", "", ""], status: "read" }),
