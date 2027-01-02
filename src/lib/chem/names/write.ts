@@ -493,6 +493,8 @@ class Writer {
     if (!twice.length || this.near[x].some((n) => this.inRing(x, n.to))) return false;
     const once = this.near[x].filter((n) => n.order === 1 && n.to !== from).map((n) => this.m.atoms[n.to]);
     const onN = this.near[x].some((n) => n.order === 1 && this.m.atoms[n.to].el === "N" && !this.m.atoms[n.to].charge);
+    // (an ester of a selenoic or telluroic acid, P-65.6.3.3, from either side)
+    if (el === "C" && [...once, ...(from == null ? [] : [this.m.atoms[from]])].some((a) => /^(Se|Te)$/.test(a.el))) return true;
     if (el === "C") return once.some((a) => /^(F|Cl|Br|I)$/.test(a.el)) || (twice.some((n) => this.m.atoms[n.to].el !== "O") && (onN || !!hs)) || (from != null && this.m.atoms[from].el === "N" && !once.every((a) => a.el === "C" || a.el === "N" && (a.hs ?? 0) > 0));
     return /^(S|Se|Te)$/.test(el) && onN && !(el === "S" && twice.length === 2);
   }
@@ -1080,6 +1082,22 @@ class Writer {
     return full && open.every((i) => turns.some((to) => to[open[0]] === i));
   }
 
+  /** Whether the rules take another parent than `w`, of a kind that is not built: then the name is right, and not the preferred one. */
+  private otherParent(w: Way, name: string): boolean {
+    const el = (i: number) => this.m.atoms[i].el;
+    const held = (i: number) => el(i) === "C" && this.near[i].some((n) => n.order === 2 && /^(O|S|Se|Te)$/.test(el(n.to)));
+    // (a parent with =O and no suffix: the group is one to be cited as a suffix, P-41, or the class of an ester not built)
+    if (!w.principal.length && w.atoms.some(held)) return true;
+    // (a condensed urea is an amide of an imidopolycarbonic acid, P-66.1.6.1.4)
+    const urea = (i: number) => held(i) && this.near[i].filter((n) => el(n.to) === "N").length === 2;
+    if (/urea$/.test(name) && this.m.atoms.some((a, i) => a.el === "N" && !this.near[i].some((n) => this.inRing(i, n.to)) && this.near[i].filter((n) => urea(n.to)).length > 1)) return true;
+    // (four units or more in the chains beside a group of carbon: an acid of phosphorus or sulfur that is no principal group counts by its atoms, P-51.4.1)
+    if (!w.principal.length || w.principal.some((g) => el(g.at) !== "C")) return false;
+    const heavy = (i: number) => this.near[i].filter((n) => el(n.to) !== "H");
+    const unit = (i: number) => !/^(C|H)$/.test(el(i)) && !this.near[i].some((n) => this.inRing(i, n.to)) && heavy(i).filter((n) => el(n.to) === "C" || heavy(n.to).length > 1).length > 1;
+    return this.m.atoms.filter((_, i) => unit(i)).length > 3;
+  }
+
   /** Where the preferred name may be of a kind not built: every bond of a ring double, two amines on one carbon, and a methanediimine with one group, whose place the text does not show (P-62.3.1.4). */
   private replaced(w: Way, groups: readonly Group[]): boolean {
     return (w.kind === "ring" && !this.fused(w) && this.unsaturated(w).length === w.atoms.length) || (groups.length > 1 && groups[0].rank === CLASS.amine && w.atoms.length === 1) || (groups[0]?.rank === CLASS.imine && this.near[groups[0].at].filter((n) => n.order === 2).length > 1 && !(this.near[groups[0].at].every((n) => this.m.atoms[n.to].el === "N") && this.near[groups[0].at].filter((n) => this.m.atoms[n.to].hs).length !== 1));
@@ -1220,7 +1238,7 @@ class Writer {
     const acids = this.naming.acids;
     // (which of a row of like rings and another ring is the parent is not settled here: P-44.2.2.2.7)
     const inRings = this.m.atoms.some((_, a) => !w.atoms.includes(a) && this.near[a].some((n) => this.inRing(a, n.to)));
-    const sure = best.sure && !((w.rings && inRings) || (this.hung && w.kind === "ring")) && !multiplied && links < 4 && !this.phaneLike() && !(acids > 1 && w.principal.length < acids) && !(this.sulfonylOnRing() && (w.principal[0]?.rank ?? CLASS.ketone) >= CLASS.ketone);
+    const sure = best.sure && !((w.rings && inRings) || (this.hung && w.kind === "ring")) && !multiplied && links < 4 && !this.otherParent(w, best.text) && !this.phaneLike() && !(acids > 1 && w.principal.length < acids) && !(this.sulfonylOnRing() && (w.principal[0]?.rank ?? CLASS.ketone) >= CLASS.ketone);
     if (!w.principal.some((g) => g.away != null)) return { name: best.text, sure, way: w };
     // (an ester's groups are words of their own before the acid's, in alphanumerical order: P-65.6.3.3)
     const itemsOf = (way: Way) => way.principal.flatMap((g): Item[] => {
@@ -1435,6 +1453,14 @@ function natural(m: IdentityInput): boolean {
     const onN = row.filter((x) => near[x].some((n) => el(n.to) === "N") && !acyl(x));
     return bare.length < 2 && onN.length < 2 && row.every((x) => near[x].every((n) => (el(n.to) === "C" && n.order === 1) || /^[ON]$/.test(el(n.to)))) && row.filter(held).length > (row.some(acyl) ? 2 : 3);
   };
+  // (a chain with OH, N and OH on its first three carbons and nine or more after them: a sphinganine, P-107.4.3.1)
+  const sphingoid = (i: number) => {
+    const sides = near[i].filter((n) => el(n.to) === "C").map((n) => n.to);
+    if (!held(i) || !near[i].some((n) => el(n.to) === "N") || sides.length !== 2 || !sides.every((x) => near[x].some((n) => el(n.to) === "O") && held(x))) return false;
+    const seen = new Set([i]);
+    for (const x of seen) for (const n of near[x]) if (el(n.to) === "C") seen.add(n.to);
+    return sides.some((x) => near[x].filter((n) => el(n.to) === "C").length === 1) && seen.size > 11;
+  };
   // (a glycerol with a phosphate on one oxygen and a group of carbon on another: a phospholipid, P-107.3)
   const phospholipid = (i: number) => {
     const ends = near[i].filter((n) => el(n.to) === "C").map((n) => n.to);
@@ -1462,7 +1488,7 @@ function natural(m: IdentityInput): boolean {
     }
     return false;
   };
-  return m.atoms.some((a, i) => (a.el === "N" && cyclic(i)) || (rings(m) > 2 && angular(i)) || sugar(i) || chainOfSugar(i) || phospholipid(i) || (acyl(i) && near[i].some((n) => el(n.to) === "N" && residue(n.to, i)) && near[i].some((a) => el(a.to) === "C" && near[a.to].some((n) => n.order === 1 && el(n.to) === "N"))));
+  return m.atoms.some((a, i) => (a.el === "N" && cyclic(i)) || (rings(m) > 2 && angular(i)) || sugar(i) || chainOfSugar(i) || sphingoid(i) || phospholipid(i) || (acyl(i) && near[i].some((n) => el(n.to) === "N" && residue(n.to, i)) && near[i].some((a) => el(a.to) === "C" && near[a.to].some((n) => n.order === 1 && el(n.to) === "N"))));
 }
 
 /** The bonds of an atom whose charge is said at the end of the name and left off while the rest is written. */
@@ -1758,7 +1784,7 @@ function bySystem(input: IdentityInput): NameWritten {
     if (next && "name" in next && next.name !== first.name && readsBack(next.name, input)) made = { ...next, sure: false };
   }
   if (!made) return { none: light ? say.noIsotopes : say.noName };
-  return { name: made.name, preferred: made.sure && !natural(light?.plain ?? input) && !FLAVONOID.test(made.name) && !oxideBeside(input, made.name) && !("name" in lipidDrafted(input)) };
+  return { name: made.name, preferred: made.sure && !natural(hydrogensFolded(light?.plain ?? input)) && !FLAVONOID.test(made.name) && !oxideBeside(input, made.name) && !("name" in lipidDrafted(input)) };
 }
 
 /** Of the names of a structure, which way it is made: by the systematic rules, or by those of its class (steroids, sugars, peptides and the others of P-100). */
