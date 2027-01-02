@@ -41,7 +41,7 @@ export default function SuperposedChip3D({
   // (across, from the middle of the first, which it goes along with at once)
   const hung = useRef<{ aside: number; y: number } | null>(null);
   // (what it says follows from what they are and the frames they show, not from where they stand: made again for that alone, not as they turn)
-  const of = laid.flatMap((m) => [m.superposed, m.atoms, m.frames, m.bonds, m.title, m.energies, m.shares, m.failed, frames[m.id]]);
+  const of = laid.flatMap((m) => [m.superposed, m.atoms, m.frames, m.bonds, m.title, m.energies, m.shares, m.failed, m.chipHidden, frames[m.id]]);
   // (how much room it takes, its structures' own chips under it)
   const size = useRef({ wide: 0, high: 0 });
   const said = useRef<{ of: readonly unknown[]; facts: ChipFacts } | null>(null);
@@ -74,7 +74,7 @@ export default function SuperposedChip3D({
   }, FRAME_ORDER.molecules + 0.02);
   return (
     <group ref={group} visible={false}>
-      <PlacedFramesChip chipKey={`superposed:${id}`} id={null} facts={said.current.facts} frame={0} open={open} onFrame={() => {}} />
+      <PlacedFramesChip chipKey={`superposed:${id}`} id={null} hides={laid.map((m) => m.id)} hidden={laid.every((m) => m.chipHidden)} facts={said.current.facts} frame={0} open={open} onFrame={() => {}} />
     </group>
   );
 }

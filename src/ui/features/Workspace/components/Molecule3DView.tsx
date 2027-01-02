@@ -2233,7 +2233,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
     },
     [invalidate],
   );
-  const chip = useFramesChip({ chipKey, id: m.id, facts, frame: frameOf(solid, frame), open: !!props.framesOpen, onFrame: props.onFrame, onLowest: props.onLowest, onOpened: chipOpened, raised: chipRaised, setFoot: props.setFoot == null ? undefined : props.setFoot - (props.chipDrop ?? 0), namedElsewhere: !!m.superposed });
+  const chip = useFramesChip({ chipKey, id: m.id, hidden: !!m.chipHidden, facts, frame: frameOf(solid, frame), open: !!props.framesOpen, onFrame: props.onFrame, onLowest: props.onLowest, onOpened: chipOpened, raised: chipRaised, setFoot: props.setFoot == null ? undefined : props.setFoot - (props.chipDrop ?? 0), namedElsewhere: !!m.superposed });
   usePlaced(
     chipThere && chip.drawn && pillThere && pill.current
       ? { key: chipKey, anchor: pill.current, control: true, raised: chip.raised, zoomed: chip.zoomed, eased: chip.eased, draw: chip.draw, on: chip.on }

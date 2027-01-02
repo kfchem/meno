@@ -540,6 +540,21 @@ describe("the menu of a molecule in 3D, and of a measurement on one", () => {
     expect(cannot.html).toContain("copies are among these");
   });
 
+  it("a chip's own menu hides it, last and under a line; one of no molecule on the page is only copied", () => {
+    const chip = (more: Partial<MenuTarget>) => menu(target({ kind: "chip", id: 1, copy: { all: "1 / 3", energies: "1\t0.00" }, ...more })).html;
+    const html = chip({ onHideChip: none });
+    const at = ["Copy energies", "separator", "Hide"].map((w) => html.lastIndexOf(w));
+    expect(at[0]).toBeGreaterThan(-1);
+    expect([...at].sort((x, y) => x - y)).toEqual(at);
+    expect(chip({})).not.toContain("Hide");
+  });
+
+  it("shows the chip under it again where it is hidden, after its conformers together; none hidden, no row", () => {
+    const overlay = { on: false, conformers: true, set: () => {} };
+    expect(onMolecule({ molecule3d: molecule3d({ overlay, onShowChip: () => {} }) }).listed.slice(0, 2)).toEqual(["Show all conformers", "Show chip"]);
+    expect(onMolecule({ molecule3d: molecule3d({ overlay }) }).listed).not.toContain("Show chip");
+  });
+
   it("holds every row it can have in its groups - shown, turned, made of, conformers, results, made from it - a line above each", () => {
     const m = onMolecule({
       molecule3d: molecule3d({
