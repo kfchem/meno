@@ -1,6 +1,6 @@
 /**
  * Alkaloids by their own names, each with the name it is read as: the semisystematic one on its parent (P-101.2.7), or the systematic one.
- * Left out, with no name given for them that is sure: atropine (a racemate), galantamine, lycorine, physostigmine, and buprenorphine, whose bridge of two carbons no parent takes.
+ * Left out, with no name given for them that is sure: galantamine, lycorine, physostigmine, and buprenorphine, whose bridge of two carbons no parent takes.
  */
 export const ALKALOIDS: Readonly<Record<string, string>> = {
   morphine: "7,8-didehydro-4,5alpha-epoxy-17-methylmorphinan-3,6alpha-diol",

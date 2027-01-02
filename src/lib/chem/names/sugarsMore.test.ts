@@ -94,6 +94,7 @@ const ENDS: [string, string][] = [
   ["2-amino-2-deoxy-D-glucitol", "OC[C@H](N)[C@@H](O)[C@H](O)[C@H](O)CO"],
   ["D-gluconic acid", "OC(=O)[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO"],
   ["D-galactonic acid", "OC(=O)[C@H](O)[C@@H](O)[C@@H](O)[C@H](O)CO"],
+  ["D-gluconate", "[O-]C(=O)[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO"],
   ["sodium D-gluconate", "[Na+].[O-]C(=O)[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO"],
   ["calcium D-gluconate", "[Ca+2].[O-]C(=O)[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO.[O-]C(=O)[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO"],
   ["propan-2-yl D-gluconate", "CC(C)OC(=O)[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO"],
@@ -136,7 +137,7 @@ describe("alditols and the acids of sugars", () => {
   it("gives one structure where D and L are one, and both hands where they are not", () => {
     expect(["xylitol", "ribitol", "galactitol", "erythritol", "mannitol", "sodium gluconate"].map((n) => every(n).length)).toEqual([1, 1, 1, 1, 2, 2]);
   });
-  it.each(["meso-mannitol", "D-fructitol", "D-glucopyranitol", "D-glucono-1,6-thiolactone", "D-gluconate", "methyl D-glucarate", "aldehydo-D-glucitol", "pentaerythritol acid"])("%s is not read", (name) => expect("stopped" in readName(name)).toBe(true));
+  it.each(["meso-mannitol", "D-fructitol", "D-glucopyranitol", "D-glucono-1,6-thiolactone", "methyl D-glucarate", "aldehydo-D-glucitol", "pentaerythritol acid"])("%s is not read", (name) => expect("stopped" in readName(name)).toBe(true));
   it("leaves to the other readers a word that only ends like a sugar's acid", () => {
     for (const name of ["arachidonic acid", "methyl nothing-alpha-D-glucopyranoside"]) expect(every(name)).not.toEqual([]);
   });

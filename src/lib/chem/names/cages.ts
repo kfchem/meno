@@ -20,8 +20,8 @@ export type Cage = { size: number; bonds: { a: number; b: number }[]; /** A ster
 const key = (bonds: readonly { a: number; b: number }[]) => bonds.map((b) => `${Math.min(b.a, b.b)}-${Math.max(b.a, b.b)}`).sort().join(" ");
 
 /**
- * The main ring from a main bridgehead by its longer way to the other and back, then the main bridge from the first (P-23.2.3), then each
- * secondary bridge from its bridgehead of the higher number (P-23.2.6.3).
+ * The main ring from a main bridgehead by its longer way to the other and back, then the main bridge from the first (P-23.2.3), then the
+ * secondary bridges, each from its bridgehead of the higher number (P-23.2.6.3).
  */
 function byBridges(main: number[], more: { n: number; ends: [number, number] }[]): Cage | null {
   const [long, short, over] = main;
@@ -38,10 +38,16 @@ function byBridges(main: number[], more: { n: number; ends: [number, number] }[]
     bonds.push({ a: last, b: to });
   };
   bridge(over, 0, long + 1);
-  for (const { n, ends } of more) {
-    const [low, high] = ends[0] < ends[1] ? ends : [ends[1], ends[0]];
-    if (low === high || low < 1 || high > size) return null;
-    bridge(n, high - 1, low - 1);
+  // (their atoms are numbered by where they are, not as the name cites them: the one at the highest bridgehead first, then by its other end,
+  // then the longer; those that stand on another secondary bridge after all it stands on, P-23.2.6.3, P-23.2.6.4)
+  let left = more.map(({ n, ends }) => ({ n, low: Math.min(...ends), high: Math.max(...ends) }));
+  if (left.some(({ low, high }) => low === high || low < 1)) return null;
+  while (left.length) {
+    const reach = size;
+    const here = left.filter((b) => b.high <= reach).sort((p, q) => q.high - p.high || q.low - p.low || q.n - p.n);
+    if (!here.length) return null;
+    for (const { n, low, high } of here) bridge(n, high - 1, low - 1);
+    left = left.filter((b) => b.high > reach);
   }
   return new Set(key(bonds).split(" ")).size === bonds.length ? { size, bonds } : null;
 }

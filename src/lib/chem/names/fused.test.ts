@@ -3,7 +3,7 @@ import { smilesInput } from "../../layout/smilesInput";
 import { identity, type IdentityInput } from "../identity";
 import { fusedNumberings } from "../perception/locants";
 import { readName } from "./read";
-import { fragmentOf, formsOf } from "./table";
+import { fragmentOf, formsOf, type Row } from "./table";
 import { FUSED } from "./table/fused";
 import { writeName } from "./write";
 
@@ -61,8 +61,8 @@ describe("fused rings with a name of their own", () => {
     ["isobenzofuran", "c1ccc2cocc2c1"],
   ])("reads the older %s", (name, smiles) => expect(read(name)).toEqual([identity(input(smiles)).text]));
 
-  it("numbers every row as the rule or its entry does, its places those its name says", () => {
-    for (const row of FUSED)
+  const numbered = (rows: readonly Row[]) => {
+    for (const row of rows)
       for (const [places, structure] of row.isomers ? Object.entries(row.isomers) : [["", row.structure ?? ""]]) {
         const f = fragmentOf(row, structure);
         const ways = fusedNumberings({ atoms: f.atoms.map(({ el }) => ({ el })), bonds: f.bonds }, true)!;
@@ -70,10 +70,18 @@ describe("fused rings with a name of their own", () => {
         const hetero = f.atoms.filter((a) => a.el !== "C").map((a) => a.locant);
         if (places) expect(places.split(",").sort(), row.word).toEqual(hetero.sort());
       }
+  };
+  it("numbers every row as the rule or its entry does, its places those its name says", () => numbered(FUSED.filter((r) => !r.late)));
+
+  // (benzene on a larger ring, P-25.2.2.4: the rows are made by one rule and are many, so that one of each size and number of atoms is gone through)
+  it.each([["benzotetrazin(e)", 1], ["benzazocin(e)", 3], ["benzoxazocin(e)", 15], ["benzodiazonin(e)", 12], ["benzoxathionin(e)", 21], ["benzazecin(e)", 4]])("numbers each form of %s, %i of them", (word, n) => {
+    const rows = FUSED.filter((r) => r.late && r.word === word);
+    expect(rows.map((r) => Object.keys(r.isomers!).length)).toEqual([n]);
+    numbered(rows);
   });
 
   it("does not say preferred what the rules leave to natural products, or to a choice that is not built", () => {
-    for (const s of ["Cn1cnc2c1c(=O)n(C)c(=O)n2C", "O=c1cc(-c2ccccc2)oc2ccccc12", "CC12CCCCC1CCC1C2CCC2CCCCC12"]) expect(writeName(input(s))).toMatchObject({ preferred: false });
+    for (const s of ["O=c1cc(-c2ccccc2)oc2ccccc12", "CC12CCCCC1CCC1C2CCC2CCCCC12"]) expect(writeName(input(s))).toMatchObject({ preferred: false });
   });
 
   it("names a system without a preferred row from its parts", () => {

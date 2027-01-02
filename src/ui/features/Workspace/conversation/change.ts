@@ -33,6 +33,7 @@ import { fragmentsHolding } from "../chem/pieces";
 import { reactionDrawing, type ReactionDrawn } from "../chem/reactionDrawn";
 import { asCameSaid, withoutStereoOpen } from "../chem/openSaid";
 import { centredAt } from "../utils/copyPaste";
+import { blockUnshown } from "../utils/smilesDrawn";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { freeOrbitals } from "../../../../lib/chem/relation";
 import { pdfRoom, spreadSheets } from "../../../../lib/pdf/layout";
@@ -361,14 +362,16 @@ export async function planStructure(page: WorkspaceDocument, scope: Scope, smile
   if (by) {
     if (!by.atoms.length) return { ok: false, why: "That SMILES holds no atom" };
     const came = asCameSaid(by);
-    notShown = came ? [came.replace(/\.$/, "").replace(/^D/, "d")] : [];
+    // (what stands in the block after the SMILES is no part of what a plugin is given: what of it is not drawn is said)
+    notShown = [...(came ? [came.replace(/^D/, "d")] : []), ...(by.unshown ?? [])].map((x) => x.replace(/\.$/, ""));
     drawn = withoutStereoOpen(by);
   } else {
     try {
       // (a SMILES Meno does not read, said as the person is told, with the place: "... joins no atom. (character 2)")
-      const read = readSmiles(smiles);
+      //  (and with its block between bars, which says of a centre that both hands are there, or one or the other: drawn so, as one pasted is)
+      const read = readSmiles(smiles, { block: true });
       if (!read.atoms.length) return { ok: false, why: "That SMILES holds no atom" };
-      notShown = read.notShown.map((n) => n.said);
+      notShown = [...read.notShown.map((n) => n.said), ...blockUnshown(read).map((x) => x.replace(/\.$/, ""))];
     } catch (e) {
       return { ok: false, why: e instanceof SmilesError ? smilesErrorSaid(e) : `Meno does not read ${JSON.stringify(smiles.slice(0, 80))} as a SMILES` };
     }

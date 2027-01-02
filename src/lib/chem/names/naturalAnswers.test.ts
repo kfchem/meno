@@ -25,5 +25,5 @@ describe("a terpene's or an alkaloid's name is the structure it is known to be",
     expect(one(said)).toMatch(/\|/);
     expect(one(said) === one(plain)).toBe(same);
   });
-  it.each(["humulene", "ibogamine", "16alpha-hydroxy-ent-kauran-19-oic acid", "7,9-didehydromorphinan", "4,5-epoxymorphinan", "8,13-epoxyberbine", "3alpha-bornanol"])("is not read: %s", (name) => expect(one(name)).not.toMatch(/\|/));
+  it.each(["ibogamine", "16alpha-hydroxy-ent-kauran-19-oic acid", "7,9-didehydromorphinan", "4,5-epoxymorphinan", "8,13-epoxyberbine", "3alpha-bornanol"])("is not read: %s", (name) => expect(one(name)).not.toMatch(/\|/));
 });

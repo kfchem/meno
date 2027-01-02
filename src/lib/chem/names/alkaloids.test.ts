@@ -49,5 +49,5 @@ describe("alkaloids by their own names", () => {
     expect(read("morphine hydrochloride")).toBe(of("CN1CC[C@]23[C@@H]4[C@H]1CC5=C2C(=C(C=C5)O)O[C@H]3[C@H](C=C4)O.Cl"));
     expect(read("berberine chloride")).toBe(of("COC1=C(OC)C2=C(C=C3C4=CC5=C(OCO5)C=C4CC[N+]3=C2)C=C1.[Cl-]"));
   });
-  it.each(["atropine", "galantamine", "lycorine", "physostigmine", "buprenorphine", "berberine"])("%s is no name Meno knows", (name) => expect(read(name)).toMatch(/is no part of a name/));
+  it.each(["galantamine", "lycorine", "physostigmine", "buprenorphine", "berberine"])("%s is no name Meno knows", (name) => expect(read(name)).toMatch(/is no part of a name/));
 });

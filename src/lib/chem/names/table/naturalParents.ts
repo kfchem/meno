@@ -30,8 +30,10 @@ export const RINGS_OF: Readonly<Record<string, Readonly<Record<string, readonly 
 export const TRITERPENES = ["oleanane", "ursane", "lupane", "hopane"];
 /** The parents whose rings are numbered and stand as the steroids' do. */
 export const AS_STEROIDS = ["abietane", "pimarane", "kaurane", "labdane", "eudesmane", "lanostane", "dammarane", "solanidane", "spirosolane"];
-/** A centre off those rings whose side is said all the same, and the side it has in the figure. */
-export const DRAWN_SIDE: Readonly<Record<string, Readonly<Record<string, string>>>> = { cinchonan: { "8": "\u03b2" } };
+/** A centre whose letter is not that of a group on those rings, and the side it has in the figure: 8 of cinchonan is off them, and 8 and 13 of kaurane are said by the bridge between them, carbon 14, drawn on the beta side. */
+export const DRAWN_SIDE: Readonly<Record<string, Readonly<Record<string, string>>>> = { cinchonan: { "8": "\u03b2" }, kaurane: { "8": "\u03b2", "13": "\u03b2" } };
+/** The two ends of a parent's bridge, too short to be turned at one of them alone: where a name turns one, the other goes with it. */
+export const BRIDGE_ENDS: Readonly<Record<string, readonly [string, string]>> = { kaurane: ["8", "13"] };
 /** One more bond between two neighbours of the parent, by pairs of places (P-101.6). */
 export const DEHYDRO: Readonly<Record<string, number>> = { didehydro: 2, tetradehydro: 4, hexadehydro: 6 };
 export const MIRROR = "ent-";

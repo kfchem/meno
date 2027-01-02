@@ -1,6 +1,6 @@
 # Put a structure down by its name or its SMILES
 
-Type a SMILES or a name into Quick Add, and the structure is put down where you double-clicked. A name is looked up at PubChem, through a plugin you add once.
+Type a SMILES or a name into Quick Add, and the structure is put down where you double-clicked. Meno reads many names itself; a name can also be looked up at PubChem, through a plugin you add once.
 
 1. {#settings} Click the gear at the top right. Settings opens in a tab of its own.
 2. {#plugins} Choose *Plugins*.

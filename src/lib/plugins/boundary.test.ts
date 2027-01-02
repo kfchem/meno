@@ -42,10 +42,10 @@ const ALLOWED: { word: string; why: string; files?: string[]; meno?: true }[] = 
   // (the kinds of file Meno knows itself, which programs of every kind write - lib/io/kinds `MENO_KINDS`; a plugin names one to read it or to take it)
   ...["wfx", "molden"].map((word) => ({ word, why: "a kind of file Meno knows itself (lib/io/kinds), which a plugin only names to read it or take it", files: ["src/lib/io/kindTold.ts", "src/lib/calc/menoReads.ts"] })),
   { word: "python", why: "the kind of environment Meno runs a plugin's worker in, and a language its text colouring knows" },
-  { word: "copper", why: "an element's name, as chemistry knows it", files: ["src/lib/chem/elements.ts"] },
-  { word: "gold", why: "an element's name, as chemistry knows it", files: ["src/lib/chem/elements.ts"] },
+  { word: "copper", why: "an element's name, as chemistry knows it", files: ["src/lib/chem/elements.ts", "src/lib/chem/names/table/simple.ts"] },
+  { word: "gold", why: "an element's name, as chemistry knows it", files: ["src/lib/chem/elements.ts", "src/lib/chem/names/table/simple.ts"] },
   { word: "silver", why: "an element's name, as chemistry knows it", files: ["src/lib/chem/elements.ts", "src/lib/chem/names/table/reagents.ts"] },
-  { word: "neon", why: "an element's name, as chemistry knows it", files: ["src/lib/chem/elements.ts"] },
+  { word: "neon", why: "an element's name, as chemistry knows it", files: ["src/lib/chem/elements.ts", "src/lib/chem/names/table/simple.ts"] },
   { word: "title", why: "a molfile's title line, an option of Meno's own writer", files: ["src/lib/chem/molWriter.ts"] },
   { word: "paper", why: "a print frame's sheet of paper: Meno's own, in the saved file's slides (the frame's `paper` field), and the article a number in words was read from (a caption's `paper`), and the white page a picture is laid on; a studio of a preset plugin shares the word by chance", files: ["src/ui/features/Workspace/document.ts", "src/ui/features/Workspace/presenting/printFrames.ts", "src/ui/features/Workspace/presenting/printPage.ts", "src/ui/features/Workspace/store/slices/slidesSlice.ts", "src/ui/features/Workspace/store/types.ts", "src/ui/features/Workspace/utils/copyPaste.ts", "src/web/workspace/renderStructure.ts", "src/web/workspace/element.ts"], meno: true },
   { word: "vibrations", why: "the list of vibrations a calculation's results hold, Meno's general form (docs/PLUGINS.md)", files: ["src/ui/features/Workspace/workflow/entries.ts"] },

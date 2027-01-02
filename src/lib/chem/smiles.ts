@@ -12,8 +12,9 @@
  */
 import type { Axial, Cumulated } from "../layout/stereo";
 import { lonePairCentres } from "./lonePairCentres";
+import { metal } from "./perception/elements";
 import { bondingPairs, isQuadruple } from "./perception/graph";
-import { smallestRings } from "./perception/rings";
+import { SMALL_RING, smallestRings } from "./perception/rings";
 import { MOST_CHARACTERS, SmilesError, type Place } from "./smilesError";
 import { readBlock, type SmilesBlock } from "./smilesBlock";
 import { smilesGraph } from "./smilesGraph";
@@ -221,6 +222,40 @@ function bondsHeld(centres: readonly number[], near: readonly (readonly { to: nu
 }
 
 /**
+ * What the ring says of a double bond in one of `SMALL_RING` atoms or fewer, by its index: its two neighbours in that ring cis, as no such
+ * ring can be closed otherwise. Such a bond has no cis or trans to give (P-93.5.1.4.1), and marks at both its ends, there for the double
+ * bonds beside the ring, may say only this. Null for any other double bond, for one a ring through a metal alone holds, and for one with
+ * more than two neighbours at an end.
+ */
+function ringSides(atoms: readonly SmilesAtomOut[], bonds: readonly SmilesBond[], near: readonly (readonly { to: number; bond: number }[])[]) {
+  const known = new Map<number, { ends: readonly [number, number]; refs: [number, number]; cis: true } | null>();
+  const found = (k: number) => {
+    const { a1, a2, order } = bonds[k];
+    if (order !== 2 || [a1, a2].some((i) => near[i].length > 3 || metal.has(atoms[i].el))) return null;
+    // (out from one end, each atom with the neighbour of that end it was come to by)
+    const by = new Map<number, number>([[a1, -1]]);
+    let edge = [a1];
+    for (let size = 2; size <= SMALL_RING && edge.length; size++) {
+      const next: number[] = [];
+      for (const i of edge)
+        for (const e of near[i]) {
+          if (e.bond === k) continue;
+          if (e.to === a2) return { ends: [a1, a2] as const, refs: [by.get(i)!, i] as [number, number], cis: true as const };
+          if (by.has(e.to) || metal.has(atoms[e.to].el)) continue;
+          by.set(e.to, i === a1 ? e.to : by.get(i)!);
+          next.push(e.to);
+        }
+      edge = next;
+    }
+    return null;
+  };
+  return (k: number) => {
+    if (!known.has(k)) known.set(k, found(k));
+    return known.get(k)!;
+  };
+}
+
+/**
  * Atoms and bonds as SMILES (OpenSMILES), from atom `start` - an
  * abbreviation's "*" first, as Meno writes them. Bonds are written as
  * their orders (Kekulé), an atom plainly where the organic subset's
@@ -251,7 +286,8 @@ export function writeSmiles(atoms: readonly SmilesAtomOut[], bonds: readonly Smi
  * would not take where the walk puts it (written first, or closing a ring at itself), where no other start and no other way
  * round its rings avoids that - a ring whose every bond is on such a centre, a diaziridine's, closes at one; a
  * double bond with no single bond at an end, or whose marks would state another double bond's that is not given, or that
- * the text read back does not state as given. Its text is read back, and a mark that does not read as given is taken out and
+ * the text read back does not state as given. A double bond in a ring of seven atoms or fewer is cis whatever is given, so it is none of
+ * those: marks at both its ends say it cis (`ringSides`). Its text is read back, and a mark that does not read as given is taken out and
  * the text written again, until all it states reads back as given - at most once for each configuration given and twice
  * more, after which it is written with no mark at all. A centre in an AND or OR group (`groups`: a racemate, a mixture of
  * the group's two hands, or one hand not known which) has no mark a plain SMILES could give it: it is never written with
@@ -271,6 +307,9 @@ export function smilesWritten(
   const sums = atoms.map((_, i) => near[i].reduce((s, e) => s + bondingPairs(bonds[e.bond]), 0));
   const lentAt = atoms.map((_, i) => near[i].some((e) => bonds[e.bond].coordination));
   const doubled = atoms.map((_, i) => near[i].some((e) => e.order === 2));
+  const ringCis = ringSides(atoms, bonds, near);
+  // (what is given of each double bond; one a small ring holds cis has nothing to give)
+  const sides = bonds.map((b, k) => (b.cisTrans && !ringCis(k) ? b.cisTrans : undefined));
   // (the centres that can be written at all: their neighbours the atom's own, and four of them with its H, or three and a lone
   //  pair that holds it - as the reader takes them)
   const given = atoms.flatMap((a, i) => (a.tetra || a.stands ? [i] : []));
@@ -386,17 +425,18 @@ export function smilesWritten(
   const from = (k: number) => (place[bonds[k].a1] < place[bonds[k].a2] ? bonds[k].a1 : bonds[k].a2);
   const excluded = new Set<number>();
   // (what a / or \ at each end states: a double bond's cis or trans, by its index, and after the bonds an odd cumulene's, in turn)
-  const sided = (k: number) => (k < bonds.length ? bonds[k].cisTrans && { ends: [bonds[k].a1, bonds[k].a2] as const, ...bonds[k].cisTrans! } : { ends: cumulated[k - bonds.length].atoms, ...cumulated[k - bonds.length] });
+  const sided = (k: number) => (k < bonds.length ? sides[k] && { ends: [bonds[k].a1, bonds[k].a2] as const, ...sides[k]! } : { ends: cumulated[k - bonds.length].atoms, ...cumulated[k - bonds.length] });
   cumulated.forEach((x, j) => x.atoms.some((i) => grouped.has(i)) && excluded.add(bonds.length + j));
   const marks = (): Map<number, boolean> => {
-    // (each double bond given, in turn: a single bond at each end - one marked already, else the one to its reference - and
-    //  the sides they say, kept as parities among the marked bonds; one that cannot agree with those placed, or whose marks
-    //  would state a double bond not given, is left unwritten)
+    // (each double bond given, in turn: a single bond at each end - one marked already, else one that is at no open double bond's end,
+    //  the one to its reference first - and the sides they say, kept as parities among the marked bonds; one that cannot agree with
+    //  those placed, or whose marks would state a double bond not given, is left unwritten. Marks at both ends of a small ring's double
+    //  bond say it cis, as its ring holds it)
     const ends = (k: number) => [bonds[k].a1, bonds[k].a2];
     // (a lent bond carries its arrow, never a / or \)
     const singles = (e: number, k: number) => near[e].filter((x) => x.bond !== k && x.order === 1 && !bonds[x.bond].coordination);
-    const marked = new Set<number>();
-    const placed: number[] = [];
+    const bothMarked = (on: ReadonlySet<number>) => bonds.flatMap((b, k) => (b.order === 2 && ends(k).every((e) => singles(e, k).some((x) => on.has(x.bond))) ? [k] : []));
+    const open = (k: number) => bonds[k].order === 2 && (!sides[k] || excluded.has(k)) && !ringCis(k) && ends(k).every((e) => singles(e, k).length);
     const solve = (doubles: readonly number[], on: ReadonlySet<number>) => {
       const up = new Map<number, { root: number; flip: boolean }>();
       const find = (s: number): { root: number; flip: boolean } => {
@@ -415,8 +455,9 @@ export function smilesWritten(
         return true;
       };
       const away = (s: number, e: number) => from(s) !== e;
-      for (const k of doubles) {
-        const { refs, cis, ends: [e1, e2] } = sided(k)!;
+      const said = [...doubles.map((k) => sided(k)!), ...bothMarked(on).flatMap((k) => ringCis(k) ?? [])];
+      for (const { refs, cis, ends: [e1, e2] } of said) {
+        const k = near[e1].find((x) => x.to === e2)?.bond ?? -1;
         const at = (e: number) => singles(e, k).filter((x) => on.has(x.bond));
         // (two marked at one end: its two neighbours, on opposite sides)
         for (const e of [e1, e2]) {
@@ -431,29 +472,41 @@ export function smilesWritten(
       }
       return up;
     };
-    const statesOther = (on: ReadonlySet<number>, done: ReadonlySet<number>) =>
-      bonds.some((b, k) => b.order === 2 && !done.has(k) && (!b.cisTrans || excluded.has(k)) && ends(k).every((e) => singles(e, k).some((x) => on.has(x.bond))));
-    for (let k = 0; k < bonds.length + cumulated.length; k++) {
-      const b = sided(k);
-      if (!b || (k < bonds.length && bonds[k].order !== 2) || excluded.has(k)) continue;
-      const [e1, e2] = b.ends;
-      const pick = (e: number, ref: number) => {
+    const statesOther = (on: ReadonlySet<number>) => bothMarked(on).some(open);
+    const marked = new Set<number>();
+    const placed: number[] = [];
+    const placeOne = (k: number): boolean => {
+      const b = sided(k)!;
+      const pick = (e: number, ref: number): number[] => {
         const c = singles(e, k);
-        return (c.find((x) => marked.has(x.bond)) ?? c.find((x) => x.to === ref) ?? c[0])?.bond;
+        const own = c.find((x) => marked.has(x.bond));
+        if (own || c.length < 2) return (own ? [own] : c).map((x) => x.bond);
+        const last = (x: { to: number; bond: number }) => (near[x.to].some((y) => y.bond !== x.bond && open(y.bond)) ? 2 : 0) + (x.to === ref ? 0 : 1);
+        return [...c].sort((x, y) => last(x) - last(y)).map((x) => x.bond);
       };
-      const [s1, s2] = [pick(e1, b.refs[0]), pick(e2, b.refs[1])];
-      if (s1 == null || s2 == null || !near[e1].some((x) => x.to === b.refs[0]) || !near[e2].some((x) => x.to === b.refs[1])) {
-        excluded.add(k);
-        continue;
-      }
-      const on = new Set([...marked, s1, s2]);
-      const pending = new Set(bonds.flatMap((x, j) => (j > k && x.order === 2 && x.cisTrans && !excluded.has(j) ? [j] : [])));
-      if (!solve([...placed, k], on) || statesOther(on, pending)) {
-        excluded.add(k);
-        continue;
-      }
-      placed.push(k);
-      marked.add(s1).add(s2);
+      const [e1, e2] = b.ends;
+      if (!near[e1].some((x) => x.to === b.refs[0]) || !near[e2].some((x) => x.to === b.refs[1])) return false;
+      for (const s1 of pick(e1, b.refs[0]))
+        for (const s2 of pick(e2, b.refs[1])) {
+          const on = new Set([...marked, s1, s2]);
+          if (!solve([...placed, k], on) || statesOther(on)) continue;
+          placed.push(k);
+          marked.add(s1).add(s2);
+          return true;
+        }
+      return false;
+    };
+    // (one left out may stand between marks placed before it, which would state it: placed again without it; and, all placed, each left out
+    //  tried once more, as what it could not agree with may be gone - so that none costs the others more than it must)
+    const before = new Set(excluded);
+    do {
+      marked.clear();
+      placed.length = 0;
+      for (let k = 0; k < bonds.length + cumulated.length; k++) if (sided(k) && !(k < bonds.length && bonds[k].order !== 2) && !excluded.has(k) && !placeOne(k)) excluded.add(k);
+    } while (statesOther(marked));
+    for (const k of [...excluded].filter((j) => !before.has(j))) {
+      excluded.delete(k);
+      if (!placeOne(k)) excluded.add(k);
     }
     const up = solve(placed, marked) || new Map();
     // (each set of marks bound together: the first written a "/")
@@ -523,11 +576,11 @@ export function smilesWritten(
   //  centres with a lone pair, then every mark)
   const unwritten = (left: { centres: number[]; sided: (k: number) => boolean }) => ({
     centres: left.centres,
-    bonds: bonds.flatMap((b, k) => (b.cisTrans && left.sided(k) ? [k] : [])),
+    bonds: bonds.flatMap((_, k) => (sides[k] && left.sided(k) ? [k] : [])),
     ...(axes.length ? { axes: axes.flatMap((_, k) => ([...turning.values()].some((x) => x.k === k) ? [] : [k])) } : {}),
     ...(cumulated.length ? { cumulated: cumulated.flatMap((_, j) => (left.sided(bonds.length + j) ? [j] : [])) } : {}),
   });
-  if (!centres.size && !standing.size && !turning.size && !cumulated.length && !bonds.some((b) => b.cisTrans)) return { text: text(new Map(), centres), unwritten: unwritten({ centres: given, sided: () => true }), order: byPlace };
+  if (!centres.size && !standing.size && !turning.size && !cumulated.length && !sides.some((x) => x)) return { text: text(new Map(), centres), unwritten: unwritten({ centres: given, sided: () => true }), order: byPlace };
   const fromPlaces = (t: Configuration): Configuration => ({ neighbours: t.neighbours.map((n) => (n < 0 ? n : byPlace[n])), volume: t.volume });
   const marksMost = bonds.length + cumulated.length + turning.size;
   const rounds = given.length + marksMost + 2;
@@ -577,7 +630,7 @@ export function smilesWritten(
     bonds.forEach((b, k) => {
       if (b.order !== 2) return;
       const read = readOf.get([b.a1, b.a2].sort((p, q) => p - q).join(","));
-      const meant = b.cisTrans && !excluded.has(k) ? b.cisTrans : undefined;
+      const meant = sides[k] && !excluded.has(k) ? sides[k] : read && ringCis(k);
       if (!read && !meant) return;
       const ok =
         read &&
@@ -600,7 +653,7 @@ export function smilesWritten(
     // (the double bonds read wrong, and every one whose marks touch an atom of theirs or a run's end)
     const touched = new Set([...[...wrong].flatMap((k) => (k < bonds.length ? [bonds[k].a1, bonds[k].a2] : cumulated[k - bonds.length].atoms)), ...runEnds]);
     [...bonds, ...cumulated].forEach((b, k) => {
-      if ("order" in b && (b.order !== 2 || !b.cisTrans)) return;
+      if ("order" in b && (b.order !== 2 || !sides[k])) return;
       if (wrong.has(k) || sided(k)!.ends.some((e) => near[e].some((x) => slashes.has(x.bond) && (touched.has(x.to) || touched.has(e))))) excluded.add(k);
     });
   }

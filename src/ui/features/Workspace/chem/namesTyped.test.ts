@@ -120,8 +120,13 @@ const TABLE: [string, string, string][] = [
   ["tbscl", "C6H15ClSi", "words"],
   ["tmsotf", "C4H9F3O3SSi", "words"],
   ["nbs", "C4H4BrNO2", "words"],
+  // (without their last e, or with one too many, as other languages spell them: read as names, not by the dictionary's own words)
+  ["toluen", NO_NAME, "7 atoms"],
+  ["pyridin", NO_NAME, "6 atoms"],
+  ["tetrahydrofurane", NO_NAME, "5 atoms"],
+  ["dioxan", NO_NAME, "The name pasted is that of several compounds."],
   // (with a slip)
-  ...["toluen", "benzaldehide", "pyridin", "watr", "methnol", "acetonitril", "chlorofrom", "tetrahydrofurane", "ethanl", "dioxan"].map((t): [string, string, string] => [t, NO_NAME, NO_NAME]),
+  ...["benzaldehide", "watr", "methnol", "acetonitril", "chlorofrom", "ethanl"].map((t): [string, string, string] => [t, NO_NAME, NO_NAME]),
   // (formulas)
   ["NaBH4", "BH4Na", "words"],
   ["Pd(OAc)2", "C4H6O4Pd", "words"],

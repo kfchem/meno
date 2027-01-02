@@ -119,6 +119,8 @@ function chainWritten(m: IdentityInput, groups: Groups, alone: boolean): string 
       if (order !== 1 || above.has(to)) return null;
       if (alone) {
         if (senior(hanging(to, own), !row.ester && atoms[end].el === "O")) return null;
+        // (a hydrazine is no amino acid: 3-hydrazinylpropanoic acid)
+        if (atoms[i].el === "N" && m.atoms[to].el === "N") return null;
         // (lidocaine is no more than an acetamide: without a hand only the plain amide goes by the amino acid)
         if (i === end && atoms[i].el === "N" && !fragmentOf(row).centres?.length) return null;
       }
@@ -153,9 +155,9 @@ function chainWritten(m: IdentityInput, groups: Groups, alone: boolean): string 
     const text = (marks.length ? `(${marks.join()})-` : "") + groups.cited(items);
     const letter = by === "1" ? "" : `${Object.entries(ACID_SIDES[row.word]).find(([, l]) => l === by)![0]}-`;
     const word = from == null ? row.word.replace("(e)", "e") : AMINO_ACYLS.find((a) => a.acid === row.word && !a.front && !a.by)!.word;
-    const whole = `${text}${text && /^(?:[LD]+-|beta)/.test(hand + word) ? "-" : ""}${hand}${letter}${word}`;
+    const whole = `${text}${text && /^(?:[LD]+-|[\u03b1-\u03c9])/.test(hand + word) ? "-" : ""}${hand}${letter}${word}`;
     const rank = (AMINO_ACYLS.some((a) => a.common && a.acid === row.word) ? "" : "~") + items.map((i) => i.locant).sort().join(" ");
-    return { text: `${head}${before}${before && /^(?:[A-Z\d]|beta)/.test(whole) ? "-" : ""}${whole}`, residues, rank };
+    return { text: `${head}${before}${before && /^(?:[A-Z\d]|[\u03b1-\u03c9])/.test(whole) ? "-" : ""}${whole}`, residues, rank };
   };
 
   if (alone) {

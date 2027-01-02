@@ -60,11 +60,11 @@ describe("the ends of a bridge", () => {
     expect(said("morphinan")).toMatch(/\|/);
   });
   it.each([["9\u03b1-morphinan", "9 and 13"], ["13\u03b1-morphinan", "9 and 13"], ["5\u03b2-tropan-3\u03b1-ol", "1 and 5"], ["(1R,5S)-pin-2-ene", "1 and 5"], ["(1R,4S)-bornan-2-one", "1 and 4"]])("%s cannot be built", (name, places) =>
-    expect(said(name)).toBe(`The configurations at ${places} cannot all be as the name says them: no ring system can be built so.`));
+    expect(said(name)).toBe(`The configurations at ${places} cannot all be as the name says them: no ring system can be built so, or they hang on a place the name leaves open.`));
   it.each(["(1R,5R)-pin-2-ene", "(1R,4R)-bornan-2-one"])("%s can", (name) => expect(said(name)).toMatch(/\|/));
 });
 
 describe("why a name is not read", () => {
   it.each(["2\u03b1-bornan-2-ol", "3\u03b2-pinan-3-ol", "3\u03b2-hydroxybornan-2-one"])("%s: no plane for the side", (name) => expect(said(name)).toMatch(/no plane of the rings/));
-  it("says of a word it reads that it is what stands beside it", () => expect(said("uridine 5'-(methyl hydrogen phosphate)")).toMatch(/^"uridine" is a name that Meno reads by itself/));
+  it("says of a word it reads that it is what stands beside it", () => expect(said("uridine 5'-(methyl hydrogen sulfate)")).toMatch(/^"uridine" is a name that Meno reads by itself/));
 });

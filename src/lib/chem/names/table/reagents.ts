@@ -91,11 +91,40 @@ const SULFONATES: Row[] = ([["triflat(e)", "S(=O)(=O)C(F)(F)F"], ["mesylat(e)", 
   old(w, "salt", `[O-]${s}`, "P-77.1.1", undefined, { ion: "anion", apart: true }),
 ]);
 
+/** Metals and the charges their ions of one atom have in salts; of mercury(1+) there is a pair, and those of four charges and more are in no simple salt. */
+export const CHARGES: readonly (readonly [string, readonly number[]])[] = [
+  ["lithium:Li sodium:Na potassium:K rubidium:Rb caesium:Cs cesium:Cs silver:Ag", [1]],
+  ["beryllium:Be magnesium:Mg calcium:Ca strontium:Sr barium:Ba zinc:Zn cadmium:Cd nickel:Ni tin:Sn lead:Pb", [2]],
+  ["aluminium:Al aluminum:Al gallium:Ga indium:In scandium:Sc yttrium:Y lanthanum:La cerium:Ce praseodymium:Pr neodymium:Nd samarium:Sm gadolinium:Gd terbium:Tb dysprosium:Dy holmium:Ho erbium:Er thulium:Tm lutetium:Lu bismuth:Bi", [3]],
+  ["copper:Cu", [1, 2]],
+  ["thallium:Tl", [1, 3]],
+  ["iron:Fe cobalt:Co manganese:Mn chromium:Cr vanadium:V europium:Eu ytterbium:Yb", [2, 3]],
+];
+
+/** Metals whose bonds in their simple compounds are to the atoms beside them ("mercury(II) chloride"): an ion is there only where the name says its charge. */
+const ONLY_CHARGED: typeof CHARGES = [
+  ["mercury:Hg palladium:Pd platinum:Pt", [2]],
+  ["rhodium:Rh ruthenium:Ru", [3]],
+  ["gold:Au", [1, 3]],
+];
+
 const IONS: Row[] = [
-  ...([["silver", "[Ag+]"], ["copper(i)", "[Cu+]"], ["copper(ii)", "[Cu+2]"], ["iron(ii)", "[Fe+2]"], ["iron(iii)", "[Fe+3]"], ["cobalt(ii)", "[Co+2]"], ["nickel(ii)", "[Ni+2]"], ["manganese(ii)", "[Mn+2]"], ["tin(ii)", "[Sn+2]"], ["cerium(iii)", "[Ce+3]"]] as const).map(([w, s]) =>
+  ...([["silver", "[Ag+]"], ["barium", "[Ba+2]"], ["strontium", "[Sr+2]"], ["cadmium", "[Cd+2]"], ["zinc", "[Zn+2]"], ["ferrous", "[Fe+2]"], ["ferric", "[Fe+3]"], ["cuprous", "[Cu+]"], ["cupric", "[Cu+2]"]] as const).map(([w, s]) =>
     old(w, "salt", s, "P-77.1.1", undefined, { ion: "cation" }),
   ),
+  // (a metal with its charge, or with the oxidation number that is the same for an ion of one atom: "iron(3+)", "iron(iii)")
+  ...[...CHARGES, ...ONLY_CHARGED].flatMap(([metals, charges], row) => metals.split(" ").flatMap((m) => {
+    const [word, el] = m.split(":");
+    return charges.flatMap((n) => [...(row < CHARGES.length ? [`${word}(${"i".repeat(n)})`] : []), `${word}(${n}+)`].map((w) => old(w, "salt", `[${el}+${n > 1 ? n : ""}]`, "P-77.1.1", undefined, { ion: "cation" })));
+  })),
   old("thiosulfat(e)", "salt", "[O-]S(=O)(=S)[O-]", "P-77.1.1", undefined, { ion: "anion", apart: true }),
+  // ("bisulfite" and the like are in the nomenclature of inorganic compounds "hydrogen sulfite", IR-8.5; "pyro" and "meta" are older words for the acid less water)
+  ...([["sulfit(e)", "[O-]S(=O)[O-]"], ["hydrogen sulfit(e)", "OS(=O)[O-]"], ["bisulfit(e)", "OS(=O)[O-]"], ["disulfit(e)", "[O-]S(=O)S(=O)(=O)[O-]"], ["metabisulfit(e)", "[O-]S(=O)S(=O)(=O)[O-]"], ["pyrosulfit(e)", "[O-]S(=O)S(=O)(=O)[O-]"],
+    ["dithionit(e)", "[O-]S(=O)S(=O)[O-]"], ["hydrosulfit(e)", "[O-]S(=O)S(=O)[O-]"], ["persulfat(e)", "[O-]S(=O)(=O)OOS(=O)(=O)[O-]"], ["peroxydisulfat(e)", "[O-]S(=O)(=O)OOS(=O)(=O)[O-]"], ["chromat(e)", "[O-][Cr](=O)(=O)[O-]"], ["permanganat(e)", "[O-][Mn](=O)(=O)=O"],
+    ["hypochlorit(e)", "[O-]Cl"], ["chlorit(e)", "[O-]Cl=O"], ["chlorat(e)", "[O-]Cl(=O)=O"], ["bromat(e)", "[O-]Br(=O)=O"], ["iodat(e)", "[O-]I(=O)=O"], ["periodat(e)", "[O-]I(=O)(=O)=O"], ["cyanat(e)", "[O-]C#N"],
+    ["orthophosphat(e)", "[O-]P(=O)([O-])[O-]"], ["pyrophosphat(e)", "[O-]P(=O)([O-])OP(=O)([O-])[O-]"], ["edetat(e)", "[O-]C(=O)CN(CCN(CC(=O)[O-])CC(=O)[O-])CC(=O)[O-]"]] as const).map(([w, s]) =>
+    old(w, "salt", s, "P-77.1.1", undefined, { ion: "anion", apart: true }),
+  ),
   old("phosphat(e)", "salt", "[O-]P(=O)([O-])[O-]", "P-67.1.3.1", undefined, { ion: "anion", apart: true }),
   old("hydrogen phosphat(e)", "salt", "OP(=O)([O-])[O-]", "P-67.1.3.1", undefined, { ion: "anion", apart: true }),
   old("dihydrogen phosphat(e)", "salt", "OP(=O)(O)[O-]", "P-67.1.3.1", undefined, { ion: "anion", apart: true }),
