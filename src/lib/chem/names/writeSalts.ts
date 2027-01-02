@@ -125,7 +125,10 @@ const ofThioAcid = (plain: IdentityInput, charged: readonly number[], ringed: re
  * structure in which only the groups that hold a charge belong to a class. `all`: whether every other group could be put out of sight.
  */
 function chargedFirst(m: IdentityInput, charged: readonly number[], ringed: readonly boolean[]): { seen?: IdentityInput; all: boolean } {
-  const others = groupsOf(m.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, charge: a.charge })), m.bonds, ringed).filter((g) => !g.atoms.some((x) => charged.includes(x)));
+  const every = groupsOf(m.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, charge: a.charge })), m.bonds, ringed);
+  // (the nitrogen of carbamic acid is the acid's own, and no amine beside it)
+  const own = new Set(every.flatMap((g) => (g.rank === CLASS.carbonicAcid && g.atoms.some((x) => charged.includes(x)) ? g.atoms : [])));
+  const others = every.filter((g) => !g.atoms.some((x) => charged.includes(x) || own.has(x)));
   const out = new Set(others.flatMap((g) => g.atoms.filter((x) => !ringed[x] && (m.atoms[x].el !== "C" || (x === g.carbon && (g.rank === CLASS.carboxylicAcid || g.rank === CLASS.nitrile))))));
   const more = m.atoms.map(() => 0);
   // (carboxy and cyano are groups with their carbon, P-65.1.2.2.3: that one is out of the chain too)

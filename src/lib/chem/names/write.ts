@@ -921,7 +921,7 @@ class Writer {
     const heavy = suffix && this.endingIsotopes(ending, suffix.n);
     if (suffix) endings.push({ ...(heavy && "heavy" in heavy && heavy.heavy ? { word: suffix.row.word, n: suffix.n } : inItsBrackets(suffix.row, suffix.n)), locants: atEnd || size === 1 || silent || (all === 1 && even) ? null : suffix.locants, added: ring?.added, ...heavy });
     if (end) endings.push({ word: end.word, n: 1, locants: contracted || size === 1 || silent || (acyl && (end.at === "end" || (all === 1 && even))) ? null : [first!], added: ring?.added });
-    const stem = own ? own.word : hydrazine ? HYDRAZINE : ring ? ring.before + ring.word : row ?? (w.kind === "ring" ? word("ring") : "") + (size < 5 ? word("stem", size) : bare(numeral(size)));
+    const stem = own ? lettersUp(own.word) : hydrazine ? HYDRAZINE : ring ? ring.before + ring.word : row ?? (w.kind === "ring" ? word("ring") : "") + (size < 5 ? word("stem", size) : bare(numeral(size)));
     // (a free valence or a group of its own on a whole stem needs no vowel put in)
     const core = contracted ? stem + end!.word : w.spiro && endings.length ? this.inBrackets(ring!, endings) : w.rings && endings.length ? this.enclosed(ring!, endings) : joined(stem, endings, !own && !hydrazine && (!ring || ring.unsaturated));
     const spotsOn = spots.filter((s) => !end || s.atom !== from || s.locant === "N");

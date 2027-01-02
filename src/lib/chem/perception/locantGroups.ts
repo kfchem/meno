@@ -126,11 +126,11 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
     const away = links.map((x) => singles(x).find((y) => !all.includes(y)));
     const held = links.filter((_, i) => away[i] == null);
     if (!links.length || held.some((x) => !hs(x)) || (bridge != null && held.length)) return false;
-    // (a hydrogen that could be on the O or on the S is not settled by the name)
-    if (held.some((x) => el(x) !== el(twice))) return false;
+    // (of an acid with no group its letter says on which element the hydrogen is, P-65.2.1.2; of one with a group the name does not)
+    if (held.length < links.length && held.some((x) => el(x) !== el(twice))) return false;
     if (away.some((a) => a != null && !(el(a) === "C" ? inRing[a] || !around[a].some((y) => y.order > 1 && /^[NOS]$/.test(el(y.to))) : el(a) === "N" && inRing[a]))) return false;
     const group = away.find((a) => a != null);
-    if (group == null && held.length > 1) return false;
+    if (group == null && held.length > 1 && !all.some((x) => el(x) === "S")) return false;
     add({ rank: group == null || held.length ? CLASS.carbonicAcid : CLASS.carbonicEster, name: "carbonic", built: false, at: c, carbon: c, atoms: all, ...(group == null ? {} : { away: group }) });
     return true;
   };
