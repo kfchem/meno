@@ -4991,3 +4991,15 @@ What a structure drawn comes to, as a paper gives it (`lib/chem/masses`, asked o
 - **m/z**, four decimals: of a molecule [M+H]+, [M+Na]+ and, where it has an H, [M-H]-, the electron counted in each; of an ion, its own mass over its charge (M+, M2+, M-), and nothing added. A salt drawn as ions has a row for each ion of more than one atom. Of a compound with neutral partners - a hydrochloride, a solvate - M is the heaviest partner with carbon, and the row says its formula. A zwitterion is a molecule.
 
 Every sum is made in whole numbers and rounded once, half away from zero. An element without a standard atomic weight (Tc) gives no weight and says so. R, X, a query, a bond to any of several atoms, a unit repeated n times or a label Meno does not read gives no numbers, and one reason.
+
+## Properties under a structure
+
+A structure drawn can show its calculated properties on a chip under it: *Show properties* on the right-click menu of structures selected whole, *Hide properties* there once all of them show it, or *Hide* on the chip's own menu. It stays until it is hidden. The numbers are those of *Formula and masses* (above), worked out again as the structure is edited and not as it is only moved (`utils/propertiesSaid`).
+
+- **Rows**: Formula, Mol. wt., Exact mass, Anal. (elemental analysis, of the formula as drawn: water or solvent a sample holds is counted only if it is drawn), and an m/z for each ion. A structure whose charges do not add up to zero has no Anal. row: an ion is not analysed without its counterion, and percentages of the ion alone would mislead. Where there are no numbers, one row gives the reason.
+- **Salts**: ions drawn apart are structures of their own, each with its chip. *Make one structure* gives the salt one chip with the whole formula, and its analysis.
+- **Copying**: only from the chip's right-click menu: the row under the pointer first, then each other value, and *Copy all*, a line each. A click on the chip copies nothing.
+- **Where it is kept**: one atom of the structure says so (`Atom.propertiesShown`, in the file and through Undo; `utils/propertiesShown`). It goes with a copy of the whole structure and not with a part of one. Its atom erased, the nearest atom left says it; the structure split, it stays with the part that atom is in; two structures joined have one chip. Clean-up, a template, 3D, cut and paste keep it.
+- **Where it stands**: under the structure, its number and words and its stack's chip, and it moves as one with the structure. Its place is said once (`utils/propertiesPlace`): what is put down with no place of its own, or at a point on the chip, goes clear of it, as of a molecule's frames chip (`utils/freePlace`), and *Fit to content* takes it in.
+- **Not a part of the drawing**: as the frames chip, it is in no exported or copied picture, slide, talk or print.
+- **On a page only looked at** its values are copied, and it is neither shown nor hidden.
