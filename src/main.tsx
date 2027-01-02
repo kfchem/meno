@@ -20,6 +20,7 @@ import "./lib/platform/startReaders";
 import { isTauri } from "@tauri-apps/api/core";
 import { refreshPlugins } from "./lib/plugins/inPlace";
 import { beforeFirstDraw } from "./startUp";
+import { askOpenedFiles } from "./lib/openedFiles";
 import { installCursors } from "./ui/theme/cursors";
 import { watchInput } from "./lib/core/calm";
 import { noPageZoom } from "./lib/page/noPageZoom";
@@ -45,11 +46,14 @@ enumerateWorkerMade(() => new Worker(new URL("./ui/features/Workspace/workflow/e
 // A touchpad's pinch zooms what is pinched, and nowhere the page itself (lib/page/noPageZoom)
 noPageZoom(window);
 
-// Before the first draw (startUp): the plugins Meno knows of, and Settings.
-void beforeFirstDraw(() => (isTauri() ? refreshPlugins() : Promise.resolve())).then(() =>
+// Before the first draw (startUp): the plugins Meno knows of, Settings, and the files Meno was started with.
+void beforeFirstDraw(
+  () => (isTauri() ? refreshPlugins() : Promise.resolve()),
+  () => (isTauri() ? askOpenedFiles() : Promise.resolve([])),
+).then((opened) =>
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <React.StrictMode>
-      <App />
+      <App opened={opened} />
     </React.StrictMode>,
   ),
 );

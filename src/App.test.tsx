@@ -36,6 +36,8 @@ setPlatform({ ...platform(), office: office(desktop) });
 const app = vi.hoisted(() => ({
   ctl: null as unknown,
   deck: null as null | { tabs: Record<string, unknown>; getDocument: (tab: unknown) => unknown },
+  /** The tabs as each drawing of the window had them, by name and kind. */
+  drew: [] as string[],
   drawn: null as unknown,
   /** How many questions came, each of its own. */
   came: 0,
@@ -94,7 +96,7 @@ vi.mock("motion/react", async (real) => {
 });
 const none = vi.hoisted(() => async () => ({ default: () => null }));
 vi.mock("./ui/layouts/TopBar", () => ({ default: ({ ctl }: { ctl: unknown }) => ((app.ctl = ctl), null) }));
-vi.mock("./ui/views", async (real) => ({ ...(await real<object>()), Deck: (deck: NonNullable<typeof app.deck>) => ((app.deck = deck), null) }));
+vi.mock("./ui/views", async (real) => ({ ...(await real<object>()), Deck: (deck: NonNullable<typeof app.deck>) => (app.drew.push(Object.values(deck.tabs).map((t) => `${(t as TabInstance).meta.label}: ${(t as TabInstance).content.kind}`).join(", ")), (app.deck = deck), null) }));
 vi.mock("./ui/layouts/QuestionLayer", () => ({ default: ({ children }: { children: unknown }) => children }));
 vi.mock("./ui/layouts/ConfirmDiscard", async () => {
   const { useEffect } = await import("react");
@@ -128,12 +130,12 @@ const collect = runInNewContext("gc") as () => void;
 const Weakly = (globalThis as unknown as { WeakRef: new (of: object) => { deref(): object | undefined } }).WeakRef;
 
 /** Meno's window, as the chemist has it. */
-async function shell() {
+async function shell(opened?: string[]) {
   const at = canvas();
   const root = createRoot(at);
   await act(async () => {
     await root.configure({ gl: { ...nothing, domElement: at } as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never" });
-    root.render(<App />);
+    root.render(<App opened={opened} />);
   });
   unmount = () => act(async () => root.unmount());
   const ctl = () => app.ctl as TabsController;
@@ -170,6 +172,7 @@ beforeEach(() => {
 afterEach(async () => {
   await unmount();
   app.left.length = 0;
+  app.drew.length = 0;
   vi.unstubAllGlobals();
 });
 
@@ -364,6 +367,41 @@ describe("a structure's file, and one whose reader gives a drawing, handed to Me
     const taken: unknown[] = [];
     setFileTaker(id, (files) => taken.push(...files.map((f) => [f.name, f.path])))();
     expect(taken).toEqual([[name, `/w/${name}`]]);
+  });
+});
+
+describe("Meno started by a file", () => {
+  const WORKSPACE = JSON.stringify({ format: "meno-workspace", version: 1, atoms: [{ id: 1, el: "O", x: 0, y: 0 }], bonds: [], arrows: [], pluses: [], molecules3d: [] });
+  /** The tabs in each drawing of the window, each once as they changed, Meno started with the files `disk` has. */
+  const drawn = async (disk: Record<string, string>, given = Object.keys(disk)) => {
+    app.given = [...given];
+    app.disk = disk;
+    const w = await shell(given);
+    await w.waits(50);
+    return app.drew.filter((d, i) => d !== app.drew[i - 1]);
+  };
+
+  it("draws that file's tab first, a text's or a workspace's, and what it holds comes into the same tab: no empty workspace before it", async () => {
+    // (its letters measured, all as wide)
+    Object.assign(document, { createElement: () => ({ getContext: () => ({ measureText: (t: string) => ({ width: 7 * t.length }) }) }) });
+    expect(await drawn({ "/w/notes.md": "# Notes\n" })).toEqual(["notes.md: arriving", "notes.md: workspace"]);
+    const [tab] = Object.values(app.deck!.tabs) as TabInstance[];
+    expect(tab.content.data).toMatchObject({ readFilled: "text", filename: "notes.md" });
+    await unmount();
+    app.drew.length = 0;
+    expect(await drawn({ "/w/a.meno": WORKSPACE, "/w/b.meno": WORKSPACE })).toEqual(expect.arrayContaining(["a.meno: arriving", "a.meno: workspace, b.meno: workspace"]));
+    expect(app.drew.some((d) => d.includes("Workspace:"))).toBe(false);
+  });
+
+  it("is an empty workspace where the file could not be read, or is a structure's, there from the first", async () => {
+    expect(await drawn({ "/w/cut.meno": WORKSPACE.slice(0, 40) })).toEqual(["cut.meno: arriving", "Workspace: workspace"]);
+    await unmount();
+    app.drew.length = 0;
+    expect(await drawn({ "/w/one.mol": "\n  made up\n\n  1  0  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.0000 O   0  0\nM  END\n" })).toEqual(["Workspace: workspace"]);
+  });
+
+  it("with no file, begins with an empty workspace", async () => {
+    expect(await drawn({ "/w/notes.md": "# Notes\n" }, [])).toEqual(["Workspace: workspace"]);
   });
 });
 

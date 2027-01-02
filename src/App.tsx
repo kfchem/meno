@@ -21,7 +21,9 @@ import { afterAnswer, withAsked } from "./ui/features/StyleEditor/styleAsks";
 import { ownChoice, withOwnStyle2d } from "./lib/chem/styleFields";
 import { withOwn3d, withRole } from "./lib/chem/style3d";
 import { forgetFiles, giveFiles, type OpenedFile } from "./ui/views/files";
-import { openedPdfs, pdfsDestination, pdfTakerOf, type OpenedPdf } from "./ui/views/pdfs";
+import { openedPdfs, pdfTakerOf, type OpenedPdf } from "./ui/views/pdfs";
+import { documentsDestination, openedDocuments, pdfsAmong, textsAmong, type DocumentsHeld, type OpenedDocument } from "./ui/views/documents";
+import { arrivingName } from "./ui/views/arriving";
 import { pictureTakerOf } from "./ui/views/pictures";
 import { holdPdfPath } from "./lib/pdf/reader";
 import { isPictureName } from "./lib/picture/image";
@@ -88,8 +90,9 @@ const startKnown = isTauri() ? onItsWay(null) : () => {};
 /** How long a Meno started for Office waits for Office to ask it for something. */
 const OFFICE_GRACE_MS = 1500;
 
-export default function App() {
-  const [state, dispatch] = useReducer(reducer, undefined, createInitialState);
+/** `opened`: the files Meno was started with, where that is known before the first draw (startUp): the first tab is theirs. */
+export default function App({ opened = [] }: { opened?: readonly string[] }) {
+  const [state, dispatch] = useReducer(reducer, opened, (paths) => createInitialState(arrivingName(paths)));
   // The tabs as they are, for what is registered once and called later - and
   // brought up to date at once by `act`, for what acts twice in a row.
   const stateRef = useRef<State>(state);
@@ -352,12 +355,20 @@ export default function App() {
     return !doc || isBlankDocument(doc.getState());
   };
 
+  // The tab of a file Meno was started with, still being read (ui/views/arriving) - and what came, `tab`, in it: the same tab in the
+  // bar, now of that.
+  const arrivingTab = () => Object.values(stateRef.current.tabsById).find((t) => t.content.kind === "arriving");
+  const arrivedIn = (waiting: TabInstance, tab: TabInstance) =>
+    act({ type: "REPLACE_TAB", id: waiting.meta.id, tab: { ...tab, meta: { ...tab.meta, id: waiting.meta.id } } });
+
   // Something opened - a file, a structure from a document - in a tab of its
-  // own: in place of the tab in front, if that is a blank canvas. False when
+  // own: in the tab of a file on its way, if there is one; else in place of
+  // the tab in front, if that is a blank canvas. False when
   // there is no room for another canvas.
   const openTab = (opened: Opened, inPlace = true): boolean => {
     const s = stateRef.current;
     const front = s.activeId ? s.tabsById[s.activeId] : undefined;
+    const waiting = inPlace ? arrivingTab() : undefined;
     const blank = inPlace && isBlankTab(front) ? front.meta.id : undefined;
     if (!canOpenKind(s, opened.kind, blank)) {
       setNotice(TOO_MANY_CANVASES);
@@ -365,7 +376,8 @@ export default function App() {
     }
     const made = viewRegistry[opened.kind].create(opened.label);
     const tab = { ...made, content: { ...made.content, data: opened.data } } as TabInstance;
-    if (blank) {
+    if (waiting) arrivedIn(waiting, tab);
+    else if (blank) {
       void letGoOf(blank);
       act({ type: "REPLACE_TAB", id: blank, tab });
     } else act({ type: "ADD_TAB", tab });
@@ -388,13 +400,15 @@ export default function App() {
     take(pdfs);
     return true;
   };
-  // PDFs opened from outside Meno (a double-click, Open With): each in a canvas of its own - in place of a blank one in front - read
-  // in the column, which fills the workspace, the workspace kept behind it; one a tab holds already brings that tab forward
-  const pdfsOfTabs = () =>
+  // PDFs and texts opened from outside Meno (a double-click, Open With) go by one rule (ui/views/documents): on a canvas of their own -
+  // in place of a blank one in front - read in the column, which fills the workspace, the workspace kept behind it; one a tab holds
+  // already brings that tab forward. What each tab holds of them:
+  const documentsOfTabs = (): DocumentsHeld[] =>
     Object.values(stateRef.current.tabsById).map((t) => {
       const held = documentsRef.current.get(t.meta.id);
-      const own = held?.kind === "workspace" ? (held.doc as DocumentStore<WorkspaceDocument>).getState().pdfs : (t.content.data as { pdfs?: OpenedPdf[] } | undefined)?.pdfs;
-      return { id: t.meta.id, pdfs: own };
+      const opened = t.content.data as { pdfs?: OpenedPdf[]; texts?: OpenedText[] } | undefined;
+      const now = held?.kind === "workspace" ? (held.doc as DocumentStore<WorkspaceDocument>).getState() : opened;
+      return { id: t.meta.id, pdfs: now?.pdfs, texts: now?.texts, opened: opened?.texts };
     });
   // and pictures (ui/views/pictures)
   const openPictures = (pictures: PictureToAdd[], into: string | null): boolean => {
@@ -436,8 +450,10 @@ export default function App() {
         return;
       }
       const tab = viewRegistry.workspace.create("Workspace");
-      act({ type: "ADD_TAB", tab });
-      id = tab.meta.id;
+      const waiting = arrivingTab();
+      if (waiting) arrivedIn(waiting, tab);
+      else act({ type: "ADD_TAB", tab });
+      id = waiting?.meta.id ?? tab.meta.id;
     }
     giveFiles(id, files);
   };
@@ -464,8 +480,12 @@ export default function App() {
   // - by what each is.
   // (a file opened is the user's first action, where nothing came before it - once it is open: lib/firstAction)
   // (what they bring on its way to a page not yet known, until it is there: ui/views/onItsWay)
+  // (and, Meno started with files, their tab - none left waiting once all are read: where none came into it, one not to be read, it is
+  //  an empty workspace's, as Meno starts with none)
+  const opening = useRef(0);
   const openPaths = async (paths: readonly string[], outside = false) => {
     const arrived = onItsWay(null);
+    opening.current++;
     try {
       // (the file whose save was being written as the page stopped under Meno: not read here, but opened by the app
       //  once that write has ended - asked before anything is read: lib/pageBack)
@@ -473,6 +493,8 @@ export default function App() {
       else await openPathsAlone(paths, outside);
     } finally {
       arrived();
+      const waiting = --opening.current ? undefined : arrivingTab();
+      if (waiting) arrivedIn(waiting, viewRegistry.workspace.create("Workspace"));
       if (paths.length) firstActionDone();
     }
   };
@@ -490,12 +512,13 @@ export default function App() {
     // Open was pressed - not the tab of a workspace file opened with it,
     // which opens as it was saved, untouched: the maintainer, 2026-10-13)
     const front = stateRef.current.activeId;
+    // (none where that is the tab of a file on its way: what comes into it is a workspace of its own, not one for the rest)
+    const into = front && stateRef.current.tabsById[front]?.content.kind === "arriving" ? null : front;
     // (`from`: its path as it was given; `path`, its one true path once it is opened)
     const workspaces: { name: string; workspace: string; path: string; from: string }[] = [];
-    const texts: OpenedText[] = [];
+    const documents: OpenedDocument[] = [];
     const structures: OpenedFile[] = [];
     const untold: OpenedFile[] = [];
-    const pdfs: OpenedPdf[] = [];
     const pictures: PictureToAdd[] = [];
     for (const path of paths) {
       const name = path.split(/[\\/]/).pop() || path;
@@ -513,7 +536,7 @@ export default function App() {
       // (a PDF: held, and put on the page: docs/PDF.md)
       if (/\.pdf$/i.test(name)) {
         try {
-          pdfs.push({ name, ...(await holdPdfPath(path)) });
+          documents.push({ pdf: { name, ...(await holdPdfPath(path)) } });
         } catch (e) {
           couldNot(path, `${name} could not be read: ${e instanceof Error ? e.message : String(e)}`);
         }
@@ -552,7 +575,7 @@ export default function App() {
         }
         const opened = openedAs(name, text, path, kind);
         const asText = textsOf(opened);
-        if (asText) texts.push(...asText);
+        if (asText) documents.push(...asText.map((t) => ({ text: t })));
         else structures.push({ name, bytes, path });
         if (asText && !kind) untold.push({ name, bytes, path });
       } catch (e) {
@@ -562,7 +585,7 @@ export default function App() {
     // (a workspace file in a tab of its own - in place of a blank one in
     // front only where nothing else opened is to go there - and that one
     // brought back in front, to take the rest)
-    const rest = texts.length + pdfs.length + pictures.length + structures.length > 0;
+    const rest = documents.length + pictures.length + structures.length > 0;
     // (one already open in a tab - by where it is saved, its one true path - brought forward, not opened again: two tabs on one file overwrite each other)
     const tabs = () => Object.values(stateRef.current.tabsById).map((t) => ({ id: t.meta.id, openedFrom: (t.content.data as { path?: string } | undefined)?.path }));
     await openEachOnce(
@@ -574,15 +597,14 @@ export default function App() {
       },
     );
     if (rest && workspaces.length && front && stateRef.current.tabsById[front]) act({ type: "SELECT_TAB", id: front });
-    if (texts.length) openTexts(texts, front);
-    if (pdfs.length) {
-      const { forward, fresh, intoFront } = pdfsDestination(outside, pdfs, pdfsOfTabs());
-      for (const id of forward) act({ type: "SELECT_TAB", id });
-      if (fresh.length) openTab(openedPdfs(fresh, true));
-      if (intoFront.length) openPdfs(intoFront, front);
-    }
-    if (pictures.length) openPictures(pictures, front);
-    if (structures.length) openStructureFiles(structures, front);
+    const { forward, fresh, intoFront } = documentsDestination(outside, documents, documentsOfTabs());
+    for (const id of forward) act({ type: "SELECT_TAB", id });
+    if (fresh.length) openTab(openedDocuments(fresh));
+    const [texts, pdfs] = [textsAmong(intoFront), pdfsAmong(intoFront)];
+    if (texts.length) openTexts(texts, into);
+    if (pdfs.length) openPdfs(pdfs, into);
+    if (pictures.length) openPictures(pictures, into);
+    if (structures.length) openStructureFiles(structures, into);
     sayUntold(untold);
     return open;
   };
@@ -809,8 +831,9 @@ export default function App() {
   };
   office.current = { openTab, leaveIfOnlyForOffice };
 
-  // Workspace files opened from outside Meno - a .meno double-clicked
-  // (lib/openedFiles): each in a tab, as Open opens it.
+  // Files opened from outside Meno - double-clicked, or opened with it
+  // (lib/openedFiles): a workspace file in a tab, as Open opens it; a PDF or
+  // a text as ui/views/documents has it.
   const openPathsNow = useRef(openPaths);
   openPathsNow.current = openPaths;
   useEffect(() => {

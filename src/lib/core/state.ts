@@ -112,15 +112,16 @@ export function reducer(state: State, action: Action): State {
   }
 }
 
-export const createInitialState = (): State => {
+/** The tabs as Meno starts: one, an empty workspace's - or, started by a file, that file's, `arriving` its name (ui/views/arriving). */
+export const createInitialState = (arriving?: string): State => {
   const a = crypto.randomUUID();
   return {
     tabOrder: [a],
     mountOrder: [a],
     tabsById: {
       [a]: {
-        meta: { id: a, label: "Workspace" },
-        content: { kind: "workspace", data: {} },
+        meta: { id: a, label: arriving ?? "Workspace" },
+        content: { kind: arriving == null ? "workspace" : "arriving", data: {} },
       },
     },
     activeId: a,
