@@ -140,6 +140,19 @@ source of its measures):
 - **Pointed at, an atom**: a filled disc of `highlight` at `ALPHA.highlight`
   (0.6), radius 0.26 of a bond, swelling in (`AtomsHoverRings2D`); **a
   bond**: a band 0.16 of a bond wide (`HoverOverlay2D`).
+- **Anything else** - words, a table, a picture, a PDF, a sheet of text, a
+  slide, a charge, the box a drag draws - pointed at, held or chosen: **its
+  corners round by one rule** (`selectionShade.ts` `lightCorner`), the
+  radius an atom's disc's and at most half the shorter side of what is lit,
+  so that a low label's light ends in half circles, and so does a thin
+  bar's - a column's edge, a bond held. The line round a picture, a PDF, a sheet or a slide while
+  it is chosen has the same corners; at rest an edge is the thing's own.
+  Running text lit - selected, found, shown - stays in lines, a little
+  round (a fifth of the line) where it starts and where it ends. All of it
+  is drawn one way, `components/roundLight.ts`: a mesh of `ROUND`,
+  `ROUND_BAND` or `ROUND_LINE` as large as what it lights, its material
+  from `roundLight` or `<RoundMaterial>`; never a plain square. To a press
+  it is the square it was.
 - **Moved or drawn out** - an atom or a bond dragged, a bond drawn out of
   an atom or the one a click with Option would draw: thin
   lines as wide as the drawing's own, and a small disc (radius 0.09 of a

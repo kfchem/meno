@@ -123,7 +123,7 @@ export const roundUniforms = (r: Round) => ({ roundMost: r.most, roundShare: r.s
 
 /** `material`, of a light drawn by one of these shapes: its corners round. What else Meno puts into it (./cutOut) stays. */
 export function roundLight<M extends THREE.MeshBasicMaterial | THREE.LineBasicMaterial>(material: M, look: RoundLook | Round = {}): M {
-  const round = "share" in look ? look : roundOf(look as RoundLook);
+  const round = "share" in look ? look : roundOf(look);
   // (only what is put in by its own hand: a plain material's are its class's)
   const own = Object.prototype.hasOwnProperty.call(material, "onBeforeCompile");
   const [before, key] = [material.onBeforeCompile, own ? material.customProgramCacheKey() : ""];

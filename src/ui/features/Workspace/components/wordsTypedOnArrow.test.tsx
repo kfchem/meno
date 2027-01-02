@@ -190,7 +190,7 @@ async function page() {
   const light = () => {
     let room: number[] = [];
     three.scene.traverse((o) => {
-      if (o instanceof THREE.Mesh && o.renderOrder === 5) room = [placeOf(o).x, placeOf(o).y, (o.geometry as THREE.PlaneGeometry).parameters.width, (o.geometry as THREE.PlaneGeometry).parameters.height];
+      if (o instanceof THREE.Mesh && o.renderOrder === 5) room = [placeOf(o).x, placeOf(o).y, o.scale.x, o.scale.y];
     });
     return room;
   };
