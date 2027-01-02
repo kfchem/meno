@@ -22,17 +22,19 @@ export type Group = { rank: number; name: string; built: boolean; at: number; ca
 /** The classes, top first (P-41 Table 4.1; the not-built ones where the text puts them). */
 export const CLASS = {
   carboxylicAcid: 10,
-  thioAcid: 11,
-  sulfonicAcid: 12,
-  sulfinicAcid: 13,
-  carbonicAcid: 14,
-  oxoacid: 15,
-  anhydride: 16,
+  peroxyAcid: 11,
+  thioAcid: 12,
+  sulfonicAcid: 13,
+  sulfinicAcid: 14,
+  carbonicAcid: 15,
+  oxoacid: 16,
+  anhydride: 17,
   carboxylicEster: 20,
-  thioEster: 21,
-  sulfonateEster: 22,
-  sulfinateEster: 23,
-  carbonicEster: 24,
+  peroxyEster: 21,
+  thioEster: 22,
+  sulfonateEster: 23,
+  sulfinateEster: 24,
+  carbonicEster: 25,
   carboxylicHalide: 30,
   sulfonylHalide: 31,
   sulfinylHalide: 32,
@@ -134,6 +136,18 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
     add({ rank: group == null || held.length ? CLASS.carbonicAcid : CLASS.carbonicEster, name: "carbonic", built: false, at: c, carbon: c, atoms: all, ...(group == null ? {} : { away: group }) });
     return true;
   };
+  /** An acid with an oxygen more, or its ester, on the carbon `c` held at `at`: after the acid without it, a name is built on it (P-65.1.4.1, P-65.6.3.3.7.1, P-43). */
+  const peroxoic = (c: number, oxo: number, x: number, at: number): boolean => {
+    const far = singles(x).find((y) => y !== c);
+    if (inRing[c] || inRing[x] || el(x) !== "O" || far == null || el(far) !== "O" || atoms[x].charge || atoms[far].charge) return false;
+    const away = singles(far).filter((y) => y !== x);
+    const group = { name: "peroxy acid", built: false, at, carbon: c, atoms: [c, oxo, x, far] };
+    if (!away.length && hs(far) >= 1) add({ rank: CLASS.peroxyAcid, ...group });
+    // (an acyl group there makes it an anhydride, P-65.7.4)
+    else if (away.length === 1 && el(away[0]) === "C" && !around[away[0]].some((y) => y.order > 1 && /^[NOS]$/.test(el(y.to)) && !inRing[away[0]])) add({ rank: CLASS.peroxyEster, ...group, away: away[0] });
+    else return false;
+    return true;
+  };
   for (let c = 0; c < n; c++) {
     if (used.has(c)) continue;
     const e = el(c);
@@ -178,6 +192,7 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
               continue;
             }
             if (el(beside) === "S" && thioic(c, oxo, beside, ringN)) continue;
+            if (peroxoic(c, oxo, beside, ringN)) continue;
             // (piperidine-1-carboxylic acid)
             if (isOH(beside, c)) {
               add({ rank: CLASS.carboxylicAcid, name: "carboxylic acid", built: true, at: ringN, carbon: c, atoms: [c, oxo, beside] });
@@ -227,6 +242,7 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
             continue;
           }
           if (el(x) === "O") {
+            if (peroxoic(c, oxo, x, on ?? c)) continue;
             const z = singles(x).find((y) => y !== c);
             if (z != null && doubleTo(z, "O") != null && !inRing[z]) {
               add({ rank: CLASS.anhydride, name: "anhydride", built: false, at: c, atoms: [c, oxo, x] });
@@ -405,7 +421,8 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
       }
       if (s1.length === 1 && el(s1[0]) === "O") {
         const on = singles(s1[0]).find((y) => y !== c);
-        if (on != null && el(on) === "C") add({ rank: CLASS.hydroperoxide, name: "hydroperoxide", built: true, at: on, atoms: [c, s1[0]] });
+        // (on the N of a ring too, "piperidine-1-peroxol": P-63.4.1)
+        if (on != null && (el(on) === "C" || (el(on) === "N" && inRing[on] && !atoms[on].charge))) add({ rank: CLASS.hydroperoxide, name: "hydroperoxide", built: true, at: on, atoms: [c, s1[0]] });
         continue;
       }
       if (s1.length === 1 && el(s1[0]) !== "C" && !used.has(s1[0])) {
