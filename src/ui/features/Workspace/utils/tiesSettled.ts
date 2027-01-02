@@ -12,14 +12,15 @@
  *   names (utils/drawnLink `signatureOf`).
  *
  * What this Meno writes says that its keys follow the ties (lib/fileForms `TIES_FOLLOWED`), and nothing of it is looked at. Of what does
- * not, only a structure of two rings or more, or with a label that may hold them, is read.
+ * not, only a structure whose rings tie two of its atoms, by its graph, or with a label that may close them, is read.
  */
-import { handsSaidForAnother, identity, identityUntied, type IdentityInput } from "../../../../lib/chem/identity";
+import { handsSaidForAnother, identity, identityUntied, type Identity, type IdentityInput } from "../../../../lib/chem/identity";
+import { tiesWithin } from "../../../../lib/chem/perception/stereo/units";
 import { TIES_FOLLOWED, type SavedData } from "../../../../lib/fileForms";
 import { drawnWith } from "../../../../lib/fileForms/arrangementsUntold";
 import { identityInputOf } from "../chem/identityOf";
 import { mapAtoms } from "../chem/atomMap";
-import { partOf } from "../chem/structuresIn";
+import { heldTogether, partOf } from "../chem/structuresIn";
 import type { ArrowAtomMap, Model } from "../store/types";
 import { compoundHash } from "../workflow/compoundOf";
 import { drawingKey, hash, keyText, recordInputOf, structuresOf } from "../workflow/entries";
@@ -30,51 +31,83 @@ type Saved = Record<string, unknown>;
 const isObject = (v: unknown): v is Saved => typeof v === "object" && v !== null && !Array.isArray(v);
 const isText = (v: unknown): v is string => typeof v === "string";
 
-/** Whether `m`, a drawing as a file holds it, has a structure of two rings or more, or a label that stands for atoms: asked before anything is read. */
-function mayTie(m: Saved): boolean {
-  if (!Array.isArray(m.atoms) || !Array.isArray(m.bonds)) return false;
-  if (m.atoms.some((a) => isObject(a) && isObject(a.abbrev))) return true;
-  const to = new Map<unknown, unknown>();
-  const top = (x: unknown): unknown => {
-    let at = x;
-    while (to.has(at)) at = to.get(at);
-    return at;
-  };
-  const rings = new Map<unknown, number>();
-  for (const b of m.bonds) {
-    if (!isObject(b) || b.hydrogen === true) continue;
-    const [p, q] = [top(b.a), top(b.b)];
-    const closed = (rings.get(p) ?? 0) + (p === q ? 1 : (rings.get(q) ?? 0));
-    if (p !== q) to.set(q, p);
-    if (closed > 1) return true;
-    rings.set(p, closed);
-  }
-  return false;
+/** Whether the rings of a graph, as a file holds it, tie two of its atoms: `ends` a bond's two, by what `key` calls an atom. */
+function tied(atoms: readonly unknown[], bonds: readonly unknown[], key: (a: unknown, i: number) => unknown, ends: readonly [string, string]): boolean {
+  const at = new Map(atoms.map((a, i) => [key(a, i), i]));
+  const between = bonds.flatMap((b) => {
+    const [p, q] = isObject(b) ? ends.map((e) => at.get(b[e])) : [];
+    return p === undefined || q === undefined || p === q ? [] : [{ a: p, b: q }];
+  });
+  return tiesWithin({ atoms: atoms.map((a) => ({ el: isObject(a) && isText(a.el) ? a.el : "C" })), bonds: between } as unknown as IdentityInput).length > 0;
 }
 
-/** What versions to 0.1.39 called a structure with such a tie open, and what this Meno does. */
-type Cage = { ids: readonly number[]; of: ReadonlyMap<string, string>; compound: ReadonlyMap<string, string>; text: ReadonlyMap<string, string> };
+/**
+ * Whether `m`, a drawing as a file holds it, may have a structure whose rings tie two of its atoms: asked of its graph alone, before
+ * anything is read. A label stands for its atoms: one on two bonds or more, or bound by more than one of its atoms, or whose atoms are
+ * not said, may close a ring, and any other ties two only where its own atoms do.
+ */
+function mayTie(m: { atoms?: unknown; bonds?: unknown }): boolean {
+  const { atoms, bonds } = m;
+  if (!Array.isArray(atoms) || !Array.isArray(bonds)) return false;
+  const labels = new Map(atoms.flatMap((a) => (isObject(a) && isObject(a.abbrev) ? [[a.id, a.abbrev] as const] : [])));
+  if (labels.size) {
+    const on = bonds.flatMap((b: unknown) => (isObject(b) ? [b.a, b.b].filter((id) => labels.has(id)) : []));
+    if (new Set(on).size < on.length) return true;
+    for (const held of labels.values()) {
+      if (!Array.isArray(held.atoms) || !Array.isArray(held.bonds) || (Array.isArray(held.attach) && held.attach.length > 1)) return true;
+      if (tied(held.atoms, held.bonds, (_, i) => i, ["a1", "a2"])) return true;
+    }
+  }
+  return tied(atoms, bonds, (a) => (isObject(a) ? a.id : undefined), ["a", "b"]);
+}
 
-/** The structure `ids` of `model`, its keys of then and now; none where no tie of it is open, or a damaged file's cannot be drawn out. */
-function cageOf(model: Model, ids: readonly number[]): Cage | null {
+/** Each structure of `page` with such a tie, or a label that may hold one, as a drawing of its own: the page gone through once, however many it holds. */
+function tiedIn(page: Model): { part: Model; ids: number[] }[] {
+  const all = structuresOf(page);
+  const at = new Map(all.flatMap((ids, k) => ids.map((id) => [id, k] as const)));
+  const atoms: Model["atoms"][] = all.map(() => []);
+  const bonds: Model["bonds"][] = all.map(() => []);
+  for (const a of page.atoms) atoms[at.get(a.id)!]?.push(a);
+  for (const b of page.bonds) bonds[at.get(b.a)!]?.push(b);
+  return all.flatMap((ids, k) => (mayTie({ atoms: atoms[k], bonds: bonds[k] }) ? [{ part: heldTogether(page, new Set(ids), { atoms: atoms[k], bonds: bonds[k] }), ids }] : []));
+}
+
+/** The identities of a structure with such a tie open: those versions to 0.1.39 gave it, and this Meno's. */
+type Named = { before: readonly Identity[]; now: Identity };
+/** Such a structure: what this Meno calls it in place of each thing those versions did - a record's key, a run's compound, a name's text - asked only where one is kept. */
+type Cage = { part: Model; ids: readonly number[]; of: (was: string) => string | undefined; compound: () => readonly (readonly [string, string])[]; text: (was: string) => string | undefined };
+
+/** The identities of `input`, none where no tie of it is open. `asked`: those found already, by the structure as drawn - a run's results are often those on the page. */
+function namedOf(input: IdentityInput, asked: Map<string, Named | null>): Named | null {
+  const drawn = JSON.stringify(input);
+  const had = asked.get(drawn);
+  if (had !== undefined) return had;
+  const was = identityUntied(input);
+  const now = was && identity(input);
+  // (a hand that sets nothing was left out of the drawing a record's key was kept by then: the key was the plain cage's or its own, whichever was asked first)
+  const plain = now && without(input, handsSaidForAnother(input));
+  const wasPlain = plain && identity(plain).text === now.text ? identityUntied(plain) : undefined;
+  const named = was && now ? { before: [was, ...(wasPlain ? [wasPlain] : [])], now } : null;
+  asked.set(drawn, named);
+  return named;
+}
+
+/** The structure `part`, whole, its keys of then and now; none where no tie of it is open, or a damaged file's cannot be drawn out. */
+function cageOf(part: Model, ids: readonly number[], asked: Map<string, Named | null>): Cage | null {
   try {
-    const { input, unread, units } = recordInputOf(partOf(model, new Set(ids)));
-    const was = identityUntied(input);
-    if (!was) return null;
-    const now = identity(input);
-    const key = (found: typeof now) => hash(keyText(found, unread, () => drawingKey(model, ids)) + units).toString(36);
-    // (a hand that sets nothing was left out of the drawing a record's key was kept by then: the key was the plain cage's or its own, whichever was asked first)
-    const plain = without(input, handsSaidForAnother(input));
-    const wasPlain = plain && identity(plain).text === now.text ? identityUntied(plain) : undefined;
-    const is = key(now);
-    const before = [was, ...(wasPlain ? [wasPlain] : [])].map(key);
-    const compound = (of: string) => compoundHash(model, ids, of);
+    const { input, unread, units } = recordInputOf(part);
+    const named = namedOf(input, asked);
+    if (!named) return null;
+    const { before, now } = named;
+    const key = (found: Identity) => hash(keyText(found, unread, () => drawingKey(part, ids)) + units).toString(36);
+    const compound = (found: Identity) => compoundHash(part, ids, key(found));
     const said = unread.length ? "? " : "";
     return {
+      part,
       ids,
-      of: new Map(before.map((of) => [of, is])),
-      compound: new Map(before.flatMap((of) => [[compound(of), compound(is)]].filter((x): x is [string, string] => !!x[0] && !!x[1]))),
-      text: new Map([[said + was.text, said + now.text]]),
+      of: (was) => (before.some((found) => key(found) === was) ? key(now) : undefined),
+      compound: () => before.flatMap((found) => [[compound(found), compound(now)]].filter((x): x is [string, string] => !!x[0] && !!x[1])),
+      text: (was) => (said + before[0].text === was ? said + now.text : undefined),
     };
   } catch {
     return null;
@@ -111,16 +144,17 @@ export function tiesSettled(data: SavedData, read: (drawn: { atoms: unknown; bon
     any = true;
     return { ...o, [key]: now };
   };
-  const record = (m: Saved, cage: Cage | null | undefined): Saved => (cage && isObject(m.record) && isText(m.record.of) ? { ...m, record: settled(m.record, "of", cage.of.get(m.record.of)) } : m);
+  const record = (m: Saved, cage: Cage | null | undefined): Saved => (cage && isObject(m.record) && isText(m.record.of) ? { ...m, record: settled(m.record, "of", cage.of(m.record.of)) } : m);
 
   const page = modelOf(data);
-  const cages = page ? structuresOf(page).flatMap((ids) => cageOf(page, ids) ?? []) : [];
+  const asked = new Map<string, Named | null>();
+  const cages = page ? tiedIn(page).flatMap(({ part, ids }) => cageOf(part, ids, asked) ?? []) : [];
   const cageAt = new Map(cages.flatMap((c) => c.ids.map((id) => [id as unknown, c] as const)));
   const off = drawnWith(data, {
     member: (m) => (isObject(m) && Array.isArray(m.structure) ? record(m, cageAt.get(m.structure[0])) : m),
     model: (m) => {
       const model = isObject(m) && isObject(m.record) && isText(m.record.of) ? modelOf(m) : null;
-      return model ? record(m as Saved, cageOf(model, model.atoms.map((a) => a.id))) : m;
+      return model ? record(m as Saved, cageOf(model, model.atoms.map((a) => a.id), asked)) : m;
     },
   });
   if (!cages.length) return any ? off : data;
@@ -130,7 +164,9 @@ export function tiesSettled(data: SavedData, read: (drawn: { atoms: unknown; bon
     const ids = from.filter((id): id is number => typeof id === "number");
     if (!isText(was) || !ids.some((id) => cageAt.has(id))) return o;
     try {
-      return settled(o, key, signatureNow(was, page!, ids));
+      // (of one structure alone, asked of it alone: the page may hold thousands)
+      const one = cageAt.get(ids[0]);
+      return settled(o, key, signatureNow(was, one && ids.every((id) => cageAt.get(id) === one) ? one.part : page!, ids));
     } catch {
       return o;
     }
@@ -142,14 +178,16 @@ export function tiesSettled(data: SavedData, read: (drawn: { atoms: unknown; bon
     if (Array.isArray(v.drawnFrom)) return signed(v, "drawnAs", v.drawnFrom);
     return Array.isArray(v.atoms) ? v : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, linked(x)]));
   };
-  const compounds = new Map(cages.flatMap((c) => [...c.compound]));
+  let compounds: Map<string, string> | undefined;
+  // (worked out for the first step that ran on a compound, and for none where none did)
+  const compoundNow = (of: string) => (compounds ??= new Map(cages.flatMap((c) => [...c.compound()]))).get(of);
   const step = (s: unknown): unknown => {
     if (!isObject(s)) return s;
     const names = isObject(s.names) && Array.isArray(s.names.atoms) ? { names: signed(s.names, "as", s.names.atoms) } : {};
     const on = isObject(s.ran) && isObject(s.ran.on) && Array.isArray(s.ran.on.structures) ? s.ran.on : null;
     const structures = (on?.structures as unknown[] | undefined)?.map((said) => {
       const at = isText(said) ? said.indexOf(":") : -1;
-      const now = at < 0 ? undefined : compounds.get((said as string).slice(at + 1));
+      const now = at < 0 ? undefined : compoundNow((said as string).slice(at + 1));
       if (!now) return said;
       any = true;
       return (said as string).slice(0, at + 1) + now;
@@ -164,7 +202,7 @@ export function tiesSettled(data: SavedData, read: (drawn: { atoms: unknown; bon
   out = each(out, "captions", (c) => {
     const cage = isObject(c) && isObject(c.name) && isObject(c.of) ? cageAt.get(c.of.atom) : undefined;
     const name = cage && ((c as Saved).name as Saved);
-    return name && isText(name.of) ? { ...(c as Saved), name: settled(name, "of", cage.text.get(name.of)) } : c;
+    return name && isText(name.of) ? { ...(c as Saved), name: settled(name, "of", cage.text(name.of)) } : c;
   });
   out = each(out, "arrows", (a) => {
     if (!isObject(a) || !isObject(a.atomMap)) return a;
