@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { smilesInput } from "../../layout/smilesInput";
 import { identity, type IdentityInput } from "../identity";
 import { moleculeLocants } from "../perception/classLocants";
-import { writeName } from "./write";
+import { writeName, writeNames } from "./write";
 
 /** The double bonds are written one by one here: a SMILES with small letters would have them put in by the reader, one way only. */
 const of = (smiles: string) => smilesInput(smiles) as unknown as IdentityInput;
@@ -26,5 +26,10 @@ describe("a name does not hang on which double bonds of an aromatic ring are dra
   });
   it.each(DRAWN)("nor do the numbers on the page: %s, %s", (_, _said, ...drawings) => {
     expect(new Set(drawings.map((s) => page(s).join())).size).toBe(1);
+  });
+  it("P-31.1.4.2 (1): nor does a class's name, its parent with two aromatic rings fused to one another", () => {
+    const drawings = ["CC1=CC2=C(C(C)C)C=CC(C)=C2C=C1", "CC=1C=C2C(C(C)C)=CC=C(C)C2=CC1", "CC1=CC=2C(C(C)C)=CC=C(C)C2C=C1"];
+    const ofClass = drawings.map((s) => { const w = writeNames(of(s)); return "none" in w ? [] : w.names.filter((n) => n.kind === "class").map((n) => n.name); });
+    expect(ofClass).toEqual(drawings.map(() => ["cadina-1,3,5,7,9-pentaene"]));
   });
 });
