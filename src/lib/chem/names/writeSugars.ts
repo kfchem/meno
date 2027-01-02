@@ -23,7 +23,7 @@ const none = (said: string): never => {
 
 type Kind = "ose" | "itol" | "onic";
 /** A chain that is a sugar: its atoms by their places (from 1), its anomeric or carbonyl place (0, none), the place its ring closes at (0, a chain). */
-type Unit = { at: number[]; kind: Kind; carbonyl: number; closes: number; ringAtom: number; exo: number | null; uronic: boolean; /** The acid of a ketose, COOH at 1 and the anomeric centre at 2. */ ulosonic: boolean; /** The lower place of its one double bond (0, none). */ en: number };
+type Unit = { at: number[]; kind: Kind; carbonyl: number; closes: number; ringAtom: number; exo: number | null; uronic: boolean; /** A second aldehyde group at the other end (2-Carb-9). */ dial: boolean; /** The acid of a ketose, COOH at 1 and the anomeric centre at 2. */ ulosonic: boolean; /** The lower place of its one double bond (0, none). */ en: number };
 type Item = { places: number[]; word: string; on: "O" | ""; part: Part; pairs?: boolean };
 
 const THIO = Object.keys(IN_PLACE_OF_O).find((w) => IN_PLACE_OF_O[w] === "S")!;
@@ -107,7 +107,7 @@ function unitOf(m: IdentityInput, near: readonly { to: number; order: number }[]
   // (a chain with a double bond that no ring of its own holds is a sugar where two OH groups or more stand on centres of it; ordinary compounds have such chains too)
   const centres = inner.filter((i) => i > 1 && i < n && i !== en && i !== en + 1 && off(i).length === 1 && off(i)[0].order === 1 && m.atoms[off(i)[0].to].el === "O").length;
   const bridged = (i: number, j: number) => off(i).some((x) => m.atoms[x.to].el === "O" && place(x.to, i) === j);
-  const made = { at, closes: 0, ringAtom: -1, exo: null, uronic: false, ulosonic: false, en };
+  const made = { at, closes: 0, ringAtom: -1, exo: null, uronic: false, dial: false, ulosonic: false, en };
   const rest = inner.filter((i) => carbonyl(i) || acid(i));
   const ulosonic = n > 5 && rest.length === 2 && acid(1) && rest[1] === 2;
   const most = (n > 4 ? 1 : 0) + (en ? 1 : 0);
@@ -116,13 +116,14 @@ function unitOf(m: IdentityInput, near: readonly { to: number; order: number }[]
   if (!rest.length) return n > 3 && bare <= most && (!en || inner.some((i) => bridged(i, i + 4) && en >= i - 1 && en <= i + 4)) ? { ...made, kind: "itol", carbonyl: 0 } : null;
   if (rest.length === 1 && acid(1)) return n > 3 && bare <= most && (!en || centres > 1) ? { ...made, kind: "onic", carbonyl: 0 } : null;
   const c = ulosonic ? 2 : rest[0];
-  if (!carbonyl(c) || c > 2 || (c === 2 && n < 4) || bare > n - 3 || (rest.length > 1 && !ulosonic && (rest.length > 2 || c !== 1 || !acid(n)))) return null;
-  const uronic = rest.length > 1 && !ulosonic;
-  if (off(c).length === 1) return ulosonic || (en && centres < 2) ? null : { ...made, kind: "ose", carbonyl: c, uronic };
+  if (!carbonyl(c) || c > 2 || (c === 2 && n < 4) || bare > n - 3 || (rest.length > 1 && !ulosonic && (rest.length > 2 || c !== 1 || !(acid(n) || off(n).length === 1)))) return null;
+  const dial = rest.length > 1 && !ulosonic && !acid(n);
+  const uronic = rest.length > 1 && !ulosonic && !dial;
+  if (off(c).length === 1) return ulosonic || (en && centres < 2) ? null : { ...made, kind: "ose", carbonyl: c, uronic, dial };
   // (a ring of six before one of five, where a bridge leaves both)
   for (const size of [4, 3]) {
     const ring = off(c).find((x) => /^[OS]$/.test(m.atoms[x.to].el) && place(x.to, c) === c + size);
-    if (ring) return { ...made, kind: "ose", carbonyl: c, uronic, ulosonic, closes: c + size, ringAtom: ring.to, exo: off(c).find((x) => x !== ring)!.to };
+    if (ring) return { ...made, kind: "ose", carbonyl: c, uronic, dial, ulosonic, closes: c + size, ringAtom: ring.to, exo: off(c).find((x) => x !== ring)!.to };
   }
   return null;
 }
@@ -166,7 +167,14 @@ class Sugars {
   /** A unit's names, of the direction that the rules take. */
   private best(ways: Unit[]): string[] {
     this.named.add(ways);
-    if (ways.length === 1 || ways[0].kind !== "itol") return this.whole(ways[0]);
+    const [u] = ways;
+    if (u.dial && u.closes) {
+      // (numbered from its other end it may come first by the alphabet, 2-Carb-2.2.2, its ring then "6,2-pyranose": that form is not written)
+      const end = { ...u, at: [-1, ...u.at.slice(1).reverse()], closes: 0, ringAtom: -1, exo: null };
+      const key = (s: ReturnType<Sugars["word"]>) => [s.far.slice(2) + s.stem, s.far, s.hand];
+      if (before(key(this.word(end)), key(this.word(u))) < 0) none(say.sugarGroup);
+    }
+    if (ways.length === 1 || (u.kind !== "itol" && !u.dial)) return this.whole(u);
     const made = ways.map((u) => {
       const items = this.items(u);
       const s = this.word(u);
@@ -176,7 +184,7 @@ class Sugars {
     }).sort((p, q) => before(p.key, q.key));
     const [first, second] = made;
     const meso = !first.items.length && first.s.stem === second.s.stem && first.s.hand !== second.s.hand && !first.s.far;
-    return meso ? [first.s.stem + END.itol] : this.whole(first.u);
+    return meso ? [first.s.stem + (first.u.dial ? END.ose.replace("%", END.dialdo(0)) : END.itol)] : this.whole(first.u);
   }
 
   /** The side each centre has in the Fischer projection: R on the right. */
@@ -206,7 +214,7 @@ class Sugars {
       const d = s.endsWith("R");
       return { hand: d ? "D" : "L", prefix: Object.keys(PREFIXES).find((p) => PREFIXES[p] === (d ? s : turned(s)))! };
     });
-    const rows = Object.entries(KEPT_SUGARS).filter(([, r]) => r.prefix === near.prefix && r.chain === n && r.carbonyl === c && !u.en);
+    const rows = Object.entries(KEPT_SUGARS).filter(([, r]) => r.prefix === near.prefix && r.chain === n && r.carbonyl === c && !u.en && !u.dial);
     const end = rows.find(([w, r]) => r.deoxy?.length === 1 && r.deoxy[0] === n && !this.near[u.at[n]].some((x) => x.to !== u.at[n - 1]) && (u.kind === "ose" || KEPT_ALDITOLS.includes(w)));
     const row = end ?? rows.find(([, r]) => !r.deoxy);
     const extra = far ? `${far.hand}-${far.prefix}-` : "";
@@ -381,7 +389,8 @@ class Sugars {
   private own(u: Unit, end: string): string {
     this.named.add(this.units.find((w) => w.includes(u))!);
     const s = this.word(u);
-    const ring = u.closes ? ringWord(u.closes - u.carbonyl) : "";
+    const closed = u.closes ? ringWord(u.closes - u.carbonyl) : "";
+    const ring = u.dial ? END.dialdo(u.closes) + closed.slice(1) : closed;
     const stem = s.stem + (s.made && u.carbonyl === 2 ? END.ulose : "");
     // (the nearest four centres have the anomer's letter before them, P-102.5.1.1.2)
     const side = u.en ? this.say.side(u.at[u.en], u.at[u.en + 1]) : null;
@@ -401,7 +410,7 @@ class Sugars {
       if (u.uronic) none(say.sugarGroup);
       if (n === 3) return [`${this.said(this.items(u))}${this.word(u).hand}-${TRIOSE_WORD}`];
       const plain = this.core(u, END.ose);
-      return [plain, END.open[u.carbonyl - 1] + plain];
+      return u.dial ? [plain] : [plain, END.open[u.carbonyl - 1] + plain];
     }
     const el = m.atoms[u.exo].el;
     const azide = el === "N" && near[u.exo].some((x) => x.order === 2 && m.atoms[x.to].el === "N");
