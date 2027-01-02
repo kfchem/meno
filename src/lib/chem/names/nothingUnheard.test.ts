@@ -31,10 +31,12 @@ describe("the ratio after a salt's name", () => {
 
 describe("the acid's hydrogens after an alcohol's name (P-67.1.3.2)", () => {
   // ("dihydrogen" is two hydrogens of one phosphate, no two phosphates; an acetate has none to keep)
-  refused(["butane-1,4-diol dihydrogen phosphate", "butane-1,4-diol dihydrogen sulfate", "butan-2-ol hydrogen acetate"]);
+  refused(["butane-1,4-diol dihydrogen phosphate", "butane-1,4-diol dihydrogen sulfate", "butan-2-ol hydrogen acetate", "estradiol 17-(hydrogen acetate)"]);
+  refused(["D-ribose 5-(trihydrogen phosphate)", "myo-inositol 2-(trihydrogen phosphate)", "quercetin 3-(dihydrogen sulfate)", "sphinganine 1-(dihydrogen phosphocholine)"]);
   is([
     ["cyclohexanol dihydrogen phosphate", "OP(=O)(O)OC1CCCCC1"],
     ["butane-1,4-diol bis(dihydrogen phosphate)", "OP(=O)(O)OCCCCOP(=O)(O)O"],
+    ["estradiol 17-(hydrogen sulfate)", "OC1=CC2=C(C=C1)[C@H]1CC[C@]3(C)[C@@H](OS(O)(=O)=O)CC[C@H]3[C@@H]1CC2"],
     ["butane-1,4-diol diacetate", "CC(=O)OCCCCOC(C)=O"],
   ]);
 });

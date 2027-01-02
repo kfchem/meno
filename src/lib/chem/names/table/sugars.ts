@@ -77,6 +77,8 @@ export const TWO_IN_GLYCOSIDES: Readonly<Record<string, string>> = {
 };
 /** Esters said after the name (P-102.5.6.1.1), by their acyl groups; the halogens of "acetobromo-". */
 export const INORGANIC: Readonly<Record<string, string>> = { phosphate: "phosphono", diphosphate: "hydroxy(phosphonooxy)phosphoryl", sulfate: "sulfo" };
+/** An ester of one of them said to keep more hydrogens than it has: a phosphate keeps two, a diphosphate three, a sulfate one (P-67.1.3.2). */
+export const TOO_MANY_HYDROGENS = /(?:(?:tri|tetra|penta)hydrogen phosph|(?:tetra|penta)hydrogen (?:di|pyro)phosph|(?:di|tri|tetra)hydrogen sul(?:f|ph))ate/;
 /** The ester that may have a second group beside the sugar's, "beta-D-mannopyranosyl octyl hydrogen phosphate". */
 export const PHOSPHATE = "phosphate";
 export const SUGAR_ESTERS: Readonly<Record<string, string>> = { acetate: "acetyl", benzoate: "benzoyl" };

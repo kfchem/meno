@@ -14,7 +14,7 @@ const oneOf = (words: Readonly<Record<string, unknown>>) => Object.keys(words).s
 const WORD = `(?:C\\(?(\\d\\d)\\)?[- ]|((?:hen|do|tri|tetra|penta|hexa|hepta|octa|nona)?(?:deca|(?:e?i)?cosa)))?(${oneOf(SPHINGOIDS)})`;
 const PLACES = "\\d+[EZ]?(?:,\\d+[EZ]?)*";
 /** The name, its double bonds ("sphing-4-enine", "4-sphingenine", "sphinga-(4E,14Z)-dienine"), and what is on O-1 after it. */
-const NAME = new RegExp(`^(.*?)(?:(trans|cis)-)?(?:\\(?(${PLACES})\\)?-)?${WORD}(?:-?(?:\\(?(${PLACES})\\)?-)?((?:di|tri)?en)ine)?(?:[- ]\\(?1-?(?:O-)?\\)?\\(?(?:dihydrogen )?(${oneOf(ON_FIRST)})\\)?)?$`);
+const NAME = new RegExp(`^(.*?)(?:(trans|cis)-)?(?:\\(?(${PLACES})\\)?-)?${WORD}(?:-?(?:\\(?(${PLACES})\\)?-)?((?:di|tri)?en)ine)?(?:[- ]\\(?1-?(?:O-)?\\)?\\(?(?:dihydrogen (?=phosphate(?:\\)|$)))?(${oneOf(ON_FIRST)})\\)?)?$`);
 const LINKED = /-?\((?:\d'?)(?:<->|->|\u2194|\u2192)1'?\)-?/;
 const LETTERS = "\\d*[RSEZ](?:,\\d*[RSEZ])*";
 /** The letters of the whole name: first in it, or right before the sphingoid's own word. */
