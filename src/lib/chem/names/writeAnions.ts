@@ -41,7 +41,7 @@ const withAtom = (m: IdentityInput, i: number, atom: Partial<IdentityInput["atom
 
 /** The name of a hydride of one atom with all that it holds before it. */
 function onHydride(m: IdentityInput, at: number, draft: Draft): { before: string; sure: boolean } | null {
-  const { seen = m, all } = chargedFirst(m, [at], m.atoms.map(() => false));
+  const { seen = m, all } = chargedFirst(m, [at], ringedOf(m));
   const made = draft(m, false, { ...seen, within: [at], prefixed: true });
   const word = WORD[m.atoms[at].el];
   return "none" in made || !made.name.endsWith(word) ? null : { before: made.name.slice(0, -word.length), sure: made.sure && all };
@@ -69,12 +69,13 @@ function heldBy(m: IdentityInput, at: number, x: number, draft: Draft): Held[] {
   for (const y of side) for (const n of near[y]) if (n.to !== at) side.add(n.to);
   if (side.has(at)) return [];
   const others = m.atoms.flatMap((_, i) => (side.has(i) ? [] : [i]));
-  const own = without(m, others, [{ on: x, el: "Sb", hs: 2 }]);
-  const plain = own && onHydride(own.m, own.at[0], draft);
-  if (plain) return [/^[([{]/.test(plain.before) ? { text: plain.before.slice(1, -1), own: true } : { text: plain.before, own: false }];
   const [double, ...doubles] = near[x].filter((n) => n.order === 2);
+  const imidic = m.atoms[x].el === "C" && !!double && m.atoms[double.to].el === "N";
+  const own = without(m, others, [{ on: x, el: "Sb", hs: 2 }]);
+  const plain = own && !imidic ? onHydride(own.m, own.at[0], draft) : null;
+  if (plain) return [/^[([{]/.test(plain.before) ? { text: plain.before.slice(1, -1), own: true } : { text: plain.before, own: false }];
   if (m.atoms[x].el !== "C" || !double || doubles.length) return [];
-  if (m.atoms[double.to].el === "N") {
+  if (imidic) {
     const amide = without(m, others, [{ on: x, el: "N", hs: 2 }]);
     const made = amide && draft(amide.m);
     if (!made || "none" in made) return [];

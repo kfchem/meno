@@ -69,6 +69,13 @@ describe("names of anions of no neutral class", () => {
     ["CCCOP([O-])(=O)[S-]", "CCCOP([O-])([O-])=S"],
     ["CCC(=O)[Se-]", "CCC([O-])=[Se]"],
   ])("%s has the name of %s", (one, other) => expect(writeName(input(other))).toEqual(writeName(input(one))));
+  // (each drawing of the double bonds of a ring, whose own C=N is no group beside the charge)
+  it.each([
+    ["[(pyridin-2-yl)methylidene]azinate", "c1ccnc(c1)C=[N+]([O-])[O-]", "C1=CC=NC(=C1)C=[N+]([O-])[O-]", "C1C=CN=C(C=1)C=[N+]([O-])[O-]"],
+    ["[1-(pyridin-2-yl)ethylidene]aminoxide", "CC(=N[O-])c1ccccn1", "CC(=N[O-])C1=CC=CC=N1", "CC(=N[O-])C1C=CC=CN=1"],
+    ["methyl[N-(pyridin-2-yl)methanimidoyl]azanide", "C[N-]C=Nc1ccccn1", "C[N-]C=NC1=CC=CC=N1", "C[N-]C=NC1C=CC=CN=1"],
+    ["nitro(pyridin-2-yl)methanide", "[O-][N+](=O)[CH-]c1ccccn1", "[O-][N+](=O)[CH-]C1=CC=CC=N1", "[O-][N+](=O)[CH-]C1C=CC=CN=1"],
+  ])("%s", (name, ...drawings) => { for (const smiles of drawings) expect(writeName(input(smiles))).toEqual({ name, preferred: false }); });
   // (an enolate is the alcohol's anion where its charge is on oxygen, P-72.2.2.2.2)
   it("an enolate has the name of its drawing", () => expect(writeName(input("CCC([O-])=C"))).toEqual({ name: "but-1-en-2-olate", preferred: false }));
   // (a carbanion and an acid's anion in one, an ylide, two N in a row: not settled)

@@ -48,7 +48,7 @@ describe("names of salts as they are written", () => {
     ["ammonium sulfamate", "[NH4+].NS(=O)(=O)[O-]"],
   ])("%s", (name, smiles) => expect(writeName(input(smiles))).toEqual({ name, preferred: false }));
   it("two hydrogens of a diphosphate may be on one phosphorus or on both, and no name says which", () => expect(writeName(input("[Na+].[Na+].OP(=O)([O-])OP(=O)([O-])O"))).toHaveProperty("none"));
-  it.each(["[Na+].[BH-](OC(C)=O)(OC(C)=O)OC(C)=O"])("%s has no name", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
+  it("a boranuide with groups (P-72.3)", () => expect(writeName(input("[Na+].[BH-](OC(C)=O)(OC(C)=O)OC(C)=O"))).toEqual({ name: "sodium tris(acetyloxy)boranuide", preferred: false }));
   it("an aminide is read", () => {
     const r = readName("sodium benzenaminide");
     expect("readings" in r && r.readings.map((x) => x.identity)).toEqual([identity(input("[NH-]c1ccccc1.[Na+]")).text]);
