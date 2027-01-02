@@ -71,7 +71,7 @@ const standing = (around: readonly number[], three: readonly number[]) => parity
  * metal, an ion disordered over many places) is not listed.
  */
 function byShortest(around: readonly (readonly number[])[], tie: Tie): Tie | null {
-  const { a, b, ta, tb } = tie;
+  const { a, b, ta } = tie;
   if (around[a].length > LISTED_MOST || around[b].length > LISTED_MOST) return tie;
   const ways: number[][] = [];
   const from = (way: readonly number[]) => {
