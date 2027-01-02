@@ -23,6 +23,8 @@ function sideOf(near: Near, x: number, y: number): Set<number> | null {
 
 /** The elements a link is held by while its parent is named alone: one that the parent does not have. */
 const MARKS = ["I", "Br", "Cl", "F"];
+/** An amine is held by a methyl group instead: with a halogen on its nitrogen it is of another class. */
+const MARK_ON_AMINE = "C";
 
 /** The first of like parts as a compound of its own, a halogen (its last atom) where the middle was; `from`: the atom of the whole each is. */
 export type Half = IdentityInput & { from: readonly number[]; linked: number };
@@ -34,7 +36,7 @@ function halfOf(m: IdentityInput, side: ReadonlySet<number>, x: number, mark: st
   // (of the middle a part has one atom beside it, and that is the halogen now)
   const to = (i: number) => (i < 0 ? i : at.get(i) ?? from.length);
   return {
-    atoms: [...from.map((i) => { const a = m.atoms[i]; return a.tetra ? { ...a, tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map(to) } } : a; }), { el: mark, hs: 0 }],
+    atoms: [...from.map((i) => { const a = m.atoms[i]; return a.tetra ? { ...a, tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map(to) } } : a; }), { el: mark, hs: mark === MARK_ON_AMINE ? 3 : 0 }],
     bonds: [...m.bonds.filter((b) => side.has(b.a) && side.has(b.b)).map((b) => ({ ...b, a: to(b.a), b: to(b.b), ...(b.stereo ? { stereo: { ...b.stereo, refs: [to(b.stereo.refs[0]), to(b.stereo.refs[1])] as [number, number] } } : {}) })), { a: to(x), b: from.length, order: 1 }],
     from, linked: to(x),
   };
@@ -57,7 +59,8 @@ export function likeParts(m: IdentityInput, units: readonly { atoms: readonly nu
     for (const x of own) for (const { to: y, order } of near[x]) {
       if (order !== 1 || own.has(y) || (!unit.atoms.includes(x) && m.atoms[x].el !== "N") || seen.has(`${x} ${y}`)) continue;
       const side = sideOf(near, x, y);
-      const mark = side && MARKS.find((el) => ![...side].some((a) => m.atoms[a].el === el));
+      const amine = m.atoms[x].el === "N" && !unit.atoms.includes(x) && near[x].every((n) => n.order === 1 && near[n.to].every((o) => o.order === 1 || m.atoms[o.to].el === "C"));
+      const mark = side && (amine ? MARK_ON_AMINE : MARKS.find((el) => ![...side].some((a) => m.atoms[a].el === el)));
       if (!side || !mark || ![...own].every((a) => side.has(a)) || [...side].some((a) => m.atoms[a].charge && near[a].every((n) => !m.atoms[n.to].charge))) continue;
       const half = halfOf(m, side, x, mark), { text } = identity(half), kind = kindOf(side);
       const links: Link[] = [{ x, y }], sides = [side];

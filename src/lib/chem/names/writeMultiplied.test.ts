@@ -74,3 +74,15 @@ test("every one of them is read back to its structure", () => {
     expect(r && "readings" in r && r.readings.map((x) => x.identity)).toEqual([identity(fromSmiles(s) as never).text]);
   }
 });
+
+describe("like parents about any group with a place for each (P-15.3.3.1, P-51.3.2.1)", () => {
+  test.each([
+    ["P-15.3.3.1, parts on unlike atoms of the middle", "CC(Cc1ccc(O)cc1)c1ccc(O)cc1", "4,4'-(propane-1,2-diyl)diphenol"],
+    ["P-15.3.3.2.1, three before two", "Nc1ccc(CCC(c2ccc(N)cc2)c2ccc(N)cc2)cc1", "4,4',4''-(propane-1,1,3-triyl)trianiline"],
+    ["P-15.3.2.2.2, the place of the nitrogen's group", "Nc1cccc(NCCNc2cccc(N)c2)c1", "N1,N1'-(ethane-1,2-diyl)di(benzene-1,3-diamine)"],
+    ["P-15.3.1.2.1.2, an atom of phosphorus", "OC(=O)c1ccc(P(c2ccc(C(=O)O)cc2)c2ccc(C(=O)O)cc2)cc1", "4,4',4''-phosphanetriyltribenzoic acid"],
+    ["P-15.3.1.2.1.2, an atom of silicon with groups", "Oc1ccc([Si](C)(C)c2ccc(O)cc2)cc1", "4,4'-(dimethylsilanediyl)diphenol"],
+    ["P-15.3.1.1 (b), P-44.1.2, like hydrides about one of their own", "[SiH3]C[SiH2]C[SiH3]", "[silanediylbis(methylene)]bis(silane)"],
+    ["P-45.6.2, a hand in each part", "CC[C@@H](C)c1ccc(Cc2ccc([C@H](C)CC)cc2)cc1", null],
+  ] as [string, string, string | null][])("%s: %s is %s", (_, s, name) => expect(named(s)).toMatchObject({ name: name ?? expect.stringMatching(/^1,1'-methylenebis\{4-\[\(2[RS]\)-butan-2-yl\]benzene\}$/) }));
+});

@@ -1956,6 +1956,12 @@ function middleWord(m: IdentityInput, writer: Writer, middle: ReadonlySet<number
       const part = writer.part(own[0].to, y);
       return { word: (part.plain ? part.text : bracketed(part.text)) + centre("*N*"), sure: part.sure, bare: false, outer: [] };
     }
+    // (an atom of phosphorus, boron, silicon and their kin: its hydride's name with so many free valences, the groups it has besides before it, P-15.3.1.2.1.2, P-29.3.1)
+    const hydride = el !== "N" && !charge && near[y].every((n) => n.order === 1) && near[y].length + (hs ?? 0) === (el === "B" || el === "P" || el === "As" || el === "Sb" ? 3 : 4) && !writer.ringAtom(y) && TABLE.find((r) => r.kind === "atom stem" && r.structure.replace(/\W/g, "") === el && !/^(?:C|N|O|S|Se|Te)$/.test(el));
+    if (hydride) {
+      const parts = own.map((n) => ({ locant: "", part: writer.part(n.to, y) }));
+      return { word: cited(parts, () => false).text + bare(hydride.word) + `ane${times(count, false)}yl`, sure: parts.every((p) => p.part.sure), bare: !parts.length, outer: [] };
+    }
   } else if (count === 2) {
     const row = [y];
     while (row[row.length - 1] !== links[1].y) {
@@ -1996,7 +2002,7 @@ function multipliedName(m: IdentityInput, writer: Writer): { name: string; sure:
   // (chains of carbon without an ending are no such parents, P-15.3.4.2; an ester's or a halide's words stand otherwise)
   if (!whole || (!whole.principal.length && whole.kind !== "ring" && whole.atoms.every((a) => m.atoms[a].el === "C")) || whole.principal.some((g) => g.away != null)) return null;
   // (rings without an ending: the one chosen may be the middle, and those about it are the ones multiplied, P-51.3.2.1)
-  const units = [...parents, ...(whole.principal.length ? [] : writer.ringsLike(whole.atoms).map((atoms) => ({ ...whole, atoms, principal: [] })))];
+  const units = [...parents, ...(whole.principal.length ? [] : (whole.kind === "atom" || whole.atoms.length === 1 ? [...m.atoms.keys()].filter((a) => m.atoms[a].el === m.atoms[whole.atoms[0]].el && !whole.atoms.includes(a)).map((a) => [a]) : writer.ringsLike(whole.atoms)).map((atoms) => ({ ...whole, atoms, principal: [] })))];
   const splits = likeParts(m, units.map((w) => ({ atoms: w.atoms, groups: w.principal.flatMap((g) => g.atoms) })));
   let made: Multiplied[] = [], count = 0;
   for (const split of splits) {
@@ -2027,7 +2033,7 @@ function multipliedBy(m: IdentityInput, writer: Writer, units: readonly Way[], {
   const at = way.atoms.indexOf(half.linked);
   // (on N: with several of them the place its group is at stands beside each, P-15.3.2.2.2)
   const held = at < 0 ? way.atoms.findIndex((a) => half.bonds.some((b) => (b.a === a && b.b === half.linked) || (b.b === a && b.a === half.linked))) : at;
-  if (held < 0) return null;
+  if (held < 0 && way.principal.length > 1) return null;
   // (the one atom of a parent has no place to say, P-15.3.1.3 (a))
   const place = at < 0 ? `N${way.principal.length > 1 ? way.locants[held] : ""}` : way.atoms.length > 1 ? way.locants[at] : "";
   if (!/^N?\d*$/.test(place)) return null;
