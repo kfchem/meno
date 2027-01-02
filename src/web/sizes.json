@@ -22,7 +22,7 @@
     "writer": 26250,
     "engine": 211500,
     "layoutWorker": 520,
-    "complexesKept": 70000
+    "complexesKept": 74000
   },
   "pages": {
     "a picture made beforehand": 8400,
@@ -30,13 +30,13 @@
     "a SMILES": 623000,
     "a SMILES, no worker let start": 622500,
     "a SMILES, and its molfile taken": 649000,
-    "the app's page by itself, no part fetched": 2405000,
-    "a structure looked at": 2580000,
-    "a drawing edited": 2580000,
-    "a drawing cleaned up": 2626000,
-    "a drawing copied or exported": 2614000,
-    "a molecule looked at": 2542000,
-    "a structure read out of a picture": 2812000
+    "the app's page by itself, no part fetched": 2412000,
+    "a structure looked at": 2587000,
+    "a drawing edited": 2587000,
+    "a drawing cleaned up": 2633000,
+    "a drawing copied or exported": 2621000,
+    "a molecule looked at": 2549000,
+    "a structure read out of a picture": 2824000
   },
   "files": {
     "editing": 144,

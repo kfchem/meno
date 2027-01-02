@@ -1885,8 +1885,8 @@ export function unitRuns(units: readonly string[], italic: readonly boolean[] = 
     }
     // a group's own prefix, or a reagent's: the t of t-Bu, the p of p-Ts, the m of m-CPBA
     const prefixed = /^(sec|tert|[nistomp])(-.+)$/.exec(unit);
-    // a reagent's name: its digits are no counts (T3P, XPhos Pd G3)
-    if (REAGENT_NAMES.has(unit)) {
+    // a reagent's name: its digits are no counts (T3P, XPhos Pd G3), but for a deuterated solvent's last
+    if (REAGENT_NAMES.has(unit) && !HEAVY_SOLVENT.test(unit)) {
       if (prefixed) push(prefixed[1], false, true);
       return push(prefixed ? prefixed[2] : unit);
     }
@@ -1906,11 +1906,17 @@ export function unitRuns(units: readonly string[], italic: readonly boolean[] = 
   return runs;
 }
 
+/** A deuterated solvent by its short name: DMSO-d6. */
+const HEAVY_SOLVENT = /^(.+)(-)(d\d+)$/;
+
 /**
  * A unit split at its counts where it is a group's name that is itself a formula - C6H5, C6F5, C5Me5 -, so that each of them is set low
- * as those of C6H4 are; any other, a name that holds a digit and is no formula (T3P) with them, is whole.
+ * as those of C6H4 are, and a deuterated solvent's before its hyphen - DMSO-d6 - as toluene-d8 is, which is no unit; any other, a name
+ * that holds a digit and is no formula (T3P) with them, is whole.
  */
 export function apartAtCounts(unit: string): string[] {
+  const heavy = HEAVY_SOLVENT.exec(unit);
+  if (heavy) return heavy.slice(1);
   if (!/\d\D/.test(unit) || !/^(?:\p{Lu}\p{Ll}?\d*){2,}$/u.test(unit)) return [unit];
   const parts = unit.match(/\p{Lu}\p{Ll}?\d*/gu)!;
   const counts = (name: string) => isAtom(name) || name === "R" || name === "X" || UNITS.includes(name);

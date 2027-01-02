@@ -61,9 +61,9 @@ describe("the complexes kept", () => {
   }, measured(260));
 });
 
-it("the complexes kept have an unpaired electron on no atom", async () => {
+it("the complexes kept have an unpaired electron on no atom, but the one compound that is a radical", async () => {
   const marked = [...(await complexesKept()).values()].filter((k) => unpacked(k).atoms.some((a) => a.radical)).map((k) => k.name);
-  expect(marked, RUN).toEqual([]);
+  expect(marked, RUN).toEqual(["DPPH"]);
 });
 
 describe("a complex put down by its name", () => {
