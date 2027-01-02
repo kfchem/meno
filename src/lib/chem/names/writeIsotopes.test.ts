@@ -28,6 +28,8 @@ describe("isotopes written before the part that holds them", () => {
     ["[2H]C([2H])(Cl)Cl", "dichloro(2H2)methane", "P-82.2.1"],
     ["[13CH3]CO", "(2-13C)ethan-1-ol", "P-82.6.1.1"],
     ["CCO[2H]", "ethan(2H)ol", "P-82.6.1.1"],
+    // (the places of the groups and of the nuclide, and none of the double bond, as without it: P-14.3.4.2 (d))
+    ["Cc1ccc(cc1)[15N]=Nc1ccccc1", "1-(4-methylphenyl)-2-phenyl(1-15N)diazene", "P-82.6.3.3"],
     ["C[14CH2]CC", "(2-14C)butane", "P-82.5.2"],
     ["CC(=O)[13CH2]CC", "(3-13C)pentan-2-one", "P-82.2.1"],
     ["[2H]c1c([2H])c([2H])c([2H])c([2H])c1[2H]", "(2H6)benzene", "P-82.6.1.3"],

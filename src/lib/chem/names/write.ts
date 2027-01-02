@@ -1000,7 +1000,7 @@ class Writer {
     const endings: Ending[] = [];
     for (const order of [2, 3]) {
       const these = unsaturated.filter((u) => u.order === order);
-      if (these.length) endings.push({ word: word("unsaturated", order), n: these.length, locants: silent || (size === 2 && !needed) || (all === 1 && even) ? null : these.map((u) => u.locant) });
+      if (these.length) endings.push({ word: word("unsaturated", order), n: these.length, locants: silent || (size === 2 && (!needed || diazene)) || (all === 1 && even) ? null : these.map((u) => u.locant) });
     }
     const contracted = end && !acyl && !own && !ring?.word && !endings.length && first === "1";
     if (!endings.length && !own && !hydrazine && !contracted && !(ring && !ring.unsaturated)) endings.push({ word: word("saturated"), n: 1, locants: null });
