@@ -3,6 +3,7 @@
  * sugar comes from ./writeSugars with primes on its places, and all the prefixes stand in one row by the alphabet. A phosphate alone makes the
  * "5'-adenylic acid" of P-106.1; any other is said after the nucleoside (P-106.2).
  */
+import { nearOf } from "./writeMultiplied";
 import type { IdentityInput } from "../identity";
 import { readSmiles } from "../smiles";
 import * as say from "./refusals";
@@ -28,15 +29,6 @@ type Base = (typeof LAID)[number];
 
 const wordOf = (words: Readonly<Record<string, number>>, n: number) => Object.keys(words).find((w) => words[w] === n)!;
 const numbered = (place: string): number => (place.startsWith("N") ? 0 : parseInt(place, 10) + (place.endsWith("'") ? 0.5 : 0));
-
-export function nearOf(m: IdentityInput): Near {
-  const near: Near = m.atoms.map(() => []);
-  for (const b of m.bonds) {
-    near[b.a].push({ to: b.b, order: b.order });
-    near[b.b].push({ to: b.a, order: b.order });
-  }
-  return near;
-}
 
 /** The base's atoms in the structure, `x` the one the sugar is on. A ring's double bonds are not compared (the name is read back), those out of it are. */
 function laidOn(base: Base, m: IdentityInput, near: Near, x: number, sugar: number): number[] | null {

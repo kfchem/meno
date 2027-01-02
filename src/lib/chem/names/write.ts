@@ -535,7 +535,7 @@ class Writer {
 
   /** Whether each atom of the ring with another bonding number is the one of its element there, so that no rule has to say which is first (P-25.6), and has O on it, not S. */
   private alone(w: Way, some: number): boolean {
-    // (with a charge its place is that of the ending, P-31.1.4.3.1; the hydrogen of fused rings comes before that)
+    // (with a charge its place is that of the ending, P-14.4 (c); the hydrogen of fused rings comes before that)
     const settled = (a: number) => this.shared(a) && (!this.fused(w) || this.caged(w));
     return !some || w.atoms.every((a) => !this.raised(a) || settled(a) || (w.atoms.every((b) => b === a || this.m.atoms[b].el !== this.m.atoms[a].el) && (this.shared(a) || this.near[a].every((n) => n.order === 1 || this.m.atoms[n.to].el === "O"))));
   }
@@ -1731,8 +1731,7 @@ function draftedApart(input: IdentityInput, fourOnN: Charges = false, seen?: Lik
 function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean; way?: Way; bare?: boolean } | { none: string } {
   const light = withoutIsotopes(hydrogensFolded(input));
   const folded = light?.plain ?? hydrogensFolded(input);
-  const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;
-  const m: IdentityInput = orders ? { ...folded, bonds: folded.bonds.map((b, i) => ({ ...b, order: orders[i] })) } : folded;
+  const m = doublesDrawn(folded);
   const none = unsaid(m, fourOnN);
   // (von Baeyer's name of a bridged fused system is that of its ions and salts too)
   const part: typeof drafted = (of, four, like, all, caged = cage) => drafted(of, four, like, all, caged);

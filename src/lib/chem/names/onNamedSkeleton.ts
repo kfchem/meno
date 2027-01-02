@@ -8,13 +8,9 @@ import { END_GROUPS } from "./table/carotenes";
 import { NAMED_SKELETONS } from "./table/lactamsAndProstanes";
 import { CHAIN_OF_CAROTENE, ENDS_LEFT_OUT, MORE_SKELETONS, SMALL } from "./table/namedSkeletons";
 import { NATURAL_PARENTS } from "./table/naturalParents";
+import { nearOf } from "./writeMultiplied";
 
 type Near = { to: number; order: number }[][];
-const nearOf = (m: IdentityInput): Near => {
-  const near: Near = m.atoms.map(() => []);
-  for (const b of m.bonds) { near[b.a].push({ to: b.b, order: b.order }); near[b.b].push({ to: b.a, order: b.order }); }
-  return near;
-};
 /** The atoms reached from one, by the steps allowed. */
 function reached(near: Near, from: number, by: (a: number, b: number) => boolean): Set<number> {
   const seen = new Set([from]);

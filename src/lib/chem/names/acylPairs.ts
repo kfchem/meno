@@ -1,7 +1,8 @@
 /**
  * Two acyl groups in one compound: anhydrides and peroxyanhydrides of two acids with one acid group each (P-65.7.1, P-65.7.2, P-65.7.4), written as
- * their acids are, dianhydrides of a chain of three acids (P-65.7.6.1), and the halides and pseudohalides of an acid with two acid groups (P-65.5.1, P-65.5.2.1), read and written by that acid's name. A centre whose letter is another
- * one in the acid than in the compound has no name here, as the name would say the acid's.
+ * their acids are, dianhydrides of a chain of three acids (P-65.7.6.1), and the halides and pseudohalides of an acid with two acid groups (P-65.5.1,
+ * P-65.5.2.1), read and written by that acid's name; the imidoyl halides and the esters of oximes, made from an acid's or a ketone's name the same
+ * way. A centre whose letter is another one in the acid than in the compound has no name here, as the name would say the acid's.
  */
 import { cipLabels } from "../cip";
 import type { IdentityInput } from "../identity";
@@ -11,7 +12,7 @@ import { ANHYDRIDE, MADE_WITH, PEROXYANHYDRIDE, THIOANHYDRIDE } from "./table/ev
 
 type Draft = (m: IdentityInput) => { name: string; sure: boolean } | { none: string };
 type Written = { name: string; sure: boolean } | null;
-const CHLORIDE = " chloride";
+const CHLORIDE = ` ${HALIDES.Cl}`;
 const ACID = /^(\S+) acid$/;
 const near = (m: IdentityInput, i: number) => m.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : []));
 
@@ -191,10 +192,11 @@ function withClass(m: IdentityInput, at: number, word: string): IdentityInput {
   return { ...m, atoms: [...m.atoms.map((a, i) => (i === at ? { ...a, ...row[0].atom } : a)), ...row.slice(1).map((r) => r.atom)], bonds: [...m.bonds, ...row.slice(1).map((r, k) => ({ a: place(k), b: place(k + 1), order: r.order }))] };
 }
 
-/** "Benzoyl azide", "4-methylbenzene-1-sulfonyl isocyanate" (P-65.5.2.1): the chloride's name with the other class word. Null where there is no such group, more than one, or one senior to it, as the chloride is then not the principal one either. */
+/** "Benzoyl azide", "4-methylbenzene-1-sulfonyl isocyanate" (P-65.5.2.1): the chloride's name with the other class word. Null where there is no such group, a second one or a halide's beside it, or one senior to it, as the chloride is then not the principal one either. */
 export function pseudohalideWritten(m: IdentityInput, draft: Draft): Written {
-  const on = onAcyls(m).filter((g) => !HALIDES[m.atoms[g.x].el]);
-  if (on.length !== 1) return null;
+  const on = onAcyls(m);
+  // (of two such groups none is taken alone: beside a halide's, which is the senior one, the name would say both as its class words)
+  if (on.length !== 1 || HALIDES[m.atoms[on[0].x].el]) return null;
   const [{ c, x, word }] = on;
   const { acid, from } = acidOf(m, c, x, { el: "Cl", hs: 0, charge: 0 });
   const made = sameLetters(m, acid, from) ? draft(acid) : null;
@@ -243,7 +245,7 @@ function twoOximeEsters(m: IdentityInput, on: readonly { at: number; c: number; 
     return made && "name" in made && made.name.endsWith(oxime.of) ? made.name.slice(0, -oxime.of.length) : null;
   });
   const ketone = words[0] && words[0] === words[1] && sameLetters(m, two.acid, from) ? draft(two.acid) : null;
-  return ketone && "name" in ketone ? { name: `${ketone.name} bis${bracketed(`${words[0]}oxime`)}`, sure: false } : null;
+  return ketone && "name" in ketone ? { name: `${ketone.name} ${TWO_GROUPED}${bracketed(`${words[0]}oxime`)}`, sure: false } : null;
 }
 
 /**

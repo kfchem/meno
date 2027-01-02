@@ -9,7 +9,8 @@ import { identity, type IdentityInput } from "../identity";
 import { readName } from "./read";
 import { ON_SULFUR, THIOL_WRITTEN } from "./table/coenzymes";
 import { glyceroWord, HEADS_WRITTEN, NUMBER_FIRST, WRITTEN_ALONE } from "./table/lipids";
-import { nearOf, partWith } from "./writeNucleosides";
+import { nearOf } from "./writeMultiplied";
+import { partWith } from "./writeNucleosides";
 import { partsOf } from "./writeSalts";
 import type { Groups } from "./writeSugars";
 

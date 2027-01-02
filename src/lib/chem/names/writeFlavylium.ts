@@ -6,7 +6,7 @@
 import type { IdentityInput } from "../identity";
 import { structureOf } from "./salts";
 import { TABLE } from "./table/index";
-import { nearOf } from "./writeNucleosides";
+import { nearOf } from "./writeMultiplied";
 import type { Groups } from "./writePeptides";
 
 /** The one cation of the table with a ring on its ring: its places have primes. */

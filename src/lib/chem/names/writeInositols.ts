@@ -10,7 +10,8 @@ import { threeFirst } from "../perception/classLocants";
 import { smallestRings } from "../perception/rings";
 import { AS_ESTERS, INOSITOL, INOSITOLS, PLAIN_INOSITOL } from "./table/cyclitols";
 import { WITHOUT_O } from "./table/sugars";
-import { nearOf, partWith } from "./writeNucleosides";
+import { nearOf } from "./writeMultiplied";
+import { partWith } from "./writeNucleosides";
 import type { Groups } from "./writeSugars";
 
 type Part = ReturnType<Groups["part"]>;

@@ -10,6 +10,7 @@
  */
 import type { IdentityInput } from "../identity";
 import { fragmentOf, type Row } from "./table";
+import { nearOf } from "./writeMultiplied";
 import { ACID_SIDES, AMINO_ACIDS, AMINO_ACYLS, BOTH_HANDS, HYDRAZIDE_END, NO_ACID_END, UNKNOWN_HAND } from "./table/amino";
 
 /** What the writer of names gives for a group: its name as a prefix, and several of them cited with their places, and whether such places are the lower ones in the order they are cited; the R or S of a centre, whether an atom is a centre that the drawing leaves open, the word for so many alike, and whether the structure is a part cut out of another. */
@@ -41,11 +42,6 @@ export const peptideWritten = (m: IdentityInput, groups: Groups): string | null 
 export const aminoAcidWritten = (m: IdentityInput, groups: Groups): string | null => chainWritten(m, groups, true);
 
 type Near = readonly (readonly { to: number; order: number }[])[];
-const nearOf = (m: IdentityInput): Near => {
-  const near = m.atoms.map((): { to: number; order: number }[] => []);
-  for (const b of m.bonds) for (const [p, q] of [[b.a, b.b], [b.b, b.a]]) near[p].push({ to: q, order: b.order });
-  return near;
-};
 
 /** Every way `row`'s atoms but `but` lie on a structure, its atom `at` on `on`. */
 const laidOn = (m: IdentityInput, near: Near) => (row: Row, at: number, on: number, but: number): Map<number, number>[] => {

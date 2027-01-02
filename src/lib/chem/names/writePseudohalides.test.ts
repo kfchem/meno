@@ -36,7 +36,7 @@ describe("names written of acyl pseudohalides and their kin", () => {
     expect(writeName(smilesInput("CCOC(=O)N=C=S"))).not.toMatchObject({ preferred: true });
   });
   it("gives no name of two halides where the acid's two groups are not alike, and none of a halogen and a pseudohalogen", () => {
-    for (const smiles of ["ClC(=O)CC(CC)C(=O)Br", "N#CC(=O)CC(CC)C(=O)N=C=O", "ClC(=O)[C@H](CC)[C@H](CC)C(=O)F", "[N-]=[N+]=NC(=O)CCCC(=O)Cl"]) expect(writeName(smilesInput(smiles))).not.toHaveProperty("name");
+    for (const smiles of ["ClC(=O)CC(CC)C(=O)Br", "N#CC(=O)CC(CC)C(=O)N=C=O", "ClC(=O)[C@H](CC)[C@H](CC)C(=O)F", "[N-]=[N+]=NC(=O)CCCC(=O)Cl", "[N-]=[N+]=NC(=O)CCCC(=O)Br", "O=C=NC(=O)CCCC(=O)F"]) expect(writeName(smilesInput(smiles))).not.toHaveProperty("name");
   });
   it("reads two halides in either order, both compounds where the acid's groups are not alike, and no word twice", () => {
     const count = (name: string) => { const r = readName(name); return "readings" in r ? r.readings.length : 0; };

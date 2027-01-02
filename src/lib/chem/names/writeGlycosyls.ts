@@ -5,7 +5,8 @@
  */
 import type { IdentityInput } from "../identity";
 import { SUGAR_IN_ESTER } from "./table/nucleosides";
-import { nearOf, partWith } from "./writeNucleosides";
+import { nearOf } from "./writeMultiplied";
+import { partWith } from "./writeNucleosides";
 
 /** What stands for a sugar in the rest: an element that is never the parent of a name. */
 const LEAF = "I";

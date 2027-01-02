@@ -122,12 +122,16 @@ const ofThioAcid = (plain: IdentityInput, charged: readonly number[], ringed: re
   groupsOf(plain.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, charge: a.charge })), plain.bonds, ringed)
     .some((g) => g.rank === CLASS.thioAcid && plain.bonds.some((b) => (b.a === g.at && charged.includes(b.b)) || (b.b === g.at && charged.includes(b.a))));
 
-/** Of two names of one ion, whether the first has the lower places on N: all together, then as they are cited (P-31.1.4.2.4, P-31.1.4.3.4). */
+/** Whether the first of two rows of places is the lower, all together and then as they are cited (P-14.4 (f), (g)); null where they are one. */
+function firstLower(a: readonly number[], b: readonly number[]): boolean | null {
+  const sorted = (v: readonly number[]) => [...v].sort((x, y) => x - y);
+  for (const [v, w] of [[sorted(a), sorted(b)], [a, b]]) { const i = v.findIndex((x, k) => x !== w[k]); if (i >= 0) return v[i] < w[i]; }
+  return null;
+}
+/** Of two names of one ion, whether the first has the lower places on N (P-14.4 (f), (g)). */
 function lowerOnN(p: string, q: string): boolean {
   const [a, b] = [p, q].map((w) => (w.match(/(?<![A-Za-z])N'*(?=[,-])/g) ?? []).map((x) => x.length));
-  const sorted = (v: number[]) => [...v].sort((x, y) => x - y);
-  for (const [v, w] of [[sorted(a), sorted(b)], [a, b]]) { const i = v.findIndex((x, k) => x !== w[k]); if (i >= 0) return v[i] < w[i]; }
-  return false;
+  return firstLower(a, b) ?? false;
 }
 
 /**
@@ -175,13 +179,11 @@ function drawnOtherWay(m: IdentityInput, n: number, ringed: readonly boolean[]):
   const other = once.a === c ? once.b : once.a;
   return { ...m, atoms: m.atoms.map((a, i) => (i === n ? { ...a, charge: 0 } : i === other ? { ...a, charge: 1 } : a)), bonds: m.bonds.map((b) => (b === twice ? { ...b, order: 1 } : b === once ? { ...b, order: 2 } : b)) };
 }
-/** Of two names with the same words, whether the first has the lower locants: all together, then as they are cited (P-31.1.4.3.4). */
+/** Of two names with the same words, whether the first has the lower locants (P-14.4 (f), (g)), or both the same. */
 function lower(p: string, q: string): boolean {
   if (p.replace(/\d+/g, "#") !== q.replace(/\d+/g, "#")) return false;
   const [a, b] = [p, q].map((w) => (w.match(/\d+/g) ?? []).map(Number));
-  const sorted = (v: number[]) => [...v].sort((x, y) => x - y);
-  for (const [v, w] of [[sorted(a), sorted(b)], [a, b]]) { const i = v.findIndex((x, k) => x !== w[k]); if (i >= 0) return v[i] < w[i]; }
-  return true;
+  return firstLower(a, b) ?? true;
 }
 
 /** The names of an anion whose charges are at the ending and on groups of the parent, `charges` in all. */
