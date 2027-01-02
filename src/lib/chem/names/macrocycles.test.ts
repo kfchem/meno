@@ -60,6 +60,8 @@ const KNOWN: [string, string][] = [
   ["29H,31H-phthalocyanine", "c1ccc2c(c1)-c1nc-2nc2[nH]c(nc3nc(nc4[nH]c(n1)c1ccccc41)-c1ccccc1-3)c1ccccc21"],
   ["2,3,9,10,16,17,23,24-octachlorophthalocyanine", "Clc1cc2c(cc1Cl)-c1nc-2nc2[nH]c(nc3nc(nc4[nH]c(n1)c1cc(Cl)c(Cl)cc41)-c1cc(Cl)c(Cl)cc1-3)c1cc(Cl)c(Cl)cc21"],
   ["protoporphyrin IX", "Cc1c(C=C)c2cc3nc(cc4[nH]c(cc5nc(cc1[nH]2)c(C)c5CCC(O)=O)c(CCC(O)=O)c4C)c(C=C)c3C"],
+  ["deuteroporphyrin", "C15=C(C=C(C=C4C(=CC(C=C3C(=C(C(=CC=2C(=C(C(=C1)N=2)C)CCC(=O)O)N3)CCC(=O)O)C)=N4)C)N5)C"],
+  ["deuteroporphyrin IX", "C15=C(C=C(C=C4C(=CC(C=C3C(=C(C(=CC=2C(=C(C(=C1)N=2)C)CCC(=O)O)N3)CCC(=O)O)C)=N4)C)N5)C"],
   ["hexahelicene", "c1ccc2c(c1)ccc1ccc3ccc4ccc5ccccc5c4c3c12"],
   ["[6]helicene", "c1ccc2c(c1)ccc1ccc3ccc4ccc5ccccc5c4c3c12"],
   ["2-bromohexahelicene", "Brc1ccc2ccc3ccc4ccc5ccc6ccccc6c5c4c3c2c1"],
