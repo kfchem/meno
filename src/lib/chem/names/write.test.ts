@@ -189,6 +189,7 @@ describe("the name written", () => {
       "OC(=O)[C@@H]1CCCN1": "P-103.1.1.1",
       "C[C@H](N)C(N)=O": "P-103.2",
       "C[C@H](N)C=O": "P-103.2",
+      "NCC(=O)N(C)CC(O)CO": "P-103.2.7",
       "CC(N)C(=O)NC(C)C(=O)O": "P-103.3",
       "C[C@H](N)C(=O)N[C@@H](C)C(N)=O": "P-103.3",
       "O=CC(O)C(O)CO": "P-102.1.2",
@@ -197,7 +198,7 @@ describe("the name written", () => {
     };
     for (const [smiles, rule] of Object.entries(doubtful)) expect([rule, written(smiles)]).toEqual([rule, { name: expect.any(String), preferred: false }]);
     // (near them, and settled)
-    for (const smiles of ["O=C1NNC=N1", "O=CC(O)CO", "NCC(=O)N(C)CC(O)CO", "COC1CCCC(OC)O1", "c1ccc(cc1)c1ccccn1", "CC(O)C=O"]) expect([smiles, written(smiles)]).toEqual([smiles, { name: expect.any(String), preferred: true }]);
+    for (const smiles of ["O=C1NNC=N1", "O=CC(O)CO", "NCCCC(=O)N(C)CC(O)CO", "COC1CCCC(OC)O1", "c1ccc(cc1)c1ccccn1", "CC(O)C=O"]) expect([smiles, written(smiles)]).toEqual([smiles, { name: expect.any(String), preferred: true }]);
   });
   it("reads back to one structure, the one given", () => {
     for (const [, smiles] of KNOWN) {

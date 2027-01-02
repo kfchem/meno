@@ -29,6 +29,7 @@ import { ON_OXYGEN } from "./table/sugars";
 import { glycosylDrafted, type Whole } from "./writeGlycosyls";
 import { nucleosideDrafted } from "./writeNucleosides";
 import { mirrorOf, naturalOf } from "./writeNaturalParents";
+import { ofAminoAcid, onNamedSkeleton } from "./onNamedSkeleton";
 import { MIRROR } from "./table/naturalParents";
 import { SPIROBI } from "./table/fusion";
 import { BRIDGES } from "./table/stereoparents";
@@ -1510,9 +1511,6 @@ const EPOXY = Object.keys(BRIDGES)[0];
 const METHYLENEDIOXY = Object.keys(BRIDGES).find((w) => BRIDGES[w] === "*OCO*")!;
 /** How many rings there are. */
 const rings = (m: IdentityInput) => m.bonds.length - m.atoms.length + 1;
-/** A phenyl group on the oxygen's ring of 1-benzopyran: a flavonoid, a natural product's skeleton with a name of its own (P-101.2). */
-const FLAVONOID = /(?:^|[-(,])[234]-[([{]?(?:[\d,]+-)?[a-z\d,()-]*phenyl\b.*1-benzopyran/;
-
 /** Whether an N-oxide outside a ring is said as a prefix: as the parent the oxide is senior to every suffix, and as a prefix it is "oxo-lambda5-azanyl" (P-62.5), and neither is built. */
 const oxideBeside = (m: IdentityInput, name: string) => /oxido/.test(name) && m.atoms.some((a, i) => {
   if (a.el !== "N" || a.charge !== 1) return false;
@@ -1544,13 +1542,13 @@ function natural(m: IdentityInput): boolean {
     for (const x of row) for (const n of near[x]) for (const y of closed && el(n.to) === "C" ? [n.to, ...near[n.to].map((o) => o.to)] : [n.to]) if (held(y) && near[y].filter((o) => el(o.to) === "C").length < 3) row.add(y);
     return row.size > 3;
   };
-  // (a sugar's alcohol, acid or acid of a ketose, with or without a branch: a chain of four carbons or more from end to end, an O on each, one N or one CH2 in place of one at the most and one end bare, P-102.5.6)
+  // (a sugar's alcohol, acid or acid of a ketose, with or without a branch: a chain of four carbons or more from end to end, an O on each, one N or one CH2 in place of one at the most, or a carbon with a sulfo group or a halogen for its O, and one end bare, P-102.5.3, P-102.5.6)
   const chainOfSugar = (start: number) => {
     const onward = (row: number[]): boolean => {
       const x = row[row.length - 1];
-      if (!near[x].every((n) => (el(n.to) === "C" && n.order === 1) || /^[ON]$/.test(el(n.to)))) return false;
+      if (!near[x].every((n) => (el(n.to) === "C" && n.order === 1) || /^(?:[ONSFI]|Cl|Br)$/.test(el(n.to)))) return false;
       if (carbons(x).length > 2 && ringed(x)) return false;
-      if (row.slice(1).filter((y) => near[y].every((n) => el(n.to) === "C")).length > 1 || row.filter((y) => near[y].some((n) => el(n.to) === "N") && !acyl(y)).length > 1) return false;
+      if (row.slice(1).filter((y) => !near[y].some((n) => /^[ON]$/.test(el(n.to)))).length > 1 || row.filter((y) => near[y].some((n) => el(n.to) === "N") && !acyl(y)).length > 1) return false;
       if (row.length > 1 && carbons(x).length === 1) return row.length > 3 && row.filter((y) => held(y) || (acyl(y) && carbons(y).length > 1)).length > (acyl(start) || acyl(x) ? 2 : 3);
       return carbons(x).some((n) => !row.includes(n.to) && onward([...row, n.to]));
     };
@@ -2066,7 +2064,7 @@ function bySystem(input: IdentityInput): NameWritten {
     if (next && "name" in next && next.name !== first.name && readsBack(next.name, input)) made = { ...next, sure: false };
   }
   if (!made) return { none: light ? say.noIsotopes : say.noName };
-  return { name: made.name, preferred: made.sure && !natural(hydrogensFolded(light?.plain ?? input)) && !FLAVONOID.test(made.name) && !oxideBeside(input, made.name) && !("name" in lipidDrafted(input)) };
+  return { name: made.name, preferred: made.sure && !oxideBeside(input, made.name) && !("name" in lipidDrafted(input)) && ![natural, ofAminoAcid, onNamedSkeleton].some((of) => of(hydrogensFolded(light?.plain ?? input))) };
 }
 
 /** Of the names of a structure, which way it is made: by the systematic rules, or by those of its class (steroids, sugars, peptides and the others of P-100). */
