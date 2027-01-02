@@ -18,7 +18,7 @@ import { NUMBER_FIRST } from "./table/lipids";
 import { ofSeniorAcid } from "./writeEsters";
 import { hydrideUnsettled } from "./writeHydrides";
 import { aminoAcidWritten, endOfAminoAcid, peptideWritten, type Groups } from "./writePeptides";
-import { drawingsOf, ringedOf, sameButForCharge } from "./amidinium";
+import { chargeOnGroupToo, drawingsOf, ringedOf, sameButForCharge } from "./amidinium";
 import { flavyliumPlain, flavyliumWritten } from "./writeFlavylium";
 import { chargedFirst, discharged, drawnTwoWays, ionNamed, lettersUp, ionWritten, saltWritten, systemOf, type Charges, type Likeness } from "./writeSalts";
 import { hasRows, withRows } from "./writeRowsReplaced";
@@ -274,7 +274,7 @@ class Writer {
     this.byIsotopes = new Set(without ? [...this.centres.keys()].filter((i) => !stated(without.get(i) ?? {})) : []);
     this.saidAt = seen.placed;
     if (seen.linked != null) this.mark = m.atoms.length - 1;
-    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, prefixed: seen.prefixed, only: seen.only, linked: seen.linked, apart, ...(heavy ? { nuclides: heavy.at } : {}), orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: new Map([...this.centres].filter(([i]) => !this.byIsotopes.has(i))), bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants), cage ? undefined : (atoms, number) => this.bridgedPart(atoms, number), cage ? (atoms, locants) => this.fusedName(atoms, locants) : undefined);
+    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, prefixed: seen.prefixed, only: seen.only, linked: seen.linked ?? seen.low, apart, ...(heavy ? { nuclides: heavy.at } : {}), orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: new Map([...this.centres].filter(([i]) => !this.byIsotopes.has(i))), bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants), cage ? undefined : (atoms, number) => this.bridgedPart(atoms, number), cage ? (atoms, locants) => this.fusedName(atoms, locants) : undefined);
     const why = "stopped" in naming ? (typeof naming.stopped === "object" ? say.noClass(naming.stopped.name) : naming.stopped === "charge" ? say.noIons : naming.stopped === "not built" ? say.noRing : say.tooLarge) : null;
     // (on a parent of a class the rings need no name of their own, but a group's do)
     if (why && !parented) throw new NoName(why);
@@ -1786,8 +1786,8 @@ export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: L
 function draftedByRule(input: IdentityInput, fourOnN: Charges = false, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean; way?: Way; bare?: boolean } | { none: string } {
   const ways = fourOnN || seen || whole || cage || !input.atoms.some((a) => a.el === "N" && a.charge === 1) ? [] : drawingsOf(doublesDrawn(hydrogensFolded(input)));
   // (one charge outside rings is settled where the ion is named, writeSalts.ts)
-  if (ways.length > 1 && ways.length <= MOST_DRAWINGS) return ofDrawings(ways.map((w) => draftedAsDrawn(w)));
-  return draftedAsDrawn(ways.length > 1 ? ways[0] : input, fourOnN, seen, whole, cage);
+  const made = ways.length > 1 && ways.length <= MOST_DRAWINGS ? ofDrawings(ways.map((w) => draftedAsDrawn(w))) : draftedAsDrawn(ways[0] ?? input, fourOnN, seen, whole, cage);
+  return "name" in made && made.sure && ways.length && chargeOnGroupToo(ways[0]) ? { ...made, sure: false } : made;
 }
 
 /** How many drawings of one ion are named. */

@@ -57,6 +57,30 @@ describe("the charge that two N of one ring share, or one of a ring and one outs
     expect(sameButForCharge(input(one), input(other))).toBe(true);
     expect([written(one), written(other)]).toEqual([[name, preferred], [name, preferred]]);
   });
-  // (between a ring's N and one on the ring another ring of double bonds would be drawn)
-  it("leaves the charge where it is between a ring and an N on it", () => expect(sameButForCharge(input("C[n+]1ccccc1N"), input("CN1C=CC=CC1=[NH2+]"))).toBe(false));
+});
+
+describe("the charge that an N of a ring and one on that ring share: on the one in the ring, not said to be preferred", () => {
+  // (the ion is one in both drawings; no rule was found that says which N has the charge in the preferred name)
+  it.each([
+    ["C[n+]1ccccc1N", "CN1C=CC=CC1=[NH2+]", "2-amino-1-methylpyridin-1-ium"],
+    ["C[n+]1ccc(N(C)C)cc1", "CN1C=CC(=[N+](C)C)C=C1", "4-(dimethylamino)-1-methylpyridin-1-ium"],
+    ["C[n+]1ccc(N)c2ccccc12.[I-]", "CN1C=CC(=[NH2+])c2ccccc12.[I-]", "4-amino-1-methylquinolin-1-ium iodide"],
+    // (two N of the ring, and one on it)
+    ["CN1C=C[N+](C)=C1N", "CN1C=CN(C)C1=[NH2+]", "2-amino-1,3-dimethyl-1H-imidazol-3-ium"],
+    // (a ring without other double bonds too)
+    ["C[N+]1=C(N)CCC1", "CN1CCCC1=[NH2+]", "5-amino-1-methyl-3,4-dihydro-2H-pyrrol-1-ium"],
+    // (over three rings)
+    ["C[n+]1c2cc(N(C)C)ccc2cc2ccc(N(C)C)cc12", "CN1c2cc(N(C)C)ccc2C=C2C=CC(=[N+](C)C)C=C12", "3,6-bis(dimethylamino)-10-methylacridin-10-ium"],
+    // (beside an anion)
+    ["C[n+]1ccccc1NCCCC([O-])=O", "CN1C=CC=CC1=[NH+]CCCC([O-])=O", "4-[(1-methylpyridin-1-ium-2-yl)amino]butanoate"],
+    // (two such rings)
+    ["C[n+]1ccccc1NCCNc1cccc[n+]1C", "C[n+]1ccccc1NCC[NH+]=C1C=CC=CN1C", "2,2'-[ethane-1,2-diylbis(azanediyl)]bis(1-methylpyridin-1-ium)"],
+  ])("%s, %s", (one, other, name) => {
+    expect(sameButForCharge(input(one), input(other))).toBe(true);
+    expect([named(one), named(other)]).toEqual([[name, false], [name, false]]);
+  });
+  it("is no matter of an N that the double bonds do not reach", () => {
+    expect(named("C[n+]1cccc(N)c1")).toEqual(["3-amino-1-methylpyridin-1-ium", true]);
+    expect(sameButForCharge(input("C[n+]1ccccc1N"), input("C[n+]1cccc(N)c1"))).toBe(false);
+  });
 });

@@ -30,3 +30,16 @@ describe("cations whose charge is on an atom of a ring", () => {
     expect(writeName(fromSmiles(smiles) as unknown as IdentityInput)).toMatchObject({ name, preferred });
   });
 });
+
+describe("the charge of a ring has the low place before the groups (P-73.5.3.2), behind the indicated hydrogen (P-14.4 (b), (c))", () => {
+  it.each([
+    ["Clc1ccnc[n+]1C", "6-chloro-1-methylpyrimidin-1-ium"],
+    ["C[n+]1c2cc(Cl)ccc2nc2ccccc12", "3-chloro-5-methylphenazin-5-ium"],
+    ["CC1C[NH2+]CCN1", "3-methylpiperazin-1-ium"],
+    // (one place of a ring that is alike all round is left out without the charge, and said with it)
+    ["C[n+]1ccncc1", "1-methylpyrazin-1-ium"],
+    ["Cc1c[nH+]ccn1", "3-methylpyrazin-1-ium"],
+    ["C[n+]1cncnc1", "1-methyl-1,3,5-triazin-1-ium"],
+    ["C[n+]1cnc2c(c1)ncn2C", "1,9-dimethyl-9H-purin-1-ium"],
+  ])("%s", (smiles, name) => expect(writeName(smilesInput(smiles) as never)).toMatchObject({ name }));
+});

@@ -1,7 +1,9 @@
 /**
  * The cation of a guanidine or an amidine: its charge is drawn on one N of the carbon and belongs to all of them, so each drawing
  * is the same ion and has one name (P-73.1.2.1, "N,N-dimethylguanidinium"). So it is where the carbon is between two N of one ring, as in an
- * imidazolium ion, and where an N on a carbon outside rings is in a ring. Between an N of a ring and one on that ring the charge stays as drawn.
+ * imidazolium ion, and where an N on a carbon outside rings is in a ring. Where an N of a ring and one on that ring share the charge, over one
+ * carbon or over more of the ring's double bonds ("4-amino-1-methylpyridin-1-ium"), it is written on the N of the ring: no rule was found that
+ * says which, and neither name is said to be the preferred one.
  */
 import { hydrogensFolded, identity, type IdentityInput } from "../identity";
 
@@ -52,6 +54,56 @@ export function chargeWays(m: IdentityInput, n: number, ringed: readonly boolean
   }))];
 }
 
+/** How many steps are taken in looking for the N that share a charge over the double bonds of a ring. */
+const MOST_STEPS = 2000;
+/** From the N `n` with its charge, each N on the other side (of the ring, or on it) that the charge can go to over the double bonds of that ring, with the bonds that change. */
+function overRing(m: IdentityInput, n: number, ringed: readonly boolean[], bondRinged: readonly boolean[]): Map<number, number[]> {
+  const on: { to: number; bond: number }[][] = m.atoms.map(() => []);
+  m.bonds.forEach((b, bond) => { on[b.a].push({ to: b.b, bond }); on[b.b].push({ to: b.a, bond }); });
+  const free = (x: number) => m.atoms[x].el === "N" && !m.atoms[x].charge && on[x].every((b) => m.bonds[b.bond].order === 1 && !m.atoms[b.to].charge) && on[x].length + (m.atoms[x].hs ?? 0) === 3;
+  const found = new Map<number, number[]>();
+  let steps = 0;
+  const go = (x: number, bonds: number[], seen: number[]): void => {
+    for (const two of on[x]) {
+      if (m.bonds[two.bond].order !== 2 || m.bonds[two.bond].stereo || !ringed[two.to] || seen.includes(two.to) || (x !== n && !bondRinged[two.bond])) continue;
+      for (const one of on[two.to]) {
+        if (++steps > MOST_STEPS || m.bonds[one.bond].order !== 1 || seen.includes(one.to) || one.to === x) continue;
+        const path = [...bonds, two.bond, one.bond];
+        if (free(one.to) && ringed[one.to] !== ringed[n] && (ringed[n] || bondRinged[one.bond])) { if (!found.has(one.to)) found.set(one.to, path); }
+        else if (bondRinged[one.bond]) go(one.to, path, [...seen, two.to, one.to]);
+      }
+    }
+  };
+  go(n, [], [n]);
+  return found;
+}
+/** The N with a charge that a double bond to carbon shares with others. */
+const sharing = (m: IdentityInput): number[] => m.atoms.flatMap((a, i) => (a.el === "N" && a.charge === 1 && m.bonds.some((b) => b.order === 2 && (b.a === i || b.b === i)) ? [i] : []));
+const bondsInRings = (m: IdentityInput, ringed: readonly boolean[]): boolean[] => m.bonds.map((b, i) => ringed[b.a] && ringed[b.b] && inRing(m, i));
+/** Whether a charge on an N of a ring could as well be drawn on an N that the ring carries: which one the preferred name has it on is not known. */
+export function chargeOnGroupToo(m: IdentityInput): boolean {
+  const at = sharing(m);
+  if (!at.length) return false;
+  const ringed = ringedOf(m);
+  if (!at.some((n) => ringed[n])) return false;
+  const within = bondsInRings(m, ringed);
+  return at.some((n) => ringed[n] && overRing(m, n, ringed, within).size > 0);
+}
+/** An ion with each charge that an N on a ring shares with one of the ring on that of the ring; in several ways where several N of the ring can have it. */
+function chargesInRings(m: IdentityInput): IdentityInput[] {
+  const ringed = ringedOf(m), at = sharing(m).filter((n) => !ringed[n]);
+  if (!at.length) return [m];
+  const within = bondsInRings(m, ringed);
+  return at.reduce<IdentityInput[]>((ways, n) => ways.flatMap((w) => {
+    const over = [...overRing(w, n, ringed, within)];
+    return over.length ? over.map(([to, path]) => ({
+      ...w,
+      atoms: w.atoms.map((a, i) => (i === n ? { ...a, charge: 0 } : i === to ? { ...a, charge: 1 } : a)),
+      bonds: w.bonds.map((b, i) => (path.includes(i) ? { ...b, order: 3 - b.order } : b)),
+    })) : [w];
+  }), [m]);
+}
+
 const LIKELY = (m: IdentityInput) => m.atoms.some((a, i) => a.el === "N" && a.charge === 1 && m.bonds.some((b) => b.order === 2 && (b.a === i || b.b === i)));
 /** How many drawings of one ion are compared. */
 const MOST = 32;
@@ -60,8 +112,10 @@ export function drawingsOf(m: IdentityInput): IdentityInput[] {
   if (!LIKELY(m)) return [m];
   const ringed = ringedOf(m);
   const sorted = (ways: readonly IdentityInput[]) => [...new Map(ways.map((w) => [identity(w).text, w]))].sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0)).map(([, w]) => w);
-  let ways = [m];
-  for (const n of m.atoms.flatMap((a, i) => (a.charge === 1 ? [i] : []))) {
+  let ways = chargesInRings(m);
+  if (ways.length > 1) ways = sorted(ways);
+  // (a charge that went to another N has gone from the first: both are asked)
+  for (const n of new Set(ways.flatMap((w) => w.atoms.flatMap((a, i) => (a.charge === 1 ? [i] : []))))) {
     ways = ways.flatMap((w) => chargeWays(w, n, ringed, true));
     if (ways.length > 1) ways = sorted(ways);
     if (ways.length > MOST) ways = ways.slice(0, 1);

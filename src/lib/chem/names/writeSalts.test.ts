@@ -15,7 +15,6 @@ const PREFERRED: [name: string, smiles: string][] = [
   ["1,3,4-trimethyl-1H-imidazol-3-ium chloride", "Cc1c[n+](C)cn1C.[Cl-]"], // and there 1,3,5: P-14.4 (f)
   ["1-methylpyridin-1-ium iodide", "C[n+]1ccccc1.[I-]"], // P-73.1.1.2
   ["1-ethyl-3-methyl-1H-imidazol-3-ium chloride", "CCn1cc[n+](C)c1.[Cl-]"], // P-73.1.1.2, P-14.4 (g)
-  ["4-(dimethylamino)pyridin-1-ium chloride", "CN(C)c1cc[nH+]cc1.[Cl-]"], // P-41
   ["4-carboxy-1-methylpyridin-1-ium chloride", "C[n+]1ccc(cc1)C(=O)O.[Cl-]"], // P-65.1.2.2.3
   ["N,N,N-tributylbutan-1-aminium bromide", "CCCC[N+](CCCC)(CCCC)CCCC.[Br-]"], // P-73.1.2.1
   ["N-benzyl-N,N-diethylethanaminium chloride", "CC[N+](CC)(CC)Cc1ccccc1.[Cl-]"], // P-73.1.2.1
@@ -31,6 +30,8 @@ const PREFERRED: [name: string, smiles: string][] = [
 ];
 /** Written, and no rule that Meno has says that it is the preferred name. */
 const SAID: [name: string, smiles: string][] = [
+  // (the other N could have the charge as well: writeAmidinium.test.ts)
+  ["4-(dimethylamino)pyridin-1-ium chloride", "CN(C)c1cc[nH+]cc1.[Cl-]"], // P-41
   ["1-butyl-3-methyl-1H-imidazol-3-ium hexafluorophosphate", "CCCCn1cc[n+](C)c1.F[P-](F)(F)(F)(F)F"], // the anion's word is a general one
   ["calcium bis(propanoate)", "CCC(=O)[O-].CCC(=O)[O-].[Ca+2]"],
   ["potassium 2-hydroxyethan-1-olate", "[K+].OCC[O-]"],
