@@ -56,6 +56,9 @@ export const KEPT: Row[] = [
   row("acetaldehyde", "functional", "O=CC", "P-66.6.1.2.1", "preferred", ["", "", "2"]),
   row("benzaldehyde", "functional", `O=C${RING}`, "P-66.6.1.2.1", "preferred", ["", "", ...SIX]),
   row("methanediimin(e)", "functional", "N=C=N", "P-62.3.1.4", "preferred", ["N", "", "N'"]),
+  // (names of their own for the compounds of sulfur with =N-; the preferred ones are on "sulfanone" and "sulfanimine")
+  ...["sulfoximide", "sulfoximine"].map((w) => row(w, "functional", "[SH2](=O)=N", "P-68.4.3.6", "general", ["S", "", "N"])),
+  ...["sulfimide", "sulfilimine"].map((w) => row(w, "functional", "[SH2]=N", "P-68.4.3.3", "general", ["S", "N"])),
   row("urea", "functional", "NC(=O)N", "P-66.1.6.1.1.1", "preferred", ["N", "", "", "N'"], { also: { "1": "N", "3": "N'" } }),
   row("thiourea", "functional", "NC(=S)N", "P-66.1.6.1.3.1", "preferred", ["N", "", "", "N'"], { also: { "1": "N", "3": "N'" } }),
   // (guanidine's places, P-66.4.1.2.1.1; by numbers in 1979)

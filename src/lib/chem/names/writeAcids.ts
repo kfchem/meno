@@ -7,7 +7,7 @@
 import { identity, type IdentityInput } from "../identity";
 import { CLASS, groupsOf } from "../perception/locantGroups";
 import { MADE_WITH } from "./table/everyday";
-import { ALIKE_ACIDS, ARSANE_OXIDE, ATOM_ACIDS, ATOM_DERIVED, CYANIDIC, HALIDIC, KEPT_HYDROGEN, NITRAMIDE, NITROUS_AMIDE, PHOSPHANE_OXIDE, POLYPHOSPHORIC, SILOXANE, THIO_ACIDS } from "./table/others";
+import { ALIKE_ACIDS, ARSANE_OXIDE, ATOM_ACIDS, ATOM_DERIVED, CYANIDIC, HALIDIC, KEPT_HYDROGEN, NITRAMIDE, NITROUS_AMIDE, PHOSPHANE_OXIDE, POLYPHOSPHORIC, SILOXANE, SULFUR_IMINES, THIO_ACIDS } from "./table/others";
 
 export interface AtomParent {
   /** What the name ends with, and with groups before it in words of their own. */
@@ -21,6 +21,8 @@ export interface AtomParent {
   room: number;
   /** Each place is the letter of its atom, with primes on a second and a third nitrogen (P-67.1.2.6.1). */
   letters?: true;
+  /** A hydride of its first atom with an ending: that atom's letter stands in front of the whole name without brackets (P-93.2.3). */
+  hydride?: true;
   /** The atom each ester's group is on is said (P-67.1.3.2). */
   onOxygen?: true;
   /** A row of so many phosphorus atoms whose esters need their places, O1, O3 and on from either end (P-67.2.2.2). */
@@ -84,6 +86,36 @@ function nitrousAmideOf(m: IdentityInput, near: Near): { n: number; x: number; o
   return beside.some((g) => g.rank < CLASS.nitrile) ? null : found[0];
 }
 
+/**
+ * Sulfur with =N-, and with or without =O, where that is the parent: "dimethyl(phenylimino)-lambda6-sulfanone" (P-68.4.3.6), where the N is in a group,
+ * and "S,S-diethyl-N-phenyl-lambda4-sulfanimine" (P-68.4.3.3), where it has a place. One of them, in no ring, with groups of carbon alone: an N with an
+ * acyl or sulfonyl group is an amide's, which is the parent then.
+ */
+function sulfurImineOf(m: IdentityInput, near: Near): AtomParent | null {
+  const el = (i: number) => m.atoms[i].el;
+  const found = m.atoms.flatMap((a, x) => (a.el === "S" && near[x].some((n) => n.order === 2 && el(n.to) === "N") ? [x] : []));
+  if (found.length !== 1 || m.atoms.some((a) => a.charge || !/^(C|H|N|O|S|F|Cl|Br|I)$/.test(a.el))) return null;
+  const x = found[0];
+  // (beside an acid of sulfur that is a parent of this file too which comes first is not asked here)
+  if (m.atoms[x].hs || m.atoms.some((a, i) => i !== x && a.el === "S" && near[i].length === 4 && near[i].every((n) => /^[ON]$/.test(el(n.to))))) return null;
+  const twice = near[x].filter((n) => n.order === 2), groups = near[x].filter((n) => n.order === 1);
+  const oxygens = twice.filter((n) => el(n.to) === "O"), imines = twice.filter((n) => el(n.to) === "N");
+  const ofCarbon = (c: number, from: number) => el(c) === "C" && !joined(near, c, from) && near[c].every((n) => n.order === 1 || el(n.to) === "C" || joined(near, n.to, c));
+  if (twice.length + groups.length !== near[x].length || oxygens.length + imines.length !== twice.length || groups.some((g) => !ofCarbon(g.to, x))) return null;
+  if (imines.some(({ to: n }) => near[n].some((c) => c.to !== x && (c.order !== 1 || !ofCarbon(c.to, n))))) return null;
+  const word = SULFUR_IMINES[`${oxygens.length} ${imines.length} ${2 * twice.length + groups.length}`];
+  if (!word) return null;
+  const seen = (by: string): IdentityInput => {
+    const change = new Map([[x, { el: by, hs: 0 }], ...oxygens.map((o) => [o.to, { el: "F", hs: 0 }] as const), ...imines.map((n) => [n.to, { el: "C", hs: (m.atoms[n.to].hs ?? 0) + 2 }] as const)]);
+    return { atoms: m.atoms.map((a, i) => (change.has(i) ? { ...a, ...change.get(i)!, tetra: undefined } : a)), bonds: m.bonds.map((b) => (change.has(b.a) && change.has(b.b) ? { ...b, order: 1 } : b)) };
+  };
+  const after = oxygens.length ? CLASS.ketone : CLASS.imine;
+  const on = oxygens.length ? [{ atom: x, groups: [...groups, ...imines].map((n) => n.to) }] : [{ atom: x, groups: groups.map((n) => n.to) }, ...imines.map(({ to: atom }) => ({ atom, groups: near[atom].filter((n) => n.to !== x).map((n) => n.to) }))];
+  // (the rules' examples with no group on an N leave the places of sulfur out or do not show them)
+  const unsure = !oxygens.length && (imines.length > 1 || near[imines[0].to].length < 2);
+  return { word, esters: [], kept: 0, on, room: 0, hydride: true, ...(unsure ? { unsure: true as const } : {}), ...(oxygens.length ? {} : { letters: true as const }), seen: seen("Si"), after, group: { seen: seen("Ge"), before: after } };
+}
+
 /** The parents of this kind a structure may be named on, one but where it has several such acids none of which comes first. */
 export function atomParents(m: IdentityInput): AtomParent[] {
   const near = m.atoms.map((_, i) => m.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : [])));
@@ -100,6 +132,8 @@ export function atomParents(m: IdentityInput): AtomParent[] {
     const seen = like(new Map([[n, { el: "C", hs: (m.atoms[n].hs ?? 0) + 1 }], [x, { el: "Si", hs: 0 }], ...of.map((o) => [o, { el: "F", hs: 0 }] as const)]));
     return [{ word: of.length > 1 ? NITRAMIDE : NITROUS_AMIDE, esters: [], kept: 0, on: [{ atom: n, groups: near[n].filter((y) => y.to !== x).map((y) => y.to) }], room: 0, seen, after: CLASS.urea }];
   }
+  const imine = sulfurImineOf(m, near);
+  if (imine) return [imine];
   const silicon = m.atoms.flatMap((a, i) => (a.el === "Si" ? [i] : []));
   const between = m.atoms.findIndex((a, i) => a.el === "O" && near[i].length === 2 && near[i].every((n) => el(n.to) === "Si"));
   if (between >= 0) {

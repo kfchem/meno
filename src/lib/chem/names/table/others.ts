@@ -204,6 +204,8 @@ export const KEPT_HYDROGEN = "hydrogen";
 /** An oxide of phosphane, with the ending of a ketone (P-74.2.1.4), and the row Si-O-Si (P-21.2.3.1), as they are written. */
 export const PHOSPHANE_OXIDE = "\u03bb5-phosphanone";
 export const ARSANE_OXIDE = "\u03bb5-arsanone";
+/** Sulfur with =N-, by its =O and =N-: the ending of a ketone where there is an O (P-68.4.3.4, P-68.4.3.6), and of an imine where there is none (P-68.4.3.3, P-68.4.3.5). */
+export const SULFUR_IMINES: Readonly<Record<string, string>> = { "1 1 4": "\u03bb4-sulfanone", "1 1 6": "\u03bb6-sulfanone", "2 1 6": "\u03bb6-sulfanedione", "0 1 4": "\u03bb4-sulfanimine", "0 2 6": "\u03bb6-sulfanediimine" };
 /** The amides of nitrous and of nitric acid, parents of their own (P-67.1.2.6.3). */
 export const NITROUS_AMIDE = "nitrous amide", NITRAMIDE = "nitramide";
 export const SILOXANE = "disiloxane";
