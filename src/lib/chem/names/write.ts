@@ -249,7 +249,7 @@ class Writer {
         if (i < own && "why" in r && r.why === "open") throw new NoName(say.noConfiguration);
       }
     this.saidAt = seen.placed;
-    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, prefixed: seen.prefixed, only: seen.only, apart, orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: this.centres, bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants), cage ? undefined : (atoms, number) => this.bridgedPart(atoms, number));
+    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, prefixed: seen.prefixed, only: seen.only, apart, orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: this.centres, bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants), cage ? undefined : (atoms, number) => this.bridgedPart(atoms, number), cage ? (atoms, locants) => this.fusedName(atoms, locants) : undefined);
     const why = "stopped" in naming ? (typeof naming.stopped === "object" ? say.noClass(naming.stopped.name) : naming.stopped === "charge" ? say.noIons : naming.stopped === "not built" ? say.noRing : say.tooLarge) : null;
     // (on a parent of a class the rings need no name of their own, but a group's do)
     if (why && !parented) throw new NoName(why);
@@ -647,6 +647,11 @@ class Writer {
     });
   }
 
+  /** Whether a fused system so numbered has a name as one, whatever hangs on it. */
+  private fusedName(atoms: readonly number[], locants: readonly string[]): boolean {
+    try { return !!this.fusedOf({ kind: "ring", atoms, locants, principal: [] }, new Set()); } catch (e) { if (e instanceof NoName) return false; throw e; }
+  }
+
   /** The word of a fused system that has one (P-25.1, P-25.2), its hydrogen with it. */
   private fusedOf(w: Way, held: ReadonlySet<number>): { word: string; before: string; added: string[] | null; sure: boolean } {
     const els = w.atoms.map((a) => this.m.atoms[a].el);
@@ -717,7 +722,7 @@ class Writer {
     const single = able.filter((i) => !own(w.atoms[i]).some((n) => n.order === 2));
     const made = usual ? hydrogenOf({ word: name, able, single, held: single.filter((i) => held.has(w.atoms[i])), many: numeral, locants: w.locants, bonds: this.inside(w), fused: true }) : null;
     // (an atom inside a fused system, its place a superscript: not built; the superscripts of a descriptor are its own)
-    if (!made || /\^/.test(w.locants.join() + made.before + (made.added ?? []).join())) throw new NoName(say.noRing);
+    if (!made || /\^/.test(made.before + (made.added ?? []).join())) throw new NoName(say.noRing);
     // (every place with hydrogen, whose places go away, hydrogen that is added beside hydro, and hydrogen beside atoms in place of carbon: not settled here)
     const open = (front && made.before) || (single.length > 0 && single.length === able.length) || (single.some((i) => held.has(w.atoms[i])) && made.before.includes(HYDRO) && /\dH-|\d'H-/.test(made.before));
     return { ...made, sure: made.sure && p.sure && q.sure && !w.open && !open };
@@ -725,7 +730,7 @@ class Writer {
 
   /** The double bonds of a spiro name's parts that are named by their saturated words, each part's own way, with its primes. */
   private besideSpiro(w: Way): { order: number; locant: string }[] {
-    return w.spiro!.flatMap((p, k) => (p.mancude ? [] : this.unsaturated({ kind: "ring", atoms: p.atoms, locants: p.atoms.map((a) => (a === this.spiroAtom(w) ? p.on : w.locants[w.atoms.indexOf(a)].replace(/'$/, ""))), principal: [] }).map((u) => ({ ...u, locant: u.locant + "'".repeat(k) }))));
+    return w.spiro!.flatMap((p, k) => (p.mancude ? [] : this.unsaturated({ kind: "ring", atoms: p.atoms, locants: p.atoms.map((a) => (a === this.spiroAtom(w) ? p.on : w.locants[w.atoms.indexOf(a)].replace(/'$/, ""))), principal: [] }).map((u) => ({ ...u, locant: u.locant.replace(/(?=\()|(?=\))|(?<!\))$/g, "'".repeat(k)) }))));
   }
   private spiroAtom(w: Way): number {
     return w.spiro![0].atoms.find((a) => w.spiro![1].atoms.includes(a))!;
@@ -1545,7 +1550,7 @@ export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: L
   const made = draftedOnce(input, false, fourOnN, seen, whole, cage);
   const apart = "none" in made ? draftedApart(input, fourOnN, seen, whole, cage) : null;
   if (apart && "name" in apart) return apart;
-  // (a fused system with a bridge has von Baeyer's name too: where the one is not built, the other)
+  // (a fused system, with a bridge or without, has von Baeyer's name too: where the one is not built, the other)
   const other = "none" in made && !cage && rings(input) > 2 ? draftedOnce(input, false, fourOnN, seen, whole, true) : null;
   return other && "name" in other ? { ...other, sure: false } : made;
 }
