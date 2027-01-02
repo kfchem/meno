@@ -4,8 +4,8 @@
  * the numbers round the edge. Pure geometry on rings given as cycles of atoms; which numbering is taken among those left is the caller's.
  *
  * A ring is laid out by the directions its bonds face, in degrees, in the shapes of the rule's figure (P-25.3.2.3.1, `SHAPES`); only one of
- * seven has one more, with one side upright, which the numbers in general use go by. Where a system can be drawn with them, no ring is drawn
- * out of shape (P-25.3.2.3.2). Where it cannot, how far a ring may be is a matter of the eye: two sets (`free`) are both to be tried, and a
+ * seven has one more, with one side upright, which the numbers in general use go by: `bothUpright` leaves it out, to see what hangs on it.
+ * Where a system can be drawn with them, no ring is drawn out of shape (P-25.3.2.3.2), also where that leaves fewer rings in the row. Where it cannot, how far a ring may be is a matter of the eye: two sets (`free`) are both to be tried, and a
  * system that they number differently is not numbered. Three rings about one of seven or eight cannot be drawn with the first set at all: then
  * the smallest ring is the one out of shape, a ring of six on its side (`TURNED`).
  */
@@ -14,6 +14,7 @@ import * as ownMath from "../../ownMath";
 /** The steps one system may take: past them it is not numbered. */
 const MOST_LAID = 20_000;
 
+type Shapes = Record<number, number[][]>;
 const mirrored = (s: readonly number[]) => s.map((d) => (360 - d) % 360).sort((a, b) => a - b);
 const turnedRound = (s: readonly number[]) => s.map((d) => (540 - d) % 360).sort((a, b) => a - b);
 const every = (...shapes: number[][]): number[][] => {
@@ -22,15 +23,16 @@ const every = (...shapes: number[][]): number[][] => {
 };
 const HEXAGON = [0, 60, 120, 180, 240, 300];
 /** The ways the bonds of a ring of each size face, counterclockwise from the right. */
-const SHAPES: Record<number, number[][]> = {
+const SHAPES: Shapes = {
   3: every([0, 120, 240]),
   4: every([0, 90, 180, 270]),
   5: every([0, 90, 180, 240, 300]),
   6: [HEXAGON],
+  // (the figure's, its steep sides at 45 degrees for 18, where no ring but one more of seven stands on them; then the one with one side upright)
   7: every([0, 60, 120, 180, 225, 270, 315], [0, 60, 100, 140, 220, 260, 300]),
   8: every([0, 60, 90, 120, 180, 240, 270, 300]),
 };
-const FREE: Record<number, number[][]> = {
+const FREE: Shapes = {
   ...SHAPES,
   4: every([0, 90, 180, 270], [60, 120, 240, 300], [0, 60, 180, 240]),
   7: every(...SHAPES[7], [0, 60, 90, 120, 180, 240, 300], [0, 30, 60, 120, 180, 240, 300]),
@@ -40,7 +42,10 @@ const LEANING = every(...SHAPES[5], [0, 60, 120, 240, 300]);
 const LEANING_FREE = every(...LEANING, [60, 120, 180, 240, 300], [0, 60, 120, 180, 240]);
 /** How far the sides of two rings may be from each other where one of them is out of shape, in degrees. */
 const OFF = 30;
-const TURNED: Record<number, number[][]> = { ...SHAPES, 5: LEANING, 6: [HEXAGON, HEXAGON.map((d) => d + 30)] };
+const TURNED: Shapes = { ...SHAPES, 5: LEANING, 6: [HEXAGON, HEXAGON.map((d) => d + 30)] };
+
+/** The shapes without the ring of seven that the figure does not show: of a ring in a row both sides are upright there. */
+const asFigured = (shapes: Shapes): Shapes => ({ ...shapes, 7: shapes[7].filter((s) => s.includes(0) && s.includes(180)) });
 
 /** The rings with every bond two of them share run the other way round in each, as on a page; null where they cannot be. */
 function oriented(rings: readonly (readonly number[])[]): number[][] | null {
@@ -113,7 +118,7 @@ function meetIn(one: readonly number[], ones: readonly number[], other: readonly
 }
 
 /** Every way the rings can be put down, no two on each other. */
-function layouts(way: number[][], shapes: Record<number, number[][]>, off: number, first: number, flatFives: boolean): Laid[] | null {
+function layouts(way: number[][], shapes: Shapes, off: number, first: number, flatFives: boolean): Laid[] | null {
   const shared = way.map((r, i) => r.map((a, k) => way.findIndex((o, j) => j !== i && o.some((b, m) => b === r[(k + 1) % r.length] && o[(m + 1) % o.length] === a))));
   const order = [first];
   for (let i = 0; i < order.length; i++) for (const j of shared[order[i]]) if (j >= 0 && !order.includes(j)) order.push(j);
@@ -196,33 +201,35 @@ export type Oriented = [Numbered[] | null, Numbered[] | null, Numbered[]];
 
 /**
  * The numberings of a fused system from every orientation the rules leave, its atoms in the order of their locants. `carbon`: whether an atom
- * is one; `flatFives`: whether two rings of five may stand one on the other, the side between them level. One answer, or where a ring is out of shape one for each ring put down first, which must all say the same. Null where the system
- * cannot be laid out, has a ring of more than eight atoms, or an atom inside it that is not carbon.
+ * is one; `flatFives`: whether two rings of five may stand one on the other, the side between them level; `bothUpright`: whether a ring of seven is
+ * only laid as the figure has it. One answer, or where a ring is out of shape one for each ring put down first, which must all say the same.
+ * Null where the system cannot be laid out, has a ring of more than eight atoms, or an atom inside it that is not carbon.
  */
-export function orientations(rings: readonly (readonly number[])[], carbon: (a: number) => boolean, free: boolean, flatFives = true): Oriented[] | null {
+export function orientations(rings: readonly (readonly number[])[], carbon: (a: number) => boolean, free: boolean, flatFives = true, bothUpright = false): Oriented[] | null {
   const way = oriented(rings);
   if (!way || way.some((r) => r.length > 8)) return null;
+  const own = bothUpright ? asFigured : (shapes: Shapes) => shapes;
   // (no ring is drawn out of shape where none needs to be, P-25.3.2.3.2: only a ring of four, which the figure has square, is asked both ways,
   // for the numbers such systems have in general use are those of it leaning; whether there is a way at all is the same for the mirror image)
-  const upright = layouts(way, SHAPES, 0, 0, flatFives);
+  const upright = layouts(way, own(SHAPES), 0, 0, flatFives);
   if (upright?.length) {
-    const one = orientedFrom(way, free ? { ...SHAPES, 4: FREE[4] } : SHAPES, 0, [0], carbon, false, flatFives);
+    const one = orientedFrom(way, own(free ? { ...SHAPES, 4: FREE[4] } : SHAPES), 0, [0], carbon, false, flatFives);
     return one && [one];
   }
   // (which ring takes up what is out of shape goes by the one put down first: each is, and all must reach a drawing and say the same)
   const firsts = way.map((_, i) => i);
-  const from = firsts.map((i) => layouts(way, { ...SHAPES, 5: LEANING }, OFF, i, flatFives));
+  const from = firsts.map((i) => layouts(way, own({ ...SHAPES, 5: LEANING }), OFF, i, flatFives));
   if (from.some((all) => !all)) return null;
   const turned = from.some((all) => !all!.length);
   // (a ring smaller than six would be the one out of shape, and which way is open)
   if (turned && (way.length !== 4 || way.some((r) => r.length < 6))) return null;
-  const shapes = turned ? TURNED : { ...(free ? FREE : SHAPES), 5: free ? LEANING_FREE : LEANING };
+  const shapes = own(turned ? TURNED : { ...(free ? FREE : SHAPES), 5: free ? LEANING_FREE : LEANING });
   const out = (turned ? [firsts] : firsts.map((i) => [i])).map((some) => orientedFrom(way, shapes, OFF, some, carbon, turned, flatFives));
   return out.some((o) => !o) ? null : (out as Oriented[]);
 }
 
 /** What the rules leave of the ways the rings can be put down with one of `firsts` put down first. */
-function orientedFrom(way: number[][], shapes: Record<number, number[][]>, off: number, firsts: readonly number[], carbon: (a: number) => boolean, turned: boolean, flatFives: boolean): Oriented | null {
+function orientedFrom(way: number[][], shapes: Shapes, off: number, firsts: readonly number[], carbon: (a: number) => boolean, turned: boolean, flatFives: boolean): Oriented | null {
   let best: number[] | null = null;
   let kept: { laid: Laid; counted: number[] }[] = [];
   for (const side of [way, way.map((r) => r.slice().reverse())]) {

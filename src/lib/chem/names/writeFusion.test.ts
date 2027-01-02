@@ -58,6 +58,7 @@ describe("a fused system named from its parts", () => {
     ["the longer row, P-25.3.2.4 (g); carbon alone", "dibenzo[a,h]anthracene", "c1ccc2c(c1)ccc1cc3c(ccc4ccccc34)cc12"],
     ["5 for the nitrogen where rings meet and 6 for the other, by P-25.3.3.1.2 (d), which has more than one reading", "indolo[1,2-b]cinnoline", "N1=C2C=CC=CC2=CC2=CC3=C(C=CC=C3)N12"],
     ["the same rule with two rings: N 1,4,6,9 either way round, 4 or 6 where they meet", "7-methyl-5H-imidazo[2,1-b][1,3,5]triazepine", "C1N=C(C)C=NC2=NC=CN12"],
+    ["numbers that hang on a ring of seven with one side upright, which the figure of P-25.3.2.3.1 does not show", "4H-dinaphtho[2,1-d:1',2'-f][1,3]dioxepine", "C1Oc2ccc3ccccc3c2-c2c(O1)ccc1ccccc12"],
   ])("not said to be preferred - %s: %s", (_, name, smiles) => expect(writeName(smilesInput(smiles))).toEqual({ name, preferred: false }));
 
   // (by hand: 19 atoms in the two bridges' ring, the furan and the two benzene rings closed by the three others; a fused name there is none for yet)

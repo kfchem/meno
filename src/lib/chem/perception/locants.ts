@@ -1504,12 +1504,14 @@ const MOST_LAID_RINGS = 40;
 /**
  * A fused system of any rings of three to eight atoms numbered by its orientation (P-25.3.2.3, P-25.3.3.1): for the names that say what it is
  * fused from, and which rule decided. Null where the rules built leave two numberings of different compounds, or the shapes its rings are
- * given decide. `flatFives`: whether two rings of five may stand one on the other, the side between them level.
+ * given decide. `flatFives`: whether two rings of five may stand one on the other, the side between them level. `bothUpright`: whether a ring
+ * of seven is only laid as the figure has it. Numbers that hang on its other way, with one side upright, are those in general use, as
+ * "4-hydroxydinaphtho[2,1-d:1',2'-f][1,3,2]dioxaphosphepine" has them: they are taken, as a rule left open.
  */
-export function laidOut(c: Pick<Ctx, "input" | "rings">, sys: { atoms: readonly number[]; rings: readonly number[] }, flatFives = true): LaidOut | null {
+export function laidOut(c: Pick<Ctx, "input" | "rings">, sys: { atoms: readonly number[]; rings: readonly number[] }, flatFives = true, bothUpright = false): LaidOut | null {
   if (sys.rings.length > MOST_LAID_RINGS) return null;
   const said: { cands: Candidate[]; key: string; open: number }[] = [];
-  const ways = [false, true].map((free) => orientations(sys.rings.map((r) => c.rings[r]), (a) => c.input.atoms[a].el === "C", free, flatFives));
+  const ways = [false, true].map((free) => orientations(sys.rings.map((r) => c.rings[r]), (a) => c.input.atoms[a].el === "C", free, flatFives, bothUpright));
   if (ways.some((w) => !w)) return null;
   // (one answer each: no ring is out of shape, and a ring of four alone can make them two. The figure has it square, the numbers in general use,
   // "2a,4a,7a,7b" of cyclobuta[e]indene, are those of it leaning: these are taken, as a rule left open)
@@ -1526,7 +1528,10 @@ export function laidOut(c: Pick<Ctx, "input" | "rings">, sys: { atoms: readonly 
     said.push({ cands, key, open: settled < 0 ? LEFT : settled });
   }
   if (said.some((s) => s.key !== said[0].key)) return leaning ? { cands: said[1].cands, by: "P-25.3.2.3.1" } : null;
-  return { cands: said[0].cands, by: OPEN[Math.max(...said.map((s) => s.open)) - 1] ?? null };
+  const by = OPEN[Math.max(...said.map((s) => s.open)) - 1] ?? null;
+  if (by || bothUpright || !sys.rings.some((r) => c.rings[r].length === 7)) return { cands: said[0].cands, by };
+  const figured = laidOut(c, sys, flatFives, true);
+  return { cands: said[0].cands, by: figured && saidOf(c, figured.cands[0]) === said[0].key ? figured.by : "P-25.3.2.3.1" };
 }
 const written = (l: Locant) => l.base + (l.sup ? `^${l.sup}` : "");
 
