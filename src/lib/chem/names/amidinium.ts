@@ -1,11 +1,14 @@
 /**
  * The cation of a guanidine or an amidine: its charge is drawn on one N of the carbon and belongs to all of them, so each drawing
  * is the same ion and has one name (P-73.1.2.1, "N,N-dimethylguanidinium"). So it is where the carbon is between two N of one ring, as in an
- * imidazolium ion, and where an N on a carbon outside rings is in a ring. Where an N of a ring and one on that ring share the charge, over one
+ * imidazolium ion or, over more of its double bonds, a pyrazolium ion, and where an N on a carbon outside rings is in a ring. Where an N of a ring and one on that ring share the charge, over one
  * carbon or over more of the ring's double bonds ("4-amino-1-methylpyridin-1-ium"), it is written on the N of the ring: no rule was found that
  * says which, and neither name is said to be the preferred one.
  */
 import { hydrogensFolded, identity, type IdentityInput } from "../identity";
+import { PARENT_ELEMENTS } from "../perception/locants";
+import { mostPairs } from "../perception/matching";
+import { smallestRings } from "../perception/rings";
 
 const other = (b: { a: number; b: number }, x: number) => (b.a === x ? b.b : b.a);
 
@@ -54,55 +57,75 @@ export function chargeWays(m: IdentityInput, n: number, ringed: readonly boolean
   }))];
 }
 
-/** How many steps are taken in looking for the N that share a charge over the double bonds of a ring. */
-const MOST_STEPS = 2000;
-/** From the N `n` with its charge, each N on the other side (of the ring, or on it) that the charge can go to over the double bonds of that ring, with the bonds that change. */
-function overRing(m: IdentityInput, n: number, ringed: readonly boolean[], bondRinged: readonly boolean[]): Map<number, number[]> {
+/** Where the charge of an atom can go: to each of these, and how the atoms with double bonds are paired then. */
+type Shared = { to: number; pairs: ReadonlyMap<number, number> }[];
+/**
+ * The atoms with a lone pair that the charge of `n` can go to over the double bonds that run on from it: those with which, and without `n`, all
+ * that hold a double bond there can be paired again. `over`: the bonds on the way.
+ */
+function sharedWith(m: IdentityInput, n: number, pair: (atom: number, by: number) => boolean, over: (bond: number) => boolean = () => true): Shared {
   const on: { to: number; bond: number }[][] = m.atoms.map(() => []);
   m.bonds.forEach((b, bond) => { on[b.a].push({ to: b.b, bond }); on[b.b].push({ to: b.a, bond }); });
-  const free = (x: number) => m.atoms[x].el === "N" && !m.atoms[x].charge && on[x].every((b) => m.bonds[b.bond].order === 1 && !m.atoms[b.to].charge) && on[x].length + (m.atoms[x].hs ?? 0) === 3;
-  const found = new Map<number, number[]>();
-  let steps = 0;
-  const go = (x: number, bonds: number[], seen: number[]): void => {
-    for (const two of on[x]) {
-      if (m.bonds[two.bond].order !== 2 || m.bonds[two.bond].stereo || !ringed[two.to] || seen.includes(two.to) || (x !== n && !bondRinged[two.bond])) continue;
-      for (const one of on[two.to]) {
-        if (++steps > MOST_STEPS || m.bonds[one.bond].order !== 1 || seen.includes(one.to) || one.to === x) continue;
-        const path = [...bonds, two.bond, one.bond];
-        if (free(one.to) && ringed[one.to] !== ringed[n] && (ringed[n] || bondRinged[one.bond])) { if (!found.has(one.to)) found.set(one.to, path); }
-        else if (bondRinged[one.bond]) go(one.to, path, [...seen, two.to, one.to]);
-      }
-    }
-  };
-  go(n, [], [n]);
-  return found;
+  const twice = (x: number, all = true) => on[x].some((b) => m.bonds[b.bond].order > 1 && (all || over(b.bond)));
+  if (!twice(n)) return [];
+  const lonePair = (x: number) => !m.atoms[x].charge && !twice(x) && on[x].every((b) => b.to === n || !m.atoms[b.to].charge) && on[x].length + (m.atoms[x].hs ?? 0) === (/^(?:N|P|As)$/.test(m.atoms[x].el) ? 3 : /^(?:O|S|Se|Te)$/.test(m.atoms[x].el) ? 2 : -1);
+  const held = new Set([n]), ends = new Set<number>();
+  for (const x of held) for (const b of on[x]) {
+    // (an atom whose double bond is none of these keeps it)
+    if (over(b.bond) && twice(b.to, false)) held.add(b.to);
+    else if (x !== n && lonePair(b.to) && pair(b.to, b.bond)) ends.add(b.to);
+  }
+  held.delete(n);
+  return [...ends].flatMap((to) => {
+    const all = new Set([...held, to]);
+    const pairs = mostPairs(all, m.bonds.filter((b, i) => all.has(b.a) && all.has(b.b) && (over(i) || b.a === to || b.b === to)));
+    return pairs.size === all.size ? [{ to, pairs }] : [];
+  });
 }
-/** The N with a charge that a double bond to carbon shares with others. */
-const sharing = (m: IdentityInput): number[] => m.atoms.flatMap((a, i) => (a.el === "N" && a.charge === 1 && m.bonds.some((b) => b.order === 2 && (b.a === i || b.b === i)) ? [i] : []));
-const bondsInRings = (m: IdentityInput, ringed: readonly boolean[]): boolean[] => m.bonds.map((b, i) => ringed[b.a] && ringed[b.b] && inRing(m, i));
-/** Whether a charge on an N of a ring could as well be drawn on an N that the ring carries: which one the preferred name has it on is not known. */
-export function chargeOnGroupToo(m: IdentityInput): boolean {
-  const at = sharing(m);
-  if (!at.length) return false;
-  const ringed = ringedOf(m);
-  if (!at.some((n) => ringed[n])) return false;
-  const within = bondsInRings(m, ringed);
-  return at.some((n) => ringed[n] && overRing(m, n, ringed, within).size > 0);
+/**
+ * Whether a charge of an ion, in these drawings of it, could as well be on an atom that is no less senior (P-73.7 (c)) and has it in none of them, in the
+ * same ring, on it, in another or in a chain: the rules choose only between the places of one name (P-73.1.2.1), and which has the preferred name is not known.
+ */
+export function chargeElsewhereToo(drawings: readonly IdentityInput[]): boolean {
+  const [m] = drawings, ringed = ringedOf(m), rank = (x: number) => PARENT_ELEMENTS.indexOf(m.atoms[x].el);
+  const charged = (w: IdentityInput) => w.atoms.flatMap((a, i) => (a.charge === 1 ? [i] : []));
+  const named = new Set(drawings.flatMap((w) => charged(w).flatMap((n) => chargeWays(w, n, ringed, true).flatMap(charged))));
+  return charged(m).some((n) => rank(n) >= 0 && !m.bonds.some((b) => (b.a === n || b.b === n) && (m.atoms[other(b, n)].charge ?? 0) < 0)
+    && sharedWith(m, n, (x) => rank(x) >= 0 && rank(x) <= rank(n) && !named.has(x)).length > 0);
 }
 /** An ion with each charge that an N on a ring shares with one of the ring on that of the ring; in several ways where several N of the ring can have it, the same ones whichever it is drawn on. */
 function chargesInRings(m: IdentityInput): IdentityInput[] {
-  const ringed = ringedOf(m), at = sharing(m);
+  const ringed = ringedOf(m);
+  const at = m.atoms.flatMap((a, i) => (a.el === "N" && a.charge === 1 && m.bonds.some((b) => b.order === 2 && (b.a === i || b.b === i)) ? [i] : []));
   if (!at.length) return [m];
-  const within = bondsInRings(m, ringed);
-  const moved = (w: IdentityInput, n: number) => [...overRing(w, n, ringed, within)].map(([to, path]) => ({
-    to,
-    ion: { ...w, atoms: w.atoms.map((a, i) => (i === n ? { ...a, charge: 0 } : i === to ? { ...a, charge: 1 } : a)), bonds: w.bonds.map((b, i) => (path.includes(i) ? { ...b, order: 3 - b.order } : b)) },
-  }));
-  return at.reduce<IdentityInput[]>((ways, n) => ways.flatMap((w) => {
-    // (from the ring's N out to one that the ring carries, and from there to each N of the ring)
-    const over = ringed[n] ? moved(w, n).slice(0, 1).flatMap((o) => moved(o.ion, o.to)) : moved(w, n);
-    return over.length ? over.map((o) => o.ion) : [w];
+  const within = m.bonds.map((b, i) => ringed[b.a] && ringed[b.b] && inRing(m, i));
+  const moved = (w: IdentityInput, n: number) => sharedWith(w, n, (x, by) => w.atoms[x].el === "N" && within[by], (i) => !w.bonds[i].stereo && (within[i] || (w.bonds[i].order === 2 && (w.bonds[i].a === n || w.bonds[i].b === n)))).map(({ to, pairs }): IdentityInput => {
+    // (only the double bonds on the way from the one to the other change)
+    const change = new Set<number>();
+    for (let x = to; x !== n;) {
+      const y = pairs.get(x)!, before = w.bonds.findIndex((b, i) => b.order === 2 && !change.has(i) && (b.a === y || b.b === y));
+      change.add(w.bonds.findIndex((b) => (b.a === x && b.b === y) || (b.a === y && b.b === x))).add(before);
+      x = other(w.bonds[before], y);
+    }
+    return { ...w, atoms: w.atoms.map((a, i) => (i === n ? { ...a, charge: 0 } : i === to ? { ...a, charge: 1 } : a)), bonds: w.bonds.map((b, i) => (change.has(i) ? { ...b, order: 3 - b.order } : b)) };
+  });
+  const ways = at.reduce<IdentityInput[]>((all, n) => all.flatMap((w) => {
+    const ions = moved(w, n);
+    return ringed[n] || !ions.length ? [w, ...ions] : ions;
   }), [m]);
+  if (ways.length < 2) return ways;
+  // (an N with three bonds of rings has a charge only by the lambda convention, which the name does without where it can, P-73.4; and "9H-purin-1-ium" has the double bonds of
+  // a ring of six as they are drawn, where "1H-purin-9-ium" has not: that is no rule, and no such name is said to be the preferred one)
+  const sixes = smallestRings(m.atoms.length, m.bonds.map((b): [number, number] => [b.a, b.b])).filter((r) => r.length === 6);
+  const joint = (w: IdentityInput) => w.atoms.filter((a, i) => a.charge === 1 && m.bonds.filter((b, k) => within[k] && (b.a === i || b.b === i)).length > 2).length;
+  const least = (of: (w: IdentityInput) => number, all: readonly IdentityInput[]) => { const n = all.map(of), low = Math.min(...n); return all.filter((_, i) => n[i] === low); };
+  return least((w) => -sixes.filter((r) => likeBenzene(w, r)).length, least(joint, ways));
+}
+/** Whether a ring of six can have three double bonds of its own, with every other atom that holds one still holding one. */
+function likeBenzene(m: IdentityInput, ring: readonly number[]): boolean {
+  const all = new Set(m.bonds.flatMap((b) => (b.order > 1 ? [b.a, b.b] : []))), own = new Set(ring);
+  const paired = (on: ReadonlySet<number>) => mostPairs(on, m.bonds.filter((b) => on.has(b.a) && on.has(b.b))).size === on.size;
+  return ring.every((x) => all.has(x)) && paired(own) && paired(new Set([...all].filter((x) => !own.has(x))));
 }
 
 const LIKELY = (m: IdentityInput) => m.atoms.some((a, i) => a.el === "N" && a.charge === 1 && m.bonds.some((b) => b.order === 2 && (b.a === i || b.b === i)));

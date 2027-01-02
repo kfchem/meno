@@ -86,3 +86,40 @@ describe("the charge that an N of a ring and one on that ring share: on the one 
     expect(sameButForCharge(input("C[n+]1ccccc1N"), input("C[n+]1cccc(N)c1"))).toBe(false);
   });
 });
+
+describe("a charge that an atom of another ring or of a chain can have as well: which one the preferred name has it on is not said", () => {
+  const written = (smiles: string) => { const w = writeName(input(smiles)); return "name" in w ? [w.name, w.preferred] : w; };
+  it.each([
+    ["C[n+]1ccc(cc1)-c1ccc(N(C)C)cc1", "4-[4-(dimethylamino)phenyl]-1-methylpyridin-1-ium", false],
+    ["CN(C)c1ccc(cc1)C=Cc1cc[n+](C)cc1", "4-{2-[4-(dimethylamino)phenyl]ethen-1-yl}-1-methylpyridin-1-ium", false],
+    ["CN(C)C=Cc1cc[n+](C)cc1.[I-]", "4-[2-(dimethylamino)ethen-1-yl]-1-methylpyridin-1-ium iodide", false],
+    ["CN(C)c1ccc(cc1)C1=[N+](C)c2ccccc2C1(C)C", "2-[4-(dimethylamino)phenyl]-1,3,3-trimethyl-3H-indol-1-ium", false],
+    ["NC(=[NH2+])c1ccc(cc1)N(C)C", "4-(dimethylamino)benzene-1-carboximidamidium", false],
+    // (O and S give it to N, and to one of their own kind, P-73.7 (c))
+    ["CN(C)c1cc[o+]cc1", "4-(dimethylamino)pyrylium", false],
+    ["CSc1cc[s+]cc1", "4-(methylsulfanyl)thiopyrylium", false],
+    // (where no double bonds lead to the other N)
+    ["C[n+]1ccc(cc1)-c1cccc(N(C)C)c1", "4-[3-(dimethylamino)phenyl]-1-methylpyridin-1-ium", true],
+    ["C[n+]1ccc(cc1)Cc1ccc(N(C)C)cc1", "4-{[4-(dimethylamino)phenyl]methyl}-1-methylpyridin-1-ium", true],
+    ["CN(C)c1ccc(cc1)-[n+]1ccccc1", "1-[4-(dimethylamino)phenyl]pyridin-1-ium", true],
+    // (and N keeps it from O and S)
+    ["COc1cc[n+](C)cc1", "4-methoxy-1-methylpyridin-1-ium", true],
+    ["COc1ccc(cc1)C=Cc1cc[n+](C)cc1", "4-[2-(4-methoxyphenyl)ethen-1-yl]-1-methylpyridin-1-ium", true],
+  ])("%s is %s, preferred %s", (smiles, name, preferred) => expect(written(smiles)).toEqual([name, preferred]));
+});
+
+describe("the charge that two N of one ring share over its double bonds: one name however it is drawn (P-73.1.2.1, P-14.4)", () => {
+  const written = (smiles: string) => { const w = writeName(input(smiles)); return "name" in w ? w.name : w; };
+  it.each([
+    ["CCn1ccc[n+]1C", "CC[n+]1cccn1C", "1-ethyl-2-methyl-1H-pyrazol-2-ium"],
+    ["CCn1cc[n+](C)n1", "CC[n+]1ccn(C)n1", "1-ethyl-3-methyl-1H-1,2,3-triazol-3-ium"],
+    ["CCn1c2ccccc2c[n+]1C", "CC[n+]1c2ccccc2cn1C", "1-ethyl-2-methyl-1H-indazol-2-ium"],
+    ["C[n+]1ccn2ccccc12", "Cn1cc[n+]2ccccc12", "1-methylimidazo[1,2-a]pyridin-1-ium"],
+    // (between rings the one that leaves a ring of six its three double bonds)
+    ["C[n+]1ccc2c(c1)[nH]c1ccccc12", "CN1C=CC2=C3C=CC=CC3=[NH+]C2=C1", "2-methyl-9H-pyrido[3,4-b]indol-2-ium"],
+    ["Cn1cnc2c1nc[n+](C)c2N", "Cn1cnc2c1ncn(C)c2=[NH2+]", "6-amino-1,9-dimethyl-9H-purin-1-ium"],
+  ])("%s, %s", (one, other, name) => {
+    expect(sameButForCharge(input(one), input(other))).toBe(true);
+    expect([written(one), written(other)]).toEqual([name, name]);
+  });
+});

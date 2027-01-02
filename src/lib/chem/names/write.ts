@@ -18,7 +18,7 @@ import { NUMBER_FIRST } from "./table/lipids";
 import { ofSeniorAcid } from "./writeEsters";
 import { hydrideUnsettled } from "./writeHydrides";
 import { aminoAcidWritten, endOfAminoAcid, peptideWritten, type Groups } from "./writePeptides";
-import { chargeOnGroupToo, drawingsOf, ringedOf, sameButForCharge } from "./amidinium";
+import { chargeElsewhereToo, drawingsOf, ringedOf, sameButForCharge } from "./amidinium";
 import { flavyliumPlain, flavyliumWritten } from "./writeFlavylium";
 import { chargedFirst, discharged, drawnTwoWays, ionNamed, lettersUp, ionWritten, saltWritten, systemOf, type Charges, type Likeness } from "./writeSalts";
 import { hasRows, withRows } from "./writeRowsReplaced";
@@ -1784,10 +1784,13 @@ export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: L
 
 /** The same by rule alone, where the compound has a name of its own too. */
 function draftedByRule(input: IdentityInput, fourOnN: Charges = false, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean; way?: Way; bare?: boolean } | { none: string } {
-  const ways = fourOnN || seen || whole || cage || !input.atoms.some((a) => a.el === "N" && a.charge === 1) ? [] : drawingsOf(doublesDrawn(hydrogensFolded(input)));
+  const alone = !fourOnN && !seen && !whole && !cage && input.atoms.some((a) => a.charge === 1);
+  const drawn = alone ? doublesDrawn(hydrogensFolded(input)) : input;
+  const ways = alone && input.atoms.some((a) => a.el === "N" && a.charge === 1) ? drawingsOf(drawn) : [];
   // (one charge outside rings is settled where the ion is named, writeSalts.ts)
   const made = ways.length > 1 && ways.length <= MOST_DRAWINGS ? ofDrawings(ways.map((w) => draftedAsDrawn(w))) : draftedAsDrawn(ways[0] ?? input, fourOnN, seen, whole, cage);
-  return "name" in made && made.sure && ways.length && chargeOnGroupToo(ways[0]) ? { ...made, sure: false } : made;
+  if ("none" in made || !made.sure || !alone) return made;
+  return ways.length > MOST_DRAWINGS || chargeElsewhereToo(ways.length ? ways : [drawn]) ? { ...made, sure: false } : made;
 }
 
 /** How many drawings of one ion are named. */
