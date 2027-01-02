@@ -13,11 +13,13 @@ const is = (rows: readonly (readonly [string, string])[]) => it.each(rows)("%s",
 const refused = (names: readonly string[]) => it.each(names)("%s is not read", (name) => expect(read(name)).toEqual([]));
 
 describe("more hydrogens than the ring has places for (P-31.1.4.2.4)", () => {
-  refused(["trihydrofuran-2(3H)-one", "pentahydrofuran-2(3H)-one", "hydro-2-aminopurine"]);
+  refused(["trihydrofuran-2(3H)-one", "pentahydrofuran-2(3H)-one", "pentahydro-2H-pyran", "nonahydro-2H-quinolizine", "hydro-2-aminopurine"]);
   is([
     ["dihydrofuran-2(3H)-one", "O=C1CCCO1"],
     // (those said with the ketone counted too, as it is often written)
     ["tetrahydrofuran-2(3H)-one", "O=C1CCCO1"],
+    // (the nitrogen two rings share counted with the carbons, where the name gives no hydrogen of the ring)
+    ["decahydroquinolizine", "C1CCN2CCCCC2C1"],
   ]);
 });
 
