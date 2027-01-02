@@ -63,4 +63,20 @@ test.each([
   ["an ester of sulfur beside them", "CC(=O)OCC(SC(C)=O)COC(C)=O", "3-(acetyloxy)-2-(acetylsulfanyl)propyl acetate"],
 ])("the name stays one of an ester with groups: %s", (_, s, name) => expect(named(s)).toEqual({ name, preferred: false }));
 
+// (the number before the alcohol's group is that group's own: an acid with one acid group has no places to tell apart, P-65.6.3.3.2.1)
+test.each([
+  ["CC(=O)OC(C)OC(=O)CC", "1-(acetyloxy)ethyl propanoate", false],
+  ["CC(=O)O[C@@H](C)OC(=O)CC", "(1R)-1-(acetyloxy)ethyl propanoate", false],
+  ["CC(=O)OC(CC)OC(=O)c1ccccc1", "1-(acetyloxy)propyl benzoate", false],
+  ["CC(=O)OC(C)OC(=O)CCc1ccccc1", "1-(acetyloxy)ethyl 3-phenylpropanoate", false],
+  ["CC(OC(=O)OCC)OC(=O)CC", "1-[(ethoxycarbonyl)oxy]ethyl propanoate", true],
+  ["CC(OC(=O)OC(C)C)OC(=O)c1ccccc1", "1-({[(propan-2-yl)oxy]carbonyl}oxy)ethyl benzoate", true],
+  ["CC(Cl)OC(=O)CC", "1-chloroethyl propanoate", true],
+  ["CC(OCC)OC(=O)CC", "1-ethoxyethyl propanoate", true],
+])("two acids, or an acid and another group, on one carbon, P-65.6.3.3.3.2, P-65.6.3.3.4.2: %s", (s, name, preferred) => {
+  expect(named(s)).toEqual({ name, preferred });
+  const r = readName(name);
+  expect("stopped" in r ? r.stopped.said : r.readings.map((x) => x.identity)).toEqual([identity(fromSmiles(s) as never).text]);
+});
+
 test("an acid beside them is senior, P-41", () => expect(named("OC(=O)C(OC(C)=O)COC(C)=O")).toEqual({ name: "2,3-bis(acetyloxy)propanoic acid", preferred: true }));

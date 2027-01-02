@@ -508,6 +508,8 @@ export class Builder {
     const on = { from: name.core.from, to: name.core.to };
     out = this.each(out, (p) => {
       if (free ? p.esters.length <= all : p.esters.length !== all) this.stop(say.groupsForPlaces(all, p.esters.length, this.said(on.from, on.to)), groups.length ? { from: groups[0].from, to: groups[groups.length - 1].to } : on);
+      // (an acid with one acid group has no place to say for its ester, P-65.6.3.3.2.1: the 1 of "1-chloroethyl propanoate" is the ethyl group's own)
+      if (p.esters.length === 1 && groups.some((g) => g.either)) this.stop(say.noPlace(groups.find((g) => g.either)!.locants![0], this.said(on.from, on.to)), groups[0]);
       let ways: { p: Piece; left: number[] }[] = [{ p, left: p.esters.map((_, i) => i) }];
       for (const item of groups)
         ways = ways.flatMap(({ p: q, left }) => {
