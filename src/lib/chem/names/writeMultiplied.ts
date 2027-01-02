@@ -4,7 +4,7 @@
  */
 import { identity, symmetryOrbits, type IdentityInput } from "../identity";
 
-type Near = readonly (readonly { to: number; order: number }[])[];
+export type Near = readonly (readonly { to: number; order: number }[])[];
 /** The bond a like part hangs by: `x` its own atom, `y` the one of the middle. */
 export type Link = { x: number; y: number };
 
