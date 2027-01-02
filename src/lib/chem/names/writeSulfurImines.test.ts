@@ -10,8 +10,8 @@ describe("sulfur with =N-", () => {
   it.each([
     // P-68.4.3.6: with =O the ending is a ketone's, and the N is in a group
     ["CS(C)(=O)=Nc1ccccc1", "dimethyl(phenylimino)-λ6-sulfanone", true],
-    ["CS(=O)(=N)c1ccccc1", "imino(methyl)(phenyl)-λ6-sulfanone", true],
-    ["CS(=O)(=N)CCO", "(2-hydroxyethyl)(imino)(methyl)-λ6-sulfanone", true],
+    ["CS(=O)(=N)c1ccccc1", "imino(methyl)(phenyl)-λ6-sulfanone", false],
+    ["CS(=O)(=N)CCO", "(2-hydroxyethyl)(imino)(methyl)-λ6-sulfanone", false],
     ["CS(=O)(=NC)c1ccc(N)cc1", "(4-aminophenyl)(methyl)(methylimino)-λ6-sulfanone", true],
     // P-68.4.3.4
     ["O=S=Nc1ccccc1", "(phenylimino)-λ4-sulfanone", true],

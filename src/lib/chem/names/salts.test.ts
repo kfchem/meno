@@ -92,7 +92,7 @@ describe("salts written", () => {
     ["CC[NH+](CC)CC.[Cl-]", "N,N-diethylethanaminium chloride", true],
     ["[O-]C(=O)CCC(=O)[O-].[Na+].[K+]", "potassium sodium butanedioate", true],
     ["NCCN.Cl.Cl", "ethane-1,2-diamine dihydrochloride", false],
-    ["CCCC[N+](CCCC)(CCCC)CCCC.[F-]", "N,N,N-tributylbutan-1-aminium fluoride", true],
+    ["CCCC[N+](CCCC)(CCCC)CCCC.[F-]", "N,N,N-tributylbutan-1-aminium fluoride", false], // (no fluoride is marked as preferred)
     ["CC(C)[O-].[Na+]", "sodium propan-2-olate", false],
     ["OC(=O)CCC(=O)[O-].[K+]", "potassium 3-carboxypropanoate", true], // P-77.3.2
     ["NCCC(=O)[O-].[Ag+]", "silver 3-aminopropanoate", false],
