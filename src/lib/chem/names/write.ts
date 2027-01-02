@@ -22,7 +22,7 @@ import { sameButForCharge } from "./amidinium";
 import { flavyliumPlain, flavyliumWritten } from "./writeFlavylium";
 import { drawnTwoWays, lettersUp, ionWritten, saltWritten, type Charges, type Likeness } from "./writeSalts";
 import { withRows } from "./writeRowsReplaced";
-import { centreKey, likeParts, nearOf, stepInwards, type Link } from "./writeMultiplied";
+import { centreKey, likeParts, nearOf, stepInwards, type Link, type Split } from "./writeMultiplied";
 import { JOINING } from "./table/centres";
 import { numberAtHead, saidBis } from "./writeSeveral";
 import { smallNames } from "./writeSimple";
@@ -1782,7 +1782,7 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
     const first = parents.length || groups.length || light || fourOnN || seen || whole ? undefined : writer.principal;
     const many = first?.away != null && ESTERS.includes(first.rank) ? byRoad("esters of one diol", estersAlike(m)) ?? byRoad("different esters of one diol", estersMixed(m)) : null;
     if (many) return many;
-    const several = parents.length || groups.length || light || fourOnN || seen || whole || apart || cage ? null : orNull(() => multipliedName(m, writer));
+    const several = parents.length || groups.length || light || fourOnN || seen || whole || apart || cage || ofOneParent ? null : orNull(() => multipliedName(m, writer));
     if (several) return byRoad("multiplied", several);
     let { name, sure, way, bare }: { name: string; sure: boolean; way?: Way; bare?: boolean } = own ? writer.onAtoms(own) : writer.name();
     // (of its two hands the one whose first centre is R is written, P-93.1.3)
@@ -1925,6 +1925,18 @@ function chainWord(length: number): string {
 const armsWord = (parts: readonly string[], count: number): string =>
   `${times(count, parts.length > 1 || !/\d/.test(parts[0]))}(${parts.reduce((text, p) => text + (text && /^\d/.test(p) ? "-" : "") + p, "")})`;
 
+/** Whether the word of a middle is asked for now: it is taken from a name with one parent, so none with several is looked for. */
+let ofOneParent = false;
+const oneParent = <T>(make: () => T): T => {
+  const before = ofOneParent;
+  ofOneParent = true;
+  try {
+    return make();
+  } finally {
+    ofOneParent = before;
+  }
+};
+
 /** A middle: its centre's word, whether that has no groups of its own, and the parts of each arm from there out. */
 type Middle = { word: string; sure: boolean; bare: boolean; outer: readonly string[] };
 
@@ -1957,7 +1969,7 @@ function middleWord(m: IdentityInput, writer: Writer, middle: ReadonlySet<number
     if (like && row.length === 2 && ((el === "O" && !hs) || (el === "N" && hs === (double ? 0 : 1)))) return plain(centre(`*${el}${double ? "=" : ""}${el}*`));
   }
   const held = links.map((l) => l.x);
-  const made = new Set(held).size === count ? drafted(lettered(m, withSulfonic(m, (i) => middle.has(i) || held.includes(i), held))) : { none: "" };
+  const made = new Set(held).size === count ? oneParent(() => drafted(lettered(m, withSulfonic(m, (i) => middle.has(i) || held.includes(i), held)))) : { none: "" };
   const direct = "name" in made ? heldWord(made.name, count)?.replace(...METHYLENE_WITH_GROUPS) : null;
   if (direct && "name" in made) return { word: direct, sure: made.sure, bare: !!made.bare, outer: [] };
   const step = stepInwards(m, near, links);
@@ -1979,37 +1991,59 @@ function orNull<T>(make: () => T): T | null {
 
 /** The name of two or more parents all alike about one group (P-15.3, P-51.3): their places by primes, the group, and the parent as often as it is there. Null where the structure is not so, or its middle has no word. */
 function multipliedName(m: IdentityInput, writer: Writer): { name: string; sure: boolean } | null {
-  const { parents, top } = writer.naming;
+  const { parents } = writer.naming;
   const [whole] = parents;
   // (chains of carbon without an ending are no such parents, P-15.3.4.2; an ester's or a halide's words stand otherwise)
   if (!whole || (!whole.principal.length && whole.kind !== "ring" && whole.atoms.every((a) => m.atoms[a].el === "C")) || whole.principal.some((g) => g.away != null)) return null;
   // (rings without an ending: the one chosen may be the middle, and those about it are the ones multiplied, P-51.3.2.1)
-  const units = [whole.atoms, ...(whole.principal.length ? [] : writer.ringsLike(whole.atoms))];
-  const parts = units.map((u) => likeParts(m, u, whole.principal.flatMap((g) => g.atoms)));
-  const like = parts.find((l) => l);
-  if (!like || top !== like.links.length * whole.principal.length) return null;
-  const count = like.links.length, { half } = like;
-  const middle = middleWord(m, writer, like.middle, like.links);
+  const units = [...parents, ...(whole.principal.length ? [] : writer.ringsLike(whole.atoms).map((atoms) => ({ ...whole, atoms, principal: [] })))];
+  const splits = likeParts(m, units.map((w) => ({ atoms: w.atoms, groups: w.principal.flatMap((g) => g.atoms) })));
+  let made: Multiplied[] = [], count = 0;
+  for (const split of splits) {
+    if (made.length && split.links.length < count) break;
+    const one = orNull(() => multipliedBy(m, writer, units, split));
+    if (!one || made.some((o) => o.name === one.name) || !readsBack(one.name, m)) continue;
+    made.push(one);
+    count = split.links.length;
+  }
+  if (!made.length) return null;
+  // (the places of the links as low as they can be, P-45.2.2; then the first by the alphabet, P-15.3.3.2.1, and that is not said to be settled)
+  made = made.sort((p, q) => byLocant(p.place, q.place) || byLetters({ text: p.name } as Part, { text: q.name } as Part));
+  const [{ name, sure }] = made;
+  return { name, sure: sure && made.length === 1 && count === splits[0].links.length };
+}
+
+type Multiplied = { name: string; /** Where each parent is held. */ place: string; sure: boolean };
+
+/** The name of one way to cut a structure into like parents and a middle, before it is read back. */
+function multipliedBy(m: IdentityInput, writer: Writer, units: readonly Way[], { half: cut, links, middle: between }: Split): Multiplied | null {
+  const [whole] = units, count = links.length;
+  const middle = middleWord(m, writer, between, links);
   if (!middle) return null;
+  const half = { ...cut, ...lettered(m, cut) };
   const own = new Writer(half, false, half).name();
-  const way = own.way;
-  const isOne = (atoms: readonly number[]) => way!.atoms.length === atoms.length && way!.atoms.every((a) => atoms.includes(half.from[a]));
-  if (!way || ![...parents.map((w) => w.atoms), ...units].some(isOne)) return null;
+  const { way } = own;
+  if (!way || !units.some(({ atoms }) => way.atoms.length === atoms.length && way.atoms.every((a) => atoms.includes(half.from[a])))) return null;
   const at = way.atoms.indexOf(half.linked);
-  // (the one atom of a parent has no place to say, P-15.3.1.3 (a); of several N each would need its own)
-  if (at < 0 && way.principal.length !== 1) return null;
-  const place = at < 0 ? "N" : way.atoms.length > 1 ? way.locants[at] : "";
-  if (!/^(N|\d*)$/.test(place)) return null;
+  // (on N: with several of them the place its group is at stands beside each, P-15.3.2.2.2)
+  const held = at < 0 ? way.atoms.findIndex((a) => half.bonds.some((b) => (b.a === a && b.b === half.linked) || (b.b === a && b.a === half.linked))) : at;
+  if (held < 0) return null;
+  // (the one atom of a parent has no place to say, P-15.3.1.3 (a))
+  const place = at < 0 ? `N${way.principal.length > 1 ? way.locants[held] : ""}` : way.atoms.length > 1 ? way.locants[at] : "";
+  if (!/^N?\d*$/.test(place)) return null;
+  const primed = (places: string) => links.map((_, k) => places.split(",").map((p) => p.replace(/^N?\d*/, `$&${"'".repeat(k)}`)).join()).join();
+  // (the letters of hands on the parent itself stand before the whole name, each with the primes of its place, P-91.3)
+  const [, hands = "", word] = /^(?:\((\d+[RSEZ](?:,\d+[RSEZ])*)\)-)?(.*)$/.exec(own.name)!;
   const arms = middle.outer.length ? armsWord(middle.outer, count) : "";
-  const word = arms ? (middle.bare ? middle.word : bracketed(middle.word)) + arms : middle.word;
-  const start = place ? `${like.links.map((_, k) => place + "'".repeat(k)).join()}-` : "";
-  const name = start + (/^[a-z]+$/.test(word) && middle.bare ? word : bracketed(word)) + severalOf(own.name, count, !!own.bare);
+  const group = arms ? (middle.bare ? middle.word : bracketed(middle.word)) + arms : middle.word;
+  const name = (hands && `(${primed(hands)})-`) + (place && `${primed(place)}-`) + (/^[a-z]+$/.test(group) && middle.bare ? group : bracketed(group)) + severalOf(word, count, !!own.bare);
   // (a parent's own groups without their places, or a like ring among the groups of the middle: not settled here)
-  const settled = (own.bare || /\d/.test(own.name) || way.atoms.length === 1) && !way.open && (whole.principal.length > 0 || middle.bare || ![...like.middle].some((a) => writer.ringAtom(a)));
+  const settled = (own.bare || /\d/.test(word) || way.atoms.length === 1) && !way.open && (whole.principal.length > 0 || middle.bare || ![...between].some((a) => writer.ringAtom(a)));
   // (an acid with N beside its carboxy group is an amino acid, and those have names of their own, P-103.1)
-  const amino = m.atoms[like.links[0].y].el === "N" && whole.principal.some((g) => g.rank === CLASS.carboxylicAcid && g.carbon != null && whole.atoms.includes(g.carbon) && writer.beside(g.carbon, like.links));
-  // (no name of the text shows whether a double bond of ethene between two parts has its place beside E or Z)
-  return readsBack(name, m) ? { name, sure: own.sure && middle.sure && !/[EZ]\)-ethene-/.test(word) && settled && !amino && !writer.otherKind(whole.principal) } : null;
+  const amino = m.atoms[links[0].y].el === "N" && units[0].principal.some((g) => g.rank === CLASS.carboxylicAcid && g.carbon != null && whole.atoms.includes(g.carbon) && writer.beside(g.carbon, links));
+  // (a group of the principal class left among those of the middle, or a parent with hands and groups both, is not settled either;
+  // no name of the text shows whether a double bond of ethene between two parts has its place beside E or Z)
+  return { name, place, sure: own.sure && middle.sure && !/[EZ]\)-ethene-/.test(group) && settled && !amino && !(hands && !own.bare) && writer.naming.top === count * whole.principal.length && !writer.otherKind(whole.principal) };
 }
 
 /** A structure with the double bonds of its aromatic rings drawn. */
