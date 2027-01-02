@@ -247,6 +247,8 @@ class Writer {
     if (first != null) at[0] = first;
     if (at.includes(-2) || (x != null && at[f.joins[0].atom] !== x)) return null;
     const same = (i: number, x: number) => this.m.atoms[x].el === f.atoms[i].el && (this.m.atoms[x].charge ?? 0) === f.atoms[i].charge;
+    // (oxalic acid has a second: O with its hydrogen on a carbon with =O)
+    const acidOH = (i: number) => f.atoms[i].el === "O" && f.atoms[i].h > 0 && f.bonds.some((b) => (b.a === i || b.b === i) && f.bonds.some((o) => o.order === 2 && f.atoms[o.a].el !== f.atoms[o.b].el && [o.a, o.b].includes(b.a === i ? b.b : b.a)));
     const go = (): boolean => {
       for (const b of [...f.joins.map((j) => ({ a: -1, b: j.atom, order: j.order })), ...f.bonds, ...f.bonds.map((b) => ({ a: b.b, b: b.a, order: b.order }))]) {
         const from = b.a < 0 ? hub : at[b.a] >= 0 ? at[b.a] : null;
@@ -259,7 +261,7 @@ class Writer {
         }
         return false;
       }
-      return at.every((x, i) => x >= 0 && same(i, x) && ("ester" in row && row.ester && i === 0 ? !this.m.atoms[x].hs : this.holds(f.atoms[i], x, at, hub, "substitution" in row && !!row.substitution)));
+      return at.every((x, i) => x >= 0 && same(i, x) && ("ester" in row && row.ester && (i === 0 || acidOH(i)) ? !this.m.atoms[x].hs : this.holds(f.atoms[i], x, at, hub, "substitution" in row && !!row.substitution)));
     };
     if (!go()) return null;
     // (and no bond among them that the row has not: a cage is not its ring)

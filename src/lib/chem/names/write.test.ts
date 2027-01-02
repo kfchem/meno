@@ -266,3 +266,12 @@ describe("two like parents joined by a group (P-15.3, P-62.2.5)", () => {
     ["NCCNCCN", "N1-(2-aminoethyl)ethane-1,2-diamine"],
   ])("%s is %s: joined at the group itself, or one parent", (smiles, name) => expect(written(smiles)).toEqual({ name, preferred: true }));
 });
+
+describe("esters of oxalic acid (P-65.1.1.1, P-65.6.3.2)", () => {
+  it.each([
+    ["CCOC(=O)C(=O)OCC", "diethyl oxalate"],
+    ["COC(=O)C(=O)OCC", "ethyl methyl oxalate"],
+    ["CCOC(=O)C(=O)O", "ethoxy(oxo)acetic acid"],
+    ["CCOC(=O)c1ccccc1O", "ethyl 2-hydroxybenzoate"],
+  ])("%s is %s", (smiles, name) => expect(written(smiles)).toEqual({ name, preferred: true }));
+});
