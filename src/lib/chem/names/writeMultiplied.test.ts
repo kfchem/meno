@@ -24,6 +24,7 @@ describe("a simple group between two parents (P-15.3.1.2.1)", () => {
     ["P-15.3.2.4.1", "Brc1ccc(Oc2ccc(Br)cc2)cc1", "1,1'-oxybis(4-bromobenzene)"],
     ["P-15.3.2.4.1", "OC(=O)c1ccc(Cc2ccc(C(=O)O)c(Cl)c2)cc1Cl", "4,4'-methylenebis(2-chlorobenzoic acid)"],
     ["P-15.3.2.3", "[SiH3]CC[SiH3]", "(ethane-1,2-diyl)bis(silane)"],
+    ["P-15.3.2.1", "C1CCCCCN(CCCCC1)CN1CCCCCCCCCCC1", "1,1'-methylenebis(1-azacyclododecane)"],
     ["P-15.3.1.3", "C1CN(CCN2CCOCC2)CCO1", "4,4'-(ethane-1,2-diyl)dimorpholine"],
   ])("%s: %s is %s", (_, s, name) => expect(named(s)).toEqual({ name, preferred: true }));
 });
@@ -53,6 +54,7 @@ test.each([
   ["Nc1cc(Cc2ccc(Br)c(N)c2)ccc1Br", "3,3'-methylenebis(6-bromoaniline)"],
   ["OC(=O)CN(CC(=O)O)CC(=O)O", "2,2',2''-nitrilotriacetic acid"],
   ["OC(=O)C(Cl)OC(Cl)C(=O)O", "2,2'-oxybis(chloroacetic acid)"],
+  ["Oc1ccc(/C=C/c2ccc(O)cc2)cc1", "4,4'-[(1E)-ethene-1,2-diyl]diphenol"],
 ])("%s is %s, not said to be preferred", (s, name) => expect(named(s)).toEqual({ name, preferred: false }));
 
 test.each([

@@ -1677,6 +1677,9 @@ function heldWord(name: string, count: number): string | null {
 /** Words that "di" and "tri" would make another parent's: "disilane" is H3Si-SiH3 (P-15.3.2.3). */
 const ROW_WORDS = new RegExp(`^(?:${TABLE.filter((r) => r.kind === "atom stem").map((r) => `${bare(r.word)}ane`).join("|")}|disilane|phosphonic acid)$`);
 
+/** A ring by replacement: "bis(1-azacyclododecane)", where "diaza" would be two atoms of one ring (P-15.3.2.1, P-16.3.6). */
+const REPLACED_RING = /^(?:[\d,]+-)?[a-z]*(?:aza|oxa|thia)[a-z]*cyclo/;
+
 /** The classes of the esters that are multiplied. */
 const ESTERS: readonly number[] = [CLASS.carboxylicEster, CLASS.sulfonateEster, CLASS.carbonicEster];
 
@@ -1706,7 +1709,7 @@ function estersAlike(m: IdentityInput): { name: string; sure: boolean } | null {
 
 /** A word so often: with groups of its own "bis"; with places, brackets or a number at its head "di" and brackets (P-16.3.4, P-16.3.5). */
 function severalOf(text: string, count: number, bare: boolean): string {
-  if (!bare || ROW_WORDS.test(text)) return times(count, true) + bracketed(text);
+  if (!bare || ROW_WORDS.test(text) || REPLACED_RING.test(text)) return times(count, true) + bracketed(text);
   return times(count, false) + (/^[a-z]+( acid)?$/.test(text) && !NUMBER_FIRST.test(text) ? text : bracketed(text));
 }
 
@@ -1804,9 +1807,10 @@ function multipliedName(m: IdentityInput, writer: Writer): { name: string; sure:
   const name = start + (/^[a-z]+$/.test(word) && middle.bare ? word : bracketed(word)) + severalOf(own.name, count, !!own.bare);
   // (a parent's own groups without their places, or a like ring among the groups of the middle: not settled here)
   const settled = (own.bare || /\d/.test(own.name) || way.atoms.length === 1) && !way.open && (whole.principal.length > 0 || middle.bare || ![...like.middle].some((a) => writer.ringAtom(a)));
+  // (no name of the text shows whether a double bond of ethene between two parts has its place beside E or Z)
   // (an acid with N beside its carboxy group is an amino acid, and those have names of their own, P-103.1)
   const amino = m.atoms[like.links[0].y].el === "N" && whole.principal.some((g) => g.rank === CLASS.carboxylicAcid && g.carbon != null && whole.atoms.includes(g.carbon) && writer.beside(g.carbon, like.links));
-  return readsBack(name, m) ? { name, sure: own.sure && middle.sure && settled && !amino && !writer.otherKind() } : null;
+  return readsBack(name, m) ? { name, sure: own.sure && middle.sure && !/[EZ]\)-ethene-/.test(word) && settled && !amino && !writer.otherKind() } : null;
 }
 
 /** A peptide's name, or by `aminoAcidWritten` that of an amino acid alone, before it is read back; null where the structure is none, or a group on it has no name. */
