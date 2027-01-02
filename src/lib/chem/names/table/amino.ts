@@ -61,7 +61,10 @@ export const NITROGEN_LETTERS: Readonly<Record<string, string>> = { ...GREEK_LET
 const GREEK = /\u03b2/;
 const rows = (stem: string, acid: string, rule: string, old: boolean | undefined, amide: boolean, made: (end: string) => { structure: string; locants: string[] }): Row[] => {
   const row = (word: string, by: string, end: string, more: Partial<Row> = {}): Row => ({ word, kind: "functional", ...made(end), amino: true, rule: by, status: old ? "read" : "general", source: "read", ...more });
-  return [row(acid, rule, "O"), row(`${stem}at(e)`, "P-103.2.6", "O", { ester: true }), ...(amide ? [row(`${stem}amide`, "P-103.2.7", "N")] : [])];
+  // (the hydrazide is the amide with one more N, and that N is N': P-66.3.3.1)
+  const { structure, locants } = made("N");
+  const hydrazide = { structure: `${structure}N`, locants: [...locants, "N'"], also: { "N'1": "N'" } };
+  return [row(acid, rule, "O"), row(`${stem}at(e)`, "P-103.2.6", "O", { ester: true }), ...(amide ? [row(`${stem}amide`, "P-103.2.7", "N"), row(`${stem}ohydrazide`, "P-66.3.1.2.4", "N", hydrazide)] : [])];
 };
 
 /** The nitrogens of a row by the letters of their carbons too, where its locants are numbers: "N\u03b5" of lysine is N6; its first has the letter of the centre. Those of arginine have numbers too. */
@@ -145,7 +148,7 @@ export const AMINO_ACIDS: Row[] = ([
   // (the letter first: it is what is written)
   ...rows("\u03b2-alanin", "\u03b2-alanine", LESS, false, false, (end) => ({ structure: `NCCC(=O)${end}`, locants: ["N", "3", "2", "", "", ""] })),
   ...rows("beta-alanin", "beta-alanine", LESS, false, true, (end) => ({ structure: `NCCC(=O)${end}`, locants: [end === "N" ? "N3" : "N", "3", "2", "", "", end === "N" ? "N1" : ""] })),
-  ...rows("prolin", "proline", COMMON, false, true, (end) => ({ structure: `N1CCC[C@H]1C(=O)${end}`, locants: ["1", "5", "4", "3", "2", "", "", end === "N" ? "N" : ""] })).map((r) => (r.word === "prolinamide" ? r : { ...r, also: { N: "1" } })),
+  ...rows("prolin", "proline", COMMON, false, true, (end) => ({ structure: `N1CCC[C@H]1C(=O)${end}`, locants: ["1", "5", "4", "3", "2", "", "", end === "N" ? "N" : ""] })).map((r) => (/^prolin(?:amide|ohydrazide)$/.test(r.word) ? r : { ...r, also: { N: "1" } })),
   ...rows("pyroglutam", "pyroglutamic acid", USE, true, false, () => ({ structure: "N1C(=O)CC[C@H]1C(=O)O", locants: ["1", "5", "", "4", "3", "2", "", "", ""] })).filter((r) => r.ester),
   ...alone,
   ...CHANGED,
@@ -157,6 +160,8 @@ export const BOTH_HANDS = "DL-";
 export const UNKNOWN_HAND = "\u03be-";
 /** The last word of a chain that ends in an alcohol or an aldehyde: the amino acid's own, its last "e" gone, and "tryptophan" has none (P-103.2.8). */
 export const NO_ACID_END = /(?:in|tryptophan)(?:ol|al)$/;
+/** The last word that is an amino acid's hydrazide (P-66.3.1.2.4, P-103.2.7). */
+export const HYDRAZIDE_END = /ohydrazide$/;
 /** The acyl group of an amino acid in a peptide's name (P-103.2.5): `acid` is its acid's word; `common`: one of Table 10.4, whose L is not said in a peptide (P-103.3.4); `by`: the locant of the carbon that acylates, its first where none is given; `front`: groups its word holds. */
 export type AminoAcyl = { word: string; acid: string; common: boolean; by?: string; front?: string };
 
@@ -196,7 +201,7 @@ export const ALCOHOL = /^ ?alcohol$/i;
 /** What follows a peptide's name and is its last residue's (P-103.2.6). */
 export const LAST_WORDS = / (?:ester|\S*(?:am|anil)ide\)?)$/i;
 /** The last words of a peptide whose L is not said (P-103.3.4): the acids of Table 10.4, their esters and amides. */
-export const COMMON_LAST: ReadonlySet<string> = new Set([...AMINO.filter((a) => !a.rule), { stem: "glycin", acid: undefined }, { stem: "prolin", acid: undefined }].flatMap(({ stem, acid = `${stem}e` }) => [acid, `${stem}ate`, `${stem}amide`, `${stem}al`, `${stem}ol`, `${stem}onitrile`]));
+export const COMMON_LAST: ReadonlySet<string> = new Set([...AMINO.filter((a) => !a.rule), { stem: "glycin", acid: undefined }, { stem: "prolin", acid: undefined }].flatMap(({ stem, acid = `${stem}e` }) => [acid, `${stem}ate`, `${stem}amide`, `${stem}ohydrazide`, `${stem}al`, `${stem}ol`, `${stem}onitrile`]));
 
 const CHIRAL = [...new Set(AMINO_ACIDS.filter((r) => r.structure!.includes("@")).map((r) => r.word.replace("(e)", "e")))].sort((a, b) => b.length - a.length).join("|");
 const HAND_FIRST = new RegExp(`^((?:.*-)?)(DL|[DL])-((?:\\d|(?:${Object.keys(GREEK_LETTERS).join("|")}|[\u03b1-\u03c9]|[NOSpmo]|Se)(?=[-(,\\d]))(?:(?!-(?:DL|[DL])-).)*?[a-z)])-?(${CHIRAL})$`, "i");
