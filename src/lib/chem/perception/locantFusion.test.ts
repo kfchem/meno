@@ -30,7 +30,20 @@ describe("the rule that decided the numbers", () => {
     ["none that is open: the skeleton of carbazole", "CCCCCCNCCCCCC", "0-1 1-2 2-3 3-4 4-5 5-0 5-6 6-7 7-8 8-4 8-9 9-10 10-11 11-12 12-7", null],
     ["a nitrogen where rings meet beside another: indolo[1,2-b]cinnoline", "NCCCCNCCCCCCCCCCC", "0-1 1-2 2-3 3-4 4-5 5-0 4-6 6-7 7-8 8-5 1-9 9-10 10-11 11-12 12-2 7-13 13-14 14-15 15-16 16-8", "P-25.3.3.1.2 (d)"],
     ["fewest rings in the lower left: five rings, one of them of seven", "CCCCCCCCCCCCCNCCCCCNCN", "0-1 1-2 2-3 3-4 4-5 5-0 2-6 6-7 7-8 8-9 9-10 10-3 9-11 11-12 12-13 13-14 14-10 13-15 15-16 16-17 17-18 18-14 7-19 19-20 20-21 21-8", "P-25.3.2.3.3 (c)"],
+    // (the two rings of six may also lie either side of a level side of the ring of eight: 1-4 are then its own atoms, and 4a, 8a, 8b come before 4a, 8a, 9a)
+    ["a ring of eight that may lie another way: benzo[3,4]cycloocta[1,2-f][1,3]benzodioxole", "CCCCCCOCOCCCCCCCCCC", "1-14 1-0 2-9 2-0 3-0 4-3 5-8 5-4 6-4 7-6 8-7 9-5 10-2 11-10 12-11 13-12 14-15 14-13 16-18 16-15 17-1 18-17", "P-25.3.2.3.1"],
+    ["a ring of eight whose other way changes nothing: benzo[3,4]cycloocta[1,2-b]thiophene", "CCCCCSCCCCCCCCC", "1-10 1-0 2-5 2-0 3-0 4-3 5-4 6-2 7-6 8-7 9-8 10-11 10-9 12-14 12-11 13-1 14-13", null],
   ])("%s", (_, els, pairs, by) => expect(decidedBy(els, pairs)).toBe(by));
+});
+
+describe("carbon atoms inside a fused system", () => {
+  it("do not count with the fusion atoms at its edge, which are the lowest they can be first (P-25.3.3.1.2 (c), P-25.3.3.3.2)", () => {
+    // (3a,3b,3c,3d,6a,7a,10a,11a,13a at the edge, not 3a,3b,3c,3d,6a,8a,9a,12a,13a, which would have the atom inside at 3b^1, before 3c^1)
+    const bonds = "1-4 1-0 2-0 3-2 4-19 4-3 6-9 6-5 7-5 8-7 9-18 9-8 11-17 11-10 12-6 12-10 13-10 14-20 14-13 15-13 16-15 17-16 18-11 19-12 20-22 20-19 21-1 22-21".split(" ").map((p) => p.split("-").map(Number)).map(([a, b]) => ({ a, b }));
+    const said = byRule([..."OCCOCOCCOCCCCCCNCCCCCCC"], bonds)?.split(" ") ?? [];
+    expect(said.filter((b) => b.includes("N"))).toEqual(["10a-N10", "9-N10"]);
+    expect(said.filter((b) => b.includes("^"))).toEqual(["10a-3c^1", "3c-3c^1", "3c^1-7a"]);
+  });
 });
 
 describe("three rings about a ring of seven, which the usual shapes cannot draw (P-25.3.2.3.2)", () => {
