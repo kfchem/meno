@@ -60,6 +60,8 @@ export const NUCLEOTIDES: Readonly<Record<string, string>> = {
 export const RESIDUES: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(NUCLEOTIDES).map(([stem, of]) => [`${stem.replace(/yl$/, "")}ylyl`, of]));
 /** The sugar of them all, as its group; the hydrogens an acid's ester says it has; the phosphoric acids by their phosphorus atoms (P-106.2). */
 export const RIBOSYL = "beta-D-ribofuranosyl";
+/** The same sugar with the one place turned that a nucleoside's own name can leave without oxygen: thymidine's 2'. */
+export const TURNED = { at: 2, sugar: "beta-D-arabinofuranosyl" } as const;
 export const HYDROGENS: Readonly<Record<string, number>> = { hydrogen: 1, dihydrogen: 2, trihydrogen: 3, tetrahydrogen: 4, pentahydrogen: 5, hexahydrogen: 6 };
 export const PHOSPHATES: Readonly<Record<string, number>> = { phosphate: 1, monophosphate: 1, diphosphate: 2, triphosphate: 3, tetraphosphate: 4, pentaphosphate: 5, pyrophosphate: 2 };
 export const PHOSPHATE = "phosphate";
