@@ -56,6 +56,8 @@ describe("a chain with four units of other atoms than carbon or more (P-51.4.1.1
     ["CCCOCCOCCOCC[S+](C)CC", "3-methyl-6,9,12-trioxa-3-thiapentadecan-3-ium"],
     ["CCC[S+](C)CCOCCOCC[S+](C)CCC", "4,13-dimethyl-7,10-dioxa-4,13-dithiahexadecane-4,13-diium"],
     ["COCCOCCOCC[P+](C)(C)CCO.[Br-]", "13-hydroxy-11,11-dimethyl-2,5,8-trioxa-11-phosphatridecan-11-ium bromide"],
+    // (a chain with more oxygens and no cation is not the parent)
+    ["COCCOCCOCCOC(C[S+](C)C)COCCOC", "12-[(2-methoxyethoxy)methyl]-14-methyl-2,5,8,11-tetraoxa-14-thiapentadecan-14-ium"],
     // (one on nitrogen comes before it, P-73.7 (c))
     ["C[S+](C)CCOCCOCCOCC[N+](C)(C)C", "2-(2-{2-[2-(dimethylsulfaniumyl)ethoxy]ethoxy}ethoxy)-N,N,N-trimethylethan-1-aminium"],
     // (and the charge of an imidazolium ion is on either N: one name)
