@@ -454,10 +454,12 @@ function spiroCandidates(c: Ctx, sys: { atoms: number[]; rings: number[] }): Can
   });
 }
 
-/** The letters of a part's word and then its numbers: the order of the parts (P-24.5.1). */
+/** The letters of a part's word and then its numbers, the order of the parts (P-24.5.1): the places of its heteroatoms as a set, [3,1] before [2,3] (P-24.5.3), then as they stand. */
 function inWords(p: string, q: string): number {
   const [l, m] = [p, q].map((w) => w.replace(/[^a-z]/g, ""));
-  return l < m ? -1 : l > m ? 1 : compareKeys((p.match(/\d+/g) ?? []).map(Number), (q.match(/\d+/g) ?? []).map(Number));
+  const numbers = (w: string) => (w.match(/\d+/g) ?? []).map(Number);
+  const asSets = (w: string) => numbers(w.replace(/\[[\d,]+\]/g, (set) => numbers(set).sort((i, j) => i - j).join()));
+  return l < m ? -1 : l > m ? 1 : compareKeys(asSets(p), asSets(q)) || compareKeys(numbers(p), numbers(q));
 }
 
 /**

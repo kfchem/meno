@@ -14,6 +14,7 @@ const WRITTEN: [rule: string, name: string, smiles: string, preferred?: boolean]
   ["P-24.3.1", "9,9'-spirobi[fluorene]", "c1ccc2c(c1)-c1ccccc1C21c2ccccc2-c2ccccc12"],
   ["P-24.3.1", "9,9'-spirobi[fluoren]-2-amine", "Nc1ccc2c(c1)C1(c3ccccc3-2)c2ccccc2-c2ccccc12"],
   ["P-24.3.1", "2,2',7,7'-tetrabromo-9,9'-spirobi[fluorene]", "Brc1ccc2c(c1)C1(c3cc(Br)ccc3-2)c2cc(Br)ccc2-c2ccc(Br)cc12"],
+  ["P-24.5.3", "spiro[[3,1]benzothiazine-7,6'-[2,3]benzothiazine]", "N1=CSC=C2C1=CC1(C=C2)C=CC=2C(C=NSC2)=C1"],
   ["P-24.3.2", "1,1'-spirobi[indene]", "C1=CC2(c3ccccc13)C=Cc1ccccc12"],
   ["P-24.3.2", "1H,1'H-2,2'-spirobi[naphthalene]", "C1c2ccccc2C=CC12C=Cc1ccccc1C2"],
   ["P-24.3.2", "3H,3'H-2,2'-spirobi[[1]benzothiophene]", "C1c2ccccc2SC12Cc1ccccc1S2"],

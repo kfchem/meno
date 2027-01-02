@@ -222,7 +222,7 @@ function joined(start: string, endings: readonly Ending[], stem: boolean): strin
 /** Whether its two centres are R and S: like ones are senior (P-44.4.1.12.2). */
 const centresOf = (p: Named) => p.marks.replace(/[EZ]/g, "");
 const unlike = (p: Named) => (/^(RS|SR)$/.test(centresOf(p)) ? 1 : 0);
-type Named = Part & { count: number; set: number[][]; order: number[][]; hands: number[]; marks: string; chain: string; /** The places of its isotopes, and of the groups that have any (P-82.5.2). */ nuclides: number[][][] };
+type Named = Part & { count: number; set: number[][]; order: number[][]; /** R before S, of the centres there are without isotopes, then of those they make (P-82.5.1). */ hands: number[][]; marks: string; chain: string; /** The places of its isotopes, and of the groups that have any (P-82.5.2). */ nuclides: number[][][] };
 
 /** More atoms than this are not named: every atom is held against every other to find the like ones. */
 const MOST_ATOMS = 1000;
@@ -236,6 +236,8 @@ class Writer {
   private readonly near: { to: number; order: number; bond: number }[][];
   readonly centres = new Map<number, string>();
   private readonly sides = new Map<number, string>();
+  /** The centres there would not be without the isotopes: numbered after these (P-82.5.1). */
+  private readonly byIsotopes: ReadonlySet<number>;
   /** The bonds an aromatic ring may have single or double, once they are asked for. */
   private either?: ReadonlySet<string>;
   readonly naming: Naming;
@@ -264,9 +266,11 @@ class Writer {
         // (a hand drawn whose letter hangs on one not drawn: a name without it would leave it out)
         if (i < own && "why" in r && r.why === "open") throw new NoName(say.noConfiguration);
       }
+    const without = heavy && this.centres.size ? cipLabels({ ...m, groups: undefined }).centres : null;
+    this.byIsotopes = new Set(without ? [...this.centres.keys()].filter((i) => !stated(without.get(i) ?? {})) : []);
     this.saidAt = seen.placed;
     if (seen.linked != null) this.mark = m.atoms.length - 1;
-    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, prefixed: seen.prefixed, only: seen.only, linked: seen.linked, apart, orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: this.centres, bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants), cage ? undefined : (atoms, number) => this.bridgedPart(atoms, number), cage ? (atoms, locants) => this.fusedName(atoms, locants) : undefined);
+    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, prefixed: seen.prefixed, only: seen.only, linked: seen.linked, apart, orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: new Map([...this.centres].filter(([i]) => !this.byIsotopes.has(i))), bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants), cage ? undefined : (atoms, number) => this.bridgedPart(atoms, number), cage ? (atoms, locants) => this.fusedName(atoms, locants) : undefined);
     const why = "stopped" in naming ? (typeof naming.stopped === "object" ? say.noClass(naming.stopped.name) : naming.stopped === "charge" ? say.noIons : naming.stopped === "not built" ? say.noRing : say.tooLarge) : null;
     // (on a parent of a class the rings need no name of their own, but a group's do)
     if (why && !parented) throw new NoName(why);
@@ -820,16 +824,17 @@ class Writer {
         const l = this.sides.get(n.bond);
         const to = at.findIndex((p) => p.a === n.to);
         if (!l || n.to === from || (to >= 0 && to < i)) return [];
-        return [{ locant: to > i + 1 && to < size && locant ? at[to].locant : locant, l, out: to < 0 || to >= size }];
+        return [{ locant: to > i + 1 && to < size && locant ? at[to].locant : locant, l, out: to < 0 || to >= size, late: false }];
       });
-      return [...(own ? [{ locant, l: own, out: false }] : []), ...sides];
+      return [...(own ? [{ locant, l: own, out: false, late: this.byIsotopes.has(a) }] : []), ...sides];
     }).sort((p, q) => byLocant(p.locant || "1", q.locant || "1"));
     // (a letter without a number could be taken for a double bond of the chain or ring itself: then there is no name, but for the rings that are aromatic by their word)
     const ofItsOwn = way?.atoms.some((a) => this.near[a].some((n) => n.order === 2 && way.atoms.includes(n.to)));
     if (size && marks.some((k) => !k.locant) && ofItsOwn && (way!.kind !== "ring" || /hydro|-en|ep|oc|on|ec/.test(core.replace(/carbo.*$/, ""))) && this.outside(at.slice(size))) throw new NoName(say.noConfiguration);
     const between = text && /^(?:[\d\u03bb]|a?s-)/.test(core) ? "-" : "";
     const own = this.heavy ? this.spotted(spots, inside, from, ending) : [];
-    const needed = !!this.heavy && placesNeeded(this.heavy, own);
+    // (and all places are said where the part has any without its isotopes, P-82.6.2: "1,1,1-trifluoro(2-2H1)ethane")
+    const needed = !!this.heavy && (/\d/.test(core.replace(/\[[^\]]*\]/g, "")) || items.some((i) => /^\d/.test(i.locant) && placed(i.locant)) || placesNeeded(this.heavy, own));
     const symbol = this.heavy ? symbols(this.heavy, own, needed, byLocant) : "";
     const heavyItems = items.filter((i) => i.part.heavy).map((i) => i.locant);
     const nuclides = (this.heavy ? placesOf(this.heavy, own) : [[]]).map((l, i) => (i ? l : [...l, ...heavyItems]).map(rank).sort(compare));
@@ -854,13 +859,13 @@ class Writer {
       plain: !grouped && !hand && !/\d/.test(core) && (prefix || !/[\s-]/.test(core)),
       grouped,
       // (of an amide without a place no name of the text shows the brackets)
-      sure: items.every((i) => i.part.sure) && !(enclosed && spots.some((s) => !way?.atoms.includes(s.atom))) && !marks.some((k) => k.out) && !(symbol && /hydro|\[|-[\d,]*(?:[ab]\b|bi)/.test(core)),
+      sure: items.every((i) => i.part.sure) && !(enclosed && spots.some((s) => !way?.atoms.includes(s.atom))) && !marks.some((k) => k.out) && !/[(,]N/.test(symbol) && !(symbol && !needed && items.some((i) => placed(i.locant))) && !(symbol && /hydro|\[|-[\d,]*(?:[ab]\b|bi)/.test(core)),
       heavy: !!symbol || items.some((i) => i.part.heavy) || [...ending].some((a) => this.heavy?.at.has(a)),
       nuclides,
       count: items.length,
       set: items.map((i) => rank(i.locant)).sort(compare),
       order: order.map(rank),
-      hands: marks.map((k) => (/[RrZ]/.test(k.l) ? 0 : 1)),
+      hands: [false, true].map((late) => marks.filter((k) => k.late === late).map((k) => (/[RrZ]/.test(k.l) ? 0 : 1))),
       marks: marks.map((k) => k.l).join(""),
       chain: way ? [...way.atoms].sort((p, q) => p - q).join() : "",
     };
@@ -887,7 +892,7 @@ class Writer {
     const lists = (p: number[][], q: number[][]) => p.map((x, i) => (q[i] ? compare(x, q[i]) : 0)).find((d) => d) ?? 0;
     const by = (p: Named, q: Named) => q.count - p.count || lists(p.set, q.set) || lists(p.order, q.order);
     const nuclides = (p: Named, q: Named) => p.nuclides.map((n, i) => lists(n, q.nuclides[i] ?? [])).find((x) => x) ?? 0;
-    const sorted = [...all].sort((p, q) => by(p, q) || (letters(p) < letters(q) ? -1 : letters(p) > letters(q) ? 1 : 0) || unlike(p) - unlike(q) || compare(p.hands, q.hands) || nuclides(p, q) || (p.text < q.text ? -1 : 1));
+    const sorted = [...all].sort((p, q) => by(p, q) || (letters(p) < letters(q) ? -1 : letters(p) > letters(q) ? 1 : 0) || unlike(p) - unlike(q) || compare(p.hands[0], q.hands[0]) || nuclides(p, q) || compare(p.hands[1], q.hands[1]) || (p.text < q.text ? -1 : 1));
     const first = sorted[0];
     // (chains that differ in configuration alone: built for double bonds, and for up to two centres each beside the same double bonds; not for a stated centre against one that is not, P-44.4.1.12)
     const built = (p: Named) => p.marks.length === first.marks.length && /^[RS]{0,2}$/.test(centresOf(p)) && (!centresOf(p) || p.marks.replace(/[^EZ]/g, "") === first.marks.replace(/[^EZ]/g, ""));
