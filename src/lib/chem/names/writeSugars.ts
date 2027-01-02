@@ -14,7 +14,7 @@ import { ACETAL_WORDS, ANOMERS, ARROW, KEPT_ALDITOLS, NEU5AC, SUGAR_ENDS as END 
 
 type Part = { text: string; plain: boolean; grouped: boolean };
 /** What ./write gives: a group's name, the words for a number of them, brackets, and a name's letters for the alphabet. */
-export type Groups = { part: (x: number, from: number) => Part; times: (n: number, grouped: boolean) => string; bracketed: (text: string) => string; letters: (p: Part) => string };
+export type Groups = { part: (x: number, from: number) => Part; times: (n: number, grouped: boolean) => string; bracketed: (text: string) => string; letters: (p: Part) => string; /** E or Z of the double bond of two atoms, null where it has none. */ side: (a: number, b: number) => string | null };
 
 class NoSugar extends Error {}
 const none = (said: string): never => {
@@ -23,7 +23,7 @@ const none = (said: string): never => {
 
 type Kind = "ose" | "itol" | "onic";
 /** A chain that is a sugar: its atoms by their places (from 1), its anomeric or carbonyl place (0, none), the place its ring closes at (0, a chain). */
-type Unit = { at: number[]; kind: Kind; carbonyl: number; closes: number; ringAtom: number; exo: number | null; uronic: boolean; /** The acid of a ketose, COOH at 1 and the anomeric centre at 2. */ ulosonic: boolean; en: boolean };
+type Unit = { at: number[]; kind: Kind; carbonyl: number; closes: number; ringAtom: number; exo: number | null; uronic: boolean; /** The acid of a ketose, COOH at 1 and the anomeric centre at 2. */ ulosonic: boolean; /** The lower place of its one double bond (0, none). */ en: number };
 type Item = { places: number[]; word: string; on: "O" | ""; part: Part; pairs?: boolean };
 
 const THIO = Object.keys(IN_PLACE_OF_O).find((w) => IN_PLACE_OF_O[w] === "S")!;
@@ -99,21 +99,26 @@ function unitOf(m: IdentityInput, near: readonly { to: number; order: number }[]
   const place = (x: number, not: number) => at.findIndex((a, i) => i > 0 && i !== not && near[x].some((y) => y.to === a));
   const acid = (i: number) => off(i).length === 2 && off(i).some((x) => x.order === 2 && m.atoms[x.to].el === "O") && off(i).some((x) => x.order === 1);
   const carbonyl = (i: number) => !acid(i) && (off(i).length === 2 || (off(i).length === 1 && off(i)[0].order === 2 && m.atoms[off(i)[0].to].el === "O"));
-  const en = m.bonds.some((b) => b.order === 2 && ((b.a === at[1] && b.b === at[2]) || (b.b === at[1] && b.a === at[2])));
   const inner = at.slice(1).map((_, i) => i + 1);
   const bare = inner.filter((i) => !off(i).length).length;
-  if (inner.some((i) => i < n && near[at[i]].some((x) => x.to === at[i + 1] && x.order !== 1) && !(en && i === 1))) return null;
+  const multiple = inner.flatMap((i) => near[at[i]].filter((x) => i < n && x.to === at[i + 1] && x.order !== 1).map((x) => ({ i, order: x.order })));
+  if (multiple.length > 1 || multiple.some((x) => x.order !== 2)) return null;
+  const en = multiple.length ? multiple[0].i : 0;
+  // (a chain with a double bond that no ring of its own holds is a sugar where two OH groups or more stand on centres of it; ordinary compounds have such chains too)
+  const centres = inner.filter((i) => i > 1 && i < n && i !== en && i !== en + 1 && off(i).length === 1 && off(i)[0].order === 1 && m.atoms[off(i)[0].to].el === "O").length;
+  const bridged = (i: number, j: number) => off(i).some((x) => m.atoms[x.to].el === "O" && place(x.to, i) === j);
   const made = { at, closes: 0, ringAtom: -1, exo: null, uronic: false, ulosonic: false, en };
   const rest = inner.filter((i) => carbonyl(i) || acid(i));
   const ulosonic = n > 5 && rest.length === 2 && acid(1) && rest[1] === 2;
-  if (n > 8 && !ulosonic) return null;
-  if (!rest.length) return n > 3 && bare <= (n > 4 ? 1 : 0) + (en ? 1 : 0) && (!en || (off(1).length === 1 && place(off(1)[0].to, 1) === 5)) ? { ...made, kind: "itol", carbonyl: 0 } : null;
-  if (en) return null;
-  if (rest.length === 1 && acid(1)) return n > 3 && bare <= (n > 4 ? 1 : 0) ? { ...made, kind: "onic", carbonyl: 0 } : null;
+  const most = (n > 4 ? 1 : 0) + (en ? 1 : 0);
+  if (n > 8 && !ulosonic && !(en && acid(1))) return null;
+  // (an alditol with a double bond is one of a ring here, 2-Carb-17.2: 1,5-anhydro, from either end of the chain)
+  if (!rest.length) return n > 3 && bare <= most && (!en || inner.some((i) => bridged(i, i + 4) && en >= i - 1 && en <= i + 4)) ? { ...made, kind: "itol", carbonyl: 0 } : null;
+  if (rest.length === 1 && acid(1)) return n > 3 && bare <= most && (!en || centres > 1) ? { ...made, kind: "onic", carbonyl: 0 } : null;
   const c = ulosonic ? 2 : rest[0];
   if (!carbonyl(c) || c > 2 || (c === 2 && n < 4) || bare > n - 3 || (rest.length > 1 && !ulosonic && (rest.length > 2 || c !== 1 || !acid(n)))) return null;
   const uronic = rest.length > 1 && !ulosonic;
-  if (off(c).length === 1) return ulosonic ? null : { ...made, kind: "ose", carbonyl: c, uronic };
+  if (off(c).length === 1) return ulosonic || (en && centres < 2) ? null : { ...made, kind: "ose", carbonyl: c, uronic };
   // (a ring of six before one of five, where a bridge leaves both)
   for (const size of [4, 3]) {
     const ring = off(c).find((x) => /^[OS]$/.test(m.atoms[x.to].el) && place(x.to, c) === c + size);
@@ -167,7 +172,7 @@ class Sugars {
       const s = this.word(u);
       const places = items.flatMap((i) => i.places).sort((p, q) => p - q);
       const kept = KEPT_ALDITOLS.includes(s.stem);
-      return { u, s, items, key: [kept ? 0 : 1, s.stem, s.hand, -places.length, ...places, ...items.flatMap((i) => i.places)] };
+      return { u, s, items, key: [kept ? 0 : 1, s.stem.replace(END.en(u.en), ""), s.hand, -places.length, ...places, ...items.flatMap((i) => i.places)] };
     }).sort((p, q) => before(p.key, q.key));
     const [first, second] = made;
     const meso = !first.items.length && first.s.stem === second.s.stem && first.s.hand !== second.s.hand && !first.s.far;
@@ -180,7 +185,7 @@ class Sugars {
     for (let i = u.carbonyl + 1 || 1; i < u.at.length - 1; i++) {
       const a = u.at[i];
       const off = this.near[a].filter((x) => !u.at.includes(x.to));
-      if (i === 1 || (u.en && i === 2) || !off.length) continue;
+      if (i === 1 || (u.en && (i === u.en || i === u.en + 1)) || !off.length) continue;
       if (off.length > 1 || off[0].order !== 1) none(say.sugarGroup);
       const t = this.m.atoms[a].tetra;
       const v = t ? threeFirst(t, [u.at[i - 1], -1, off[0].to]) : null;
@@ -205,7 +210,7 @@ class Sugars {
     const end = rows.find(([w, r]) => r.deoxy?.length === 1 && r.deoxy[0] === n && !this.near[u.at[n]].some((x) => x.to !== u.at[n - 1]) && (u.kind === "ose" || KEPT_ALDITOLS.includes(w)));
     const row = end ?? rows.find(([, r]) => !r.deoxy);
     const extra = far ? `${far.hand}-${far.prefix}-` : "";
-    return row ? { stem: row[0], hand: near.hand, far: extra, made: false, kept: row[1].deoxy ? [...row[1].deoxy] : [] } : { stem: `${near.prefix}-${chainWord(n)}`, hand: near.hand, far: extra, made: true, kept: [] };
+    return row ? { stem: row[0], hand: near.hand, far: extra, made: false, kept: row[1].deoxy ? [...row[1].deoxy] : [] } : { stem: `${near.prefix}-${chainWord(n)}${u.en ? END.en(u.en) : ""}`, hand: near.hand, far: extra, made: true, kept: [] };
   }
 
   /** Alpha where the anomeric atom's own oxygen is on the side of the reference centre's (P-102.3.4.2.2), beta on the other; nothing where it is open. */
@@ -379,14 +384,15 @@ class Sugars {
     const ring = u.closes ? ringWord(u.closes - u.carbonyl) : "";
     const stem = s.stem + (s.made && u.carbonyl === 2 ? END.ulose : "");
     // (the nearest four centres have the anomer's letter before them, P-102.5.1.1.2)
-    return `${this.said(this.items(u))}${s.far}${this.anomer(u)}${s.hand}-${stem}${end.replace("%", ring)}`;
+    const side = u.en ? this.say.side(u.at[u.en], u.at[u.en + 1]) : null;
+    return `${side ? `(${side})-` : ""}${this.said(this.items(u))}${s.far}${this.anomer(u)}${s.hand}-${stem}${end.replace("%", ring)}`;
   }
 
   private whole(u: Unit): string[] {
     const { m, near } = this;
     const n = u.at.length - 1;
     const { amide, on, ester } = this.acid(u);
-    if (u.kind === "itol") return [this.core(u, u.en ? END.enitol : END.itol)];
+    if (u.kind === "itol") return [this.core(u, END.itol)];
     if (u.kind === "onic") {
       if (on !== undefined && u.at.includes(on)) return [this.core(u, END.lactone(u.at.indexOf(on)))];
       return [`${ester && `${ester} `}${this.core(u, amide ? END.onamide : ester ? END.onate : END.onicAcid)}`];

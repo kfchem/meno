@@ -81,6 +81,8 @@ const DIESTER = /^([^ ]+yl) ([^ ]+yl)(?: hydrogen)?$/;
 const LINK = /-\((\d)(?:->|\u2192|-)(\d)\)-/g;
 /** Hands by letters for centres that the prefixes do not speak of (P-102.5.3.4): "(1S)-1,5-anhydro-1-phenyl-D-glucitol". */
 const LETTERED = /^\((\d+[RS](?:,\d+[RS])*)\)-/;
+/** The side of a sugar's one double bond, before the whole name (2-Carb-17.2); its place may be said. */
+const SIDED = /^\((\d*)([EZ])\)-/;
 const PLACES = "(\\d+(?:[,:]\\d+)*)";
 
 const other = (s: Side): Side => (s === "R" ? "L" : "R");
@@ -93,7 +95,7 @@ export const fault = (said: string): never => {
 const isGroup = (s: Sugar) => /yl$/.test(s.end) || ACID_GROUP.test(s.end);
 
 /** What is at one place of the chain: its oxygen (or what is in place of it) with a group, or groups on the carbon; `free`, an OH not yet spoken for. */
-type Place = { o: string; on: string; free: boolean; bare: boolean; groups: string[]; held?: string; /** In place of its hydrogen, "2-C-methyl". */ c?: string; /** The class of its letter in a line (letters.ts), 1 for R and 2 for S. */ letter?: number };
+type Place = { o: string; on: string; free: boolean; bare: boolean; groups: string[]; held?: string; /** In place of its hydrogen, "2-C-methyl". */ c?: string; /** The class of its letter in a line (letters.ts), 1 for R and 2 for S, 5 for E and 6 for Z of the double bond to the next place. */ letter?: number };
 type Ended = { carbonyl: number; acids: readonly number[]; lactone: number };
 type Sugar = Ended & { text: string; front: string; chain: number; hands: (Side | null)[]; reference: number; anomer: string; ring: string; end: string; deoxy: readonly number[]; amine: boolean; kept: boolean; six?: boolean; en: number; anhydro: readonly number[]; /** A second carbonyl group, in the ring: "hexopyranos-3-ulose" (P-102.5.2.4). */ oxo?: number };
 
@@ -642,6 +644,12 @@ function placed(s: Sugar, front: string, size: number | null, of: Of, made: Made
   // (the letters of this sugar stand right before its own groups: before a link they are those of the sugar that is linked)
   let said: string[] = [];
   const letters = () => {
+    const side = s.en ? SIDED.exec(text) : null;
+    if (side) {
+      if (side[1] && +side[1] !== s.en) fault(say.notACentre(side[2], side[1]));
+      text = text.slice(side[0].length);
+      start[s.en].letter = side[2] === "E" ? 5 : 6;
+    }
     const m = LETTERED.exec(text);
     if (m) said = m[1].split(",");
     if (m) text = text.slice(m[0].length);
@@ -847,16 +855,26 @@ function line(s: Sugar, w: readonly Place[], size: number | null, made: Made): s
   const reference = s.kept ? centres.find((i) => i === s.reference) : centres[s.reference - 1];
   const ring = size === null ? "" : ownRing();
   const closes = size === null ? 0 : carbonyl + size;
+  // (the double bond's marks: on the bond before it and the one after, or on what an end of the chain has; which side is turned to the letter afterwards)
+  const sided = s.en > 0 && !!w[s.en].letter;
+  if (sided && (s.en < carbonyl || closes > s.en || s.anhydro.length || [s.en, s.en + 1].some((i) => (i === 1 || i === chain) && !(w[i].bare ? w[i].groups.length : w[i].o)))) fault(say.notACentre(w[s.en].letter === 5 ? "E" : "Z", String(s.en)));
+  const marked = (i: number, text: string) => {
+    if (!sided) return text;
+    const before = (i === s.en && i > 1) || i === s.en + 2 ? "/" : "";
+    return before + ((i === s.en && i === 1) || (i === s.en + 1 && i === chain) ? text.replace("(", "(/") : text);
+  };
   const at = (i: number, down: boolean): string => {
     const p = w[i];
     kept(s, p, i, ...(i === closes ? ["o" as const, "groups" as const] : i === s.oxo ? ["held" as const] : p.held !== undefined ? ["held" as const] : s.acids.includes(i) ? [] : p.bare ? ["groups" as const] : ["o" as const, "on" as const]));
     const held = i === closes ? `${ring}${p.groups.map((g) => `(${g})`).join("")}` : p.held !== undefined ? p.held : s.acids.includes(i) ? `(=O)(${made.acyl ?? (ACID_GROUP.test(s.end) && s.end.endsWith("ate") ? "[O-]" : "O")})` : p.bare ? p.groups.map(branch).join("") : `(${p.o}${p.on})`;
     const more = p.c ? `(${p.c})` : "";
-    if (!spoken(s, w, i) || !side(i)) return `${s.en && i === (down ? s.en + 1 : s.en) ? "=" : ""}${p.letter ? `[C@H:${p.letter}]` : "C"}${held}${more}`;
+    const double = s.en && i === (down ? s.en + 1 : s.en) ? "=" : "";
+    if (sided && i === s.en) return marked(i, `[C${held ? (i === 1 ? "H" : "") : "H"}:${p.letter}]${held}${more}`);
+    if (!spoken(s, w, i) || !side(i)) return marked(i, `${double}${p.letter ? `[C@H:${p.letter}]` : "C"}${held}${more}`);
     // (a group in place of the hydrogen where the ring closes stands after the ring's bond, not before it)
     const ringed = held.startsWith("%");
     const instead = (i === closes && p.groups.length > 0) || (!!more && ringed);
-    return `[C@${((side(i) === "R") === down) === instead ? "@" : ""}${instead || more ? "" : "H"}]${ringed ? "" : more}${held}${ringed ? more : ""}`;
+    return marked(i, `[C@${((side(i) === "R") === down) === instead ? "@" : ""}${instead || more ? "" : "H"}]${ringed ? "" : more}${held}${ringed ? more : ""}`);
   };
   const run = (from: number, to: number) => (from <= to ? Array.from({ length: to - from + 1 }, (_, i) => at(from + i, true)).join("") : "");
   const up = Array.from({ length: carbonyl - 1 }, (_, i) => at(carbonyl - 1 - i, false)).join("");

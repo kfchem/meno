@@ -143,7 +143,8 @@ function spiroWord({ size, bonds }: Cage, near: number[][]): string | null {
 
 /** The word and descriptor of a bridged or spiro skeleton whose atoms stand in the order of their locants, or null where it is no such numbering. */
 export function cageWord({ size, bonds }: Cage): string | null {
-  const near = Array.from({ length: size }, (_, i) => bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : [])));
+  // (by their places: like ways to number a ring have the same bonds, and are then numbered once)
+  const near = Array.from({ length: size }, (_, i) => bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : [])).sort((p, q) => p - q));
   if (near.some((n) => n.length > 2) && near.every((n) => n.length !== 3) && near[0].length === 2) return spiroWord({ size, bonds }, near);
   const row = WORDS.find((r) => !r.spiro && r.value === bonds.length - size + 1);
   const found = row && vonBaeyer(near.map((_, i) => i), (i) => near[i])?.find((f) => !f.open && f.order.every((a, i) => a === i));
