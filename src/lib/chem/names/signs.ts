@@ -7,8 +7,12 @@ import { fragmentsOf } from "../fragments";
 import { identity, type IdentityInput } from "../identity";
 import type { NameRead, Reading } from "./read";
 import * as say from "./refusals";
+import { ALKALOIDS } from "./table/alkaloids";
+import { MEANT_FIRST } from "./table/everyday";
 import { TABLE } from "./table/index";
+import { KNOWN_NAMES, KNOWN_TOO } from "./table/knownNames";
 import { OF_D_SUGARS, SIGN_OF_KNOWN } from "./table/signsOfKnown";
+import { STEROID_NAMES } from "./table/steroidNames";
 import { HANDS_OF_ACIDS, SIGN_OF_D } from "./table/sugars";
 import { MESO, RACEMIC, RACEMIC_SIGN } from "./table/stereo";
 import { textOf } from "./words";
@@ -174,6 +178,10 @@ function meso(name: string, read: (name: string) => NameRead, reading: (m: Ident
 /** What says a hand in the name itself, beside its words: letters, sides, and how two groups lie. */
 const SAID = /\(\d*[a-z]?'*[RS](?:[,)\d])|,\d*[a-z]?'*[RS]\)|alpha|beta|\u03b1|\u03b2|\b(?:cis|trans|endo|exo|ent|rel|rac)-|(?:^|[ -])[DL]-/;
 
+/** The words that are one compound as a whole, whatever their parts would say: "methyltestosterone" has its methyl at 17 after a sign too, and the letters of "betamethasone" say no side. */
+const WHOLE_WORDS: ReadonlySet<string> = new Set([KNOWN_NAMES, KNOWN_TOO, ALKALOIDS, STEROID_NAMES, MEANT_FIRST].flatMap((t) => Object.keys(t).map((w) => w.toLowerCase())));
+const SAID_AT = /\d-?(?:alpha|beta|\u03b1|\u03b2|[RS]\b)/;
+
 /**
  * A name whose hands stand in its word alone ("3-methoxymorphinan", "testosterone") after a sign that is not known here to be that compound's:
  * it may be the mirror image that is meant, so both are given, the word's own first. Only a sign before the whole name: one inside it is a part's,
@@ -182,15 +190,20 @@ const SAID = /\(\d*[a-z]?'*[RS](?:[,)\d])|,\d*[a-z]?'*[RS]\)|alpha|beta|\u03b1|\
 function ofUnknownSign(name: string, read: (name: string) => NameRead, whole: (name: string) => NameRead, reading: (m: IdentityInput) => Reading): NameRead | null {
   const m = SIGNED.exec(name);
   const unsigned = name.slice(m?.[0].length);
-  if (!m || m.index || m[1] || SAID.test(unsigned)) return null;
+  const known = WHOLE_WORDS.has(unsigned.toLowerCase());
+  if (!m || m.index || m[1] || (known ? SAID_AT : SAID).test(unsigned)) return null;
   const written = read(name);
   const contrary = read(`(${m[2] === "+" ? "-" : "+"})-${unsigned}`);
   // (a known name is read by itself only, and not with a sign: "(-)-strychnine")
-  const r = "stopped" in written && "stopped" in contrary ? whole(unsigned) : written;
-  if ("stopped" in r || (r === written && ids(r) !== ids(contrary))) return null;
+  // (a sign that settles the hand, as in "(-)-kaurene", is not one that is unknown)
+  if (!("stopped" in written) && ids(written) !== ids(contrary)) return null;
+  const r = known || ("stopped" in written && "stopped" in contrary) ? whole(unsigned) : written;
+  if ("stopped" in r) return null;
   const made = new Map(r.readings.map((x) => [x.identity, x]));
   for (const { input } of r.readings) if (input.atoms.some((a) => a.tetra)) { const x = reading(mirrored(input)); made.set(x.identity, made.get(x.identity) ?? x); }
-  return made.size > r.readings.length ? { readings: [...made.values()] } : null;
+  if (made.size > r.readings.length) return { readings: [...made.values()] };
+  // (a known word without a hand is not taken apart because of a sign either)
+  return known && !("stopped" in written) ? { readings: r.readings } : null;
 }
 
 /**

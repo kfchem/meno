@@ -117,6 +117,10 @@ describe("a nucleotide by its name", () => {
 it.each([
   ["adenosine", "(2R,3R,4S,5R)-2-(6-amino-9H-purin-9-yl)-5-(hydroxymethyl)oxolane-3,4-diol"],
   ["thymidine", "1-[(2R,4S,5R)-4-hydroxy-5-(hydroxymethyl)oxolan-2-yl]-5-methylpyrimidine-2,4(1H,3H)-dione"],
+  // (thymidine has no oxygen at 2': a group there makes a centre whose hand no word says. With "deoxy" said the group is in the oxygen's place)
+  ["2'-fluorothymidine", "1-[(2R,4R,5R)-3-fluoro-4-hydroxy-5-(hydroxymethyl)oxolan-2-yl]-5-methylpyrimidine-2,4(1H,3H)-dione"],
+  ["2'-azidothymidine", "1-[(2R,4S,5R)-3-azido-4-hydroxy-5-(hydroxymethyl)oxolan-2-yl]-5-methylpyrimidine-2,4(1H,3H)-dione"],
+  ["2'-deoxy-2'-fluorothymidine", "1-[(2R,3R,4R,5R)-3-fluoro-4-hydroxy-5-(hydroxymethyl)oxolan-2-yl]-5-methylpyrimidine-2,4(1H,3H)-dione"],
   ["2'-deoxy-2'-fluoro-5-iodo-5'-O-methylcytidine", "4-amino-1-[(2R,3R,4R,5R)-3-fluoro-4-hydroxy-5-(methoxymethyl)oxolan-2-yl]-5-iodopyrimidin-2(1H)-one"],
 ])("%s is %s", (kept, systematic) => {
   expect(one(kept)).toMatch(/\|/);
