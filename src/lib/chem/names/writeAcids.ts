@@ -5,7 +5,8 @@
  * in which they belong to no class, so that what is left can be named: its groups, and whether one of them is senior.
  */
 import type { IdentityInput } from "../identity";
-import { CLASS } from "../perception/locantGroups";
+import { CLASS, groupsOf } from "../perception/locantGroups";
+import { MADE_WITH } from "./table/everyday";
 import { ALIKE_ACIDS, ARSANE_OXIDE, ATOM_ACIDS, ATOM_DERIVED, CYANIDIC, HALIDIC, KEPT_HYDROGEN, PHOSPHANE_OXIDE, POLYPHOSPHORIC, SILOXANE, THIO_ACIDS } from "./table/others";
 
 export interface AtomParent {
@@ -39,6 +40,24 @@ type Change = ReadonlyMap<number, { el: string; hs: number }>;
 /** How many acids apart from each other are named at the most. */
 const MOST_APART = 5;
 
+const HYDROXYLAMINE = MADE_WITH.oxime.of;
+
+/**
+ * The atoms of H2N-O-C, where that is the parent: "O-methylhydroxylamine" (P-68.3.1.1.1.2), one of them and no group of its class
+ * or a senior one beside it (then it is "aminooxy"). An acyl group on the O makes a ketone or an acid's group of it, and is not this.
+ */
+function hydroxylamineOf(m: IdentityInput, near: readonly { to: number; order: number }[][]): { n: number; o: number; on: number } | null {
+  const el = (i: number) => m.atoms[i].el;
+  const n = m.atoms.findIndex((a, i) => a.el === "N" && !a.charge && near[i].length === 1 && near[i][0].order === 1 && el(near[i][0].to) === "O" && near[near[i][0].to].length === 2);
+  if (n < 0 || m.atoms.some((a) => a.charge && a.el !== "N" && a.el !== "O") || m.atoms.some((a) => !/^(C|H|N|O|S|F|Cl|Br|I)$/.test(a.el))) return null;
+  const o = near[n][0].to;
+  const on = near[o].find((x) => x.to !== n)!.to;
+  if (el(on) !== "C" || near[on].some((x) => x.order > 1 && el(x.to) !== "C")) return null;
+  const ringed = m.atoms.map((_, i) => near[i].some((x) => joined(near, x.to, i, i)));
+  const beside = groupsOf(m.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, charge: a.charge })), m.bonds, ringed, true).filter((g) => !g.atoms.includes(n));
+  return beside.some((g) => g.rank <= CLASS.amine) ? null : { n, o, on };
+}
+
 /** The parents of this kind a structure may be named on, one but where it has several such acids none of which comes first. */
 export function atomParents(m: IdentityInput): AtomParent[] {
   const near = m.atoms.map((_, i) => m.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : [])));
@@ -48,6 +67,8 @@ export function atomParents(m: IdentityInput): AtomParent[] {
     atoms: m.atoms.map((a, i) => (change.has(i) ? { ...a, ...change.get(i)!, tetra: undefined } : a)),
     bonds: m.bonds.map((b) => (change.has(b.a) && change.has(b.b) ? { ...b, order: 1 } : b)),
   });
+  const ether = hydroxylamineOf(m, near);
+  if (ether) return [{ word: HYDROXYLAMINE, esters: [], kept: 0, on: [{ atom: ether.o, groups: [ether.on] }], letters: true, room: 0, seen: like(new Map([[ether.n, { el: "C", hs: 3 }], [ether.o, { el: "C", hs: 2 }]])), after: CLASS.amine }];
   const silicon = m.atoms.flatMap((a, i) => (a.el === "Si" ? [i] : []));
   const between = m.atoms.findIndex((a, i) => a.el === "O" && near[i].length === 2 && near[i].every((n) => el(n.to) === "Si"));
   if (between >= 0) {

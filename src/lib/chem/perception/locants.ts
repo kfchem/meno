@@ -1704,7 +1704,7 @@ export function locantsGiven(input: LocantsInput, given: ReadonlyMap<number, Loc
  * said as Meno's own.
  */
 function lead(c: Ctx, naming = false): Group | "charge" | null {
-  const groups = groupsOf(c.input.atoms.map((a, i) => ({ el: a.el, charge: a.charge, hs: hydrogensAt(c, i) })), c.input.bonds.map((b, k) => ({ a: b.a, b: b.b, order: c.orders[k] })), c.inRing);
+  const groups = groupsOf(c.input.atoms.map((a, i) => ({ el: a.el, charge: a.charge, hs: hydrogensAt(c, i) })), c.input.bonds.map((b, k) => ({ a: b.a, b: b.b, order: c.orders[k] })), c.inRing, naming);
   if (!groups.length) return null;
   const first = Math.min(...groups.map((g) => g.rank));
   const top = groups.filter((g) => g.rank === first);

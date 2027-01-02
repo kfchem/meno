@@ -58,6 +58,6 @@ describe("names written of rows of like atoms", () => {
   });
 
   it("gives no such name where a nitroso group is in the row", () => {
-    for (const smiles of ["CN(C)N(C)N=O", "CN(C)N=O"]) expect(written(smiles)).toHaveProperty("none");
+    for (const smiles of ["CN(C)N(C)N=O", "O=NNN"]) expect(written(smiles)).toHaveProperty("none");
   });
 });

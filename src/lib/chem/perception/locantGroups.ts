@@ -62,8 +62,8 @@ const HALOGEN = new Set(["F", "Cl", "Br", "I"]);
 /** The elements an acyl group may hang on besides carbon, as A3 step 0's parents: Si, Ge, Sn, Pb, B. */
 const STEP_ZERO = new Set(["Si", "Ge", "Sn", "Pb", "B"]);
 
-/** The characteristic groups of the molecule given by its heavy atoms and bonds (indices), each once. */
-export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[], inRing: readonly boolean[]): Group[] {
+/** The characteristic groups of the molecule given by its heavy atoms and bonds (indices), each once; for `naming` the N of a nitrosamine too. */
+export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[], inRing: readonly boolean[], naming = false): Group[] {
   const n = atoms.length;
   const around: { to: number; order: number }[][] = atoms.map(() => []);
   for (const b of bonds) {
@@ -430,6 +430,12 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
       const onCarbon = s1.filter((y) => el(y) === "C");
       // (NH2 on an N of a ring is that ring's amine: piperidin-1-amine, P-62.2.1.3)
       const ringN = s1.filter((y) => el(y) === "N" && inRing[y]).length;
+      // (the amine with a nitroso group on it, the name for general use of a nitrous amide, P-67.1.2.6.3)
+      const nitroso = s1.filter((y) => el(y) === "N" && !inRing[y] && around[y].length === 2 && doubleTo(y, "O") != null);
+      if (naming && nitroso.length === 1 && onCarbon.length && !acylOrSulfonyl && s1.every((y) => y === nitroso[0] || /^[CH]$/.test(el(y)))) {
+        add({ rank: CLASS.amine, name: "amine", built: true, at: c, atoms: [c] });
+        continue;
+      }
       if (acylOrSulfonyl || (toN && !(ringN === 1 && s1.every((y) => el(y) === "C" || el(y) === "H" || (el(y) === "N" && inRing[y]))))) continue;
       if (toHalogen) {
         add({ rank: CLASS.amine, name: "N-halo amine", built: false, at: c, atoms: [c] });
