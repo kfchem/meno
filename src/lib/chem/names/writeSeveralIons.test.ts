@@ -81,3 +81,18 @@ describe("like rings with a charge each about one group (P-73.5.1.1)", () => {
 
 it.each(["[S-]C(=O)c1ccc(cc1Cl)C(=O)[O-]", "[O-]C(=S)c1ccc(cc1Cl)C(=O)[O-]"])("%s: a monothio acid's ion is one, whichever atom has the charge (P-72.6.1, P-72.2.2.2.1.1)", (smiles) =>
   expect(written(smiles)).toEqual(["4-(carbothioato)-3-chlorobenzoate", false]));
+
+describe("anions of two kinds beside their cations, each a word in the order of the alphabet as cations are (P-65.6.2.1), and not said to be preferred", () => {
+  it.each([
+    ["C[N+](C)(C)CCCC[N+](C)(C)C.[Cl-].[Br-]", "N1,N1,N1,N4,N4,N4-hexamethylbutane-1,4-bis(aminium) bromide chloride"],
+    ["[Cl-].[NH3+]CC[NH3+].CC([O-])=O", "ethane-1,2-bis(aminium) acetate chloride"],
+    ["C[n+]1ccc(CCc2cccc[n+]2C)cc1.[Cl-].[Br-]", "1-methyl-2-[2-(1-methylpyridin-1-ium-4-yl)ethyl]pyridin-1-ium bromide chloride"],
+  ])("%s", (smiles, name) => {
+    expect(written(smiles)).toEqual([name, false]);
+    const r = readName(name);
+    expect("readings" in r && r.readings.map((x) => x.identity)).toEqual([identity(input(smiles)).text]);
+  });
+  it("has no name for what may be two salts", () => expect(writeName(input("C[N+](C)(C)C.CC[NH3+].[Cl-].[Br-]"))).toHaveProperty("none"));
+  // (the charges are to cancel with the numbers that are said)
+  it.each(["sodium bromide chloride", "ethane-1,2-bis(aminium) dichloride iodide"])("does not read %s", (name) => expect(readName(name)).toHaveProperty("stopped"));
+});

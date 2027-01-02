@@ -1,5 +1,5 @@
 /**
- * The names of salts (P-65.6.2, P-77.1): the cations, each a word, then the anion, and how many there are of each, their charges cancelling;
+ * The names of salts (P-65.6.2, P-77.1): the cations, each a word, then the anion, or each of several, and how many there are of each, their charges cancelling;
  * or a base by its unaltered name and the acid of a halogen beside it. Each ion is read as a name of its own and the parts are set side by side.
  */
 import type { IdentityInput } from "../identity";
@@ -193,7 +193,14 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
     return acids.length && made.length ? { ways: made } : null;
   }
   const anion = ionAt(at, name.length, "anion");
-  if ("stopped" in anion) return anion;
+  if ("stopped" in anion) {
+    // (anions of several kinds, a word each, as the cations before them: "calcium bromide chloride"; their numbers are those that are said)
+    const words = [...name.slice(at).matchAll(/\S+/g)].map((w) => ionAt(at + w.index!, at + w.index! + w[0].length, "anion"));
+    const anions = words.flatMap((w) => ("stopped" in w ? [] : [w]));
+    const hydride = anions.some((a) => a.ways.some((w) => w.atoms.length === 1 && w.atoms[0].el === "H"));
+    const ways = ratio || hydride || words.length < 2 || anions.length < words.length ? [] : across([...cations, ...anions]).filter((m) => chargeOf(m) === 0);
+    return ways.length ? { ways } : anion;
+  }
   // (alumane and the hydridoaluminates have rows of their own, P-68.1 and P-72.3)
   const bonded = (w: IdentityInput) => w.atoms.length === 1 && !WITH_HYDRIDE_IONS.includes(w.atoms[0].el);
   if (anion.ways.some((w) => w.atoms.length === 1 && w.atoms[0].el === "H") && cations.some((c) => c.ways.some(bonded))) return { stopped: { said: say.boundHydride(name), at: 0, to: name.length } };

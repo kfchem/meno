@@ -660,7 +660,8 @@ export function saltWritten(m: IdentityInput, draft: Draft, times: Times, ofClas
   }
   const plus = all.filter((k) => k.charge > 0);
   const minus = all.filter((k) => k.charge < 0);
-  if (minus.length !== 1 || plus.length + 1 !== all.length || chargeOf(m)) return { none: say.noSeveral };
+  // (several kinds of anions beside one cation that holds them all; beside several cations they may as well be two salts)
+  if (!minus.length || (minus.length > 1 && (plus.length > 1 || plus[0]?.n !== 1)) || plus.length + minus.length !== all.length || chargeOf(m)) return { none: say.noSeveral };
   const named = all.map((k) => {
     // (read beside a simple ion of the other sign: as many as cancel it)
     const reads = (ion: IdentityInput, word: string) => {
@@ -682,6 +683,7 @@ export function saltWritten(m: IdentityInput, draft: Draft, times: Times, ofClas
     const brackets = /^\(*\d/.test(ion!.word) || (k.charge > 0 && ion!.word.endsWith(AMINIUM));
     return { charge: k.charge, word: ion!.word, text: k.n === 1 ? ion!.word : plain ? times(k.n, false) + ion!.word : `${times(k.n, true)}(${ion!.word})`, sure: ion!.sure && (k.n === 1 || plain || brackets) };
   });
-  const cations = said.filter((s) => s.charge > 0).sort((p, q) => (lettersOf(p.word) < lettersOf(q.word) ? -1 : 1));
-  return { name: [...cations, ...said.filter((s) => s.charge < 0)].map((s) => s.text).join(" "), sure: all.some(organic) && said.every((s) => s.sure) };
+  // (several anions in the order of the alphabet, as P-65.6.2.1 has it for cations: of anions beside one cation the text has no example, and the name is not said to be preferred)
+  const inOrder = said.sort((p, q) => Number(p.charge < 0) - Number(q.charge < 0) || (lettersOf(p.word) < lettersOf(q.word) ? -1 : 1));
+  return { name: inOrder.map((s) => s.text).join(" "), sure: minus.length === 1 && all.some(organic) && said.every((s) => s.sure) };
 }
