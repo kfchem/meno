@@ -255,7 +255,7 @@ function part(m: IdentityInput, stays: (i: number) => boolean): { to: (i: number
 }
 
 /** What `stays` of a structure with a sulfonic acid in the place of each atom of `held`: its name says where the group is held, and how often. */
-function withSulfonic(m: IdentityInput, stays: (i: number) => boolean, held: readonly number[]): Alike {
+export function withSulfonic(m: IdentityInput, stays: (i: number) => boolean, held: readonly number[]): Alike {
   const { to, atoms, bonds } = part(m, stays);
   for (const h of held) {
     atoms[to(h)] = { el: "S", hs: 0 };
