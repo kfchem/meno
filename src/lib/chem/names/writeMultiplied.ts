@@ -23,6 +23,8 @@ function sideOf(near: Near, x: number, y: number): Set<number> | null {
 
 /** The elements a link is held by while its parent is named alone: one that the parent does not have. */
 const MARKS = ["I", "Br", "Cl", "F"];
+/** An amine is held by a methyl group instead: with a halogen on its nitrogen it is of another class. */
+const MARK_ON_AMINE = "C";
 
 /** The first of like parts as a compound of its own, a halogen (its last atom) where the middle was; `from`: the atom of the whole each is. */
 export type Half = IdentityInput & { from: readonly number[]; linked: number };
@@ -30,46 +32,58 @@ export type Half = IdentityInput & { from: readonly number[]; linked: number };
 /** One part with a halogen on its atom `x`. */
 function halfOf(m: IdentityInput, side: ReadonlySet<number>, x: number, mark: string): Half {
   const from = m.atoms.flatMap((_, i) => (side.has(i) ? [i] : []));
-  const to = new Map(from.map((a, i) => [a, i]));
+  const at = new Map(from.map((a, i) => [a, i]));
+  // (of the middle a part has one atom beside it, and that is the halogen now)
+  const to = (i: number) => (i < 0 ? i : at.get(i) ?? from.length);
   return {
-    atoms: [...from.map((i) => m.atoms[i]), { el: mark, hs: 0 }],
-    bonds: [...m.bonds.filter((b) => side.has(b.a) && side.has(b.b)).map((b) => ({ ...b, a: to.get(b.a)!, b: to.get(b.b)! })), { a: to.get(x)!, b: from.length, order: 1 }],
-    from, linked: to.get(x)!,
+    atoms: [...from.map((i) => { const a = m.atoms[i]; return a.tetra ? { ...a, tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map(to) } } : a; }), { el: mark, hs: mark === MARK_ON_AMINE ? 3 : 0 }],
+    bonds: [...m.bonds.filter((b) => side.has(b.a) && side.has(b.b)).map((b) => ({ ...b, a: to(b.a), b: to(b.b), ...(b.stereo ? { stereo: { ...b.stereo, refs: [to(b.stereo.refs[0]), to(b.stereo.refs[1])] as [number, number] } } : {}) })), { a: to(x), b: from.length, order: 1 }],
+    from, linked: to(x),
   };
 }
 
-/** The like parts that hold a parent each, two at the least, with what is left between them; null where there are none (P-15.3.1.1). */
-export function likeParts(m: IdentityInput, parent: readonly number[], groups: readonly number[]): { half: Half; links: Link[]; middle: Set<number> } | null {
-  // (hands in the parts themselves would have to be told apart by primes: not built)
-  if (m.axes?.length || m.cumulated?.length || m.arrangements?.length || m.shaped?.length || m.groups?.length) return null;
+/** Like parts with a parent each, two at the least, the first one alone, and what is left between them. */
+export type Split = { half: Half; links: Link[]; middle: Set<number> };
+
+/**
+ * Every way to cut like parts from a structure, each with a parent of `units` and its groups (P-15.3.1.1): the parts are alike by themselves, whatever the middle is (P-15.3.3.1),
+ * and the more of them come first (P-15.3.3.2.1, P-51.3.2.1). Of parts that are not all at one place of the middle those that are make a way of their own.
+ */
+export function likeParts(m: IdentityInput, units: readonly { atoms: readonly number[]; groups: readonly number[] }[]): Split[] {
+  if (m.axes?.length || m.cumulated?.length || m.arrangements?.length || m.shaped?.length || m.groups?.length) return [];
   const near = nearOf(m);
-  const own = new Set([...parent, ...groups]);
-  const { orbit } = symmetryOrbits(m);
-  for (const x of own) {
-    if (!parent.includes(x) && m.atoms[x].el !== "N") continue;
-    for (const { to: y, order } of near[x]) {
-      if (order !== 1 || own.has(y) || m.atoms[y].el === "H") continue;
+  const kindOf = (side: ReadonlySet<number>) => [...side].map((a) => m.atoms[a].el + m.atoms[a].hs).sort().join();
+  const splits: Split[] = [], seen = new Set<string>();
+  for (const unit of units) {
+    const own = new Set([...unit.atoms, ...unit.groups]);
+    for (const x of own) for (const { to: y, order } of near[x]) {
+      if (order !== 1 || own.has(y) || (!unit.atoms.includes(x) && m.atoms[x].el !== "N") || seen.has(`${x} ${y}`)) continue;
       const side = sideOf(near, x, y);
-      if (!side || ![...own].every((a) => side.has(a))) continue;
-      const sides: Set<number>[] = [], links: Link[] = [];
+      const amine = m.atoms[x].el === "N" && !unit.atoms.includes(x) && near[x].every((n) => n.order === 1 && near[n.to].every((o) => o.order === 1 || m.atoms[o.to].el === "C"));
+      const mark = side && (amine ? MARK_ON_AMINE : MARKS.find((el) => ![...side].some((a) => m.atoms[a].el === el)));
+      if (!side || !mark || ![...own].every((a) => side.has(a)) || [...side].some((a) => m.atoms[a].charge && near[a].every((n) => !m.atoms[n.to].charge))) continue;
+      const half = halfOf(m, side, x, mark), { text } = identity(half), kind = kindOf(side);
+      const links: Link[] = [{ x, y }], sides = [side];
       for (const b of m.bonds) for (const [p, q] of [[b.a, b.b], [b.b, b.a]]) {
-        if (b.order !== 1 || orbit[p] !== orbit[x] || orbit[q] !== orbit[y]) continue;
-        const s = p === x && q === y ? side : sideOf(near, p, q);
-        if (s && s.size === side.size && !sides.some((o) => o.has(p))) { sides.push(s); links.push({ x: p, y: q }); }
+        if (b.order !== 1 || m.atoms[p].el !== m.atoms[x].el || sides.some((o) => o.has(p))) continue;
+        const s = sideOf(near, p, q);
+        if (!s || s.size !== side.size || kindOf(s) !== kind || sides.some((o) => [...s].some((a) => o.has(a))) || identity(halfOf(m, s, p, mark)).text !== text) continue;
+        sides.push(s);
+        links.push({ x: p, y: q });
       }
-      const middle = new Set(m.atoms.flatMap((_, i) => (sides.some((s) => s.has(i)) ? [] : [i])));
-      if (links.length < 2 || sides.reduce((n, s) => n + s.size, middle.size) !== m.atoms.length || links.some((l) => !middle.has(l.y))) continue;
-      if ([...side].some((a) => m.atoms[a].tetra || m.atoms[a].charge && near[a].every((n) => !m.atoms[n.to].charge)) || m.bonds.some((b) => b.stereo && side.has(b.a) && side.has(b.b))) return null;
-      const mark = MARKS.find((el) => ![...side].some((a) => m.atoms[a].el === el));
-      if (!mark) return null;
-      const halves = sides.map((s, k) => halfOf(m, s, links[k].x, mark));
-      const text = identity(halves[0]).text;
-      if (halves.some((h) => identity(h).text !== text)) return null;
-      const first = links.findIndex((l) => l.x === x);
-      return { half: halves[first], links, middle };
+      for (const l of links) seen.add(`${l.x} ${l.y}`);
+      const { orbit } = links.length > 2 ? symmetryOrbits(m) : { orbit: [] };
+      const sets = [links, ...[...new Set(links.map((l) => l.y))].map((at) => links.filter((l) => l.y === at)), ...[...new Set(links.map((l) => orbit[l.y]))].map((at) => links.filter((l) => orbit[l.y] === at))];
+      for (const [k, of] of sets.entries()) {
+        const left = new Set(m.atoms.flatMap((_, i) => (sides.some((s, n) => of.includes(links[n]) && s.has(i)) ? [] : [i])));
+        const same = (o: readonly Link[]) => o.length === of.length && o.every((l) => of.includes(l));
+        if (of.length < 2 || of.some((l) => !left.has(l.y)) || sets.slice(0, k).some(same)) continue;
+        const first = of.includes(links[0]) ? half : halfOf(m, sides[links.indexOf(of[0])], of[0].x, mark);
+        splits.push({ half: first, links: of, middle: left });
+      }
     }
   }
-  return null;
+  return splits.sort((p, q) => q.links.length - p.links.length);
 }
 
 /**
