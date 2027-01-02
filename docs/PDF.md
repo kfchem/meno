@@ -3254,6 +3254,28 @@ it says where the chemist reads.
   the set's table ("12 compounds · analysis stopped at 35 %"). *Compounds as
   a set* chosen again goes on too. A set of several PDFs goes on with the
   next of them.
+- **Shut**, the PDF is analyzed no further. It is open as long as the
+  workspace of some tab has it, on its page or in its column, in front or not
+  (`utils/pdfsOpen`); once none has, its analysis ends as at *Stop* - the
+  pill goes at once, the page under way is read still, what was found is kept
+  for as long as Meno runs - but it is not stopped: opened again, it goes on
+  by itself from the percent it had come to, by the name it has then, and
+  nothing is asked. What the person had stopped stays stopped.
+  - *Two tabs of one PDF*: the one left has it, and its analysis goes on,
+    its pill never gone.
+  - *Opened again at once*, the page under way not read yet: the same going,
+    no page read twice.
+  - *Deleted from the page*: shut, where no other tab has it; the deletion
+    undone, open again.
+  - *Pictures cut from it and sets of its compounds* do not hold it: what
+    they show they have. A set being filled as its PDF is deleted keeps its
+    rows, and its table's head says how far it had come ("12 compounds · the
+    PDF no longer on the page, analyzed to 35 %"), with nothing to press; the
+    deletion undone, it fills on. A set whose own workspace is shut is filled
+    no further, nor the next of its PDFs begun for it, be that open in
+    another tab; in the workspace opened again it has the rows it was saved
+    with, and *Compounds as a set* fills it on.
+  - *The window closed*, Meno goes, and every analysis with it.
 - **Done**, the pill goes and nothing is said. Only pages that could not be
   analyzed are, in one notice for a notice's while: "2 of 40 pages could not
   be analyzed."; they are gone through again when it is asked for again.
@@ -3261,7 +3283,10 @@ it says where the chemist reads.
 Nothing is drawn over the PDF itself, on the page or in the column (the
 maintainer's ruling): a mark there could be taken for the paper's own. A PDF
 whose pages were all read before says nothing. Built in `ui/AnalysisPills`,
-kept by `utils/pdfAnalysis`, told by `utils/compoundIndex` `onIndexRead`.
+kept by `utils/pdfAnalysis`, told by `utils/compoundIndex` `onIndexRead`;
+the shell says which workspaces there are (`App.tsx` `getDocument`,
+`letGoOf`), and `utils/pdfsOpen` which PDFs are open by them, ending and
+going on with each (`compoundIndex` `leaveIndex`, `returnIndex`).
 
 ### A PDF's compounds as a set
 

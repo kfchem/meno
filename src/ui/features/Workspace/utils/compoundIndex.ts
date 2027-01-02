@@ -328,10 +328,8 @@ export function indexPdf(
       told(sha256);
       readTold(sha256, true);
     }
-    // (stopped, or shut, as its last page was read: none is left to go on with)
-    if (ix.pages.size + unread.size < pages) return;
-    stopped.delete(sha256);
-    goesOn.delete(sha256);
+    // (stopped as its last page was read: none is left to go on with - but for one not read as its PDF was shut)
+    if (ix.pages.size + unread.size >= pages) stopped.delete(sha256);
   })().finally(() => {
     going.delete(sha256);
     hurried.delete(sha256);
