@@ -1258,8 +1258,10 @@ export class Builder {
           }
         }
       }
-      // ("1,4-epoxynaphthalene" is refused as on any parent: its "dihydro" is to be said, P-31.2.2)
-      const under = (row?.epoxy ?? []).map(at).filter((i) => can.includes(i));
+      // (an oxygen on two atoms side by side is no bridge of a fused system, P-25.4.1.2, but on them as on any parent: the "dihydro" of
+      //  "1,2-epoxynaphthalene" is to be said, P-31.2.2. Across a ring it is one, and the double bonds are set once it is in, P-25.4.3.4.1)
+      const pair = (row?.epoxy ?? []).map(at);
+      const under = pair.filter((i, k) => can.includes(i) && r.bonds.some((b) => (b.a === i && b.b === pair[k ^ 1]) || (b.b === i && b.a === pair[k ^ 1])));
       const whole = ways;
       ways = ways.filter((w) => under.every((i) => w.without.has(i)));
       if (whole.length && !ways.length) this.stop(say.nowhere(EPOXY, on), core);

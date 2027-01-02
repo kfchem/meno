@@ -42,9 +42,15 @@ describe("bridges on a fused system", () => {
   it("epoxy on two atoms that can have no double bond beside it needs no hydro prefix (P-25.4.3.4.1)", () =>
     expect(read("4a,8a-epoxynaphthalene")).toEqual([of("C1=CC23C=CC=CC2(C=C1)O3")]));
 
-  it("epoxy on an atom that keeps a double bond is refused, as on any parent (P-31.2.2)", () => {
-    expect(typeof read("1,4-epoxynaphthalene")).toBe("string");
-    expect(typeof read("1,4-dihydro-1,4:5,8-diepoxyanthracene")).toBe("string");
+  it("epoxy across a ring of the system leaves the double bonds the other bonds allow, as any bridge does (P-25.4.3.4.1)", () => {
+    expect(read("1,4-epoxynaphthalene")).toEqual([of("O1C2=CC=C1c1ccccc12")]);
+    expect(read("1,4-epoxy-5,8-methanonaphthalene")).toEqual([of("O1C2=CC=C1C1=C2C2=CC=C1C2")]);
+    expect(read("1,4-epoxy-4a,8a-ethanonaphthalene")).toEqual([of("O1C2=CC=C1C13C=CC=CC21CC3")]);
+  });
+
+  it("epoxy on two atoms side by side that keep a double bond is refused, as on any parent (P-31.2.2)", () => {
+    expect(typeof read("1,2-epoxynaphthalene")).toBe("string");
+    expect(typeof read("2,3-epoxyanthracene")).toBe("string");
   });
 
   it("a bridge that does not fit says so", () => {

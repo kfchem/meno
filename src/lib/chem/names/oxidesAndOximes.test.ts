@@ -25,7 +25,7 @@ describe("oxygen across two places of any parent, and one more bond between two 
     ["2,3-didehydrobutanoic acid", "CC=CC(=O)O"],
     ["2,3-didehydroalanine", "C=C(N)C(=O)O"],
   ]);
-  it("is refused on an atom with a double bond", () => ["1,4-epoxynaphthalene", "1,2-epoxyprop-1-ene", "2,3-didehydrobut-2-ene"].forEach(refused));
+  it("is refused on an atom with a double bond", () => ["1,2-epoxynaphthalene", "1,2-epoxyprop-1-ene", "2,3-didehydrobut-2-ene"].forEach(refused));
 });
 
 describe("a group of one place, its own places before the words run together (P-16.5.1.1)", () => {
