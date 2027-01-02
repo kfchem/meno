@@ -5,8 +5,8 @@
 import { identity, symmetryOrbits, type IdentityInput } from "../identity";
 import { smallestRings } from "../perception/rings";
 
-/** The elements whose bonds are counted here; an atom of another with a bond may be a centre of more than four. */
-const COUNTED = new Set(["H", "B", "C", "N", "O", "F", "Si", "P", "S", "Cl", "Se", "Br", "I"]);
+/** The elements whose atoms, with up to four bonds, have a shape that is sure; an atom of another with a bond may be a centre of more. */
+const SHAPE_KNOWN = new Set(["H", "B", "C", "N", "O", "F", "Si", "P", "S", "Cl", "Se", "Br", "I"]);
 /** Rings so large that the way one stands in space may be a hand, and rings fused so many that they may wind. */
 const [LARGE, WINDING] = [8, 5];
 
@@ -19,7 +19,7 @@ export function hasNoHand(m: IdentityInput): boolean {
     near[b.a].push({ to: b.b, order: b.order });
     near[b.b].push({ to: b.a, order: b.order });
   }
-  if (m.atoms.some((a, i) => near[i].length && (!COUNTED.has(a.el) || near[i].length > 4))) return false;
+  if (m.atoms.some((a, i) => near[i].length && (!SHAPE_KNOWN.has(a.el) || near[i].length > 4))) return false;
   const rings = smallestRings(m.atoms.length, m.bonds.map((b) => [b.a, b.b] as const));
   if (rings.length >= WINDING || rings.some((r) => r.length >= LARGE)) return false;
   const around = m.atoms.map((_, i) => rings.filter((r) => r.includes(i)));

@@ -10,19 +10,20 @@ const written = (smiles: string) => {
 };
 
 it.each([
-  ["CC(Cc1ccc(F)cc1)c1ccc(F)cc1", "1-fluoro-4-[1-(4-fluorophenyl)propan-2-yl]benzene"],
-  ["OC(=O)CCCCc1cccnc1CCCCC(=O)O", "5-[2-(4-carboxybutyl)pyridin-3-yl]pentanoic acid"],
   // the two phenyl groups on one chain, though the ring with fluorine has more on it
-  ["Fc1ccc(cc1)C(C)(c1ccccc1)Cc1ccccc1", "1-(1,2-diphenylpropan-2-yl)-4-fluorobenzene"],
+  ["Fc1ccc(cc1)C(C)(c1ccccc1)Cc1ccccc1", "1,1'-[2-(4-fluorophenyl)propane-1,2-diyl]dibenzene"],
   // each held by a like arm on one ring, a chain or a chain and an oxygen (P-51.3.1)
-  ["Clc1ccc(CCc2cc(F)ccc2CCc2ccc(Cl)cc2)cc1", "1,2-bis[2-(4-chlorophenyl)ethyl]-4-fluorobenzene"],
-  ["Clc1ccc(COc2ccc(C)c(OCc3ccc(Cl)cc3)c2)cc1", "2,4-bis[(4-chlorophenyl)methoxy]-1-methylbenzene"],
+  ["Clc1ccc(CCc2cc(F)ccc2CCc2ccc(Cl)cc2)cc1", "1,1'-[(4-fluoro-1,2-phenylene)di(ethane-2,1-diyl)]bis(4-chlorobenzene)"],
+  ["Clc1ccc(COc2ccc(C)c(OCc3ccc(Cl)cc3)c2)cc1", "1,1'-[(4-methyl-1,3-phenylene)bis(oxymethylene)]bis(4-chlorobenzene)"],
   // about one carbon with four arms, which no name of the text multiplies (P-51.3.2.1)
   ["Clc1ccc(CC(Cc2ccc(Cl)cc2)(Cc2ccc(Cl)cc2)Cc2ccc(Cl)cc2)cc1", "1,1',1'',1'''-[methanetetrayltetrakis(methylene)]tetrakis(4-chlorobenzene)"],
 ])("%s is not said to be preferred", (smiles, name) => expect(written(smiles)).toEqual([[name, false]]));
 
 describe("what keeps its claim", () => {
   it.each([
+    // like parents about one group whose two places differ (P-15.3.3.1)
+    ["CC(Cc1ccc(F)cc1)c1ccc(F)cc1", "1,1'-(propane-1,2-diyl)bis(4-fluorobenzene)"],
+    ["OC(=O)CCCCc1cccnc1CCCCC(=O)O", "5,5'-(pyridine-2,3-diyl)di(pentanoic acid)"],
     // parts that are not alike
     ["Fc1ccc(cc1)CCCc1ccccc1", "1-fluoro-4-(3-phenylpropyl)benzene"],
     // like rings on a senior ring, which is the parent (P-44.2.1)

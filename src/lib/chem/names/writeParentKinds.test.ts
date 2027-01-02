@@ -13,7 +13,7 @@ describe("a name whose parent the rules choose otherwise", () => {
     ["the same with the ring as the parent", "(propanoylselanyl)benzene", "CCC(=O)[Se]c1ccccc1"],
     ["an acid of a small table, by its own name", "isocyanic acid", "N=C=O"],
     ["four units in the chain, the phosphorus one of them (P-51.4.1)", null, "OC(=O)CCC(=O)NCP(=O)(O)OCC(=O)NCC"],
-    ["four oxygens in one chain (P-51.4.1.1)", "2-{2-[2-(2-propoxyethoxy)ethoxy]ethoxy}ethan-1-ol", "CCCOCCOCCOCCOCCO"],
+    ["four oxygens in one chain (P-51.4.1.1)", "3,6,9,12-tetraoxapentadecan-1-ol", "CCCOCCOCCOCCOCCO"],
     ["a sphinganine (P-107.4.3.1)", "2-aminododecane-1,3-diol", "CCCCCCCCCC(O)C(N)CO"],
     ["a sugar drawn with a hydrogen of its own (P-102.1.2)", "3,4,5-trihydroxypentanal", "[H]C(=O)CC(O)C(O)CO"],
     ["a sugar with a branch (P-102.5.6.3.1)", "2,3,4-trihydroxy-3-methylpentanal", "CC(O)C(C)(O)C(O)C=O"],
