@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { smilesInput } from "../../layout/smilesInput";
 import { measured } from "../../../testing/timeouts";
 import { identity, type IdentityInput } from "../identity";
-import { writeNames } from "./write";
+import { writeClassName, writeNames } from "./write";
 
 const input = (smiles: string) => smilesInput(smiles) as unknown as IdentityInput;
 
@@ -25,6 +25,16 @@ const said = (m: IdentityInput) => {
   const w = writeNames(m);
   return "none" in w ? [] : w.names.map(({ name, preferred }) => (preferred ? `${name} (preferred)` : name));
 };
+
+function inEveryOrder(smiles: string, named: (m: IdentityInput) => string[], names: string[]) {
+  const m = input(smiles);
+  expect(named(m)).toEqual(names);
+  for (const [step, from] of [[1, 3], [3, 1], [5, 2], [7, 4], [11, 0], [2, 5]]) {
+    const other = reordered(m, step, from);
+    expect(identity(other).text).toBe(identity(m).text);
+    expect(named(other)).toEqual(names);
+  }
+}
 
 describe("one name in every order of the atoms", () => {
   it.each([
@@ -48,13 +58,23 @@ describe("one name in every order of the atoms", () => {
     // (more small rings than a smallest set has)
     ["C12CC3CCC1CC3CC2", ["tricyclo[4.4.0.0^3,8]decane (preferred)"]],
     ["C1CC2(CC3)CCC3(CC2)CCCCCCCCC1", ["tricyclo[11.2.2.2^1,13]nonadecane (preferred)"]],
-  ])("%s", (smiles, names) => {
-    const m = input(smiles);
-    expect(said(m)).toEqual(names);
-    for (const [step, from] of [[1, 3], [3, 1], [5, 2], [7, 4], [11, 0], [2, 5]]) {
-      const other = reordered(m, step, from);
-      expect(identity(other).text).toBe(identity(m).text);
-      expect(said(other)).toEqual(names);
-    }
-  }, measured(600));
+  ])("%s", (smiles, names) => inEveryOrder(smiles, said, names));
+
+  // (a parent of a class that can be laid in several ways: the lowest numbers, of the principal group, of the double bonds, of all groups, of the one cited first: P-31.1.4.2, P-31.1.4.3, P-14.4)
+  const ofClass = (m: IdentityInput) => { const w = writeClassName(m); return "none" in w ? [] : [w.name]; };
+  it.each([
+    // (carane's 10 on the one or the other group at 3: "3-methyl-10-methylidene" is one number more)
+    ["C=CC1(C)CCC2C(C1)C2(C)C", "3-ethenylcarane"],
+    ["C=CC1(C)CCC2C(C1)C2(C)CO", "3-ethenylcaran-8-ol"],
+    ["ClCC1(C)C2(C)CC(Cl)C1CC2", "3,8-dichlorobornane"],
+    // (pregnane's 21 on the group that has the acid)
+    ["[H][C@@]12CC[C@]([H])([C@H](C)CC(=O)O)[C@@]1(C)CC[C@]1([H])[C@@]3(C)CCCC[C@@]3([H])CC[C@@]21[H]", "(20R)-20-methyl-5β-pregnane-21-carboxylic acid"],
+    // (corynan's 17 on either end of the group at 16: the ester at 16 is lower than one at 17)
+    ["CC[C@H]1CN2CCc3c([nH]c4ccccc34)[C@@H]2C[C@@H]1/C(=C\\OCC)C(=O)OC", "methyl (16E)-17-ethoxy-16,17-didehydrocorynan-16-carboxylate"],
+    // (tropane from either side: low numbers before hands as the parent has them, and the mirror image only where it is one)
+    ["COC(=O)[C@H]1[C@@H](O)C[C@@H]2CC[C@H]1N2C", "methyl 3β-hydroxytropane-2β-carboxylate"],
+    ["COC(=O)[C@@H]1[C@H](O)C[C@H]2CC[C@@H]1N2C", "ent-methyl 3β-hydroxytropane-2β-carboxylate"],
+    // (the sides of a double bond in an ester's acid are carried with its atoms)
+    ["CN1[C@@H]2CC[C@H]1C[C@@H](C2)OC(=O)C/C=C/C", "tropan-3β-yl (3E)-pent-3-enoate"],
+  ])("%s on a class's parent", (smiles, name) => inEveryOrder(smiles, ofClass, [name]));
 });
