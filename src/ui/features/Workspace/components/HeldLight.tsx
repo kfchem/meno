@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { useEffect, useMemo, useState } from "react";
 import { useThree } from "@react-three/fiber";
 import { ALPHA, COLORS } from "../../../theme/colors";
+import { ROUND, ROUNDED_AT, roundOf, roundUniforms } from "./roundLight";
 import { SHADE } from "./selectionShade";
 import { HELD_FADE_MS, heldShows, type Held } from "./held";
 import { holdProgress } from "../longPress";
@@ -12,9 +13,11 @@ const VERTEX = /* glsl */ `
 uniform vec2 uMiddle;
 uniform vec2 uSize;
 varying vec2 vAt;
+${ROUNDED_AT}
 void main() {
-  vAt = uMiddle + position.xy * uSize;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vec2 at = roundedAt(position.xy, modelMatrix);
+  vAt = uMiddle + at * uSize;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 0.0, 1.0);
 }
 `;
 // language=GLSL
@@ -54,6 +57,7 @@ export function HeldLight({ b, at, held, now, z = 0.45, reach }: { b: { x0: numb
           uSoft: { value: 1 },
           uOpacity: { value: 0 },
           uColor: { value: new THREE.Color(COLORS.highlight) },
+          ...roundUniforms(roundOf()),
         },
         vertexShader: VERTEX,
         fragmentShader: FRAGMENT,
@@ -79,9 +83,7 @@ export function HeldLight({ b, at, held, now, z = 0.45, reach }: { b: { x0: numb
   if (fade <= 0) return null;
   return (
     // (a light, never pressed: what lies under it is - words' edges, still pressed as it fades)
-    <mesh position={[middle.x, middle.y, z]} scale={[b.x1 - b.x0, b.y1 - b.y0, 1]} material={material} raycast={NO_RAYCAST}>
-      <planeGeometry args={[1, 1]} />
-    </mesh>
+    <mesh position={[middle.x, middle.y, z]} scale={[b.x1 - b.x0, b.y1 - b.y0, 1]} geometry={ROUND} material={material} raycast={NO_RAYCAST} />
   );
 }
 

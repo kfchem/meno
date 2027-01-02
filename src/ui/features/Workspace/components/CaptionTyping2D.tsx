@@ -72,6 +72,8 @@ import { enterKey, pageField } from "./pageField";
 import { arrowLines } from "../../../../lib/chem/arrowBranches";
 import { itemsOnWay, offNow, roomNow, standing, useWordsWay, type Room } from "./wordsOnWay";
 import { PartFramesProvider, usePartFrames } from "./partFrames";
+import { ROUND } from "./roundLight";
+import { RoundMaterial } from "./RoundMaterial";
 import { TableEdges2D } from "./TableEdges2D";
 import { TableRules2D } from "./TableRules2D";
 import { setCursor } from "../../../theme/cursors";
@@ -139,9 +141,8 @@ function WordsLight({ of: { light, room, margin }, on, gone }: { of: Glow; on: b
     invalidate();
   });
   return (
-    <mesh position={[room.x, room.y, 0.04]} renderOrder={5}>
-      <planeGeometry args={[2 * (room.halfW + margin), 2 * (room.halfH + margin)]} />
-      <meshBasicMaterial ref={seen} color={COLORS.highlight} transparent opacity={first} depthTest={false} depthWrite={false} toneMapped={false} />
+    <mesh position={[room.x, room.y, 0.04]} geometry={ROUND} scale={[2 * (room.halfW + margin), 2 * (room.halfH + margin), 1]} renderOrder={5}>
+      <RoundMaterial ref={seen} color={COLORS.highlight} transparent opacity={first} depthTest={false} depthWrite={false} toneMapped={false} />
     </mesh>
   );
 }

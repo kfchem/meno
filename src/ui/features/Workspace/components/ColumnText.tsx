@@ -23,6 +23,8 @@ import type { WorkspaceText } from "../store/types";
 import { columnText } from "../../TextEditor/columnText";
 import { findInText, firstFrom } from "../../../../lib/text/find";
 import { FOUND, FOUND_COLOR, FOUND_NOW } from "./pdfMarks";
+import { TEXT_LIT, textRound } from "./roundLight";
+import { RoundMaterial } from "./RoundMaterial";
 import { BAR_EDGE, BAR_PX, NUMBER_PAD, PAD_PX } from "../../TextEditor/editor";
 import { BAND_PX, INK, LINE_PX, linePicture, PAPER, typeHad, typeReady, xAt } from "../../TextEditor/linePictures";
 
@@ -118,10 +120,14 @@ export default function ColumnText({ text, hidden = false }: { text: WorkspaceTe
   const comp = ed.composing;
   const compLine = comp ? ed.lines.at(comp.from) : -1;
   const out: ReactNode[] = [];
-  const box = (key: string, x: number, top: number, w: number, h: number, color: string, opacity: number, order: number) =>
+  const box = (key: string, x: number, top: number, w: number, h: number, color: string, opacity: number, order: number, lit?: THREE.BufferGeometry) =>
     out.push(
-      <mesh key={key} geometry={plane} position={at(x, top, w, h)} scale={[w, h, 1]} renderOrder={order}>
-        <meshBasicMaterial color={color} transparent={opacity < 1} opacity={opacity} depthTest={false} depthWrite={false} toneMapped={false} />
+      <mesh key={key} geometry={lit ?? plane} position={at(x, top, w, h)} scale={[w, h, 1]} renderOrder={order}>
+        {lit ? (
+          <RoundMaterial look={TEXT_LIT} color={color} transparent opacity={opacity} depthTest={false} depthWrite={false} toneMapped={false} />
+        ) : (
+          <meshBasicMaterial color={color} transparent={opacity < 1} opacity={opacity} depthTest={false} depthWrite={false} toneMapped={false} />
+        )}
       </mesh>,
     );
   const from = selFrom(ed.sel);
@@ -157,7 +163,7 @@ export default function ColumnText({ text, hidden = false }: { text: WorkspaceTe
     for (let k = firstFrom(found, start); k < found.length && found[k][0] <= end; k++) {
       const x0 = ed.xOf(Math.max(found[k][0], start));
       const x1 = ed.xOf(Math.min(found[k][1], end));
-      if (x1 > x0) box(`f${i}:${k}`, x0, top, x1 - x0, LINE_PX, FOUND_COLOR, k === gone ? FOUND_NOW : FOUND, 1);
+      if (x1 > x0) box(`f${i}:${k}`, x0, top, x1 - x0, LINE_PX, FOUND_COLOR, k === gone ? FOUND_NOW : FOUND, 1, textRound(found[k][0] >= start, found[k][1] <= end));
     }
     // (what is selected on the line - and past its end, where it goes on to the next)
     if (!comp && from !== to && from <= end && to > start) {
@@ -165,7 +171,7 @@ export default function ColumnText({ text, hidden = false }: { text: WorkspaceTe
       const b = Math.min(to, end);
       const x0 = ed.xOf(a);
       const x1 = ed.xOf(b) + (to > end ? 6 : 0);
-      box(`s${i}`, x0, top, Math.max(1, x1 - x0), LINE_PX, COLORS.highlight, ed.focused ? SELECTED : SELECTED_AWAY, 1);
+      box(`s${i}`, x0, top, Math.max(1, x1 - x0), LINE_PX, COLORS.highlight, ed.focused ? SELECTED : SELECTED_AWAY, 1, textRound(from >= start, to <= end));
     }
     if (i === compLine && comp) {
       // (underlined, clause by clause as the system says - the one being converted thick - or else

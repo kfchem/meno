@@ -36,6 +36,9 @@ import { pageAt } from "../utils/page";
 import { pageLength } from "../utils/pageScale";
 import { devicePx, thinLine } from "../pageGl/units";
 import { HeldLight } from "./HeldLight";
+import { ROUND_BAND, roundLight } from "./roundLight";
+import { RoundMaterial } from "./RoundMaterial";
+import { DISC } from "./selectionShade";
 import { heldShows, type Held } from "./held";
 import { GRAY } from "./pdfPictures";
 import { ease } from "./Pdfs2D";
@@ -179,7 +182,7 @@ function Sheet({
   shownMaterial.uniforms.opacity.value = drawing.picture;
 
   // the light round it while the pointer is on it, coming and going
-  const lightMaterial = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }), []);
+  const lightMaterial = useMemo(() => roundLight(new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }), { band: pageLength(LIT_PAD_PX), square: true }), []);
   useEffect(() => () => lightMaterial.dispose(), [lightMaterial]);
   const light = useRef(restingAt(0));
   useFrame((_, dt) => {
@@ -293,16 +296,7 @@ function Sheet({
   return (
     <group position={[0, 0, z]} userData={atLevel(t.level)}>
       {/* (round it, not under it, as a picture's) */}
-      {[
-        [mid.x, b.y1 + lit / 2, w + 2 * lit, lit],
-        [mid.x, b.y0 - lit / 2, w + 2 * lit, lit],
-        [b.x1 + lit / 2, mid.y, lit, h],
-        [b.x0 - lit / 2, mid.y, lit, h],
-      ].map(([x, y, ww, hh], i) => (
-        <mesh key={`lit${i}`} position={[x, y, -Z_STEP / 2]} scale={[ww, hh, 1]} material={lightMaterial} raycast={noRaycast}>
-          <planeGeometry args={[1, 1]} />
-        </mesh>
-      ))}
+      <mesh position={[mid.x, mid.y, -Z_STEP / 2]} scale={[w + 2 * lit, h + 2 * lit, 1]} geometry={ROUND_BAND} material={lightMaterial} raycast={noRaycast} />
       {/* the sheet, made small about its middle as an icon: its paper, and its lines on it */}
       <group position={[mid.x, mid.y, 0]} scale={[k, k, 1]}>
         <group ref={sheetGroup} position={[-s.w / 2, s.h / 2, 0]}>
@@ -367,17 +361,10 @@ function Sheet({
         </mesh>
       )}
       {/* its edge, a page pixel wide - or the selection's light, where it is selected */}
-      {[
-        [mid.x, b.y1, w, edge],
-        [mid.x, b.y0, w, edge],
-        [b.x0, mid.y, edge, h],
-        [b.x1, mid.y, edge, h],
-      ].map(([x, y, ww, hh], i) => (
-        <mesh key={`edge${i}`} position={[x, y, Z_STEP / 3]} scale={[ww + edge * chosen, hh + edge * chosen, 1]} userData={selected ? OVER_ALL : AS_ITS_OWN} raycast={noRaycast}>
-          <planeGeometry args={[1, 1]} />
-          <meshBasicMaterial color={colourMix(EDGE, COLORS.highlight, chosen)} transparent opacity={edgeLine.ink} toneMapped={false} />
-        </mesh>
-      ))}
+      <mesh position={[mid.x, mid.y, Z_STEP / 3]} scale={[w + edge * (1 + chosen), h + edge * (1 + chosen), 1]} geometry={ROUND_BAND} userData={selected ? OVER_ALL : AS_ITS_OWN} raycast={noRaycast}>
+        {/* (its corners the sheet's own at rest, round as it is chosen) */}
+        <RoundMaterial look={{ band: edge * (1 + chosen), most: DISC * chosen }} color={colourMix(EDGE, COLORS.highlight, chosen)} transparent opacity={edgeLine.ink} toneMapped={false} />
+      </mesh>
       <group position={[nameX, b.y0 - nameGap, Z_STEP / 4]}>
         {/* (troika takes a share of the text's width as its anchor; drei's types do not say so) */}
         <Text

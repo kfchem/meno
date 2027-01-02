@@ -7,7 +7,9 @@ import { levelStep, restingAt, type Level } from "./ringTiming";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ATOM_HOVER_RING_RADIUS_RATIO } from "../constants";
 import { holdProgress } from "../longPress";
-import { SELECTION_SHADE } from "./selectionShade";
+import { ROUND } from "./roundLight";
+import { RoundMaterial } from "./RoundMaterial";
+import { BAND_OF_DISC, SELECTION_SHADE } from "./selectionShade";
 import { UNDER_INK } from "../pageGl/levels";
 
 /** How quickly what a hold showed goes once it is let go, or done, in seconds. */
@@ -123,10 +125,12 @@ export default function HoldProgress2D() {
             }}
             position={[(p.x + q.x) / 2, (p.y + q.y) / 2, -0.046]}
             rotation={[0, 0, Math.atan2(q.y - p.y, q.x - p.x)]}
+            geometry={ROUND}
+            scale={[len + r * BAND_OF_DISC, r * BAND_OF_DISC, 1]}
             renderOrder={-2}
           >
-            <planeGeometry args={[len, r * 1.1]} />
-            <meshBasicMaterial {...UNDER_INK} color={shade} transparent opacity={0} depthWrite={false} toneMapped={false} />
+            {/* (to the middle of its atoms, its ends round there) */}
+            <RoundMaterial {...UNDER_INK} color={shade} transparent opacity={0} depthWrite={false} toneMapped={false} />
           </mesh>
         );
       })}

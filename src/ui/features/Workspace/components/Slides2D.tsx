@@ -36,6 +36,9 @@ import * as THREE from "three";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import Text from "./PageText";
+import { ROUND_BAND, roundLight, roundOf } from "./roundLight";
+import { DISC } from "./selectionShade";
+import { NO_RAYCAST } from "./partFrames";
 import { useEditor, useEditorStore } from "../store";
 import type { Slide } from "../store/types";
 import { COLORS } from "../../../theme/colors";
@@ -359,7 +362,8 @@ const SlideFrame = memo(function SlideFrame({
   const store = useEditorStore();
   const { gl, invalidate } = useThree();
   // its line, lit while the pointer is on it, coming and going
-  const material = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.base, transparent: true, opacity: REST, depthTest: false, depthWrite: false, toneMapped: false }), []);
+  const round = useMemo(() => roundOf({ most: 0 }), []);
+  const material = useMemo(() => roundLight(new THREE.MeshBasicMaterial({ color: COLORS.base, transparent: true, opacity: REST, depthTest: false, depthWrite: false, toneMapped: false }), round), [round]);
   useEffect(() => () => material.dispose(), [material]);
   // (its handles, as strong as the blue of its line is: one step for the two, coming and going, and none of them pressed on its way out)
   const grips = useMemo(() => {
@@ -397,6 +401,8 @@ const SlideFrame = memo(function SlideFrame({
     const picks = levelStep(picked.current, selected ? 1 : 0, dt);
     if (!picks && !selected && gripped) setGripped(false);
     material.color.copy(BASE).lerp(HIGHLIGHT, picked.current.at);
+    // (its corners its own at rest, round as it is chosen)
+    round.most.value = DISC * picked.current.at;
     grips.ground.opacity = grips.ring.opacity = picked.current.at * strong.current;
     const lights = levelStep(shown.current, to, dt) || picks;
     material.opacity = shown.current.at * ink.current * strong.current;
@@ -492,28 +498,29 @@ const SlideFrame = memo(function SlideFrame({
   };
 
   // its edge's line, as wide on the page at every zoom, and the band along it a press takes, as wide on the screen at any zoom
-  const lines = useRef<(THREE.Mesh | null)[]>([]);
+  const line = useRef<THREE.Mesh>(null);
   const bands = useRef<(THREE.Mesh | null)[]>([]);
   useScreenSize(
     (lay.current = (px) => {
       const drawn = thinLine(pageLength(LINE_PX), px / gl.getPixelRatio());
-      const line = drawn.width;
+      const wide = drawn.width;
+      round.band.value = wide;
       ink.current = drawn.ink;
       material.opacity = shown.current.at * ink.current * strong.current;
       const edge = 2 * EDGE_PX * px;
       // (its top edge where it is: only the bottom one comes and goes)
       const down = (s.h - high.current) / 2;
-      sidesOf({ w: s.w, h: high.current }, line).forEach(([x, mid, w, h], k) => {
+      line.current?.position.set(0, down, 0);
+      line.current?.scale.set(s.w + wide, high.current + wide, 1);
+      sidesOf({ w: s.w, h: high.current }, wide).forEach(([x, mid, w, h], k) => {
         const y = mid + down;
-        lines.current[k]?.position.set(x, y, 0);
-        lines.current[k]?.scale.set(w, h, 1);
         if (lies !== s) return;
         bands.current[k]?.position.set(x, y, 0);
         bands.current[k]?.scale.set(k < 2 ? w + edge : edge, k < 2 ? edge : h + edge, 1);
       });
       // (a press takes it where it lies, not on its way there)
       if (lies !== s)
-        sidesOf(lies, line).forEach(([x, y, w, h], k) => {
+        sidesOf(lies, wide).forEach(([x, y, w, h], k) => {
           bands.current[k]?.position.set(lies.x - s.x + x, lies.y - s.y + y, 0);
           bands.current[k]?.scale.set(k < 2 ? w + edge : edge, k < 2 ? edge : h + edge, 1);
         });
@@ -524,11 +531,7 @@ const SlideFrame = memo(function SlideFrame({
   const now = performance.now();
   return (
     <group position={[s.x, s.y, 0]}>
-      {[0, 1, 2, 3].map((k) => (
-        <mesh key={k} ref={(m) => void (lines.current[k] = m)} material={material} renderOrder={40}>
-          <planeGeometry args={[1, 1]} />
-        </mesh>
-      ))}
+      <mesh ref={line} geometry={ROUND_BAND} material={material} renderOrder={40} raycast={NO_RAYCAST} />
       {/* (what a press takes - never drawn: a pointer finds it all the same) */}
       {!gone && [0, 1, 2, 3].map((k) => (
         <mesh key={`edge-${k}`} ref={(m) => void (bands.current[k] = m)} onPointerOver={over} onPointerOut={out} onPointerDown={(e) => onDown(e, false)}>

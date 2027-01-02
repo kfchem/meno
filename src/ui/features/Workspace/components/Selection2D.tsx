@@ -35,6 +35,7 @@ import { levelStep, restingAt, type Level } from "./ringTiming";
 import { hiddenInStacks } from "../utils/stacks";
 import SelectionShade2D from "./SelectionShade2D";
 import { selectionShadeOf } from "./selectionParts";
+import { ROUND, ROUND_LINE, roundLight } from "./roundLight";
 import { besideDrawing, useRiding } from "./besideDrawing";
 import { drawingUnder } from "./drawingUnder";
 import { usePageBeneath } from "../pageGl/PageHits";
@@ -54,6 +55,11 @@ import { arrowsAsLaid } from "../utils/arrowWords";
 import { editorLayoutOptions } from "../layoutOptions";
 import { styleOf } from "../../../../lib/chem/style";
 import { useHost } from "../../../../lib/page/host";
+
+/** The shape of a box or a lasso let go: a lasso's own disposed of, a box's everyone's. */
+const letGoOf = (g: THREE.BufferGeometry) => {
+  if (g !== ROUND && g !== ROUND_LINE) g.dispose();
+};
 
 /** Nothing selected, where it is drawn. */
 const NO_MODEL: Model = { atoms: [], bonds: [] };
@@ -625,7 +631,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
   // handle's last place, with how far in view each is. (What is selected
   // of the drawing does so in its shading: SelectionShade2D.) The handle of
   // structures on their way into view, or out of it, is as they are (`beside`).
-  const box = useRef<{ level: Level; outline: { line: THREE.LineLoop; fill: THREE.Mesh } | null }>({ level: restingAt(0), outline: null });
+  const box = useRef<{ level: Level; outline: { line: THREE.Line; fill: THREE.Mesh } | null }>({ level: restingAt(0), outline: null });
   const handleSeen = useRef<{ level: Level; at: { x: number; y: number } | null; from: number | null }>({ level: restingAt(0), at: null, from: null });
   const [, setFrame] = useState(0);
   // (pictures among it on their way to another place or size: it stands by them as they are drawn; pressed where it is to stand)
@@ -690,9 +696,9 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
       (b.outline.line.material as THREE.LineBasicMaterial).opacity = b.level.at;
       (b.outline.fill.material as THREE.MeshBasicMaterial).opacity = 0.08 * b.level.at;
       if (b.level.at === 0 && !boxSelect.active) {
-        b.outline.line.geometry.dispose();
+        letGoOf(b.outline.line.geometry);
         (b.outline.line.material as THREE.Material).dispose();
-        b.outline.fill.geometry.dispose();
+        letGoOf(b.outline.fill.geometry);
         (b.outline.fill.material as THREE.Material).dispose();
         b.outline = null;
         moving = true;
@@ -711,31 +717,21 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
   // being drawn: a pale fill inside a line
   const outline = useMemo(() => {
     if (!boxSelect.active || boxSelect.points.length < 2) return null;
-    const pts =
-      boxSelect.kind === "box"
-        ? [
-            boxSelect.points[0],
-            { x: boxSelect.points[1].x, y: boxSelect.points[0].y },
-            boxSelect.points[1],
-            { x: boxSelect.points[0].x, y: boxSelect.points[1].y },
-          ]
-        : boxSelect.points;
-    const line = new THREE.LineLoop(
-      new THREE.BufferGeometry().setFromPoints(pts.map((p) => new THREE.Vector3(p.x, p.y, 0.005))),
-      new THREE.LineBasicMaterial({ color: COLORS.highlight, depthTest: false, toneMapped: false, transparent: true, opacity: 0 }),
-    );
+    const [p, q] = boxSelect.points;
+    const boxed = boxSelect.kind === "box";
+    const pts = boxSelect.points;
+    const ink = new THREE.LineBasicMaterial({ color: COLORS.highlight, depthTest: false, toneMapped: false, transparent: true, opacity: 0 });
+    // (a box's corners round, as what it will light is: ./roundLight)
+    const line = boxed ? new THREE.LineSegments(ROUND_LINE, roundLight(ink)) : new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts.map((p) => new THREE.Vector3(p.x, p.y, 0.005))), ink);
     line.renderOrder = 40;
-    const fill = new THREE.Mesh(
-      new THREE.ShapeGeometry(new THREE.Shape(pts.map((p) => new THREE.Vector2(p.x, p.y)))),
-      new THREE.MeshBasicMaterial({
-        color: COLORS.highlight,
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-        toneMapped: false,
-      }),
-    );
-    fill.position.z = 0.004;
+    const pale = new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
+    const fill = boxed ? new THREE.Mesh(ROUND, roundLight(pale)) : new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts.map((p) => new THREE.Vector2(p.x, p.y)))), pale);
+    if (boxed)
+      for (const [o, z] of [[line, 0.005], [fill, 0.004]] as const) {
+        o.position.set((p.x + q.x) / 2, (p.y + q.y) / 2, z);
+        o.scale.set(Math.abs(q.x - p.x), Math.abs(q.y - p.y), 1);
+      }
+    else fill.position.z = 0.004;
     fill.renderOrder = 39;
     return { line, fill };
   }, [boxSelect]);
@@ -745,7 +741,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     const was = box.current.outline;
     if (was && was !== outline) {
       for (const o of [was.line, was.fill]) {
-        o.geometry.dispose();
+        letGoOf(o.geometry);
         (o.material as THREE.Material).dispose();
       }
     }

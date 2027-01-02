@@ -32,6 +32,8 @@ import { rightDragPush } from "../utils/rightDrag";
 import { GUIDE_HOLD_PX, GUIDE_PX } from "../presenting/guides";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { SHADE } from "./selectionShade";
+import { ROUND } from "./roundLight";
+import { RoundMaterial } from "./RoundMaterial";
 
 type Pt = { x: number; y: number };
 
@@ -96,6 +98,8 @@ export function MarkHold({ of, at, halfW, halfH, from, em, own }: { of: MarkOf; 
   return (
     <group position={[at.x, at.y, 0.06]}>
       <mesh
+        geometry={ROUND}
+        scale={[2 * halfW, 2 * halfH, 1]}
         renderOrder={3}
         onPointerOver={(e) => {
           e.stopPropagation();
@@ -160,8 +164,7 @@ export function MarkHold({ of, at, halfW, halfH, from, em, own }: { of: MarkOf; 
           });
         }}
       >
-        <planeGeometry args={[2 * halfW, 2 * halfH]} />
-        <meshBasicMaterial ref={light} color={COLORS.highlight} transparent opacity={0} depthTest={false} depthWrite={false} toneMapped={false} />
+        <RoundMaterial ref={light} color={COLORS.highlight} transparent opacity={0} depthTest={false} depthWrite={false} toneMapped={false} />
       </mesh>
     </group>
   );

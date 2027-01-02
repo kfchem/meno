@@ -19,6 +19,7 @@ import { pageLength, reachAt } from "../utils/pageScale";
 import { columnDrag, columnFits } from "../utils/tableEdge";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { NO_RAYCAST, SQUARE, UNSEEN, usePartFrame } from "./partFrames";
+import { ROUND, roundLight } from "./roundLight";
 
 /** An edge of words, taken hold of to make them wider or narrower: how wide it is seen, on the page in page pixels, and held, on the screen in pixels. */
 export const EDGE_PX = 3;
@@ -74,7 +75,7 @@ export function TableEdges2D({
   const lit = held ?? (on?.seen ? on.k : null);
   // (a press on an edge takes the pointer from the table until it moves: the edge is there still for a second click)
   const live = active || on != null;
-  const inks = useMemo(() => Array.from({ length: columns }, () => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, visible: false, depthTest: false, depthWrite: false, toneMapped: false })), [columns]);
+  const inks = useMemo(() => Array.from({ length: columns }, () => roundLight(new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, visible: false, depthTest: false, depthWrite: false, toneMapped: false }))), [columns]);
   useEffect(() => () => inks.forEach((m) => m.dispose()), [inks]);
   const levels = useMemo(() => inks.map(() => restingAt(0)), [inks]);
   useEffect(() => invalidate(), [lit, live, invalidate]);
@@ -160,7 +161,7 @@ export function TableEdges2D({
               }}
             />
           )}
-          <mesh args={[SQUARE, ink]} renderOrder={6} scale={[pageLength(EDGE_PX), 2 * halfH, 1]} raycast={NO_RAYCAST} />
+          <mesh args={[ROUND, ink]} renderOrder={6} scale={[pageLength(EDGE_PX), 2 * halfH, 1]} raycast={NO_RAYCAST} />
         </group>
       ))}
     </>

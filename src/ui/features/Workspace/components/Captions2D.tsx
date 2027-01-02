@@ -34,6 +34,7 @@ import { HeldGlow } from "./HeldLight";
 import { WholeTexts2D, type SeenAs } from "./Labels2D";
 import LettersOnWay from "./LettersOnWay";
 import { useWordsAnew, type WordsStood } from "./wordsAnew";
+import { ROUND, roundLight } from "./roundLight";
 import { SELECTION_SHADE } from "./selectionShade";
 import { holdCursor, setCursor, type CursorName } from "../../../theme/cursors";
 import { captionPointer } from "./captionPointer";
@@ -890,12 +891,12 @@ function LitAndShaded({ boxes, lit: litNow, shaded: shadedNow, leaving, as, gone
   if (!leaving) stood.current = { lit: litNow, shaded: shadedNow };
   const { lit, shaded } = stood.current;
   const invalidate = useThree((st) => st.invalidate);
-  const light = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false }), []);
+  const light = useMemo(() => roundLight(new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false })), []);
   // (shaded as a structure is, under the drawing: the page's white going over to the shade - opaque, so behind the bonds)
   const noPaper = useNoPaper();
   const shade = useMemo(() => {
     const solid = new THREE.MeshBasicMaterial({ color: "#ffffff", visible: false, toneMapped: false, ...UNDER_INK });
-    return noPaper ? cutOut(solid, SHADE_COLOR) : solid;
+    return roundLight(noPaper ? cutOut(solid, SHADE_COLOR) : solid);
   }, [noPaper]);
   useEffect(
     () => () => {
@@ -931,8 +932,8 @@ function LitAndShaded({ boxes, lit: litNow, shaded: shadedNow, leaving, as, gone
       {/* (the selection's shade, under the words and the drawing - and seen on whatever covers them) */}
       {boxes.map(({ x0, y0, x1, y1 }, i) => (
         <group key={i} position={[(x0 + x1) / 2, (y0 + y1) / 2, 0]} scale={[x1 - x0, y1 - y0, 1]}>
-          <mesh args={[SQUARE, shade]} position={[0, 0, -0.05]} userData={OVER_ALL} raycast={NO_RAYCAST} />
-          <mesh args={[SQUARE, light]} renderOrder={5} raycast={NO_RAYCAST} />
+          <mesh args={[ROUND, shade]} position={[0, 0, -0.05]} userData={OVER_ALL} raycast={NO_RAYCAST} />
+          <mesh args={[ROUND, light]} renderOrder={5} raycast={NO_RAYCAST} />
         </group>
       ))}
     </>
@@ -984,7 +985,7 @@ function CaptionEdge({
   // (gone - the pointer off the caption, the edges with it: no longer under it)
   useEffect(() => (shown ? () => onPointer(false) : undefined), [onPointer, shown]);
   const invalidate = useThree((st) => st.invalidate);
-  const seen = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false }), []);
+  const seen = useMemo(() => roundLight(new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false })), []);
   useEffect(() => () => seen.dispose(), [seen]);
   const level = useRef(restingAt(0));
   useEffect(() => invalidate(), [shown, invalidate]);
@@ -1044,7 +1045,7 @@ function CaptionEdge({
     >
       {/* (held as far on the screen at any zoom, and never narrower than it is seen; seen as wide on the page at every zoom) */}
       {shown && <mesh args={[SQUARE, EDGE_HELD]} renderOrder={6} scale={[reachAt(EDGE_HOLD_PX, 1 / px, pageLength(EDGE_PX)), tall, 1]} />}
-      <mesh args={[SQUARE, seen]} raycast={NO_RAYCAST} renderOrder={6} scale={[pageLength(EDGE_PX), tall * 0.6, 1]} />
+      <mesh args={[ROUND, seen]} raycast={NO_RAYCAST} renderOrder={6} scale={[pageLength(EDGE_PX), tall * 0.6, 1]} />
     </group>
   );
 }

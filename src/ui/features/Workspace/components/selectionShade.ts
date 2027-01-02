@@ -1,5 +1,6 @@
 import { ALPHA, COLORS } from "../../../theme/colors";
 import { easeOut } from "../../../theme/motion";
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ATOM_HOVER_RING_RADIUS_RATIO } from "../constants";
 
 /** How strongly what is selected is shaded, against the hover highlight's. */
@@ -27,6 +28,18 @@ export const SELECTION_SHADE = overWhite(COLORS.highlight, ALPHA.highlight * SHA
  */
 export const DISC_OF_BOND = ATOM_HOVER_RING_RADIUS_RATIO;
 export const BAND_OF_DISC = 1.1;
+/** An atom's disc's radius on the page. */
+export const DISC = DISC_OF_BOND * NOMINAL_BOND_LENGTH;
+/** How round running text lit is where it starts and ends, as a share of its line's height. */
+export const LINE_ENDS = 0.2;
+/**
+ * The one rule of a light's corners - of pointing, holding and choosing,
+ * whatever it lies over (./roundLight draws it): the radius of an atom's
+ * disc, `most`, and at most half the shorter side of what is lit, `share`,
+ * so that a low one ends in half circles. A light along a line is as low
+ * as the line is thin: its ends are round by the same rule.
+ */
+export const lightCorner = (w: number, h: number, most = DISC, share = 0.5): number => Math.max(0, Math.min(most, share * w, share * h));
 /**
  * A bond's round end where its atom is not shaded - a bond selected
  * without its atoms - as a share of an atom's disc's radius: a disc as wide

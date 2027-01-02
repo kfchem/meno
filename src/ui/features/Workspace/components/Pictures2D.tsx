@@ -51,6 +51,8 @@ import { dragSelection } from "../utils/dragSelection";
 import { setViewGoal } from "./viewGoal";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { HeldLight } from "./HeldLight";
+import { bandTaken, EDGE_POINTS, ROUND_BAND, roundedEdge, roundLight } from "./roundLight";
+import { lightCorner } from "./selectionShade";
 import { heldShows, type Held } from "./held";
 import { spotMoving, spotOn } from "./figureTie";
 import { atomAtSpot } from "../utils/figurePlaces";
@@ -571,35 +573,21 @@ function MatteMaterial({ texture, matte }: { texture: THREE.Texture; matte: Matt
 /** The light round a picture (Picture's), coming as it is `on` and going as it is not - `out` called once gone - its band the same width on the screen at any zoom. */
 function LightRound({ p, on, out }: { p: PictureItem; on: boolean; out: () => void }) {
   const invalidate = useThree((s) => s.invalidate);
-  const material = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }), []);
+  const material = useMemo(() => roundLight(new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }), { band: pageLength(LIT_PAD_PX), square: true }), []);
   useEffect(() => () => material.dispose(), [material]);
-  const bars = useRef<(THREE.Mesh | null)[]>([]);
+  const mesh = useRef<THREE.Mesh>(null);
   const lit = useRef(restingAt(0));
+  // (as wide on the page at every zoom)
+  const pad = pageLength(LIT_PAD_PX);
+  const taken = useMemo(() => bandTaken(pad), [pad]);
   usePartFrame((_px, dt) => {
-    // (as wide on the page at every zoom)
-    const pad = pageLength(LIT_PAD_PX);
-    const at = [
-      [0, (p.h + pad) / 2, p.w + 2 * pad, pad],
-      [0, -(p.h + pad) / 2, p.w + 2 * pad, pad],
-      [(p.w + pad) / 2, 0, pad, p.h],
-      [-(p.w + pad) / 2, 0, pad, p.h],
-    ];
-    bars.current.forEach((b, k) => {
-      b?.position.set(at[k][0], at[k][1], 0);
-      b?.scale.set(at[k][2], at[k][3], 1);
-    });
+    mesh.current?.scale.set(p.w + 2 * pad, p.h + 2 * pad, 1);
     if (!levelStep(lit.current, on ? LIT : 0, dt)) return on ? undefined : out();
     material.opacity = lit.current.at;
     invalidate();
   });
-  return (
-    // (round it, not under it: a light under a picture shows through it at so near a depth)
-    <group position={[0, 0, -Z_STEP / 2]}>
-      {[0, 1, 2, 3].map((k) => (
-        <mesh key={k} ref={(m) => void (bars.current[k] = m)} geometry={PLANE} material={material} />
-      ))}
-    </group>
-  );
+  // (round it, not under it: a light under a picture shows through it at so near a depth)
+  return <mesh ref={mesh} position={[0, 0, -Z_STEP / 2]} scale={[p.w + 2 * pad, p.h + 2 * pad, 1]} geometry={ROUND_BAND} material={material} raycast={taken} />;
 }
 
 /**
@@ -654,7 +642,7 @@ function Frames({ framed, toWorld }: { framed: { p: PictureItem; z: number }[]; 
   const camera = useThree((s) => s.camera);
   const invalidate = useThree((s) => s.invalidate);
   // the edges, as one set of lines
-  const edges = useMemo(() => new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(framed.length * 24), 3)), [framed]);
+  const edges = useMemo(() => new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(framed.length * EDGE_POINTS * 6), 3)), [framed]);
   useEffect(() => () => void edges.dispose(), [edges]);
   // the handles, each corner's an instance - what a press takes, never drawn; its white; its ring - room kept for more as more are selected
   const room = 2 ** Math.ceil(Math.log2(Math.max(4, framed.length * 4)));
@@ -678,9 +666,13 @@ function Frames({ framed, toWorld }: { framed: { p: PictureItem; z: number }[]; 
       framed.forEach(({ p, z }, i) => {
         if (was && was[i] === at[i]) return;
         const c = cornersOf(at[i]);
+        const edge = roundedEdge(c, lightCorner(at[i].w, at[i].h));
+        edge.forEach((a, k) => {
+          const b = edge[(k + 1) % edge.length];
+          (lines.array as Float32Array).set([a.x, a.y, z, b.x, b.y, z], (i * edge.length + k) * 6);
+        });
         for (let k = 0; k < 4; k++) {
-          const [a, b] = [c[k], c[(k + 1) % 4]];
-          (lines.array as Float32Array).set([a.x, a.y, z, b.x, b.y, z], i * 24 + k * 6);
+          const a = c[k];
           m.makeScale(drawn, drawn, 1).setPosition(a.x, a.y, z + 0.001);
           for (const mesh of [fill.current, ring.current]) mesh?.setMatrixAt(i * 4 + k, m);
         }

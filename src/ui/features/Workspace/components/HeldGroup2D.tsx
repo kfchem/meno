@@ -9,7 +9,9 @@ import { HELD_FADE_MS, heldShows, type Held } from "./held";
 import { holdProgress } from "../longPress";
 import { HeldLight } from "./HeldLight";
 import { heldParts, heldReach, type HeldParts } from "./heldGroup";
-import { SELECTION_SHADE } from "./selectionShade";
+import { ROUND } from "./roundLight";
+import { RoundMaterial } from "./RoundMaterial";
+import { BAND_OF_DISC, SELECTION_SHADE } from "./selectionShade";
 import { UNDER_INK } from "../pageGl/levels";
 
 type Pt = { x: number; y: number };
@@ -66,10 +68,12 @@ export default function HeldGroup2D() {
           key={`gb-${b.id}`}
           position={[(b.a.x + b.b.x) / 2, (b.a.y + b.b.y) / 2, -0.046]}
           rotation={[0, 0, Math.atan2(b.b.y - b.a.y, b.b.x - b.a.x)]}
+          geometry={ROUND}
+          scale={[Math.hypot(b.b.x - b.a.x, b.b.y - b.a.y) + r * BAND_OF_DISC, r * BAND_OF_DISC, 1]}
           renderOrder={-2}
         >
-          <planeGeometry args={[Math.hypot(b.b.x - b.a.x, b.b.y - b.a.y), r * 1.1]} />
-          <meshBasicMaterial {...UNDER_INK} color={SELECTION_SHADE} transparent opacity={Math.min(lit(b.a), lit(b.b))} depthWrite={false} toneMapped={false} />
+          {/* (to the middle of its atoms, its ends round there) */}
+          <RoundMaterial {...UNDER_INK} color={SELECTION_SHADE} transparent opacity={Math.min(lit(b.a), lit(b.b))} depthWrite={false} toneMapped={false} />
         </mesh>
       ))}
       {s.parts.boxes.map((b, i) => (

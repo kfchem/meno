@@ -17,6 +17,7 @@ import { TAU, follow, frameStep } from "../../../theme/motion";
 import { COLORS } from "../../../theme/colors";
 import { useEditorStore } from "../store";
 import type { PictureFlight as Flight } from "../store/types";
+import { ROUND_LINE, roundLight } from "./roundLight";
 
 /** How long it takes to lift off, to come up once drawn, to settle where it is let go, to go back, and to give way to the picture on the page, in ms. */
 const LIFT_MS = 220;
@@ -78,7 +79,7 @@ export default function PictureFlight({ f }: { f: Flight }) {
   const materials = useMemo(
     () => ({
       sheet: new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, depthTest: false, depthWrite: false, toneMapped: false }),
-      edge: new THREE.LineBasicMaterial({ color: COLORS.highlight, transparent: true, depthTest: false, toneMapped: false }),
+      edge: roundLight(new THREE.LineBasicMaterial({ color: COLORS.highlight, transparent: true, depthTest: false, toneMapped: false })),
       picture: new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false }),
       shadow: new THREE.ShaderMaterial({
         uniforms: { uSize: { value: new THREE.Vector2(1, 1) }, uHalf: { value: new THREE.Vector2() }, uBlur: { value: 1 }, uOpacity: { value: 0 } },
@@ -91,16 +92,14 @@ export default function PictureFlight({ f }: { f: Flight }) {
     }),
     [],
   );
-  const edges = useMemo(() => new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1)), []);
   useEffect(
     () => () => {
       // (its picture's pixels let go with it)
       (materials.picture.map?.image as ImageBitmap | undefined)?.close?.();
       materials.picture.map?.dispose();
       for (const m of Object.values(materials)) m.dispose();
-      edges.dispose();
     },
-    [materials, edges],
+    [materials],
   );
   const motion = useRef<{ k: number; shownAt: number | null; end: { k: number; x: number; y: number } | null; settled: number | null; handed: number | null }>({
     k: f.from.k,
@@ -203,7 +202,7 @@ export default function PictureFlight({ f }: { f: Flight }) {
       </mesh>
       <mesh ref={sheet} renderOrder={28} material={materials.sheet}>
         <planeGeometry args={[1, 1]} />
-        <lineSegments geometry={edges} material={materials.edge} renderOrder={29} />
+        <lineSegments geometry={ROUND_LINE} material={materials.edge} renderOrder={29} />
       </mesh>
       <mesh ref={picture} renderOrder={30} material={materials.picture}>
         <planeGeometry args={[1, 1]} />

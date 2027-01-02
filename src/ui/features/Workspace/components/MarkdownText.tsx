@@ -24,6 +24,8 @@ import { codeColoursFor } from "../../TextEditor/markdownCode";
 import type { Row } from "../../TextEditor/markdownLayout";
 import { findInText, firstFrom } from "../../../../lib/text/find";
 import { FOUND, FOUND_COLOR, FOUND_NOW } from "./pdfMarks";
+import { TEXT_LIT, textRound } from "./roundLight";
+import { RoundMaterial } from "./RoundMaterial";
 
 /** What is selected, lit as in a text's source; less, where the column has not the keys. */
 const SELECTED = 0.3;
@@ -88,7 +90,7 @@ export default function MarkdownText({ text, hidden = false }: { text: Workspace
   const gone = find ? Math.max(0, Math.min(find.now, found.length - 1)) : 0;
   /** What of a row's words lies from `from` to `to`, lit: one band a line, as tall as its largest type - and on past its end, where it goes on. */
   const bands = (r: Row, i: number, key: string, from: number, to: number, colour: string, opacity: number) => {
-    const lines = new Map<number, { x0: number; x1: number; px: number }>();
+    const lines = new Map<number, { x0: number; x1: number; px: number; starts: boolean; ends: boolean }>();
     for (const p of r.pieces) {
       if (p.at < 0 || p.at >= to || p.at + p.text.length <= from) continue;
       const a = Math.max(0, from - p.at);
@@ -96,15 +98,17 @@ export default function MarkdownText({ text, hidden = false }: { text: Workspace
       const x0 = p.x + measureText(p.text.slice(0, a), p.font);
       const x1 = p.x + measureText(p.text.slice(0, b), p.font) + (to > p.at + p.text.length ? measureText(" ", p.font) : 0);
       const l = lines.get(p.y);
-      lines.set(p.y, l ? { x0: Math.min(l.x0, x0), x1: Math.max(l.x1, x1), px: Math.max(l.px, p.font.px) } : { x0, x1, px: p.font.px });
+      // (whether what is lit starts in this piece, and ends in it)
+      const [starts, ends] = [from >= p.at, to <= p.at + p.text.length];
+      lines.set(p.y, l ? { x0: Math.min(l.x0, x0), x1: Math.max(l.x1, x1), px: Math.max(l.px, p.font.px), starts: l.starts || starts, ends: l.ends || ends } : { x0, x1, px: p.font.px, starts, ends });
     }
     for (const [base, l] of lines) {
       const h = Math.round(l.px * 1.45);
       const y = r.y - top + base - Math.round(l.px * 1.08);
       const w = Math.max(1, l.x1 - l.x0);
       out.push(
-        <mesh key={`${key}:${i}:${base}`} geometry={plane} position={at(l.x0, y, w, h)} scale={[w, h, 1]} renderOrder={1}>
-          <meshBasicMaterial color={colour} transparent opacity={opacity} depthTest={false} depthWrite={false} toneMapped={false} />
+        <mesh key={`${key}:${i}:${base}`} geometry={textRound(l.starts, l.ends)} position={at(l.x0, y, w, h)} scale={[w, h, 1]} renderOrder={1}>
+          <RoundMaterial look={TEXT_LIT} color={colour} transparent opacity={opacity} depthTest={false} depthWrite={false} toneMapped={false} />
         </mesh>,
       );
     }
