@@ -59,7 +59,7 @@ describe("cyclophosphazenes", () => {
   check([["cyclotriphosphazene", "[PH2]1=N[PH2]=N[PH2]=N1", { later: ["P1=NPNPN1"] }], ["hexachlorocyclotriphosphazene", "P1(Cl)(Cl)=NP(Cl)(Cl)=NP(Cl)(Cl)=N1", only], ["2,2-dichloro-4,4,6,6-tetraphenoxycyclotriphosphazene", "P1(Cl)(Cl)=NP(Oc2ccccc2)(Oc2ccccc2)=NP(Oc2ccccc2)(Oc2ccccc2)=N1", only], ["octamethylcyclotetraphosphazene", "P1(C)(C)=NP(C)(C)=NP(C)(C)=NP(C)(C)=N1", only]]);
 });
 
-// P-22.2.1, P-31.1.4.2.4
+// P-22.2.1, P-14.7.1
 describe("triazole without its places is the 1,2,4 one first, and the 1,2,3 one after it", () => {
   check([
     ["triazole", "c1nc[nH]n1", { later: ["c1c[nH]nn1"] }], ["3-aminotriazole", "Nc1nc[nH]n1"], ["aminotriazole", "Nc1nc[nH]n1", { later: ["Nc1c[nH]nn1"] }],
@@ -68,7 +68,7 @@ describe("triazole without its places is the 1,2,4 one first, and the 1,2,3 one 
   ]);
 });
 
-// P-15.6.1, P-31.1.4.2.4
+// P-15.6.1, P-25.7.1.3.1
 describe("indole's acids have their chain on 3 first, and indole its hydrogen on nitrogen", () => {
   check([
     ["indoleacetic acid", "OC(=O)Cc1c[nH]c2ccccc12", { later: ["OC(=O)Cc1cc2ccccc2[nH]1"] }], ["2-hydroxyindoleacetic acid", "OC(=O)Cc1c(O)[nH]c2ccccc12"], ["5-hydroxyindoleacetic acid", "OC(=O)Cc1c[nH]c2ccc(O)cc12"],

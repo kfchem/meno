@@ -27,7 +27,7 @@ describe("dithio between like parents", () => {
   ]);
 });
 
-// P-15.3.2.1, P-31.1.4.2.4: with no places the centre holds each chain by the end away from its group
+// P-15.3.2.1, P-14.3.4: with no places the centre holds each chain by the end away from its group
 describe("like chains about a centre without their places are held by their ends", () => {
   check([
     ["thiodipropanol", "OCCCSCCCO"], ["iminodipropanol", "OCCCNCCCO"], ["dithiodipropanol", "OCCCSSCCCO"], ["thiodipropionic acid", "OC(=O)CCSCCC(=O)O", only], ["iminodipropanenitrile", "N#CCCNCCC#N", only],

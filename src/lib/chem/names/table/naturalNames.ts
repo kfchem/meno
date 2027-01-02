@@ -102,6 +102,9 @@ const RINGED: Row[] = [
   { word: "cineol(e)", kind: "functional", isomers: { "1,8": "CC12CCC(CC1)C(C)(C)O2", "1,4": "CC12CCC(CC1)(O2)C(C)C" }, rule: "P-101.1", status: "read", source: "calculated", substitution: "none" },
 ];
 
+/** The place the ketone of these has in p-menthane (P-101.2.7), by which they are named as well: p-menthan-3-one. */
+export const MENTHANE_KETONES: readonly (readonly [word: string, place: string])[] = [["menthone", "3"], ["pulegone", "3"], ["carvone", "2"]];
+
 /** Of two rings, and a ring of fifteen and one of five. */
 const BRIDGED: Row[] = [
   ...lettered("\u03b1", "alpha", whole("pinen(e)", "CC1=CCC2CC1C2(C)C", ["10", "2", "3", "4", "5", "7", "1", "6", "8", "9"], signs("1R,5R"))),

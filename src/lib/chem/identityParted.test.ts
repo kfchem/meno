@@ -76,3 +76,32 @@ describe("a centre whose groups the constitution parts", () => {
     expect(unitsOf(racemate)({ kind: "centre", at })).toBe(false);
   });
 });
+
+describe("a double bond whose groups the constitution parts", () => {
+  const bonds = (g: IdentityInput) => g.bonds.flatMap((b, at) => (b.order === 2 && b.stereo ? [at] : []));
+  it("is told with no writing of the structure: a chain of five", () => {
+    const g = read(`CC${"/C=C\\C".repeat(5)}CCC(=O)OC`);
+    const sets = unitsOf(g);
+    expect(bonds(g)).toHaveLength(5);
+    expect(bonds(g).map((at) => sets({ kind: "bond", at }))).toEqual(Array(5).fill(true));
+    expect(writings()).toBe(0);
+  });
+  it("is asked by writing in a ring, at another atom than carbon and where two groups of an end share a class, and is what its definition says", () => {
+    for (const [smiles, parted] of [
+      ["C/C=C/C(C)C", true],
+      ["C/C=C/C", true],
+      ["C/C(CC)=C(/C)O", true],
+      ["C/C=C(/C)C", false],
+      ["C/C=N/O", false],
+      ["C1CCCC/C=C/CCCCC1", false],
+      ["C/C=C/C=C/C", true],
+    ] as const) {
+      const g = read(smiles);
+      const at = g.bonds.findIndex((b) => b.order === 2);
+      const ways = waysAt(g, { kind: "bond", at });
+      expect([smiles, groupsParted(ways[0])(at, "bond")]).toEqual([smiles, parted]);
+      if (parted) expect(identity(ways[0]).text).not.toBe(identity(ways[1]).text);
+      expect(unitsOf(ways[0])({ kind: "bond", at })).toBe(!!g.bonds[at].stereo && identity(ways[0]).text !== identity(ways[1]).text);
+    }
+  });
+});

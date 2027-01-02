@@ -98,6 +98,9 @@ const NAMES: [name: string, smiles: string][] = [
   ["ethyl phosphate(2-)", "CCOP(=O)([O-])[O-]"],
   ["ethyl phosphate(1-)", "CCOP(=O)(O)[O-]"],
   ["hexanedioate(1-)", "OC(=O)CCCCC(=O)[O-]"],
+  // (a prefix that says its charge, P-72.6.1: the number behind the name repeats them all)
+  ["4-carboxylatobutanoate(2-)", "[O-]C(=O)CCCC(=O)[O-]"],
+  ["4-carboxybutanoate(1-)", "OC(=O)CCCC(=O)[O-]"],
 ];
 
 describe("ions and zwitterions, read", () => {
@@ -113,5 +116,6 @@ describe("ions and zwitterions, read", () => {
   });
   // (1H- or 4H-: with its hydrogen named, the nitrogen is out of the double bonds)
   it("keeps to the hydrogen named on a ring with a shared nitrogen", () => expect(read("4H-quinolizin-5-ium")).toEqual([identity(input("C1C=CC=C2C=CC=C[NH+]12")).text]));
-  it.each(["sodium", "chloride", "methyl", "hexan-1-id", "benzen-7-ide", "ethyl phosphate(3-)"])("%s is no ion's whole name", (name) => expect("stopped" in readName(name)).toBe(true));
+  // ("chloride" and "sodium" are: writeLoneIons.test.ts)
+  it.each(["methyl", "hexan-1-id", "benzen-7-ide", "ethyl phosphate(3-)", "4-carboxylatobutanoate(1-)", "3-sulfonatopropanoate(1-)"])("%s is no ion's whole name", (name) => expect("stopped" in readName(name)).toBe(true));
 });

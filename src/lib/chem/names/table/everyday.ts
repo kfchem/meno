@@ -136,7 +136,6 @@ const CARBONYL: Row[] = [
   old("thiobenzamide", "functional", "NC(=S)c1ccccc1", "P-66.1.4.1.2", ["N", "", "", "1", "2", "3", "4", "5", "6"]),
   old("semicarbazide", "functional", "NNC(=O)N", "P-68.3.1.2.4", ["1", "2", "3", "", "4"]),
   old("thiosemicarbazide", "functional", "NNC(=S)N", "P-68.3.1.2.4", ["1", "2", "3", "", "4"]),
-  old("thiourea", "functional", "NC(=S)N", "P-66.1.6.1.3", ["N", "", "", "N'"], { also: { "1": "N", "3": "N'" } }),
   old("oxalyl chlorid(e)", "functional", "ClC(=O)C(=O)Cl", "P-65.5.1", undefined, none),
   old("tosyl chlorid(e)", "functional", "ClS(=O)(=O)C1=CC=C(C)C=C1", "P-65.5.1", undefined, none),
   // (drawn from its middle carbon, where a group without a number is first meant)
@@ -178,7 +177,8 @@ const ACIDS: Row[] = (
     ["azodicarboxyl", "C(=O)N=NC(=O)O", "P-65.2.1.3", null],
   ] as [string, string, string, string | null, string[]?][]
 ).flatMap(([stem, rest, rule, acyl, locants]) => {
-  const more = locants ? byLetter(locants) : none;
+  // (dicarbonic acid is the name it has: P-65.2.3)
+  const more = { ...(locants ? byLetter(locants) : none), ...(stem === "dicarbon" ? { status: "preferred" as const } : {}) };
   const on = locants && ["", ...locants];
   return [old(`${stem}ic acid`, "functional", `O${rest}`, rule, on, more), old(`${stem}at(e)`, "functional", `O${rest}`, rule, on, { ...more, ester: true }), ...(acyl ? [old(acyl, "prefix", `*${rest}`, rule, locants, more)] : []), ...(locants && stem !== "carbaz" ? namedAfter(stem.replace(/o$/, ""), rest, locants, {}, NO_MORE[stem]) : [])];
 });
@@ -187,6 +187,8 @@ const ACIDS: Row[] = (
 const OTHER_ACIDS: Row[] = [
   ...["peroxybenzoic acid", "perbenzoic acid"].map((w) => old(w, "functional", `OOC(=O)${RING}`, "P-65.1.4", ["", "", "", "", ...SIX])),
   ...["peroxyacetic acid", "peracetic acid"].map((w) => old(w, "functional", "OOC(=O)C", "P-65.1.4", ["", "", "", "", "2"])),
+  ...["peroxyformic acid", "performic acid"].map((w) => old(w, "functional", "OOC=O", "P-65.1.4.1")),
+  old("monoperoxyphthalic acid", "functional", "OOC(=O)C1=CC=CC=C1C(=O)O", "P-65.1.4.2"),
 ];
 
 /** Parents whose atom is not carbon (P-21.1.1), and the metal a group is on (P-69.3). */
@@ -208,8 +210,6 @@ const GROUPS: Row[] = [
   old("propargyl", "prefix", "*CC#C", "P-32.3", undefined, none),
   old("hydrazino", "prefix", "*NN", "P-68.3.1.2.1", ["1", "2"]),
   old("diazo", "prefix", "*=[N+]=[N-]", "P-61.4"),
-  old("carbohydrazide", "suffix", "*C(=O)NN", "P-66.3.1.1"),
-  old("sulfonohydrazide", "suffix", "*S(=O)(=O)NN", "P-66.3.1.1"),
 ];
 
 /** Class names beside those of P-15.2: esters of acids that have no carbon, or whose acid is not known by itself. */
@@ -229,11 +229,13 @@ const CLASSES: Row[] = [
 const IONS: Row[] = [
   old("bitartrat(e)", "salt", "OC(=O)C(O)C(O)C(=O)[O-]", "P-65.6.2.3.2", undefined, { ion: "anion" }),
   ...["hydrogencarbonat(e)", "bicarbonat(e)"].map((w) => old(w, "salt", "[O-]C(=O)O", "P-65.6.2.3.2", undefined, { ion: "anion" })),
-  old("hydrid(e)", "salt", "[H-]", "P-77.1.1", undefined, { ion: "anion" }),
+  old("hydrid(e)", "salt", "[H-]", "P-77.1.1", undefined, { ion: "anion", status: "general" }),
   old("dodecyl sulfat(e)", "salt", "[O-]S(=O)(=O)OCCCCCCCCCCCC", "P-77.1.1", undefined, { ion: "anion" }),
-  old("azid(e)", "salt", "[N-]=[N+]=[N-]", "P-77.1.1", undefined, { ion: "anion" }),
-  old("cyanid(e)", "salt", "[C-]#N", "P-77.1.1", undefined, { ion: "anion" }),
-  old("thiocyanat(e)", "salt", "[S-]C#N", "P-77.1.1", undefined, { ion: "anion" }),
+  old("azid(e)", "salt", "[N-]=[N+]=[N-]", "P-77.1.1", undefined, { ion: "anion", status: "general" }),
+  old("cyanid(e)", "salt", "[C-]#N", "P-77.1.1", undefined, { ion: "anion", status: "general" }),
+  old("thiocyanat(e)", "salt", "[S-]C#N", "P-77.1.1", undefined, { ion: "anion", apart: true, status: "general" }),
+  // (a hydride added to the parent hydride, P-72.3, and the same by its ligands, IR-7.1.4)
+  ...([["boranuid(e)", "[BH4-]", "general"], ["alumanuid(e)", "[AlH4-]", "general"], ["tetrahydridoborat(e)", "[BH4-]", "read"], ["tetrahydridoaluminat(e)", "[AlH4-]", "read"]] as const).map(([w, s, status]) => old(w, "salt", s, "P-72.3", undefined, { ion: "anion", status })),
   old("borohydrid(e)", "salt", "[BH4-]", "P-77.1.1", undefined, { ion: "anion" }),
   old("cyanoborohydrid(e)", "salt", "[BH3-]C#N", "P-77.1.1", undefined, { ion: "anion" }),
   old("triacetoxyborohydrid(e)", "salt", "[BH-](OC(C)=O)(OC(C)=O)OC(C)=O", "P-77.1.1", undefined, { ion: "anion" }),
@@ -317,6 +319,10 @@ export const THIOL_OF_NOTHING = /(?:^|yl|thio|mercapto|sulfanyl|amino|hydroxy|ox
 export const THIO_EITHER_WAY = /(?:yl|amino|fluoro|chloro|bromo|iodo|hydroxy)thiouracil/;
 /** Names of their own that begin with "thio" (P-66.1.4.1.2, P-66.1.6.1.3): a group before one is on it, as another on its "thio" would have brackets (P-16.5.1.1). */
 export const THIO_WORDS = /^(?:thio|seleno)(?:urea|carbam(?:oyl|ate)|formamide|acetamide|benzamide|(?:iso)?nicotinamide|semicarbazide|barbituric)/;
+/** An acid, an aldehyde or a ketone with "thio" or "seleno" before its word, which is its own (P-65.1.5.2, P-66.6.3): a group before that which is held by no carbon, "4-chlorothiobenzoic acid", is the compound's, as on the sulfur it would have brackets (P-16.5.1.1). */
+export const THIO_BEFORE_OXO = /^(?:thio|seleno)(?:benz(?:o[iy]|oate|ald|ophenon)|acet(?:ic|yl|ate|ald|ophenon)|propio|butyr|valer|cinnam|formic|nicotinic|salicyl)/;
+/** ... and the one group held by its carbon that is no chain or ring either. */
+export const THIO_CYANO = /cyano$/;
 /** ... and the one that begins with "azo": "4-methylazobenzene" has its methyl on a ring, as "phenylazobenzene" with another ring before it has not. */
 export const AZO_WORD = /^azobenzen/;
 /** The one of them that is a chain an alkyl group would make longer. */
@@ -341,6 +347,11 @@ export const MONOHYDRATE = old("monohydrate", "derivative", "O", "P-14.8.2");
 export const OXIDE = old("oxide", "derivative", "*=O", "P-63.5");
 export const N_OXIDE = old("n-oxide", "derivative", "*[O-]", "P-62.5");
 export const ANHYDRIDE = old("anhydride", "derivative", "*O*", "P-65.7.1");
+export const PEROXYANHYDRIDE = old("peroxyanhydride", "derivative", "*OO*", "P-65.7.4");
+export const THIOANHYDRIDE = old("thioanhydride", "derivative", "*S*", "P-65.7.3");
+/** The other anhydrides whose two acyl groups are held by one or two chalcogen atoms (P-65.7.3, P-65.7.4). */
+const OTHER_ANHYDRIDES = ([["selenoanhydride", "*[Se]*", "P-65.7.3"], ["telluroanhydride", "*[Te]*", "P-65.7.3"], ["thioperoxyanhydride", "*SO*", "P-65.7.4"], ["dithioperoxyanhydride", "*SS*", "P-65.7.4"]] as const).map(([w, s, rule]) => old(w, "derivative", s, rule));
+export const ANHYDRIDES: readonly Row[] = [ANHYDRIDE, PEROXYANHYDRIDE, THIOANHYDRIDE, ...OTHER_ANHYDRIDES];
 /** What is named after the compound it is made from, as a word of its own: `structure` takes the place of a ketone's or an aldehyde's oxygen. */
 export const DERIVATIVES: Row[] = [
   old("oxime", "derivative", "*=NO", "P-68.3.1.1.2"),
@@ -350,6 +361,9 @@ export const DERIVATIVES: Row[] = [
   OXIDE,
   N_OXIDE,
   ANHYDRIDE,
+  PEROXYANHYDRIDE,
+  THIOANHYDRIDE,
+  ...OTHER_ANHYDRIDES,
   ESTER,
   ...ACETALS,
   HYDRATE,

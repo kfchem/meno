@@ -272,7 +272,7 @@ const SIGNED = Object.fromEntries(Object.entries({ podophyllotoxin: "-", pinores
 const ALL_TRANS = Object.fromEntries(["lycopene", ...Object.keys(TRANS_CAROTENOIDS)].flatMap((word) => ["all-trans-", "trans-"].map((lead) => [lead + word, word])));
 /** Other names of one and the same compound. */
 export const KNOWN_TOO: Readonly<Record<string, string>> = {
-  ...SIGNED, ...ALL_TRANS, cryptoxanthin: "beta-cryptoxanthin", "all-trans-cryptoxanthin": "beta-cryptoxanthin", "15-cis-phytoene": "phytoene", "trans-phytoene": "all-trans-phytoene", "trans-phytofluene": "all-trans-phytofluene",
+  ...SIGNED, ...ALL_TRANS, cryptoxanthin: "beta-cryptoxanthin", "(+)-kaurene": "kaur-16-ene", "all-trans-cryptoxanthin": "beta-cryptoxanthin", "15-cis-phytoene": "phytoene", "trans-phytoene": "all-trans-phytoene", "trans-phytofluene": "all-trans-phytofluene",
   oxodiazinon: "diazoxon", "cis-bixin": "bixin", "all-trans-bixin": "trans-bixin", "all-trans-norbixin": "trans-norbixin",
   "7-hydroxycitronellal": "hydroxycitronellal", esculetin: "aesculetin", esculin: "aesculin", "1,4-sorbitan": "sorbitan", "d-raffinose": "raffinose", "d-isosorbide": "isosorbide", "(r)-amygdalin": "amygdalin", "(r)-prunasin": "prunasin",
   "epicatechin 3-gallate": "epicatechin gallate",

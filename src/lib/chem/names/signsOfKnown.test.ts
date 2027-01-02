@@ -100,3 +100,18 @@ describe("a sign inside a name", () => {
     expect(read("cholesteryl (-)-2-methylbutanoate")).toHaveLength(1);
   });
 });
+
+describe("a known word after a sign not known to be its own", () => {
+  // (the word is one compound: its methyl is at 17, its azide at 3', and "beta" in it says no side)
+  const both = (signed: string, systematic: string) => expect(read(signed)).toEqual([id(smiles(systematic)), id(mirror(smiles(systematic)))]);
+  const smiles = (name: string) => { const r = readName(name); if ("stopped" in r || r.readings.length !== 1) throw new Error(name); return r.readings[0].smiles; };
+  it.each([
+    ["(+)-methyltestosterone", "17beta-hydroxy-17alpha-methylandrost-4-en-3-one"],
+    ["(-)-azidothymidine", "1-[(2R,4S,5S)-4-azido-5-(hydroxymethyl)oxolan-2-yl]-5-methylpyrimidine-2,4(1H,3H)-dione"],
+    ["(-)-betamethasone", "9-fluoro-11beta,17,21-trihydroxy-16beta-methylpregna-1,4-diene-3,20-dione"],
+  ])("%s is that compound or its mirror image, its own first", both);
+  it("(+)-kaurene is the mirror image of (-)-kaurene, which is ent-kaur-16-ene", () => {
+    expect(read("(+)-kaurene")).toEqual([id(smiles("kaur-16-ene"))]);
+    expect(read("(-)-kaurene")).toEqual([id(mirror(smiles("kaur-16-ene")))]);
+  });
+});

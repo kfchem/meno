@@ -1,4 +1,4 @@
-/** Names of drawings that state some of their hands and leave others open (P-93.5.2.2, P-31.1.4.3.4). */
+/** Names of drawings that state some of their hands and leave others open (P-93.5.2.2, P-14.4). */
 import { describe, expect, it } from "vitest";
 import { smilesInput } from "../../layout/smilesInput";
 import { identity, type IdentityInput } from "../identity";

@@ -5,6 +5,7 @@
  */
 import type { IdentityInput } from "../identity";
 import { acidic, alcoholic, condensed } from "./derive";
+import { sayable } from "./onHydroxy";
 import * as say from "./refusals";
 import { beside, structureOf } from "./salts";
 import type { Row } from "./table";
@@ -60,6 +61,7 @@ export function estersOfWhole(name: string, read: (text: string) => Read): Read 
   if (lost < 0 || acidic(way).length > 1) return null;
   const has = alcoholic(base.ways[0]).length;
   const n = many.toLowerCase() === ON_ALL ? has : TIMES[many.toLowerCase()] ?? 1;
+  if (many.toLowerCase() !== ON_ALL && !sayable(rest, n, read)) return stopped(say.notOnAll(word, has, 1));
   const one = n === 1 && ONE_ON_CH2OH.has(of.replace(/^1,4-/, ""));
   const alike = ALL_ALIKE.has(of) && n < has;
   if (n !== has && !one && !alike) return stopped(say.notOnAll(word, has, n));

@@ -20,7 +20,7 @@ export type Tie = { a: number; b: number; ta: readonly number[]; tb: readonly nu
 /** What `tiesOf` reads of a structure: its atoms' elements, and its bonds. */
 type TiedGraph = { readonly atoms: readonly { readonly el: string }[]; readonly bonds: readonly { readonly a: number; readonly b: number }[] };
 
-/** Every tie of `g` (`Tie`): a cage's bridgeheads, pair by pair, a small fused bicycle's two junctions, and the donors of a small ring on a metal. */
+/** Every tie of `g` (`Tie`): a cage's bridgeheads, pair by pair, a small fused bicycle's two junctions, and the donors of a small ring on a metal; each by its shortest bridges (`byShortest`). */
 export function tiesOf(g: TiedGraph): Tie[] {
   const around: number[][] = g.atoms.map(() => []);
   for (const b of g.bonds) {
@@ -44,6 +44,9 @@ export function tiesOf(g: TiedGraph): Tie[] {
       if (rings) out.push({ a, b, ta: [b, rings[0][0], rings[1][0]], tb: [a, rings[0][rings[0].length - 1], rings[1][rings[1].length - 1]] });
     }
   }
+  // (a pair that its other bridges would make stand the other way: which were found first hangs on the order of the bonds)
+  const sure = out.flatMap((t) => byShortest(around, t) ?? []);
+  out.splice(0, out.length, ...sure);
   // (two donors tied as a cage's bridgeheads already, by the same three ways between them - a triazacyclohexane's - are not tied twice)
   const tied = new Set(out.map((t) => pairOf(t.a, t.b)));
   out.push(...ringsOnMetals(g, around, tied));
@@ -52,6 +55,52 @@ export function tiesOf(g: TiedGraph): Tie[] {
 
 /** Whether two ways share no atom. */
 const apart = (p: readonly number[], q: readonly number[]) => !p.some((x) => q.includes(x));
+
+/** The most neighbours of an atom whose ways are all listed: of four there are 36 ways at most. */
+const LISTED_MOST = 4;
+/** How an atom's neighbours `three` stand by their order among its bonds, its fourth group first. */
+const standing = (around: readonly number[], three: readonly number[]) => parity([...around.filter((x) => !three.includes(x)), ...three].map((x) => around.indexOf(x)));
+
+/**
+ * The tie of two centres by the shortest of their ways. Where a bridgehead's fourth group leads to the other one as well, by as short a way as
+ * a bridge (bicyclo[2.2.2]octane with -CH2-O- from 2 to 4), the bridges can be chosen in more than one way, and two of them say the opposite.
+ * Then the pair stands out,out by the three of the fewest atoms in all: so the lowest MMFF94 energies say of 24 such skeletons, made with both
+ * arms of each centre of one to three atoms, by 60 kcal/mol or more in each. Null where two choices of that size say the opposite (arms of one
+ * length: both ways can be). Two rings on one bond are less sure, bicyclo[2.1.1]hexane with a CH2 from 1 to 5 stands both ways in like energy:
+ * there the shorter says it only for a ring of three, and the pair is not tied otherwise. A way past an atom of more than four neighbours (a
+ * metal, an ion disordered over many places) is not listed.
+ */
+function byShortest(around: readonly (readonly number[])[], tie: Tie): Tie | null {
+  const { a, b, ta } = tie;
+  if (around[a].length > LISTED_MOST || around[b].length > LISTED_MOST) return tie;
+  const ways: number[][] = [];
+  const from = (way: readonly number[]) => {
+    for (const y of around[way.length ? way[way.length - 1] : a]) {
+      if (y === b && way.length) ways.push([...way]);
+      else if (y !== a && y !== b && !way.includes(y) && way.length < TIE_BRIDGE_MOST && around[y].length <= LISTED_MOST) from([...way, y]);
+    }
+  };
+  from([]);
+  const fused = ta.includes(b);
+  const size = (c: readonly (readonly number[])[]) => c.reduce((n, p) => n + p.length, 0);
+  const chosen: number[][][] = [];
+  ways.forEach((p, i) => ways.slice(i + 1).forEach((q, j) => {
+    if (!apart(p, q)) return;
+    if (!fused) for (const r of ways.slice(i + j + 2)) if (apart(p, r) && apart(q, r)) chosen.push([p, q, r]);
+    if (fused && p.length + q.length <= TIE_FUSED_MOST) chosen.push([p, q]);
+  }));
+  const end = (p: readonly number[]) => p[p.length - 1];
+  const threes = (c: readonly (readonly number[])[]) => ({ ta: [...(fused ? [b] : []), ...c.map((p) => p[0])], tb: [...(fused ? [a] : []), ...c.map(end)] });
+  const says = (t: Pick<Tie, "ta" | "tb">) => standing(around[a], t.ta) * standing(around[b], t.tb);
+  const all = chosen.map((c) => ({ c, t: threes(c), n: size(c) }));
+  if (all.every(({ t }) => says(t) === says(tie))) return tie;
+  const least = Math.min(...all.map(({ n }) => n));
+  const [first, ...rest] = all.filter(({ n }) => n === least);
+  const other = all.filter(({ t }) => says(t) !== says(first.t));
+  if (rest.some(({ t }) => says(t) !== says(first.t))) return null;
+  if (fused && other.some(({ c }) => first.c.some((p) => p.length > 1 && !c.includes(p)))) return null;
+  return { ...tie, ...first.t };
+}
 
 /**
  * The ways from an atom to each higher one within reach, by one to TIE_BRIDGE_MOST atoms between, asked for only as far as a tie needs

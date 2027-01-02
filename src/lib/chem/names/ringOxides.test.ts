@@ -26,7 +26,7 @@ const PREFERRED: [string, string][] = [
 
 describe("rings with S(=O) and S(=O)2", () => {
   it.each(PREFERRED)("%s is written %s, and read", (smiles, name) => {
-    expect(writeName(fromSmiles(smiles) as never)).toMatchObject({ name: name.replace(/L/g, "\u03bb"), preferred: true });
+    expect(writeName(fromSmiles(smiles) as never)).toMatchObject({ name: name.replace(/L/g, "\u03bb"), preferred: !name.includes("dioxo") }); // (of "oxo" on a ring's sulfur, before a suffix, no example is marked)
     for (const sign of ["\u03bb", "\u03bb^", "lambda", "lambda^"]) expect(read(name.replace(/L/g, sign)), sign).toEqual([key(smiles)]);
   });
 

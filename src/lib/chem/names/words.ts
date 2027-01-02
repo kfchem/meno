@@ -7,18 +7,22 @@ import { caroteneAt } from "./carotenes";
 import { lignanAt } from "./lignans";
 import { skeletonNamed, skeletonsOf, type Cage } from "./cages";
 import { isotopesAt } from "./isotopes";
+import { carbonicChainAt } from "./table/amideKinds";
+import { atomAcidAt } from "./table/atomAcids";
 import { finderOf, type Found, type Kind, type Row } from "./table";
 import { TABLE } from "./table/index";
 import { NITROGEN_LETTERS } from "./table/amino";
 import { SPELLED_PLACES } from "./table/conjunctive";
 import { IN_TURN } from "./table/others";
-import { LAMBDAS } from "./table/rings";
+import { ATOMS, LAMBDAS } from "./table/rings";
 import { SIGNS } from "./table/naturalNames";
 import { TIMES } from "./table/sugars";
 
 /** The text as it is read: one character for each written, so a place in it is a place in what was typed. `low` is it in lower case. */
 export type Text = { as: string; low: string };
 
+/** The longest chain that is read: the numbers of P-14.2 go on to 9999, and no structure of thousands of atoms can be drawn or compared. */
+const LONGEST = 1000;
 const SAME: Record<string, string> = { "[": "(", "{": "(", "]": ")", "}": ")", "\u00b9": "1", "\u00b2": "2", "\u00b3": "3", "\u2074": "4", "\u2075": "5", "\u2076": "6", "\u3000": " ", "\u00a0": " ", "\u3001": ",", "\u30fc": "-", "\u00ad": "-" };
 
 /** The prime of a fusion atom's place stands before its letter or after it (P-14.3.1): "4'a" is read as "4a'", as long as it. */
@@ -44,6 +48,8 @@ export function textOf(typed: string): Text {
 }
 
 const finder = finderOf(TABLE);
+/** What the table has there, and an acid of phosphorus and its kin made from its word where the table has no row as long. */
+const withAtomAcids = (found: Found[], text: string, at: number): Found[] => [...found, ...[...atomAcidAt(text, at), ...carbonicChainAt(text, at)].filter((a) => !found.some((f) => f.end >= a.end))];
 
 /** By a word that says a known compound's configuration, the rows it may stand before, each with the configuration it says there. */
 const SAID = new Map<string, Map<Row, Row>>();
@@ -70,10 +76,11 @@ const nitrogen = (l: string) => l.replace(ON_NITROGEN, (_, letter: string) => `N
 const ON_LETTER = /(\d+'*(?:,\d+'*)*)-([OC])-/y;
 const ON_LETTERS = new RegExp(`(\\d+'*(?:,\\d+'*)+)-(?=(?:${Object.keys(TIMES).join("|")})-?([OC])-)`, "y");
 const AFTER_TIMES = /-?[OC]-/y;
-const LOCANTS = new RegExp(/(?:(?:[NOSP](?:\(\d+\)|~\d+~)(?=[,-])|[omp](?=[,-])|(?:N\^?-?(?:\(NITROGEN\)|(?!beta-alan)NITROGEN)(?=[,-])|[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?)'*|N'+\^?\d+[a-z]?'*(?=[,-])|[\u03b1-\u03b4]|\d+a?(?:-?(?:alpha|beta|xi)|[\u03b1\u03b2\u03be])(?=[,-])|SPELLED|\d+(?:\^\d+)?(?:[a-z](?=[,'(-]))?'*(?:\(\d+(?:\^\d)?\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/.source.replace("SPELLED", SPELLED).split("NITROGEN").join(LETTER), "y");
+// (the two letters of a peroxy group with S or Se in it, P-65.6.3.3.7.1: "OS-"; selenium and tellurium; the carbon of a group of carbonic acid, first in its brackets: "(C-hydroxycarbonimidoyl)", P-65.1.3.1.2)
+const LOCANTS = new RegExp(/(?:(?:(?:OSe?|SeO|SO)(?=-)|(?:Se|Te|As|Sb|B)(?=[,-])|(?<=[([{])C(?=[,-])|[NOSP](?:\(\d+\)|~\d+~)(?=[,-])|[omp](?=[,-])|(?:N\^?-?(?:\(NITROGEN\)|(?!beta-alan)NITROGEN)(?=[,-])|[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?)'*|N'+\^?\d+[a-z]?'*(?=[,-])|[\u03b1-\u03b4]|\d+a?(?:-?(?:alpha|beta|xi)|[\u03b1\u03b2\u03be])(?=[,-])|SPELLED|\d+(?:\^\d+)?(?:[a-z](?=[,'(^-])(?:\^\d+)?)?'*(?:\(\d+(?:\^\d)?'*\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/.source.replace("SPELLED", SPELLED).split("NITROGEN").join(LETTER), "y");
 
 /** R, S, E and Z with their places, RS and SR for a racemate (P-93.1.3), and the sides of a steroid: "(3beta,20R)-". */
-const MARK = "(?:(?:\\d+[a-z]?'*)?(?:RS|SR|[RSrsEZ])|\\d+a?(?:alpha|beta|xi|[\u03b1\u03b2\u03be]))";
+const MARK = "(?:(?:\\d+[a-z]?(?:\\^\\d+)?'*)?(?:RS|SR|[RSrsEZ])|\\d+a?(?:alpha|beta|xi|[\u03b1\u03b2\u03be]))";
 const MARKS = new RegExp(`\\(${MARK}(?:, ?${MARK})*\\)-?`, "y");
 /** The words found in one text, each place asked once; `far` is how far any word of it has reached. */
 export class Words {
@@ -90,7 +97,7 @@ export class Words {
   /** ... as the table has them: a word of two mirror images is one row. */
   private found(place: number, kinds: readonly Kind[]): Found[] {
     let all = this.known.get(place);
-    if (!all) this.known.set(place, (all = [...finder(this.text.low, place), ...lignanAt(this.text.low, place), ...caroteneAt(this.text.low, place)]));
+    if (!all) this.known.set(place, (all = [...withAtomAcids(finder(this.text.low, place), this.text.low, place), ...lignanAt(this.text.low, place), ...caroteneAt(this.text.low, place)]));
     return all.filter((f) => kinds.includes(f.row.kind));
   }
 
@@ -115,10 +122,10 @@ export class Words {
     return out;
   }
 
-  /** The stems of a chain's name at a place (P-21.2.1): a numerical term stands without its last vowel. */
+  /** The stems of a chain's name at a place (P-21.2.1): a numerical term stands without its last vowel. A chain longer than LONGEST is not read. */
   stems(place: number): { size: number; end: number }[] {
     const small = this.at(place, "stem").map((f) => ({ size: f.row.value!, end: f.end }));
-    const large = this.numerals(place).flatMap((n) => (n.value >= 5 ? [{ size: n.value, end: n.whole ? n.end - 1 : n.end }] : []));
+    const large = this.numerals(place).flatMap((n) => (n.value >= 5 && n.value <= LONGEST ? [{ size: n.value, end: n.whole ? n.end - 1 : n.end }] : []));
     return [...small, ...large.filter((n, i) => large.findIndex((m) => m.size === n.size && m.end === n.end) === i)];
   }
 
@@ -195,6 +202,8 @@ export class Words {
         this.at(a.end, "atom").flatMap((b) => {
           const [ends, between] = [a.row, b.row].map((r) => r.structure!.replace(/[[\]]/g, ""));
           if (!b.elided || !(IN_TURN.ends as readonly string[]).includes(ends) || !(IN_TURN.between as readonly string[]).includes(between)) return [];
+          // (the ends are the element that comes later, P-21.2.3.1)
+          if (ATOMS.indexOf(a.row) < ATOMS.indexOf(b.row)) return [];
           return [{ rows: Array.from({ length: 2 * n.value - (ring ? 0 : 1) }, (_, i) => (i % 2 ? b.row : a.row)), like: false, end: b.end }];
         }),
       );
@@ -242,13 +251,18 @@ export class Words {
   /** A known compound or its group with a word before it that says its configuration: "(-)-menthol", "l-menthyl", "9-cis-retinal". */
   said(place: number): Found[] {
     return [...SAID].flatMap(([word, rows]) =>
-      this.text.low.startsWith(word, place) ? this.found(place + word.length, ["functional", "prefix"]).flatMap((f) => (!rows.has(f.row) || f.elided ? [] : this.ownSign(place, f) ? [{ ...f, row: rows.get(f.row)! }] : bothHands(f))) : [],
+      this.text.low.startsWith(word, place) ? this.found(place + word.length, ["functional", "prefix"]).flatMap((f) => (!rows.has(f.row) || f.elided ? [] : this.ownSign(place, f) ? [{ ...f, row: rows.get(f.row)! }] : this.lettersFirst(place, rows.get(f.row)!, bothHands(f)))) : [],
     );
   }
 
   /** Whether a sign before a group is the alcohol's: inside a name it is, at its front it is the sign of the whole, which is known for some. */
   private ownSign(place: number, f: Found): boolean {
     return !f.row.signedWith || place > 0 || f.row.signedWith.includes(this.text.low.slice(f.end).trim());
+  }
+
+  /** Both hands of a group at the front of a whole name, where a capital before it is more likely the group's: the hand of that letter first, "D-menthylamine". */
+  private lettersFirst(place: number, said: Row, both: Found[]): Found[] {
+    return /[DL]/.test(this.text.as[place]) && both.length === 2 && both[1].row.marks === said.marks ? [both[1], both[0]] : both;
   }
 
   /** The hand of an amino acid (P-103.1.3.1), a capital: a small l or d is the sense light is turned in. */

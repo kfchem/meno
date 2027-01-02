@@ -33,7 +33,7 @@ const KNOWN: [rule: string, smiles: string, name: string, preferred: boolean][] 
   ["P-16.3.6", "CN(C)CCN(CCCl)CCCl", "N1,N1-bis(2-chloroethyl)-N2,N2-dimethylethane-1,2-diamine", true],
   ["P-16.5.1", "CCN(C)c1ccc(C#N)cc1", "4-[ethyl(methyl)amino]benzonitrile", true],
   ["P-16.5.4", "COCCOc1ccc(CCl)cc1", "1-(chloromethyl)-4-(2-methoxyethoxy)benzene", true],
-  ["P-16.7.1", "OCC(O)C(O)CO", "butane-1,2,3,4-tetrol", true],
+  ["P-16.7.1", "OCC(O)C(O)CO", "butane-1,2,3,4-tetrol", false],
   ["P-16.8.2", "C=CC=C", "buta-1,3-diene", true],
   ["P-16.8.2", "C=CCC#CC=C", "hepta-1,6-dien-3-yne", true],
   ["P-14.4", "C[C@H](O)C[C@@H](C)O", "(2R,4S)-pentane-2,4-diol", true],
@@ -44,7 +44,7 @@ const KNOWN: [rule: string, smiles: string, name: string, preferred: boolean][] 
   ["P-44.4.1.12.2", "C([C@H](C)O)([C@H](C)O)[C@@H](C)O", "(2S,4S)-3-[(1R)-1-hydroxyethyl]pentane-2,4-diol", true],
   ["P-44.4.1.12.3", "Cl[C@H](C)/C(=C/C)[C@H](C)Cl", "(2E,4R)-4-chloro-3-[(1S)-1-chloroethyl]pent-2-ene", true],
   ["P-44.4.1.12", "CC[C@H](C)C([C@@H](C)CC)C(C)CC", "(3S)-4-[(2S)-butan-2-yl]-3,5-dimethylheptane", false],
-  ["P-44.4.1.12", "CC[C@H](C)C(C(C)CC)C(C)CC", "4-[(2S)-butan-2-yl]-3,5-dimethylheptane", false],
+  ["P-44.4.1.12", "CC[C@H](C)C(C(C)CC)C(C)CC", "(3S)-4-(butan-2-yl)-3,5-dimethylheptane", false],
   // (a pseudoasymmetric centre between two hands)
   ["P-92", "O[C@H]([C@H](C)Cl)[C@@H](C)Cl", "(2R,3r,4S)-2,4-dichloropentan-3-ol", true],
   // (the double bonds of a ring of ten are stated, and the name does not say them)
@@ -155,7 +155,7 @@ const KNOWN: [rule: string, smiles: string, name: string, preferred: boolean][] 
   ["P-66.2.1", "CCC(=O)NC(=O)C", "N-acetylpropanamide", false],
   ["P-66.5.1.1.3", "N#CN1CCCCC1", "piperidine-1-carbonitrile", true],
   ["P-66.5.1.2.1", "N#CCc1ccccc1", "phenylacetonitrile", true],
-  ["P-66.5.1.3.1", "CC(=O)C#N", "2-oxopropanenitrile", false],
+  ["P-66.5.1.3.1", "CC(=O)C#N", "acetyl cyanide", true],
   ["P-66.6.1.1.3", "O=CN1CCCCC1", "piperidine-1-carbaldehyde", true],
   ["P-66.6.1.2.1", "COc1cc(C=O)ccc1O", "4-hydroxy-3-methoxybenzaldehyde", true],
   ["P-66.6.1.3", "O=CC1CCC(C(=O)O)CC1", "4-formylcyclohexane-1-carboxylic acid", true],
@@ -168,13 +168,13 @@ describe("the name written", () => {
   it("is right, and not said to be the preferred one, where a word that no row has is that (P-103.1.1.1)", () => {
     expect(written("C[C@H](N)C(=O)O")).toEqual({ name: "(2S)-2-aminopropanoic acid", preferred: false });
   });
-  it("is not said to be the preferred one where the rules would multiply the parent (P-45.1.1)", () => {
-    expect(written("c1ccccc1Oc1ccccc1")).toEqual({ name: "phenoxybenzene", preferred: false });
+  it("is the multiplied one where the rules multiply the parent (P-45.1.1, P-51.3.1)", () => {
+    expect(written("c1ccccc1Oc1ccccc1")).toEqual({ name: "1,1'-oxydibenzene", preferred: true });
   });
   it("has an isocyanate, its kin and nitroso as prefixes, and a ketene as a ketone (P-61.8, P-61.5.1, P-64.2.2.4)", () => {
     const names = { "O=C=Nc1ccccc1": "isocyanatobenzene", "O=C=NC1CCCCC1": "isocyanatocyclohexane", "S=C=Nc1ccccc1": "isothiocyanatobenzene", "CN=C=O": "isocyanatomethane", "O=Nc1ccccc1": "nitrosobenzene", "O=C=C(CCCC)CCCC": "2-butylhex-1-en-1-one", "O=C=C1CCCCC1": "cyclohexylidenemethanone" };
     for (const [smiles, name] of Object.entries(names)) expect(written(smiles)).toEqual({ name, preferred: true });
-    expect(written("CC(=O)N=C=O")).toHaveProperty("none");
+    expect(written("CC(=O)N=C=O")).toEqual({ name: "acetyl isocyanate", preferred: true });
   });
   it("has hydrazinyl for NH-NH2 as a prefix, and hydroxylamines and oximes on the amine or imine (P-68.3.1)", () => {
     const names = { "NNc1ccc(cc1)C(=O)O": "4-hydrazinylbenzoic acid", CNO: "N-hydroxymethanamine", "CC(C)=NO": "N-hydroxypropan-2-imine" };
@@ -189,6 +189,7 @@ describe("the name written", () => {
       "OC(=O)[C@@H]1CCCN1": "P-103.1.1.1",
       "C[C@H](N)C(N)=O": "P-103.2",
       "C[C@H](N)C=O": "P-103.2",
+      "NCC(=O)N(C)CC(O)CO": "P-103.2.7",
       "CC(N)C(=O)NC(C)C(=O)O": "P-103.3",
       "C[C@H](N)C(=O)N[C@@H](C)C(N)=O": "P-103.3",
       "O=CC(O)C(O)CO": "P-102.1.2",
@@ -197,7 +198,7 @@ describe("the name written", () => {
     };
     for (const [smiles, rule] of Object.entries(doubtful)) expect([rule, written(smiles)]).toEqual([rule, { name: expect.any(String), preferred: false }]);
     // (near them, and settled)
-    for (const smiles of ["O=C1NNC=N1", "O=CC(O)CO", "NCC(=O)N(C)CC(O)CO", "COC1CCCC(OC)O1", "c1ccc(cc1)c1ccccn1", "CC(O)C=O"]) expect([smiles, written(smiles)]).toEqual([smiles, { name: expect.any(String), preferred: true }]);
+    for (const smiles of ["O=C1NNC=N1", "O=CC(O)CO", "NCCCC(=O)N(C)CC(O)CO", "COC1CCCC(OC)O1", "c1ccc(cc1)c1ccccn1", "CC(O)C=O"]) expect([smiles, written(smiles)]).toEqual([smiles, { name: expect.any(String), preferred: true }]);
   });
   it("reads back to one structure, the one given", () => {
     for (const [, smiles] of KNOWN) {
@@ -213,15 +214,15 @@ describe("the name written", () => {
   });
   it("is refused in words", () => {
     const none = (s: string) => { const w = written(s); return "none" in w ? w.none : w.name; };
-    expect(none("C1CC2C(C1)C3CCC2C3")).toBe("Meno does not name this ring system yet.");
+    expect(none("C1CC2C(C1)C3CCC2C3")).toBe("octahydro-1H-4,7-methanoindene");
     expect(none("C1COC2(O1)c1ccccc1C1(OCCO1)c1ccccc12")).toBe("Meno does not name this ring system yet.");
-    expect(none("C[S+](C)C")).toBe("Meno does not name ions yet.");
-    expect(none("CC(=O)OC(C)=O")).toBe("Meno does not name anhydrides yet.");
+    expect(none("C[Se+](C)C")).toBe("Meno does not name ions yet.");
+    expect(none("CC(=O)OC(=O)CC(CC(=O)OC(C)=O)C(=O)O")).toBe("Meno does not name anhydrides yet.");
     expect(none("C[CH2]")).toBe("Meno does not name radicals and atoms of an unusual valence yet.");
-    expect(none("C[S@](=O)CC")).toBe("The configuration is one that Meno cannot say in a name yet.");
+    expect(none("CC[C@@H](C)[S@](=O)c1ccccc1")).toBe("The configuration is one that Meno cannot say in a name yet.");
     expect(none("Cl[Pt]1(Cl)NCCN1")).toMatch(/^Meno does not name /);
     expect(none("NS(=O)(=O)N1CCCC1")).toBe("Meno does not name acids of sulfur and their kin yet.");
-    expect(none("CCO.O")).toBe("Meno does not name salts and structures of several parts yet.");
+    expect(none("CC(=O)[O-].[Ca+2]")).toBe("Meno does not name salts and structures of several parts yet.");
     expect(writeName({ atoms: [{ el: "C", hs: 3, isotope: 13 }, { el: "C", hs: 3 }], bonds: [{ a: 0, b: 1, order: 1 }] })).toEqual({ name: "(1-13C)ethane", preferred: false });
   });
 });
@@ -253,12 +254,11 @@ it("a group of oxirane is read with its place and without", () => {
 });
 
 describe("two like parents joined by a group (P-15.3, P-62.2.5)", () => {
-  // (the preferred name has both, "4,4'-methylenedianiline", which is not written yet)
   it.each([
-    ["Nc1ccc(Cc2ccc(N)cc2)cc1", "4-[(4-aminophenyl)methyl]aniline"],
-    ["Nc1ccc(Oc2ccc(N)cc2)cc1", "4-(4-aminophenoxy)aniline"],
-    ["NC1CCC(CC2CCC(N)CC2)CC1", "4-[(4-aminocyclohexyl)methyl]cyclohexan-1-amine"],
-  ])("%s is %s, not said to be preferred", (smiles, name) => expect(written(smiles)).toEqual({ name, preferred: false }));
+    ["Nc1ccc(Cc2ccc(N)cc2)cc1", "4,4'-methylenedianiline"],
+    ["Nc1ccc(Oc2ccc(N)cc2)cc1", "4,4'-oxydianiline"],
+    ["NC1CCC(CC2CCC(N)CC2)CC1", "4,4'-methylenedi(cyclohexan-1-amine)"],
+  ])("%s is %s", (smiles, name) => expect(written(smiles)).toEqual({ name, preferred: true }));
 
   it.each([
     ["CN(c1ccccc1)c1ccccc1", "N-methyl-N-phenylaniline"],

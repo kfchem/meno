@@ -6,6 +6,9 @@ const ion = (word: string, charge: "cation" | "anion", kind: Row["kind"], struct
 const metal = (word: string, structure: string) => ion(word, "cation", "salt", structure, "P-65.6.2.1");
 const simple = (word: string, structure: string, more: More = {}) => ion(word, "anion", "salt", structure, "P-77.1.1", more);
 
+/** The metals whose hydrides are salts of the ion H-; on the others hydrogen is bonded, or how it is held is not settled. */
+export const WITH_HYDRIDE_IONS: readonly string[] = ["Li", "Na", "K", "Rb", "Cs", "Ca", "Sr", "Ba"];
+
 /** The ions that are not organic in the salts of organic compounds, each a word of its own. */
 export const SIMPLE_IONS: Row[] = [
   metal("lithium", "[Li+]"),
@@ -47,7 +50,7 @@ const onAtom = (atom: string, status: Row["status"] = "preferred"): More => ({ l
 
 /** Substituents with a charge of their own: of an ion that has a senior one (P-72.6, P-73.6), and of a zwitterion (P-74.2). */
 export const CHARGED_PREFIXES: Row[] = [
-  charged("azaniumyl", "*[NH3+]", "P-73.6", onAtom("N")),
+  charged("azaniumyl", "*[NH3+]", "P-73.6", { ...onAtom("N"), apart: true }),
   charged("ammonio", "*[NH3+]", "P-73.6", onAtom("N", "general")),
   charged("azaniumylidene", "*=[NH2+]", "P-73.6", onAtom("N")),
   charged("iminio", "*=[NH2+]", "P-73.6", onAtom("N", "general")),
@@ -129,3 +132,6 @@ export const CHARGE_NUMBER = /\((\d)([+-])\)$/;
 
 /** The acids with more than one OH whose esters are named with fewer groups too, and no hydrogen said: by the rule the anion (P-67.1.3.2), in general use the acid. */
 export const PARTIAL_ESTERS: readonly string[] = ["sulfate", "sulphate", "phosphate", "diphosphate", "triphosphate"];
+
+/** The group left of oxalic acid (P-65.1.2.2.3), and the two parts its ion is said by. */
+export const OXALIC_GROUP = { acid: "oxalo", ion: "carboxylatocarbonyl" };

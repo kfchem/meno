@@ -27,6 +27,9 @@ const OWN_HYDROGEN = /\((\d+[a-z]?)h\)-?/y;
 const OWN_PLACES = /\((\d+(?:,\d+)*)\)/y;
 const ALIKE = new RegExp(`${PLACE},${PLACE}-${SPIROBI}`, "y");
 
+/** What two rings can share: an atom with four bonds, or N, P and As as a cation (P-73.3.1, P-73.4); that they have a charge is seen when the whole is put together. */
+const SHARED: ReadonlySet<string> = new Set(["C", "Si", "Ge", "Sn", "Pb", "N", "P", "As"]);
+
 const match = (re: RegExp, text: string, at: number) => ((re.lastIndex = at), re.exec(text));
 const jointOf = (m: RegExpExecArray): Joint => ({ on: m[1] + m[2], of: m[4] + m[5], holds: [m[3], m[6]].filter(Boolean) });
 
@@ -58,6 +61,23 @@ export class Spiros {
     return WORDS.filter((w) => low.startsWith(`${w.word}(`, place)).flatMap((w) => this.more(place, w.value!, this.rings(place + w.word.length + 1).map((r) => ({ rings: [r], joints: [] }))));
   }
 
+  /** The same with atoms in place of carbon before the whole, "3-thiaspiro[bicyclo[2.2.2]octane-2,9'-fluorene]" (P-24.3.4, P-24.5.2), each at a place of a ring that is named as a hydrocarbon. */
+  replaced(place: number, atoms: readonly { row: Row; n: number; locants?: string[] | null }[]): Found[] {
+    const { low, as } = this.words().text;
+    const put = new Map(atoms.flatMap((a) => (a.locants ?? []).map((l) => [l, fragmentOf(a.row).atoms[0].el] as const)));
+    if (!put.size || put.size !== atoms.reduce((n, a) => n + a.n, 0)) return [];
+    return this.at(low[place] === "-" ? place + 1 : place).flatMap(({ row, end, whole }) => {
+      const f = fragmentOf(row);
+      const fits = [...put].every(([l, el]) => {
+        const i = f.atoms.findIndex((a) => a.locant === l);
+        return i >= 0 && f.atoms[i].el === "C" && row.holds!.includes(l) && f.bonds.filter((b) => b.a === i || b.b === i).length <= bondsOf(el);
+      });
+      if (!fits) return [];
+      const skeleton = { ...f, atoms: f.atoms.map((a) => ({ ...a, el: put.get(a.locant) ?? a.el })) };
+      return [{ row: rowOfFusion([...put].join() + as.slice(place, end), skeleton, { rule: "P-24.5.1", holds: row.holds!.filter((l) => bondsOf(put.get(l) ?? "C") > 2) }), end, whole }];
+    });
+  }
+
   /** The rings of a name in its brackets, one after the other, to the last of `n`. */
   private more(place: number, n: number, begun: { rings: Ring[]; joints: Joint[] }[]): Found[] {
     const { low } = this.words().text;
@@ -76,7 +96,7 @@ export class Spiros {
     const places = match(OWN_PLACES, low, at);
     const inside = places ? this.cores(at + places[0].length).flatMap((c) => withPlaces(c, places[1])) : [];
     const plain = [...this.cores(at), ...inside].flatMap((c) => partsOf(c.core).map((part) => ({ part, end: c.end, whole: !c.core.cut })));
-    // (hydrogen by pairs in the ring's own name, "2,3-dihydronaphthalene": those places hold no double bond, P-31.1.4.2.4)
+    // (hydrogen by pairs in the ring's own name, "2,3-dihydronaphthalene": those places hold no double bond, P-31.2.2)
     const by = this.words().locants(at);
     const pairs = by && !by.added.length ? this.words().numerals(by.end).filter((n) => n.value === by.locants.length && n.value % 2 === 0 && low.startsWith(HYDRO, n.end)) : [];
     for (const { end } of pairs) {
@@ -96,7 +116,7 @@ export class Spiros {
       const on = joint ? whole.locants.indexOf(joint.on) : -1;
       const of = joint ? part.locants.findIndex((l) => l + primes === joint.of) : -1;
       const near = (p: Part, i: number) => p.bonds.filter((b) => b.a === i || b.b === i).length;
-      if (joint && (on < 0 || of < 0 || whole.els[on] !== part.els[of] || near(whole, on) + near(part, of) !== 4 || bondsOf(part.els[of]) !== 4)) {
+      if (joint && (on < 0 || of < 0 || whole.els[on] !== part.els[of] || near(whole, on) + near(part, of) !== 4 || !SHARED.has(part.els[of]))) {
         this.why = this.why ?? { said: say.spiroUnfit(`${joint.on},${joint.of}`, name), at: place, to: end };
         return [];
       }
@@ -148,7 +168,7 @@ function partsOf(core: Core): Part[] {
     if (row.kind !== "parent" || row.attached || row.stereoparent) return [];
     return (isomer ? [row.isomers![isomer]] : row.mancude && row.structure ? [row.structure] : structuresOf(row)).flatMap((s) => {
       const f = fragmentOf(row, s);
-      if (f.joins.length || f.atoms.some((a) => a.charge || !/^\d+[a-z]?$/.test(a.locant))) return [];
+      if (f.joins.length || f.atoms.some((a) => a.charge || !/^\d+[a-z]?(?:\^\d+)?$/.test(a.locant))) return [];
       const single = f.atoms.flatMap((a, i) => (f.bonds.some((b) => b.order !== 1 && (b.a === i || b.b === i)) ? [] : [a.locant]));
       return [{ els: f.atoms.map((a) => a.el), locants: f.atoms.map((a) => a.locant), bonds: f.bonds, holds: [...stated, ...(row.mancude ? (row.holds ?? []) : single)] }];
     });

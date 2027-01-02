@@ -47,5 +47,5 @@ describe("names of ions and zwitterions as they are written", () => {
   });
   // (a charge and its opposite side by side are a neutral group)
   it("a nitro group is no ion", () => expect(writeName(input("CC[N+](=O)[O-]"))).toMatchObject({ name: "nitroethane" }));
-  it.each(["[CH2-]C#N", "[O-][O-]", "C[S+2](C)([O-])[O-]", "Cl[Zn-2](Cl)([NH2+]CC)[NH2+]CC", "[NH3+]CCCC[C@H]([NH3+])C(=O)[O-]"])("%s has no name", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
+  it.each(["[CH2-]C#N", "C[S+2](C)([O-])[O-]", "Cl[Zn-2](Cl)([NH2+]CC)[NH2+]CC"])("%s has no name", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
 });

@@ -55,6 +55,7 @@ export const bridgeUnfit = (on: string) => `The bridges of ${quoted(on)} do not 
 export const fusedOwn = (on: string) => `The rings of ${quoted(on)} have a name and numbers of their own, and these are not the rule's: Meno reads that name only.`;
 export const fusedUnnumbered = (on: string) => `Meno does not number the rings of ${quoted(on)} yet.`;
 export const overBudget = "The name can be read in more ways than Meno tries.";
+export const boundHydride = (name: string) => `The hydrogen of ${quoted(name)} is not known to be the ion H-: Meno reads hydrides of ions only of lithium to caesium and calcium to barium.`;
 export const unbalanced = "The charges of the ions named do not cancel.";
 export const notAnIon = (what: string, role: string) => `${quoted(what)} is not ${role === "anion" ? "an anion" : "a cation"}, which has to stand here.`;
 export const nothing = "There is no name to read.";
@@ -62,7 +63,7 @@ export const nothing = "There is no name to read.";
 /** Why a structure has no name: each sentence once. */
 const CLASSES: Record<string, string> = {
   "peroxy acid": "peroxy acids", anhydride: "anhydrides", "acid halide": "acid halides", hydrazide: "hydrazides", carbonic: "carbonates, carbamates and ureas", cyanate: "cyanates and cyanamides",
-  thio: "thio acids and their kin", thioester: "thio acids and their kin", thioketone: "thioketones", amidine: "amidines", "sulfur acid": "acids of sulfur and their kin", "sulfur oxoacid": "acids of sulfur and their kin",
+  thio: "thio acids and their kin", thiourea: "thioureas", thioester: "thio acids and their kin", thioketone: "thioketones", amidine: "amidines", imidic: "imidic acids and their esters", "sulfur acid": "acids of sulfur and their kin", "sulfur oxoacid": "acids of sulfur and their kin",
   oxoacid: "acids of phosphorus, boron and arsenic", pseudoester: "esters of other acids than carboxylic ones and alcohols of carbon", hydroperoxide: "peroxides", hydroxylamine: "hydroxylamines", "N-halo amine": "amines with a halogen on nitrogen",
   "hydroxy on a heteroatom": "OH groups on other atoms than carbon", ester: "esters whose acids are not one parent",
 };
@@ -92,8 +93,11 @@ export const openLipid = (name: string) => `${quoted(name)} is a class of compou
 export const lipidShorthand = (name: string) => `${quoted(name)} counts atoms and double bonds: where the double bonds are is not said.`;
 export const openAcyl = (name: string) => `${quoted(name)} is a class of compounds: the acid on its nitrogen is not said.`;
 export const sugarPlaces = (group: string, name: string) => `${quoted(group)} is named for another number of places than it is given in ${quoted(name)}.`;
+export const sugarBranch = (row: string) => `${quoted(row)} has a bracket that closes before its bond: a branch is written with the bond in its brackets, "[...yl-(1->6)]-", and a sugar of the chain without brackets.`;
 export const sugarDeoxy = (group: string, locant: string, name: string) => `${quoted(group)} at ${locant} of ${quoted(name)} needs "deoxy" there, or an O before it.`;
 export const sugarAnomer = (name: string) => `The centre that alpha and beta of ${quoted(name)} are told by is not there.`;
+export const otherRatio = (ratio: string, name: string) => `The words of ${quoted(name)} do not say as many of each as ${ratio}.`;
+export const noHand = (sign: string) => `${sign} says which of two mirror images is meant, and this compound is its own.`;
 export const nucleosideGroup = (name: string) => `What stands on the nucleoside of ${quoted(name)} is not read: its sugar's places have primes, its base's none.`;
 export const nucleosideEster = (name: string) => `The ester of ${quoted(name)} is named for another number of places than it is given.`;
 export const nucleosideHands = "Its sugar is not the D-ribose, joined beta, of the nucleosides with kept names.";
@@ -110,10 +114,12 @@ export const entAfterHands = "\"ent-\" stands before the whole name; after a sid
 export const openSugar = (locant: number) => `A sugar's name states the configuration at ${locant}, and the structure does not.`;
 export const onAglycone = "The sugar is a group on a larger compound or on one with a senior group: Meno writes no name of a sugar for it yet.";
 export const nitrogenOnSugar = "Nucleosides and other N-glycosides have no name of a sugar here yet.";
-export const sugarBranched = "Meno writes the names of sugars in one unbranched row only.";
+export const sugarsInRing = "Sugars that are joined into a ring have no name of a sugar here yet.";
 export const sugarAcetal = "The configuration of an acetal's own carbon has no place in the sugar's name yet.";
 export const sugarGroup = "A group on this sugar has no place in a sugar's name here.";
 export const whichKetone = (of: string) => `${quoted(of)} does not say where its ketone is, and general use has no one place for it.`;
+/** A sugar on a thiophenol or its like, whose place is not said. */
+export const noHydroxyFor = (name: string) => `${quoted(name)} does not say what the sugar is on: the compound has no OH group.`;
 export const whichHydroxy = (of: string) => `${quoted(of)} does not say which of several hydroxy groups it is on, and general use has no one place for it.`;
 export const noLactone = (of: string) => `${quoted(of)} does not have one acid and one hydroxy group on the third carbon from it, as a gamma-lactone is made of.`;
 export const noLactoneThere = (of: string) => `The two places do not both have a hydrogen on ${quoted(of)} and one atom between them, as the lactone of a ring of five needs.`;

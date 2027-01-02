@@ -5,6 +5,7 @@
  * places and hand are the reader's own; here they are only joined, C=O to N. A residue of the common acids without a hand is L (P-103.3.4).
  */
 import type { IdentityInput } from "../identity";
+import { openIn } from "../perception/stereo/open";
 import { movedAtom } from "../structureBonds";
 import { MOST_ATOMS, MOST_PIECES } from "./build";
 import * as say from "./refusals";
@@ -28,7 +29,7 @@ const LAST = new RegExp(anyOf(AMINO_ACIDS.map((r) => r.word.replace("(e)", "e"))
 const SPELLED = Object.keys(GREEK_LETTERS).join("|");
 const LETTERS = Object.values(GREEK_LETTERS).join("");
 /** The hand and the letter of the acid group right before a residue's word, in either order. */
-const BEFORE = new RegExp(`(?:(?<![A-Za-z])(?:(DL|[DL])-)?(?:(${SPELLED}|[${LETTERS}])-)?(?:(DL|[DL])-)?)?$`);
+const BEFORE = new RegExp(`(?:(?<![A-Za-z])(?:(DL|[DL]|xi|\u03be)-)?(?:(${SPELLED}|[${LETTERS}])-)?(?:(DL|[DL]|xi|\u03be)-)?)?$`);
 const NITROGEN = `N(?:\\d|\\(\\d\\)|~\\d~|-?\\(?(?:${SPELLED}|[${LETTERS}])\\)?)?`;
 const ON_NITROGEN = new RegExp(`^${NITROGEN}-$`);
 /** A bracket as `outermost` leaves it. */
@@ -118,7 +119,10 @@ function aminesOf(m: IdentityInput): number[] {
     return to.length === 2 && to.every((x) => double(x, false)) && inRing(n, to) ? [] : [n];
   });
   const beside = (n: number) => near(m, n).some(({ to }) => near(m, to).some((x) => acidAt(m, x.to)));
-  return [...found.filter(beside), ...found.filter((n) => !beside(n))];
+  // (the end of a hydrazide takes no residue where there is an amine: "glycyl-L-alanine hydrazide")
+  const end = (n: number) => near(m, n).some(({ to }) => m.atoms[to].el === "N" && near(m, to).some((x) => double(x.to, true)));
+  const amines = found.some((n) => !end(n)) ? found.filter((n) => !end(n)) : found;
+  return [...amines.filter(beside), ...amines.filter((n) => !beside(n))];
 }
 
 const HELD = /^(?:amino|imino|oxy|sulfanyl|thio)/;
@@ -229,9 +233,16 @@ function chained(text: string, at: number, last: { at: number; word: string } | 
   };
   const residue = (u: Unit, end: boolean): Chain[] => {
     const row = rowOf(u.is.acid);
-    const hand = u.hand || (!asSaid && u.is.common && row.structure!.includes("@") ? "L" : "");
-    const own = (u.is.front ?? "") + (hand && `${hand}-`) + u.is.acid;
-    const r = read((end ? head : "") + u.front + own + (end ? text.slice(last!.at + last!.word.length) : ""));
+    // (a residue of unknown configuration is said to be one, P-103.3.4)
+    const open = /^(?:xi|\u03be)$/.test(u.hand);
+    if (open && !row.structure!.includes("@")) return fault(u);
+    const hand = open ? "" : u.hand || (!asSaid && u.is.common && row.structure!.includes("@") ? "L" : "");
+    const made = (h: string) => read((end ? head : "") + u.front + (u.is.front ?? "") + (h && `${h}-`) + u.is.acid + (end ? text.slice(last!.at + last!.word.length) : ""));
+    const first = made(hand);
+    // (two groups alike on its carbon leave it no centre, and no hand for the word to say: "2-methylalanyl", "2-(propan-2-yl)valyl")
+    const other = hand && !u.hand && (!first || "stopped" in first) ? made("") : first;
+    const none = (m: IdentityInput) => (fragmentOf(row).centres ?? []).every((c) => !m.atoms[c.atom].tetra && openIn(m).centre(c.atom) !== "open");
+    const r = other && !("stopped" in other) && other !== first && !other.ways.every(none) ? first : other;
     if (!r || "stopped" in r) return fault(u, r ? r.stopped.said : undefined);
     const by = u.is.by ?? (u.by ? ACID_SIDES[u.is.acid]?.[u.by] ?? fault(u) : "1");
     return r.ways.map((m) => ({ m, row, bound: [], by, first: fragmentOf(row).atoms.findIndex((a) => a.el === "N") }));

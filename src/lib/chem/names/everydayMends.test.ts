@@ -24,7 +24,7 @@ describe("everyday names that gave another compound", () => {
   // P-66.6.1.1.3: the carbon of "al" is the chain's own; P-16.5.1.1: a compound substituent has its brackets.
   it.each(["cyclopentanal", "5-ethylfuran-2-al"])("%s is not read as another compound", (name) => expect(all(name)).toEqual([]));
 
-  // P-23.2.2: norbornane is bicyclo[2.2.1]heptane with its numbers; the double bond's place before the word is the older form (P-31.1.4.2.4 has it after).
+  // P-23.2.2: norbornane is bicyclo[2.2.1]heptane with its numbers; the double bond's place before the word is the older form (P-14.3.2 has it after).
   it.each([
     ["2-norbornene", "C1=CC2CCC1C2"],
     ["norborn-2-ene", "C1=CC2CCC1C2"],
@@ -51,7 +51,7 @@ describe("everyday names that gave another compound", () => {
     ["ethenone", "C=C=O"],
   ])("%s", (name, smiles) => expect(all(name).map((r) => r.identity)).toEqual([same(smiles)]));
 
-  // P-101.1, P-31.1.4.3.4: a carotenoid's or a retinoid's word is all-trans where the name says nothing, and what the name says goes before it;
+  // P-101.1, P-93.4.2.1.1: a carotenoid's or a retinoid's word is all-trans where the name says nothing, and what the name says goes before it;
   // places from the end groups inwards, 15 and 15' in the middle. Written from the one end to the other, the turned bond alone cis.
   it.each([
     ["(13Z)-lycopene", "CC(C)=CCC/C(C)=C/C=C/C(C)=C/C=C/C(C)=C\\C=C\\C=C(/C)\\C=C\\C=C(/C)\\C=C\\C=C(/C)CCC=C(C)C"],

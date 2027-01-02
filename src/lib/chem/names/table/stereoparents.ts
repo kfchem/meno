@@ -38,7 +38,7 @@ export const BRIDGES: Readonly<Record<string, string>> = {
   ...Object.fromEntries(["(isopropylidenedioxy)", "isopropylidenedioxy", "(propane-2,2-diyldioxy)", "((1-methylethylidene)bis(oxy))"].map((w) => [w, "*OC(C)(C)O*"])),
   ...Object.fromEntries(["(ethylenedioxy)", "ethylenedioxy", "(ethane-1,2-diyldioxy)"].map((w) => [w, "*OCCO*"])),
 };
-/** Those of them, two oxygen atoms and carbon between, that close a ring over two neighbouring places of any parent: "3,4-(methylenedioxy)phenyl" (P-31.1.4.2.4). */
+/** Those of them, two oxygen atoms and carbon between, that close a ring over two neighbouring places of any parent: "3,4-(methylenedioxy)phenyl" (P-63.2.2.1.3). */
 export const DIOXY: readonly string[] = Object.keys(BRIDGES).filter((w) => /^\*OC.*O\*$/.test(BRIDGES[w]));
 /** An atom in place of another of the parent, which keeps its number (P-101.4.2 to P-101.4.4). */
 export const IN_PLACE: Readonly<Record<string, string>> = { aza: "N", oxa: "O", thia: "S", carba: "C" };

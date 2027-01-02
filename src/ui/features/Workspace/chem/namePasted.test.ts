@@ -1,6 +1,6 @@
 // A line of text pasted: a molecule the dictionary has, by its name in full, is drawn as Quick Add's field draws it; what else is
 // written for one stays words; and a text that is neither is said to be what it was (docs/EDITOR-2D.md, *Copy, cut and paste*).
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { writeClipboard } from "../../../../lib/clipboard";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
@@ -10,6 +10,7 @@ import { saveTemplate } from "../utils/templates";
 import { structureOnClipboard } from "./fromClipboard";
 import { withoutStereoOpen, type Arrived } from "./openSaid";
 import { identityOfStructure } from "./identityOf";
+import { namesRead } from "./patternOff";
 import "../../../../testing/cleaningThere";
 
 // (no plugin at hand: a name is Meno's own to read and draw)
@@ -21,6 +22,9 @@ vi.mock("../../../../lib/roles/worker", () => ({
 }));
 
 const style = styleOf(DEFAULT_STYLE_CHOICE);
+
+/** The names' reader there before the first paste, as it is in the app after its first: how long it takes to start on a slow machine is not what is tested. */
+beforeAll(async () => void (await namesRead(["ethane"])));
 
 /** What a paste of `text` is: how many atoms are drawn, "words", or what is said. */
 async function pasted(text: string): Promise<string> {

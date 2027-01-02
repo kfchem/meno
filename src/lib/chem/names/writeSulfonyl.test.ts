@@ -33,8 +33,8 @@ describe("esters whose group is held by an N of a ring (P-65.6.3.4.1)", () => {
     ["O=C(O)CCC(=O)ON1C(=O)CCC1=O", "4-[(2,5-dioxopyrrolidin-1-yl)oxy]-4-oxobutanoic acid"],
   ])("%s", (smiles, name) => expect(written(smiles)).toEqual({ name, preferred: true }));
 
-  it("an N in no ring, and the ester of another acid, are not named so", () => {
-    expect(written("CC(=O)ON(C)C")).toHaveProperty("none");
-    expect(written("CS(=O)(=O)ON1C(=O)CCC1=O")).toHaveProperty("none");
+  it("a sulfonic acid's is named so too, and one held by an N in no ring is not", () => {
+    expect(written("CS(=O)(=O)ON1C(=O)CCC1=O")).toEqual({ name: "2,5-dioxopyrrolidin-1-yl methanesulfonate", preferred: true });
+    expect(written("CC(=O)ON(C)C")).toMatchObject({ name: "O-acetyl-N,N-dimethylhydroxylamine", preferred: false });
   });
 });

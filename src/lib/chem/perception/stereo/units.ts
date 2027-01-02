@@ -738,6 +738,9 @@ function bridgesAlike(g: SymmetryInput, places: ReadonlySet<number>, classes: re
   for (const x of [...(g.axes ?? []), ...(g.cumulated ?? [])]) x.atoms.forEach((i) => configured.add(i));
   // (the stars, and the metals: each atom ligands are drawn round, and each a star is on)
   const metals = new Set(g.atoms.flatMap((a, i) => (a.pi ? around[i].filter((m) => !a.pi!.includes(m)).concat(i) : isMetal(elementOf(a.el)) ? [i] : [])));
+  /** How many atoms each atom is a neighbour of. */
+  const metBy = new Int32Array(g.atoms.length);
+  for (const all of around) for (const m of new Set(all)) metBy[m]++;
   /** The part reached from `from`, never through `at`, `far` or an atom of `held`; null past GROUP_MOST atoms. */
   const part = (from: number, at: number, far: number, held: ReadonlySet<number>): number[] | null => {
     const seen = new Set([at, far, from]);
@@ -790,6 +793,8 @@ function bridgesAlike(g: SymmetryInput, places: ReadonlySet<number>, classes: re
     // (the other bridgehead: an atom of the first bridge every group of `at` reaches it by, each by its own part)
     const first = part(side[0], at, -1, held);
     for (const far of first ?? []) {
+      // (each bridge has an atom of its own on it)
+      if (metBy[far] < side.length) continue;
       const parts = side.map((n) => (n === far ? null : part(n, at, far, held)));
       if (parts.some((q) => !q)) continue;
       const own = parts as number[][];
@@ -833,6 +838,8 @@ function bridgesAlike(g: SymmetryInput, places: ReadonlySet<number>, classes: re
   const arranged = (q: readonly number[]) => (g.arrangements ?? []).some((x) => x.pairs.flat().some((d) => q.includes(d) || g.atoms[d].pi?.some((a) => q.includes(a))));
   const sensed = (q: readonly number[]) => starred(q).some((a) => around[a].some((m) => metals.has(m) && configured.has(m)));
   return (at, side) => {
+    // (two bridges of two classes are never alike: nothing to look for where no two of its groups share one)
+    if (new Set(side.map((x) => classes[x])).size === side.length) return false;
     const whole = bridgesOf(at, side, new Set());
     const cage = whole ?? (metals.size ? bridgesOf(at, side, metals) : null);
     if (!cage) return false;

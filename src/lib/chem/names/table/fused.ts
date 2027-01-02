@@ -11,7 +11,9 @@ const general = { status: "general" as Status };
 const at = (side: readonly string[]) => side.flatMap((el, i) => (el === "C" ? [] : [i])).join();
 /** Of two ends with the same places the one that gives the senior atom the lower (table 2.4). */
 const SENIOR = ["O", "S", "Se", "N"];
-const kinds = (side: readonly string[]) => SENIOR.map((e) => side.flatMap((el, i) => (el === e ? [i] : [])).join()).join("|");
+/** Atoms after those, one of them in a ring at the most: "1,3,2-benzodioxaborol(e)", "1,3,2-benzodioxaphosphinin(e)". */
+const JUNIOR = ["P", "Si", "B"];
+const kinds = (side: readonly string[]) => [...SENIOR, ...JUNIOR].map((e) => side.flatMap((el, i) => (el === e ? [i] : [])).join()).join("|");
 /** Whether a side is numbered from the lower end. */
 function lowest(side: readonly string[]): boolean {
   const back = side.slice().reverse();
@@ -30,6 +32,19 @@ function sides(): string[][] {
     for (const el of ["C", "N", "O", "S", "Se"]) grow([...side, el], size);
   };
   for (const size of [3, 4, 5]) grow([], size);
+  const beside = (one: string, side: string[], size: number, others: number): void => {
+    // (phosphorus alone in a ring of five or six has the name of its own of table 2.8: phosphindole, phosphinoline)
+    if (side.length === size) {
+      if (side.includes(one) && lowest(side) && (one !== "P" || others || size > 4)) out.push(side);
+      return;
+    }
+    for (const el of ["C", one, "N", "O", "S"]) {
+      if (el === one && side.includes(one)) continue;
+      const more = others + Number(el !== "C" && el !== one);
+      if (more < 3) beside(one, [...side, el], size, more);
+    }
+  };
+  for (const one of JUNIOR) for (const size of [3, 4, 5]) beside(one, [], size, 0);
   // (a ring with nitrogen only that has a name of its own in table 2.8, with benzene: indole, quinoline and their kin)
   return out.filter((s) => s.some((el) => el !== "C" && el !== "N") || s.length === 5 || (s.length === 3 && s[0] === "N" && s[2] === "N") || s.filter((el) => el === "N").length > 2);
 }
@@ -124,6 +139,9 @@ const LAID: [string, string, string?][] = [
   ["aceanthrylen(e)", "C1CC2CCCC3CC4CCCCC4C1C23", "P-25.1.2.7"],
   ["acephenanthrylen(e)", "C1CC2CCCC3C4CCCCC4CC1C23", "P-25.1.2.7"],
 ];
+
+/** "Tetraphenyl" and "pentaphenyl" without a place are so many phenyl groups: the group of the ring has its place, "tetraphen-5-yl" (P-29.3.4). */
+export const AS_PHENYLS = /aphen\(e\)$/;
 
 /** The series of P-25.1.2, by the numeral before the ending: pentacene, pentaphene, heptalene, tetraphenylene, trinaphthylene. */
 function series(): Row[] {

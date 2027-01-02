@@ -54,13 +54,27 @@ describe("a fused system named from its parts", () => {
     ["nitrogen before phosphorus, P-25.3.2.4 (a)", "1H-phospholo[3,2-b]pyridine", "C1=Cc2ncccc2P1"],
     ["nitrogen before silicon, P-25.3.2.4 (a)", "1H-silolo[3,2-b]pyridine", "C1=Cc2ncccc2[SiH2]1"],
     ["sulfur before phosphorus, P-25.3.2.4 (b)", "6H-phospholo[2,3-b]thiophene", "C1=Cc2ccsc2P1"],
-    ["another may be the last part (tetraphene has no row)", "benzo[a]pyrene", "c1ccc2c(c1)cc1ccc3cccc4ccc2c1c34"],
-    ["the longer row, P-25.3.2.4 (g); carbon alone", "dibenzo[a,h]anthracene", "c1ccc2c(c1)ccc1cc3c(ccc4ccccc34)cc12"],
+    ["three rings in a row before two, P-25.3.2.4 (g)", "benzo[pqr]tetraphene", "c1ccc2c(c1)cc1ccc3cccc4ccc2c1c34"],
+    ["more rings, P-25.3.2.4 (b); carbon alone", "benzo[k]tetraphene", "c1ccc2c(c1)ccc1cc3c(ccc4ccccc34)cc12"],
     ["5 for the nitrogen where rings meet and 6 for the other, by P-25.3.3.1.2 (d), which has more than one reading", "indolo[1,2-b]cinnoline", "N1=C2C=CC=CC2=CC2=CC3=C(C=CC=C3)N12"],
     ["the same rule with two rings: N 1,4,6,9 either way round, 4 or 6 where they meet", "7-methyl-5H-imidazo[2,1-b][1,3,5]triazepine", "C1N=C(C)C=NC2=NC=CN12"],
+    ["numbers that hang on a ring of seven with one side upright, which the figure of P-25.3.2.3.1 does not show", "4H-dinaphtho[2,1-d:1',2'-f][1,3]dioxepine", "C1Oc2ccc3ccccc3c2-c2c(O1)ccc1ccccc12"],
   ])("not said to be preferred - %s: %s", (_, name, smiles) => expect(writeName(smilesInput(smiles))).toEqual({ name, preferred: false }));
 
   it.each([
-    ["two parts on a part that is put on the last", "c1occ2c1-c1ccccc1C=Cc1ccccc1-2"],
-  ])("not written: %s", (_, smiles) => expect(writeName(smilesInput(smiles))).toHaveProperty("none"));
+    // (the benzene ring beside the quinoline is a part alone, though it makes a naphthalene with the one of the quinoline: P-25.2.2.4, P-25.3.5.2)
+    ["benzene and a ring of other atoms are one part beside a senior one", "[1,2]benzoxazolo[6,5-g]quinoline", "o1ncc2cc3cc4ncccc4cc3cc12"],
+    // (two benzene rings on the pyran, one of them with the furan on it: not two alike, and [1]benzopyran is senior to [2]benzopyran by (h))
+    ["two benzene rings that are not alike", "5H-benzo[c]furo[3,2-g][1]benzopyran", "o1ccc2cc3c(cc12)OCc1ccccc13"],
+    ["two benzene rings that are alike stay so, P-25.3.6.1", "dibenzo[b,d]furan", "c1ccc2c(c1)oc1ccccc12"],
+    // (numbered by their orientation alone: P-25.3.2.4 (b) and P-25.3.4.2.2 (a))
+    ["a last part of three rings", "4H-pyrano[2,3-b]oxanthrene", "C1=COc2cc3Oc4ccccc4Oc3cc2C1"],
+    ["the senior part of four rings", "tetrapheno[9,10-c]furan", "o1cc2cc3cc4ccc5ccccc5c4cc3cc2c1"],
+  ])("%s: %s", (_, name, smiles) => expect(writeName(smilesInput(smiles))).toEqual({ name, preferred: true }));
+
+  it("a hyphen between the bridge and s-indacene", () => expect(writeName(smilesInput("O1C2C3C4C1CC(C1CCCC12)C3CC4"))).toMatchObject({ name: "dodecahydro-2H-2,5-methano-s-indaceno[8,1-bc]furan" }));
+
+  // (by hand: 19 atoms in the two bridges' ring, the furan and the two benzene rings closed by the three others; a fused name there is none for yet)
+  it("two parts on a part that is put on the last: by von Baeyer's descriptor, not said to be preferred", () =>
+    expect(writeName(smilesInput("c1occ2c1-c1ccccc1C=Cc1ccccc1-2"))).toEqual({ name: "4-oxatetracyclo[13.4.0.0^2,6.0^7,12]nonadeca-1(19),2,5,7,9,11,13,15,17-nonaene", preferred: false }));
 });

@@ -1,4 +1,4 @@
-/** Two oxygen atoms with carbon between, over two neighbouring places of any parent (P-31.1.4.2.4, P-63.2.4.2): each structure by hand from its name. */
+/** Two oxygen atoms with carbon between, over two neighbouring places of any parent (P-63.2.2.1.3): each structure by hand from its name. */
 import { describe, expect, it } from "vitest";
 import { fromSmiles } from "../../layout/testdata/fromSmiles";
 import { identity } from "../identity";

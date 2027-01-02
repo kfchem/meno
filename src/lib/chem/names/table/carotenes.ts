@@ -4,19 +4,20 @@
  */
 export const CAROTENE = "caroten";
 /** An end group (Car-3.2) by the bonds of its atoms 1 to 6, the two methyl groups on 1 (16 and 17) and the one on 5 (18); "=" where a bond is double. */
-export type EndGroup = { bonds: readonly string[]; /** How many of 1 to 6 are its ring. */ ring: number; /** Atoms whose own number is not settled here. */ unnamed?: readonly string[] };
+export type EndGroup = { bonds: readonly string[]; /** How many of 1 to 6 are its ring. */ ring: number; };
 const GEM = ["1-16", "1-17"];
 const SIX = ["1-2", "2-3", "3-4", "1-6", "5-18", ...GEM];
-/** (chi is not here: its methyl groups' places are in a figure that is not at hand) */
+/** (each by the figures of Car-3.2, the numbers of its methyl groups too) */
 export const END_GROUPS: Readonly<Record<string, EndGroup>> = {
   beta: { bonds: [...SIX, "4-5", "5=6"], ring: 6 },
   gamma: { bonds: [...SIX.filter((b) => b !== "5-18"), "4-5", "5-6", "5=18"], ring: 6 },
   epsilon: { bonds: [...SIX, "4=5", "5-6"], ring: 6 },
   kappa: { bonds: ["1-2", "2-3", "3-4", "4-5", "1-5", "5-6", "5-18", ...GEM], ring: 5 },
-  phi: { bonds: ["1=2", "2-3", "3=4", "4-5", "5=6", "1-6", "1-16", "2-17", "5-18"], ring: 6, unnamed: ["16", "17"] },
+  phi: { bonds: ["1=2", "2-3", "3=4", "4-5", "5=6", "1-6", "1-16", "2-17", "5-18"], ring: 6 },
+  chi: { bonds: ["1=2", "2-3", "3=4", "4-5", "5=6", "1-6", "1-16", "2-17", "3-18"], ring: 6 },
   psi: { bonds: ["1=2", "2-3", "3-4", "4-5", "5=6", "5-18", ...GEM], ring: 0 },
 };
-export const GREEK: Readonly<Record<string, string>> = { "\u03b1": "alpha", "\u03b2": "beta", "\u03b3": "gamma", "\u03b4": "delta", "\u03b5": "epsilon", "\u03b6": "zeta", "\u03ba": "kappa", "\u03c6": "phi", "\u03c8": "psi" };
+export const GREEK: Readonly<Record<string, string>> = { "\u03b1": "alpha", "\u03b2": "beta", "\u03b3": "gamma", "\u03b4": "delta", "\u03b5": "epsilon", "\u03b6": "zeta", "\u03ba": "kappa", "\u03c6": "phi", "\u03c7": "chi", "\u03c8": "psi" };
 /** The carotenes known by one letter (Car-3.3, Car-13): their end groups, and the places with hydrogen added. */
 export const ONE_LETTER: Readonly<Record<string, { ends: readonly [string, string]; hydro?: readonly string[] }>> = {
   alpha: { ends: ["beta", "epsilon"] },

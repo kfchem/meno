@@ -8,7 +8,7 @@ import type { Row } from "./table";
 import { alkaloidBefore, alkaloidSaid } from "./alkaloids";
 import { esterified, onlyBase } from "./derive";
 import * as say from "./refusals";
-import { CHOLINE, CHOLINE_ESTERS } from "./table/ions";
+import { CHOLINE, CHOLINE_ESTERS, WITH_HYDRIDE_IONS } from "./table/ions";
 import { BASES_ON_ACID } from "./table/alkaloids";
 import { BITARTRATE } from "./table/everyday";
 import { LEAVES_ONE_ACID } from "./table/amino";
@@ -79,13 +79,25 @@ const ESTER_CATION = /ium.*ate$/;
 const MOST_WAYS = 64;
 /** "Aniline maleate (1:1)", "calcium citrate (3:2)": how many there are of each, the base or the metal first. */
 const RATIO = / \(([1-9])[:/]([1-9])\)$/;
+/** How many parts no bond joins. */
+function partsOf(m: IdentityInput): number {
+  const of = m.atoms.map((_, i) => i);
+  for (const { a, b } of m.bonds) if (of[a] !== of[b]) { const [to, from] = [of[a], of[b]]; of.forEach((x, i) => { if (x === from) of[i] = to; }); }
+  return new Set(of).size;
+}
+
 const across = (parts: readonly Part[]): IdentityInput[] =>
   parts.reduce<IdentityInput[][]>((all, p) => all.flatMap((a) => p.ways.map((w) => [...a, ...Array.from({ length: p.n }, () => w)])).slice(0, MOST_WAYS), [[]]).map(beside);
 
 /** The salt a name is of, or null where it is no salt's name. `read`: a name on its own, with the structures it can be of. */
 export function saltRead(name: string, read: (text: string, role: Role, whole?: true) => { ways: IdentityInput[] } | { stopped: Stop }, ratio?: readonly [number, number]): Salt | null {
   const after = ratio ? null : RATIO.exec(name);
-  if (after) return saltRead(name.slice(0, after.index), read, [+after[1], +after[2]]);
+  if (after) {
+    const [bases, acids] = [+after[1], +after[2]];
+    const made = saltRead(name.slice(0, after.index), read, [bases, acids]);
+    // (the numbers in the words may say another ratio: "disodium oxalate (1:3)")
+    return made && "ways" in made && made.ways.some((w) => partsOf(w) !== bases + acids) ? { stopped: { said: say.otherRatio(after[0].trim(), name.slice(0, after.index)), at: after.index + 1, to: name.length } } : made;
+  }
   const text = textOf(name).as;
   const last = text.lastIndexOf(" ") + 1;
   if (!last) return null;
@@ -129,6 +141,8 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
   const cations: Part[] = [];
   let at = 0;
   for (let end = text.indexOf(" "); end >= 0; end = text.indexOf(" ", at)) {
+    // (an anion of several words whose first is a metal's too: "lithium aluminium hydride")
+    if (cations.length && !("stopped" in ionAt(at, name.length, "anion"))) break;
     const whole = text.lastIndexOf(" ");
     // (a cation with a sugar on it is of several words too: "cyanidin 3-O-beta-D-glucopyranoside chloride")
     const sweet = !cations.length && whole > end && /oside\)?$/.test(text.slice(end, whole)) ? ionAt(at, whole, "cation") : null;
@@ -180,8 +194,13 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
   }
   const anion = ionAt(at, name.length, "anion");
   if ("stopped" in anion) return anion;
+  // (alumane and the hydridoaluminates have rows of their own, P-68.1 and P-72.3)
+  const bonded = (w: IdentityInput) => w.atoms.length === 1 && !WITH_HYDRIDE_IONS.includes(w.atoms[0].el);
+  if (anion.ways.some((w) => w.atoms.length === 1 && w.atoms[0].el === "H") && cations.some((c) => c.ways.some(bonded))) return { stopped: { said: say.boundHydride(name), at: 0, to: name.length } };
   const parts = [...cations, anion];
   const first: IdentityInput[] = [];
+  // (the cations first and then the anions: "tripotassium phosphate (3:1)", not "(1:3)")
+  if (ratio && parts.some((p) => p.counted) && (anion.n !== ratio[1] || cations.reduce((n, c) => n + c.n, 0) !== ratio[0])) return { stopped: { said: say.otherRatio(`(${ratio.join(":")})`, name), at: 0, to: name.length } };
   if (ratio && cations.length === 1 && !parts.some((p) => p.counted)) {
     [cations[0].n, anion.n] = ratio;
     const left = -chargeOf(anion.ways[0]) * anion.n - chargeOf(cations[0].ways[0]) * cations[0].n;

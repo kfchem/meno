@@ -13,14 +13,18 @@ const written = (smiles: string) => { const w = writeNames(input(smiles)); retur
 describe("names that are not their parent's", () => {
   // an ion of a thio acid is the acid's (P-65.6.1, P-65.2.1.5): no thiolate or olate of a chain with a =S or =O
   it.each([
-    "CC(=S)[S-].[Na+]", "CC(=S)[O-].[NH4+]", "CCOC(=S)[S-].[K+]", "CCSC(=S)[S-].[Na+]", "CN(C)C(=S)[S-].[Na+]", "CC(=S)[S-]",
-  ])("writes no chain's name for a thio acid's ion, as for the acid: %s", (smiles) => expect(written(smiles)).toBe(null));
+    "CC(=S)[O-].[NH4+]", "CCOC(=S)[S-].[K+]", "CCSC(=S)[S-].[Na+]", "CN(C)C(=S)[S-].[Na+]",
+  ])("writes no chain's name for a thio acid's ion, as for the acid: %s", (smiles) => expect(written(smiles)?.name ?? "").not.toMatch(/olate|sulfanid|sulfanylidene/));
+  it("writes the acid's own ion where both its atoms are sulfur", () => {
+    expect(written("CC(=S)[S-]")).toMatchObject({ name: "ethane(dithioate)", preferred: true });
+    expect(written("CC(=S)[S-].[Na+]")).toMatchObject({ name: "sodium ethane(dithioate)", preferred: true });
+  });
   it("keeps the names of the thiolates and olates that are no acid's", () => {
     expect(written("CC([S-])C.[Na+]")).toMatchObject({ name: "sodium propane-2-thiolate", preferred: true });
     expect(written("CC(C)([O-])C(=S)OC.[Na+]")?.preferred).not.toBe(true);
   });
 
-  // each =C=O is a ketone's group (P-64.2.2.4, P-31.1.4.3.1): as many as there are
+  // each =C=O is a ketone's group (P-64.2.2.4, P-44.1.1): as many as there are
   it.each([
     ["O=C=C=C=O", "propa-1,2-diene-1,3-dione"],
     ["O=C=CCCC=C=O", "hexa-1,5-diene-1,6-dione"],

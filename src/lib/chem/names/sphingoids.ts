@@ -14,7 +14,7 @@ const oneOf = (words: Readonly<Record<string, unknown>>) => Object.keys(words).s
 const WORD = `(?:C\\(?(\\d\\d)\\)?[- ]|((?:hen|do|tri|tetra|penta|hexa|hepta|octa|nona)?(?:deca|(?:e?i)?cosa)))?(${oneOf(SPHINGOIDS)})`;
 const PLACES = "\\d+[EZ]?(?:,\\d+[EZ]?)*";
 /** The name, its double bonds ("sphing-4-enine", "4-sphingenine", "sphinga-(4E,14Z)-dienine"), and what is on O-1 after it. */
-const NAME = new RegExp(`^(.*?)(?:(trans|cis)-)?(?:\\(?(${PLACES})\\)?-)?${WORD}(?:-?(?:\\(?(${PLACES})\\)?-)?((?:di|tri)?en)ine)?(?:[- ]\\(?1-?(?:O-)?\\)?\\(?(?:dihydrogen )?(${oneOf(ON_FIRST)})\\)?)?$`);
+const NAME = new RegExp(`^(.*?)(?:(trans|cis)-)?(?:\\(?(${PLACES})\\)?-)?${WORD}(?:-?(?:\\(?(${PLACES})\\)?-)?((?:di|tri)?en)ine)?(?:[- ]\\(?1-?(?:O-)?\\)?\\(?(?:dihydrogen (?=phosphate(?:\\)|$)))?(${oneOf(ON_FIRST)})\\)?)?$`);
 const LINKED = /-?\((?:\d'?)(?:<->|->|\u2194|\u2192)1'?\)-?/;
 const LETTERS = "\\d*[RSEZ](?:,\\d*[RSEZ])*";
 /** The letters of the whole name: first in it, or right before the sphingoid's own word. */
@@ -32,8 +32,10 @@ export function sphingoidNamed(typed: string, of: Of, anion = false): Read | nul
   try {
     const length = number ? Number(number) : chainWord ? chainOf(chainWord, of) : SPHINGOID_CHAIN;
     const ene = new Map<number, string>();
-    for (const l of (places ?? single)?.split(",") ?? []) ene.set(parseInt(l, 10), l.replace(/\d+/, "") || (geometry ? (geometry === "cis" ? "Z" : "E") : ""));
-    if (much && ene.size !== (much === "en" ? 1 : much === "dien" ? 2 : 3)) return null;
+    const listed = (places ?? single)?.split(",") ?? [];
+    for (const l of listed) ene.set(parseInt(l, 10), l.replace(/\d+/, "") || (geometry ? (geometry === "cis" ? "Z" : "E") : ""));
+    const asked = much === "en" ? 1 : much === "dien" ? 2 : 3;
+    if (much && (ene.size !== asked || listed.length !== asked)) return null;
     if (!much && (places || single || geometry)) return null;
     if (kind.ene) ene.set(4, "E");
     // (the letters of the name's own centres may be said, and say nothing new: any other one is another compound's)
@@ -43,13 +45,17 @@ export function sphingoidNamed(typed: string, of: Of, anion = false): Read | nul
     const front = (hands ? text.slice(0, hands.index) + text.slice(hands.index + hands[0].length) : text).replace(LINKED, "-").replace(/[- ]$/, "");
     const said = prefixes(front.replace(new RegExp(`(^|-)(?:\\(4R\\)|4R)-(?=${HYDROXY})`, "g"), "$14-").replace(/\((\d+[EZ](?:,\d+[EZ])*)-(?=[a-z])/g, "(($1)-"), typed);
     const hydroxy = kind.hydroxy || said.some((p) => p.word === HYDROXY && p.at.includes("4"));
+    // (letters without places are of the double bonds in turn, one for each: "(E)-sphinganine" has none)
+    const bare = letters.filter((l) => /^[EZ]$/.test(l)).length;
+    if (bare && bare !== ene.size) return null;
+    const turn = [...ene.keys()].sort((a, b) => a - b);
     for (const l of letters) {
       const at = parseInt(l, 10);
       if (/[EZ]$/.test(l) && !Number.isNaN(at) && !ene.has(at)) return null;
-      if (/[EZ]$/.test(l)) ene.set(Number.isNaN(at) ? [...ene.keys()][0] : at, l.slice(-1));
+      if (/[EZ]$/.test(l)) ene.set(Number.isNaN(at) ? turn.shift()! : at, l.slice(-1));
       else if (![`2S`, hydroxy ? "3S" : "3R", ...(hydroxy ? ["4R"] : [])].includes(l)) return null;
     }
-    if (much && ene.size !== (much === "en" ? 1 : much === "dien" ? 2 : 3)) return null;
+    if (much && ene.size !== asked) return null;
     for (const l of ene.keys()) if (l < 4 || l >= length || ene.has(l + 1)) return fault(say.noPlace(String(l), typed));
     const on = new Map<string, string[]>();
     const put = (place: string, ways: string[], name: string) => (on.has(place) ? fault(say.taken(place, name)) : on.set(place, ways));

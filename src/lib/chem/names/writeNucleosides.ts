@@ -3,10 +3,11 @@
  * sugar comes from ./writeSugars with primes on its places, and all the prefixes stand in one row by the alphabet. A phosphate alone makes the
  * "5'-adenylic acid" of P-106.1; any other is said after the nucleoside (P-106.2).
  */
+import { nearOf } from "./writeMultiplied";
 import type { IdentityInput } from "../identity";
 import { readSmiles } from "../smiles";
 import * as say from "./refusals";
-import { BASES, CYCLIC, HYDROGENS, NUCLEOSIDES, NUCLEOTIDE_ACID, NUCLEOTIDE_SALT, NUCLEOTIDES, PHOSPHATES, SUGAR_IN_ESTER, THIO } from "./table/nucleosides";
+import { BASES, CYCLIC, HYDROGENS, NUCLEOSIDES, NUCLEOTIDE_ACID, NUCLEOTIDE_SALT, NUCLEOTIDES, PHOSPHATES, RING_WORDS, SUGAR_IN_ESTER, THIO } from "./table/nucleosides";
 import { WITHOUT_O } from "./table/sugars";
 import { furanoseAt, sugarDrafted, type Groups } from "./writeSugars";
 
@@ -28,15 +29,6 @@ type Base = (typeof LAID)[number];
 
 const wordOf = (words: Readonly<Record<string, number>>, n: number) => Object.keys(words).find((w) => words[w] === n)!;
 const numbered = (place: string): number => (place.startsWith("N") ? 0 : parseInt(place, 10) + (place.endsWith("'") ? 0.5 : 0));
-
-export function nearOf(m: IdentityInput): Near {
-  const near: Near = m.atoms.map(() => []);
-  for (const b of m.bonds) {
-    near[b.a].push({ to: b.b, order: b.order });
-    near[b.b].push({ to: b.a, order: b.order });
-  }
-  return near;
-}
 
 /** The base's atoms in the structure, `x` the one the sugar is on. A ring's double bonds are not compared (the name is read back), those out of it are. */
 function laidOn(base: Base, m: IdentityInput, near: Near, x: number, sugar: number): number[] | null {
@@ -109,9 +101,19 @@ export function nucleosideDrafted(m: IdentityInput, groupsIn: (m: IdentityInput)
       if (!base.locants[i]) return { none: say.nucleosideOnOxygen };
       add(base.locants[i], say1.part(n.to, on[i]));
     }
-    return { names: [named(base.word, all, phosphates, say1)] };
+    return { names: [named(base.word, all, hydrosOn(base, on, near, say1), phosphates, say1)] };
   }
   return refused;
+}
+
+/**
+ * The hydrogens that the base has more than its name says, "7,8-dihydro" (P-31.2.2): said too where they make room for an oxo group, which takes two
+ * from a carbon atom that has one. They stand straight before the name, after all that go by the alphabet (P-31.2.1).
+ */
+function hydrosOn(base: Base, on: readonly number[], near: Near, groups: Groups): string {
+  const inside = base.s.bonds.filter((b) => b.order === 2 && base.locants[b.a1] && base.locants[b.a2]).flatMap((b) => [b.a1, b.a2]);
+  const gone = inside.filter((i) => !near[on[i]].some((n) => n.order === 2 && on.some((a, j) => a === n.to && base.locants[j]))).map((i) => base.locants[i]);
+  return gone.length ? `${gone.sort((p, q) => numbered(p) - numbered(q)).join(",")}-${groups.times(gone.length, false)}${RING_WORDS.hydro}` : "";
 }
 
 /** The phosphates on the sugar; null where one is joined to what has no word here. */
@@ -142,13 +144,14 @@ function phosphatesOf(m: IdentityInput, near: Near, acid: readonly boolean[], at
   return found;
 }
 
-function named(nucleoside: string, all: readonly Prefix[], phosphates: readonly Phosphate[], groups: Groups): string {
+function named(nucleoside: string, all: readonly Prefix[], hydros: string, phosphates: readonly Phosphate[], groups: Groups): string {
   const letters = (p: Prefix) => groups.letters(p.part);
   for (const p of all) if (!p.pairs) p.places.sort((a, b) => numbered(a) - numbered(b));
-  const front = [...all].sort((p, q) => (letters(p) < letters(q) ? -1 : letters(p) > letters(q) ? 1 : numbered(p.places[0]) - numbered(q.places[0]))).map(({ places, on, part, pairs }) => {
+  const rows = [...all].sort((p, q) => (letters(p) < letters(q) ? -1 : letters(p) > letters(q) ? 1 : numbered(p.places[0]) - numbered(q.places[0]))).map(({ places, on, part, pairs }) => {
     const many = groups.times(pairs ? places.length / 2 : places.length, part.grouped);
     return `${places.join(",")}-${many}${on ? `${many ? "-" : ""}${on}-` : ""}${part.plain ? part.text : groups.bracketed(part.text)}`;
-  }).join("-");
+  });
+  const front = [...rows, ...(hydros ? [hydros] : [])].join("-");
   const [one] = phosphates;
   const stem = Object.keys(NUCLEOTIDES).find((w) => NUCLEOTIDES[w] === nucleoside);
   if (phosphates.length === 1 && one.n === 1 && !one.ring && !one.on && stem) return `${front && `${front}-`}${one.places[0]}'-${stem}${NUCLEOTIDE_ACID}`;
@@ -162,13 +165,13 @@ function named(nucleoside: string, all: readonly Prefix[], phosphates: readonly 
   const after = [...words].map(([key, places]) => {
     const [head, acid] = key.split("|");
     const times = head.startsWith(CYCLIC) || places.length === 1 ? "" : groups.times(places.length, true);
-    return { acid: acid.split(" ").pop()!, text: ` ${head.replace("%", places.map((p) => `${p}'`).join(","))}${times}(${acid})` };
+    return { acid: acid.split(" ").pop()!, text: ` ${head.replace("%", places.map((p) => `${p}'`).join(","))}${times}${groups.bracketed(acid)}` };
   }).sort((p, q) => (p.acid < q.acid ? -1 : 1));
   return `${front}${nucleoside}${after.map((a) => a.text).join("")}`;
 }
 
 const ACID = new RegExp(`^(?:(.*)-)?(\\d'-)(${Object.keys(NUCLEOTIDES).join("|")})${NUCLEOTIDE_ACID}$`);
-const SAID = new RegExp(`\\((.* )?(${Object.keys(HYDROGENS).join("|")}) (${Object.keys(PHOSPHATES).join("|")})\\)$`);
+const SAID = new RegExp(`[([{](.* )?(${Object.keys(HYDROGENS).join("|")}) (${Object.keys(PHOSPHATES).join("|")})([)\\]}])$`);
 /** The name of a nucleotide's ion, `charge` of the hydrogens it says taken from it; null where it says no hydrogens or fewer. */
 export function withoutHydrogens(name: string, charge: number): string | null {
   const acidic = ACID.exec(name);
@@ -178,5 +181,5 @@ export function withoutHydrogens(name: string, charge: number): string | null {
   const left = m ? HYDROGENS[m[2]] - charge : -1;
   if (!m || left < 0) return null;
   const acid = `${m[1] ?? ""}${left ? `${wordOf(HYDROGENS, left)} ` : ""}${m[3]}`;
-  return name.slice(0, m.index) + (acid.includes(" ") ? `(${acid})` : acid);
+  return name.slice(0, m.index) + (acid.includes(" ") ? name[m.index] + acid + m[4] : acid);
 }

@@ -2,7 +2,7 @@
  * The name of an inositol (P-104; cyclitols of 1973, I-1, I-4, I-7, I-10): a ring of six carbon atoms, each with its OH, or with O-, N- or another group in
  * place of it. The prefix is that whose set of places stands on the side of place 1 (I-1.1). Of the numberings that leave it so, the one with the
  * lowest places for what is no plain OH, then for the group first by the alphabet (I-4 iv, v); D or L by the side of the centre at 1 (I-10), and neither where
- * the compound is its own mirror image. Phosphates of myo-inositol alone are numbered as 1D, as biochemists do ("Numbering of atoms in myo-inositol", 3.1).
+ * the compound is its own mirror image. Phosphates of myo-inositol alone are numbered as 1D, as biochemists do ("Numbering of atoms in myo-inositol", 3.1), the acids and their ions alike.
  * Rings closed over two places (acetals, cyclic phosphates, anhydro) and ketones have no name here.
  */
 import type { IdentityInput } from "../identity";
@@ -10,13 +10,14 @@ import { threeFirst } from "../perception/classLocants";
 import { smallestRings } from "../perception/rings";
 import { AS_ESTERS, INOSITOL, INOSITOLS, PLAIN_INOSITOL } from "./table/cyclitols";
 import { WITHOUT_O } from "./table/sugars";
-import { nearOf, partWith } from "./writeNucleosides";
+import { nearOf } from "./writeMultiplied";
+import { partWith } from "./writeNucleosides";
 import type { Groups } from "./writeSugars";
 
 type Part = ReturnType<Groups["part"]>;
 type Near = readonly { to: number; order: number }[][];
 /** A group by its places; `on`, what it stands on where that is said; `after`, an ester said after the name. */
-type Item = { places: number[]; on: "" | "O" | "C"; part: Part; after: boolean };
+type Item = { places: number[]; on: "" | "O" | "C"; part: Part; after: boolean; phosphate?: boolean };
 type Way = { kind: string; hand: "D" | "L"; items: Item[]; key: (string | number)[] };
 
 const KINDS = Object.entries(INOSITOLS);
@@ -32,7 +33,7 @@ export function inositolDrafted(m: IdentityInput, groups: (m: IdentityInput) => 
   const ways = rings[0].flatMap((_, from, ring) => [1, 5].flatMap((step) => wayOf(m, near, ring.map((_, i) => ring[(from + i * step) % 6]), say) ?? []));
   const best = (hand: "D" | "L") => ways.filter((w) => w.hand === hand).sort((p, q) => before(p.key, q.key))[0] as Way | undefined;
   const [d, l] = [best("D"), best("L")];
-  const one = d && l && before(d.key, l.key) > 0 && !(d.kind === PLAIN_INOSITOL && d.items.every((i) => i.after)) ? l : d ?? l;
+  const one = d && l && before(d.key, l.key) > 0 && !(d.kind === PLAIN_INOSITOL && d.items.every((i) => i.phosphate)) ? l : d ?? l;
   if (!one) return null;
   const meso = !!d && !!l && before(d.key, l.key) === 0;
   return { names: [named(one, meso, say)] };
@@ -52,10 +53,10 @@ const before = (p: readonly (string | number)[], q: readonly (string | number)[]
 /** The ring numbered so, where its sides are those of an inositol by this numbering; null where they are not, or are not stated, or a group has no place in such a name. */
 function wayOf(m: IdentityInput, near: Near, at: number[], say: Groups): Way | null {
   const items: Item[] = [];
-  const add = (place: number, on: Item["on"], part: Part, after = false) => {
+  const add = (place: number, on: Item["on"], part: Part, after = false, phosphate = after) => {
     const same = items.find((i) => i.on === on && i.after === after && i.part.text === part.text);
     if (same) same.places.push(place);
-    else items.push({ places: [place], on, part, after });
+    else items.push({ places: [place], on, part, after, phosphate });
   };
   const signs: number[] = [];
   for (let i = 0; i < 6; i++) {
@@ -75,7 +76,7 @@ function wayOf(m: IdentityInput, near: Near, at: number[], say: Groups): Way | n
     if (r === undefined) continue;
     const ester = esterOf(m, near, r, x);
     if (ester) add(i + 1, "O", { text: ester, plain: true, grouped: true }, true);
-    else add(i + 1, "O", say.part(r, x));
+    else add(i + 1, "O", say.part(r, x), false, phosphateAt(m, near, r, x));
   }
   const side = signs.flatMap((v, i) => (v === signs[0] ? [i + 1] : [])).join("");
   const kind = KINDS.find(([, set]) => set === side)?.[0];
@@ -102,6 +103,13 @@ function esterOf(m: IdentityInput, near: Near, p: number, from: number): string 
   if (m.atoms[p].el !== "P") return null;
   const found = acid(p, from);
   return found === "=~~" ? AS_ESTERS[0] : found === "(=~~)=~" ? AS_ESTERS[1] : null;
+}
+
+/** Whether nothing but phosphorus and oxygen hangs at `p` from the oxygen `from`: a phosphate or a chain of them, with or without its hydrogens. */
+function phosphateAt(m: IdentityInput, near: Near, p: number, from: number): boolean {
+  const seen = new Set([from, p]);
+  for (const x of seen) if (x !== from) near[x].forEach((n) => seen.add(n.to));
+  return m.atoms[p].el === "P" && [...seen].every((x) => /^[OP]$/.test(m.atoms[x].el));
 }
 
 function named({ kind, hand, items }: Way, meso: boolean, say: Groups): string {

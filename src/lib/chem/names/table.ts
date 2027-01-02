@@ -103,7 +103,7 @@ export type Row = {
   holds?: readonly string[];
   /** The atoms of its bridges that have no double bond (P-25.4.2). */
   bridge?: readonly string[];
-  /** The places held by "epoxy" alone, which is on no atom with a double bond (P-31.1.4.2.4). */
+  /** The places held by "epoxy" alone, which is on no atom with a double bond (P-31.2.2). */
   epoxy?: readonly string[];
   /** The nitrogens that hold hydrogen where the name does not say, each way there is, the one meant first before the others. */
   tautomers?: readonly (readonly string[])[];
@@ -171,6 +171,10 @@ export type Row = {
   needs?: "a group";
   /** With "di" before it, it would be another group's name: "bis" (P-16.3.6). */
   apart?: true;
+  /** An ending read only with this number before it: "di" of "dicarbothioic S,S-acid", a letter for each. */
+  only?: number;
+  /** In brackets after its parent though there is one of it: its own number, "di" of "dithioic", would be that of the groups (P-13.2.2.2, P-16.3.5 (b)). */
+  enclosed?: true;
   /** A suffix that stands at the end of a chain only, or never there where the name leaves its place out (a ketone: P-64.1.1). */
   at?: "end" | "within";
   /** A suffix that is a chain with its group, put on a ring only (P-15.6). */
@@ -250,7 +254,7 @@ export const structuresOf = (row: Row): string[] => (row.isomers ? [...new Set(O
 /** What is wrong with a row, or null. */
 export function rowFault(row: Row): string | null {
   if (!/^P-\d+(\.\d+)*$/.test(row.rule)) return "no rule";
-  if (row.word !== row.word.toLowerCase() || !/^((\d+,)*\d+['h]?-|\(\d(\.\d)*\))?[a-z\u03b1-\u03bb]|^\([+\-\u00b1]\)-$/.test(row.word)) return "a word not in lower case";
+  if (row.word !== row.word.toLowerCase() || !/^((\d+,)*\d+['h]?-|\(\d(\.\d)*\))?[a-z\u03b1-\u03bb]|^\([a-z]+\)|^\([+\-\u00b1]\)-$/.test(row.word)) return "a word not in lower case";
   if (["numeral", "stem", "unsaturated", "valence", "atom", "assembly", "cage", "heteroring"].includes(row.kind) && !row.value) return "no value";
   if (row.kind === "centre") return structuresOf(row).some((s) => fragmentOf(row, s).joins.length < 2) || !structuresOf(row).length ? "no two places to join" : null;
   const whole = ["prefix", "suffix", "ester", "parent", "functional", "acyl", "class"].includes(row.kind);

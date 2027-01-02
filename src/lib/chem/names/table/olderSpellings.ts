@@ -7,12 +7,13 @@ import type { Row } from "../table";
 import { none, old } from "./everyday";
 import type { Understood } from "./understood";
 import { WORDS_APART } from "./wordsApart";
+import { WORDS_OF_USE } from "./wordsOfUse";
 
 const places = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => String(from + i));
 
 /**
  * Rings of five with one double bond, by the number of the atom it begins at: kept with these endings in the rules of 1979 (B-2.12), hydro prefixes today
- * (P-31.1.4.2.4). Without a number the one meant is that of C=N between the two atoms, or beside them; of the pyrrolines none is.
+ * (P-31.2.2). Without a number the one meant is that of C=N between the two atoms, or beside them; of the pyrrolines none is.
  */
 const ONE_DOUBLE_BOND: Row[] = ([
   ["pyrrol", ["N1=CCCC1", "N1C=CCC1", "N1CC=CC1"], 1, false],
@@ -21,7 +22,7 @@ const ONE_DOUBLE_BOND: Row[] = ([
   ["oxazol", ["O1C=NCC1", "O1CN=CC1", "O1CNC=C1"], 2, true],
   ["thiazol", ["S1C=NCC1", "S1CN=CC1", "S1CNC=C1"], 2, true],
 ] as const).flatMap(([ring, structures, from, alone]) =>
-  structures.flatMap((structure, i) => [`${from + i}-`, ...(alone && !i ? [""] : [])].map((place) => old(`${place}${ring}in(e)`, "parent", structure, "P-31.1.4.2.4", places(1, 5)))));
+  structures.flatMap((structure, i) => [`${from + i}-`, ...(alone && !i ? [""] : [])].map((place) => old(`${place}${ring}in(e)`, "parent", structure, "P-31.2.2", places(1, 5)))));
 
 /** Pteroic acid and what has hydrogens on its ring of pteridine: what says them, the ring from carbon 6 on, and its places ("-" has none). */
 const PTEROIC = ([
@@ -182,7 +183,7 @@ export const WHERE_UNREAD: readonly Understood[] = [
   { at: /(^|[a-z]-|[a-z]|\d[a-z]?,)(\d+)-choleno?(?=(?:ic acid|ate)$)/i, as: ["$1chol-$2-en-24-o"] },
   { at: /([a-z]-?|^)cholano?(?=(?:ic acid|ate)$)/i, as: ["$1cholan-24-o"] },
   // (the last "e" of a ring's or a chain's name left out, as other languages have it, or one too many: P-16.7 asks for it at the end of a word and before a consonant)
-  { at: /([a-z](?<!fur|pyr|phen|glyc)(?:in|an|en|yn|ol|on))(?=$|\s)/i, as: ["$1e"] },
+  { at: /([a-z](?<!fur|pyr|phen|glyc)(?:in|an|en|yn|ol|on))(?<!\bdiazinon)(?=$|\s)/i, as: ["$1e"] },
   // (of the words whose own end that is, the others: else each would be made of the other without an end)
   { at: /(furan|pyran|phenol|glycol)e(?=$|\s)/i, as: ["$1"] },
   { at: /([a-z-](?<!fur|pyr|phen|glyc)(?:an|en|yn|in|ol))(?=-\d+[a-z]?(?:[,:]\d+[a-z]?)+-(?:di|tri|tetra|penta|hexa)(?!hydro))/i, as: ["$1e"] },
@@ -194,4 +195,5 @@ export const WHERE_UNREAD: readonly Understood[] = [
   // (esters of choline and thiocholine, by their acyl group)
   { at: /^(?:O-)?(.*(?:oyl|acetyl|butyryl|valeryl|propionyl))choline?$/i, as: ["2-($1oxy)-N,N,N-trimethylethan-1-aminium"] },
   { at: /^(?:S-)?(.*(?:oyl|acetyl|butyryl|valeryl|propionyl))thiocholine?$/i, as: ["2-($1sulfanyl)-N,N,N-trimethylethan-1-aminium"] },
+  ...WORDS_OF_USE,
 ];

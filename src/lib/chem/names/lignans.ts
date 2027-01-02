@@ -54,7 +54,9 @@ function rowOf(word: string, rule: string, { joined, double, lost, acid }: Parts
   return { word, kind: "parent", structure, locants, rule, status: "read", source: "calculated" };
 }
 
+/** The parents of the words read last, the oldest let go first: a word holds its places, so that there is no end of them. */
 const rows = new Map<string, Row | null>();
+const ROWS_KEPT = 256;
 
 /** The lignan's parent that begins at `place`, whole and with its last "e" left out. */
 export function lignanAt(low: string, place: number): Found[] {
@@ -69,6 +71,7 @@ export function lignanAt(low: string, place: number): Found[] {
     if (acid) joined.push({ a: acid, b: oxygen, by: "O" });
     const lost = less ? less.replace("-di", "").split(",") : [];
     rows.set(word, rowOf(word, kind === OXYNEO ? LIGNAN_RULES.oxyneo : kind ? LIGNAN_RULES.neo : LIGNAN_RULES.parent, { joined, double: double?.split(",") ?? [], lost, acid: acid ?? null }));
+    if (rows.size > ROWS_KEPT) rows.delete(rows.keys().next().value!);
   }
   const row = rows.get(word);
   if (!row) return [];

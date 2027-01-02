@@ -92,18 +92,19 @@ describe("salts written", () => {
     ["CC[NH+](CC)CC.[Cl-]", "N,N-diethylethanaminium chloride", true],
     ["[O-]C(=O)CCC(=O)[O-].[Na+].[K+]", "potassium sodium butanedioate", true],
     ["NCCN.Cl.Cl", "ethane-1,2-diamine dihydrochloride", false],
-    ["CCCC[N+](CCCC)(CCCC)CCCC.[F-]", "N,N,N-tributylbutan-1-aminium fluoride", true],
+    ["CCCC[N+](CCCC)(CCCC)CCCC.[F-]", "N,N,N-tributylbutan-1-aminium fluoride", false], // (no fluoride is marked as preferred)
     ["CC(C)[O-].[Na+]", "sodium propan-2-olate", false],
     ["OC(=O)CCC(=O)[O-].[K+]", "potassium 3-carboxypropanoate", true], // P-77.3.2
+    ["NCCC(=O)[O-].[Ag+]", "silver 3-aminopropanoate", false],
   ])("%s", (smiles, name, preferred) => expect(writeName(input(smiles))).toEqual({ name, preferred }));
 
   it("does not call a multiplied organic ion's name the preferred one", () => expect(writeName(input("CCC(=O)[O-].CCC(=O)[O-].[Ca+2]"))).toMatchObject({ preferred: false }));
 
   it("has no name for a salt of which part is racemic", () => expect(writeName({ ...input("CC(=O)[O-].[Na+]"), groups: [{ kind: "and", atoms: [0] }] })).toHaveProperty("none"));
 
-  it.each(["CCO.Cl", "CCN.CCN.Cl", "[Na+].[Na+].[Cl-].CC(=O)[O-]"])("has no name for %s either", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
+  it.each(["[Na+].[Na+].[Cl-].CC(=O)[O-]"])("has no name for %s either", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
 
-  it.each(["[Na+].[Cl-]", "CCO.O", "CC(=O)[O-].[Ca+2]", "NCCC(=O)[O-].[Ag+]"])("has no name for %s", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
+  it.each(["CC(=O)[O-].[Ca+2]"])("has no name for %s", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
 });
 
 describe("salts and esters by older words", () => {

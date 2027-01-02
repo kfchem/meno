@@ -12,6 +12,7 @@
  * with theirs: what it shows is one kind (`numbersSettled`). The kinds never stand in for each other: where the kind shown gives an
  * atom no number, it shows none.
  */
+import { descriptorsAsked } from "../../../../lib/chem/cip/asked";
 import { handsDrawn, moleculeLocants } from "../../../../lib/chem/perception/classLocants";
 import { heavyOrbits, mapStanding, NUMBERING_ATOMS_BUDGET } from "../chem/atomMap";
 import { atomOrder } from "../chem/atomOrder";
@@ -97,7 +98,7 @@ function locantsOfPiece(piece: Model): Map<number, NumberText> {
       const { input } = identityInputOf(piece);
       const atoms = input.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}), hs: a.hs }));
       const bonds = input.bonds.map((b) => ({ a: b.a, b: b.b, order: b.order }));
-      const r = moleculeLocants({ atoms, bonds, orbits: heavyOrbits({ atoms, bonds }) }, handsDrawn(input));
+      const r = moleculeLocants({ atoms, bonds, orbits: heavyOrbits({ atoms, bonds }), descriptorsAsked: descriptorsAsked(input) }, handsDrawn(input));
       r.locant.forEach((l, i) => {
         const a = piece.atoms[i];
         if (a && l) out.set(a.id, l.sup ? { base: l.base, sup: l.sup } : { base: l.base });

@@ -314,21 +314,21 @@ export type Place = GivenPlace | { kind: "axis" | "cumulated"; ends: readonly [n
  * none is given, nothing is set. Each is asked of its own molecule (`ownPlace`), written as drawn once, on the first ask; each ask writes it turned. Where a search
  * was not complete two texts may be one structure, so a place is then taken to set something: never the other way. A place not given
  * is asked of `waysAt` - each sense of it written - as the page's menu asks it (chem/candidatesDrawn), off the drawing's thread. A
- * centre whose groups the constitution alone parts is not written at all (`groupsParted`): nearly every centre of a long chain, each
- * writing of which goes through the whole molecule.
+ * centre or a double bond whose groups the constitution alone parts is not written at all (`groupsParted`): nearly every one of a long
+ * chain, each writing of which goes through the whole molecule.
  */
 export function unitsOf(input: IdentityInput): (place: Place) => boolean {
   const of = ownPlace(input);
   const drawn = new Map<IdentityInput, string>();
-  const parted = new Map<IdentityInput, (at: number) => boolean>();
+  const parted = new Map<IdentityInput, ReturnType<typeof groupsParted>>();
   return (whole) => {
     const found = of(whole);
     if (!found) return false;
     const { own, place } = found;
-    if (place.kind === "centre") {
+    if (place.kind === "centre" || place.kind === "bond") {
       let known = parted.get(own);
       if (!known) parted.set(own, (known = groupsParted(own)));
-      if (known(place.at)) return true;
+      if (known(place.at, place.kind)) return true;
     }
     const ways = waysAt(own, place);
     if (ways.length !== 2 || ways[0] !== own) return false;
@@ -347,10 +347,12 @@ export function unitsOf(input: IdentityInput): (place: Place) => boolean {
  * is left to be asked by writing: norbornene with one bridgehead drawn, which the other follows, is norbornene either way.) Asked of the structure as identity compares it, its classes worked out
  * once, on the first ask. False says only that it is to be asked by writing: two groups of one class, a centre identity's form
  * holds otherwise than it was given, and any in a structure with AND or OR groups or with ligands not stated.
+ * The same of the double bond at a place of `input`'s bonds, between two carbons in no ring: where the two groups on each end, a
+ * hydrogen one of them, share no class, the bonds of its class keep as many cis by their classes' order. Any other is asked by writing.
  */
-export function groupsParted(input: IdentityInput): (at: number) => boolean {
-  let asked: ((at: number) => boolean) | null = null;
-  const worked = (): ((at: number) => boolean) => {
+export function groupsParted(input: IdentityInput): (at: number, kind?: "centre" | "bond") => boolean {
+  let asked: ((at: number, kind: "centre" | "bond") => boolean) | null = null;
+  const worked = (): ((at: number, kind: "centre" | "bond") => boolean) => {
     if (input.groups?.length || notStated(input)) return () => false;
     const g = compared(input);
     const near: number[][] = g.atoms.map(() => []);
@@ -363,7 +365,24 @@ export function groupsParted(input: IdentityInput): (at: number) => boolean {
     let k = 0;
     const place = plainHydrogenAtoms(input).map((h) => (h ? -1 : k++));
     const ties = tiesWithin(g);
-    return (at) => {
+    /** Whether the far end of a bond is reached without it. */
+    const inRing = (from: number, to: number): boolean => {
+      const seen = new Set([from]);
+      for (const a of seen) for (const m of near[a]) if (!(a === from && m === to)) seen.add(m);
+      return seen.has(to);
+    };
+    /** An end of a double bond: a carbon with two groups besides the other end, of two classes or the one a hydrogen. */
+    const endParted = (a: number, other: number): boolean => {
+      const groups = near[a].filter((m) => m !== other);
+      return /^C(?:\^\d+)?$/.test(g.atoms[a].el) && !g.atoms[a].charge && groups.length + (g.atoms[a].hs ?? 0) === 2 && groups.length > 0 && new Set(groups.map((m) => rank[m])).size === groups.length;
+    };
+    const bondParted = (at: number): boolean => {
+      const [a, b] = input.bonds[at] ? [place[input.bonds[at].a], place[input.bonds[at].b]] : [-1, -1];
+      const held = a < 0 || b < 0 ? undefined : g.bonds.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a));
+      return !!held?.stereo && held.order === 2 && endParted(a, b) && endParted(b, a) && !inRing(a, b);
+    };
+    return (at, kind) => {
+      if (kind === "bond") return bondParted(at);
       const a = place[at] ?? -1;
       const t = a < 0 ? undefined : g.atoms[a]?.tetra;
       if (!t || (g.atoms[a].hs ?? 0) > 1) return false;
@@ -373,7 +392,7 @@ export function groupsParted(input: IdentityInput): (at: number) => boolean {
       return new Set(groups.map((m) => rank[m])).size === groups.length;
     };
   };
-  return (at) => (asked ??= worked())(at);
+  return (at, kind = "centre") => (asked ??= worked())(at, kind);
 }
 
 /**

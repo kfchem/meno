@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { smilesInput } from "../../layout/smilesInput";
 import { identity } from "../identity";
 import { readName } from "./read";
-import { drafted, writeName } from "./write";
+import { writeName } from "./write";
 
 const written = (smiles: string) => writeName(smilesInput(smiles));
 /** The one compound a name is read as, or what stopped it. */
@@ -62,10 +62,11 @@ describe("like rings joined in a row", () => {
     for (const name of ["1,2-biphenyl", "1,1'-terphenyl", "1,7'-biphenyl", "1',1-biphenyl", "bipyridine"]) expect(typeof read(name), name).toBe("string");
   });
 
-  it("is not said to be preferred beside another ring, nor written for rings hydrogenated in part", () => {
+  it("is not said to be preferred beside another ring, nor where rings hydrogenated in part are named each by itself", () => {
     expect(written("c1ccc(Oc2ccccc2-c2ccccc2)cc1")).toEqual({ name: "2-phenoxy-1,1'-biphenyl", preferred: false });
     expect(written("O=C(Nc1ccc(-c2ccccc2)cc1)c1ccccc1")).toMatchObject({ preferred: false });
-    expect(drafted(smilesInput("C1(C2=CCCCC2)=CCCCC1"))).toHaveProperty("none");
+    // (hydrogenated in part, with no name as a row: each ring by itself)
+    expect(written("C1(C2=CCCCC2)=CCCCC1")).toEqual({ name: "1-(cyclohex-1-en-1-yl)cyclohex-1-ene", preferred: false });
     // (rings of two kinds are a parent and its group)
     expect(written("c1ccc(C2CCCCC2)cc1")).toEqual({ name: "cyclohexylbenzene", preferred: true });
   });

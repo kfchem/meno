@@ -13,7 +13,7 @@ const reads = (rows: readonly (readonly [string, string])[]) =>
   });
 const refused = (name: string) => expect("stopped" in readName(name), name).toBe(true);
 
-describe("oxygen across two places of any parent, and one more bond between two (P-31.1.4.2.4, P-31.1.4.3.4)", () => {
+describe("oxygen across two places of any parent, and one more bond between two (P-63.5 (4), P-31.2.4.1)", () => {
   reads([
     ["2,3-epoxybutane", "CC1OC1C"],
     ["(2R,3R)-2,3-epoxybutane", "C[C@H]1O[C@@H]1C"],
@@ -25,7 +25,7 @@ describe("oxygen across two places of any parent, and one more bond between two 
     ["2,3-didehydrobutanoic acid", "CC=CC(=O)O"],
     ["2,3-didehydroalanine", "C=C(N)C(=O)O"],
   ]);
-  it("is refused on an atom with a double bond", () => ["1,4-epoxynaphthalene", "1,2-epoxyprop-1-ene", "2,3-didehydrobut-2-ene"].forEach(refused));
+  it("is refused on an atom with a double bond", () => ["1,2-epoxynaphthalene", "1,2-epoxyprop-1-ene", "2,3-didehydrobut-2-ene"].forEach(refused));
 });
 
 describe("a group of one place, its own places before the words run together (P-16.5.1.1)", () => {

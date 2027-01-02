@@ -2,34 +2,108 @@
  * The name of a salt (P-65.6.2, P-77.1). An organic ion is named as the neutral compound it comes from, its ending changed for the ion's
  * (the rows of ./table/ions), and that name stands only where it is read back as the ion.
  */
+import { OXALIC_GROUP } from "./table/ions";
 import { identity, type IdentityInput } from "../identity";
 import { CLASS, groupsOf } from "../perception/locantGroups";
 import { readName } from "./read";
 import * as say from "./refusals";
-import { chargeOf, structureOf } from "./salts";
+import { amidiniumAt, chargeWays, ringedOf, sameButForCharge } from "./amidinium";
+import { bracketed } from "./brackets";
+import { bondsOf } from "./rings";
+import { beside, chargeOf, structureOf } from "./salts";
 import { TABLE } from "./table/index";
+import { KEPT_HYDROGEN } from "./table/others";
+import { LAMBDA } from "./table/rings";
+import { ADDUCT, namedAsMetal, HYDRATES } from "./table/simple";
+import { ANOMERS, NEU5AC, SUGAR_ENDS } from "./table/sugarEnds";
 import { anionOf } from "./writeAcids";
+import { nearOf } from "./writeMultiplied";
 import { withoutHydrogens } from "./writeNucleosides";
 import type { Row } from "./table";
 
 /** What an ion is named by: nitrogen with four bonds and no charge on it, and beside that cations as they are. */
 export type Charges = boolean | "cations";
-type Draft = (input: IdentityInput, fourOnN?: Charges, seen?: IdentityInput) => { name: string; sure: boolean } | { none: string };
+/** A structure as the choice of a parent sees it: `within`, the ring that is the parent whatever the others are; `prefixed`, every group of it said before the parent, for a class that stands before them all; `only`, the nitrogen whose amine or imine alone has the ending; `placed`, an atom whose unit has the place of every group said. */
+export type Likeness = IdentityInput & { within?: readonly number[]; prefixed?: boolean; only?: number; placed?: number; /** The atom of a like part its middle hangs from; the last atom is there in the middle's place, and is not said. */ linked?: number };
+type Times = (n: number, grouped?: boolean) => string;
+type Draft = (input: IdentityInput, fourOnN?: Charges, seen?: Likeness) => { name: string; sure: boolean; of?: string; /** The parent: a chain or a ring, and its atoms. */ way?: { kind: string; atoms: readonly number[] } } | { none: string };
 type Named = { word: string; row?: Row; sure: boolean };
 
 const full = (w: string) => w.replace(/\((\w)\)/g, "$1");
-const neutral = (s = "") => s.replace(/\[O-\]/g, "O").replace(/\[S-\]/g, "S").replace(/\[NH(?:3\+|-)\]/g, "N");
+const neutral = (s = "") => s.replace(/\[O-\]/g, "O").replace(/\[S-\]/g, "S").replace(/\[NH(?:[23]\+|-)\]/g, "N");
+/** The letters of a thio acid as they are written: "thioic S-acid" (P-65.1.5.1). */
+export const lettersUp = (word: string): string => word.replace(/ [so](?:,[so])*(?=-acid$)/, (l) => l.toUpperCase());
+
+/** The structure with every charge that the O and the S of one thio acid group share drawn on the S: CH3-CS-O(-) and CH3-CO-S(-) are one ion (P-72.2.2.2.1.1). */
+function onSulfur(m: IdentityInput): IdentityInput {
+  const near = m.atoms.map((_, i) => m.bonds.flatMap((b, bond) => (b.a === i ? [{ to: b.b, order: b.order, bond }] : b.b === i ? [{ to: b.a, order: b.order, bond }] : [])));
+  const [atoms, bonds] = [m.atoms.slice(), m.bonds.slice()];
+  m.atoms.forEach((a, c) => {
+    const ends = a.el === "C" ? near[c].filter((n) => near[n.to].length === 1 && /^[OS]$/.test(m.atoms[n.to].el) && !m.atoms[n.to].hs) : [];
+    const o = ends.find((n) => n.order === 1 && m.atoms[n.to].el === "O" && m.atoms[n.to].charge === -1);
+    const s = ends.find((n) => n.order === 2 && m.atoms[n.to].el === "S" && !m.atoms[n.to].charge);
+    if (ends.length !== 2 || !o || !s) return;
+    atoms[o.to] = { ...atoms[o.to], charge: 0 };
+    atoms[s.to] = { ...atoms[s.to], charge: -1 };
+    bonds[o.bond] = { ...bonds[o.bond], order: 2 };
+    bonds[s.bond] = { ...bonds[s.bond], order: 1 };
+  });
+  return { ...m, atoms, bonds };
+}
+/** Whether two readings are `input` and that same ion with the charge drawn on the other atom of its thio acid group: then the name says one ion, this one. */
+export function drawnTwoWays(readings: readonly { input: IdentityInput; identity: string }[], input: IdentityInput): boolean {
+  if (readings.length !== 2 || !input.atoms.some((a) => a.charge === -1 && /^[OS]$/.test(a.el))) return false;
+  const own = identity(input).text;
+  const [p, q] = readings.map((r) => identity(onSulfur(r.input)).text);
+  return p === q && readings.some((r) => r.identity === own);
+}
+
 const SALT = TABLE.filter((r) => r.kind === "salt" && r.status !== "read");
 const HALIDES = TABLE.filter((r) => r.kind === "hydrohalide");
 /** The word of each neutral ending or parent, and the ion's: the rows that differ by a hydron only. */
 const ENDINGS = TABLE.filter((r) => r.status === "preferred" && (r.kind === "ester" || r.ester || (r.ion && r.kind !== "salt" && r.structure))).flatMap((to) =>
-  TABLE.filter((from) => (from.kind === "suffix" || from.kind === "functional") && from !== to && !from.ester && !from.ion && from.structure === neutral(to.structure)).map((from) => ({ from: full(from.word), to })),
+  TABLE.filter((from) => (from.kind === "suffix" || from.kind === "functional") && from !== to && !from.ester && !from.ion && (from.structure === neutral(to.structure) || (to.kind === "ester" && to.swapped?.some((s) => from.structure === neutral(s.structure))))).flatMap((from) => [{ from: lettersUp(full(from.word)), to }, ...(from.apart ? [{ from: `(${lettersUp(full(from.word))})`, to: { ...to, word: `(${to.word})` } }] : [])]),
 ).sort((p, q) => q.from.length - p.from.length);
 const PROBE = (charge: number) => SALT.find((r) => chargeOf(structureOf(r)) === charge)!.word;
 const AMINIUM = TABLE.find((r) => r.kind === "ion" && r.structure === "*[NH3+]")!.word;
+const IDE = full(TABLE.find((r) => r.kind === "ion" && r.value === -1)!.word);
+const PHOSPHANE = full(TABLE.find((r) => r.kind === "parent" && !r.ion && r.status === "preferred" && r.structure === "P")!.word);
+const AZANE = full(TABLE.find((r) => r.kind === "parent" && !r.ion && r.structure === "N" && full(r.word).endsWith(PHOSPHANE.slice(-3)))!.word);
+const WATER = identity(structureOf(TABLE.find((r) => r.kind === "parent" && !r.ion && r.structure === "O")!)).text;
 const HYDRON = TABLE.find((r) => r.kind === "ion" && r.value === 1)!;
+/** The e that an ending which begins with a vowel or y takes away (P-16.7.1), in a spiro name inside its bracket: "...-1'-pyrrolidin]-8-ylium". */
+const LAST_E = /e(?=\]?$)/;
+const YLIUM = TABLE.find((r) => r.kind === "ion" && r.value === 0)!;
+const RAISED = new RegExp(`(?<=\\d)${LAMBDA}5`, "g");
+/**
+ * The ending of a charge at place `k` of a name: "ylium" on an atom that the name gives one bond more in its rings than it has there without a
+ * charge, "5\u03bb5-azaspiro[4.4]nonan-5-ylium" (P-73.3.1), else "ium".
+ */
+const chargeAt = (name: string, k: number): string => (new RegExp(`(?:^|[^\\d'])${k}${LAMBDA}5`).test(name) ? YLIUM : HYDRON).word;
+/** A name whose rings share an N, and the same without its bonding number, "5-azaspiro[4.4]nonan-5-ium": in use, and where charges of both kinds stand on one parent the form that is read. */
+/** A row of like rings at the end of a name, with the places it is joined at: "4,4'-bipyridine", "2,2':6',2''-terpyridine", "2,3'-bi(1H-indole)". */
+const ROW_OF_RINGS = /(^|.)-?(\d+[a-z]?'*,\d+[a-z]?'+(?::\d+[a-z]?'*,\d+[a-z]?'+)*-(?:bi|ter|quater)(?:\([^()]+\)|[a-z]+))$/;
+/** The name with such a row in square brackets, as it is where an ending for the charge follows (P-16.5.2.1); no hyphen stands between a group and the bracket (P-16.2.4.1). */
+const beforeEnding = (name: string): string => name.replace(ROW_OF_RINGS, (_, before: string, row: string) => `${before}${/^$|[a-z)\]}]/.test(before) ? "" : "-"}[${row}]`);
+const withAndWithout = (name: string): string[] => (name.search(RAISED) < 0 ? [name] : [name, name.replace(RAISED, "")]);
 
-function partsOf(m: IdentityInput): IdentityInput[] {
+/** The prefix of each acid's group, and of a thiol's, and the ion's (P-72.6.1, P-72.6.2): "-" before the word where it is a part of other prefixes too. */
+const PREFIXES = TABLE.filter((r) => r.kind === "prefix" && r.status === "preferred" && r.structure !== "*[O-]" && /\[[OS]-\]/.test(r.structure ?? "")).flatMap((to) =>
+  TABLE.filter((from) => from.kind === "prefix" && from.status === "preferred" && from.structure === neutral(to.structure)).map((from) => ({ at: new RegExp(`${from.apart ? "(^|[-([{])" : "()"}${from.word}(?!${to.word.startsWith(from.word) ? `${to.word[from.word.length]}|` : ""}idene)`, "g"), as: `$1${to.word}` })),
+);
+/** What is left of oxalic acid has no word for its ion in the rules: it is said by its two parts, in brackets, "2-[(carboxylatocarbonyl)amino]benzoate". Left as it is, and so without a name, behind a group that would then stand after it. */
+const OXALO = {
+  at: new RegExp(`\\(${OXALIC_GROUP.acid}([a-z]+)\\)|${OXALIC_GROUP.acid}`, "g"),
+  as: (all: string, more: string | undefined, at: number, name: string) =>
+    /[a-z]{3}/.test(name.slice(0, at)) && !/^[^a-z]*[ab]/.test(name) ? all : more ? `[(${OXALIC_GROUP.ion})${more}]` : `(${OXALIC_GROUP.ion})`,
+};
+const NEU5AC_GROUP = new RegExp(`${NEU5AC.before}(${Object.values(ANOMERS).join("|")})${NEU5AC.group}`, "g");
+const ACIDS_IN_ROW = /osyl(ur|)onic acid\)/g;
+/** A name with every acid's group on the parent said as its anion: "3-sulfopropanoate" as "3-sulfonatopropanoate". */
+const withAnions = (name: string) => PREFIXES.reduce((w, { at, as }) => w.replace(at, as), name.replace(OXALO.at, OXALO.as));
+
+/** The parts of a structure that hang together, each with its atoms numbered anew. */
+export function partsOf(m: IdentityInput): IdentityInput[] {
   const of = m.atoms.map(() => -1);
   const parts: number[][] = [];
   m.atoms.forEach((_, i) => {
@@ -48,36 +122,53 @@ function partsOf(m: IdentityInput): IdentityInput[] {
   });
 }
 
-const ringedOf = (m: IdentityInput): boolean[] => {
-  const around = (x: number, not: number) => m.bonds.flatMap((b, i) => (i === not ? [] : b.a === x ? [b.b] : b.b === x ? [b.a] : []));
-  const out = m.atoms.map(() => false);
-  m.bonds.forEach((b, i) => {
-    const seen = new Set([b.a]);
-    for (const x of seen) for (const y of around(x, i)) seen.add(y);
-    if (seen.has(b.b)) out[b.a] = out[b.b] = true;
-  });
-  return out;
-};
-
 /** Whether a charge is held by a thio acid's group, which has no name here (P-65.1.5, P-65.2.1.5): a thiolate or an olate beside =S would be no name of it. */
 const ofThioAcid = (plain: IdentityInput, charged: readonly number[], ringed: readonly boolean[]): boolean =>
   groupsOf(plain.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, charge: a.charge })), plain.bonds, ringed)
     .some((g) => g.rank === CLASS.thioAcid && plain.bonds.some((b) => (b.a === g.at && charged.includes(b.b)) || (b.b === g.at && charged.includes(b.a))));
+
+/** Whether the first of two rows of places is the lower, all together and then as they are cited (P-14.4 (f), (g)); null where they are one. */
+function firstLower(a: readonly number[], b: readonly number[]): boolean | null {
+  const sorted = (v: readonly number[]) => [...v].sort((x, y) => x - y);
+  for (const [v, w] of [[sorted(a), sorted(b)], [a, b]]) { const i = v.findIndex((x, k) => x !== w[k]); if (i >= 0) return v[i] < w[i]; }
+  return null;
+}
+/** The atoms that hold a charge by themselves, none beside another's: a nitro group's two cancel each other. */
+const holders = (m: IdentityInput): number[] => { const near = nearOf(m); return m.atoms.flatMap((a, i) => (a.charge && !near[i].some((n) => m.atoms[n.to].charge) ? [i] : [])); };
+/** The structure with the charges of these atoms gone, each by the hydrons that it takes or gives. */
+const discharged = (m: IdentityInput, off: readonly number[]): IdentityInput => ({ ...m, atoms: m.atoms.map((a, i) => (off.includes(i) ? { ...a, charge: 0, hs: Math.max(0, (a.hs ?? 0) - a.charge!) } : a)) });
+/** Of two names of one ion, whether the first has the lower places on N (P-14.4 (f), (g)). */
+function lowerOnN(p: string, q: string): boolean {
+  const [a, b] = [p, q].map((w) => (w.match(/(?<![A-Za-z])N'*(?=[,-])/g) ?? []).map((x) => x.length));
+  return firstLower(a, b) ?? false;
+}
 
 /**
  * An ion is senior to every class of neutral groups (P-41), and the parent is the one with the charge (P-73.7 (a)): a likeness of the
  * structure in which only the groups that hold a charge belong to a class. `all`: whether every other group could be put out of sight.
  */
 function chargedFirst(m: IdentityInput, charged: readonly number[], ringed: readonly boolean[]): { seen?: IdentityInput; all: boolean } {
-  const others = groupsOf(m.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, charge: a.charge })), m.bonds, ringed).filter((g) => !g.atoms.some((x) => charged.includes(x)));
-  const out = new Set(others.flatMap((g) => g.atoms.filter((x) => !ringed[x] && (m.atoms[x].el !== "C" || (x === g.carbon && (g.rank === CLASS.carboxylicAcid || g.rank === CLASS.nitrile))))));
+  const every = groupsOf(m.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, charge: a.charge })), m.bonds, ringed);
+  // (the nitrogen of carbamic acid is the acid's own, and no amine beside it)
+  const own = new Set(every.flatMap((g) => (g.rank === CLASS.carbonicAcid && g.atoms.some((x) => charged.includes(x)) ? g.atoms : [])));
+  const others = every.filter((g) => !g.atoms.some((x) => charged.includes(x) || own.has(x)));
+  // (each N on the carbon of an amidine or a guanidine is of that group)
+  const fellows = new Set(charged.flatMap((n) => amidiniumAt(m, n, ringed)?.others.map((o) => o.n) ?? []));
+  const out = new Set(others.flatMap((g) => g.atoms.filter((x) => !ringed[x] && !fellows.has(x) && (m.atoms[x].el !== "C" || (x === g.carbon && (g.rank === CLASS.carboxylicAcid || g.rank === CLASS.nitrile))))));
+  let unsettled = false;
+  // (the hydroxy of an oxime goes with its N: "(hydroxyimino)methyl", P-68.3.1.1.2)
+  for (const b of m.bonds) for (const [n, o] of [[b.a, b.b], [b.b, b.a]]) if (out.has(n) && m.atoms[n].el === "N" && m.atoms[o].el === "O" && !ringed[o] && !charged.includes(o)) {
+    out.add(o);
+    // (of an amide with a hydroxy on its N the prefix, "hydroxycarbamoyl", is not settled here)
+    if (!m.bonds.some((d) => d.order === 2 && (d.a === n || d.b === n))) unsettled = true;
+  }
   const more = m.atoms.map(() => 0);
   // (carboxy and cyano are groups with their carbon, P-65.1.2.2.3: that one is out of the chain too)
   // (a =O on a ring changes where the ring has its hydrogen, which the likeness does not show)
-  let all = others.every((g) => g.rank > CLASS.imine || g.atoms.some((x) => out.has(x)));
+  let all = !unsettled && others.every((g) => g.rank > CLASS.imine || g.atoms.some((x) => out.has(x) || fellows.has(x)));
   for (const b of m.bonds) for (const [x, c] of [[b.a, b.b], [b.b, b.a]]) if (out.has(x) && !out.has(c)) { more[c] += b.order - 1; if (b.order > 1 && ringed[c]) all = false; }
   // (an amino acid's ion has a name of its own, P-103.2.4.2, which is not written)
-  const beside = (x: number) => m.bonds.flatMap((b) => (b.a === x ? [b.b] : b.b === x ? [b.a] : []));
+  const near = nearOf(m), beside = (x: number) => near[x].map((n) => n.to);
   if (others.some((g) => g.rank === CLASS.carboxylicAcid && beside(g.carbon!).some((c) => beside(c).some((n) => charged.includes(n) && m.atoms[n].el === "N")))) all = false;
   // (an N of a ring with a group and its charge: no ring is known with four bonds on it, and its place does not hang on the group)
   const cut = m.bonds.find((b) => [[b.a, b.b], [b.b, b.a]].some(([n, x]) => charged.includes(n) && m.atoms[n].el === "N" && ringed[n] && !ringed[x] && beside(n).length === 3 && m.bonds.some((d) => d.order === 2 && (d.a === n || d.b === n))));
@@ -97,47 +188,198 @@ function drawnOtherWay(m: IdentityInput, n: number, ringed: readonly boolean[]):
   const other = once.a === c ? once.b : once.a;
   return { ...m, atoms: m.atoms.map((a, i) => (i === n ? { ...a, charge: 0 } : i === other ? { ...a, charge: 1 } : a)), bonds: m.bonds.map((b) => (b === twice ? { ...b, order: 1 } : b === once ? { ...b, order: 2 } : b)) };
 }
-/** Of two names with the same words, whether the first has the lower locants: all together, then as they are cited (P-31.1.4.3.4). */
+/** Of two names with the same words, whether the first has the lower locants (P-14.4 (f), (g)), or both the same. */
 function lower(p: string, q: string): boolean {
   if (p.replace(/\d+/g, "#") !== q.replace(/\d+/g, "#")) return false;
   const [a, b] = [p, q].map((w) => (w.match(/\d+/g) ?? []).map(Number));
-  const sorted = (v: number[]) => [...v].sort((x, y) => x - y);
-  for (const [v, w] of [[sorted(a), sorted(b)], [a, b]]) { const i = v.findIndex((x, k) => x !== w[k]); if (i >= 0) return v[i] < w[i]; }
-  return true;
+  return firstLower(a, b) ?? true;
 }
 
+/** The names of an anion whose charges are at the ending and on groups of the parent, `charges` in all. */
+function endedAsAnions(name: string, charges: number, times: Times): string[] {
+  if (withAnions(name) === name) return [];
+  const ends = ENDINGS.flatMap(({ from, to }) => (name.endsWith(from) && to.ion !== "cation" ? [name.slice(0, -from.length) + full(to.word)] : []));
+  for (let k = charges - 1; k > 0; k--) for (const word of [anionOf(name, k, times), withoutHydrogens(name, k)]) if (word) ends.push(word);
+  return ends.map(withAnions);
+}
+
+/** The acids of a sugar's name as their anions: the groups on its oxygens and nitrogen (2-Carb-24.2, 2-Carb-24.3), the acids in its row (2-Carb-37.2) and the one at its end, all of a kind or none. */
+function sugarAnions(name: string): string[] {
+  const inRow = name.replace(NEU5AC_GROUP, (_, anomer: string) => `(${NEU5AC.rule(anomer)}${SUGAR_ENDS.osylonate.replace("%", NEU5AC.ring)})`).replace(ACIDS_IN_ROW, (_, w: string) => (w === "ur" ? SUGAR_ENDS.osyluronate : SUGAR_ENDS.osylonate).replace("%", "") + ")");
+  // (a glycoside's in brackets, "(methyl ...osid)uronate", 2-Carb-22.2)
+  const ended = (w: string) => [w.replace(/^(.+osid)uronic acid$/, (_, glycoside: string) => bracketed(glycoside) + SUGAR_ENDS.uronateAfter).replace(/onic acid$/, SUGAR_ENDS.onate)];
+  const made = [inRow, name].flatMap((w) => [...ended(w), w]);
+  return [...new Set([...made.map(withAnions), ...made])].filter((w) => w !== name);
+}
+
+/** The atoms of the ring system that `at` is in, or null. */
+function systemOf(m: IdentityInput, at: number): number[] | null {
+  const inRing = m.bonds.map((b, i) => {
+    const seen = new Set([b.a]);
+    for (const x of seen) m.bonds.forEach((d, k) => { if (k !== i && (d.a === x || d.b === x)) seen.add(d.a === x ? d.b : d.a); });
+    return seen.has(b.b);
+  });
+  const seen = new Set([at]);
+  for (const x of seen) m.bonds.forEach((b, i) => { if (inRing[i] && (b.a === x || b.b === x)) seen.add(b.a === x ? b.b : b.a); });
+  return seen.size > 1 ? [...seen] : null;
+}
+
+type ReadsAs = (ion: IdentityInput, word: string, exact?: true) => boolean;
 /** An ion's name, and whether it is the preferred one. `readsAs`: whether a name is that of an ion. */
-function ionNamed(m: IdentityInput, draft: Draft, readsAs: (ion: IdentityInput, word: string) => boolean, times: (n: number) => string, turned = false): Named | null {
+function ionNamed(m: IdentityInput, draft: Draft, readsAs: ReadsAs, times: Times, turned = false): Named | null {
+  const only = m.atoms.flatMap((a, i) => (a.charge ? [i] : []));
+  const ways = only.length === 1 && !turned ? chargeWays(m, only[0]) : [m];
+  if (ways.length > 1) {
+    const made = ways.map((w) => ionBy(w, draft, readsAs, times, false));
+    const first = made.reduce((p, q) => (p && q ? (lowerOnN(q.word, p.word) ? q : p) : p ?? q), null);
+    if (first) return { ...first, sure: first.sure && made.every(Boolean) };
+  }
+  const usual = ionBy(m, draft, readsAs, times, turned) ?? asDiazonium(m, draft, (word) => readsAs(m, word), times);
+  const charged = holders(m);
+  if (usual || charged.length !== 1 || m.atoms[charged[0]].charge !== 1) return usual;
+  // (the one cation is the parent whatever the other rings are, P-73.7 (a))
+  const ring = systemOf(m, charged[0]);
+  if (!ring) return onOnium(m, charged[0], draft, (word) => readsAs(m, word));
+  return /^(O|S)$/.test(m.atoms[charged[0]].el) ? onChalcogen(m, charged[0], ring, draft, (word) => readsAs(m, word)) : ionBy(m, draft, readsAs, times, turned, ring);
+}
+
+/** The cations of one atom with its hydrogens, and the hydride that stands in for each: as many bonds, no charge, and senior to every chain and ring of carbon (P-41). */
+const ONIUMS = TABLE.flatMap((to) => {
+  if (to.ion !== "cation" || to.kind !== "functional" || to.status !== "preferred") return [];
+  const { el, hs = 0 } = structureOf(to).atoms[0];
+  if (structureOf(to).atoms.length > 1 || el === "N") return [];
+  const as = hs === 4 ? "Si" : "P";
+  const from = TABLE.find((r) => r.kind === "parent" && !r.ion && r.status === "preferred" && r.structure === (as === "P" ? "P" : "[SiH4]"));
+  return from ? [{ el, hs, as, from: full(from.word), to }] : [];
+});
+/** A cation with its charge on a phosphorus, sulfur or oxygen outside rings (P-73.1.1.2): written as the hydride that stands in for it, and that one's word changed. */
+function onOnium(m: IdentityInput, at: number, draft: Draft, reads: (word: string) => boolean): Named | null {
+  const bonds = m.bonds.reduce((n, b) => n + (b.a === at || b.b === at ? b.order : 0), m.atoms[at].hs ?? 0);
+  const row = ONIUMS.find((o) => o.el === m.atoms[at].el && o.hs === bonds);
+  if (!row) return null;
+  const plain = { ...m, atoms: m.atoms.map((a, i) => (i === at ? { ...a, el: row.as, charge: 0 } : a)) };
+  const { seen = plain, all } = chargedFirst(plain, [at], ringedOf(m));
+  const made = draft(plain, false, { ...seen, within: [at] });
+  if ("none" in made || !made.name.endsWith(row.from)) return null;
+  const word = made.name.slice(0, -row.from.length) + row.to.word;
+  return reads(word) ? { word, sure: made.sure && all } : null;
+}
+
+const SULFONIC = TABLE.find((r) => r.kind === "suffix" && r.structure === "*S(=O)(=O)O")!.word;
+const DIAZONIUM = TABLE.find((r) => r.kind === "ion" && r.structure === "*[N+]#N")!.word;
+/** A diazonium ion (P-73.2.2.3): a suffix on the whole parent as that of a sulfonic acid is, so written as that acid and the suffix changed. */
+function asDiazonium(m: IdentityInput, draft: Draft, reads: (word: string) => boolean, times: Times): Named | null {
+  const ends = m.bonds.flatMap((b) => (b.order !== 3 ? [] : [[b.a, b.b], [b.b, b.a]].filter(([n, x]) => m.atoms[n].el === "N" && m.atoms[n].charge === 1 && m.atoms[x].el === "N" && !m.atoms[x].charge)));
+  if (!ends.length || m.atoms.filter((a) => a.charge).length !== ends.length) return null;
+  const [inner, outer] = [ends.map((e) => e[0]), ends.map((e) => e[1])];
+  const more = ends.flatMap(([n], k) => [{ n, x: m.atoms.length + 2 * k, order: 2, hs: 0 }, { n, x: m.atoms.length + 2 * k + 1, order: 1, hs: 1 }]);
+  const acid: IdentityInput = {
+    ...m,
+    atoms: [...m.atoms.map((a, i) => (inner.includes(i) ? { ...a, el: "S", charge: 0 } : outer.includes(i) ? { ...a, el: "O" } : a)), ...more.map(({ hs }) => ({ el: "O", hs }))],
+    bonds: [...m.bonds.map((b) => (inner.includes(b.a) && outer.includes(b.b) || inner.includes(b.b) && outer.includes(b.a) ? { ...b, order: 2 } : b)), ...more.map(({ n, x, order }) => ({ a: n, b: x, order }))],
+  };
+  const { seen, all } = chargedFirst(acid, inner, ringedOf(acid));
+  const made = draft(acid, false, seen);
+  const said = (ends.length > 1 ? times(ends.length) : "") + SULFONIC;
+  if ("none" in made || !made.name.endsWith(said)) return null;
+  const word = made.name.slice(0, -said.length) + (ends.length > 1 ? `${times(ends.length, true)}(${DIAZONIUM})` : DIAZONIUM);
+  return reads(word) ? { word, sure: made.sure && all } : null;
+}
+
+/** A ring by its atoms and how they are joined, without its double bonds: the table has the fused ones so. */
+const bare = (m: IdentityInput) => identity({ atoms: m.atoms.map((a) => ({ el: a.el, hs: 0 })), bonds: m.bonds.map((b) => ({ a: b.a, b: b.b, order: 1 })) }).text;
+let analogues: readonly { from: string; to: Row }[] | null = null;
+/**
+ * A cation with its charge on the oxygen or sulfur of a ring (P-73.3.2): the ring with nitrogen in that place has the same numbers and no
+ * charge, so the name is written of that one and its parent's word changed.
+ */
+function onChalcogen(m: IdentityInput, at: number, ring: readonly number[], draft: Draft, reads: (word: string) => boolean): Named | null {
+  const withN = (s: IdentityInput): IdentityInput => ({ ...s, atoms: s.atoms.map((a) => (a.charge === 1 && /^(O|S)$/.test(a.el) ? { ...a, el: "N", charge: 0 } : a)) });
+  // (the words by the table alone: this is asked for the names of classes too, whose writers know no ring by itself)
+  analogues ??= TABLE.filter((r) => r.ion === "cation" && r.kind === "parent" && r.status !== "read" && /\[[OS]\+\]/.test(r.structure ?? "")).flatMap((to) => {
+    const ring = withN(structureOf(to));
+    const key = identity(ring).text;
+    const isIt = (word: string) => { const r = readName(word); return "readings" in r && r.readings[0].identity === key; };
+    const from = TABLE.find((r) => r.kind === "parent" && !r.ion && r.status === "preferred" && (r.structure ? bare(structureOf(r)) === bare(ring) : !!r.skeleton) && isIt(full(r.word)));
+    return from ? [{ from: full(from.word), to }] : [];
+  }).sort((p, q) => q.from.length - p.from.length);
+  const plain = withN(m);
+  const { seen = plain, all } = chargedFirst(plain, [at], ringedOf(m));
+  const made = draft(plain, false, { ...seen, within: ring });
+  if ("none" in made) return null;
+  for (const { from, to } of analogues) {
+    const word = made.name.endsWith(from) ? made.name.slice(0, -from.length) + to.word : "";
+    // (of these words only those of one ring are kept in preferred names)
+    if (word && reads(word)) return { word, sure: made.sure && all && ring.length === 6 };
+  }
+  return null;
+}
+
+/** Whether every N that can have the charge of an imine's N has been asked for its name: those of its own carbon, outside rings, and no other N beside a double bond. */
+function chargeSettled(m: IdentityInput, charged: readonly number[], ringed: readonly boolean[]): boolean {
+  const at = charged.length === 1 ? amidiniumAt(m, charged[0], ringed) : null;
+  const own = [charged[0], ...(at?.others.map((o) => o.n) ?? [])];
+  const around = nearOf(m), near = (x: number) => around[x].map((n) => n.to);
+  return charged.length === 1 && (at?.others ?? []).every((o) => o.free) && m.atoms.every((a, i) => a.el !== "N" || own.includes(i) || (at && near(i).every((x) => m.bonds.every((b) => b.order === 1 || (b.a !== x && b.b !== x)))));
+}
+
+function ionBy(m: IdentityInput, draft: Draft, readsAs: ReadsAs, times: Times, turned: boolean, within?: readonly number[]): Named | null {
   const reads = (word: string) => readsAs(m, word);
   const same = identity(m).text;
   const row = SALT.find((r) => identity(structureOf(r)).text === same) ?? TABLE.find((r) => r.ion && r.kind === "functional" && r.status === "preferred" && identity(structureOf(r)).text === same);
-  if (row) return { word: row.word, row, sure: row.status === "preferred" };
-  const held = m.atoms.map((a, i) => !!a.charge && !m.bonds.some((b) => (b.a === i && m.atoms[b.b].charge) || (b.b === i && m.atoms[b.a].charge)));
-  const four = m.atoms.some((a, i) => held[i] && a.charge === 1 && !a.hs);
-  const charged = m.atoms.flatMap((_, i) => (held[i] ? [i] : []));
+  if (row) return { word: full(row.word), row, sure: row.status === "preferred" };
+  const charged = holders(m);
+  const four = charged.some((i) => m.atoms[i].charge === 1 && !m.atoms[i].hs);
   const ringed = ringedOf(m);
-  const plain = { ...m, atoms: m.atoms.map((a, i) => (held[i] ? { ...a, charge: 0, hs: Math.max(0, (a.hs ?? 0) - a.charge!) } : a)) };
-  if (ofThioAcid(plain, charged, ringed)) return null;
-  const { seen, all } = chargedFirst(plain, charged, ringed);
-  const made = draft(plain, four, seen);
+  const plain = discharged(m, charged);
+  const ofThio = ofThioAcid(plain, charged, ringed);
+  const { seen, all: hidden } = chargedFirst(plain, charged, ringed);
+  const chosen = draft(plain, four, within ? { ...(seen ?? plain), within } : seen);
+  // (an acid without carbon has its name whole, "diphosphoric acid", and no parent to choose)
+  const made = "none" in chosen && !m.atoms.some((a) => a.el === "C") ? draft(plain) : chosen;
+  // (rings of one kind joined in a row are one parent, P-28.2.1, which the one ring is not)
+  const all = hidden && !(within && m.bonds.some((b) => within.includes(b.a) !== within.includes(b.b) && ringed[b.a] && ringed[b.b] && systemOf(m, within.includes(b.a) ? b.b : b.a)?.length === within.length));
   if ("none" in made) return null;
-  const anion = charged.every((i) => m.atoms[i].el === "O" && m.atoms[i].charge === -1) ? anionOf(made.name, charged.length, times) : null;
+  const anion = !ofThio && charged.every((i) => m.atoms[i].el === "O" && m.atoms[i].charge === -1) ? anionOf(made.name, charged.length, times) : null;
   if (anion && reads(anion)) return { word: anion, sure: made.sure && all };
-  const phosphate = withoutHydrogens(made.name, charged.length);
+  const phosphate = !ofThio && withoutHydrogens(made.name, charged.length);
   if (phosphate && reads(phosphate)) return { word: phosphate, sure: false };
+  // (an ester of carbonic acid with one group, its hydrogen gone: "ethyl carbonate" beside sodium, P-65.6.3.3.5)
+  const half = made.name.split(` ${KEPT_HYDROGEN} `);
+  if (charged.length === 1 && half.length === 2 && reads(half.join(" "))) return { word: half.join(" "), sure: false };
+  // (where acids of two kinds have lost their hydrons, those on the parent are prefixes, P-72.6.1)
+  for (const word of ofThio ? [] : endedAsAnions(made.name, charged.length, times)) if (readsAs(m, word, true)) return { word, sure: false };
+  if (made.of === "sugar") for (const word of sugarAnions(made.name)) if (readsAs(m, word, true)) return { word, sure: false };
   for (const { from, to } of ENDINGS) {
-    if (!made.name.endsWith(from)) continue;
-    const word = made.name.slice(0, -from.length) + full(to.word);
+    // (the ion of a thio acid has its acid's word only, never that of a thiol or a hydroxy compound beside =S)
+    if (!made.name.endsWith(from) || (ofThio && to.kind !== "ester" && !to.ester)) continue;
+    const stem = made.name.slice(0, -from.length);
+    const word = endedAs(stem, to, charged.length, times);
     // (an alkoxide of a short chain with groups has a second way, and several such endings are written with brackets: neither is settled here)
-    if (reads(word)) return { word, sure: made.sure && all && (to.kind !== "ion" || (charged.length === 1 && to.structure !== "*[O-]")) };
+    // (a charge that an imine shares with another N can be drawn on either, and which one the name has is not settled here)
+    const shared = to.structure!.includes("=[NH2+]") && !chargeSettled(m, charged, ringed);
+    if (reads(word)) return { word, sure: made.sure && all && !shared && (to.kind !== "ion" || (charged.length === 1 && to.structure !== "*[O-]")) };
   }
-  for (let k = 1; chargeOf(m) === 1 && k <= m.atoms.length; k++) {
-    const word = `${made.name.replace(/e$/, "")}-${k}-${HYDRON.word}`;
+  for (const name of withAndWithout(made.name)) for (const at of charged.length === 2 && chargeOf(m) === 2 && charged.every((i) => ringed[i]) ? pairsOn(made.name) : []) {
+    const shared = at.split(",").every((k) => chargeAt(name, parseInt(k, 10)) === YLIUM.word);
+    const word = `${beforeEnding(name)}-${at}-${shared ? `${times(2, true)}(${YLIUM.word})` : times(2) + HYDRON.word}`;
+    if (reads(word)) return { word, sure: false };
+  }
+  if (charged.length > 1 && charged.every((i) => m.atoms[i].charge === 1 && m.atoms[i].el === "N")) for (const name of withAndWithout(made.name)) {
+    const word = cationsIn(name, charged.length, reads, times);
+    if (word) return { word, sure: false };
+  }
+  for (const name of withAndWithout(made.name)) for (let k = 1; chargeOf(m) === 1 && k <= m.atoms.length; k++) {
+    const word = `${beforeEnding(name.replace(LAST_E, ""))}-${k}-${chargeAt(name, k)}`;
     if (!reads(word)) continue;
-    const others = m.atoms.filter((a, i) => a.el === "N" && ringed[i] && !held[i]).length;
+    const others = m.atoms.filter((a, i) => a.el === "N" && ringed[i] && !charged.includes(i)).length;
     // (a charge that two N of a ring share is drawn on one of them: the preferred name has it where the locants are lowest)
     const way = others === 1 && !turned && charged.length === 1 ? drawnOtherWay(m, charged[0], ringed) : null;
     const back = way && ionNamed(way, draft, readsAs, times, true);
+    // (an atom with one bond more in its rings than it has without a charge, as where two rings share it, is named by its bonding number: "5λ5-...-5-ylium", P-73.3.1;
+    // where its four bonds are single, no other N can have the charge)
+    const shares = charged.some((i) => { const own = ringed[i] && systemOf(m, i); return !!own && m.bonds.reduce((n, b) => n + ((b.a === i && own.includes(b.b)) || (b.b === i && own.includes(b.a)) ? b.order : 0), 0) > bondsOf(m.atoms[i].el); });
+    if (shares) return { word, sure: word.endsWith(YLIUM.word) && made.sure && all && charged.length === 1 && (!others || !m.bonds.some((b) => charged.some((i) => b.a === i || b.b === i) && b.order > 1)) };
     return { word, sure: made.sure && all && charged.length === 1 && (!others || turned || (!!back && back.sure && lower(word, back.word))) };
   }
   return null;
@@ -146,27 +388,66 @@ function ionNamed(m: IdentityInput, draft: Draft, readsAs: (ion: IdentityInput, 
 /** How many names are read back to find the place of a charge. */
 const MOST_TRIED = 80;
 
+/** A name with the ending of an ion, `most` at the most: several of one kind are "bis(aminium)", "bis(olate)" (P-72.2.2.2.2, P-73.1.2.1). */
+function endedAs(stem: string, to: Row, most: number, times: Times): string {
+  for (let n = to.kind === "ion" ? most : 1; n > 1; n--) if (stem.endsWith(times(n))) return `${stem.slice(0, -times(n).length)}${times(n, true)}(${full(to.word)})`;
+  return stem + full(to.word);
+}
+
+const AMINO = TABLE.find((r) => r.kind === "prefix" && r.status === "preferred" && r.structure === "*N")!.word;
+const AZANIUMYL = TABLE.find((r) => r.kind === "prefix" && r.status === "preferred" && r.structure === "*[NH3+]")!.word;
+/**
+ * The name of a compound with several charges on nitrogen, not all on one parent (P-73.5.3, P-73.6): as many as there are of the senior ending
+ * as its ion's, the others as prefixes, and one of a ring on that ring's name. Which of several ways is the preferred one is not settled here.
+ */
+function cationsIn(name: string, charges: number, reads: (word: string) => boolean, times: Times): string | null {
+  // ("diamino" has no such word: two of them stand in brackets, which is not written)
+  const said = name.replace(new RegExp(`(${times(2)}|${times(3)})?${AMINO}`, "g"), (all, several) => (several ? all : AZANIUMYL));
+  const ends = ENDINGS.flatMap(({ from, to }) => (to.ion === "cation" && said.endsWith(from) ? [endedAs(said.slice(0, -from.length), to, charges, times)] : []));
+  for (const word of ends) if (reads(word)) return word;
+  for (const word of ends) for (const way of hydronated(word)) if (reads(way.word)) return way.word;
+  let tried = 0;
+  for (let k = 1; k <= 10; k++) {
+    const word = `${beforeEnding(said.replace(LAST_E, ""))}-${k}-${chargeAt(said, k)}`;
+    if (reads(word)) return word;
+    for (const way of hydronated(word)) {
+      if (way.k > 8 || ++tried > MOST_TRIED) break;
+      // (two on one parent are "1,4-diium")
+      if (way.at && reads(way.word)) return way.word;
+    }
+  }
+  return null;
+}
+
+/** The pairs of places that two charges of one parent can have, the lowest first: of a ring, or of two like rings joined (P-73.5.1.1). */
+function pairsOn(name: string): string[] {
+  const out: string[] = [];
+  const places = Array.from({ length: 10 }, (_, k) => k + 1);
+  if (/\d'/.test(name)) for (const k of places) for (const l of places) if (l >= k) out.push(`${k},${l}'`);
+  for (const k of places) for (const l of places) if (l > k) out.push(`${k},${l}`);
+  return out.slice(0, MOST_TRIED);
+}
+
 /** A name with the charge of one of its rings said, each way it can stand: "pyridine-3-carboxylate" as "pyridin-1-ium-3-carboxylate". */
 function* hydronated(word: string): Generator<{ word: string; k: number; at: number }> {
   const ends = [...word.matchAll(/[a-z]-\d+(?:,\d+)*-(?=[a-z])/g)].map((x) => x.index! + 1).reverse();
   for (let k = 1, n = 0; n < MOST_TRIED; k++) for (const at of ends.length ? ends : [0]) {
     if (!at || ++n > MOST_TRIED) return;
-    yield { word: `${word.slice(0, at).replace(/e$/, "")}-${k}-${HYDRON.word}${word.slice(at)}`, k, at: ends[0] - at };
+    yield { word: `${word.slice(0, at).replace(LAST_E, "")}-${k}-${chargeAt(word.slice(0, at), k)}${word.slice(at)}`, k, at: ends[0] - at };
   }
 }
 
 /**
  * A zwitterion: named as the anion (P-41, P-74.1.2, P-74.1.3), its cations as prefixes, or, where the charge is a ring's, on that ring's name.
  */
-function zwitterionNamed(m: IdentityInput, draft: Draft, reads: (word: string) => boolean, times: (n: number) => string): Named | null {
-  const held = (i: number) => !!m.atoms[i].charge && !m.bonds.some((b) => (b.a === i && m.atoms[b.b].charge) || (b.b === i && m.atoms[b.a].charge));
+function zwitterionNamed(m: IdentityInput, draft: Draft, reads: (word: string, exact?: true) => boolean, times: Times): Named | null {
+  const held = holders(m);
   const ringed = ringedOf(m);
-  const of = (charge: number) => m.atoms.flatMap((a, i) => (a.charge === charge && held(i) ? [i] : []));
+  const of = (charge: number) => held.filter((i) => m.atoms[i].charge === charge);
   const [minus, plus] = [of(-1), of(1)];
   const inRing = plus.filter((i) => ringed[i]);
   if (!minus.length || inRing.length > 1 || minus.length < plus.length) return null;
-  const off = new Set([...minus, ...inRing]);
-  const plain = { ...m, atoms: m.atoms.map((a, i) => (off.has(i) ? { ...a, charge: 0, hs: Math.max(0, (a.hs ?? 0) - a.charge!) } : a)) };
+  const plain = discharged(m, [...minus, ...inRing]);
   if (ofThioAcid(plain, minus, ringed)) return null;
   const { seen = plain, all } = chargedFirst(plain, minus, ringed);
   // (the cations outside rings are prefixes only: out of sight for the parent, as any other group is)
@@ -177,37 +458,128 @@ function zwitterionNamed(m: IdentityInput, draft: Draft, reads: (word: string) =
   if ("none" in made) return null;
   const words: { word: string; to?: Row }[] = [anionOf(made.name, minus.length, times), withoutHydrogens(made.name, minus.length)].flatMap((word) => (word ? [{ word }] : []));
   for (const { from, to } of ENDINGS) if (made.name.endsWith(from) && to.ion !== "cation") words.push({ word: made.name.slice(0, -from.length) + full(to.word), to });
-  const beside = (x: number) => m.bonds.flatMap((b) => (b.a === x ? [b.b] : b.b === x ? [b.a] : []));
+  const ended = new Set(endedAsAnions(made.name, minus.length, times));
+  const near = nearOf(m), beside = (x: number) => near[x].map((n) => n.to);
   // (an amino acid has a name of its own, P-103.1; a cation with groups has two, P-73.6)
   const amino = minus.some((o) => beside(o).some((c) => beside(c).some((x) => beside(x).some((n) => plus.includes(n)) && !m.bonds.some((b) => b.order > 1 && (b.a === x || b.b === x)))));
   const simple = plus.every((i) => inRing.includes(i) || m.atoms[i].hs === 3);
   const settled = (to?: Row) => made.sure && all && !amino && simple && (!to || to.kind !== "ion" || (minus.length === 1 && to.structure !== "*[O-]"));
-  for (const { word, to } of words) {
-    if (!inRing.length) { if (reads(word)) return { word, sure: settled(to) }; continue; }
-    for (const way of hydronated(word)) if (reads(way.word)) return { word: way.word, sure: settled(to) && way.k === 1 && !way.at };
+  for (const { word, to } of [...words, ...[...ended].map((word) => ({ word, to: undefined }))]) {
+    // (a number of charges behind the name would take one of a prefix's away again)
+    const exact = ended.has(word) || undefined;
+    if (!inRing.length) { if (reads(word, exact)) return { word, sure: !ended.has(word) && settled(to) }; continue; }
+    for (const said of withAndWithout(word)) for (const way of hydronated(said)) if (reads(way.word, exact)) return { word: way.word, sure: said === word && !ended.has(word) && settled(to) && way.k === 1 && !way.at };
   }
   return null;
 }
 
-/** An ion alone, or a zwitterion, by a name that is read back as it. */
-export function ionWritten(m: IdentityInput, draft: Draft, times: (n: number) => string): { name: string; sure: boolean } | { none: string } {
-  if (m.groups?.length) return { none: say.noConfiguration };
-  // (a charge beside another that it does not cancel, as on a metal and what it holds, or in a peroxide: no one atom has it)
-  const near = m.atoms.map((_, i) => m.bonds.flatMap((b) => (b.a === i ? [m.atoms[b.b].charge ?? 0] : b.b === i ? [m.atoms[b.a].charge ?? 0] : [])));
-  if (m.atoms.some((a, i) => a.charge && !near[i].includes(-a.charge) && near[i].some((c) => c !== 0))) return { none: say.noIons };
-  const key = identity(m).text;
-  const same = (word: string) => { const r = readName(word); return "readings" in r && r.readings.length === 1 && r.readings[0].identity === key; };
+/**
+ * An anion, or a zwitterion, whose charges are on groups of more than one kind (P-72.6, P-72.7, P-74.1.3): one kind is the ending, and every
+ * other charge is said where it is, "oxido", "phosphonato", "azaniumyl". The kinds are tried in the order of their classes (P-41);
+ * which parent is the preferred one hangs on more (P-72.7 (a)) and is not settled here. `alone`: a name of a class, whose parent may have no such ending.
+ */
+function severalKinds(m: IdentityInput, draft: Draft, reads: (word: string, exact?: true) => boolean, times: Times, alone: boolean): Named | null {
+  const held = holders(m);
+  const ringed = ringedOf(m);
+  const minus = held.filter((i) => m.atoms[i].charge === -1);
+  const others = held.filter((i) => m.atoms[i].charge !== -1);
+  if (!minus.length || others.some((i) => m.atoms[i].charge !== 1)) return null;
+  if (others.some((i) => ringed[i])) {
+    // (the ring with its charge is the parent, and every acid on it is said as its anion)
+    const made = draft(discharged(m, minus));
+    const word = "none" in made ? "" : withAnions(made.name);
+    return word && reads(word, true) ? { word, sure: false } : null;
+  }
+  const neutral = discharged(m, held);
+  if (ofThioAcid(neutral, minus, ringed)) return null;
+  const all = groupsOf(neutral.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, charge: a.charge })), neutral.bonds, ringed);
+  // (the acids of phosphorus come after those of carbon and sulfur, P-41)
+  const onPhosphorus = (i: number) => m.bonds.some((b) => (b.a === i && m.atoms[b.b].el === "P") || (b.b === i && m.atoms[b.a].el === "P"));
+  const kinds = new Map<number, number[]>();
+  for (const i of minus) { const g = all.find((x) => x.atoms.includes(i)); const rank = g?.rank ?? (onPhosphorus(i) ? CLASS.oxoacid : null); if (rank != null) kinds.set(rank, [...(kinds.get(rank) ?? []), i]); }
+  const ended = (ending: readonly number[]): (Named & { parent: readonly number[] }) | null => {
+    const plain = discharged(m, ending);
+    const { seen = neutral } = ending.length ? chargedFirst(neutral, ending, ringed) : {};
+    const made = draft(plain, "cations", seen);
+    if ("none" in made) return null;
+    // (a ring before a chain, then the longer: P-44.1.2.2, P-44.3.2)
+    const parent = made.way ? [made.way.kind === "chain" ? 1 : 0, -made.way.atoms.length] : [2, 0];
+    const words = ending.length ? ENDINGS.flatMap(({ from, to }) => (made.name.endsWith(from) && to.ion !== "cation" ? [endedAs(made.name.slice(0, -from.length), to, ending.length, times)] : [])) : [made.name];
+    for (const word of [...words, ...endedAsAnions(made.name, ending.length, times)]) if (reads(word, true)) return { word, sure: false, parent };
+    // (two acids of phosphorus, one the parent and the other on it: the charge of both is said behind the ester's word)
+    const behind = ending.some(onPhosphorus) ? [...endedAsAnions(made.name, ending.length, times), anionOf(made.name, ending.length, times), withoutHydrogens(made.name, ending.length)] : [];
+    for (const word of behind) if (word && reads(word)) return { word, sure: false, parent };
+    return null;
+  };
+  // (where acids of one kind have lost their hydrons and others like them have not, one ion at a time is the ending and the others are prefixes, P-72.6.1:
+  // the one on the senior parent, and of several such the shortest name, then the first by the alphabet, whatever the order of the atoms)
+  const eachEnded = (ending: readonly number[]): Named | null => {
+    const centre = (i: number) => m.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : []))[0];
+    const units = [...new Set(ending.map(centre))].map((c) => ending.filter((i) => centre(i) === c));
+    if (units.length < 2) return null;
+    return units.flatMap((u) => ended(u) ?? []).sort((p, q) => p.parent[0] - q.parent[0] || p.parent[1] - q.parent[1] || p.word.length - q.word.length || (p.word < q.word ? -1 : 1))[0] ?? null;
+  };
+  for (const [, ending] of [...kinds].sort(([p], [q]) => p - q)) {
+    const named = ended(ending) ?? eachEnded(ending);
+    if (named) return named;
+  }
+  return alone ? ended([]) : null;
+}
+
+/**
+ * An anion with its charge on nitrogen (P-72.2.2.1): outside a ring an azanide, written as the hydride that stands in for it and that one's word
+ * changed; in a ring the ring's name with "ide", every other group before it.
+ */
+function onNitride(m: IdentityInput, at: number, draft: Draft, reads: (word: string) => boolean): Named | null {
+  const ringed = ringedOf(m);
+  // (two N in a row are hydrazine, P-68.3.1.2)
+  if (!ringed[at] && m.bonds.some((b) => (b.a === at && m.atoms[b.b].el === "N") || (b.b === at && m.atoms[b.a].el === "N"))) return null;
+  const plain = { ...m, atoms: m.atoms.map((a, i) => (i === at ? { ...a, el: ringed[at] ? "N" : "P", charge: 0, hs: (a.hs ?? 0) + 1 } : a)) };
+  const { seen = plain } = chargedFirst(plain, [at], ringed);
+  const made = draft(plain, false, { ...seen, within: ringed[at] ? systemOf(m, at)! : [at] });
+  if ("none" in made) return null;
+  if (!ringed[at]) {
+    const word = made.name.endsWith(PHOSPHANE) ? made.name.slice(0, -PHOSPHANE.length) + AZANE.slice(0, -1) + IDE : "";
+    return word && reads(word) ? { word, sure: false } : null;
+  }
+  for (let k = 1; k <= m.atoms.length; k++) {
+    const word = `${made.name.replace(LAST_E, "")}-${k}-${IDE}`;
+    if (reads(word)) return { word, sure: false };
+  }
+  return null;
+}
+
+/** The charges beside each atom. */
+const chargesBeside = (m: IdentityInput): number[][] => m.atoms.map((_, i) => m.bonds.flatMap((b) => (b.a === i ? [m.atoms[b.b].charge ?? 0] : b.b === i ? [m.atoms[b.a].charge ?? 0] : [])));
+/** A charge beside another that it does not cancel, as on a metal and what it holds, or in a peroxide: no one atom has it. */
+const chargeShared = (m: IdentityInput): boolean => { const near = chargesBeside(m); return m.atoms.some((a, i) => a.charge && !near[i].includes(-a.charge) && near[i].some((c) => c !== 0)); };
+
+/** An ion by every way there is, in the order in which they are tried; `reads` with "exact" takes no number of the charge behind the word. */
+function anyIon(m: IdentityInput, draft: Draft, reads: (word: string, exact?: true) => boolean, readsAs: ReadsAs, times: Times, ofClass: boolean): Named | null {
+  if (chargeShared(m)) return null;
+  const near = chargesBeside(m);
   const charge = chargeOf(m);
   const signs = new Set(m.atoms.map((a, i) => (near[i].some((c) => c !== 0) ? 0 : Math.sign(a.charge ?? 0))));
+  const nitride = m.atoms.findIndex((a, i) => a.el === "N" && a.charge === -1 && near[i].every((c) => !c));
+  return (signs.has(1) && signs.has(-1) ? (charge > 0 ? null : zwitterionNamed(m, draft, reads, times)) : ionNamed(m, draft, readsAs, times)) ?? (near.every((_, i) => !m.atoms[i].charge || i === nitride || near[i].includes(-m.atoms[i].charge!)) && nitride >= 0 ? onNitride(m, nitride, draft, (word) => reads(word, true)) : null) ?? severalKinds(m, draft, reads, times, ofClass);
+}
+
+/** An ion alone, or a zwitterion, by a name that is read back as it. */
+export function ionWritten(m: IdentityInput, draft: Draft, times: Times, ofClass = false): { name: string; sure: boolean } | { none: string } {
+  if (m.groups?.length) return { none: say.noConfiguration };
+  if (chargeShared(m)) return { none: say.noIons };
+  const key = identity(m).text;
+  const same = (word: string) => { const r = readName(word); return "readings" in r && ((r.readings.length === 1 && (r.readings[0].identity === key || sameButForCharge(r.readings[0].input, m))) || drawnTwoWays(r.readings, m)); };
+  const charge = chargeOf(m);
   // (the word for an ester's anion is a part of many names: the charge is said behind it, P-65.6.2.3.2)
   const number = charge && `(${Math.abs(charge)}${charge < 0 ? "-" : "+"})`;
-  const reads = (word: string) => same(word) || (charge < 0 && same(word + number));
-  const ion = signs.has(1) && signs.has(-1) ? (charge > 0 ? null : zwitterionNamed(m, draft, reads, times)) : ionNamed(m, draft, (_, word) => reads(word), times);
+  const reads = (word: string, exact?: true) => same(word) || (!exact && charge < 0 && same(word + number));
+  const ion = anyIon(m, draft, reads, (_, word, exact) => reads(word, exact), times, ofClass);
   if (!ion) return { none: say.noIons };
   return same(ion.word) ? { name: ion.word, sure: ion.sure } : same(ion.word + number) ? { name: ion.word + number, sure: false } : { none: say.noIons };
 }
 
-export function saltWritten(m: IdentityInput, draft: Draft, times: (n: number, grouped: boolean) => string): { name: string; sure: boolean } | { none: string } {
+export function saltWritten(m: IdentityInput, draft: Draft, times: Times, ofClass?: (ion: IdentityInput) => string | null): { name: string; sure: boolean } | { none: string } {
   if (m.groups?.length) return { none: say.noConfiguration };
   const kinds = new Map<string, { m: IdentityInput; n: number }>();
   for (const p of partsOf(m)) {
@@ -215,12 +587,33 @@ export function saltWritten(m: IdentityInput, draft: Draft, times: (n: number, g
     kinds.set(key, { m: p, n: (kinds.get(key)?.n ?? 0) + 1 });
   }
   const all = [...kinds].map(([key, k]) => ({ ...k, key, charge: chargeOf(k.m) }));
-  if (!all.some((k) => k.m.atoms.some((a) => a.el === "C"))) return { none: say.noSeveral };
+  const organic = (k: { m: IdentityInput }) => k.m.atoms.some((a) => a.el === "C");
+  // (a metal that is no ion beside other compounds is the middle of a complex, and water beside an ion of one atom is on it)
+  const alone = all.filter((k) => k.m.atoms.length === 1);
+  if (alone.some((k) => !k.charge && namedAsMetal(k.m.atoms[0].el)) || (all.length === 2 && all.some((k) => k.key === WATER) && alone.some((k) => k.charge))) return { none: say.noSeveral };
+  // (water beside one compound or salt: its hydrate)
+  const water = all.find((k) => k.key === WATER);
+  const others = all.filter((k) => k !== water);
+  if (water && others.length && (others.some((k) => k.charge) || others.filter((k) => !HALIDES.some((r) => identity(structureOf(r)).text === k.key)).length === 1) && others.some((k) => k.n === 1)) {
+    const dry = others.length === 1 ? draft(others[0].m) : saltWritten(beside(others.flatMap((k) => Array.from({ length: k.n }, () => k.m))), draft, times, ofClass);
+    return "none" in dry ? dry : { name: `${dry.name} ${water.n === 1 ? HYDRATES[0] : times(water.n, false)}${HYDRATES[1]}`, sure: false };
+  }
   if (all.length === 2 && all.every((k) => !k.charge)) {
     const acid = all.flatMap((k) => HALIDES.filter((r) => identity(structureOf(r)).text === k.key).map((r) => ({ k, r })))[0];
     const base = all.find((k) => k !== acid?.k)!;
-    const made = acid && base.n === 1 && base.m.atoms.some((a) => a.el === "N") ? draft(base.m) : null;
-    return made && !("none" in made) ? { name: `${made.name} ${times(acid!.k.n, false)}${acid!.r.word}`, sure: false } : { none: say.noSeveral };
+    const made = acid && base.n === 1 && base.m.atoms.length > 1 && base.m.atoms.some((a) => a.el === "N") ? draft(base.m) : null;
+    if (made && !("none" in made)) return { name: `${made.name} ${times(acid!.k.n, false)}${acid!.r.word}`, sure: false };
+  }
+  // (compounds whose hydrons are not said to have moved: an adduct, the senior class first and what is not organic last, P-14.8.1)
+  if (all.every((k) => !k.charge)) {
+    const named = all.map((k) => {
+      const made = draft(k.m);
+      const ranks = groupsOf(k.m.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, charge: a.charge })), k.m.bonds, ringedOf(k.m)).map((g) => g.rank);
+      return { name: "none" in made ? "" : made.name, n: k.n, rank: organic(k) ? Math.min(1e6, ...ranks) : Infinity };
+    });
+    if (named.some((p) => !p.name)) return { none: say.noSeveral };
+    named.sort((p, q) => (p.rank === q.rank ? (p.name < q.name ? -1 : 1) : p.rank - q.rank));
+    return { name: `${named.map((p) => p.name).join(ADDUCT)} (${named.map((p) => p.n).join("/")})`, sure: false };
   }
   const plus = all.filter((k) => k.charge > 0);
   const minus = all.filter((k) => k.charge < 0);
@@ -231,9 +624,13 @@ export function saltWritten(m: IdentityInput, draft: Draft, times: (n: number, g
       const key = identity(ion).text;
       const [c, a] = k.charge > 0 ? [word, PROBE(-1)] : [PROBE(1), word];
       const r = readName(`${c} ${a}`);
-      return "readings" in r && r.readings.length === 1 && partsOf(r.readings[0].input).some((p) => identity(p).text === key);
+      if (!("readings" in r)) return false;
+      if (r.readings.length === 1) return partsOf(r.readings[0].input).some((p) => identity(p).text === key || sameButForCharge(p, ion));
+      const ions = r.readings.flatMap((x) => partsOf(x.input).filter((p) => chargeOf(p) === k.charge).slice(0, 1)).map((input) => ({ input, identity: identity(input).text }));
+      return drawnTwoWays(ions, ion);
     };
-    return { k, ion: ionNamed(k.m, draft, reads, (n) => times(n, false)) };
+    const own = k.charge > 0 ? ofClass?.(k.m) : null;
+    return { k, ion: own && reads(k.m, own) ? { word: own, sure: false } : organic(k) ? anyIon(k.m, draft, (word) => reads(k.m, word), reads, times, false) : ionNamed(k.m, draft, reads, times) };
   });
   if (named.some((x) => !x.ion)) return { none: say.noIons };
   const said = named.map(({ k, ion }) => {
@@ -244,5 +641,5 @@ export function saltWritten(m: IdentityInput, draft: Draft, times: (n: number, g
   });
   const letters = (w: string) => w.replace(/[^a-z]/g, "");
   const cations = said.filter((s) => s.charge > 0).sort((p, q) => (letters(p.word) < letters(q.word) ? -1 : 1));
-  return { name: [...cations, ...said.filter((s) => s.charge < 0)].map((s) => s.text).join(" "), sure: said.every((s) => s.sure) };
+  return { name: [...cations, ...said.filter((s) => s.charge < 0)].map((s) => s.text).join(" "), sure: all.some(organic) && said.every((s) => s.sure) };
 }

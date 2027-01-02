@@ -110,6 +110,11 @@ describe("ketones (class 16)", () => {
     expect(locantOf(smiles, 4)).toEqual([null]);
   });
 
+  it("pyrrolidine-2-thione and butanethioamide (M): numbered as with oxygen, P-64.6.1, P-66.1.4.1.1", () => {
+    expect(at("S=C1CCCN1", 5, 1, 2)).toEqual(["1", "2", "3"]);
+    expect(at("CCCC(N)=S", 3, 2, 1, 0)).toEqual(at("CCCC(N)=O", 3, 2, 1, 0));
+  });
+
   it("pyrrolidin-2-one: N 1, C=O 2", () => {
     expect(at("O=C1CCCN1", 5, 1, 2)).toEqual(["1", "2", "3"]);
   });
@@ -649,7 +654,7 @@ describe("own at level 2: each said, none numbered as something else", () => {
       "OB(O)c1ccccc1", // phenylboronic acid (M)
       "CCOP(C)(=O)OCC", // diethyl methylphosphonate, a dialkyl phosphonate (M)
       "CC(=O)O[Si](C)(C)C", // trimethylsilyl acetate, a pseudoester
-      "S=C1CCCN1", // pyrrolidine-2-thione, a thiolactam (M)
+      "CC(=S)S", // ethanedithioic acid (M)
       "CC=C=S", // prop-1-ene-1-thione, a thioketene (M)
     ])
       allOwn(smiles);
@@ -709,5 +714,21 @@ describe("isotopes and configuration where they decide (P-14.4 (i), (j)): the te
     expect(locantsOf(zAt45, [5, 4], 2)).toEqual(["2", "3"]);
     const zAt12 = { ...acid, descriptors: { bonds: new Map([[1, "Z"], [4, "E"]]) } };
     expect(locantsOf(zAt12, [1, 2], 2)).toEqual(["2", "3"]);
+  });
+});
+
+describe("level 2, groups on the N of a principal group", () => {
+  it("of two benzamides the one with two groups on N: 4-(4-carbamoyl-3-methylanilino)-N,N-dimethylbenzamide (P-45.2.1)", () => {
+    expect(locantOf("CN(C)C(=O)c1ccc(Nc2ccc(C(N)=O)c(C)c2)cc1", 5, 6, 7, 8)).toEqual(["1", "2", "3", "4"]);
+  });
+  it("of two with as many groups the one with a group on N: N is lower than 2 (P-45.2.2)", () => {
+    expect(locantOf("CNC(=O)c1ccc(Oc2ccc(C(N)=O)c(C)c2)cc1", 4, 7)).toEqual(["1", "4"]);
+  });
+  it("the methyl of the chain at 2 and that on N at 5: N5,2-dimethylpentane-1,5-diamine (P-62.2.4.1.2)", () => {
+    expect(at("CC(CCCNC)CN", 7, 1, 2, 3, 4)).toEqual(["1", "2", "3", "4", "5"]);
+  });
+  it("one amide of two with a group on N: N1-methylhexanediamide (P-16.9.2)", () => {
+    expect(at("NC(=O)CCCCC(=O)NC", 7, 1)).toEqual(["1", "6"]);
+    expect(ownOf("NC(=O)CCCCC(=O)NC").length).toBe(0);
   });
 });

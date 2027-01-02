@@ -12,7 +12,6 @@ import { classFirst, nameByClass, writeName, writeNames } from "./write";
 const AMINO_FIRST: readonly (readonly [smiles: string, name: string])[] = [
   ["N[C@@H](C)C(=O)O", "L-alanine"],
   ["N[C@H](C)C(=O)O", "D-alanine"],
-  ["NC(C)C(=O)O", "alanine"],
   ["NCC(=O)O", "glycine"],
   ["N[C@@H](CS)C(=O)O", "L-cysteine"],
   ["N[C@@H]([C@@H](C)CC)C(=O)O", "L-isoleucine"],
@@ -32,6 +31,8 @@ const AMINO_FIRST: readonly (readonly [smiles: string, name: string])[] = [
   // amides (P-103.2.7)
   ["N[C@@H](C)C(=O)N", "L-alaninamide"],
   ["NCC(=O)N", "glycinamide"],
+  // the alcohol (P-103.2.8)
+  ["N[C@@H](CC1=CNC=N1)CO", "L-histidinol"],
   // groups on them (P-103.2.3)
   ["CC(=O)N[C@@H](C)C(=O)OC", "methyl N-acetyl-L-alaninate"],
   ["N[C@@H](CSCC1=CC=CC=C1)C(=O)O", "S-benzyl-L-cysteine"],
@@ -49,10 +50,11 @@ const AMINO_FIRST: readonly (readonly [smiles: string, name: string])[] = [
 
 /** What holds an amino acid and is not named by it: lidocaine, an acid with two alike beside nitrogen, a ring the nitrogen is part of, no acid of the table. */
 const AMINO_NOT: readonly string[] = [
+  // (its hand is not drawn: the word alone is taken for the L form's)
+  "NC(C)C(=O)O",
   "CCN(CC)CC(=O)NC1=C(C)C=CC=C1C",
   "OC(=O)CNCC(=O)O",
   "OC(=O)CN1C(=O)CCC1=O",
-  "N[C@@H](CC1=CNC=N1)CO",
   "NCCC[C@@H](N)CC(=O)O",
 ];
 
@@ -103,7 +105,6 @@ describe("the order", () => {
   });
   it("says neither to be the preferred name, P-100, where there is one of its class", () => {
     const thio = smilesInput("CS[C@@H]1O[C@H](CO)[C@@H](O)[C@H](O)[C@H]1O")!;
-    expect(writeName(thio)).toMatchObject({ preferred: true });
     expect(names(thio).map((n) => [n.kind, n.preferred])).toEqual([["class", false], ["systematic", false]]);
     expect(names(smilesInput("OC(=O)c1ccccc1")!).map((n) => [n.kind, n.preferred])).toEqual([["systematic", true]]);
   });

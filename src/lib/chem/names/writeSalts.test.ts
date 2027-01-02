@@ -12,7 +12,7 @@ const input = (smiles: string): IdentityInput => {
 /** Worked by hand from the rule named, before the program was asked; each is said to be the preferred name. */
 const PREFERRED: [name: string, smiles: string][] = [
   ["1-methylpyridin-1-ium iodide", "C[n+]1ccccc1.[I-]"], // P-73.1.1.2
-  ["1-ethyl-3-methyl-1H-imidazol-3-ium chloride", "CCn1cc[n+](C)c1.[Cl-]"], // P-73.1.1.2, P-31.1.4.3.4
+  ["1-ethyl-3-methyl-1H-imidazol-3-ium chloride", "CCn1cc[n+](C)c1.[Cl-]"], // P-73.1.1.2, P-14.4 (g)
   ["4-(dimethylamino)pyridin-1-ium chloride", "CN(C)c1cc[nH+]cc1.[Cl-]"], // P-41
   ["4-carboxy-1-methylpyridin-1-ium chloride", "C[n+]1ccc(cc1)C(=O)O.[Cl-]"], // P-65.1.2.2.3
   ["N,N,N-tributylbutan-1-aminium bromide", "CCCC[N+](CCCC)(CCCC)CCCC.[Br-]"], // P-73.1.2.1
@@ -30,7 +30,7 @@ const PREFERRED: [name: string, smiles: string][] = [
 /** Written, and no rule that Meno has says that it is the preferred name. */
 const SAID: [name: string, smiles: string][] = [
   ["1-butyl-3-methyl-1H-imidazol-3-ium hexafluorophosphate", "CCCCn1cc[n+](C)c1.F[P-](F)(F)(F)(F)F"], // the anion's word is a general one
-  ["3-ethyl-1-methyl-1H-imidazol-3-ium chloride", "CC[n+]1ccn(C)c1.[Cl-]"], // the charge drawn on the other N: P-31.1.4.3.4
+  ["3-ethyl-1-methyl-1H-imidazol-3-ium chloride", "CC[n+]1ccn(C)c1.[Cl-]"], // the charge drawn on the other N: P-14.4 (g)
   ["1,3,5-trimethyl-1H-imidazol-3-ium chloride", "Cc1c[n+](C)cn1C.[Cl-]"], // and there 1,3,4
   ["calcium bis(propanoate)", "CCC(=O)[O-].CCC(=O)[O-].[Ca+2]"],
   ["potassium 2-hydroxyethan-1-olate", "[K+].OCC[O-]"],
@@ -40,6 +40,13 @@ describe("names of salts as they are written", () => {
   it.each(PREFERRED)("%s", (name, smiles) => expect(writeName(input(smiles))).toEqual({ name, preferred: true }));
   it.each(SAID)("%s, not said to be preferred", (name, smiles) => expect(writeName(input(smiles))).toEqual({ name, preferred: false }));
   it("an amino acid's ion is not said to have its preferred name (P-103.2.4.2)", () => expect(writeName(input("[NH3+]CC(=O)O.[Cl-]"))).toMatchObject({ preferred: false }));
+  // (an acid without carbon, by the whole of its name: P-67.1.3.1, P-67.2.1)
+  it.each([
+    ["sodium trihydrogen diphosphate", "[Na+].OP(=O)([O-])OP(=O)(O)O"],
+    ["tetrasodium diphosphate", "[Na+].[Na+].[Na+].[Na+].[O-]P(=O)([O-])OP(=O)([O-])[O-]"],
+    ["ammonium sulfamate", "[NH4+].NS(=O)(=O)[O-]"],
+  ])("%s", (name, smiles) => expect(writeName(input(smiles))).toEqual({ name, preferred: false }));
+  it("two hydrogens of a diphosphate may be on one phosphorus or on both, and no name says which", () => expect(writeName(input("[Na+].[Na+].OP(=O)([O-])OP(=O)([O-])O"))).toHaveProperty("none"));
   it.each(["[Na+].[BH-](OC(C)=O)(OC(C)=O)OC(C)=O"])("%s has no name", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
   it("an aminide is read", () => {
     const r = readName("sodium benzenaminide");

@@ -10,14 +10,17 @@ import { STEROIDS_ONLY } from "./table/stereoparents";
 import { alkaloidSaid } from "./alkaloids";
 import { ACIDS_SAID, ALCOHOLS_ACIDS, ALKYL_CARBONATE, GAMMA_LACTONE, ON_ALCOHOL } from "./table/ketals";
 import { cipLabels } from "../cip";
-import { identity, type IdentityInput } from "../identity";
+import { dianhydrideSaid, dihalideOf, dihalideSaid, sameLetters } from "./acylPairs";
+import { identity, symmetryOrbits, type IdentityInput } from "../identity";
 import { NotBuilt, type Piece } from "./build";
 import { benzenes } from "./rings";
 import * as say from "./refusals";
 import { beside, structureOf } from "./salts";
 import { fragmentOf, type Row } from "./table";
+import { DIACYL } from "./table/acylWords";
 import { ACID_SIDES, AMIDE_OF, ENDS_IN_ACID, GREEK_LETTERS, HALIDE_OF, ON_GROUPS, TWO_SIDED } from "./table/amino";
-import { ALCOHOL, ANHYDRIDE, ENDS_TODAY, ESTER, HYDRATE, HYDROXAMIC, isAcetal, MADE_WITH, MONOHYDRATE, N_OXIDE, OXIDE, PINACOL_ESTER } from "./table/everyday";
+import { ALCOHOL, ANHYDRIDE, ANHYDRIDES, ENDS_TODAY, ESTER, HYDRATE, HYDROXAMIC, isAcetal, MADE_WITH, MONOHYDRATE, N_OXIDE, OXIDE, PINACOL_ESTER } from "./table/everyday";
+import { MENTHANE_KETONES } from "./table/naturalNames";
 import { textOf, Words } from "./words";
 
 type Stop = { said: string; at: number; to: number };
@@ -29,8 +32,10 @@ const added = (m: IdentityInput, atoms: IdentityInput["atoms"], bonds: IdentityI
 const only = <T>(list: T[]): T | null => (list.length === 1 ? list[0] : null);
 
 /** The oxygen of the one ketone or aldehyde. */
-const carbonyl = (m: IdentityInput) =>
-  only(all(m, (i) => m.atoms[i].el === "O" && near(m, i).some((n) => n.order === 2 && m.atoms[n.to].el === "C" && near(m, n.to).every((x) => x.to === i || (m.atoms[x.to].el === "C" && x.order === 1)))));
+const carbonyl = (m: IdentityInput) => only(carbonyls(m));
+/** The oxygens of its ketones and aldehydes. */
+const carbonyls = (m: IdentityInput) =>
+  all(m, (i) => m.atoms[i].el === "O" && near(m, i).some((n) => n.order === 2 && m.atoms[n.to].el === "C" && near(m, n.to).every((x) => x.to === i || (m.atoms[x.to].el === "C" && x.order === 1))));
 
 /** The oxygen of a ketone or an aldehyde given up for the nitrogen of `row`. */
 function onCarbonyl(m: IdentityInput, row: Row): IdentityInput | null {
@@ -68,6 +73,47 @@ function saidToday(name: string, read: (text: string) => Read): Read | null {
   return null;
 }
 
+/** The structures of an acid's two OH each on an N, "butanedioyl", "(benzene-1,4-dicarbonyl)", or of another group of two ends, as its name stands before "bis(hydroxylamine)" (P-68.3.1.1.1.2). */
+function onTwoOxygens(group: string, read: (text: string) => Read): IdentityInput[] {
+  const bare = /^[([{](.+)[)\]}]$/.exec(group)?.[1] ?? group;
+  const end = DIACYL.find(([, acyl]) => bare.toLowerCase().endsWith(acyl));
+  const made = read(end ? `${bare.slice(0, -end[1].length)}${end[0]}` : `O,O'-${group}bis(hydroxylamine)`);
+  if ("stopped" in made) return [];
+  if (!end) return made.ways;
+  return made.ways.flatMap((m) => {
+    const on = acidic(m);
+    return on.length !== 2 ? [] : [added({ ...m, atoms: m.atoms.map((a, i) => (on.includes(i) ? { ...a, hs: 0 } : a)) }, on.map(() => ({ el: "N", hs: 2 })), on.map((a, k) => ({ a, b: m.atoms.length + k, order: 1 })))];
+  });
+}
+
+/**
+ * Two oximes: both of one compound, "butane-2,3-dione dioxime", "pentane-2,4-dione bis(O-phenyloxime)" (P-68.3.1.1.2), or of two alike on one group,
+ * "propan-2-one O,O'-butanedioyldioxime", as in "O,O'-(ethane-1,2-diyl)bis(hydroxylamine)" (P-68.3.1.1.1.2).
+ */
+function twoOximes(name: string, read: (text: string) => Read): Read | null {
+  const said = /^(.+) (?:dioxime|bis(?:\((\S+) ?oxime\)|\[(\S+) ?oxime\]|\{(\S+) ?oxime\})|O,O['\u2032]-(\S+)dioxime)$/i.exec(name);
+  if (!said) return null;
+  const [, of, , , , across] = said;
+  const each = said[2] ?? said[3] ?? said[4];
+  const whole = read(of);
+  const base = "stopped" in whole && across ? read(/^(?:di|bis)\((.+)\)$/i.exec(of)?.[1] ?? of.replace(/^di/i, "")) : whole;
+  if ("stopped" in base) return null;
+  const { of: amine, on } = MADE_WITH.oxime;
+  const one = across ? null : read(each ? `${each.startsWith(on) ? "" : on}${each}${amine}` : amine);
+  const reagents = !one ? onTwoOxygens(across, read) : "stopped" in one ? [] : one.ways;
+  const ways = base.ways.flatMap((m) => reagents.flatMap((r) => {
+    const free = all(r, (i) => r.atoms[i].el === "N" && r.atoms[i].hs === 2 && near(r, i).every((x) => r.atoms[x.to].el === "O"));
+    const oxos = carbonyls(m);
+    const size = r.atoms.length;
+    if (across ? free.length !== 2 || oxos.length !== 1 : free.length !== 1 || oxos.length !== 2) return [];
+    // (the later oxygen first, so that the places of the other atoms to come stay)
+    return [across
+      ? condensed(condensed(beside([r, m, m]), [free[1], size + m.atoms.length + oxos[0]]), [free[0], size + oxos[0]])
+      : condensed(condensed(beside([r, r, m]), [size + free[0], 2 * size + oxos[1]]), [free[0], 2 * size + oxos[0]])];
+  }));
+  return ways.length ? { ways: once(ways) } : null;
+}
+
 /** An oxime or a hydrazone with groups of its own, by what the ketone or the aldehyde is condensed with: "acetone O-methyloxime" is of O-methylhydroxylamine. */
 function withGroups(name: string, read: (text: string) => Read): Read | null {
   const end = Object.keys(MADE_WITH).find((w) => name.toLowerCase().endsWith(w));
@@ -76,14 +122,18 @@ function withGroups(name: string, read: (text: string) => Read): Read | null {
   for (let k = name.indexOf(" "); k > 0; k = name.indexOf(" ", k + 1)) {
     const groups = name.slice(k + 1, -end.length).trim();
     if (!groups) break;
-    const base = read(name.slice(0, k));
+    const whole = read(name.slice(0, k));
+    // ("(E)-benzaldehyde O-methyloxime": the letter is the bond's that is made)
+    const front = "stopped" in whole ? bondMade(name.slice(0, k), read) : null;
+    const base = front ?? whole;
     if ("stopped" in base) continue;
     const reagent = read(`${on && !groups.startsWith(on) ? on : ""}${groups}${of}`);
     if ("stopped" in reagent) continue;
     const ways = base.ways.flatMap((m) =>
       reagent.ways.flatMap((r) => {
         const [o, n] = [carbonyl(m), only(all(r, (i) => r.atoms[i].el === "N" && r.atoms[i].hs === 2 && near(r, i).every((x) => r.atoms[x.to].el !== "C")))];
-        return o == null || n == null ? [] : [condensed(beside([m, r]), [m.atoms.length + n, o])];
+        const made = o == null || n == null ? null : condensed(beside([m, r]), [m.atoms.length + n, o]);
+        return (front && made ? onMadeBond(made, front.label) : made) ?? [];
       }),
     );
     if (ways.length) return { ways: once(ways) };
@@ -92,7 +142,33 @@ function withGroups(name: string, read: (text: string) => Read): Read | null {
 }
 
 /** The letter in front of an oxime's or a hydrazone's name, of the double bond made: "(E)-butanal oxime", "(1Z)-ethanal oxime" (P-68.3.1.1.2, P-93.4.2.1). */
-const MADE_BOND = /^\(\d*([EZ])\)-(.+)$/;
+const MADE_BOND = /^\((\d*)([EZ])\)-(.+)$/;
+/**
+ * ... where its number, if it has one, is the ketone's or the aldehyde's: the one the name gives it ("(2E)-butan-2-one", "(2E)-2-butanone"), and where it gives none, 1 or the one
+ * its own numbering has: 2 for butanone and camphor, 4 for flavanone. The numbering is asked with a mark of isotope at that place (P-82.2): it has to come to the carbon of the oxygen,
+ * and at no lower place, as the numbering has the ketone lowest (P-14.4 (c)).
+ */
+function bondMade(text: string, read: (name: string) => Read): { ways: IdentityInput[]; label: string } | null {
+  const [, place, label, of] = MADE_BOND.exec(text) ?? [];
+  const base = of ? read(of) : null;
+  if (!base || "stopped" in base) return null;
+  if (!place) return { ways: base.ways, label };
+  const unmarked = (m: IdentityInput): IdentityInput => ({ ...m, atoms: m.atoms.map(({ isotope: _, ...a }) => a) });
+  /** The compounds whose ketone has the place `n`. */
+  const at = (n: number): string[] => {
+    const marked = read(of.replace(/^(?:\([^()]*[RS]\)-)?/, `$&(${n}-13C)-`));
+    return "stopped" in marked ? [] : marked.ways.flatMap((m) => (all(m, (i) => m.atoms[i].isotope === 13 && carbonyls(m).some((o) => near(m, o)[0].to === i)).length ? [identity(unmarked(m)).text] : []));
+  };
+  const n = +place;
+  const said = /-(\d+)-one$/.exec(of)?.[1] ?? /(?:^|[^\d,])(\d+)-[a-z]+one$/.exec(of)?.[1];
+  const given = said != null && (/-\d+-one$/.test(of) || at(+said).length > 0);
+  if (given ? n === +said : n === 1 || MENTHANE_KETONES.some(([word, its]) => its === place && of.endsWith(word))) return { ways: base.ways, label };
+  if (given || n > base.ways[0].atoms.length) return null;
+  const here = at(n);
+  const lower = here.length ? Array.from({ length: n - 1 }, (_, k) => at(k + 1)).flat() : [];
+  const ways = base.ways.filter((m) => { const x = identity(m).text; return here.includes(x) && !lower.includes(x); });
+  return ways.length ? { ways, label } : null;
+}
 function onMadeBond(m: IdentityInput, label: string): IdentityInput | null {
   const at = m.bonds.findIndex((b) => b.order === 2 && !b.stereo && [b.a, b.b].some((i) => m.atoms[i].el === "N" && near(m, i).length === 2) && [b.a, b.b].some((i) => m.atoms[i].el === "C"));
   const k = m.bonds[at];
@@ -122,6 +198,13 @@ function withLetterOf(before: IdentityInput, at: number, m: IdentityInput): Iden
 function oxide(m: IdentityInput): IdentityInput | null {
   const open = all(m, (i) => /^(N|P|S|As|Se)$/.test(m.atoms[i].el) && !m.atoms[i].charge && near(m, i).length <= 3 && near(m, i).every((n) => n.order === 1));
   const p = only(open);
+  // (a diazene whose halves are alike: either nitrogen gives the one compound, P-68.3.1.3.3.1; with a letter for its double bond, which the oxygen turns, it is not read)
+  const azo = m.bonds.flatMap((b, i) => (b.order === 2 && [b.a, b.b].every((x) => m.atoms[x].el === "N" && !m.atoms[x].charge && near(m, x).length === 2) ? [i] : []));
+  if (p == null && azo.length === 1 && !("label" in (cipLabels(m).bonds.get(azo[0]) ?? {}))) {
+    const { a, b } = m.bonds[azo[0]];
+    const { orbit } = symmetryOrbits(m);
+    return orbit[a] !== orbit[b] ? null : added({ ...m, atoms: m.atoms.map((x, i) => (i === a ? { ...x, charge: 1 } : x)) }, [{ el: "O", hs: 0, charge: -1 }], [{ a, b: m.atoms.length, order: 1 }]);
+  }
   // (a ring with nitrogen in it is aromatic as benzene is, and no double bond of it takes the oxygen)
   const rings = benzenes(m.atoms.map((a) => (a.el === "N" && !a.charge ? "C" : a.el)), m.bonds as { a: number; b: number; order: number }[]);
   const double = m.bonds.flatMap((b, i) => (b.order > 1 && m.atoms[b.a].el === "C" && m.atoms[b.b].el === "C" && !rings.some((r) => r.includes(b.a) && r.includes(b.b)) ? [i] : []));
@@ -194,6 +277,15 @@ export function oxidized(p: Piece, { locants, at, to }: Oxygens, name: string): 
 /** The hydroxy groups of the carboxylic and sulfonic acids in it. */
 export const acidic = (m: IdentityInput) => all(m, (i) => m.atoms[i].el === "O" && m.atoms[i].hs === 1 && near(m, i).some((n) => /^[CS]$/.test(m.atoms[n.to].el) && near(m, n.to).some((x) => x.order === 2 && m.atoms[x.to].el === "O")));
 
+/**
+ * The hydroxy group an anhydride is made with (P-65.7.2, P-65.7.3): a carboxylic or sulfonic acid's, and where there is none that of its kin with S, Se or Te for
+ * the =O, of cyanic acid, or of an acid of phosphorus. What holds the two acyl groups is said by the class name, so that of a thioic acid is its O-acid's.
+ */
+const forAnhydride = (m: IdentityInput): number[] => {
+  const own = acidic(m);
+  return own.length ? own : all(m, (i) => m.atoms[i].el === "O" && m.atoms[i].hs === 1 && near(m, i).some(({ to }) => m.atoms[to].el === "P" || (/^(?:C|S|Se|Te)$/.test(m.atoms[to].el) && near(m, to).some((x) => (x.order === 2 && /^(?:O|S|Se|Te)$/.test(m.atoms[x.to].el)) || (x.order === 3 && m.atoms[x.to].el === "N")))));
+};
+
 /** Whether a compound is a base only: a nitrogen that is not an amide's, a nitro group's or a nitrile's, and no hydroxy group an acid could be on or that is an acid's. */
 export const onlyBase = (m: IdentityInput): boolean =>
   !m.atoms.some((a, i) => a.charge || (a.el === "O" && !!a.hs) || (a.el === "S" && !!a.hs) || (a.el === "N" && near(m, i).some((n) => n.order === 3))) &&
@@ -265,6 +357,19 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
   }
   const today = saidToday(name, read);
   if (today) return today;
+  const halides = dihalideSaid(name);
+  const diacid = halides && read(halides.acid);
+  if (diacid && "ways" in diacid) {
+    const ways = diacid.ways.flatMap((m) => dihalideOf(m, halides!.words));
+    if (ways.length) return { ways: once(ways) };
+  }
+  const chain = dianhydrideSaid(name)?.map(read);
+  if (chain?.every((r) => "ways" in r)) {
+    const [starts, middles, ends] = chain.map((r) => (r as { ways: IdentityInput[] }).ways);
+    // (the name does not say which group of the middle acid is beside which end: each way round)
+    const ways = middles.flatMap((m) => { const on = acidic(m); return on.length === 2 ? starts.flatMap((p) => ends.flatMap((q) => [on, [on[1], on[0]]].flatMap(([a, b]) => { const one = joined(m, p, ANHYDRIDE, a); return (one && joined(one, q, ANHYDRIDE, b)) ?? []; }))) : []; });
+    if (ways.length) return { ways: once(ways) };
+  }
   const text = textOf(name);
   const last = text.as.lastIndexOf(" ") + 1;
   // (a word of the table that has two words itself is that: "Boc anhydride")
@@ -282,7 +387,7 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
   const row = words.at(last, "derivative").find((f) => f.end === name.length)?.row;
   const before = name.slice(0, last - 1);
   if (text.low.endsWith(PINACOL_ESTER.ends)) return derivedRead(`${name.slice(0, -PINACOL_ESTER.ends.length)}${PINACOL_ESTER.acid}${PINACOL_ESTER.ends.replace(/\S+$/, ESTER.word)}`, read, placed);
-  const own = row ? null : withGroups(name, read);
+  const own = row ? null : (twoOximes(name, read) ?? withGroups(name, read));
   if (own) return own;
   const oxygens = row ? null : oxygensAt(words, last, before);
   if (oxygens) return "stopped" in oxygens ? oxygens : placed(before, oxygens);
@@ -294,6 +399,8 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
     const made = ways.filter((w): w is IdentityInput => !!w);
     return made.length ? { ways: once(made) } : none;
   };
+  // (an R or S said before the acid is the whole compound's, or the acid's own: where the two are not one letter, neither is taken)
+  const asSaid = (acid: IdentityInput, made: IdentityInput | null) => (made && /\([^()]*[RS][^()]*\)-/.test(before) && !sameLetters(made, acid, acid.atoms.map((_, i) => i)) ? null : made);
   if (row === ESTER || isAcetal(row)) {
     // (the alcohol's group is the last word or words before it: "tert-butyl", "9H-fluoren-9-ylmethyl")
     for (let k = before.indexOf(" "); k > 0; k = before.indexOf(" ", k + 1)) {
@@ -307,12 +414,12 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
       const groups = sides?.map((s) => read(`${s.group} ${ALCOHOL}`)) ?? [];
       const onSides =
         sides && groups.every((g) => "ways" in g && g.ways.length === 1)
-          ? (acids: IdentityInput[]): Read => given(acids.map((m) => sides.reduce<IdentityInput | null>((made, s, i) => made && onSide(made, sideOf(m, s.place), (groups[i] as { ways: IdentityInput[] }).ways[0]), m)))
+          ? (acids: IdentityInput[]): Read => given(acids.map((m) => asSaid(m, sides.reduce<IdentityInput | null>((made, s, i) => made && onSide(made, sideOf(m, s.place), (groups[i] as { ways: IdentityInput[] }).ways[0]), m))))
           : null;
       for (const t of [{ n: 1, end: 0 }, ...new Words(textOf(group)).times(0)]) {
         const alcohol = read(`${group.slice(t.end)} ${ALCOHOL}`);
         if ("stopped" in alcohol) continue;
-        const whole = () => given(base.ways.flatMap((m) => alcohol.ways.map((a) => (row === ESTER ? esterOf(m, a, t.n) : acetalOf(m, a, t.n)))));
+        const whole = () => given(base.ways.flatMap((m) => alcohol.ways.map((a) => (row === ESTER ? asSaid(m, esterOf(m, a, t.n)) : acetalOf(m, a, t.n)))));
         if (!(sides && t.n === 1 && sameOne(alcohol, groups[0]))) return whole();
         // (the place may be the acid's, "4-tert-butyl", or the group's own, "1-methylethyl": the acid's where it has such a place)
         const side = onSides?.(base.ways);
@@ -322,21 +429,20 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
     }
     return none;
   }
-  if (row !== ANHYDRIDE) {
+  if (!ANHYDRIDES.includes(row)) {
     const base = read(before);
-    const front = "stopped" in base && row.structure?.startsWith("*=N") ? MADE_BOND.exec(before) : null;
-    const bare = front && read(front[2]);
-    if (bare && "ways" in bare) return given(bare.ways.map((m) => onCarbonyl(m, row)).map((m) => m && onMadeBond(m, front![1])));
+    const front = "stopped" in base && row.structure?.startsWith("*=N") ? bondMade(before, read) : null;
+    if (front) return given(front.ways.map((m) => onCarbonyl(m, row)).map((m) => m && onMadeBond(m, front.label)));
     // ("acetone O-methyl oxime": the groups stand as a word of their own)
     if ("stopped" in base) return withGroups(name, read) ?? stopped(base);
     return given(base.ways.map((m) => (row === OXIDE ? oxide(m) : row === N_OXIDE ? onNitrogen(m) : onCarbonyl(m, row))));
   }
   const acid = (word: string) => read(`${word} acid`);
   const one = acid(before);
-  if (!("stopped" in one)) return given(one.ways.map((m) => (acidic(m).length === 1 ? joined(m, m) : within(m))));
+  if (!("stopped" in one)) return given(one.ways.map((m) => (forAnhydride(m).length === 1 ? joined(m, m, row) : row === ANHYDRIDE ? within(m) : null)));
   for (let k = before.indexOf(" "); k > 0; k = before.indexOf(" ", k + 1)) {
     const [p, q] = [acid(before.slice(0, k)), acid(before.slice(k + 1))];
-    if (!("stopped" in p) && !("stopped" in q)) return given(p.ways.flatMap((m) => q.ways.map((n) => joined(m, n))));
+    if (!("stopped" in p) && !("stopped" in q)) return given(p.ways.flatMap((m) => q.ways.map((n) => joined(m, n, row))));
   }
   return stopped(one);
 }
@@ -444,18 +550,20 @@ function amideRead(name: string, last: number, read: (text: string) => Read): Re
     const end = AMIDE_OF.find(([e]) => said.toLowerCase().endsWith(e));
     if (!end) return null;
     const group = said.slice(0, -end[0].length);
-    return group || end[0] === "anilide" ? read(group + end[1]) : { ways: [AMMONIA] };
+    return group || end[2] !== "ammonia" ? read(group + end[1]) : { ways: [AMMONIA] };
   };
   // (a number is the amine's own where it can be: "4-nitroanilide")
   const side = SIDE.exec(word);
   const own = amine(word);
   const bare = side && amine(side[2]);
-  const placed = bare && (!own || "stopped" in own || sameOne(own, bare)) ? side : null;
+  // (of a hydrazide "2-" is the hydrazine's: "2-phenylhydrazide")
+  const hydrazide = AMIDE_OF.some(([e, , of]) => of === "two nitrogens" && word.toLowerCase().replace(/\)$/, "").endsWith(e));
+  const placed = bare && (!own || "stopped" in own || (!hydrazide && sameOne(own, bare))) ? side : null;
   const made = placed ? bare : own;
   if (!made || "stopped" in made || (placed && made.ways.length > 1)) return null;
   const base = read(before);
   if ("stopped" in base) return base;
-  const ways = base.ways.flatMap((m) => made.ways.flatMap((a) => amideOf(m, placed ? sideOf(m, lettered(placed[1])) : only(acidic(m)), a) ?? []));
+  const ways = base.ways.flatMap((m) => made.ways.flatMap((a) => amideOf(m, placed ? sideOf(m, lettered(placed[1])) : only(acidic(m)), a, hydrazide ? hydrazideOn(a, !placed && /\d/.test(word)) : undefined) ?? []));
   return ways.length ? { ways: once(ways) } : { stopped: { said: say.noDerivative(word, before), at: last, to: name.length } };
 }
 
@@ -519,7 +627,23 @@ function acetalOf(m: IdentityInput, alcohol: IdentityInput, n: number): Identity
   return added(both, [], [{ a: c, b: one.atoms.length + lost, order: 1 }]);
 }
 
-function joined(m: IdentityInput, n: IdentityInput): IdentityInput | null {
-  const [p, q] = [only(acidic(m)), only(acidic(n))];
-  return p == null || q == null ? null : condensed(beside([m, n]), [p, m.atoms.length + q]);
+function joined(m: IdentityInput, n: IdentityInput, row: Row, p: number | null = only(forAnhydride(m))): IdentityInput | null {
+  const q = only(forAnhydride(n));
+  // (S and O between two acids: which is on which, letters before each would say, P-65.7.4)
+  const [first, last] = [...row.structure!.matchAll(/[A-Z][a-z]?/g)].map((x) => x[0]);
+  if (p == null || q == null || (last && first !== last && m !== n)) return null;
+  const size = m.atoms.length;
+  const one = condensed(beside([m, n]), [p, size + q]);
+  const second = one.atoms.length;
+  const theirs = (i: number) => i >= size;
+  // (the second oxygen of a peroxyanhydride takes the first one's place on the second acid)
+  const held = first === "O" ? one : { ...one, atoms: one.atoms.map((a, i) => (i === p ? { ...a, el: first } : a)) };
+  const made = !last ? held : {
+    ...held,
+    atoms: [...held.atoms.map((a, i) => (theirs(i) && a.tetra ? { ...a, tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map((x) => (x === p ? second : x)) } } : a)), { ...one.atoms[p], el: last }],
+    bonds: [...one.bonds.map((b) => (b.a === p && theirs(b.b) ? { ...b, a: second } : b.b === p && theirs(b.a) ? { ...b, b: second } : b)), { a: p, b: second, order: 1 }],
+  };
+  // (the letters of a name are the whole compound's: where one would be another in the acid, the name is not read from it)
+  const own = (i: number) => (i === q ? (last ? second : p) : size + i - (i > q ? 1 : 0));
+  return sameLetters(made, m, m.atoms.map((_, i) => i)) && sameLetters(made, n, n.atoms.map((_, i) => own(i))) ? made : null;
 }

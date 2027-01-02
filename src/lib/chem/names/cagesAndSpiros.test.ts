@@ -44,7 +44,7 @@ describe("rings with their own double bonds and hydrogen in a spiro name", () =>
     ["spiro[oxolane-2,7'-bicyclo[2.2.1]hepta-2,5-diene]", "C1COC2(C1)C1C=CC2C=C1", "P-24.5.2"],
     ["spiro[2,4-dioxatricyclo[7.3.1.05,13]trideca-1(12),5,7,9(13),10-pentaene-3,2'-1,3-dithiolane]", "C1CSC2(S1)Oc1cccc3cccc(O2)c13", "P-24.5.2"],
     ["spiro[1H-indole-3,2'-bicyclo[2.2.1]hept-5-ene]-2-one", "O=C1Nc2ccccc2C13CC4CC3C=C4", "P-24.5.2"],
-    ["spiro[2,3-dihydronaphthalene-4,2'-1,3-dioxolane]-1-one", "O=C1CCC2(OCCO2)c2ccccc12", "P-31.1.4.2.4"],
+    ["spiro[2,3-dihydronaphthalene-4,2'-1,3-dioxolane]-1-one", "O=C1CCC2(OCCO2)c2ccccc12", "P-31.2.3.3.3"],
   ])("%s", (name, smiles) => {
     expect(first(name)).toBe(id(smiles));
   });

@@ -4,6 +4,7 @@
  */
 import { leastLeft, mostPairs } from "../perception/matching";
 import { fragmentOf, type Row } from "./table";
+import { LARGE_STEMS } from "./table/fusion";
 import { ATOMS, LAMBDA, RINGS, STEMS } from "./table/rings";
 import { smallestRings } from "../perception/rings";
 
@@ -12,8 +13,17 @@ const BONDS = new Map(ATOMS.map((r, i) => [ORDER[i], r.value!]));
 /** The bonds an atom has in its standard state. */
 export const bondsOf = (el: string): number => BONDS.get(el) ?? 4;
 
+/** What has been said of a ring of up to ten atoms (`numberedByRule`): each name asks the same few of every word it has. */
+const numbered = new Map<string, boolean>();
 /** Whether the numbering is the one the rules give: lowest locants to all such atoms together, then to each kind in the order of table 2.4. */
 function numberedByRule(ring: string[]): boolean {
+  if (ring.length > 10) return numberedNow(ring);
+  const own = ring.join();
+  const known = numbered.get(own) ?? numberedNow(ring);
+  numbered.set(own, known);
+  return known;
+}
+function numberedNow(ring: string[]): boolean {
   const key = (r: string[]) => [...r.flatMap((el, i) => (el === "C" ? [] : [i])), ...ORDER.flatMap((o) => r.flatMap((el, i) => (el === o ? [i] : [])))];
   const senior = ORDER.find((o) => ring.includes(o));
   if (ring[0] !== senior) return false;
@@ -119,9 +129,9 @@ function atomWords(ring: readonly string[], many: (n: number) => string): { at: 
   });
 }
 
-/** In a large ring, and wherever atoms stand for carbon, each kind has its own places before it (P-22.2.3): `alone`, one atom without its place. */
-export const replacing = (ring: readonly string[], many: (n: number) => string, alone: boolean): string =>
-  atomWords(ring, many).map(({ at, words }, _, all) => (alone && all.length === 1 && at.length === 1 ? "" : `${at.map((i) => i + 1).join(",")}-`) + words.map(whole).join("")).join("-");
+/** In a large ring, and wherever atoms stand for carbon, each kind has its own places before it (P-22.2.3): `alone`, one atom without its place; `high`, bonding numbers by atom; `places` where they are not 1, 2, 3. */
+export const replacing = (ring: readonly string[], many: (n: number) => string, alone: boolean, high: ReadonlyMap<number, number> = new Map(), places?: readonly string[]): string =>
+  atomWords(ring, many).map(({ at, words }, _, all) => (alone && all.length === 1 && at.length === 1 ? "" : `${at.map((i) => (places?.[i] ?? i + 1) + (high.has(i) ? LAMBDA + high.get(i) : "")).join(",")}-`) + words.map(whole).join("")).join("-");
 
 /**
  * The word of a ring of up to ten atoms, numbered from 1 in the order of `ring`: a kept one, or one of table 2.5. `single`: the
@@ -142,11 +152,17 @@ export function ringWord(ring: readonly string[], single: readonly number[], hel
 
 /** A ring's word with the bonding numbers at the places of its atoms; null where the word would need places it has not got. */
 function bonded(word: string, ring: readonly string[], high: ReadonlyMap<number, number>): string | null {
-  const said = (i: number) => `${i + 1}${high.has(i) ? LAMBDA + high.get(i) : ""}`;
-  const places = /^([\d,]+)-/.exec(word);
-  if (places) return `${places[1].split(",").map((l) => said(Number(l) - 1)).join(",")}-${word.slice(places[0].length)}`;
+  const numbers = new Map([...high].map(([i, n]) => [String(i + 1), n]));
   // (a kept word has one numbering, so that its places need not be said: "1\u03bb6-thiomorpholine")
-  return ring.filter((el) => el !== "C").length === 1 || RINGS.some((r) => r.word === word && r.status === "preferred") ? `${[...high.keys()].map(said).join(",")}-${word}` : null;
+  return /^\d/.test(word) || ring.filter((el) => el !== "C").length === 1 || RINGS.some((r) => r.word === word && r.status === "preferred") ? withNumbers(word, numbers) : null;
+}
+
+/** A word with bonding numbers by place: each after its atom's place where the word says that, else all before it (P-25.6): "1\u03bb6,2-benzothiazole", "1\u03bb6-benzothiophene", "7\u03bb4-[1,2]dithiolo[5,1-e][1,2]dithiole". */
+export function withNumbers(word: string, high: ReadonlyMap<string, number>): string {
+  const said = (l: string) => `${l}${high.has(l) ? LAMBDA + high.get(l) : ""}`;
+  const places = /^([\d,]+)-/.exec(word);
+  const own = places?.[1].split(",") ?? [];
+  return [...high.keys()].every((l) => own.includes(l)) ? `${own.map(said).join(",")}-${word.slice(places![0].length)}` : `${[...high.keys()].map(said).join(",")}-${word}`;
 }
 
 /** A single ring's word, its double bonds as many as it can have or (`saturated`) none: a kept one, or one of table 2.5. */
@@ -157,15 +173,17 @@ function nameOf(ring: readonly string[], saturated: boolean, many: (n: number) =
   const word = builtWord(ring, saturated, many);
   if (!word) return null;
   const places = atomWords(ring, many).flatMap((k) => k.at);
-  // (no places where the atoms can stand in one way only: P-22.2.2.1.4)
-  const only = arrangements(size, places.map((i) => ring[i])).length === 1;
+  // (no places where the atoms can stand in one way only: P-22.2.2.1.4; a ring of more than ten atoms says them always, "[1]azacycloundecine")
+  const only = size <= 10 && arrangements(size, places.map((i) => ring[i])).length === 1;
   return (only ? "" : `${places.map((i) => i + 1).join(",")}-`) + word;
 }
 
-/** The word of table 2.5 for a ring by its size and its atoms, wherever they stand, without places. */
+/** The word of table 2.5 for a ring by its size and its atoms, wherever they stand, without places; of more than ten atoms the one it has as a part of fused rings, where each "a" stays (P-25.2.2.1.2). */
 function builtWord(ring: readonly string[], saturated: boolean, many: (n: number) => string): string | null {
   const size = ring.length;
   const kinds = atomWords(ring, many);
+  const large = saturated || !kinds.length ? undefined : LARGE_STEMS.find((s) => s.size === size);
+  if (large) return `${kinds.flatMap((k) => k.words).map(whole).join("")}${large.word}(e)`;
   const els = kinds.map((k) => ring[k.at[0]]);
   const nitrogen = (n: Row["nitrogen"]) => !n || (n === "some" ? els.includes("N") : n === "none" ? !els.includes("N") : (els.length === 1 && els[0] === "N") === (n === "alone"));
   const ending = STEMS.find((r) => r.value === size && !!r.full === saturated && nitrogen(r.nitrogen) && (!r.last || r.last.includes(els[els.length - 1])));

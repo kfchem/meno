@@ -2,7 +2,7 @@
  * Peptides as chemists write them - H-Gly-OH, Fmoc-Lys(Boc)-OH - from the text to the drawing (docs/EDITOR-2D.md, *A line of residues*):
  * each formula worked out by hand from the amino acids' own, each centre L but where D- is written, and drawn with its wedge.
  */
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { cipOf } from "../../../../lib/chem/cip/testdata/cipFrom";
 import { styleOf } from "../../../../lib/chem/style";
 import { writeClipboard } from "../../../../lib/clipboard";
@@ -16,10 +16,14 @@ import { structureOnClipboard } from "./fromClipboard";
 import { smilesArriving } from "./fromSmiles";
 import { withoutStereoOpen } from "./openSaid";
 import { identityOfDrawn } from "./identityOf";
+import { namesRead } from "./patternOff";
 import { resolve, type PeptideReading } from "./resolve";
 import "../../../../testing/cleaningThere";
 
 const style = styleOf(createWorkspaceDocument().getState().style);
+
+/** The names' reader there before the first paste, as it is in the app after its first: how long it takes to start on a slow machine is not what is tested. */
+beforeAll(async () => void (await namesRead(["ethane"])));
 
 /** A line as it is typed, its formula, and its centres in the order they are written: L is S, but R for cysteine, whose sulfur comes before its C=O. */
 const LINES: [string, string, string][] = [

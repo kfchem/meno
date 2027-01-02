@@ -43,7 +43,6 @@ function hydrogen(bonds: readonly Bond[], at: readonly string[]): boolean {
 function rowOf(word: string, ends: readonly [string, string], changes: readonly Change[], hydro: readonly string[], cis: readonly string[]): Row | null {
   const [one, two] = ends.map((e) => END_GROUPS[e]);
   const inRing = new Set([...MAIN.slice(0, one.ring), ...MAIN.slice(0, two.ring).map(primed)]);
-  const unnamed = [...(one.unnamed ?? []), ...(two.unnamed ?? []).map(primed)];
   const texts = [...one.bonds, ...ONE_SIDE, "15=15'", ...[...two.bonds, ...ONE_SIDE].map(primed)];
   let bonds = texts.map((t): Bond => ({ a: t.split(/[-=]/)[0], b: t.split(/[-=]/)[1], double: t.includes("=") }));
   const between = (a: string, b: string) => bonds.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a));
@@ -96,7 +95,7 @@ function rowOf(word: string, ends: readonly [string, string], changes: readonly 
     kind: "parent",
     // (every atom by itself, each of its bonds a closure)
     structure: atoms.map((l) => `C${near(l).map((x) => `${x.double ? "=" : ""}%${10 + bonds.indexOf(x)}`).join("")}`).join("."),
-    locants: atoms.map((l) => (unnamed.includes(l) ? "" : l)),
+    locants: atoms,
     marks: marks.map((l) => `${l}${cis.includes(l) ? "Z" : "E"}`).join(),
     marksYield: true,
     ...(across.length ? { across } : {}),
@@ -120,7 +119,9 @@ function parentOf(word: string, cis: readonly string[], said: string, first?: st
   return row;
 }
 
+/** The parents of the words read last, the oldest let go first: a word holds its places, so that there is no end of them. */
 const rows = new Map<string, Row | null>();
+const ROWS_KEPT = 256;
 const withHydrogen = new WeakMap<Row, (at: readonly string[]) => Row | null>();
 
 /** The parent with hydrogen at these places, or null where it is no carotenoid's or has no such double bonds. */
@@ -133,6 +134,7 @@ export function caroteneAt(low: string, place: number): Found[] {
   if (!m || (!m[2] && !m[3])) return [];
   const [word, bonds, said, first, second] = m;
   if (!rows.has(word)) rows.set(word, parentOf(word, bonds?.includes(CIS.slice(0, -1)) ? bonds.match(/\d+'*/g) ?? [] : [], said, first, second));
+  if (rows.size > ROWS_KEPT) rows.delete(rows.keys().next().value!);
   const row = rows.get(word);
   if (!row) return [];
   const end = place + word.length;
