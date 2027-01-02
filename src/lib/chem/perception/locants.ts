@@ -1817,7 +1817,7 @@ export function locants(input: LocantsInput, level: 1 | 2 = 1): Locants {
 }
 
 /** A unit of a name numbered: its atoms in the order of their locants. */
-export type Way = { kind: "ring" | "chain" | "atom" | "assembly"; /** An assembly's rings along the row, each its atoms in the order of their locants. */ rings?: readonly number[][]; atoms: readonly number[]; locants: readonly string[]; principal: readonly Group[]; /** Its numbers were decided by a rule that the text leaves open to more than one reading (`laidOut`). */ open?: true; /** The two parts of a spiro name, in order. */ spiro?: readonly SpiroPart[]; bridge?: BridgedPart };
+export type Way = { kind: "ring" | "chain" | "atom" | "assembly"; /** An assembly's rings along the row, each its atoms in the order of their locants. */ rings?: readonly number[][]; atoms: readonly number[]; locants: readonly string[]; principal: readonly Group[]; /** Its numbers were decided by a rule that the text leaves open to more than one reading (`laidOut`). */ open?: true; /** A chain with atoms other than carbon in it, named by replacement (P-15.4.3). */ replaced?: true; /** The two parts of a spiro name, in order. */ spiro?: readonly SpiroPart[]; bridge?: BridgedPart };
 /** `parents`, `substituent`: every unit and numbering the rules that need no name leave (P-44, P-14.4 (a) to (f), P-45.2.2, P-46.1 (a) to (l)). */
 export type Naming = {
   parents: Way[];
