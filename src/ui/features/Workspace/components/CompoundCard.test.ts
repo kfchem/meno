@@ -30,7 +30,7 @@ describe("when a compound's card comes", () => {
 
 describe("what a compound's card holds", () => {
   it("is the PDF's own picture of where the compound is drawn once its number is placed and its structure's box known - read whole or not; while its PDF is still read for numbers, or its figure, says so; the number drawn nowhere, says so in words", () => {
-    const at = (placed: boolean, read: boolean, whole: boolean) => cardHolds({ placed, read, whole });
+    const at = (placed: boolean, read: boolean, whole: boolean, going = !whole, stopped = false) => cardHolds({ placed, read, whole, going, stopped });
     expect(at(true, true, true)).toBe("picture");
     expect(at(true, true, false)).toBe("picture");
     // (its PDF's pages still gone through: the number may be on one not yet read)
@@ -40,6 +40,11 @@ describe("what a compound's card holds", () => {
     expect(at(true, false, false)).toBe("reading");
     // (gone through whole and the number drawn nowhere: said so, nothing guessed)
     expect(at(false, false, true)).toBe("none");
+    // (pages left and nothing going on with them: never said to wait - stopped by the person, from the press, or not readable)
+    expect([at(false, false, false, true, true), at(false, false, false, false, true)]).toEqual(["stopped", "stopped"]);
+    expect(at(false, false, false, false)).toBe("left");
+    // (found before it was stopped: its picture as ever)
+    expect(at(true, true, false, false, true)).toBe("picture");
   });
 
   it("never draws the structure Meno read: it is placed on the canvas to be checked there", () => {

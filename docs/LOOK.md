@@ -140,6 +140,17 @@ source of its measures):
 - **Pointed at, an atom**: a filled disc of `highlight` at `ALPHA.highlight`
   (0.6), radius 0.26 of a bond, swelling in (`AtomsHoverRings2D`); **a
   bond**: a band 0.16 of a bond wide (`HoverOverlay2D`).
+- **Anything else, pointed at, held or chosen: its light takes the form of
+  what it lies over.** What is square - a picture, a PDF, a sheet of text,
+  a slide, a table, a row, a box - is lit square. **What has no form of its
+  own** - words, a compound's number in them, a charge - is lit with the
+  round corners of the frame of the menu a right click opens
+  (`rounded-md`: `selectionShade.ts` `CORNER`, 6 page px), at most half the
+  shorter side of what is lit; drawn by `components/roundLight.ts`: a mesh
+  of `ROUND` as large as what it lights, its material from `roundLight` or
+  `<RoundMaterial>`. **Along a line** - an arrow, a shape's line, brackets -
+  the light has the line's own corners, and its two ends are half circles
+  (`components/lineLight.ts`); a closed line has none.
 - **Moved or drawn out** - an atom or a bond dragged, a bond drawn out of
   an atom or the one a click with Option would draw: thin
   lines as wide as the drawing's own, and a small disc (radius 0.09 of a
@@ -635,6 +646,14 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   is drawn as an SVG shape, not a bordered box with rounded corners: a box
   14 px across is 17.5 device pixels at 125%, and its width and height
   round apart, a circle seen as a stadium.
+- **What is under way** (a structure made in 3D, atoms mapped, structures
+  laid out, a PDF being analyzed): a pill each at the window's bottom right -
+  left of a panel there, over its end where the panel leaves no room, as a
+  column filling the workspace does - in one stack under the notices
+  (`ui/CornerStack`): its words, how long or
+  how much in percent, and *Stop* (`PillStop`, the one button for all). It
+  makes its room as it comes and gives it up as it goes; new words ease its
+  width, a number going on in them does not.
 - **Switch** (a setting turned on or off at once): a pill `h-6 w-11
   rounded-full`, `bg-gh-line` off, `accel-base` on, its white knob
   sliding; `accel-accent` on only where being on refuses something

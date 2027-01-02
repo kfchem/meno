@@ -14,13 +14,15 @@
  * the word itself. While its PDF's figures are still being read for their
  * numbers, it says so - and they are read on at once (`hurryIndex`) - then
  * grows into the picture, its size eased, never a jump; where the number is
- * drawn nowhere in the PDF, it says that in words.
+ * drawn nowhere in the PDF, it says that in words - and where the person
+ * stopped its analysis before the number was found, that, with *Go on*.
  */
 import { useEffect, useRef, useState } from "react";
 import { DURATION } from "../../../theme/motion";
 import { useEditor, useEditorStore } from "../store";
 import type { PdfLens } from "../store/types";
-import { cardPlaces, hurryIndex, indexWhole } from "../utils/compoundIndex";
+import { cardPlaces, hurryIndex, indexGoing, indexProgress, indexStopped, indexWhole } from "../utils/compoundIndex";
+import { readCompounds } from "../utils/compoundRowsNow";
 import { pickedStructure } from "../utils/pdfStructures";
 import { lensDpi, lensPictureOf, lensRegion, onPicture } from "../utils/lensPicture";
 import type { PageStructure } from "../utils/pageStructures";
@@ -34,6 +36,14 @@ const LINGER_MS = 250;
 const CARRY_PX = 4;
 /** How often a card waiting on its PDF's figures looks again, in ms: they are read in idle time. */
 const AGAIN_MS = 400;
+
+/** What it says while its PDF's figures are analyzed for their numbers. */
+const ANALYZING = "Analyzing this PDF\u2019s figures\u2026";
+/** What it says of a number not found where pages could not be analyzed: how many, as it may be on one. */
+const leftSaid = (so: { read: number; of: number } | null): string => {
+  const left = so ? so.of - so.read : 0;
+  return `Not found: ${left === 1 ? "1 page" : `${left} pages`} of this PDF could not be analyzed.`;
+};
 
 export default function CompoundCard() {
   const store = useEditorStore();
@@ -76,8 +86,9 @@ export default function CompoundCard() {
   const s: PageStructure | null = held && first ? pickedStructure(held.sha256, { page: first.page, figure: first.figure, key: first.key }) : null;
   // (its PDF's figures still being read, or its figure: looked at again shortly)
   const model = s && "model" in s.read ? s.read.model : null;
-  const holds = held ? cardHolds({ placed: !!first, read: !!s, whole: indexWhole(held.sha256) }) : null;
-  const waiting = holds === "reading";
+  const holds = held ? cardHolds({ placed: !!first, read: !!s, whole: indexWhole(held.sha256), going: indexGoing(held.sha256), stopped: indexStopped(held.sha256) }) : null;
+  // (stopped: it may be gone on with from elsewhere, a set's table)
+  const waiting = holds === "reading" || holds === "stopped";
   useEffect(() => {
     if (!waiting) return;
     const t = window.setInterval(() => again((n) => n + 1), AGAIN_MS);
@@ -150,6 +161,13 @@ export default function CompoundCard() {
     window.addEventListener("pointerup", stop, true);
   };
 
+  /** Its PDF's analysis gone on with, from where it was stopped. */
+  const goOn = () => {
+    if (!pdf) return;
+    void readCompounds(held.sha256, pdf.name, pdf.pages.length);
+    again((n) => n + 1);
+  };
+
   /** Its figure shown, the structure marked there a moment. */
   const show = (page: number, box: [number, number, number, number]) => {
     const st = store.getState();
@@ -212,7 +230,7 @@ export default function CompoundCard() {
                 {leaving && (
                   <span className="pointer-events-none absolute left-0 flex items-baseline gap-1.5 whitespace-nowrap ease-meno" style={fade(fresh)} aria-hidden>
                     <span className="font-semibold text-gh-black">{held.label}</span>
-                    <span>Reading this PDF&rsquo;s figures&hellip;</span>
+                    <span>{ANALYZING}</span>
                   </span>
                 )}
               </span>
@@ -221,7 +239,12 @@ export default function CompoundCard() {
         ) : (
           <div className="flex items-baseline gap-1.5 whitespace-nowrap text-gh-gray">
             <span className="font-semibold text-gh-black">{held.label}</span>
-            <span>{holds === "none" ? "No drawing of this compound was found in this PDF." : "Reading this PDF\u2019s figures\u2026"}</span>
+            <span>{holds === "none" ? "No drawing of this compound was found in this PDF." : holds === "stopped" ? "Not found yet: the analysis of this PDF was stopped." : holds === "left" ? leftSaid(indexProgress(held.sha256)) : ANALYZING}</span>
+            {holds === "stopped" && pdf && (
+              <button type="button" onClick={goOn} className="text-gh-black underline">
+                Go on
+              </button>
+            )}
           </div>
         )}
       </div>

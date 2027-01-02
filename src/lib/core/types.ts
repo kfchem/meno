@@ -9,7 +9,9 @@ export type TabMeta = {
 
 export type TabKind =
   | "settings"
-  | "workspace";
+  | "workspace"
+  /** A file opened as Meno starts, still being read: its tab, named for it, till what it holds takes its place (ui/views/arriving). */
+  | "arriving";
 
 export type TabContentBase = {
   kind: TabKind;

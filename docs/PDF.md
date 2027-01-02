@@ -1306,7 +1306,8 @@ Built:
 - **Putting a PDF on the page.**
   - A PDF opened (*Open…*) goes onto the page of the workspace in front, at the middle of the view, or onto a canvas of its own where none is in front.
     - That canvas is made for the PDFs, and they are where its document starts: it is not changed, so it is not marked unsaved and closing it asks nothing, until anything on it is changed. Save suggests the first PDF's name with `.meno`. A PDF added to a workspace that is open is a change, as anything put on its page is.
-    - A PDF opened from outside Meno - double-clicked, or opened with Meno from the system - always takes a canvas of its own (in place of a blank one in front), never the page of a workspace in front. The PDF is placed on its page, and read in the column, which fills the workspace (*Fill the workspace*). The workspace is hidden by it, not gone: *Back beside the canvas*, or its key, shows the canvas with the PDF beside it, and *Fill the workspace* hides the canvas again. One a tab holds already (the same PDF, by its bytes) brings that tab forward, in the view it was left in. A PDF opened with *Open…* or dropped still goes onto the page of the workspace in front.
+    - A PDF opened from outside Meno - double-clicked, or opened with Meno from the system - always takes a canvas of its own (in place of a blank one in front), never the page of a workspace in front. The PDF is placed on its page, and read in the column, which fills the workspace (*Fill the workspace*). The workspace is hidden by it, not gone: *Back beside the canvas*, or its key, shows the canvas with the PDF beside it, and *Fill the workspace* hides the canvas again. One a tab holds already (the same PDF, by its bytes) brings that tab forward, in the view it was left in. A PDF opened with *Open…* or dropped still goes onto the page of the workspace in front. A text opened from outside goes by the same rule (`ui/views/documents.ts`; docs/WORKSPACE.md, *Texts*); several PDFs and texts opened at once share one canvas, named for the first, which is the one read.
+    - The column is there, filling the workspace, in the first drawing of that canvas: it does not slide in, and the canvas is not seen before it. What the column shows is known as the page's store is made (`columnAsMade`), not once the page is there. The column slides where a person opens it, or has it fill the workspace. The page behind it is fitted for the room the column leaves once it is back beside the canvas (`fitCover`). Meno started by the file: docs/FILE-IO.md, *Opening a workspace file from the system*.
   - A PDF dropped goes where it is dropped.
   - The view eases to take it in where it was not all in view.
 - **Holding and saving it.**
@@ -3194,11 +3195,15 @@ mention a number, and the card.
   past 48. It fades in and out (`DURATION.base`), lingering a moment so the
   pointer can come onto it. While the PDF is still being gone through for
   numbers, or the number's figure is still being read, it says so ("12
-  Reading this PDF's figures…") and grows into the picture once it comes,
+  Analyzing this PDF's figures…") and grows into the picture once it comes,
   its size and place eased, never a jump, the number fading out with the
   words it stood by (`cardHolds`); gone through whole
   and the number drawn nowhere in it, it says so in words ("No drawing of
-  this compound was found in this PDF."), never a guess. The picture
+  this compound was found in this PDF."), never a guess. Where pages are
+  left and nothing goes on with them, it never says that it waits: stopped,
+  it says so, with *Go on* (*A PDF being analyzed*); pages that could not be
+  read, how many ("Not found: 2 pages of this PDF could not be analyzed.").
+  The picture
   dragged onto the canvas - pressed on the structure or on its caption -
   puts the structure there, its number under it but nothing else of the picture, lifted from where it is drawn within the
   picture, as one dragged out of its
@@ -3219,24 +3224,44 @@ mention a number, and the card.
   `lensGoesWhenMoved`), the card eased out as when the pointer leaves. ⌥
   pressed or let go over a number reads it again, in both.
 
-### A PDF being read
+### A PDF being analyzed
 
 While Meno goes through a PDF's pages for its compounds' numbers - begun
 from the reading column or from the page, for a number's card or for
-*Compounds as a set* - one card in the window's bottom-right corner, with
-Meno's other notices, says so: "Reading paper.pdf", "Page 12 of 40". It
-stays while the pages are read, said again in its place as each is, and
-is never let go between pages. Once they have been, it says how that
-ended - "All 40 pages read.", or "38 of 40 pages read; 2 pages could not
-be read."; of a PDF of one page, "1 page read." or "Its page could not be
-read." - for a notice's while, and goes: a page that could not be read
-is not said to be reading. Right-clicked, it goes, and is not said again
-until that reading ends. Nothing is drawn over the PDF itself, on the page
-or in the column (the maintainer's ruling): a mark there could be taken
-for the paper's own. A PDF whose pages were all read before says nothing.
-While a talk is given, it waits with the other notices (ui/notices).
-Built in `utils/pdfReadingNotice`, told by `utils/compoundIndex`
-`onIndexRead`.
+*Compounds as a set* - a pill at the window's bottom right, with all else
+that is under way (LOOK.md, *What is under way*), says so: "Analyzing
+paper.pdf", how much of it has been, and *Stop*. "Reading" is not the word:
+it says where the chemist reads.
+
+- **How much** is in percent of its pages, a whole number rounded down
+  (`utils/compoundIndex` `analyzedPercent`): a page that could not be read
+  is gone past too, it never goes back, and 100 is never said, as the pill
+  goes once it is done. It keeps the room of two figures of one width, so
+  the pill stays as wide as it came; a long name is cut in its middle, its
+  last letters, the percent and *Stop* always there.
+- **Several PDFs** have a pill each, in the order they were begun. They are
+  the window's, shown whichever tab is in front; over a talk they are held
+  back.
+- **Stop** ends that PDF's analysis after the page under way; the pill goes
+  at once. What was found is kept and used: a number found shows its card, a
+  set keeps its rows. Nothing begins it again by itself - not the pointer
+  over the PDF, not a set's next turn, not a conversation's call, which is
+  told that the person stopped it (`indexStopped`). What waited for the rest
+  says so and offers *Go on*, which reads the pages not come to, from the
+  percent it was stopped at - one that could not be read is not tried again
+  in the same going: a number's card
+  ("Not found yet: the analysis of this PDF was stopped.") and the head of
+  the set's table ("12 compounds · analysis stopped at 35 %"). *Compounds as
+  a set* chosen again goes on too. A set of several PDFs goes on with the
+  next of them.
+- **Done**, the pill goes and nothing is said. Only pages that could not be
+  analyzed are, in one notice for a notice's while: "2 of 40 pages could not
+  be analyzed."; they are gone through again when it is asked for again.
+
+Nothing is drawn over the PDF itself, on the page or in the column (the
+maintainer's ruling): a mark there could be taken for the paper's own. A PDF
+whose pages were all read before says nothing. Built in `ui/AnalysisPills`,
+kept by `utils/pdfAnalysis`, told by `utils/compoundIndex` `onIndexRead`.
 
 ### A PDF's compounds as a set
 
@@ -3265,9 +3290,9 @@ certainty from the set's own port, those to check from its *To check*.
   where it is. The PDF's pages are then gone
   through for their numbers at once, not waiting for the hands to rest,
   and the set fills as each page is read; the table's head says how far
-  it is ("12 compounds · reading p. 4 of 9") while its pages are being
-  read, and no more once none is: a page that could not be read is left,
-  not said to be reading. A figure that is a picture gives no structure,
+  it is ("12 compounds · analyzing the PDF, 33 %") while its pages are gone
+  through, and no more once none is: a page that could not be read is left,
+  not said to be going on. A figure that is a picture gives no structure,
   and the head says how many there are ("3 figures are pictures"), their
   pages where the pointer rests on it. A shape drawn across the whole page
   is a ground behind it, no figure; but one that reads as a structure from
@@ -3472,7 +3497,7 @@ numbers are often in the one, the data under those numbers in the other.
 - *Asked for* by *Compounds as a set* on the selection's right-click menu,
   over *Combine into one PDF*. The PDFs are taken in the order they are read
   on the page, and read one after another, the head naming the one being
-  read ("reading p. 4 of 30 of SI.pdf"). The set is named by them:
+  read ("analyzing SI.pdf, 10 %"). The set is named by them:
   "Compounds of paper.pdf and SI.pdf", of three "Compounds of paper.pdf and
   2 more PDFs". Where one of them has a set, the others are added to that
   set, one step, its name following unless it was changed; a set filled from

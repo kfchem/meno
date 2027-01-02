@@ -58,6 +58,7 @@ import { nearlyOfThing, shapeNow } from "../utils/nearlyRead";
 import { dragSelection } from "../utils/dragSelection";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { HeldGlow } from "./HeldLight";
+import { lineLight } from "./lineLight";
 import { type Held } from "./held";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { polyTriangles } from "./polyTriangles";
@@ -144,12 +145,12 @@ function polygons(polys: readonly Pt[][]): { positions: number[]; indices: numbe
   return { positions, indices };
 }
 
-/** Lines, each `width` wide, as triangles in one set. */
-function lines(pieces: readonly { points: Pt[]; closed: boolean }[], width: number): { positions: number[]; indices: number[] } {
+/** Lines, each `width` wide, as triangles in one set: as the ink of a line is, or as a light along it. */
+function lines(pieces: readonly { points: Pt[]; closed: boolean }[], width: number, of: typeof strokeTriangles = strokeTriangles): { positions: number[]; indices: number[] } {
   const positions: number[] = [];
   const indices: number[] = [];
   for (const piece of pieces) {
-    const t = strokeTriangles(piece.points, piece.closed, width);
+    const t = of(piece.points, piece.closed, width);
     const base = positions.length / 2;
     positions.push(...t.positions);
     indices.push(...t.indices.map((i) => i + base));
@@ -638,7 +639,7 @@ export function LightAlong({ along, made, width, chosen, to, strength = 1, gone 
   const material = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, ...UNDER_INK }), []);
   useEffect(() => () => material.dispose(), [material]);
   const band = useMemo(
-    () => shapeGeometry(lines(along(), width + 2 * pageLength(LIT_PX))),
+    () => shapeGeometry(lines(along(), width + 2 * pageLength(LIT_PX), lineLight)),
     // (made again when the line changes, not when it is drawn again)
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [made, width],

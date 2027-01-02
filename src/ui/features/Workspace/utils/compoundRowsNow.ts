@@ -21,7 +21,7 @@ import { compoundPdfsOf, COMPOUND_SET_SIZE } from "./compoundSetPage";
 import { numbersNamed, rowsJoined, sameNumber, type NumberNamed, type PdfRead } from "./compoundsJoined";
 import { freeOutside } from "./freePlace";
 import type { Box as PageBox } from "./extent";
-import { pdfNamed } from "./pdfReadingNotice";
+import { pdfNamed } from "./pdfAnalysis";
 import { familyOf } from "./compoundWords";
 import { pdfPageLabels, pickedStructure, structuresKept } from "./pdfStructures";
 import { statedInCaption, statedOn, withGroupsStated, type StatedAt } from "./statedGroups";
@@ -36,9 +36,9 @@ export function compoundSetPlace(taken: readonly PageBox[], p: PdfItem, rooms: r
 
 /**
  * A PDF's pages read for its compounds' numbers now, as its menu's *Compounds as a set* reads them (./compoundSetFill): named for the
- * corner's words while it reads (./pdfReadingNotice), gone through - the pages left, each page's figures read as the column reads them
+ * corner's words while it is analyzed (./pdfAnalysis), gone through - the pages left, each page's figures read as the column reads them
  * (./pdfStructures `pdfPageLabels`) - and hurried, never waiting for the hands to rest (./compoundIndex `hurryIndex`). Done once every
- * page has been gone through.
+ * page has been gone through, or the person stopped it; asked again then, it goes on with the pages left.
  */
 export function readCompounds(sha256: string, name: string, pages: number): Promise<void> {
   pdfNamed(sha256, name);

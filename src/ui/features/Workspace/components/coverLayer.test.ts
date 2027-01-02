@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { CANVAS_RESIZE } from "../../../theme/motion";
-import { allKeptBeside, columnAhead, PAGE_CANVAS, PAGE_HTML_LAYER, PAGE_RESIZE, pageHtmlLayerStyle, viewBesideColumn } from "./coverLayer";
+import { allKeptBeside, columnAhead, fitCover, PAGE_CANVAS, PAGE_HTML_LAYER, PAGE_RESIZE, pageHtmlLayerStyle, viewBesideColumn } from "./coverLayer";
 import { createEditorStore } from "../store";
+import { middled } from "./openingFit";
+import { viewInRoom } from "../utils/viewRoom";
 import { createWorkspaceDocument } from "../document";
 import { COLUMN_NARROWEST, COLUMN_WIDTH, columnWidthFor, TABLE_COLUMN_WIDTH } from "../utils/texts";
 
@@ -159,5 +161,29 @@ describe("what opens in the column, already beside where it will be", () => {
     expect(allKeptBeside(frame, view, size, 440, { x0: 200, x1: 500, y0: -50, y1: 50 })).toBe(true);
     expect(allKeptBeside(frame, view, size, 440, { x0: 500, x1: 700, y0: -50, y1: 50 })).toBe(false);
     expect(allKeptBeside(st(), view, size, 960, { x0: -600, x1: 600, y0: -50, y1: 50 })).toBe(false);
+  });
+});
+
+describe("a page fitted under a column that fills the workspace", () => {
+  it.each([["a PDF", 1], ["a text", null]])("has what it shows in the middle of what %s leaves, once back beside the canvas", (_, pdfShown) => {
+    const width = 1200;
+    const beside = columnWidthFor(width, pdfShown != null, null);
+    const { cover, along } = fitCover({ cover: width, textsOpen: true, columnFilled: true, pdfShown, pdfColumnWidth: null }, width);
+    const seen = { zoom: 40, cx: 3, cy: 1 };
+    const fitted = middled(seen as never, { w: width, h: 800, cover, lift: 0 } as never);
+    const back = viewInRoom({ ...fitted, x: fitted.x + along / fitted.zoom }, { w: width, h: 800, cover: width }, { w: width, h: 800, cover: beside }, null);
+    // (where it then is on the canvas, from its left)
+    expect(width / 2 + (seen.cx - back.x) * back.zoom).toBeCloseTo((width - beside) / 2, 6);
+  });
+
+  it("is fitted beside a column that does not fill it as it always was", () => {
+    expect(fitCover({ cover: 440, textsOpen: true, columnFilled: false, pdfShown: null, pdfColumnWidth: null }, 1200)).toEqual({ cover: 440, along: 0 });
+    expect(fitCover({ cover: 1000, textsOpen: true, columnFilled: false, pdfShown: 1, pdfColumnWidth: null }, 1200)).toEqual({ cover: 960, along: 0 });
+  });
+
+  it("is fitted in the whole canvas once the column is shut, and beside a text by the text's width, whatever a PDF's was dragged to", () => {
+    expect(fitCover({ cover: 0, textsOpen: false, columnFilled: true, pdfShown: null, pdfColumnWidth: null }, 1200)).toEqual({ cover: 0, along: 0 });
+    expect(fitCover({ cover: 1200, textsOpen: true, columnFilled: true, pdfShown: null, pdfColumnWidth: 700 }, 1200).cover).toBe(COLUMN_WIDTH);
+    expect(fitCover({ cover: 1200, textsOpen: true, columnFilled: true, pdfShown: 1, pdfColumnWidth: 700 }, 1200).cover).toBe(700);
   });
 });

@@ -6,7 +6,10 @@ import { useLabelFontUrl } from "../../../fonts/typefaces";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { setAhead } from "./lettersAhead";
 import OffPage from "./OffPage";
+import { ROUND } from "./roundLight";
+import { RoundMaterial } from "./RoundMaterial";
 import { TextBatch } from "./textBatch";
+import { UNDER_INK } from "../pageGl/levels";
 import { useIdleStart } from "./warmShaders";
 
 /**
@@ -96,6 +99,13 @@ function Warmed({ idle }: { idle: boolean }) {
       <mesh>
         <circleGeometry args={[1, 8]} />
         <meshBasicMaterial map={BLANK} transparent toneMapped={false} />
+      </mesh>
+      {/* (the lights of pointing and choosing, their corners round - ./roundLight: one let through, and the selection's shade, opaque) */}
+      <mesh geometry={ROUND}>
+        <RoundMaterial transparent toneMapped={false} />
+      </mesh>
+      <mesh geometry={ROUND}>
+        <RoundMaterial {...UNDER_INK} toneMapped={false} />
       </mesh>
     </OffPage>
   );

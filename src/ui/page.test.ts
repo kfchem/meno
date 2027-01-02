@@ -9,8 +9,8 @@ import { describe, expect, it } from "vitest";
 import { measured } from "../testing/timeouts";
 
 const PAGES = ["src/ui/features/Workspace", "src/ui/features/TextEditor"];
-/** Said on the app's window still: a PDF read once for whoever holds it, on whichever page. */
-const WINDOWS = ["src/ui/features/Workspace/utils/pdfReadingNotice.ts"];
+/** Said on the app's window still: a PDF analyzed once for whoever holds it, on whichever page. */
+const WINDOWS = ["src/ui/features/Workspace/utils/pdfAnalysis.ts"];
 const HOOKS = "useNotices|usePageCorner|useTextMenu|useProtonationMark|useDropSaid";
 
 const files = PAGES.flatMap((dir) =>

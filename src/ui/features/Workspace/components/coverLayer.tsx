@@ -13,6 +13,7 @@ import type { StoreApi } from "zustand";
 import { flushSync, useStore, type RootStore } from "@react-three/fiber";
 import { CANVAS_RESIZE } from "../../../theme/motion";
 import { useEditorStore } from "../store";
+import { columnWidthFor } from "../utils/texts";
 import type { EditorState } from "../store/types";
 import { styleOf } from "../../../../lib/chem/style";
 import { pageBoxes } from "../utils/freePlace";
@@ -105,6 +106,18 @@ export const PAGE_RESIZE = { ...CANVAS_RESIZE, polyfill: SeenBeforeShown as unkn
 export function columnAhead(st: Pick<EditorState, "textsOpen" | "stepListShown" | "conversationShown" | "pdfShown" | "textShown" | "setTableShown" | "columnFilled" | "columnWidth">, width: number): number {
   const open = st.textsOpen && (st.stepListShown || st.conversationShown != null || st.pdfShown != null || st.textShown != null || st.setTableShown != null);
   return open ? (st.columnFilled ? width : st.columnWidth) : 0;
+}
+
+/**
+ * How much of a canvas `width` wide a fit of the view leaves to the column: what it covers, four fifths at the most; and, where it fills
+ * the workspace, what it will cover once it is back beside the canvas - nothing of the page is seen till then. `along`: how far the view
+ * fitted for that is to stand further on, in CSS pixels, as the page goes along by half of what the column gives back (../utils/viewRoom).
+ */
+export function fitCover(st: Pick<EditorState, "cover" | "textsOpen" | "columnFilled" | "pdfShown" | "pdfColumnWidth">, width: number): { cover: number; along: number } {
+  const pdf = st.pdfShown != null;
+  const filled = st.textsOpen && st.columnFilled;
+  const cover = Math.min(filled ? columnWidthFor(width, pdf, pdf ? st.pdfColumnWidth : null) : st.cover, width * 0.8);
+  return { cover, along: filled ? (st.cover - cover) / 2 : 0 };
 }
 
 /**

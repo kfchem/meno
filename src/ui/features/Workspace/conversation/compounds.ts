@@ -12,7 +12,7 @@ import type { WorkspaceDocument } from "../document";
 import type { PdfItem } from "../store/types";
 import { rowNumbers, type CompoundRow } from "../utils/compoundSet";
 import { compoundRowsIn, compoundSetPlace, readCompounds } from "../utils/compoundRowsNow";
-import { indexGoing, indexPlaces, indexProgress, numbersRead } from "../utils/compoundIndex";
+import { analyzedPercent, indexGoing, indexPlaces, indexProgress, indexStopped, numbersRead } from "../utils/compoundIndex";
 import { familyOf } from "../utils/compoundWords";
 import { compoundsFilled, compoundSetAdded, compoundSetOf, compoundsThere } from "../utils/compoundSetPage";
 import { findSet } from "../workflow/flow";
@@ -31,9 +31,11 @@ export const READING_WAIT_MS = 30_000;
 /**
  * PDF `p`'s pages read for their compounds' numbers, as the person's *Compounds as a set* reads them (utils/compoundRowsNow
  * `readCompounds`) - none read again that has been - and waited for till every page has been gone through, or `READING_WAIT_MS` has
- * passed: whether it is still being read. Its reading goes on after, as the person's does.
+ * passed: whether it is still being read. Its reading goes on after, as the person's does. One
+ * the person stopped is not begun again for a call: that is theirs to do.
  */
 export async function readAwhile(p: Pick<PdfItem, "sha256" | "name" | "pages">): Promise<boolean> {
+  if (indexStopped(p.sha256)) return false;
   let stop: ReturnType<typeof setTimeout> | undefined;
   const waited = new Promise<void>((go) => {
     stop = setTimeout(go, READING_WAIT_MS);
@@ -43,7 +45,7 @@ export async function readAwhile(p: Pick<PdfItem, "sha256" | "name" | "pages">):
   } finally {
     clearTimeout(stop);
   }
-  return indexGoing(p.sha256);
+  return indexGoing(p.sha256) && !indexStopped(p.sha256);
 }
 
 /** What putting a PDF's compounds will do: the rows of the numbers named, and where a set made for them goes; the numbers named whose structures could not be read. */
@@ -81,9 +83,12 @@ export async function planCompounds(page: WorkspaceDocument, scope: Scope, args:
   const not = asked.filter((n) => !held.has(n));
   if (not.length) {
     const numbers = not.map((n) => `"${n}"`).join(", ");
+    const so = indexProgress(pdf.sha256);
+    if (indexStopped(pdf.sha256)) {
+      return { ok: false, why: `The person stopped the analysis of the PDF${so ? ` at ${analyzedPercent(so)} %` : ""}, and Meno has found no compound numbered ${numbers} in what was analyzed: only they can go on with it, by Compounds as a set in the PDF's right-click menu` };
+    }
     if (reading) {
-      const so = indexProgress(pdf.sha256);
-      return { ok: false, why: `Meno is still reading the PDF${so ? ` (${so.read} of ${so.of} pages read)` : ""} and has found no compound numbered ${numbers} in it yet: read it again shortly for the numbers it holds` };
+      return { ok: false, why: `Meno is still analyzing the PDF${so ? ` (${analyzedPercent(so)} % so far)` : ""} and has found no compound numbered ${numbers} in it yet: read it again shortly for the numbers it holds` };
     }
     // (the first numbers in the order `read` gives them, the PDF's: ./tools `compoundsRead`)
     const some = [...new Set(indexPlaces(pdf.sha256).map((p) => p.label))].slice(0, 3);

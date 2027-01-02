@@ -9,7 +9,7 @@ import { HELD_FADE_MS, heldShows, type Held } from "./held";
 import { holdProgress } from "../longPress";
 import { HeldLight } from "./HeldLight";
 import { heldParts, heldReach, type HeldParts } from "./heldGroup";
-import { SELECTION_SHADE } from "./selectionShade";
+import { CORNER, SELECTION_SHADE } from "./selectionShade";
 import { UNDER_INK } from "../pageGl/levels";
 
 type Pt = { x: number; y: number };
@@ -73,7 +73,7 @@ export default function HeldGroup2D() {
         </mesh>
       ))}
       {s.parts.boxes.map((b, i) => (
-        <HeldLight key={`gx-${i}`} b={b} at={s.from} held={s.held} now={now} reach={s.reach} />
+        <HeldLight key={`gx-${i}`} b={b} at={s.from} held={s.held} now={now} reach={s.reach} corner={b.words ? CORNER : 0} />
       ))}
     </group>
   );

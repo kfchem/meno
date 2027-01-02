@@ -7,8 +7,9 @@ import { levelStep, restingAt } from "./ringTiming";
 import { useEditor } from "../store";
 import { letterBoxes, type NumbersLit } from "../utils/numbersLit";
 import { useLitShade } from "./litShade";
-import { NO_RAYCAST, SQUARE, usePartFrame } from "./partFrames";
+import { NO_RAYCAST, usePartFrame } from "./partFrames";
 import SelectionShade2D from "./SelectionShade2D";
+import { ROUND, roundLight } from "./roundLight";
 import { POINTED_SHADE } from "./selectionShade";
 
 /** How strongly the light behind lit letters shows: text's (docs/LOOK.md, *Highlights*). */
@@ -44,7 +45,7 @@ export function NumbersLit2D({ places, fs, lit }: { places: CaptionPlaces; fs: n
 
 function NumberLit({ boxes, on, gone }: { boxes: ReturnType<typeof letterBoxes>; on: boolean; gone: () => void }) {
   const invalidate = useThree((st) => st.invalidate);
-  const light = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false }), []);
+  const light = useMemo(() => roundLight(new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false })), []);
   useEffect(() => () => light.dispose(), [light]);
   useEffect(() => invalidate(), [on, invalidate]);
   const lit = useRef(restingAt(0));
@@ -56,7 +57,7 @@ function NumberLit({ boxes, on, gone }: { boxes: ReturnType<typeof letterBoxes>;
   return (
     <>
       {boxes.map((b, i) => (
-        <mesh key={i} args={[SQUARE, light]} position={[(b.x0 + b.x1) / 2, b.y, 0]} scale={[b.x1 - b.x0, b.h, 1]} renderOrder={5} raycast={NO_RAYCAST} />
+        <mesh key={i} args={[ROUND, light]} position={[(b.x0 + b.x1) / 2, b.y, 0]} scale={[b.x1 - b.x0, b.h, 1]} renderOrder={5} raycast={NO_RAYCAST} />
       ))}
     </>
   );

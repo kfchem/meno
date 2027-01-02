@@ -36,6 +36,8 @@ setPlatform({ ...platform(), office: office(desktop) });
 const app = vi.hoisted(() => ({
   ctl: null as unknown,
   deck: null as null | { tabs: Record<string, unknown>; getDocument: (tab: unknown) => unknown },
+  /** The tabs as each drawing of the window had them, by name and kind. */
+  drew: [] as string[],
   drawn: null as unknown,
   /** How many questions came, each of its own. */
   came: 0,
@@ -48,6 +50,10 @@ const app = vi.hoisted(() => ({
   /** The files given to Meno from outside as it starts, and what is on the disk. */
   given: [] as string[],
   disk: {} as Record<string, string>,
+  /** The files still being read, each till what it waits for; who hears that more were given; and what the app menu's Undo was last told. */
+  reading: {} as Record<string, Promise<unknown>>,
+  moreGiven: null as null | (() => void),
+  undoOn: undefined as unknown,
   /** Who hears the app menu's items, and how often the window was told to close. */
   menu: new Set<(e: { payload: unknown }) => void>(),
   windowClosed: 0,
@@ -59,14 +65,15 @@ const app = vi.hoisted(() => ({
 vi.mock("@tauri-apps/api/core", async (real) => ({
   ...(await real<object>()),
   isTauri: () => true,
-  invoke: async (what: string, given?: { path?: string }) => (what === "ole_take_pending" ? app.pending.splice(0) : what === "ole_started_for_office" ? true : what === "true_path_of" ? given!.path : what.startsWith("page_came_back") ? null : what === "kept_apart" ? false : what === "opened_files" ? app.given.splice(0) : what === "page_hold_opens" ? null : []),
+  invoke: async (what: string, given?: { path?: string; undo?: unknown }) => (what === "edit_menu_state" ? void (app.undoOn = given!.undo) : what === "ole_take_pending" ? app.pending.splice(0) : what === "ole_started_for_office" ? true : what === "true_path_of" ? given!.path : what.startsWith("page_came_back") ? null : what === "kept_apart" ? false : what === "opened_files" ? app.given.splice(0) : what === "page_hold_opens" ? null : []),
 }));
-vi.mock("@tauri-apps/plugin-fs", async (real) => ({ ...(await real<object>()), readFile: async (path: string) => new TextEncoder().encode(app.disk[path]) }));
+vi.mock("@tauri-apps/plugin-fs", async (real) => ({ ...(await real<object>()), readFile: async (path: string) => (await app.reading[path], new TextEncoder().encode(app.disk[path])) }));
 vi.mock("./lib/net/network", async (real) => ({ ...(await real<object>()), startNetwork: async () => undefined, applyNetworkSettings: async () => undefined }));
 vi.mock("@tauri-apps/api/event", async (real) => ({
   ...(await real<object>()),
   listen: async (name: string, run: (e: { payload: unknown }) => void) => {
     if (name === "edit-menu") app.menu.add(run);
+    if (name === "opened-files") app.moreGiven = () => run({ payload: null });
     if (name.startsWith("ole-")) app.ole[name] = run;
     return () => void app.menu.delete(run);
   },
@@ -94,7 +101,7 @@ vi.mock("motion/react", async (real) => {
 });
 const none = vi.hoisted(() => async () => ({ default: () => null }));
 vi.mock("./ui/layouts/TopBar", () => ({ default: ({ ctl }: { ctl: unknown }) => ((app.ctl = ctl), null) }));
-vi.mock("./ui/views", async (real) => ({ ...(await real<object>()), Deck: (deck: NonNullable<typeof app.deck>) => ((app.deck = deck), null) }));
+vi.mock("./ui/views", async (real) => ({ ...(await real<object>()), Deck: (deck: NonNullable<typeof app.deck>) => (app.drew.push(Object.values(deck.tabs).map((t) => `${(t as TabInstance).meta.label}: ${(t as TabInstance).content.kind}`).join(", ")), (app.deck = deck), null) }));
 vi.mock("./ui/layouts/QuestionLayer", () => ({ default: ({ children }: { children: unknown }) => children }));
 vi.mock("./ui/layouts/ConfirmDiscard", async () => {
   const { useEffect } = await import("react");
@@ -128,12 +135,12 @@ const collect = runInNewContext("gc") as () => void;
 const Weakly = (globalThis as unknown as { WeakRef: new (of: object) => { deref(): object | undefined } }).WeakRef;
 
 /** Meno's window, as the chemist has it. */
-async function shell() {
+async function shell(opened?: string[]) {
   const at = canvas();
   const root = createRoot(at);
   await act(async () => {
     await root.configure({ gl: { ...nothing, domElement: at } as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never" });
-    root.render(<App />);
+    root.render(<App opened={opened} />);
   });
   unmount = () => act(async () => root.unmount());
   const ctl = () => app.ctl as TabsController;
@@ -170,6 +177,7 @@ beforeEach(() => {
 afterEach(async () => {
   await unmount();
   app.left.length = 0;
+  app.drew.length = 0;
   vi.unstubAllGlobals();
 });
 
@@ -364,6 +372,102 @@ describe("a structure's file, and one whose reader gives a drawing, handed to Me
     const taken: unknown[] = [];
     setFileTaker(id, (files) => taken.push(...files.map((f) => [f.name, f.path])))();
     expect(taken).toEqual([[name, `/w/${name}`]]);
+  });
+});
+
+describe("Meno started by a file", () => {
+  const WORKSPACE = JSON.stringify({ format: "meno-workspace", version: 1, atoms: [{ id: 1, el: "O", x: 0, y: 0 }], bonds: [], arrows: [], pluses: [], molecules3d: [] });
+  /** The tabs in each drawing of the window, each once as they changed, Meno started with the files `disk` has. */
+  const drawn = async (disk: Record<string, string>, given = Object.keys(disk)) => {
+    app.given = [...given];
+    app.disk = disk;
+    const w = await shell(given);
+    await w.waits(50);
+    return app.drew.filter((d, i) => d !== app.drew[i - 1]);
+  };
+
+  it("draws that file's tab first, a text's or a workspace's, and what it holds comes into the same tab: no empty workspace before it", async () => {
+    // (its letters measured, all as wide)
+    Object.assign(document, { createElement: () => ({ getContext: () => ({ measureText: (t: string) => ({ width: 7 * t.length }) }) }) });
+    expect(await drawn({ "/w/notes.md": "# Notes\n" })).toEqual(["notes.md: arriving", "notes.md: workspace"]);
+    const [tab] = Object.values(app.deck!.tabs) as TabInstance[];
+    expect(tab.content.data).toMatchObject({ readFilled: "text", filename: "notes.md" });
+    await unmount();
+    app.drew.length = 0;
+    expect(await drawn({ "/w/a.meno": WORKSPACE, "/w/b.meno": WORKSPACE })).toEqual(expect.arrayContaining(["a.meno: arriving", "a.meno: workspace, b.meno: workspace"]));
+    expect(app.drew.some((d) => d.includes("Workspace:"))).toBe(false);
+  });
+
+  it("is an empty workspace where the file could not be read, or is a structure's, there from the first", async () => {
+    expect(await drawn({ "/w/cut.meno": WORKSPACE.slice(0, 40) })).toEqual(["cut.meno: arriving", "Workspace: workspace"]);
+    await unmount();
+    app.drew.length = 0;
+    expect(await drawn({ "/w/one.mol": "\n  made up\n\n  1  0  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.0000 O   0  0\nM  END\n" })).toEqual(["Workspace: workspace"]);
+  });
+
+  const measured = () => Object.assign(document, { createElement: () => ({ getContext: () => ({ measureText: (t: string) => ({ width: 7 * t.length }) }) }) });
+  /** Meno started by the files of `disk` in `given`, `slow` of them still being read: the window, and that one read. */
+  const reading = async (disk: Record<string, string>, given: string[], slow: string) => {
+    let read!: () => void;
+    app.reading = { [slow]: new Promise<void>((done) => (readAll = read = done)) };
+    app.given = [...given];
+    app.disk = disk;
+    const w = await shell(given);
+    await w.waits(30);
+    return { w, now: () => app.drew[app.drew.length - 1], read: async () => (await w.does(read), await w.waits(30)) };
+  };
+  let readAll = () => {};
+  afterEach(async () => {
+    await act(async () => readAll());
+    app.reading = {};
+  });
+
+  it("its tab is for that file alone: what else comes while it is read has a tab of its own", async () => {
+    measured();
+    const { w, now, read } = await reading({ "/w/slow.md": "# Slow\n", "/w/next.md": "# Next\n" }, ["/w/slow.md"], "/w/slow.md");
+    expect(now()).toBe("slow.md: arriving");
+    const [first] = w.ctl().tabOrder;
+    app.given = ["/w/next.md"];
+    await w.does(() => app.moreGiven!());
+    await w.waits(30);
+    expect(now()).toBe("slow.md: arriving, next.md: workspace");
+    await read();
+    expect(w.ctl().tabOrder.map((id) => (app.deck!.tabs[id] as TabInstance).meta.label)).toEqual(["slow.md", "next.md"]);
+    expect([w.ctl().tabOrder[0], w.ctl().activeId]).toEqual([first, first]);
+  });
+
+  it("leaves no tab waiting once all are read: shut where another workspace is there, whatever is in front left in front", async () => {
+    measured();
+    const { w, now, read } = await reading({ "/w/cut.meno": WORKSPACE.slice(0, 40) }, ["/w/cut.meno"], "/w/cut.meno");
+    await w.does(() => w.ctl().add());
+    const made = w.ctl().activeId;
+    await read();
+    expect(now()).toBe("Workspace: workspace");
+    expect(w.ctl().activeId).toBe(made);
+  });
+
+  it("closed while its file is read, what the file holds comes in a tab of its own", async () => {
+    measured();
+    const { w, now, read } = await reading({ "/w/slow.md": "# Slow\n" }, ["/w/slow.md"], "/w/slow.md");
+    const [first] = w.ctl().tabOrder;
+    await w.does(() => w.ctl().openByKind!("settings", { label: "Settings" }));
+    await w.does(() => w.ctl().close(first));
+    expect(now()).toBe("Settings: settings");
+    await read();
+    expect(now()).toBe("Settings: settings, slow.md: workspace");
+  });
+
+  it.runIf(IS_MAC)("has the app menu's Undo follow what is done in it, as in any tab", async () => {
+    measured();
+    const { w, read } = await reading({ "/w/slow.md": "# Slow\n" }, ["/w/slow.md"], "/w/slow.md");
+    await read();
+    expect(app.undoOn).toBe(false);
+    await w.changes(w.ctl().tabOrder[0]);
+    expect(app.undoOn).toBe(true);
+  });
+
+  it("with no file, begins with an empty workspace", async () => {
+    expect(await drawn({ "/w/notes.md": "# Notes\n" }, [])).toEqual(["Workspace: workspace"]);
   });
 });
 

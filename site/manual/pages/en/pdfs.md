@@ -25,6 +25,7 @@ Double-click a PDF, or choose *Read* on its right-click menu. It opens in a colu
 - Click the page number to go to a page; double-click it to fit the pages to the column's width.
 - A link in a PDF opens only from its right-click menu, in the column and on the page alike: right-click the link and choose *Open link* for a web or mail address, or *Go to page 3* (with its own page number) for a place in the PDF. A click on a link does what a click elsewhere on the PDF does. To come back from a place gone to, press ⌘[ (Alt+← on Windows) or the mouse's back button.
 - *Fill the workspace* (⇧⌘F, or Ctrl+Shift+F) gives the column the whole window; *Back beside the canvas* puts it back.
+- A PDF or a Markdown text that you open from Finder or File Explorer begins that way: in a tab of its own, its pages or words over the whole window. *Back beside the canvas* shows the page, where the file lies as an icon.
 - As the column opens, or its left edge is dragged, the page moves with it: what you saw whole stays whole beside it, made smaller only where it must be. Close the column and the page is back as it was.
 - *Hide texts* closes the column, and the PDF stays on the page. *Show texts*, on the right-click menu of empty space, opens it again.
 
@@ -56,8 +57,9 @@ A paper names its compounds by numbers. Rest the pointer on one in the text - a 
 - Drag the picture onto the page: where Meno read the structure whole, it is put down there, as when it is dragged out of its figure.
 - Click its page to go to the figure in the reading column; the structure is marked there for a moment.
 - A number set plainly, not in bold and not after a word like "compound", brings a card while ⌥ (Alt on Windows) is held with the pointer on it.
-- While Meno is still going through the figures, the card says "Reading this PDF’s figures…". When the number is drawn nowhere in the PDF, it says "No drawing of this compound was found in this PDF."
-- While Meno reads a PDF’s pages for their numbers, a card in the bottom-right corner of the window says so, as "Reading paper.pdf" and "Page 12 of 40". When it is done, the card says so for a few seconds, with any pages that could not be read, and goes. Right-click the card to close it.
+- While Meno is still going through the figures, the card says "Analyzing this PDF’s figures…". When the number is drawn nowhere in the PDF, it says "No drawing of this compound was found in this PDF."
+- While Meno analyzes a PDF’s pages for their numbers, the bottom-right corner of the window says so and how much of it is done, as "Analyzing paper.pdf 35 %". It goes when the analysis is done. If some pages could not be analyzed, a notice says how many.
+- Press *Stop* there to end the analysis. What Meno has found so far stays. To analyze the rest, press *Go on* on the card of a number not found yet, or above the table of the PDF’s compounds.
 
 The card comes in the reading column, and on a PDF shown full size on the page once its words are large enough to read.
 

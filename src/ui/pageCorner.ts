@@ -10,6 +10,7 @@
  * stands in one stack (./CornerStack).
  */
 import { perPage } from "./page";
+import { DURATION, EASE } from "./theme/motion";
 
 /** How far the notices sit from the window's right and bottom edges, in CSS pixels (Tailwind's `3`). */
 export const CORNER_GAP = 12;
@@ -20,13 +21,29 @@ export const NOTICES_WIDTH = 320;
 /**
  * Where the notices' right edge lies, as a distance from the window's right
  * edge: `CORNER_GAP` with nothing there; left of panels `side` wide by the
- * same `CORNER_GAP` - but never so far that they would leave the window
- * `window` wide at its left (a column filling the workspace, a narrow
- * window): there they keep to the window's left edge, by the same gap.
+ * same `CORNER_GAP` - but where a window `window` wide has no room for them
+ * there (a column filling the workspace, a narrow window), they stand in the
+ * window's own corner, over the panel's end.
  */
 export function cornerRight(side: number, window = Number.POSITIVE_INFINITY): number {
   const beside = CORNER_GAP + (Number.isFinite(side) && side > 0 ? side : 0);
-  return Math.max(CORNER_GAP, Math.min(beside, window - CORNER_GAP - NOTICES_WIDTH));
+  return beside + NOTICES_WIDTH + CORNER_GAP <= window ? beside : CORNER_GAP;
+}
+
+/**
+ * The stack `el`, its right edge `by` further from the window's than it was, taken there over a move's time from where it is seen - where
+ * it changed sides, a panel come to have no room beside it or to have it again. Going along with a panel as that slides, a frame's step at
+ * a time, it is at its place at once. Told apart by how far it is: more than its own width, or, in a window `within` wide that leaves it
+ * less to go, more than half of that.
+ */
+export function cornerEased(el: HTMLElement, by: number, within: number): void {
+  const step = Math.min(NOTICES_WIDTH, (within - NOTICES_WIDTH - 2 * CORNER_GAP) / 2);
+  if (!by || !el.animate || Math.abs(by) <= step) return;
+  // (on its way still from the last time: on from where it is seen)
+  const seen = by + (Number.parseFloat(getComputedStyle(el).translate) || 0);
+  const way = el.animate([{ translate: `${seen}px 0` }, { translate: "0 0" }], { duration: DURATION.move * 1000, easing: `cubic-bezier(${EASE.join(",")})` });
+  way.id = "corner";
+  for (const a of el.getAnimations()) if (a !== way && a.id === "corner") a.cancel();
 }
 
 type PageCorner = {
