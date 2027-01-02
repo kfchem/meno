@@ -280,7 +280,7 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
   const halides = dihalideSaid(name);
   const diacid = halides && read(halides.acid);
   if (diacid && "ways" in diacid) {
-    const ways = diacid.ways.flatMap((m) => dihalideOf(m, halides!.halogen) ?? []);
+    const ways = diacid.ways.flatMap((m) => dihalideOf(m, halides!.words));
     if (ways.length) return { ways: once(ways) };
   }
   const text = textOf(name);

@@ -1,12 +1,12 @@
 /**
  * Two acyl groups in one compound: anhydrides and peroxyanhydrides of two acids with one acid group each (P-65.7.1, P-65.7.2, P-65.7.4), written as
- * their acids are, and the halides of an acid with two acid groups (P-65.5.1), read and written by that acid's name. A centre whose letter is another
+ * their acids are, and the halides and pseudohalides of an acid with two acid groups (P-65.5.1, P-65.5.2.1), read and written by that acid's name. A centre whose letter is another
  * one in the acid than in the compound has no name here, as the name would say the acid's.
  */
 import { cipLabels } from "../cip";
 import type { IdentityInput } from "../identity";
 import { CLASS, groupsOf } from "../perception/locantGroups";
-import { DIACYL, DIHALIDES, PSEUDOHALIDES } from "./table/acylWords";
+import { DIACYL, HALIDES, PSEUDOHALIDES, TWO_ALIKE } from "./table/acylWords";
 import { ANHYDRIDE, MADE_WITH, PEROXYANHYDRIDE, THIOANHYDRIDE } from "./table/everyday";
 
 type Draft = (m: IdentityInput) => { name: string; sure: boolean } | { none: string };
@@ -49,7 +49,7 @@ export function sameLetters(m: IdentityInput, part: IdentityInput, from: readonl
 
 /** The acid of one acyl group: its atoms, with the atom `o` beside `c` as its OH, or as what `as` says. */
 function acidOf(m: IdentityInput, c: number, o: number, as: Partial<IdentityInput["atoms"][number]> = { el: "O", hs: 1 }): { acid: IdentityInput; from: number[] } {
-  const other = near(m, o).find((n) => n.to !== c)!.to;
+  const other = near(m, o).find((n) => n.to !== c)?.to ?? -1;
   const from = reached(m, c, [o, other]).sort((p, q) => p - q);
   const at = (i: number) => (i < 0 ? i : from.indexOf(i));
   const atoms = from.map((i) => { const a = m.atoms[i]; return { ...a, ...(i === o ? as : {}), ...(a.tetra ? { tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map(at) } } : {}) }; });
@@ -79,37 +79,11 @@ export function anhydrideWritten(m: IdentityInput, draft: Draft, order: (p: stri
   return { name: `${[...new Set(names.sort(order))].join(" ")} ${(m.atoms[o].el === "S" ? THIOANHYDRIDE : o === x ? ANHYDRIDE : PEROXYANHYDRIDE).word}`, sure: made.every((n) => "sure" in n && n.sure) };
 }
 
-/** The two halogens alike of an acid's two acyl groups with an OH in the place of each, or the other way round. */
-const exchanged = (m: IdentityInput, at: readonly number[], el: string): IdentityInput => ({ ...m, atoms: m.atoms.map((a, i) => (at.includes(i) ? { ...a, el, hs: el === "O" ? 1 : 0 } : a)) });
+/** The class words of what stands on an acyl group, by its atoms. */
+const ON_ACYL: Readonly<Record<string, string>> = { ...HALIDES, ...PSEUDOHALIDES };
 
-/** "Butanedioyl dichloride": null where there are not two such groups alike, or one senior to them, or where the acid's name does not say both. */
-export function dihalideWritten(m: IdentityInput, draft: Draft): Written {
-  const on = m.atoms.flatMap((a, i) => (DIHALIDES[a.el] && near(m, i).length === 1 && acyl(m, near(m, i)[0].to, i) ? [i] : []));
-  const [p, q] = on.map((i) => m.atoms[near(m, i)[0].to].el);
-  if (on.length !== 2 || p !== q || m.atoms[on[0]].el !== m.atoms[on[1]].el || seniorTo(m, p === "C" ? CLASS.carboxylicHalide : CLASS.sulfinylHalide, on)) return null;
-  const acid = exchanged(m, on, "O");
-  const made = sameLetters(m, acid, m.atoms.map((_, i) => i)) ? draft(acid) : null;
-  const ends = made && "name" in made ? DIACYL.find(([end]) => made.name.endsWith(end)) : null;
-  return made && "name" in made && ends ? { name: `${made.name.slice(0, -ends[0].length)}${ends[1]} ${DIHALIDES[m.atoms[on[0]].el]}`, sure: made.sure } : null;
-}
-
-/** The acid a name of two halides is made from, and the halogen: "oxalyl dichloride" is oxalic acid's. */
-export function dihalideSaid(name: string): { acid: string; halogen: string } | null {
-  const halogen = Object.keys(DIHALIDES).find((el) => name.toLowerCase().endsWith(` ${DIHALIDES[el]}`));
-  const group = halogen ? name.slice(0, -DIHALIDES[halogen].length - 1) : "";
-  const ends = DIACYL.find(([, end]) => group.toLowerCase().endsWith(end));
-  return halogen && ends ? { acid: group.slice(0, -ends[1].length) + ends[0], halogen } : null;
-}
-
-/** An acid with the halogen in the place of both its OH; null where it has not two on acyl groups, or where a letter of its name would be another one. */
-export function dihalideOf(m: IdentityInput, halogen: string): IdentityInput | null {
-  const on = m.atoms.flatMap((a, i) => (a.el === "O" && a.hs === 1 && near(m, i).length === 1 && acyl(m, near(m, i)[0].to, i) ? [i] : []));
-  const made = on.length === 2 ? exchanged(m, on, halogen) : null;
-  return made && sameLetters(made, m, m.atoms.map((_, i) => i)) ? made : null;
-}
-
-/** The word of the pseudohalogen that begins with `x`, seen from the acyl group's `c`; null where it is none that stands there to its end. */
-function pseudohalogen(m: IdentityInput, c: number, x: number): string | null {
+/** The class word of the halogen or pseudohalogen that begins with `x`, seen from the acyl group's `c`; null where it is none that stands there to its end. */
+function classWord(m: IdentityInput, c: number, x: number): string | null {
   const row = [x];
   const orders: number[] = [];
   for (let [before, at] = [c, x]; ; ) {
@@ -121,15 +95,60 @@ function pseudohalogen(m: IdentityInput, c: number, x: number): string | null {
     orders.push(on[0].order);
   }
   const bare = row.every((i) => !m.atoms[i].hs && !m.atoms[i].isotope);
-  return bare ? (PSEUDOHALIDES[row.map((i, k) => `${k ? "-=#"[orders[k - 1] - 1] : ""}${m.atoms[i].el}${m.atoms[i].charge ? (m.atoms[i].charge! > 0 ? "+" : "-") : ""}`).join("")] ?? null) : null;
+  return bare ? (ON_ACYL[row.map((i, k) => `${k ? "-=#"[orders[k - 1] - 1] : ""}${m.atoms[i].el}${m.atoms[i].charge ? (m.atoms[i].charge! > 0 ? "+" : "-") : ""}`).join("")] ?? null) : null;
+}
+
+/** The halogens and pseudohalogens on acyl groups: the acyl group's C or S, the first atom on it and the class word. */
+const onAcyls = (m: IdentityInput) => m.bonds.flatMap((b) => [[b.a, b.b], [b.b, b.a]]).flatMap(([c, x]) => {
+  const word = acyl(m, c, x) ? classWord(m, c, x) : null;
+  return word ? [{ c, x, word }] : [];
+});
+
+/** "Butanedioyl dichloride", "butanedioyl bromide chloride", "oxalyl diazide", the two words by the alphabet: null where there are not two such groups, both halogens or both pseudohalogens, or one senior to them, or where the acid's name does not say both. Where two that differ could stand the other way round too, the name reads as both, and is not given. */
+export function dihalideWritten(m: IdentityInput, draft: Draft): Written {
+  const on = onAcyls(m);
+  if (on.length !== 2) return null;
+  const [p, q] = on;
+  const halogens = on.filter((g) => HALIDES[m.atoms[g.x].el]).length;
+  if (m.atoms[p.c].el !== m.atoms[q.c].el || halogens === 1 || seniorTo(m, m.atoms[p.c].el === "C" ? CLASS.carboxylicHalide : CLASS.sulfinylHalide, on.flatMap((g) => [g.c, g.x]))) return null;
+  const one = acidOf(m, p.c, p.x, { el: "O", hs: 1, charge: 0 });
+  const two = acidOf(one.acid, one.from.indexOf(q.c), one.from.indexOf(q.x), { el: "O", hs: 1, charge: 0 });
+  const made = sameLetters(m, two.acid, two.from.map((i) => one.from[i])) ? draft(two.acid) : null;
+  const ends = made && "name" in made ? DIACYL.find(([end]) => made.name.endsWith(end)) : null;
+  if (!made || !("name" in made) || !ends) return null;
+  const words = [p.word, q.word].sort();
+  return { name: `${made.name.slice(0, -ends[0].length)}${ends[1]} ${p.word === q.word ? `${TWO_ALIKE}${p.word}` : words.join(" ")}`, sure: made.sure };
+}
+
+/** The acid a name of two halides or pseudohalides is made from, and their class words: "oxalyl dichloride" is oxalic acid's. */
+export function dihalideSaid(name: string): { acid: string; words: string[] } | null {
+  const [last, before] = name.toLowerCase().split(" ").reverse();
+  const known = Object.values(ON_ACYL);
+  const alike = known.find((w) => last === `${TWO_ALIKE}${w}`);
+  const words = alike ? [alike, alike] : before !== last && known.includes(last) && known.includes(before) ? [before, last] : null;
+  const group = name.slice(0, -(alike ? last : `${before} ${last}`).length - 1);
+  const ends = DIACYL.find(([, end]) => group.toLowerCase().endsWith(end));
+  return words && ends ? { acid: group.slice(0, -ends[1].length) + ends[0], words } : null;
+}
+
+/** An acid with what two class words say in the place of its two OH, each way round; none where it has not two on acyl groups, or where a letter of its name would be another one. */
+export function dihalideOf(m: IdentityInput, words: readonly string[]): IdentityInput[] {
+  const on = m.atoms.flatMap((a, i) => (a.el === "O" && a.hs === 1 && near(m, i).length === 1 && acyl(m, near(m, i)[0].to, i) ? [i] : []));
+  if (on.length !== 2) return [];
+  return (words[0] === words[1] ? [on] : [on, [on[1], on[0]]]).map((places) => places.reduce((made, at, k) => withClass(made, at, words[k]), m)).filter((made) => sameLetters(made, m, m.atoms.map((_, i) => i)));
+}
+
+/** The group a class word says with its first atom in the place of `at`, the others behind all atoms there are. */
+function withClass(m: IdentityInput, at: number, word: string): IdentityInput {
+  const atoms = Object.keys(ON_ACYL).find((k) => ON_ACYL[k] === word)!;
+  const row = [...atoms.matchAll(/([=#]?)([A-Z][a-z]?)([+-]?)/g)].map(([, order, el, sign]) => ({ order: order === "#" ? 3 : 2, atom: { el, hs: 0, charge: sign ? (sign === "+" ? 1 : -1) : 0 } }));
+  const place = (k: number) => (k ? m.atoms.length + k - 1 : at);
+  return { ...m, atoms: [...m.atoms.map((a, i) => (i === at ? { ...a, ...row[0].atom } : a)), ...row.slice(1).map((r) => r.atom)], bonds: [...m.bonds, ...row.slice(1).map((r, k) => ({ a: place(k), b: place(k + 1), order: r.order }))] };
 }
 
 /** "Benzoyl azide", "4-methylbenzene-1-sulfonyl isocyanate" (P-65.5.2.1): the chloride's name with the other class word. Null where there is no such group, more than one, or one senior to it. */
 export function pseudohalideWritten(m: IdentityInput, draft: Draft): Written {
-  const on = m.bonds.flatMap((b) => [[b.a, b.b], [b.b, b.a]]).flatMap(([c, x]) => {
-    const word = acyl(m, c, x) ? pseudohalogen(m, c, x) : null;
-    return word ? [{ c, x, word }] : [];
-  });
+  const on = onAcyls(m).filter((g) => !HALIDES[m.atoms[g.x].el]);
   if (on.length !== 1) return null;
   const [{ c, x, word }] = on;
   if (seniorTo(m, m.atoms[c].el === "C" ? CLASS.carboxylicHalide : CLASS.sulfinylHalide, [c, x])) return null;
