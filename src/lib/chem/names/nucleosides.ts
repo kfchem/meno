@@ -22,7 +22,7 @@ const NUCLEOTIDE = new RegExp(`^(.*?)(?:(\\d)'-)?(${oneOf(NUCLEOTIDES)})(ic acid
 /** One ester said after the name: "5'-(dihydrogen phosphate)", "cyclic 3',5'-phosphate", "3',5'-cyclic phosphate", "2',3',5'-triacetate". */
 const ESTER = new RegExp(`^ (${CYCLIC}[- ])?(${PRIMED})-(${CYCLIC} )?(\\()?(?:(${oneOf(HYDROGENS)}) )?((?!${oneOf(PHOSPHATES)})(?:${oneOf(TIMES)}))?\\(?(${oneOf(PHOSPHATES)}|${CARBONATE}|${oneOf(SUGAR_ESTERS)})\\)*(?= |$)`);
 /** A group on the other end of the phosphates: "5'-(alpha-D-glucopyranosyl dihydrogen diphosphate)", "5'-(3-(...) dihydrogen diphosphate)". */
-const BETWEEN = new RegExp(`^ (\\d)'-\\((?:(\\d)-(?=\\())?([^ ]+yl|\\([^ ]+\\)) (?:(${oneOf(HYDROGENS)}) )?(${oneOf(PHOSPHATES)})\\)(?= |$)`);
+const BETWEEN = new RegExp(`^ (\\d)'-[([{](?:(\\d)-(?=\\())?([^ ]+yl|\\([^ ]+\\)) (?:(${oneOf(HYDROGENS)}) )?(${oneOf(PHOSPHATES)})[)\\]}](?= |$)`);
 /** "bis(dihydrogen phosphate)", which ESTER has as "(dihydrogen bisphosphate)". */
 const TIMES_FIRST = new RegExp(`^( ${PRIMED}-)(bis|tris)\\((${oneOf(HYDROGENS)}) `);
 /** An ester's place joined to the nucleoside's word by a hyphen: "adenosine-5'-monophosphate". */

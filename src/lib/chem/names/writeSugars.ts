@@ -363,9 +363,9 @@ class Sugars {
     const { amide, ester } = this.acid(u);
     if (amide || ester) {
       const end = u.uronic ? (amide ? END.osyluronamide : END.osyluronate) : amide ? END.osylonamide : END.osylonate;
-      return `(${ester && `${ester} `}${this.own(u, end)})`;
+      return this.say.bracketed(`${ester && `${ester} `}${this.own(u, end)}`);
     }
-    return this.neuraminic(u, NEU5AC.group) ?? `(${this.own(u, u.uronic ? END.osyluronicAcid : END.osylonicAcid)})`;
+    return this.neuraminic(u, NEU5AC.group) ?? this.say.bracketed(this.own(u, u.uronic ? END.osyluronicAcid : END.osylonicAcid));
   }
 
   /** The kept name of N-acetylneuraminic acid with nothing else on it (2-Carb-14.2), or null. */
@@ -436,7 +436,7 @@ class Sugars {
     }
     const aglycone = this.aglycone(r, u);
     if (!u.uronic && !u.ulosonic) return [`${aglycone} ${this.core(u, END.oside)}`];
-    if (ester) return [`${ester} (${aglycone} ${this.core(u, END.osid)})${u.uronic ? END.uronateAfter : END.onate}`];
+    if (ester) return [`${ester} ${this.say.bracketed(`${aglycone} ${this.core(u, END.osid)}`)}${u.uronic ? END.uronateAfter : END.onate}`];
     if (u.ulosonic) return [`${aglycone} ${this.core(u, amide ? END.osidonamide : END.osidonicAcid)}`];
     return [`${aglycone} ${this.core(u, amide ? END.osiduronamide : END.osiduronicAcid)}`];
   }

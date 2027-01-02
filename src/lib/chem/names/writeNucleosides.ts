@@ -173,13 +173,13 @@ function named(nucleoside: string, all: readonly Prefix[], hydros: string, phosp
   const after = [...words].map(([key, places]) => {
     const [head, acid] = key.split("|");
     const times = head.startsWith(CYCLIC) || places.length === 1 ? "" : groups.times(places.length, true);
-    return { acid: acid.split(" ").pop()!, text: ` ${head.replace("%", places.map((p) => `${p}'`).join(","))}${times}(${acid})` };
+    return { acid: acid.split(" ").pop()!, text: ` ${head.replace("%", places.map((p) => `${p}'`).join(","))}${times}${groups.bracketed(acid)}` };
   }).sort((p, q) => (p.acid < q.acid ? -1 : 1));
   return `${front}${nucleoside}${after.map((a) => a.text).join("")}`;
 }
 
 const ACID = new RegExp(`^(?:(.*)-)?(\\d'-)(${Object.keys(NUCLEOTIDES).join("|")})${NUCLEOTIDE_ACID}$`);
-const SAID = new RegExp(`\\((.* )?(${Object.keys(HYDROGENS).join("|")}) (${Object.keys(PHOSPHATES).join("|")})\\)$`);
+const SAID = new RegExp(`[([{](.* )?(${Object.keys(HYDROGENS).join("|")}) (${Object.keys(PHOSPHATES).join("|")})([)\\]}])$`);
 /** The name of a nucleotide's ion, `charge` of the hydrogens it says taken from it; null where it says no hydrogens or fewer. */
 export function withoutHydrogens(name: string, charge: number): string | null {
   const acidic = ACID.exec(name);
@@ -189,5 +189,5 @@ export function withoutHydrogens(name: string, charge: number): string | null {
   const left = m ? HYDROGENS[m[2]] - charge : -1;
   if (!m || left < 0) return null;
   const acid = `${m[1] ?? ""}${left ? `${wordOf(HYDROGENS, left)} ` : ""}${m[3]}`;
-  return name.slice(0, m.index) + (acid.includes(" ") ? `(${acid})` : acid);
+  return name.slice(0, m.index) + (acid.includes(" ") ? name[m.index] + acid + m[4] : acid);
 }
