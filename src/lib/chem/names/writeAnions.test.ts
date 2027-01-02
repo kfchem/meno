@@ -148,3 +148,9 @@ describe("the anions of amino acids (P-103.2.4.2)", () => {
     ["sodium L-alaninate", "[Na+].C[C@H](N)C([O-])=O"],
   ])("%s", (name, smiles) => expect(writeNames(input(smiles))).toMatchObject({ names: [{ name, preferred: false }, { preferred: false }] }));
 });
+
+describe("a hydride ion is added only to an atom that has a place for it (P-72.3)", () => {
+  // (carbon, nitrogen and oxygen hold no fifth pair: what the name would mean is no ion)
+  it.each(["methanuide", "1H-inden-1-uide", "benzen-1-uide", "azanuide", "oxidanuide"])("%s is not read", (name) => expect(readName(name)).toHaveProperty("stopped"));
+  it.each([["sulfanuide", "[SH3-]"], ["phosphanuide", "[PH4-]"], ["boranuide", "[BH4-]"]])("%s is", (name, smiles) => expect(ids(name)).toEqual([identity(input(smiles)).text]));
+});

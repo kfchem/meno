@@ -67,7 +67,8 @@ export function recharged(p: Piece, { row, n, locants }: Ending, stop: (said: st
   const charge = row.value! < 0 ? -1 : 1;
   // (a hydride ion comes with its hydrogen, a hydron leaves one, and a hydride gone takes one)
   const hydrogens = row.value === -2 ? 1 : -1;
-  const room = p.open.filter((a) => p.atoms[a].h > 0 && !p.atoms[a].charge);
+  // (and carbon, nitrogen, oxygen and fluorine have no place for one more)
+  const room = p.open.filter((a) => p.atoms[a].h > 0 && !p.atoms[a].charge && !(hydrogens > 0 && /^[CNOF]$/.test(p.atoms[a].el)));
   const at = locants ? locants.map((l) => p.places.get(l) ?? stop(say.noPlace(l, on))) : n === 1 && (room.length === 1 || p.even) ? [room[0]] : [];
   if (!at.length || new Set(at).size < at.length || at.some((a) => !room.includes(a))) return stop(say.nowhere(row.word.replace(/[()]/g, ""), on));
   const next = { ...p, atoms: p.atoms.map((a, i) => (at.includes(i) ? { ...a, charge, h: a.h + hydrogens } : { ...a })) };
