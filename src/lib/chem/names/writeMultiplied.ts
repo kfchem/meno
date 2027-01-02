@@ -74,7 +74,8 @@ export function likeParts(m: IdentityInput, parent: readonly number[], groups: r
 
 /**
  * Whether like parts hang on different atoms of one chain of carbon or of one ring, by single bonds: the preferred name multiplies them however
- * the group between them is numbered, "1,1'-(propane-1,2-diyl)dibenzene" (P-15.3.3.1). Parts about two groups of different kinds, -CH2-NH-, are not meant (P-15.3.4.1.1).
+ * the group between them is numbered, "1,1'-(propane-1,2-diyl)dibenzene" (P-15.3.3.1), and where each is held by a like arm,
+ * "1,1',1''-[benzene-1,2,4-triyltri(propane-3,1-diyl)]tris(4-methylbenzene)" (P-51.3.1). Parts about two groups of different kinds, -CH2-NH-, are not meant (P-15.3.4.1.1).
  */
 export function aboutOneGroup(whole: IdentityInput, parent: readonly number[], groups: readonly number[]): boolean {
   // (parts that differ in configuration alone count as like ones: then the name is not said to be the preferred one either)
@@ -82,24 +83,27 @@ export function aboutOneGroup(whole: IdentityInput, parent: readonly number[], g
   const near = nearOf(m);
   const own = new Set([...parent, ...groups]);
   const ring = (x: number, y: number) => !sideOf(near, x, y);
-  for (const x of parent) for (const { to: y, order } of near[x]) {
-    if (order !== 1 || own.has(y) || m.atoms[y].el === "H") continue;
+  // (the part behind `x`, held by `y`: a like one on the same group as it, or a like one with its arm on the group the arm leads to)
+  const about = (x: number, y: number): boolean => {
     const side = sideOf(near, x, y);
     const mark = side && [...own].every((a) => side.has(a)) ? MARKS.find((el) => ![...side].some((a) => m.atoms[a].el === el)) : null;
-    if (!side || !mark) continue;
+    if (!side || !mark) return false;
     // (the one group: the ring y is in, or the chain of carbon it is in)
     const inRing = near[y].some((n) => ring(y, n.to));
     const one = new Set([y]);
-    if (!inRing && m.atoms[y].el !== "C") continue;
-    for (const a of one) for (const n of near[a]) if (!side.has(n.to) && ring(a, n.to) === inRing && (inRing || (m.atoms[n.to].el === "C" && !near[n.to].some((k) => ring(n.to, k.to))))) one.add(n.to);
-    const text = identity(halfOf(m, side, x, mark)).text;
-    for (const b of m.bonds) for (const [p, q] of [[b.a, b.b], [b.b, b.a]]) {
-      if (b.order !== 1 || side.has(p) || !one.has(q) || one.has(p)) continue;
-      const other = sideOf(near, p, q);
-      if (other && other.size === side.size && identity(halfOf(m, other, p, mark)).text === text) return true;
+    const between = !inRing && m.atoms[y].el !== "C";
+    if (!between) for (const a of one) for (const n of near[a]) if (!side.has(n.to) && ring(a, n.to) === inRing && (inRing || (m.atoms[n.to].el === "C" && !near[n.to].some((k) => ring(n.to, k.to))))) one.add(n.to);
+    const leaving = [...one].flatMap((q) => near[q].filter((n) => n.order === 1 && m.atoms[n.to].el !== "H" && !side.has(n.to) && !one.has(n.to)).map((n) => ({ p: n.to, q })));
+    if (!between) {
+      const text = identity(halfOf(m, side, x, mark)).text;
+      for (const { p, q } of leaving) {
+        const other = sideOf(near, p, q);
+        if (other && other.size === side.size && identity(halfOf(m, other, p, mark)).text === text) return true;
+      }
     }
-  }
-  return false;
+    return leaving.some(({ p, q }) => about(q, p));
+  };
+  return parent.some((x) => near[x].some(({ to: y, order }) => order === 1 && !own.has(y) && m.atoms[y].el !== "H" && about(x, y)));
 }
 
 /** A part of a middle on the way from its centre to a parent: one atom with the oxygens it holds, a chain of so many CH2, or a benzene ring by the place its inner bond is on. */
