@@ -773,6 +773,10 @@ class Writer {
     };
   }
 
+  /** E or Z of the double bond of two atoms, or null. */
+  sideOf(a: number, b: number): string | null {
+    return this.sides.get(this.near[a].find((n) => n.to === b)?.bond ?? -1) ?? null;
+  }
   /** Whether a double bond of stated sides is at one of these atoms. */
   private outside(of: readonly { a: number }[]): boolean {
     return of.some(({ a }) => this.near[a].some((n) => this.sides.has(n.bond)));
@@ -1596,7 +1600,7 @@ const readsBack = (name: string, input: IdentityInput): boolean => {
 
 const groups = (of: IdentityInput) => {
   const w = new Writer(of, false, undefined, true);
-  return { part: (x: number, from: number) => w.part(x, from), times, bracketed, letters: (p: { text: string; plain: boolean; grouped: boolean }) => letters({ ...p, sure: false }) };
+  return { part: (x: number, from: number) => w.part(x, from), times, bracketed, letters: (p: { text: string; plain: boolean; grouped: boolean }) => letters({ ...p, sure: false }), side: (a: number, b: number) => w.sideOf(a, b) };
 };
 
 /** The names of a sugar cut out of a compound, or null where a group that the cut leaves on it has none. */
@@ -1763,10 +1767,23 @@ export type NameKind = "systematic" | "class";
 /** All the names Meno writes for a structure, the one to be given first at the head, no name twice; or why there is none. */
 export type NamesWritten = { names: readonly { name: string; preferred: boolean; kind: NameKind }[] } | { none: string };
 
+/** Whether an aldehyde group stands beside a carbon atom with nitrogen, and one OH group at most on the chain from there: an amino acid's, where a sugar has more. */
+const aminoAldehyde = ({ atoms, bonds }: IdentityInput): boolean => {
+  const on = (a: number, el: string, order?: number) => bonds.flatMap((b) => ((b.a !== a && b.b !== a) || (order && b.order !== order) ? [] : [b.a === a ? b.b : b.a])).filter((x) => atoms[x].el === el);
+  return atoms.some((c, i) => {
+    if (c.el !== "C" || !on(i, "O", 2).length || on(i, "O", 1).length || on(i, "N").length) return false;
+    const near = on(i, "C");
+    if (near.length !== 1 || !on(near[0], "N").length) return false;
+    const chain = [...near];
+    for (const x of chain) for (const y of on(x, "C")) if (y !== i && !chain.includes(y)) chain.push(y);
+    return chain.filter((x) => on(x, "O", 1).length).length < 2;
+  });
+};
+
 /** The name of a structure's class that reads back to it, and what it is made on; null where there is none. */
 export const nameByClass = (input: IdentityInput): ByClass | null =>
-  // (coenzyme A before the nucleoside that is in it)
-  [lipidDrafted, steroidDrafted, aminoDrafted].reduce<ByClass | null>((found, draft) => {
+  // (coenzyme A before the nucleoside that is in it; the aldehyde of an amino acid, P-103.2.8, before the open chain of an aminodeoxy sugar)
+  (aminoAldehyde(input) ? [lipidDrafted, aminoDrafted, steroidDrafted] : [lipidDrafted, steroidDrafted, aminoDrafted]).reduce<ByClass | null>((found, draft) => {
     const made = found ? null : draft(input);
     return made && "name" in made && readsBack(made.name, input) ? made : found;
   }, null);

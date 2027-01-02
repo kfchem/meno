@@ -1,6 +1,6 @@
 /** The ends of sugars' names as they are written (P-102.5.6), each after the stem; `%` is the ring's word, or nothing for a chain. */
 export const SUGAR_ENDS = {
-  ose: "%ose", oside: "%oside", osyl: "%osyl", itol: "itol", enitol: "-1-enitol", ulose: "-2-ul",
+  ose: "%ose", oside: "%oside", osyl: "%osyl", itol: "itol", en: (at: number) => `-${at}-en`, ulose: "-2-ul",
   onicAcid: "onic acid", onate: "onate", onamide: "onamide", lactone: (to: number) => `ono-1,${to}-lactone`,
   uronicAcid: "%uronic acid", uronate: "%uronate", uronamide: "%uronamide",
   osiduronicAcid: "%osiduronic acid", osid: "%osid", uronateAfter: "uronate", osiduronamide: "%osiduronamide",
