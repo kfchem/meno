@@ -158,6 +158,8 @@ function chainWritten(m: IdentityInput, groups: Groups, alone: boolean): string 
       }
       // (a peroxy acid or its ester is not named on the amino acid, P-65.1.4.1, nor is a peroxide of a side chain)
       if (atoms[i].el === "O" && m.atoms[to].el === "O") return near[x].some((n) => carboxyl(n.to)) ? null : "stop";
+      // (on an N outside a ring the acyl group is a pseudoketone's and no ester's, "not azanyl benzoate": P-65.6.3.4.1, P-68.3.1.1.1.2)
+      if (atoms[i].el === "O" && m.atoms[to].el === "N" && near[x].some((n) => carboxyl(n.to)) && !near[to].some((n) => n.to !== x && near[to].some((o) => o.to !== x && o.to !== n.to && hanging(n.to, new Set([to])).has(o.to)))) return null;
       if (from == null && i === end && row.ester) {
         head = `${groups.name(to, x)} `;
         heads.push({ side: "1", text: groups.name(to, x) });

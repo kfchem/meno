@@ -254,8 +254,8 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
             // (an N of a ring there is the ester's group as a carbon is: P-65.6.3.4.1)
             if (z != null && (el(z) === "C" || (el(z) === "N" && inRing[z]))) add({ rank: CLASS.carboxylicEster, name: "ester", built: true, at: on ?? c, carbon: c, atoms: [c, oxo, x], away: z });
             else if (z != null && el(z) === "O") add({ rank: CLASS.carboxylicAcid, name: "peroxy acid", built: false, at: c, atoms: [c, oxo, x] });
-            // (an N of a chain there makes it a pseudoketone: P-65.6.3.4.1)
-            else if (z != null && el(z) === "N") add({ rank: CLASS.ketone, name: "pseudoester", built: false, at: c, atoms: [c, oxo, x] });
+            // (an N of a chain there makes it a pseudoketone, a ketone for a name and its order, P-65.6.3.4.1, P-64.7.2; with no carbon on it none)
+            else if (z != null && el(z) === "N") add(naming && on != null ? { rank: CLASS.ketone, name: "ketone", built: true, at: c, atoms: [c, oxo] } : { rank: CLASS.ketone, name: "pseudoester", built: false, at: c, atoms: [c, oxo, x] });
             else add({ rank: CLASS.carboxylicEster, name: "pseudoester", built: false, at: c, atoms: [c, oxo, x] });
             continue;
           }

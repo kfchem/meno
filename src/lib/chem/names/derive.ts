@@ -17,6 +17,7 @@ import { benzenes } from "./rings";
 import * as say from "./refusals";
 import { beside, structureOf } from "./salts";
 import { fragmentOf, type Row } from "./table";
+import { DIACYL } from "./table/acylWords";
 import { ACID_SIDES, AMIDE_OF, ENDS_IN_ACID, GREEK_LETTERS, HALIDE_OF, ON_GROUPS, TWO_SIDED } from "./table/amino";
 import { ALCOHOL, ANHYDRIDE, PEROXYANHYDRIDE, THIOANHYDRIDE, ENDS_TODAY, ESTER, HYDRATE, HYDROXAMIC, isAcetal, MADE_WITH, MONOHYDRATE, N_OXIDE, OXIDE, PINACOL_ESTER } from "./table/everyday";
 import { textOf, Words } from "./words";
@@ -30,8 +31,10 @@ const added = (m: IdentityInput, atoms: IdentityInput["atoms"], bonds: IdentityI
 const only = <T>(list: T[]): T | null => (list.length === 1 ? list[0] : null);
 
 /** The oxygen of the one ketone or aldehyde. */
-const carbonyl = (m: IdentityInput) =>
-  only(all(m, (i) => m.atoms[i].el === "O" && near(m, i).some((n) => n.order === 2 && m.atoms[n.to].el === "C" && near(m, n.to).every((x) => x.to === i || (m.atoms[x.to].el === "C" && x.order === 1)))));
+const carbonyl = (m: IdentityInput) => only(carbonyls(m));
+/** The oxygens of its ketones and aldehydes. */
+const carbonyls = (m: IdentityInput) =>
+  all(m, (i) => m.atoms[i].el === "O" && near(m, i).some((n) => n.order === 2 && m.atoms[n.to].el === "C" && near(m, n.to).every((x) => x.to === i || (m.atoms[x.to].el === "C" && x.order === 1))));
 
 /** The oxygen of a ketone or an aldehyde given up for the nitrogen of `row`. */
 function onCarbonyl(m: IdentityInput, row: Row): IdentityInput | null {
@@ -67,6 +70,47 @@ function saidToday(name: string, read: (text: string) => Read): Read | null {
     return ways.length ? { ways: once(ways) } : { stopped: { said: say.noDerivative(name.slice(at), name.slice(0, at)), at, to: name.length } };
   }
   return null;
+}
+
+/** The structures of an acid's two OH each on an N, "butanedioyl", "(benzene-1,4-dicarbonyl)", or of another group of two ends, as its name stands before "bis(hydroxylamine)" (P-68.3.1.1.1.2). */
+function onTwoOxygens(group: string, read: (text: string) => Read): IdentityInput[] {
+  const bare = /^[([{](.+)[)\]}]$/.exec(group)?.[1] ?? group;
+  const end = DIACYL.find(([, acyl]) => bare.toLowerCase().endsWith(acyl));
+  const made = read(end ? `${bare.slice(0, -end[1].length)}${end[0]}` : `O,O'-${group}bis(hydroxylamine)`);
+  if ("stopped" in made) return [];
+  if (!end) return made.ways;
+  return made.ways.flatMap((m) => {
+    const on = acidic(m);
+    return on.length !== 2 ? [] : [added({ ...m, atoms: m.atoms.map((a, i) => (on.includes(i) ? { ...a, hs: 0 } : a)) }, on.map(() => ({ el: "N", hs: 2 })), on.map((a, k) => ({ a, b: m.atoms.length + k, order: 1 })))];
+  });
+}
+
+/**
+ * Two oximes: both of one compound, "butane-2,3-dione dioxime", "pentane-2,4-dione bis(O-phenyloxime)" (P-68.3.1.1.2), or of two alike on one group,
+ * "propan-2-one O,O'-butanedioyldioxime", as in "O,O'-(ethane-1,2-diyl)bis(hydroxylamine)" (P-68.3.1.1.1.2).
+ */
+function twoOximes(name: string, read: (text: string) => Read): Read | null {
+  const said = /^(.+) (?:dioxime|bis(?:\((\S+) ?oxime\)|\[(\S+) ?oxime\]|\{(\S+) ?oxime\})|O,O['\u2032]-(\S+)dioxime)$/i.exec(name);
+  if (!said) return null;
+  const [, of, , , , across] = said;
+  const each = said[2] ?? said[3] ?? said[4];
+  const whole = read(of);
+  const base = "stopped" in whole && across ? read(/^(?:di|bis)\((.+)\)$/i.exec(of)?.[1] ?? of.replace(/^di/i, "")) : whole;
+  if ("stopped" in base) return null;
+  const { of: amine, on } = MADE_WITH.oxime;
+  const one = across ? null : read(each ? `${each.startsWith(on) ? "" : on}${each}${amine}` : amine);
+  const reagents = !one ? onTwoOxygens(across, read) : "stopped" in one ? [] : one.ways;
+  const ways = base.ways.flatMap((m) => reagents.flatMap((r) => {
+    const free = all(r, (i) => r.atoms[i].el === "N" && r.atoms[i].hs === 2 && near(r, i).every((x) => r.atoms[x.to].el === "O"));
+    const oxos = carbonyls(m);
+    const size = r.atoms.length;
+    if (across ? free.length !== 2 || oxos.length !== 1 : free.length !== 1 || oxos.length !== 2) return [];
+    // (the later oxygen first, so that the places of the other atoms to come stay)
+    return [across
+      ? condensed(condensed(beside([r, m, m]), [free[1], size + m.atoms.length + oxos[0]]), [free[0], size + oxos[0]])
+      : condensed(condensed(beside([r, r, m]), [size + free[0], 2 * size + oxos[1]]), [free[0], 2 * size + oxos[0]])];
+  }));
+  return ways.length ? { ways: once(ways) } : null;
 }
 
 /** An oxime or a hydrazone with groups of its own, by what the ketone or the aldehyde is condensed with: "acetone O-methyloxime" is of O-methylhydroxylamine. */
@@ -307,7 +351,7 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
   const row = words.at(last, "derivative").find((f) => f.end === name.length)?.row;
   const before = name.slice(0, last - 1);
   if (text.low.endsWith(PINACOL_ESTER.ends)) return derivedRead(`${name.slice(0, -PINACOL_ESTER.ends.length)}${PINACOL_ESTER.acid}${PINACOL_ESTER.ends.replace(/\S+$/, ESTER.word)}`, read, placed);
-  const own = row ? null : withGroups(name, read);
+  const own = row ? null : (twoOximes(name, read) ?? withGroups(name, read));
   if (own) return own;
   const oxygens = row ? null : oxygensAt(words, last, before);
   if (oxygens) return "stopped" in oxygens ? oxygens : placed(before, oxygens);
