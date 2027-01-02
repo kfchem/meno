@@ -5,7 +5,7 @@
  * (P-101.8.1). A parent whose hands no known compound has proved is not written (UNPROVED).
  */
 import type { IdentityInput } from "../identity";
-import { laidOn, placedDoubleBonds, said, type Laid, type Steroid } from "./writeStereoparents";
+import { handsChanged, inLists, laidOn, ofOne, placedDoubleBonds, said, type Laid, type Way } from "./writeStereoparents";
 import { DEHYDRO, NATURAL_PARENTS, TRITERPENES, UNPROVED } from "./table/naturalParents";
 import * as say from "./refusals";
 
@@ -41,57 +41,45 @@ function withoutOne(m: IdentityInput): Laid[] {
   const near = m.atoms.map((_, i) => m.bonds.filter((b) => b.a === i || b.b === i));
   if (m.bonds.length - m.atoms.length < 4 || m.atoms.filter((a, i) => a.el === "C" && near[i].length === 4).length < 4) return [];
   const bare = m.atoms.flatMap((a, on) => (a.el === "C" && (near[on].length === 3 || near[on].length === 2) ? [on] : []));
-  return bare.flatMap((on) => laidOn(m, [{ on }], FIVE_RINGS)).sort((p, q) => p.unlike - q.unlike || Number(q.out[0]) - Number(p.out[0]));
+  return bare.flatMap((on) => laidOn(m, [{ on }], FIVE_RINGS)).sort((p, q) => p.unlike - q.unlike || Number(q.out[0]) - Number(p.out[0]) || FIVE_RINGS.indexOf(p.row) - FIVE_RINGS.indexOf(q.row));
 }
 
 /**
- * A parent that can be numbered from either side, as tropane (1 and 5, 2 and 4, 6 and 7), laid the other way round where its groups have the
- * same places so: hyoscyamine and scopolamine are no mirror images of anything because the first of the two ways came out so. Null where
- * there is no such way, or the structure is the mirror image in every one.
+ * The parent, and the structure with its double bonds where the name has them, in each way it can be laid, in lists: those with the fewest
+ * changes first; or why it has no such name. `either`: the mirror image is named too. Of hyoscyamine and scopolamine, whose parent can be
+ * numbered from either side, one way is the mirror image and the other is not.
  */
-function otherWayRound(m: IdentityInput, l: Laid): { laid: Laid; s: Steroid } | null {
-  const { els, locants, bonds } = l.parent;
-  const near = els.map((_, i) => bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : [])));
-  const placesOf = (atoms: readonly number[]) => atoms.flatMap((a, i) => (m.bonds.some((b) => (b.a === a || b.b === a) && (b.order > 1 || !atoms.includes(b.a === a ? b.b : b.a))) ? [locants[i]] : [])).sort().join();
-  const own = placesOf(l.atoms);
-  const to: number[] = [];
-  const lay = (i: number): { laid: Laid; s: Steroid } | null => {
-    if (i === els.length) {
-      const atoms = to.map((k) => l.atoms[k]);
-      const s = placesOf(atoms) === own ? said(m, { ...l, atoms }, true) : null;
-      return s && !("none" in s) ? { laid: { ...l, atoms }, s } : null;
-    }
-    for (let k = 0; k < els.length; k++) {
-      if (els[k] !== els[i] || to.includes(k) || near[k].length !== near[i].length || near[i].some((n) => n < i && !near[k].includes(to[n]))) continue;
-      to[i] = k;
-      const found = lay(i + 1);
-      if (found) return found;
-      to.length = i;
-    }
-    return null;
-  };
-  return lay(0);
-}
-
-/** The parent, and the structure with its double bonds where the name has them; or why it has no such name. */
-export function naturalOf(m: IdentityInput): { m: IdentityInput; s: Steroid } | { none: string } {
+export function naturalOf(m: IdentityInput, either: boolean): Way[][] | { none: string } {
   // (a bond more than the parent has would make one more ring: corynan is no parent of a yohimban)
   const whole = (l: Laid) => m.bonds.filter((b) => l.atoms.includes(b.a) && l.atoms.includes(b.b)).length === l.parent.bonds.length;
-  const first = laidOn(m, [], WRITTEN).find(whole) ?? withoutOne(m).find(whole);
-  if (!first) return { none: say.noSteroid };
-  const one = said(m, first, true);
-  const round = "none" in one && one.none === say.mirrored ? otherWayRound(m, first) : null;
-  const laid = round?.laid ?? first;
-  const s = round?.s ?? one;
+  const plain = laidOn(m, [], WRITTEN).filter(whole);
+  const all = plain.length ? plain : withoutOne(m).filter(whole);
+  if (!all.length) return { none: say.noSteroid };
+  const changed = (l: Laid) => (either ? handsChanged(m, l) : { n: l.unlike, turned: false });
+  const first = ofOne([...all].sort((p, q) => changed(p).n - changed(q).n));
+  return inLists(first, (l) => changed(l).n, (l) => {
+    if (!changed(l).turned) return laidSo(m, l);
+    const way = laidSo(mirrorOf(m), l);
+    return "none" in way ? way : { ...way, turned: true };
+  });
+}
+
+/** The structure as the name on a parent laid one way has it, or why it has none. */
+function laidSo(m: IdentityInput, laid: Laid): Way | { none: string } {
+  const s = said(m, laid, true);
   if ("none" in s) return s;
   if (laid.row.tail == null) return { m: placedDoubleBonds(m, s), s };
   const { parent, atoms } = laid;
   const own = m.bonds.flatMap((b, i) => (atoms.includes(b.a) && atoms.includes(b.b) ? [i] : []));
   const inParent = (i: number) => parent.bonds.find((b) => [b.a, b.b].every((x) => atoms[x] === m.bonds[i].a || atoms[x] === m.bonds[i].b))?.order ?? 1;
-  const orders = drawings(m).find((d) => own.every((i) => d[i] >= inParent(i)));
-  if (!orders) return { none: say.noName };
-  const more = own.filter((i) => orders[i] > inParent(i)).map((i) => [m.bonds[i].a, m.bonds[i].b].map((a) => s.locants[atoms.indexOf(a)]).sort((p, q) => parseFloat(p) - parseFloat(q))).sort((p, q) => parseFloat(p[0]) - parseFloat(q[0]));
+  // (of the ways its aromatic rings can be drawn the one with the fewest double bonds more than the parent has, and those low)
+  const drawn = drawings(m).filter((d) => own.every((i) => d[i] >= inParent(i))).map((orders) => {
+    const pairs = own.filter((i) => orders[i] > inParent(i)).map((i) => [m.bonds[i].a, m.bonds[i].b].map((a) => s.locants[atoms.indexOf(a)]).sort((p, q) => parseFloat(p) - parseFloat(q)));
+    return { orders, more: pairs.sort((p, q) => parseFloat(p[0]) - parseFloat(q[0]) || parseFloat(p[1]) - parseFloat(q[1])) };
+  }).sort((p, q) => p.more.length - q.more.length || (p.more.flat().map((l, i) => parseFloat(l) - parseFloat(q.more.flat()[i])).find((x) => x) ?? 0));
+  if (!drawn.length) return { none: say.noName };
+  const [{ orders, more }] = drawn;
   const word = Object.entries(DEHYDRO).find(([, n]) => n === 2 * more.length)?.[0];
   if (more.length && (!word || more.some((l) => l.some((x) => !x)))) return { none: say.noName };
-  return { m: { ...m, bonds: m.bonds.map((b, i) => ({ ...b, order: orders[i] })) }, s: { ...s, before: (more.length ? `${more.join()}-${word}${s.before && "-"}` : "") + s.before, dehydro: true } };
+  return { m: { ...m, bonds: m.bonds.map((b, i) => ({ ...b, order: orders[i] })) }, s: { ...s, more: more.flat(), before: (more.length ? `${more.join()}-${word}${s.before && "-"}` : "") + s.before, dehydro: true } };
 }

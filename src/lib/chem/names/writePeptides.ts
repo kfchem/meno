@@ -11,14 +11,17 @@ import type { IdentityInput } from "../identity";
 import { fragmentOf, type Row } from "./table";
 import { ACID_SIDES, AMINO_ACIDS, AMINO_ACYLS, BOTH_HANDS, NO_ACID_END, UNKNOWN_HAND } from "./table/amino";
 
-/** What the writer of names gives for a group: its name as a prefix, and several of them cited with their places; the R or S of a centre, and the word for so many alike. */
+/** What the writer of names gives for a group: its name as a prefix, and several of them cited with their places, and whether such places are the lower ones in the order they are cited; the R or S of a centre, and the word for so many alike. */
 export type Groups = {
   name: (x: number, from: number) => string;
-  cited: (items: { locant: string; x: number; from: number; text?: string }[]) => string;
+  cited: (items: { locant: string; x: number; from: number; text?: string }[]) => { text: string; order: string[] };
+  lower: (p: readonly string[], q: readonly string[]) => number;
   centre: (x: number) => string | undefined;
   times: (n: number) => string;
 };
 type Named = { text: string; residues: number; size?: number };
+/** With the places of its groups: all together, and as they are cited. */
+type Ranked = Named & { rank: string; order: string[] };
 type Item = { locant: string; x: number; from: number; text?: string };
 
 /** The alcohols and aldehydes that are written, each with a centre: what is on the nitrogen of a 2-hydroxyethyl amide is no residue. */
@@ -110,18 +113,20 @@ function chainWritten(m: IdentityInput, groups: Groups, alone: boolean): string 
       });
     }).sort((p, q) => q.way.size - p.way.size);
     // (the largest row that has a name: what would hang on a smaller one is never named, which for a long chain takes long)
-    let best: (Named & { size: number; rank: string }) | null = null;
+    let best: (Ranked & { size: number; row: Row }) | null = null;
     for (const { row, by, way } of lying) {
       if (best && way.size < best.size) break;
       const named = ofRow(row, by, way, from, above);
       // (the OH of a side chain with an O on it is a hydroperoxide or a peroxide, no group of that acid or of a smaller one: P-63.4.1)
       if (named === "stop") return best;
-      if (named && (!best || named.rank < best.rank)) best = { ...named, size: way.size };
+      // (the ring of tyrosine, or of two nitrogens on one carbon either as the acid's own: all places low, then those of the group cited first, P-45.2.3)
+      const first = !best || (named && (named.rank < best.rank || (named.rank === best.rank && row === best.row && (groups.lower(named.order, best.order) || (named.text < best.text ? -1 : 0)) < 0)));
+      if (named && first) best = { ...named, size: way.size, row };
     }
     return best;
   };
 
-  const ofRow = (row: Row, by: string, way: Map<number, number>, from: number | null, above: ReadonlySet<number>): (Named & { rank: string }) | "stop" | null => {
+  const ofRow = (row: Row, by: string, way: Map<number, number>, from: number | null, above: ReadonlySet<number>): Ranked | "stop" | null => {
     const { atoms } = fragmentOf(row);
     const own = new Set(way.values());
     if ([...own].some((i) => above.has(i))) return null;
@@ -185,25 +190,28 @@ function chainWritten(m: IdentityInput, groups: Groups, alone: boolean): string 
     const centres = new Set((fragmentOf(row).centres ?? []).map((c) => c.atom));
     // (the other centres of a residue have letters, P-103.1.3.2.1)
     const marks = [...way].flatMap(([i, x]) => (m.atoms[x].tetra && !centres.has(i) && groups.centre(x) ? [`${atoms[i].locant}${groups.centre(x)}`] : [])).sort();
-    const text = (marks.length ? `(${marks.join()})-` : "") + groups.cited(items);
+    const { text: put, order } = groups.cited(items);
+    const text = (marks.length ? `(${marks.join()})-` : "") + put;
     const letter = by === "1" ? "" : `${Object.entries(ACID_SIDES[row.word]).find(([, l]) => l === by)![0]}-`;
     const word = from == null ? row.word.replace("(e)", "e") : AMINO_ACYLS.find((a) => a.acid === row.word && !a.front && !a.by)!.word;
     const whole = `${text}${text && /^(?:[LD]+-|[\u03b1-\u03c9])/.test(hand + letter + word) ? "-" : ""}${hand}${letter}${word}`;
     const rank = (AMINO_ACYLS.some((a) => a.common && a.acid === row.word) ? "" : "~") + items.map((i) => i.locant).sort().join(" ");
-    return { text: `${head}${before}${before && /^(?:[A-Z\d(]|[\u03b1-\u03c9])/.test(whole) ? "-" : ""}${whole}`, residues, rank };
+    return { text: `${head}${before}${before && /^(?:[A-Z\d(]|[\u03b1-\u03c9])/.test(whole) ? "-" : ""}${whole}`, residues, rank, order };
   };
 
   if (alone) {
     const all = m.atoms.flatMap((_, c) => { const r = carboxyl(c) ? residue(c, null, new Set()) : null; return r && r.residues === 1 ? [r] : []; });
     return all.sort((p, q) => q.size! - p.size! || p.text.length - q.text.length || (p.text < q.text ? -1 : 1))[0]?.text ?? null;
   }
-  let most: Named | null = null;
+  let most: Named | null = null as Named | null;
   // (a carboxyl group that acylates the next residue, or its alcohol or aldehyde, ends the chain only where that one has no name; an acid, an ester or an amide goes before these two)
   const inside = (c: number) => near[c].some((n) => m.atoms[n.to].el === "N" && near[n.to].some((a) => a.to !== c && near[a.to].some((x) => x.to !== n.to && (carboxyl(x.to) || ending(x.to)))));
   const end = (c: number) => carboxyl(c) && !ending(c);
   for (const last of [(c: number) => end(c) && !inside(c), ending, (c: number) => end(c) && inside(c)]) if (!most) m.atoms.forEach((_, c) => {
     const named = last(c) ? residue(c, null, new Set()) : null;
-    if (named && named.residues > (most?.residues ?? 1)) most = named;
+    // (two chains of as many residues, parted by what is none: no rule is followed here, the shorter name is taken, then the first by the alphabet)
+    const more = named && (named.residues - (most?.residues ?? 1) || (most ? most.text.length - named.text.length || (named.text < most.text ? 1 : -1) : 0));
+    if (named && more! > 0) most = named;
   });
   return (most as Named | null)?.text ?? null;
 }

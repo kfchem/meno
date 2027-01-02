@@ -29,12 +29,12 @@ import { sugarDrafted } from "./writeSugars";
 import { ON_OXYGEN } from "./table/sugars";
 import { glycosylDrafted, type Whole } from "./writeGlycosyls";
 import { nucleosideDrafted } from "./writeNucleosides";
-import { mirrorOf, naturalOf } from "./writeNaturalParents";
+import { naturalOf } from "./writeNaturalParents";
 import { ofAminoAcid, onNamedSkeleton } from "./onNamedSkeleton";
 import { MIRROR } from "./table/naturalParents";
 import { SPIROBI } from "./table/fusion";
 import { BRIDGES } from "./table/stereoparents";
-import { placedDoubleBonds, steroidOf, type Steroid } from "./writeStereoparents";
+import { steroidOf, type Steroid, type Way as Laying } from "./writeStereoparents";
 import { SYMBOLS, placesNeeded, placesOf, symbols, withoutIsotopes, type Heavy, type Spot } from "./writeIsotopes";
 import { oxideWritten } from "./writeOxides";
 import { anhydrideWritten, dihalideWritten, pseudohalideWritten } from "./acylPairs";
@@ -162,6 +162,10 @@ function compare(p: readonly number[], q: readonly number[]): number {
   for (let i = 0; i < Math.min(p.length, q.length); i++) if (p[i] !== q[i]) return p[i] - q[i];
   return p.length - q.length;
 }
+/** The numbers of many, those of a group over two places ("4,5-epoxy") each for itself. */
+const ranks = (locants: readonly string[]): number[][] => locants.flatMap((l) => l.split(",")).map(rank);
+/** Of two lists of places the lower at the first difference, a list that ends before the other first. */
+const lower = (p: readonly number[][], q: readonly number[][]): number => p.map((x, i) => (q[i] ? compare(x, q[i]) : 1)).find((d) => d) || p.length - q.length;
 const byLocant = (p: string, q: string) => compare(rank(p), rank(q));
 const byLetters = (p: Part, q: Part) => (letters(p) < letters(q) ? -1 : letters(p) > letters(q) ? 1 : Number(!!q.heavy) - Number(!!p.heavy) || compare(numbers(p), numbers(q)) || (p.text < q.text ? -1 : p.text > q.text ? 1 : 0));
 
@@ -1393,7 +1397,8 @@ class Writer {
   }
 
   /** The semisystematic name on a steroid's parent (./writeStereoparents): its groups, endings and hands, and an ester's words before or after it. */
-  onSteroid(s: Steroid): string {
+  /** Its name on a parent of a class laid one way, and the numbers by which that way is held against another. */
+  onSteroid(s: Steroid): { name: string; by: number[][][] } {
     const on = new Set(s.atoms);
     const inRings = this.m.atoms.map((_, a) => this.near[a].some((n) => this.inRing(a, n.to)));
     const all = groupsOf(this.m.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, charge: a.charge })), this.m.bonds, inRings).filter((g) => !g.atoms.every((a) => on.has(a)));
@@ -1444,6 +1449,7 @@ class Writer {
       }).sort(byLocant);
       if (at.length) endings.push({ word: word("unsaturated", order), n: at.length, locants: at });
     }
+    const hydro = endings.flatMap((e) => e.locants ?? []);
     if (!endings.length && !(s.dehydro && s.tail)) endings.push({ word: s.tail === "" ? bare(word("saturated")) : word("saturated"), n: 1, locants: null });
     // (strychnidin-10-one, aporphine-10,11-diol)
     if (s.tail && !(s.dehydro && suffix?.n === 1 && /^[aeio]/.test(suffix.row.word))) endings.push({ word: s.tail, n: 1, locants: null });
@@ -1458,16 +1464,19 @@ class Writer {
         return l && locant ? [{ locant, l }] : [];
       }),
     ].sort((p, q) => byLocant(p.locant, q.locant));
-    const { text } = cited(items, () => true);
+    const { text, order } = cited(items, () => true);
     const core = s.before + joined(s.word, endings, true);
     const name = (marks.length ? `(${marks.map((k) => k.locant + k.l).join(",")})-` : "") + text + (text && /^(?:\d|a?s-)/.test(core) ? "-" : "") + core;
+    // (P-31.1.4.2, P-31.1.4.3: most principal groups and these low; double bonds said before or after the word; all groups together; then in the order they are cited, P-14.4 (g))
+    const ending = [...(esters.length ? esters.map((g, i) => s.place(g.away!, linked[i])).sort(byLocant) : suffix?.locants ?? [])];
+    const by = [[[-Math.max(principal.length, esters.length)]], ranks(ending), [[hydro.filter((l) => l.includes("(")).length], ...ranks([...hydro, ...(s.more ?? [])]).sort(compare)], ranks(items.map((i) => i.locant!)).sort(compare), ranks(order)];
     if (esters.length) {
       const acid = acids[every.indexOf(esters[0])];
       const grouped = !/^[a-z]+$/.test(acid);
-      return `${name} ${times(esters.length, grouped)}${esters.length > 1 && grouped ? bracketed(acid) : acid}`;
+      return { name: `${name} ${times(esters.length, grouped)}${esters.length > 1 && grouped ? bracketed(acid) : acid}`, by };
     }
     const away = principal.filter((g) => g.away != null).map((g): Item => ({ locant: number(g.carbon ?? g.at) || number(g.at), part: this.part(g.away!, g.atoms.find((x) => this.near[x].some((n) => n.to === g.away))!) }));
-    return away.length ? `${apart(away, true)} ${name}` : name;
+    return { name: away.length ? `${apart(away, true)} ${name}` : name, by };
   }
 
   /** The word of the acid whose oxygen `o` is on `away`: its methyl ester's name, without the methyl. */
@@ -1478,7 +1487,7 @@ class Writer {
     const to = (x: number) => (x < 0 ? x : x === away ? kept.length : kept.indexOf(x));
     const made = drafted({
       atoms: [...kept.map((x) => { const a = this.m.atoms[x]; return a.tetra ? { ...a, tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map(to) } } : a; }), { el: "C", hs: 3 }],
-      bonds: [...this.m.bonds.filter((b) => kept.includes(b.a) && kept.includes(b.b)).map((b) => ({ ...b, a: to(b.a), b: to(b.b), ...("sides" in b ? { sides: undefined } : {}) })), { a: 0, b: kept.length, order: 1 }],
+      bonds: [...this.m.bonds.filter((b) => kept.includes(b.a) && kept.includes(b.b)).map((b) => ({ ...b, a: to(b.a), b: to(b.b), ...(b.stereo ? { stereo: { ...b.stereo, refs: [to(b.stereo.refs[0]), to(b.stereo.refs[1])] as [number, number] } } : {}) })), { a: 0, b: kept.length, order: 1 }],
     });
     const methyl = `${stemOf(1)}${word("valence", 1)} `;
     if ("none" in made || !made.name.startsWith(methyl)) throw new NoName(say.offSteroid);
@@ -1890,11 +1899,11 @@ function peptideDrafted(input: IdentityInput, written = peptideWritten, whole?: 
     if (!lone.has(key)) lone.set(key, writer.part(x, from));
     return lone.get(key)!;
   };
-  const placed = (items: Parameters<Groups["cited"]>[0]) => cited(items.map(({ locant, x, from, text }) => ({ locant, part: text ? { text, plain: false, grouped: true, sure: false } : part(x, from) })), () => true).text;
+  const placed = (items: Parameters<Groups["cited"]>[0]) => cited(items.map(({ locant, x, from, text }) => ({ locant, part: text ? { text, plain: false, grouped: true, sure: false } : part(x, from) })), () => true);
   try {
     // (the parent of the whole needs no name here, so a long chain is no matter of its numbers)
     writer = new Writer(m, false, undefined, true, whole);
-    return written(m, { name: (x, from) => writer.part(x, from).text, cited: placed, centre: (x) => writer.centres.get(x), times: (n) => times(n, false) });
+    return written(m, { name: (x, from) => writer.part(x, from).text, cited: placed, centre: (x) => writer.centres.get(x), times: (n) => times(n, false), lower: (p, q) => lower(ranks(p), ranks(q)) });
   } catch (e) {
     if (e instanceof NoName) return null;
     throw e;
@@ -2041,25 +2050,58 @@ function steroidDrafted(input: IdentityInput, fourOnN: Charges = false): ByClass
   if (none === say.noIons && !fourOnN) return flavyliumByClass(m) ?? ionByClass(m, steroidDrafted);
   if (none) return { none };
   if (m.groups?.length) return { none: say.noConfiguration };
+  const reads = (name: string) => !!fourOnN || readsBack(name, input);
   const s = steroidOf(m);
+  if (!("none" in s)) return onLaid(m, s, "steroid", reads);
+  // (a norlupane has the four rings of a steroid as well)
+  const own = naturalOf(m, s.none === say.noSteroid);
+  if (!("none" in own)) return onLaid(m, own, "terpene or alkaloid", reads);
+  if (s.none !== say.noSteroid) return s;
+  if (own.none !== say.noSteroid) return own;
   try {
-    if ("none" in s) {
-      // (a norlupane has the four rings of a steroid as well)
-      const other = naturalOf(m);
-      const plain = s.none === say.noSteroid || !("none" in other) ? other : s;
-      const turned = "none" in plain && plain.none === say.mirrored && s.none === say.noSteroid;
-      const own = turned ? naturalOf(mirrorOf(m)) : plain;
-      if (!("none" in own)) return { name: (turned ? MIRROR : "") + new Writer(own.m, false, undefined, true).onSteroid({ ...own.s, natural: true }), sure: false, of: "terpene or alkaloid", operations: own.s.operations };
-      if (own.none !== say.noSteroid) return own;
-      const sugar = s.none === say.noSteroid ? carbohydrateDrafted(m) : null;
-      if (!sugar || "none" in sugar) return sugar ?? s;
-      return { name: sugar.names.find((n) => readsBack(n, input)) ?? sugar.names[0], sure: false, of: "sugar", operations: 0 };
-    }
-    return { name: new Writer(placedDoubleBonds(m, s), false, undefined, true).onSteroid(s), sure: false, of: "steroid", operations: s.operations };
+    const sugar = carbohydrateDrafted(m);
+    if (!sugar || "none" in sugar) return sugar ?? s;
+    return { name: sugar.names.find((n) => readsBack(n, input)) ?? sugar.names[0], sure: false, of: "sugar", operations: 0 };
   } catch (e) {
     if (e instanceof NoName) return { none: e.message };
     throw e;
   }
+}
+
+/**
+ * The name on a parent of a class that can be laid in several ways: of those with the fewest changes that give a name, the one with the lowest
+ * numbers (P-31.1.4.2, P-31.1.4.3, P-14.4), then the one that is no mirror image, then the first by the alphabet.
+ * Where that one is not read back (an epoxide's hand on a place whose hand the parent implies) the next is taken.
+ */
+function onLaid(m: IdentityInput, lists: readonly Laying[][], of: ByClass["of"], reads: (name: string) => boolean): ByClass | { none: string } {
+  // (one writer for each way the structure is drawn)
+  const writers = new Map<string, Writer>();
+  const none: string[] = [];
+  let best: ByClass | null = null;
+  for (const ways of lists) {
+    const made = ways.flatMap(({ m: as, s, turned }) => {
+      const key = `${turned} ${as.bonds.map((b) => b.order).join("")}`;
+      try {
+        const writer = writers.get(key) ?? new Writer(as, false, undefined, true);
+        writers.set(key, writer);
+        // (tropinone laid on its parent the other way round is its own mirror image, and no "ent-")
+        const ent = !!turned && identity(as).text !== identity(m).text;
+        const { name, by } = writer.onSteroid(of === "steroid" ? s : { ...s, natural: true });
+        return [{ name: (ent ? MIRROR : "") + name, by, ent, operations: s.operations }];
+      } catch (e) {
+        if (!(e instanceof NoName)) throw e;
+        none.push(e.message);
+        return [];
+      }
+    });
+    made.sort((p, q) => p.by.map((x, i) => lower(x, q.by[i])).find((d) => d) || Number(p.ent) - Number(q.ent) || (p.name < q.name ? -1 : p.name > q.name ? 1 : 0));
+    for (const { name, operations } of made) {
+      const own: ByClass = { name, sure: false, of, operations };
+      if (reads(name)) return own;
+      best ??= own;
+    }
+  }
+  return best ?? { none: none.sort()[0] };
 }
 
 /** The semisystematic name of a steroid, or the name of a carbohydrate, beside the systematic one of `writeName`, or why there is none; no such name is said to be the preferred one (P-100). */

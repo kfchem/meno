@@ -103,7 +103,6 @@ describe("the order", () => {
   });
   it("says neither to be the preferred name, P-100, where there is one of its class", () => {
     const thio = smilesInput("CS[C@@H]1O[C@H](CO)[C@@H](O)[C@H](O)[C@H]1O")!;
-    expect(writeName(thio)).toMatchObject({ preferred: true });
     expect(names(thio).map((n) => [n.kind, n.preferred])).toEqual([["class", false], ["systematic", false]]);
     expect(names(smilesInput("OC(=O)c1ccccc1")!).map((n) => [n.kind, n.preferred])).toEqual([["systematic", true]]);
   });

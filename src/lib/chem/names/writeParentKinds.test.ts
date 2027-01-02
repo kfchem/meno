@@ -45,6 +45,7 @@ describe("a name whose parent the rules choose otherwise", () => {
   ])("%s: not said to be preferred", (_, name, smiles) => expect(written(smiles)).toMatchObject(name ? { name, preferred: false } : { preferred: false }));
 
   it.each([
+    ["a benzene ring on the flavan's ring with O makes it a xanthene", "9-phenyl-9H-xanthene", "c1ccc(cc1)C1c2ccccc2Oc2ccccc12"],
     ["P-66.1.1.3.1.1, an amide is senior to urea", "N-(carbamoylcarbamoyl)propanamide", "CCC(=O)NC(=O)NC(N)=O"],
     ["P-65.6.3.3, sulfur in the ester", "S-ethyl propanethioate", "CCSC(=O)CC"],
     ["P-61.8, an isocyanate", "1-isocyanatopropane", "CCCN=C=O"],

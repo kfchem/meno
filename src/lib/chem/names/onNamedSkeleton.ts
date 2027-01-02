@@ -24,7 +24,7 @@ function reached(near: Near, from: number, by: (a: number, b: number) => boolean
 /** Whether a bond is in a ring of the atoms let through. */
 const ringBond = (near: Near, a: number, b: number, through: (x: number) => boolean = () => true) => reached(near, a, (x, y) => through(y) && !(x === a && y === b) && !(x === b && y === a)).has(b);
 
-type Skeleton = { els: string[]; near: number[][]; /** Its atoms, each after one it is bound to. */ order: number[]; inRing: (a: number, b: number) => boolean; menthane?: boolean };
+type Skeleton = { els: string[]; near: number[][]; /** Its atoms, each after one it is bound to. */ order: number[]; inRing: (a: number, b: number) => boolean; menthane?: boolean; /** The bonds of a flavan's ring with O that are in no other ring of carbon: with a benzene ring there it is a xanthene. */ alone?: [number, number][] };
 function skeletonOf(els: string[], bonds: readonly { a: number; b: number }[]): Skeleton {
   const near: Near = els.map(() => []);
   for (const { a, b } of bonds) { near[a].push({ to: b, order: 1 }); near[b].push({ to: a, order: 1 }); }
@@ -36,7 +36,7 @@ function byWords(words: string): Skeleton {
   const at = new Map<string, number>();
   const put = (l: string) => at.get(l) ?? (at.set(l, at.size), at.size - 1);
   const bonds = words.split(" ").map((w) => w.split(/[-=]/)).map(([a, b]) => ({ a: put(a), b: put(b) }));
-  return skeletonOf([...at.keys()].map((l) => /^[A-Z][a-z]?/.exec(l)?.[0] ?? "C"), bonds);
+  return { ...skeletonOf([...at.keys()].map((l) => /^[A-Z][a-z]?/.exec(l)?.[0] ?? "C"), bonds), ...(at.has("8a") ? { alone: [[at.get("2")!, at.get("3")!], [at.get("3")!, at.get("4")!]] as [number, number][] } : {}) };
 }
 function named(name: string, out: readonly string[] = []): Skeleton {
   const p = stereoparentOf(name, [])!;
@@ -66,8 +66,9 @@ export function onNamedSkeleton(m: IdentityInput): boolean {
     if ([...new Set(s.els)].some((el) => count(have, el) < count(s.els, el))) return false;
     const on = new Map<number, number>();
     const fits = () => {
-      if (s.els.length > SMALL) return true;
       const image = new Set(on.values());
+      if (s.alone?.some(([x, y]) => reached(near, on.get(x)!, (p, q) => !(p === on.get(x) && q === on.get(y)) && (q === on.get(y) || (!image.has(q) && have[q] !== "O"))).has(on.get(y)!))) return false;
+      if (s.els.length > SMALL) return true;
       const ring = s.order.filter((x) => s.near[x].some((y) => s.inRing(x, y))).map((x) => on.get(x)!);
       if (s.menthane && m.bonds.filter((b) => b.order !== 1 && ring.includes(b.a) && ring.includes(b.b)).length > 2) return false;
       return [...reached(near, ring[0], (x, y) => ringBond(near, x, y))].every((x) => image.has(x));
