@@ -41,6 +41,8 @@ describe("a name whose parent the rules choose otherwise", () => {
     ["an isoflavan (Table 10.1)", "3-(2H-1,3-benzodioxol-5-yl)-3,4-dihydro-2H-1-benzopyran", "C1C(COc2ccccc12)c1ccc2OCOc2c1"],
     ["a flavan (Table 10.1)", "2-phenyl-3,4-dihydro-2H-1-benzopyran", "c1ccc(cc1)C1CCc2ccccc2O1"],
     ["two phenylpropanes joined at their middles (Table 10.1)", "4-(2,3-dimethyl-4-phenylbutyl)phenol", "CC(Cc1ccccc1)C(C)Cc1ccc(O)cc1"],
+    ["four units in a chain from the carbon of a urea: an amide by replacement is senior (P-51.4.1.3)", "N-{2-[2-(2-methoxyethoxy)ethoxy]ethyl}-N'-methylurea", "CNC(=O)NCCOCCOCCOC"],
+    ["four from the carbon of a carbamate, an ester by replacement", "ethyl {2-[2-(2-methoxyethoxy)ethoxy]ethyl}carbamate", "CCOC(=O)NCCOCCOCCOC"],
     ["two phenylpropanes joined by an oxygen (Table 10.1)", "1-phenyl-2-(4-propylphenoxy)propan-1-ol", "CCCc1ccc(cc1)OC(C)C(O)c1ccccc1"],
   ])("%s: not said to be preferred", (_, name, smiles) => expect(written(smiles)).toMatchObject(name ? { name, preferred: false } : { preferred: false }));
 
@@ -49,6 +51,7 @@ describe("a name whose parent the rules choose otherwise", () => {
     ["P-66.1.1.3.1.1, an amide is senior to urea", "N-(carbamoylcarbamoyl)propanamide", "CCC(=O)NC(=O)NC(N)=O"],
     ["P-65.6.3.3, sulfur in the ester", "S-ethyl propanethioate", "CCSC(=O)CC"],
     ["P-61.8, an isocyanate", "1-isocyanatopropane", "CCCN=C=O"],
+    ["P-51.4.1.1, three units in each chain from a urea's carbon, and both are never one chain", "N,N'-bis[2-(2-methoxyethoxy)ethyl]urea", "COCCOCCNC(=O)NCCOCCOC"],
     ["P-51.4.1, three units", "3-{[ethoxy(hydroxy)phosphoryl]methoxy}propanoic acid", "CCOP(=O)(O)COCCC(=O)O"],
     ["P-51.4.1.1, three oxygens, the alcohol's own not one of them", "2-[2-(2-propoxyethoxy)ethoxy]ethan-1-ol", "CCCOCCOCCOCCO"],
     ["P-51.4.1.1, the ester's and the phosphate's own are no units", "ethyl (diethoxyphosphoryl)acetate", "CCOC(=O)CP(=O)(OCC)OCC"],

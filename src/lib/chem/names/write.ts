@@ -222,7 +222,7 @@ function joined(start: string, endings: readonly Ending[], stem: boolean): strin
 /** Whether its two centres are R and S: like ones are senior (P-44.4.1.12.2). */
 const centresOf = (p: Named) => p.marks.replace(/[EZ]/g, "");
 const unlike = (p: Named) => (/^(RS|SR)$/.test(centresOf(p)) ? 1 : 0);
-type Named = Part & { count: number; set: number[][]; order: number[][]; hands: number[]; marks: string; chain: string; /** The places of its isotopes, and of the groups that have any (P-82.5.2). */ nuclides: number[][][] };
+type Named = Part & { count: number; set: number[][]; order: number[][]; /** R before S, of the centres there are without isotopes, then of those they make (P-82.5.1). */ hands: number[][]; marks: string; chain: string; /** The places of its isotopes, and of the groups that have any (P-82.5.2). */ nuclides: number[][][] };
 
 /** More atoms than this are not named: every atom is held against every other to find the like ones. */
 const MOST_ATOMS = 1000;
@@ -236,6 +236,8 @@ class Writer {
   private readonly near: { to: number; order: number; bond: number }[][];
   readonly centres = new Map<number, string>();
   private readonly sides = new Map<number, string>();
+  /** The centres there would not be without the isotopes: numbered after these (P-82.5.1). */
+  private readonly byIsotopes: ReadonlySet<number>;
   /** The bonds an aromatic ring may have single or double, once they are asked for. */
   private either?: ReadonlySet<string>;
   readonly naming: Naming;
@@ -264,9 +266,11 @@ class Writer {
         // (a hand drawn whose letter hangs on one not drawn: a name without it would leave it out)
         if (i < own && "why" in r && r.why === "open") throw new NoName(say.noConfiguration);
       }
+    const without = heavy && this.centres.size ? cipLabels({ ...m, groups: undefined }).centres : null;
+    this.byIsotopes = new Set(without ? [...this.centres.keys()].filter((i) => !stated(without.get(i) ?? {})) : []);
     this.saidAt = seen.placed;
     if (seen.linked != null) this.mark = m.atoms.length - 1;
-    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, prefixed: seen.prefixed, only: seen.only, linked: seen.linked, apart, orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: this.centres, bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants), cage ? undefined : (atoms, number) => this.bridgedPart(atoms, number), cage ? (atoms, locants) => this.fusedName(atoms, locants) : undefined);
+    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, prefixed: seen.prefixed, only: seen.only, linked: seen.linked, apart, orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: new Map([...this.centres].filter(([i]) => !this.byIsotopes.has(i))), bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants), cage ? undefined : (atoms, number) => this.bridgedPart(atoms, number), cage ? (atoms, locants) => this.fusedName(atoms, locants) : undefined);
     const why = "stopped" in naming ? (typeof naming.stopped === "object" ? say.noClass(naming.stopped.name) : naming.stopped === "charge" ? say.noIons : naming.stopped === "not built" ? say.noRing : say.tooLarge) : null;
     // (on a parent of a class the rings need no name of their own, but a group's do)
     if (why && !parented) throw new NoName(why);
@@ -821,16 +825,17 @@ class Writer {
         const l = this.sides.get(n.bond);
         const to = at.findIndex((p) => p.a === n.to);
         if (!l || n.to === from || (to >= 0 && to < i)) return [];
-        return [{ locant: to > i + 1 && to < size && locant ? at[to].locant : locant, l, out: to < 0 || to >= size }];
+        return [{ locant: to > i + 1 && to < size && locant ? at[to].locant : locant, l, out: to < 0 || to >= size, late: false }];
       });
-      return [...(own ? [{ locant, l: own, out: false }] : []), ...sides];
+      return [...(own ? [{ locant, l: own, out: false, late: this.byIsotopes.has(a) }] : []), ...sides];
     }).sort((p, q) => byLocant(p.locant || "1", q.locant || "1"));
     // (a letter without a number could be taken for a double bond of the chain or ring itself: then there is no name, but for the rings that are aromatic by their word)
     const ofItsOwn = way?.atoms.some((a) => this.near[a].some((n) => n.order === 2 && way.atoms.includes(n.to)));
     if (size && marks.some((k) => !k.locant) && ofItsOwn && (way!.kind !== "ring" || /hydro|-en|ep|oc|on|ec/.test(core.replace(/carbo.*$/, ""))) && this.outside(at.slice(size))) throw new NoName(say.noConfiguration);
     const between = text && /^(?:[\d\u03bb]|a?s-)/.test(core) ? "-" : "";
     const own = this.heavy ? this.spotted(spots, inside, from, ending) : [];
-    const needed = !!this.heavy && placesNeeded(this.heavy, own);
+    // (and all places are said where the part has any without its isotopes, P-82.6.2: "1,1,1-trifluoro(2-2H1)ethane")
+    const needed = !!this.heavy && (/\d/.test(core.replace(/\[[^\]]*\]/g, "")) || items.some((i) => /^\d/.test(i.locant) && placed(i.locant)) || placesNeeded(this.heavy, own));
     const symbol = this.heavy ? symbols(this.heavy, own, needed, byLocant) : "";
     const heavyItems = items.filter((i) => i.part.heavy).map((i) => i.locant);
     const nuclides = (this.heavy ? placesOf(this.heavy, own) : [[]]).map((l, i) => (i ? l : [...l, ...heavyItems]).map(rank).sort(compare));
@@ -855,13 +860,13 @@ class Writer {
       plain: !grouped && !hand && !/\d/.test(core) && (prefix || !/[\s-]/.test(core)),
       grouped,
       // (of an amide without a place no name of the text shows the brackets)
-      sure: items.every((i) => i.part.sure) && !(enclosed && spots.some((s) => !way?.atoms.includes(s.atom))) && !marks.some((k) => k.out) && !(symbol && /hydro|\[|-[\d,]*(?:[ab]\b|bi)/.test(core)),
+      sure: items.every((i) => i.part.sure) && !(enclosed && spots.some((s) => !way?.atoms.includes(s.atom))) && !marks.some((k) => k.out) && !/[(,]N/.test(symbol) && !(symbol && !needed && items.some((i) => placed(i.locant))) && !(symbol && /hydro|\[|-[\d,]*(?:[ab]\b|bi)/.test(core)),
       heavy: !!symbol || items.some((i) => i.part.heavy) || [...ending].some((a) => this.heavy?.at.has(a)),
       nuclides,
       count: items.length,
       set: items.map((i) => rank(i.locant)).sort(compare),
       order: order.map(rank),
-      hands: marks.map((k) => (/[RrZ]/.test(k.l) ? 0 : 1)),
+      hands: [false, true].map((late) => marks.filter((k) => k.late === late).map((k) => (/[RrZ]/.test(k.l) ? 0 : 1))),
       marks: marks.map((k) => k.l).join(""),
       chain: way ? [...way.atoms].sort((p, q) => p - q).join() : "",
     };
@@ -888,7 +893,7 @@ class Writer {
     const lists = (p: number[][], q: number[][]) => p.map((x, i) => (q[i] ? compare(x, q[i]) : 0)).find((d) => d) ?? 0;
     const by = (p: Named, q: Named) => q.count - p.count || lists(p.set, q.set) || lists(p.order, q.order);
     const nuclides = (p: Named, q: Named) => p.nuclides.map((n, i) => lists(n, q.nuclides[i] ?? [])).find((x) => x) ?? 0;
-    const sorted = [...all].sort((p, q) => by(p, q) || (letters(p) < letters(q) ? -1 : letters(p) > letters(q) ? 1 : 0) || unlike(p) - unlike(q) || compare(p.hands, q.hands) || nuclides(p, q) || (p.text < q.text ? -1 : 1));
+    const sorted = [...all].sort((p, q) => by(p, q) || (letters(p) < letters(q) ? -1 : letters(p) > letters(q) ? 1 : 0) || unlike(p) - unlike(q) || compare(p.hands[0], q.hands[0]) || nuclides(p, q) || compare(p.hands[1], q.hands[1]) || (p.text < q.text ? -1 : 1));
     const first = sorted[0];
     // (chains that differ in configuration alone: built for double bonds, and for up to two centres each beside the same double bonds; not for a stated centre against one that is not, P-44.4.1.12)
     const built = (p: Named) => p.marks.length === first.marks.length && /^[RS]{0,2}$/.test(centresOf(p)) && (!centresOf(p) || p.marks.replace(/[^EZ]/g, "") === first.marks.replace(/[^EZ]/g, ""));
@@ -1044,9 +1049,15 @@ class Writer {
     const lone = !!this.heavy && ((needed && all === 0 && !groups.length && w.atoms.filter((a) => this.heavy!.at.has(a)).length === 1 && (size === 2 || (w.kind === "ring" && this.oneKind(w)))) || (!!own && !groups.length && own.at.some((a) => !w.atoms.includes(a) && this.m.atoms[a].el === "C")));
     // (a bridged fused ring with its indicated hydrogen at the suffix's own place: a lower place may have it, the suffix then with added hydrogen, and which is first is not settled here: P-14.4, P-14.7)
     const atSuffix = !!ring && /hydro/.test(ring.before) && /\dH-\d+[a-z]*,\d+[a-z]*-/.test(ring.before + ring.word) && groups.some((g) => { const place = w.locants[w.atoms.indexOf(g.at)]; return String(place) !== "1" && new RegExp(`(^|[^\\da-z])${place}H[-,]`).test(ring.before + ring.word); });
+    // (beside hydro prefixes an indicated hydrogen stands where an ending or the free valence is, P-58.2.3.1.1, and else at no atom of two rings, P-58.2.1.2: written lowest here but for an oxo group's, and not said where that is another place)
+    const indicated = ring && /hydro/.test(ring.before) ? [...(ring.before + ring.word).matchAll(/(?:^|[-,])(\d+[a-z]?)H(?=[-,])/g)].map((h) => h[1]) : [];
+    const bearing = w.atoms.filter((a) => this.near[a].some((n) => n.to === from || groups.some((g) => (g.carbon === n.to || g.at === n.to || (g.at === a && g.atoms.includes(n.to))) && !w.atoms.includes(n.to))));
+    const placeOf = (a: number) => String(w.locants[w.atoms.indexOf(a)]);
+    const loose = indicated.filter((h) => !bearing.some((a) => placeOf(a) === h));
+    const elsewhere = loose.some((h) => /[a-z]/.test(h)) || (loose.length > 0 && bearing.some((a) => !indicated.includes(placeOf(a)) && !this.near[a].some((n) => n.order === 2)));
     // (adamantane and cubane with one place taken: the same compound with its descriptors and without, and no name of the text shows which is said, P-93.5)
     const needless = cage && !!own && w.atoms.some((a) => this.centres.has(a)) && w.atoms.filter((a) => this.near[a].some((n) => !w.atoms.includes(n.to) && this.m.atoms[n.to].el !== "H")).length === 1;
-    const doubt = atSuffix || needless || lone || dial || (!!end && !!ring && !fused && !w.rings && !cage && size > 3 && all === 1 && this.oneKind(w)) || (cage && !!own && size === 8 && all === 1) || (!!ring && groups.length > 0 && /hydro/.test(ring.before) && /\dH-/.test(ring.before + ring.word) && this.otherSide(w, groups)) || (fused && from != null && /hydro/.test(ring!.before) && /\dH-/.test(ring!.before));
+    const doubt = atSuffix || elsewhere || needless || lone || dial || (!!end && !!ring && !fused && !w.rings && !cage && size > 3 && all === 1 && this.oneKind(w)) || (cage && !!own && size === 8 && all === 1) || (!!ring && groups.length > 0 && /hydro/.test(ring.before) && /\dH-/.test(ring.before + ring.word) && this.otherSide(w, groups)) || (fused && from != null && /hydro/.test(ring!.before) && /\dH-/.test(ring!.before));
     // (trimethylsilanol, dimethylsilanediol, 1,1,1-trimethylsilanamine: P-63.1.3, P-68.2.5, P-62.2.1.2; of several N no name of the text shows both ways of the numbers)
     const onSilicon = w.kind === "atom" && this.m.atoms[w.atoms[0]].el === "Si" && (groups.every((g) => g.rank === CLASS.hydroxy) || (groups.length === 1 && groups[0].rank === CLASS.amine));
     const other = w.kind === "atom" && this.m.atoms[w.atoms[0]].el !== "C" && (!(groups.length === 0 || onSilicon) || hydrideUnsettled(this.m, w.atoms[0], true, () => true));
@@ -1236,7 +1247,14 @@ class Writer {
       const ends = mayEnd(i) ? 0 : Number.NEGATIVE_INFINITY;
       return own + Math.max(ends, ...this.near[i].filter((n) => n.to !== last && chain(n.to)).map((n) => along(n.to, i, last)));
     };
-    return this.m.atoms.some((_, i) => chain(i) && mayEnd(i) && along(i) > 3);
+    // (the carbon of a urea or a carbamate may end such a chain as the carbon of its amide or ester, one of its N or O in the chain: an amide is senior to urea, P-51.4.1.3)
+    const fromIt = (g: Group) => this.near[g.at].some((n) => {
+      if (n.order !== 1 || !out.delete(n.to)) return false;
+      const units = along(g.at);
+      out.add(n.to);
+      return units > 3;
+    });
+    return this.m.atoms.some((_, i) => chain(i) && mayEnd(i) && along(i) > 3) || own.some((g) => [CLASS.urea, CLASS.carbonicAcid, CLASS.carbonicEster].some((r) => r === g.rank) && fromIt(g));
   }
 
   /** Where the preferred name may be of a kind not built: every bond of a ring double, two amines on one carbon, and a methanediimine with one group, whose place the text does not show (P-62.3.1.4). */
@@ -1415,7 +1433,9 @@ class Writer {
     const lettersTwice = w.principal.length > 1 && w.principal[0].rank === CLASS.thioAcid && w.principal[0].atoms.some((x) => this.m.atoms[x].el === "O");
     // (an imidic acid of one carbon with a group on it too is one of carbonic acid's family, P-65.2.1.4, whose word this is not)
     const carbonic = w.atoms.length === 1 && this.near[w.atoms[0]].length > 2 && w.principal.some((g) => g.rank === CLASS.imidicAcid || g.rank === CLASS.imidicEster);
-    const sure = best.sure && !carbonic && !((w.rings && inRings) || (this.hung && w.kind === "ring")) && !multiplied && !this.byReplacement(w.principal) && !this.otherParent(w, best.text) && !this.phaneLike() && !(acids > 1 && w.principal.length < acids && acids >= 2 * w.principal.length) && !lettersTwice && !(this.sulfonylOnRing() && (w.principal[0]?.rank ?? CLASS.ketone) >= CLASS.ketone);
+    // (where the ending has a number the N has it raised in the one name of the text, N2-hydroxy-1H-pyrrole-2-carboximidic acid, P-65.1.3.3.1)
+    const raised = /\d[a-z']*-[a-z ]+$/.test(best.text) && w.principal.some((g) => (g.rank === CLASS.imidicAcid || g.rank === CLASS.imidicEster) && g.carbon != null && !w.atoms.includes(g.carbon) && g.atoms.some((x) => this.m.atoms[x].el === "N" && this.near[x].length > 1));
+    const sure = best.sure && !carbonic && !raised && !((w.rings && inRings) || (this.hung && w.kind === "ring")) && !multiplied && !this.byReplacement(w.principal) && !this.otherParent(w, best.text) && !this.phaneLike() && !(acids > 1 && w.principal.length < acids && acids >= 2 * w.principal.length) && !lettersTwice && !(this.sulfonylOnRing() && (w.principal[0]?.rank ?? CLASS.ketone) >= CLASS.ketone);
     if (!w.principal.some((g) => g.away != null)) return { name: best.text, sure, way: w, bare: !best.count };
     // (an ester's groups are words of their own before the acid's, in alphanumerical order: P-65.6.3.3)
     const itemsOf = (way: Way) => way.principal.flatMap((g): Item[] => {

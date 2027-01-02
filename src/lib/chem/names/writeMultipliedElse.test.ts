@@ -14,12 +14,21 @@ it.each([
   ["OC(=O)CCCCc1cccnc1CCCCC(=O)O", "5-[2-(4-carboxybutyl)pyridin-3-yl]pentanoic acid"],
   // the two phenyl groups on one chain, though the ring with fluorine has more on it
   ["Fc1ccc(cc1)C(C)(c1ccccc1)Cc1ccccc1", "1-(1,2-diphenylpropan-2-yl)-4-fluorobenzene"],
+  // each held by a like arm on one ring, a chain or a chain and an oxygen (P-51.3.1)
+  ["Clc1ccc(CCc2cc(F)ccc2CCc2ccc(Cl)cc2)cc1", "1,2-bis[2-(4-chlorophenyl)ethyl]-4-fluorobenzene"],
+  ["Clc1ccc(COc2ccc(C)c(OCc3ccc(Cl)cc3)c2)cc1", "2,4-bis[(4-chlorophenyl)methoxy]-1-methylbenzene"],
+  // about one carbon with four arms, which no name of the text multiplies (P-51.3.2.1)
+  ["Clc1ccc(CC(Cc2ccc(Cl)cc2)(Cc2ccc(Cl)cc2)Cc2ccc(Cl)cc2)cc1", "1,1',1'',1'''-[methanetetrayltetrakis(methylene)]tetrakis(4-chlorobenzene)"],
 ])("%s is not said to be preferred", (smiles, name) => expect(written(smiles)).toEqual([[name, false]]));
 
 describe("what keeps its claim", () => {
   it.each([
     // parts that are not alike
     ["Fc1ccc(cc1)CCCc1ccccc1", "1-fluoro-4-(3-phenylpropyl)benzene"],
+    // like rings on a senior ring, which is the parent (P-44.2.1)
+    ["Clc1ccc(CCc2cccnc2CCc2ccc(Cl)cc2)cc1", "2,3-bis[2-(4-chlorophenyl)ethyl]pyridine"],
+    // like rings whose arms are not alike
+    ["Clc1ccc(COc2ccc(C)c(CCc3ccc(Cl)cc3)c2)cc1", "2-[2-(4-chlorophenyl)ethyl]-4-[(4-chlorophenyl)methoxy]-1-methylbenzene"],
     // the chain between them has the ending, so the rings are groups on it
     ["OC(CC(C)c1ccccc1)c1ccccc1", "1,3-diphenylbutan-1-ol"],
   ])("%s", (smiles, name) => expect(written(smiles)).toEqual([[name, true]]));
