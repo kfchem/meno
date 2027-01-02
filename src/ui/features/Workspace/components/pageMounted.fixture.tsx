@@ -51,6 +51,7 @@ import NearlyNotes2D from "./NearlyNotes2D";
 import Selection2D from "./Selection2D";
 import Shapes2D from "./Shapes2D";
 import SnapArc2D from "./SnapArc2D";
+import PropertyChips2D from "./PropertyChips2D";
 import StackChips2D from "./StackChips2D";
 import StackSwap2D from "./StackSwap2D";
 import StrokeStart2D from "./StrokeStart2D";
@@ -117,6 +118,7 @@ export const DRAWN_PARTS: Record<string, (m: Model) => ReactNode> = {
   Guides2D: () => <Guides2D />,
   StackSwap2D: () => <StackSwap2D />,
   StackChips2D: () => <StackChips2D />,
+  PropertyChips2D: () => <PropertyChips2D />,
   MagnifiedMarks2D: () => <MagnifiedMarks2D />,
   FigureNotes2D: () => <FigureNotes2D />,
   SchemeNotes2D: () => <SchemeNotes2D />,

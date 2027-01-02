@@ -689,6 +689,10 @@ export const createModelSlice = (
       );
   },
 
+  setPropertiesShown: (atoms: readonly number[], show: boolean) => {
+    doc.edit(show ? "show properties" : "hide properties", (d) => ops.setPropertiesShown(d, atoms, show));
+  },
+
   setStereoShown: (of: Parameters<typeof ops.setStereoShown>[1], show: boolean) => {
     doc.edit(show ? "show R/S" : "hide R/S", (d) => ops.setStereoShown(d, of, show));
   },

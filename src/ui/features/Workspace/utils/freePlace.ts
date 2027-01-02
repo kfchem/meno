@@ -1,5 +1,6 @@
 import { arrowBox, besidesBoxes, captionBox, orbitalBox, shapeFrame, type Box } from "./extent";
 import { groupBoxes, labelBoxes, labelledPart } from "./labelBoxes";
+import { propertiesBoxes } from "./propertiesPlace";
 import { bracketsSaid, withTheirWords } from "./bracketsRound";
 import { conversationRooms, cycleRooms, holds, nearestWithin, outOfRooms, touching } from "./conversationRooms";
 import { cardRect } from "../pageGl/conversationFrame";
@@ -140,6 +141,8 @@ export function pageBoxes(st: EditorState, style: DrawingStyle, framed = false):
   const style3d = style3dOf(st);
   const around = chipsAround(st, labels);
   for (const m of st.molecules3d) out.push(...shownBeside(m, seenBox(m, style3d, st.turns3d[m.id], st.frames3d[m.id]), style3d, around));
+  // (and the chip of each structure that shows its properties)
+  out.push(...propertiesBoxes(st, style));
   return out;
 }
 
@@ -148,7 +151,7 @@ export function pageBoxes(st: EditorState, style: DrawingStyle, framed = false):
  * rest (chem/besideDrawings `placeBeside`): every structure drawn - each of
  * these drawings as it is drawn, so that what one is made stands clear of
  * the others - each arrow and "+", the molecules in 3D there already as they
- * are seen now, with their chips and notes, and all else on the page: words,
+ * are seen now, with their chips and notes, the chips of properties, and all else on the page: words,
  * pictures, PDFs, texts, slides, shapes, writing by hand, sets, steps' cards
  * and renders under way.
  */
@@ -167,7 +170,7 @@ export function takenBy3d(st: EditorState, style: DrawingStyle, drawings: readon
   const rest = pageBoxes({ ...st, captions, model: { atoms: [], bonds: [] }, arrows: [], pluses: [], molecules3d: [], cycles }, style);
   // (and the conversations' frames, but one the drawing itself lies in)
   const rooms = conversationRooms(st).filter((r) => !own.some((b) => touching([r], b, { x: 0, y: 0 })));
-  return [...takenOnPage(st, drawings.flatMap((d) => d.atoms), solids), ...own, ...rest, ...rooms];
+  return [...takenOnPage(st, drawings.flatMap((d) => d.atoms), solids), ...own, ...rest, ...propertiesBoxes(st, style), ...rooms];
 }
 
 /**
@@ -213,7 +216,7 @@ export function footOf(result: ProcessedFileResult, scheme: ImportedScheme, draw
   return x0 <= x1 ? { x0, y0, x1, y1 } : { x0: -pad, y0: -pad, x1: pad, y1: pad };
 }
 
-/** The room a drawing takes about `at`: its atoms, half a bond round each, and its labels as far as they reach (`labelBoxes`) - and its arrows, "+" signs, words, shapes, writing by hand, orbitals free of it and all else it carries but molecules in 3D (`pointedFoot`), where it has any: all of it one block, as `centredAt` puts it down. `whole`: its shapes with all they draw, the word at brackets too, and its slides, as what comes by itself is measured (`roomByItself`). */
+/** The room a drawing takes about `at`: its atoms, half a bond round each, and its labels as far as they reach (`labelBoxes`) - and its arrows, "+" signs, words, shapes, writing by hand, orbitals free of it and all else it carries but molecules in 3D (`pointedFoot`), where it has any: all of it one block, as `centredAt` puts it down. `whole`: its shapes with all they draw, the word at brackets too, its slides, and the chips of its properties, as what comes by itself is measured (`roomByItself`). */
 export function drawnFoot(model: Drawn, at: Pt, style: DrawingStyle, whole = false): Box {
   const pad = NOMINAL_BOND_LENGTH / 2;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -240,6 +243,8 @@ export function drawnFoot(model: Drawn, at: Pt, style: DrawingStyle, whole = fal
   for (const b of [...cycleRooms(model), ...(model.pdfs ?? []).map(pdfRoom), ...(model.sheets ?? []).map(sheetRoom), model.flow ? partsBounds(model.flow) : null]) if (b) take(b);
   // (its slides where it comes by itself: one put down by hand may reach over a conversation's frame beside it, ./arrivalPlace `sheetPlace`)
   if (whole) for (const s of model.slides ?? []) take(slideBox(s));
+  // (and the chips of properties its structures bring with them, as a molecule in 3D its frames chip: `pointedFoot`)
+  if (whole) for (const b of propertiesBoxes({ model, captions: model.captions }, style)) take(b);
   return x0 <= x1 ? { x0, y0, x1, y1 } : { x0: -pad, y0: -pad, x1: pad, y1: pad };
 }
 

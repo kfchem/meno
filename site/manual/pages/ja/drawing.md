@@ -157,7 +157,7 @@ Menoだけで読み取れる化合物名（toluene、acetic acidなど）は、�
 - 原子：アイコンは「Charge one up」「Charge one down」「Electron-pushing arrow」「Fishhook arrow」「Arrow between atoms」「Colour…」「Delete atom」です。一覧には「Edit label」「Label side」（ラベルを書く側を選べる場合）「Label weight」（ラベルがある場合）「Chain from here」（その原子にまだ結合を追加できる場合）「Unpaired electron」と、立体中心になりうる原子では「Show R/S」があります。
 - 結合：アイコンは、結合の種類を表す「Single bond」「Double bond」「Triple bond」「Wedge」「Hashed wedge」と、それに続く「More kinds of bond」です。結合の現在の種類のアイコンは、結合の向きどおりに描かれています。このアイコンをもう一度選ぶと、くさび形結合の細い端が反対側の原子に移り、二重結合は2本目の線の位置が移ります。複数の結合を選択している場合は、選んだ種類がすべての結合に設定されます。「More kinds of bond」を選ぶと2段目が開き、「Quadruple bond」「Wavy bond」「Bold bond」「Bold dashed bond」「Dashed bond」「Dative bond」が並びます。「Quadruple bond」（四重結合）は、[Re2Cl8]2-のようなdブロックの金属どうしの結合に使います。ほかの結合では灰色になり、選べません。「Dative bond」（配位結合）は、結合を描いた向きの矢印になるので、電子対を与える原子から結合を伸ばしておきます。電子対を与える原子の水素は減りません。たとえば白金に結合したNは、配位結合ではNH3、実線結合ではNH2になります。H3N-BF3のようなホウ素やアルミニウムの付加物と、N-ヘテロ環状カルベンから遷移金属への結合では、実線結合も配位結合として読み取られます。くさび形結合など、単結合の描き方を変えても水素は減りません。化学式やSMILESから置いた錯体のNH3は、くさび形結合にしてもNH3のままで、「Single bond」で実線に戻してもNH3です。矢印の「Dative bond」に「Single bond」を選ぶと、通常の単結合になり、NH2に変わります。最後のアイコンは「Colour…」と「Delete bond」です。一覧には「Electron-pushing arrow」「Fishhook arrow」「Arrow between atoms」と、ほかの結合と交差する結合では「Crossing」（「In front」「Behind」「No gap」）があります。
 - 環の内側：「Colour…」、環の原子にラベルがある場合は「Label weight」、いす形に描き直せる環では「Draw as chair」、いす形では「Flip chair」、奥行きを付けて描いた環では「Draw flat」があります。いずれもその環だけに働き、ほかの環は描き方が変わりません（[いす形](#projections)）。
-- 全体を選択した構造式（長押しするか、四角形の範囲選択で囲みます）：アイコンは「Clean up this structure」「3D structure」「Colour…」「Cut」「Copy」「Delete structure」です。一覧には「Clean up with options」（[構造式を整える](#clean-up)）「Add text」「Magnification」「Label weight」「Copy as SMILES」「Copy as name」「Export…」「Turn over left to right」「Turn over top to bottom」「Slide around this」「Box around this」「Brackets around this」（[括弧](#brackets)）「Save as abbreviation…」「Save as template…」と、「Flip chair」など、その構造式に応じた項目があります。構造式の横の空白部分を右クリックしても同じメニューが開き、最初に「Paste」が並びます。
+- 全体を選択した構造式（長押しするか、四角形の範囲選択で囲みます）：アイコンは「Clean up this structure」「3D structure」「Colour…」「Cut」「Copy」「Delete structure」です。一覧には「Clean up with options」（[構造式を整える](#clean-up)）「Add text」「Magnification」「Label weight」「Show properties」（[分子式・分子量・質量を表示する](#properties)）「Copy as SMILES」「Copy as name」「Export…」「Turn over left to right」「Turn over top to bottom」「Slide around this」「Box around this」「Brackets around this」（[括弧](#brackets)）「Save as abbreviation…」「Save as template…」と、「Flip chair」など、その構造式に応じた項目があります。構造式の横の空白部分を右クリックしても同じメニューが開き、最初に「Paste」が並びます。
 - 同じ一覧の「Add text」の下にある「Add name」を選ぶと、構造式の下にIUPAC名が入ります。ステロイドや糖のように、化合物の種類ごとの命名法による名前と体系名の2つがある構造式では、項目に矢印が付きます。項目を選ぶと両方の名前が表示されるので、入れるほうを選びます。名前は構造式に合わせて変わります。構造式を描き変えると、手を止めた少し後に新しい名前になります。長い名前は複数の行に分かれます。名前の端をドラッグすると、幅を変えられます。名前を付けられない構造式では項目が灰色になり、その理由が表示されます。名前をダブルクリックして文字を入力すると、通常のテキストになり、構造式に合わせて変わらなくなります。名前を消すには「Remove name」を選びます。
 
 ### ラベルを太字にする {#bold-labels}
@@ -165,6 +165,20 @@ Menoだけで読み取れる化合物名（toluene、acetic acidなど）は、�
 反応で変化する置換基など、特定のラベルを目立たせるには、そのラベルを右クリックし、「Label weight」をクリックして「Bold」（太字）を選びます。水素、その数、電荷も含めて、ラベル全体が太字になります。「Regular」（標準）を選ぶと元に戻ります。複数の原子や構造式全体を選択している場合は、選択したすべてのラベルに一度に設定され、太字と標準が混在していると「Mixed」と表示されます。角の炭素のようにラベルを表示していない原子には、この項目はありません。
 
 太字のラベルは、構造式を動かしても、コピーしても、整えても、別のラベルを入力しても太字のままで、コピーした画像や書き出した画像でも太字で表示されます。太字で変わるのは見た目だけで、SMILES、MOLファイル、立体化学は変わりません。
+
+## 分子式・分子量・質量を表示する {#properties}
+
+構造式の下の小さな枠に、分子式や分子量などを表示できます。構造式全体を選択して（長押しするか、四角形の範囲選択で囲みます）右クリックし、「Show properties」を選びます。複数の構造式を選択している場合は、それぞれの下に枠が表示されます。値は描いた構造式から計算され、ラベルが表す置換基と、描いていない水素も含まれます。
+
+- 「Formula」：分子式です。電荷がある場合は後ろに付きます。
+- 「Mol. wt.」：分子量です。IUPACの標準原子量を使います。
+- 「Exact mass」：精密質量です。各元素は天然存在比が最も大きい同位体（同位体を指定した原子はその核種）で計算し、電荷の分の電子の質量も考慮します。
+- 「Anal.」：描いたとおりの分子式に対する元素分析の計算値です。試料に含まれる水や溶媒は、描いた場合だけ計算に入ります。
+- 「m/z」：中性の構造式では[M+H]+、[M+Na]+と、水素がある場合は[M-H]-です。イオンではそのイオン自体のm/zです。塩を1つの構造式にした場合は、2原子以上からなるイオンごとに行が表示されます。塩酸塩や溶媒和物のように中性の成分を含む場合は、炭素を含む成分のうち最も重いものをMとし、行にその分子式が表示されます。遷移金属などのイオンとほかの成分を1つの構造式にした場合は、錯体を作っている可能性があるため、「m/z」の行は表示されません。
+
+値をコピーするには、枠を右クリックします。ポインターの下の行の値やほかの値を選んでコピーできます。「Copy all」を選ぶと、すべての行が1行ずつコピーされます。構造式を編集すると、表示はすぐに更新されます。枠は、枠のメニューの「Hide」か、構造式のメニューの「Hide properties」を選ぶまで表示され、ワークスペースを保存しても残ります。枠は図の一部ではないため、コピーした画像や書き出した画像には含まれません。
+
+離して描いたイオンはそれぞれ別の構造式なので、枠も別々に表示されます。イオン単独の枠には「Anal.」の行はありません。塩全体の分子式と元素分析を1つの枠に表示するには、すべてのイオンを選択して「Make one structure」を選びます。Rのように原子が決まらない部分を含む構造式では数値は表示されず、枠にその理由が表示されます。
 
 ## 電子の動きを示す矢印 {#electron-arrows}
 

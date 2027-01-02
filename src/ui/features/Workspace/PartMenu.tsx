@@ -63,8 +63,10 @@ export type MenuTarget = {
   measure?: number;
   /** A molecule's frames chip's: what its Copy items put on the clipboard. */
   copy?: ChipCopy;
-  /** A chip's: it hidden; unset, where it is no molecule's on the page. */
+  /** A chip of a structure's properties or of a molecule in 3D: it hidden; unset on any other chip, and on a page only looked at. */
   onHideChip?: () => void;
+  /** A chip of a structure's properties: which of `lines` is the row under the pointer (-1, none), and what all of it copies. */
+  properties?: { at: number; all: string };
   /** A step's: what its card says that its menu copies, each an item of its own. */
   lines?: CopyLine[];
   /** A PDF right-clicked on a link in it, on the page or in the column: the link, which its menu alone follows. */
@@ -402,11 +404,19 @@ function Offered({ count, tie, words, light }: NumbersOffered) {
 const byShareItem = (o: { on: boolean; set: (on: boolean) => void } | { why: string }): Item =>
   "why" in o ? { name: "Paleness by share", keys: "", run: () => {}, disabled: true, tip: o.why } : { name: "Paleness by share", keys: "", run: () => o.set(!o.on), checked: o.on };
 
+/** A chip of properties' items: the row under the pointer, then each value, and all of them, a line each, as an experimental part has them. */
+function propertyItems(lines: readonly CopyLine[], { at, all }: { at: number; all: string }) {
+  const item = (l: CopyLine, divider?: boolean) => ({ name: l.name, changes: false, keys: "", run: () => void copyText(l.text), ...(divider ? { divider } : {}) });
+  const rest = lines.filter((_, i) => i !== at);
+  return [...(lines[at] ? [item(lines[at])] : []), ...rest.map((l, i) => item(l, i === 0 && !!lines[at])), item({ name: "Copy all", text: all }, !lines[at] && !rest.length ? undefined : !rest.length)];
+}
+
 export default function PartMenu({
   target,
   scope,
   records,
   stereo,
+  properties,
   projection,
   asChair,
   fischer,
@@ -915,6 +925,8 @@ export default function PartMenu({
   records?: { spread: boolean; run: () => void };
   /** R and S, E and Z shown on what was right-clicked - or the selection there - or hidden from it, in the words it says (utils/stereoShown); unset, where it has none. */
   stereo?: { name: string; run: () => void };
+  /** *Show properties* or *Hide properties* of the structures selected, each whole (utils/propertiesShown); unset, where part of one is, or none. */
+  properties?: { name: string; run: () => void };
   /** The structure right-clicked is a projection (a chair the Projections tool put down: ../projections): laid out flat on the page, wedges for the depth - and, its chairs that can be flipped, flipped; a ring bond of a chair that stands alone, a ring fused on it, the three ways (../projections/fuse); unset where it is none. On a ring right-clicked inside, or atoms and bonds selected together, the rings the menu is on alone - its chairs flipped, its rings with depth laid flat - every other ring keeping its form (../projections/onRings). */
   projection?: { flat: () => void; flip?: () => void; fuse?: { name: string; run: () => void }[] };
   /** The flat six-rings the menu is on that *Draw as chair* draws (projections/fromFlat) - a ring right-clicked inside, the rings a selection holds whole, a structure's: to do it, or why it is not offered (its configuration not drawn). */
@@ -1397,8 +1409,9 @@ export default function PartMenu({
     ...magnifyItems,
     ...labelWeightItems({ divider: !magnify }),
     ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
-    ...(oneStructure && fischer ? [{ name: "Read as Fischer projection", keys: "", run: fischer.run, divider: !stereo }] : []),
-    ...numberItems(!!stereo || (oneStructure && !!fischer)),
+    ...(properties ? [{ name: properties.name, keys: "", run: properties.run, divider: !stereo }] : []),
+    ...(oneStructure && fischer ? [{ name: "Read as Fischer projection", keys: "", run: fischer.run, divider: !stereo && !properties }] : []),
+    ...numberItems(!!stereo || !!properties || (oneStructure && !!fischer)),
     ...(oneStructure ? ringRows : []),
     ...(parts?.onJoin ? [{ name: "Make one structure", keys: "", run: parts.onJoin, divider: true }] : []),
     ...(oneStructure && parts?.onSeparate ? [{ name: "Separate", keys: "", run: parts.onSeparate, divider: !parts.onJoin }] : []),
@@ -1731,8 +1744,9 @@ export default function PartMenu({
           // (what it says, as text - its results, why it failed - and its energies as a table: copied from here, as no words on the page are selected)
           ...(target.copy ? [{ name: "Copy", changes: false, keys: "", run: () => void copyText(target.copy!.all) }] : []),
           ...(target.copy?.energies ? [{ name: "Copy energies", changes: false, keys: "", run: () => void copyText(target.copy!.energies!) }] : []),
-          // (shown again from its molecule's menu: *Show chip*)
-          ...(target.onHideChip ? [{ name: "Hide", keys: "", run: target.onHideChip, divider: !!target.copy }] : []),
+          ...(target.properties ? propertyItems(target.lines ?? [], target.properties) : []),
+          // (shown again from the menu of its structure, *Show properties*, or its molecule, *Show chip*)
+          ...(target.onHideChip ? [{ name: "Hide", keys: "", run: target.onHideChip, divider: !!target.copy || !!target.properties }] : []),
         ]
       : target.kind === "push" && orbital
         ? [
@@ -2012,7 +2026,9 @@ export default function PartMenu({
                           : "Atom"
                       : "Molecule"
                   : target.kind === "chip"
-                    ? "Frames"
+                    ? target.properties
+                      ? "Properties"
+                      : "Frames"
                     : target.kind === "measure3d"
                       ? "Measurement"
                     : target.kind === "push"

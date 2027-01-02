@@ -197,6 +197,7 @@ import { useCheckingFiles, useDownloads, useFetched } from "../../../lib/pyEnv";
 import { chemistryStep } from "./quickAddSmiles";
 import { useAppSettings, WINDOW_3D } from "../../../lib/settings/appSettings";
 import { runStereoItem, stereoItemFor, type StereoItem } from "./utils/stereoShown";
+import { propertiesOf } from "./utils/propertiesShown";
 import { fischerCentres } from "./utils/fischer";
 import { fragmentOf, fragmentsHolding } from "./chem/pieces";
 import { CleanUpRefused, DRAWN_FLAT, failureSaid, NotAllAsAsked, type CleanUpAsked } from "./chem/cleanUpSaid";
@@ -359,6 +360,7 @@ import { figureNoteSource, figureNotesOf } from "./utils/figureNotes";
 import { layoutNotesOf } from "./utils/layoutNotes";
 import { nearlySaid, type NearlyAt } from "./utils/nearlyRead";
 import StackChips2D from "./components/StackChips2D";
+import PropertyChips2D from "./components/PropertyChips2D";
 import StackSwap2D from "./components/StackSwap2D";
 import Shapes2D from "./components/Shapes2D";
 import UnitBrackets2D from "./components/UnitBrackets2D";
@@ -1245,6 +1247,8 @@ function WorkspaceContent({
   // (R/S and E/Z: what the menu's item acts on and its words, worked out once as the menu opens - so the words read are what is done, whatever
   //  changes while it is open: utils/stereoShown)
   const stereoAtMenu = useMemo(() => (menu ? stereoItemFor(store.getState(), menu) : null), [menu, store]);
+  // (the structures selected, each whole, whose properties its item shows or hides: utils/propertiesShown)
+  const propertiesAtMenu = useMemo(() => (menu ? propertiesOf(store.getState().model, store.getState().sel.atoms) : null), [menu, store]);
   // (*Join as conformers*: the molecules selected it is offered for - one compound, or not yet known not to be - worked out once as the
   //  menu opens, so that its item keeps its place while the menu is open, whatever is answered meanwhile: utils/asConformers)
   const joinIds = useMemo(() => (menu ? joinOffered(store.getState().molecules3d, store.getState().sel3d, menu) : []), [menu, store]);
@@ -2081,6 +2085,8 @@ function WorkspaceContent({
       ...(workflowMenu.copy ? { copy: workflowMenu.copy } : {}),
       ...(workflowMenu.hides ? { onHideChip: () => store.getState().setChipHidden3d(workflowMenu.hides!, true) } : {}),
       ...(workflowMenu.lines ? { lines: workflowMenu.lines } : {}),
+      ...(workflowMenu.properties ? { properties: workflowMenu.properties } : {}),
+      ...(workflowMenu.properties?.atom != null ? { onHideChip: () => store.getState().setPropertiesShown([workflowMenu.properties!.atom!], false) } : {}),
       selection: "none",
       at: clientToWorld(workflowMenu.clientX, workflowMenu.clientY) ?? pasteTarget(),
       x: workflowMenu.clientX - box.left,
@@ -3895,6 +3901,11 @@ function WorkspaceContent({
             return { n: note.labels.size, run: () => st.setLabelsChecked([...note.labels.keys()]), here };
           })()}
           stereo={stereoAtMenu ? { name: stereoAtMenu.name, run: () => showStereo(stereoAtMenu) } : undefined}
+          properties={
+            propertiesAtMenu
+              ? { name: propertiesAtMenu.shown ? "Hide properties" : "Show properties", run: () => store.getState().setPropertiesShown(propertiesAtMenu.atoms, !propertiesAtMenu.shown) }
+              : undefined
+          }
           fischer={(() => {
             // (the structure right-clicked drawn as a Fischer projection: read so, on the chemist's word - one step)
             const at = structureOfMenu(menu);
@@ -4426,6 +4437,7 @@ function WorkspaceContent({
           {/* Stacks of drawings: each one's chip, under the record it shows, and one going over to the next (utils/stacks) */}
           <StackSwap2D />
           <StackChips2D />
+          <PropertyChips2D />
           <MagnifiedMarks2D />
           <FigureNotes2D />
           <SchemeNotes2D />
