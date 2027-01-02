@@ -11,6 +11,7 @@ import { bondsOf } from "./rings";
 import { beside, chargeOf, structureOf } from "./salts";
 import { TABLE } from "./table/index";
 import { KEPT_HYDROGEN } from "./table/others";
+import { LAMBDA } from "./table/rings";
 import { ADDUCT, HYDRATES } from "./table/simple";
 import { ANOMERS, NEU5AC, SUGAR_ENDS } from "./table/sugarEnds";
 import { anionOf } from "./writeAcids";
@@ -67,6 +68,15 @@ const PHOSPHANE = full(TABLE.find((r) => r.kind === "parent" && !r.ion && r.stat
 const AZANE = full(TABLE.find((r) => r.kind === "parent" && !r.ion && r.structure === "N" && full(r.word).endsWith(PHOSPHANE.slice(-3)))!.word);
 const WATER = identity(structureOf(TABLE.find((r) => r.kind === "parent" && !r.ion && r.structure === "O")!)).text;
 const HYDRON = TABLE.find((r) => r.kind === "ion" && r.value === 1)!;
+const YLIUM = TABLE.find((r) => r.kind === "ion" && r.value === 0)!;
+const RAISED = new RegExp(`(?<=\\d)${LAMBDA}5`, "g");
+/**
+ * The ending of a charge at place `k` of a name: "ylium" on an atom that the name gives one bond more in its rings than it has there without a
+ * charge, "5\u03bb5-azaspiro[4.4]nonan-5-ylium" (P-73.3.1), else "ium".
+ */
+const chargeAt = (name: string, k: number): string => (new RegExp(`(?:^|[^\\d'])${k}${LAMBDA}5`).test(name) ? YLIUM : HYDRON).word;
+/** A name whose rings share an N, and the same without its bonding number, "5-azaspiro[4.4]nonan-5-ium": in use, and where charges of both kinds stand on one parent the form that is read. */
+const withAndWithout = (name: string): string[] => (name.search(RAISED) < 0 ? [name] : [name, name.replace(RAISED, "")]);
 
 /** The prefix of each acid's group, and of a thiol's, and the ion's (P-72.6.1, P-72.6.2): "-" before the word where it is a part of other prefixes too. */
 const PREFIXES = TABLE.filter((r) => r.kind === "prefix" && r.status === "preferred" && r.structure !== "*[O-]" && /\[[OS]-\]/.test(r.structure ?? "")).flatMap((to) =>
@@ -320,24 +330,27 @@ function ionBy(m: IdentityInput, draft: Draft, readsAs: ReadsAs, times: Times, t
     const shared = to.structure!.includes("=[NH2+]") && m.atoms.filter((a) => a.el === "N").length > 1;
     if (reads(word)) return { word, sure: made.sure && all && !shared && (to.kind !== "ion" || (charged.length === 1 && to.structure !== "*[O-]")) };
   }
-  for (const at of charged.length === 2 && chargeOf(m) === 2 && charged.every((i) => ringed[i]) ? pairsOn(made.name) : []) {
-    const word = `${made.name}-${at}-${times(2)}${HYDRON.word}`;
+  for (const name of withAndWithout(made.name)) for (const at of charged.length === 2 && chargeOf(m) === 2 && charged.every((i) => ringed[i]) ? pairsOn(made.name) : []) {
+    const shared = at.split(",").every((k) => chargeAt(name, parseInt(k, 10)) === YLIUM.word);
+    const word = `${name}-${at}-${shared ? `${times(2, true)}(${YLIUM.word})` : times(2) + HYDRON.word}`;
     if (reads(word)) return { word, sure: false };
   }
-  if (charged.length > 1 && charged.every((i) => m.atoms[i].charge === 1 && m.atoms[i].el === "N")) {
-    const word = cationsIn(made.name, charged.length, reads, times);
+  if (charged.length > 1 && charged.every((i) => m.atoms[i].charge === 1 && m.atoms[i].el === "N")) for (const name of withAndWithout(made.name)) {
+    const word = cationsIn(name, charged.length, reads, times);
     if (word) return { word, sure: false };
   }
-  for (let k = 1; chargeOf(m) === 1 && k <= m.atoms.length; k++) {
-    const word = `${made.name.replace(/e$/, "")}-${k}-${HYDRON.word}`;
+  for (const name of withAndWithout(made.name)) for (let k = 1; chargeOf(m) === 1 && k <= m.atoms.length; k++) {
+    const word = `${name.replace(/e$/, "")}-${k}-${chargeAt(name, k)}`;
     if (!reads(word)) continue;
     const others = m.atoms.filter((a, i) => a.el === "N" && ringed[i] && !held[i]).length;
     // (a charge that two N of a ring share is drawn on one of them: the preferred name has it where the locants are lowest)
     const way = others === 1 && !turned && charged.length === 1 ? drawnOtherWay(m, charged[0], ringed) : null;
     const back = way && ionNamed(way, draft, readsAs, times, true);
-    // (an atom with one bond more in its rings than it has without a charge, as where two rings share it, is named by its bonding number: "5λ5-...-5-ylium", P-73.3.1)
+    // (an atom with one bond more in its rings than it has without a charge, as where two rings share it, is named by its bonding number: "5λ5-...-5-ylium", P-73.3.1;
+    // where its four bonds are single, no other N can have the charge)
     const shares = charged.some((i) => { const own = ringed[i] && systemOf(m, i); return !!own && m.bonds.reduce((n, b) => n + ((b.a === i && own.includes(b.b)) || (b.b === i && own.includes(b.a)) ? b.order : 0), 0) > bondsOf(m.atoms[i].el); });
-    return { word, sure: !shares && made.sure && all && charged.length === 1 && (!others || turned || (!!back && back.sure && lower(word, back.word))) };
+    if (shares) return { word, sure: word.endsWith(YLIUM.word) && made.sure && all && charged.length === 1 && (!others || !m.bonds.some((b) => charged.some((i) => b.a === i || b.b === i) && b.order > 1)) };
+    return { word, sure: made.sure && all && charged.length === 1 && (!others || turned || (!!back && back.sure && lower(word, back.word))) };
   }
   return null;
 }
@@ -365,7 +378,7 @@ function cationsIn(name: string, charges: number, reads: (word: string) => boole
   for (const word of ends) for (const way of hydronated(word)) if (reads(way.word)) return way.word;
   let tried = 0;
   for (let k = 1; k <= 10; k++) {
-    const word = `${said.replace(/e$/, "")}-${k}-${HYDRON.word}`;
+    const word = `${said.replace(/e$/, "")}-${k}-${chargeAt(said, k)}`;
     if (reads(word)) return word;
     for (const way of hydronated(word)) {
       if (way.k > 8 || ++tried > MOST_TRIED) break;
@@ -390,7 +403,7 @@ function* hydronated(word: string): Generator<{ word: string; k: number; at: num
   const ends = [...word.matchAll(/[a-z]-\d+(?:,\d+)*-(?=[a-z])/g)].map((x) => x.index! + 1).reverse();
   for (let k = 1, n = 0; n < MOST_TRIED; k++) for (const at of ends.length ? ends : [0]) {
     if (!at || ++n > MOST_TRIED) return;
-    yield { word: `${word.slice(0, at).replace(/e$/, "")}-${k}-${HYDRON.word}${word.slice(at)}`, k, at: ends[0] - at };
+    yield { word: `${word.slice(0, at).replace(/e$/, "")}-${k}-${chargeAt(word.slice(0, at), k)}${word.slice(at)}`, k, at: ends[0] - at };
   }
 }
 
@@ -426,7 +439,7 @@ function zwitterionNamed(m: IdentityInput, draft: Draft, reads: (word: string, e
     // (a number of charges behind the name would take one of a prefix's away again)
     const exact = ended.has(word) || undefined;
     if (!inRing.length) { if (reads(word, exact)) return { word, sure: !ended.has(word) && settled(to) }; continue; }
-    for (const way of hydronated(word)) if (reads(way.word, exact)) return { word: way.word, sure: !ended.has(word) && settled(to) && way.k === 1 && !way.at };
+    for (const said of withAndWithout(word)) for (const way of hydronated(said)) if (reads(way.word, exact)) return { word: way.word, sure: said === word && !ended.has(word) && settled(to) && way.k === 1 && !way.at };
   }
   return null;
 }

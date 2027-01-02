@@ -968,7 +968,7 @@ export class Builder {
     if (set) {
       const rings = "row" in base ? (base.isomer ? [base.row.isomers![base.isomer]] : base.row.structure ? [base.row.structure] : structuresOf(base.row)).map((s) => this.ofRing(base.row, s)) : this.mixed(base, core);
       const whole = this.each(rings, (r) => this.shared(r, core, hydro, items) ?? this.withHydrogen(r, core, hydro, "row" in base && base.row.hydrogen ? [base.row.hydrogen] : [], items, "row" in base ? base.row : undefined));
-      return core.unsaturated.reduce((all, e) => this.each(all, (p) => [this.beside(p, e, core, ("row" in base && base.row.holds) || [])]), whole);
+      return this.each(core.unsaturated.reduce((all, e) => this.each(all, (p) => [this.beside(p, e, core, ("row" in base && base.row.holds) || [])]), whole), (p) => this.withRoom(p, core));
     }
     if ("row" in base) out = (base.isomer ? [base.row.isomers![base.isomer]] : structuresOf(base.row)).flatMap((s) => numberings(base.row, items).map((row) => this.ofRow(row, row.structure === base.row.structure ? s : row.structure!, core.hand)));
     else if (base.ending) out = this.mixed(base, core).map((r) => pieceOf(r));
@@ -985,11 +985,13 @@ export class Builder {
     }
     if ("row" in base || base.ending) out = out.map((p) => this.raised(p, core));
     out = this.each(out, (p) => this.finished(p, core));
-    // (an atom with more bonds than it has, "5-azaspiro[4.5]decane": only as an ion, "5-azaspiro[4.5]decan-5-ium", is it one)
-    return this.each(out, (p) => {
-      const over = p.atoms.findIndex((a) => a.h < 0);
-      return over < 0 ? [p] : this.stop(say.noRoom(p.atoms[over].el, [...p.places].find(([, i]) => i === over)?.[0] ?? ""), core);
-    });
+    return this.each(out, (p) => this.withRoom(p, core));
+  }
+
+  /** A parent whose atoms have room for their bonds: one with more than it has, "5-azaspiro[4.5]decane", is a compound as an ion only, "5-azaspiro[4.5]decan-5-ium". */
+  private withRoom(p: Piece, core: Group["core"]): Piece[] {
+    const over = p.atoms.findIndex((a) => a.h < 0);
+    return over < 0 ? [p] : this.stop(say.noRoom(p.atoms[over].el, [...p.places].find(([, i]) => i === over)?.[0] ?? ""), core);
   }
 
   /** A steroid's parent: its numbers each way they are written, its hands, and the sides said before it. */
@@ -1112,9 +1114,9 @@ export class Builder {
     const made = atoms.map((a) => ({ ...a }));
     for (const [l, n] of core.high ?? []) {
       const atom = made[at(l)];
-      // (a ring's N, O or S with a bond more is a cation's only, P-73.3.1)
+      // (a ring's N, O or S with a bond more is a cation's only, P-73.3.1; where two rings meet on it, it has more bonds than hydrogen to give)
       const cation = [core.ium, core.end].some((e) => e && onParent(e) && e.row.value === 0 && (!e.locants || e.locants.includes(l)));
-      if (!atom || (atom.h && atom.el !== "P") || !(atom.el === "S" ? n === 4 || n === 6 : (atom.el === "P" && n === 5) || cation && n === bondsOf(atom.el) + 2)) this.stop(say.noPlace(l, this.said(core.from, core.to)), core);
+      if (!atom || (atom.h > 0 && atom.el !== "P") || !(atom.el === "S" ? n === 4 || n === 6 : (atom.el === "P" && n === 5) || cation && n === bondsOf(atom.el) + 2)) this.stop(say.noPlace(l, this.said(core.from, core.to)), core);
       atom.h += n - bondsOf(atom.el);
     }
     return made;
@@ -1137,7 +1139,10 @@ export class Builder {
       const i = r.locants.indexOf(l);
       return i < 0 ? this.stop(say.noPlace(l, on), core) : i;
     };
-    const can = r.atoms.flatMap((a, i) => ((bondsOf(a.el) > 2 || high.has(i)) && a.h > 0 && !row?.bridge?.includes(r.locants[i]) ? [i] : []));
+    // (the hydrogen that "ylium" takes from an atom with a bond more is none of a double bond: an N two rings share has no other, P-73.3.1)
+    const hydride = [core.ium, core.end].find((e) => e && onParent(e) && e.row.value === 0);
+    const leaving = (i: number) => (hydride && high.has(i) && (!hydride.locants || hydride.locants.includes(r.locants[i])) ? 1 : 0);
+    const can = r.atoms.flatMap((a, i) => ((bondsOf(a.el) > 2 || high.has(i)) && a.h - leaving(i) > 0 && !row?.bridge?.includes(r.locants[i]) ? [i] : []));
     const { end } = core;
     const need = !end ? 0 : end.row.kind === "valence" ? end.row.value! : end.row.structure ? fragmentOf(end.row).joins.reduce((n, j) => n + j.order, 0) + (end.row.at === "end" ? 1 : 0) : 0;
     const said = [...(core.hydrogens ?? []), ...(row?.holds ?? []), ...(end?.added ?? [])];

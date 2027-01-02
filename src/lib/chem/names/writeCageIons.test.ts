@@ -47,12 +47,12 @@ describe("a place between two mirror halves of an ion", () => {
 });
 
 describe("an ion whose nitrogen two rings share", () => {
-  // (P-73.3.1: the preferred name has the bonding number and "ylium", which is not written)
-  it("has its name, which is not said to be the preferred one", () => {
+  // (P-73.3.1, P-73.4; more of them in writeYlium.test.ts)
+  it("has the name with its bonding number", () => {
     const w = writeNames(smilesInput("C1CCC[N+]11CCCC1") as never);
-    expect(w).toMatchObject({ names: [{ name: "5-azaspiro[4.4]nonan-5-ium", preferred: false }] });
+    expect(w).toMatchObject({ names: [{ name: "5\u03bb5-azaspiro[4.4]nonan-5-ylium", preferred: true }] });
   }, 60_000);
-  it("but one in a cage, or with a group on it, has its preferred name", () => {
+  it("but one in a cage, or with a group on it, is an \"ium\"", () => {
     for (const [s, name] of [["C[N+]12CCC(CC1)CC2", "1-methyl-1-azabicyclo[2.2.2]octan-1-ium"], ["C[N+]1(C)CCCC1", "1,1-dimethylpyrrolidin-1-ium"]]) expect(writeNames(smilesInput(s) as never)).toMatchObject({ names: [{ name, preferred: true }] });
   }, 60_000);
 });
