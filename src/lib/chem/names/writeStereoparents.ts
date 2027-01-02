@@ -195,7 +195,7 @@ export function said(m: IdentityInput, l: Laid, natural = false): Steroid | { no
     return as == null ? "" : as ? SIDES.alpha : SIDES.beta;
   };
   /** Whether the centre stands as the word has it, and the word is enough to say so. */
-  const silent = (a: number) => !!stands(m, implied.get(a)!) && !HAND_ALWAYS_SAID.has(row.stereoparent!);
+  const silent = (a: number) => !!stands(m, implied.get(a)!) && !HAND_ALWAYS_SAID[row.stereoparent!]?.includes(locant(a));
   const faces = atoms.filter((a) => ringed(a) && m.atoms[a].tetra && (implied.has(a) ? !silent(a) : own(a).length > 2)).map((a) => {
     const drawn = implied.get(a)?.side;
     if (drawn) return locant(a) + (stands(m, implied.get(a)!) ? drawn : drawn === SIDES.beta ? SIDES.alpha : SIDES.beta);
