@@ -1113,11 +1113,27 @@ class Writer {
     // (a condensed urea is an amide of an imidopolycarbonic acid, P-66.1.6.1.4)
     const urea = (i: number) => held(i) && this.near[i].filter((n) => el(n.to) === "N").length === 2;
     if (/urea$/.test(name) && this.m.atoms.some((a, i) => a.el === "N" && !this.near[i].some((n) => this.inRing(i, n.to)) && this.near[i].filter((n) => urea(n.to)).length > 1)) return true;
-    // (four units or more in the chains beside a group of carbon: an acid of phosphorus or sulfur that is no principal group counts by its atoms, P-51.4.1)
-    if (!w.principal.length || w.principal.some((g) => el(g.at) !== "C")) return false;
-    const heavy = (i: number) => this.near[i].filter((n) => el(n.to) !== "H");
-    const unit = (i: number) => !/^(C|H)$/.test(el(i)) && !this.near[i].some((n) => this.inRing(i, n.to)) && heavy(i).filter((n) => el(n.to) === "C" || heavy(n.to).length > 1).length > 1;
-    return this.m.atoms.filter((_, i) => unit(i)).length > 3;
+    return false;
+  }
+
+  /**
+   * Whether an unbranched chain of the structure has four units of heteroatoms or more: then a name by replacement is the preferred one,
+   * "3,6,9,12-tetraoxatetradecanedioic acid", which is not built (P-51.4.1.1). Two of one element side by side are one unit, and so is a
+   * siloxane's Si-O-Si; what is the acid's, its ester's or its amide's own (`own`) is none. Rings are in no chain.
+   */
+  private byReplacement(own: readonly Group[], more: readonly number[] = []): boolean {
+    const el = (i: number) => this.m.atoms[i].el;
+    const out = new Set([...own.filter((g) => el(g.at) === "C" && g.rank < CLASS.amine).flatMap((g) => g.atoms.filter((x) => el(x) !== "C")), ...more]);
+    const chain = (i: number) => el(i) !== "H" && !out.has(i) && !this.near[i].some((n) => this.inRing(i, n.to));
+    // (from each atom on, the most units there can be, `last` and `second` the two atoms it was come from; the chain ends on carbon or one of
+    // phosphorus' or silicon's kin, P-51.4.1.4: an OH, an =O or an NH2 at the end is no unit)
+    const along = (i: number, last?: number, second?: number): number => {
+      const siloxane = last != null && second != null && el(i) === "Si" && el(second) === "Si" && el(last) !== "C";
+      const own = el(i) === "C" || (last != null && el(last) === el(i)) || siloxane ? 0 : 1;
+      const ends = /^(C|P|As|Sb|Bi|Si|Ge|Sn|Pb|B)$/.test(el(i)) ? 0 : Number.NEGATIVE_INFINITY;
+      return own + Math.max(ends, ...this.near[i].filter((n) => n.to !== last && chain(n.to)).map((n) => along(n.to, i, last)));
+    };
+    return this.m.atoms.some((a, i) => a.el === "C" && chain(i) && along(i) > 3);
   }
 
   /** Where the preferred name may be of a kind not built: every bond of a ring double, two amines on one carbon, and a methanediimine with one group, whose place the text does not show (P-62.3.1.4). */
@@ -1245,9 +1261,8 @@ class Writer {
       return { name: `${named.text} ${halide.word}`, sure: named.sure };
     }
     // (atoms other than carbon between carbons: four in a chain may ask for a name by replacement, P-51.4.1.1; those of a ring are in no chain)
-    const links = this.m.atoms.filter((a, i) => a.el !== "C" && !this.near[i].some((n) => this.inRing(i, n.to)) && this.near[i].filter((n) => this.m.atoms[n.to].el === "C").length > 1).length;
     const nitric = this.nitric(parents[0].principal[0]?.rank);
-    if (nitric) return { name: `${nitric.part.text} ${full(nitric.row.word)}`, sure: nitric.part.sure && links < 4 };
+    if (nitric) return { name: `${nitric.part.text} ${full(nitric.row.word)}`, sure: nitric.part.sure && !this.byReplacement([]) };
     // (the carbon of an isocyanate is in that group's word, P-61.8, and no parent beside another)
     const mine = parents.filter((w) => !(w.atoms.length === 1 && this.cumulated(w.atoms[0])));
     // (every chain is of one carbon then, and the others are the parents there are)
@@ -1261,7 +1276,7 @@ class Writer {
     const inRings = this.m.atoms.some((_, a) => !w.atoms.includes(a) && this.near[a].some((n) => this.inRing(a, n.to)));
     // (of two thio acids each with its letter the text has no example)
     const lettersTwice = w.principal.length > 1 && w.principal[0].rank === CLASS.thioAcid && w.principal[0].atoms.some((x) => this.m.atoms[x].el === "O");
-    const sure = best.sure && !((w.rings && inRings) || (this.hung && w.kind === "ring")) && !multiplied && links < 4 && !this.otherParent(w, best.text) && !this.phaneLike() && !(acids > 1 && w.principal.length < acids) && !lettersTwice && !(this.sulfonylOnRing() && (w.principal[0]?.rank ?? CLASS.ketone) >= CLASS.ketone);
+    const sure = best.sure && !((w.rings && inRings) || (this.hung && w.kind === "ring")) && !multiplied && !this.byReplacement(w.principal) && !this.otherParent(w, best.text) && !this.phaneLike() && !(acids > 1 && w.principal.length < acids) && !lettersTwice && !(this.sulfonylOnRing() && (w.principal[0]?.rank ?? CLASS.ketone) >= CLASS.ketone);
     if (!w.principal.some((g) => g.away != null)) return { name: best.text, sure, way: w, bare: !best.count };
     // (an ester's groups are words of their own before the acid's, in alphanumerical order: P-65.6.3.3)
     const itemsOf = (way: Way) => way.principal.flatMap((g): Item[] => {
@@ -1414,7 +1429,8 @@ class Writer {
   onAtoms(p: AtomParent): { name: string; sure: boolean } {
     const first = this.principal;
     if (first && first.rank <= p.after) throw new NoName(say.noClass("oxoacid"));
-    const links = this.m.atoms.filter((a, i) => a.el !== "C" && this.near[i].filter((n) => this.m.atoms[n.to].el === "C").length > 1).length;
+    // (the acid and its esters' atoms are no units of a chain, P-51.4.1.1)
+    const rowed = this.byReplacement([], p.on.flatMap(({ atom }) => [atom, ...this.near[atom].filter((n) => this.m.atoms[n.to].el !== "C").map((n) => n.to)]));
     // (the nitrogens of an amide take N, N' and N'' in every way, as the two ends of a row take its numbers)
     const turns = p.letters ? inEveryOrder(p.on.slice(1)).map((rest) => [p.on[0], ...rest]) : p.on.length > 1 ? [p.on, [...p.on].reverse()] : [p.on];
     const ways = turns.map((on) => {
@@ -1432,7 +1448,7 @@ class Writer {
       .map((its) => ({ its, set: its.map((i) => Number(i.locant.slice(1))).sort((a, b) => a - b), order: [...its].sort((a, b) => byLetters(a.part, b.part) || byLocant(a.locant, b.locant)).map((i) => Number(i.locant.slice(1))) }))
       .sort((a, b) => (row ? compare(a.set, b.set) || compare(a.order, b.order) : 0)).map((w) => w.its);
     const placed = p.onOxygen || (row > 0 && !(p.kept === 0 && esters.every((e) => e.part.text === esters[0].part.text)));
-    return { name: (esters.length ? `${apart(esters, placed ? "always" : false)} ` : "") + (p.kept ? `${times(p.kept, false)}${KEPT_HYDROGEN} ` : "") + text + (text && /^\W/.test(p.word) ? "-" : "") + p.word, sure: !p.unsure && links < 4 && [...items, ...esters].every((i) => i.part.sure) };
+    return { name: (esters.length ? `${apart(esters, placed ? "always" : false)} ` : "") + (p.kept ? `${times(p.kept, false)}${KEPT_HYDROGEN} ` : "") + text + (text && /^\W/.test(p.word) ? "-" : "") + p.word, sure: !p.unsure && !rowed && [...items, ...esters].every((i) => i.part.sure) };
   }
 }
 

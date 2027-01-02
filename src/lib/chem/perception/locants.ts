@@ -1382,7 +1382,7 @@ function systemNumbering(c: Ctx, k: number): SystemNumbering {
   const own = c.laid ? laidOut(c, sys) : null;
   if (own && !inDoubt(c, own.cands[0], sys)) {
     // (the rules at hand show no figure with a carbon that three rings share by four bonds: a name, not said to be the preferred one)
-    const four = sys.atoms.some((a) => c.around[a].length > 3);
+    const four = heldByFour(c, sys.atoms).length > 0;
     return { cands: own.cands, mancude: true, indicated: indicatedCount(c, sys.atoms), ownAll: null, ...(own.by || four ? { open: true } : {}) };
   }
   // (fused, its numbers in doubt: by von Baeyer's descriptor, which says the rings without them)
@@ -1466,12 +1466,18 @@ function inOrder(w: Numbered): Candidate {
  * And where there are six rings or more: which of them lie in the row hangs on a figure that the rules do not show.
  */
 function inDoubt(c: Ctx, own: Candidate, { atoms, rings }: Ctx["systems"][number]): boolean {
-  const shared = own.atoms.filter((a) => c.around[a].length > 3);
+  const shared = heldByFour(c, atoms);
   if (!shared.length) return false;
   if (rings.length > 5) return true;
   if (rings.length > 3 && rings.some((r) => c.rings[r].length === 3 && shared.some((a) => c.rings[r].includes(a)))) return true;
   const apart = laidOut(c, { atoms, rings }, false);
   return !apart || saidOf(c, apart.cands[0]) !== saidOf(c, own);
+}
+
+/** The atoms of a system that hold four others of it: a carbon that three rings share, not a sulfone's S nor one with two methyls. */
+function heldByFour(c: Pick<Ctx, "around">, atoms: readonly number[]): number[] {
+  const own = new Set(atoms);
+  return atoms.filter((a) => c.around[a].filter((b) => own.has(b)).length > 3);
 }
 
 /** The rules of the numbering whose words leave more than one reading: what one of them decides is a name, not the preferred one. */
