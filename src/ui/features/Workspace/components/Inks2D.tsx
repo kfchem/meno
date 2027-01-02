@@ -261,7 +261,7 @@ const InkItem = memo(function InkItem({ k, strokes, z, pointPx, ink, color, sele
       const s2 = store.getState();
       s2.clearSel();
       s2.selectInks([k.id]);
-      setHeld((h) => (h ? { ...h, done: performance.now() } : h));
+      setHeld((h) => (h ? { ...h, done: true } : h));
       move();
     }, longPressMs());
     const onMoveDrag = (mv: PointerEvent) => {

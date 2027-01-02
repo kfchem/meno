@@ -27,7 +27,7 @@ const KEPT = [
   "setLitPdf", "setHoveredText", "setPressed3d", "setHoveredMeasure3d", "setHovered3d", "setHoveredAtom3d", "setFigureLit", "setHoveredPush",
   "setHoveredNumber", "setHoveredPdf", "setHoveredPicture", "setHoveredSlide", "setHoveredConversation", "setHoveredCycle", "setHoveredShape",
   "setHoveredInk", "setHoveredCaption", "setHoveredMark", "exitPortHovered", "setHoveredFromId", "clearHovered", "setHoveredArrow",
-  "setHoveredPlus", "clearAtomHover", "clearBondHover", "setPressHold", "longPressDone", "notePress", "takeBackPress", "suppressDoubleClick",
+  "setHoveredPlus", "clearAtomHover", "clearBondHover", "setPressHold", "notePress", "takeBackPress", "suppressDoubleClick",
   "triggerHoverPulse", "pulseAtom", "beginPanHold", "endPanHold", "letGo", "endGestures", "cancelExtend", "cancelLabelEdit",
   "forgetInteraction", "findAtomNear",
   // the view, the column, a talk

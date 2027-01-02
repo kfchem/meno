@@ -1,10 +1,9 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { act, useLayoutEffect } from "react";
 import { _roots, advance, createRoot, extend } from "@react-three/fiber";
 import { DURATION, TAU } from "../../../theme/motion";
 import SelectionShade2D from "./SelectionShade2D";
-import { spreadAlongBonds } from "./holdSpread";
 import { SELECTION_SHADE } from "./selectionShade";
 import type { Model } from "../store/types";
 
@@ -213,79 +212,4 @@ describe("the shade of a structure coming into view", () => {
     await leaving.again({ shown: { atoms: [], bonds: [] } as unknown as Model, atoms: new Set(), bonds: new Set() });
     expect(leaving.committed.discs).toHaveLength(0);
   });
-});
-
-/** How far each disc is coloured, 0 (the page) to 1 (the whole shade), by where it stands. */
-function strengths(scene: THREE.Scene): Map<number, number> {
-  const out = new Map<number, number>();
-  const at = new THREE.Matrix4();
-  const c = new THREE.Color();
-  const white = new THREE.Color("#ffffff");
-  const whole = new THREE.Color(SELECTION_SHADE);
-  scene.traverse((o) => {
-    const m = o as THREE.InstancedMesh;
-    if (!m.isInstancedMesh || !(m.geometry instanceof THREE.CircleGeometry)) return;
-    for (let i = 0; i < m.count; i++) {
-      m.getMatrixAt(i, at);
-      m.getColorAt(i, c);
-      out.set(at.elements[12], (white.r - c.r) / (white.r - whole.r));
-    }
-  });
-  return out;
-}
-
-describe("the shade of a structure a long press took", () => {
-  const four = (dx: number): Model =>
-    ({
-      atoms: [0, 1, 2, 3].map((id) => ({ id, x: id * 2 + dx, y: 0, el: "C" })),
-      bonds: [0, 1, 2].map((id) => ({ id: 10 + id, a: id, b: id + 1, order: 1 })),
-    }) as unknown as Model;
-  const none = { atoms: new Set<number>(), bonds: new Set<number>() };
-  const all = { atoms: new Set([0, 1, 2, 3]), bonds: new Set([10, 11, 12]) };
-
-  it("spreads from the atom pressed on, the farthest last, going with a drag begun meanwhile", async () => {
-    let now = 5000;
-    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
-    try {
-      const { scene, give, frame } = await held({ shown: four(0), ...none, spread: null });
-      // (the long press done: the whole structure selected, and no part of its shade there yet)
-      await give({ shown: four(0), ...all, spread: spreadAlongBonds(four(0), 0) });
-      expect([...strengths(scene()).values()]).toEqual([0, 0, 0, 0]);
-      const first = new Map<number, number>();
-      for (let i = 0; i <= 12; i++) {
-        // (dragged 1 to the right after the fourth frame)
-        const dx = i > 4 ? 1 : 0;
-        if (i === 5) await give({ shown: four(1), ...all, spread: last() });
-        await frame();
-        const s = strengths(scene());
-        expect(s.size).toBe(4);
-        for (const id of [0, 1, 2, 3]) if (!first.has(id) && s.get(id * 2 + dx)! > 0.99) first.set(id, i);
-        if (i === 5) expect(s.get(7)).toBe(0);
-        now += 16;
-      }
-      expect([...first.keys()]).toEqual([0, 1, 2, 3]);
-      expect(first.get(0)).toBeLessThan(first.get(1)!);
-      expect(first.get(2)).toBeLessThan(first.get(3)!);
-      expect(first.get(3)).toBe(10);
-    } finally {
-      clock.mockRestore();
-    }
-  });
-
-  let kept: Props["spread"];
-  const last = () => kept;
-  async function held(props: Props) {
-    const canvas = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
-    const root = createRoot(canvas);
-    const scene = () => (_roots as unknown as Map<HTMLCanvasElement, { store: { getState(): { scene: THREE.Scene } } }>).get(canvas)!.store.getState().scene;
-    const give = async (p: Props) => {
-      kept = p.spread;
-      await act(async () => root.render(<SelectionShade2D {...p} />));
-    };
-    await act(async () => void (await root.configure({ gl: nothingDrawn() as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true })));
-    await give(props);
-    mounted.push(async () => act(async () => root.unmount()));
-    let t = 1;
-    return { scene, give, frame: async () => act(async () => advance((t += 0.016))) };
-  }
 });

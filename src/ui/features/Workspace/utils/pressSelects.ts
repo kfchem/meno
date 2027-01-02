@@ -44,7 +44,7 @@ export type PressedThing = {
  *   is pressed - what is selected goes together, whatever its kinds. An arrow on the atoms or a wire has no such place: selected with
  *   nothing that has one, its drag is its own. So is a handle's (`handle`), and that of what is its own alone (`ownAlone`);
  * - else moved first: its own drag;
- * - held still (`longPressMs`), with no key held: a ring opening at the press from then on (`longPressDone`), selected - the selection
+ * - held still (`longPressMs`), with no key held, a ring opening at the press as it is held (`pressHold`): selected - the selection
  *   kept where it holds it already, else it alone - and taken hold of: a drag from there moves the selection, where the selection holds
  *   anything with a place of its own (`selectionMoves`; `ownAlone`), else is its own drag.
  * No step of the document: a selection is not undone.
@@ -75,7 +75,7 @@ export function pressSelects(store: EditorStore, toWorld: (cx: number, cy: numbe
   let dragged = false;
   const hold = plain
     ? setTimeout(() => {
-        store.getState().longPressDone();
+        store.getState().setPressHold(null);
         held = true;
         // (taken hold of: the selection kept where it holds it already, else it alone - by the rule of every long press: utils/smartSelect)
         if (thing.held) store.getState().holdSelect(thing.held);

@@ -798,7 +798,7 @@ function CaptionHold({ laid, room = { x: 0, y: 0, halfW: laid.halfW, halfH: laid
           was = "held";
           stop();
           const s = store.getState();
-          setHeld((h) => (h ? { ...h, done: performance.now() } : h));
+          setHeld((h) => (h ? { ...h, done: true } : h));
           s.holdSelect({ kind: "caption", id: c.id });
           const now = store.getState();
           // (they alone: moved as they move, put down by an arrow within reach)

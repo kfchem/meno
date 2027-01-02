@@ -573,7 +573,6 @@ export function createEditorStore(
     hoverPulse: { id: null, nonce: 0, until: 0 },
     atomPulse: { id: null, nonce: 0 },
     pressHold: null,
-    longPress: null,
     fitNonce: 0,
     fitKept: null,
     fitByHand: null,

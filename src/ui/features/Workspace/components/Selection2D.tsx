@@ -34,9 +34,6 @@ import { turnOf } from "../utils/turnBy";
 import { levelStep, restingAt, type Level } from "./ringTiming";
 import { hiddenInStacks } from "../utils/stacks";
 import SelectionShade2D from "./SelectionShade2D";
-import { spreadOf } from "./holdSpread";
-import { heldParts, heldReach } from "./heldGroup";
-import { useDrawingStyle } from "../useDrawingStyle";
 import { selectionShadeOf } from "./selectionParts";
 import { besideDrawing, useRiding } from "./besideDrawing";
 import { drawingUnder } from "./drawingUnder";
@@ -98,8 +95,6 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
   const pageHost = useHost();
   const { model, sel, boxSelect } = useEditor();
   const click = useEditor((s) => s.clickShade);
-  const style = useDrawingStyle();
-  const longPress = useEditor((s) => s.longPress);
   const sel3d = useEditor((s) => s.sel3d);
   const selPictures = useEditor((s) => s.selPictures);
   const pictures = useEditor((s) => s.pictures);
@@ -112,12 +107,6 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
   const [held, setHeld] = useState<Extent | null>(null);
   const store = useEditorStore();
   const { camera, gl, invalidate } = useThree();
-  // (the shade spreading over what a long press took: as the page was then, moved or not since)
-  const spread = useMemo(
-    () => spreadOf(store.getState(), longPress, (g) => heldReach(heldParts(store.getState(), g.of, style, (camera as THREE.OrthographicCamera).zoom ?? 1), g.from)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [longPress],
-  );
   const handle = useRef<THREE.Group>(null!);
 
   const toWorld = (cx: number, cy: number) => {
@@ -315,17 +304,15 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
       }
       // A first press: a drag moves the view (PanZoom2D), a click lets the
       // selection go; held still, a box begins where it is, a ring
-      // opening there as it begins (HoldProgress2D).
+      // spreading there as it is held (HoldProgress2D).
       lastEmpty = { t: e.timeStamp, x: sx, y: sy, count: 1 };
       // (on a cycle's line the ring and what is held are the cycle's: Cycles2D)
       if (!onCycle) st.setPressHold({ at: toWorld(sx, sy), start: performance.now() });
       const hold = window.setTimeout(() => {
-        // (no box where the view has moved under the press: viewGoal)
-        const begins = !onCycle && !pressMovedUnder(camera);
-        if (begins) store.getState().longPressDone();
         cleanUp();
         lastEmpty = none;
-        if (begins) box(e, sx, sy, kind, false);
+        // (no box where the view has moved under the press: viewGoal)
+        if (!onCycle && !pressMovedUnder(camera)) box(e, sx, sy, kind, false);
       }, longPressMs());
       const onFirstMove = (ev: PointerEvent) => {
         if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < MOV_PX) return;
@@ -803,7 +790,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
   const handlePlace = handleSeen.current.at && handleKept(handleSeen.current.at);
   return (
     <group>
-      <SelectionShade2D shown={shade.shown} atoms={shade.atoms} bonds={shade.bonds} sizes={shade.sizes} gone={shade.gone} held={shade.held} faded={shade.faded} goes={drawn.goes} click={click} spread={spread} />
+      <SelectionShade2D shown={shade.shown} atoms={shade.atoms} bonds={shade.bonds} sizes={shade.sizes} gone={shade.gone} held={shade.held} faded={shade.faded} goes={drawn.goes} click={click} />
       <Make3dButton2D make3d={make3d} labels={labels} asking={asking} beside={beside} />
       {lastBox && <primitive object={lastBox.fill} />}
       {lastBox && <primitive object={lastBox.line} />}

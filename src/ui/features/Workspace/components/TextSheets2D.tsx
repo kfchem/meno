@@ -243,7 +243,7 @@ function Sheet({
       const s2 = store.getState();
       s2.clearSel();
       s2.selectTexts([t.id]);
-      setHeld((h) => (h ? { ...h, done: performance.now() } : h));
+      setHeld((h) => (h ? { ...h, done: true } : h));
       move();
     }, longPressMs());
     const onMove = (m: PointerEvent) => {

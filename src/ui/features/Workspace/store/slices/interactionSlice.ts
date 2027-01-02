@@ -41,7 +41,6 @@ export function createInteractionSlice(set: SetState, get: GetState) {
   return {
     setPressHold: (h: EditorState["pressHold"]) =>
       set((prev: EditorState) => (prev.pressHold === h ? prev : { ...prev, pressHold: h })),
-    longPressDone: () => set((prev: EditorState) => (prev.pressHold ? { ...prev, pressHold: null, longPress: prev.pressHold } : prev)),
     startExtend: (atomId: number, kind: Stroke["kind"] = "bond", tracing = false) =>
       set((prev: EditorState) => ({
         ...prev,

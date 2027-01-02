@@ -3194,18 +3194,10 @@ export type EditorState = {
     atomId?: number;
     at?: { x: number; y: number };
     start: number;
-    /** A long press on any other thing (utils/holdPress): what it takes, lit from where it was pressed once it is one, `from` (HeldGroup2D). */
+    /** A long press on any other thing (utils/holdPress): what it would take, lit as it is held from where it was pressed, `from` (HeldGroup2D). */
     group?: { from: { x: number; y: number }; of: import("../utils/smartSelect").Group };
   } | null;
   setPressHold: (h: EditorState["pressHold"]) => void;
-  /**
-   * The press held that was a long press last: what its light spreads over,
-   * from that moment (HoldProgress2D, HeldGroup2D, SelectionShade2D). A
-   * press let go before is never here, and shows nothing.
-   */
-  longPress: EditorState["pressHold"];
-  /** The press held is a long press now (`pressHold`). */
-  longPressDone: () => void;
   /** A press come down on the page, noted: the document and the selection as they were, for `takeBackPress`. */
   notePress: () => void;
   /**

@@ -16,7 +16,7 @@ const NOTHING: Group = { atoms: [], bonds: [], molecules: [], pictures: [], text
 const within = (a: Box, b: Box) => a.x0 >= b.x0 && a.x1 <= b.x1 && a.y0 >= b.y0 && a.y1 <= b.y1;
 
 /**
- * What a long press took, as it is lit (HeldGroup2D): the
+ * What a long press would take, as it is lit while held (HeldGroup2D): the
  * atoms and bonds of `g`, and the box of each other thing in it as it is
  * drawn (utils/extent `selectedBox`) - none for what lies inside a set's
  * frame that is lit itself, so nothing is lit twice over. `zoom`: the view's.
@@ -71,7 +71,7 @@ export function heldParts(st: EditorState, g: Group, style: DrawingStyle, zoom =
   return { atoms: atoms.filter((a) => !framed(a)), bonds: bonds.filter((b) => !framed(b.a) || !framed(b.b)), boxes };
 }
 
-/** How far from `from` the farthest of what is lit lies: where the light reaches last. */
+/** How far from `from` the farthest of what is lit lies: where the light reaches just as the hold is done. */
 export function heldReach(parts: HeldParts, from: Pt): number {
   const d = (p: Pt) => Math.hypot(p.x - from.x, p.y - from.y);
   const far = [...parts.atoms.map(d), ...parts.boxes.flatMap((b) => [b.x0, b.x1].flatMap((x) => [b.y0, b.y1].map((y) => d({ x, y }))))];

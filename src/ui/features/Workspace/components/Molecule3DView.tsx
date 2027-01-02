@@ -1,6 +1,7 @@
 import { stereoSaidRows } from "../utils/stereoSaid";
 import { useNoPaper } from "../pageParts";
 import { lowestElsewhere } from "../utils/lowest";
+import { longPressMs } from "../longPress";
 import PageHtml from "./PageHtml";
 import MeasureField from "./MeasureField";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -19,7 +20,7 @@ import { PAGE_PX, pagePx, pageScale, pageSized } from "../utils/pageScale";
 import { bentStickGeometry, stickBends, withStickBend } from "../utils/stickBend";
 import { ORDERS_MARK } from "../utils/completeness";
 import { FRAMES_CHIP_GAP, imaginaryShown, towardEye, drawnBonds, drawnLines, formingKey, isForming, fadeStep, bentLinesOf, bondLines, bondReach, linesOf, frameBondsOf, linesBetween, moleculeSays, frameOf, framesChipAt, magnifiedOf, seenShare, sharesOf, sharesWithheld, solidOf, spotFollowed, stereoMarks3d, stereoSpotsShown, valueSpots, WORLD_PER_ANGSTROM, type BondLine, type LabelBox, type LabelFade, type Solid, type SpotAbout, type StereoMark3D, type Stick } from "../utils/molecule3d";
-import { heldSpread } from "./held";
+import { LONG_PRESS_SHOW_MS } from "../constants";
 import { besideStick, kindOf, MEASURE_FAN_OPACITY, MEASURE_RADIUS, measureMarks, measureText, measureValue, piecesOf } from "../utils/measure3d";
 import { eyeOf, FRAME_ORDER, seenAt } from "../utils/page";
 import { useFramesChip } from "./useFramesChip";
@@ -256,7 +257,7 @@ export type Molecule3DViewProps = {
   /** Its atoms chosen, by index; and its bonds. */
   chosen: number[];
   chosenBonds: number[];
-  /** A long press on it, which selected it: the atom pressed on, and when it was one (`performance.now()`). */
+  /** A press held on it, to select it: the atom pressed on, and since when (`performance.now()`). */
   holding: { from: number; start: number } | null;
   /** Being moved by the pointer: where it stands is where it is put, at once. */
   following: boolean;
@@ -601,7 +602,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
   const swell = useRef(new Map<number, { v: number; vel: number; to: number }>());
   const rings = useRef(new Map<number, { v: number; vel: number; to: number }>());
   const sleeves = useRef(new Map<number, { v: number; vel: number; to: number }>());
-  // how far the selection's outline has spread, atom by atom, after a long press
+  // how far the selection's outline has spread, atom by atom, as a press is held
   const held = useRef(new Float32Array(n));
   if (held.current.length !== n) held.current = new Float32Array(n);
   const wasHolding = useRef(false);
@@ -1472,14 +1473,14 @@ function Molecule3DView(props: Molecule3DViewProps) {
         sleeving = true;
       }
     }
-    // a long press: the molecule is selected, and from then on its outline
-    // spreads from the atom pressed on, the farthest last (./held) - and
-    // stays. A press let go before shows nothing
+    // a press held: the selection's outline spreads from the atom pressed
+    // on, nothing showing for the first part of it; done, the molecule is
+    // selected and its outline stays as it is; let go early, it goes
     const h = held.current;
     let holdTo = 0;
-    const u = holding && spread && selected ? heldSpread(holding.start, performance.now()) : 1;
-    const spreading = u < 1;
-    if (spreading && spread) {
+    if (holding && spread) {
+      const t = performance.now() - holding.start;
+      const u = Math.min(1, Math.max(0, (t - LONG_PRESS_SHOW_MS) / (longPressMs() - LONG_PRESS_SHOW_MS)));
       for (let i = 0; i < n; i++) h[i] = Math.min(1, Math.max(0, u * (spread.deepest + 1) - spread.level[i]));
       holdTo = 1;
       moving = true;
@@ -1488,14 +1489,12 @@ function Molecule3DView(props: Molecule3DViewProps) {
       for (let i = 0; i < n; i++) least = Math.min(least, h[i]);
       selLevel.current.at = Math.max(selLevel.current.at, least);
     }
-    wasHolding.current = spreading;
+    wasHolding.current = !!holding;
     let holdMost = 0;
-    if (!spreading) {
+    if (!holding) {
       for (let i = 0; i < n; i++) {
         if (h[i] === 0) continue;
-        // (selected, kept until the selection's own light is whole: never a moment weaker)
-        if (!selected) h[i] = follow(h[i], 0, step, OUTLINE_TAU);
-        else if (selLevel.current.at >= 1) h[i] = 0;
+        h[i] = follow(h[i], 0, step, OUTLINE_TAU);
         moving = true;
       }
     }
@@ -1505,7 +1504,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
     const towards = Math.max(0, Math.min(2, lit));
     const lights = levelStep(level.current, towards, dt, OUTLINE_S);
     // (the selection's light: selected, or a conversation's change waiting on it - eased in, and out once kept or discarded)
-    const relit = levelStep(selLevel.current, spreading ? selLevel.current.at : selected || props.waiting ? 1 : 0, dt, OUTLINE_S) || lights;
+    const relit = levelStep(selLevel.current, selected || props.waiting ? 1 : 0, dt, OUTLINE_S) || lights;
     if (relit) moving = true;
 
     // (the atoms a very large drawing is counted by - utils/largeDrawing - both looks' while it goes over from one to the other)
@@ -1761,7 +1760,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
       (atomHull.current.material as THREE.MeshBasicMaterial).color.copy(colour);
       if (bondHull.current) (bondHull.current.material as THREE.MeshBasicMaterial).color.copy(colour);
       bentHullMat.color.copy(colour);
-      // (a ribbon's outline: its band pushed out all round - as wide as the selection's while that spreads)
+      // (a ribbon's outline: its band pushed out all round - as wide as the selection's while a press is held)
       hullMat.color.copy(colour);
       (hullMat.userData.grow as { value: number }).value = holdShown ? Math.max(w, wide * holdMost) : w;
     }

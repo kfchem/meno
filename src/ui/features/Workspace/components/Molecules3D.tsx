@@ -2,7 +2,6 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { holdsWith, longPressMs } from "../longPress";
 import { setCursor } from "../../../theme/cursors";
 import { frameStep } from "../../../theme/motion";
-import { HOLD_SPREAD_MS } from "./held";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { addsToSelection, asksForMenu, copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
@@ -250,12 +249,6 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
   useEffect(() => store.getState().setInHand3d(active?.group ?? []), [active, store]);
   // a press being held on a molecule: the atom its selection spreads from, and since when
   const [hold, setHold] = useState<{ id: number; from: number; start: number } | null>(null);
-  // (spread, it is let go of: a molecule changing its shape reckons no distances for it)
-  useEffect(() => {
-    if (!hold) return;
-    const over = window.setTimeout(() => setHold(null), 2 * HOLD_SPREAD_MS);
-    return () => window.clearTimeout(over);
-  }, [hold]);
   // molecules taken away, shrinking out of view: as they were, and how they were turned and shown
   const [leaving, setLeaving] = useState<{ m: Molecule3D; turn: Turn3D | undefined; frame: number; split?: Split3D }[]>([]);
   // copies splitting off the molecules they were made from, by id (Split3D); the one lit a moment once there;
@@ -469,6 +462,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       g.moved = true;
       if (g.kind === "press") {
         if (g.timer != null) window.clearTimeout(g.timer);
+        setHold(null);
         const r = dom.getBoundingClientRect();
         const toPage = (cx: number, cy: number) => {
           const q = pageAt(((cx - r.left) / r.width) * 2 - 1, -(((cy - r.top) / r.height) * 2 - 1), camera);
@@ -577,7 +571,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       } catch {}
       const { atom, bond } = on;
       const press: Press = { id: m.id, group: [m.id], pointerId: e.pointerId, at: e.timeStamp, sx: e.clientX, sy: e.clientY, atom, bond, add: addsToSelection(e, IS_MAC), copy: copiesOnDrag(e, IS_MAC), moved: false };
-      // held still, it selects the molecule; with Shift or Alt (Option) held, never
+      // held still, it selects the molecule - spreading out from the atom pressed on; with Shift or Alt (Option) held, never
       // (longPress `holdsWith`) - with Ctrl or ⌘, as a click with it does: added
       const selected = st.sel3d.has(m.id);
       const timer = selected || !(press.add || holdsWith(e))
@@ -588,12 +582,15 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
             if (g?.kind !== "press" || g.moved || pressMovedUnder(camera)) return;
             g.held = true;
             g.timer = null;
-            // (its outline spreading out from the atom pressed on, from now on)
-            setHold({ id: g.id, from: atom ?? (bond != null ? m.bonds[bond].a1 : nearestTo(m, e)), start: performance.now() });
+            setHold(null);
             // (with Ctrl or ⌘, added to the selection; else it alone, whatever else was selected let go: utils/smartSelect)
             if (g.add) store.getState().selectMolecules3d([g.id], true);
             else store.getState().holdSelect({ kind: "molecule3d", id: g.id });
           }, longPressMs());
+      if (timer != null) {
+        const from = atom ?? (bond != null ? m.bonds[bond].a1 : nearestTo(m, e));
+        setHold({ id: m.id, from, start: performance.now() });
+      }
       gesture.current = { ...press, kind: "press", held: false, timer };
       st.beginPanHold(e.pointerId);
     };
@@ -623,6 +620,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       gesture.current = null;
       store.getState().endPanHold(e.pointerId);
       setActive(null);
+      setHold(null);
       const st = store.getState();
       if (g.kind === "press") {
         if (g.timer != null) window.clearTimeout(g.timer);

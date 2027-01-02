@@ -1,42 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { heldShows, heldSpread, HOLD_SPREAD_MS } from "./held";
-import { spreadAlongBonds, spreadAround, spreadLevel } from "./holdSpread";
-import type { Model } from "../store/types";
+import { longPressMs } from "../longPress";
+import { LONG_PRESS_SHOW_MS } from "../constants";
+import { holdProgress } from "./held";
 
-/** Every frame of a second, at 60 a second. */
-const frames = Array.from({ length: 60 }, (_, i) => (i * 1000) / 60);
+/**
+ * 0.1.11 (the maintainer, 2026-10-13): a click on an atom glowed, every
+ * time - the long press's shade showed as the click's press faded, the time
+ * running on after it was let go.
+ */
+describe("how far a press held still has come", () => {
+  const start = 1000;
 
-describe("the light of a press held still", () => {
-  it("is none in any frame of a press of 250 ms, during it or after it is let go", () => {
-    const start = 1000;
-    for (const f of frames) {
-      const t = start + f;
-      const held = { start, let: f >= 250 ? start + 250 : undefined };
-      expect(heldSpread(undefined, t)).toBe(0);
-      if (held.let != null) expect(heldShows(held, t)).toBe(false);
-    }
+  it("shows nothing for its first part, then comes on to the long press", () => {
+    expect(holdProgress(start, start + LONG_PRESS_SHOW_MS)).toBe(0);
+    expect(holdProgress(start, start + (LONG_PRESS_SHOW_MS + longPressMs()) / 2)).toBeCloseTo(0.5);
+    expect(holdProgress(start, start + longPressMs() + 500)).toBe(1);
   });
 
-  it("spreads evenly from the moment the press is a long press, held on or let go", () => {
-    expect(heldSpread(1260, 1260)).toBe(0);
-    expect(heldSpread(1260, 1260 + HOLD_SPREAD_MS / 2)).toBeCloseTo(0.5);
-    expect(heldSpread(1260, 1260 + HOLD_SPREAD_MS)).toBe(1);
-    expect(heldShows({ start: 1000, done: 1260, let: 1270 }, 1300)).toBe(true);
+  it("goes no further once let go: a click shows nothing as it fades", () => {
+    const click = start + 80;
+    for (const later of [100, 150, 200, 300]) expect(holdProgress(start, start + later, click)).toBe(0);
   });
-});
 
-describe("the shade spreading over a structure", () => {
-  const atoms = [0, 1, 2, 3].map((id) => ({ id, x: id * 1.5, y: 0, el: "C" }));
-  const model = { atoms, bonds: [0, 1, 2].map((i) => ({ id: 10 + i, a: i, b: i + 1, order: 1 })) } as unknown as Model;
-
-  it.each([
-    ["along the bonds", spreadAlongBonds(model, 0)],
-    ["around a point", spreadAround(model, [0, 1, 2, 3], { x: 0, y: 0 }, 4.5)],
-  ])("%s: the nearest first, the farthest last, whole as it ends", (_, s) => {
-    const whole = atoms.map((a) => frames.findIndex((f) => spreadLevel(s, s.from.get(a.id)!, f) >= 1));
-    expect(atoms.map((a) => spreadLevel(s, s.from.get(a.id)!, 0))).toEqual([0, 0, 0, 0]);
-    for (let i = 1; i < 4; i++) expect(whole[i]).toBeGreaterThan(whole[i - 1]);
-    expect(spreadLevel(s, s.from.get(3)!, 0.9 * HOLD_SPREAD_MS)).toBeLessThan(1);
-    expect(spreadLevel(s, s.from.get(3)!, HOLD_SPREAD_MS)).toBe(1);
+  it("stays where it had come to when let go part way", () => {
+    const half = start + (LONG_PRESS_SHOW_MS + longPressMs()) / 2;
+    expect(holdProgress(start, half + 200, half)).toBeCloseTo(0.5);
   });
 });

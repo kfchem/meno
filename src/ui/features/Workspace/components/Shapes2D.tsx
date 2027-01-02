@@ -521,7 +521,7 @@ const ShapeItem = memo(function ShapeItem({
       const s2 = store.getState();
       s2.clearSel();
       s2.selectShapes([s.id]);
-      setHeld((h) => (h ? { ...h, done: performance.now() } : h));
+      setHeld((h) => (h ? { ...h, done: true } : h));
       move();
     }, longPressMs());
     const onMoveDrag = (mv: PointerEvent) => {

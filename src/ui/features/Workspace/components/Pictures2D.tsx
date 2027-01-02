@@ -416,7 +416,7 @@ const Picture = memo(function Picture({
       const s = store.getState();
       s.clearSel();
       s.selectPictures([p.id]);
-      setHeld((h) => (h ? { ...h, done: performance.now() } : h));
+      setHeld((h) => (h ? { ...h, done: true } : h));
       move();
     }, longPressMs());
     const onMove = (m: PointerEvent) => {

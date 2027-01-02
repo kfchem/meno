@@ -11,11 +11,9 @@ import { UNDER_INK } from "../pageGl/levels";
 import { useNoPaper } from "../pageParts";
 import { cutOut } from "./cutOut";
 import { levelStep, restingAt, type Level } from "./ringTiming";
-import { HOLD_SPREAD_MS } from "./held";
-import { spreadLevel, type HoldSpread } from "./holdSpread";
 
 /** A part of the drawing shaded as selected, how far into view, and where it was last. */
-type Part = ShadedPart & { seen: Level; /** Selected by a long press: at what share of the way its shade reaches it, until it is whole. */ from?: number; /** Of atoms deleted, drawn back into what is left: those it stands by, how strong it was as they went, and where. */ back?: { by: number[]; level: number } };
+type Part = ShadedPart & { seen: Level; /** Of atoms deleted, drawn back into what is left: those it stands by, how strong it was as they went, and where. */ back?: { by: number[]; level: number } };
 
 const white = new THREE.Color("#ffffff");
 const shade = new THREE.Color(SELECTION_SHADE);
@@ -63,7 +61,6 @@ export default function SelectionShade2D({
   held,
   faded,
   goes,
-  spread,
 }: {
   shown: Model;
   atoms: ReadonlySet<number>;
@@ -84,14 +81,9 @@ export default function SelectionShade2D({
   faded?: ReadonlySet<number>;
   /** The atoms deleted that draw back into what is left (`DrawnLayout`'s `goes`): their shade goes with them, at their pace. */
   goes?: Goes;
-  /** What a long press took last (the store's `longPress`): its shade spreading from where it was pressed, what was shaded already left as it is. */
-  spread?: HoldSpread | null;
 }) {
   const clicked = useRef(click);
   clicked.current = click;
-  // (the spread under way, and since when: the first frame drawn of it, so that a large drawing's shade begins at its beginning)
-  const spreads = useRef<{ of: HoldSpread | null | undefined; began?: number; over: boolean }>({ of: spread, over: true });
-  if (spreads.current.of !== spread) spreads.current = { of: spread, over: !spread };
   const noPaper = useNoPaper();
   const own = useMemo(() => (color ? new THREE.Color(color) : shade), [color]);
   /** The key of the atom whose shade spreads or draws back now, and how far: none once it is there. */
@@ -122,18 +114,6 @@ export default function SelectionShade2D({
     for (const [k, e] of parts.current) if (e.left && !now.has(k)) parts.current.delete(k);
     // (there from the first of a structure coming into view: with it, not on a fade of its own)
     const first = (p: ShadedPart) => (p.strength != null && p.strength <= FIRST_STRENGTH ? 1 : 0);
-    // (a part a long press has just selected: none of it yet - the shade comes to it)
-    const sp = spreads.current;
-    if (sp.of && !sp.over) {
-      const bonds = new Map(shown.bonds.map((b) => [b.id, b]));
-      const at = (id: number) => sp.of!.from.get(id);
-      for (const [k, p] of now) {
-        if (parts.current.has(k)) continue;
-        const b = p.bond ? bonds.get(parseInt(k.slice(1), 10)) : undefined;
-        const [x, y] = b ? [at(b.a), at(b.b)] : [at(parseInt(k.slice(1), 10)), 0];
-        if (x != null && y != null) parts.current.set(k, { ...p, seen: restingAt(0), from: Math.max(x, y) });
-      }
-    }
     for (const [k, p] of now) parts.current.set(k, { ...parts.current.get(k), seen: parts.current.get(k)?.seen ?? restingAt(first(p)), k: undefined, left: undefined, back: undefined, ...p });
     // (of atoms deleted, on their way into what is left: where they are drawn, as strong as there is way left - and gone as they are)
     const were = bondsWere.current;
@@ -226,9 +206,6 @@ export default function SelectionShade2D({
   useFrame((_, dt) => {
     const s = spreading();
     let moving = !!s;
-    const sp = spreads.current;
-    const t = performance.now();
-    if (!sp.over) sp.began ??= t;
     for (const [k, e] of parts.current) {
       // (spread, or drawn back: there at once)
       if (s?.key === k) {
@@ -237,18 +214,9 @@ export default function SelectionShade2D({
       }
       if (e.back) continue;
       const to = chosen.current.has(k) ? 1 : 0;
-      if (e.from != null) {
-        if (to && sp.of && !sp.over) {
-          e.seen = restingAt(spreadLevel(sp.of, e.from, t - sp.began!));
-          moving = true;
-          continue;
-        }
-        e.from = undefined;
-      }
       if (levelStep(e.seen, to, dt)) moving = true;
       if (e.seen.at === 0 && to === 0) parts.current.delete(k);
     }
-    if (!sp.over && t - sp.began! >= HOLD_SPREAD_MS) sp.over = true;
     if (moving) {
       paint();
       invalidate();
