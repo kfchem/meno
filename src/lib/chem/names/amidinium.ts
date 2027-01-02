@@ -180,6 +180,28 @@ function plainest(ways: readonly IdentityInput[], within: readonly boolean[]): r
     return left.filter((_, i) => !firstLess(all[i], low));
   }, ways);
 }
+/**
+ * Whether the drawing that gives an ion its name is one of several that a rule of Meno's own picks: another has the charge on an O or S that is in no ring with the N it is drawn on
+ * ("N,N-dimethyl-2H-1,3-dithiol-2-iminium"), or a carbon could have it and leave more rings of six their three double bonds ("4-benzylidene-N,N-dimethylcyclohexa-2,5-dien-1-iminium"). Within one
+ * ring the charge is on N, "3-methyl-1,3-thiazol-3-ium" (P-73.7 (c)).
+ */
+export function pickedHere(named: IdentityInput, others: readonly IdentityInput[]): boolean {
+  const charged = (w: IdentityInput) => w.atoms.flatMap((a, i) => (a.charge === 1 ? [i] : []));
+  const own = charged(named), rings = smallestRings(named.atoms.length, named.bonds.map((b): [number, number] => [b.a, b.b]));
+  if (others.some((w) => charged(w).some((x) => !own.includes(x) && !rings.some((r) => r.includes(x) && own.some((n) => r.includes(n)))))) return true;
+  const double = named.atoms.map(() => 0);
+  for (const b of named.bonds) for (const x of [b.a, b.b]) double[x] += b.order - 1;
+  const sixes = rings.filter((r) => r.length === 6), open = sixes.filter((r) => r.every((x) => double[x] === 1) && !likeBenzene(named, r));
+  if (!open.length) return false;
+  const count = sixes.filter((r) => likeBenzene(named, r)).length, once = named.atoms.flatMap((_, i) => (double[i] === 1 ? [i] : []));
+  return own.some((n) => double[n] === 1 && once.some((c) => {
+    if (named.atoms[c].el !== "C") return false;
+    const left = new Set(once.filter((x) => x !== n && x !== c)), within = named.bonds.filter((b) => left.has(b.a) && left.has(b.b)), pairs = mostPairs(left, within);
+    if (pairs.size !== left.size) return false;
+    const way = { ...named, bonds: named.bonds.map((b) => (double[b.a] === 1 && double[b.b] === 1 ? { ...b, order: pairs.get(b.a) === b.b ? 2 : 1 } : b)) };
+    return sixes.filter((r) => likeBenzene(way, r)).length > count;
+  }));
+}
 /** The order of two rows of numbers by the first that differs. */
 const firstLess = (p: readonly number[], q: readonly number[]): number => { const k = p.findIndex((x, i) => x !== q[i]); return k < 0 ? 0 : p[k] - (q[k] ?? 0); };
 /** Whether a ring of six can have three double bonds of its own, with every other atom that holds one still holding one. */
@@ -222,7 +244,9 @@ export function drawingsOf(m: IdentityInput): { named: IdentityInput[]; others: 
   }
   const all = [...found.values()], named = plainest(all, within);
   const sorted = (ways: readonly IdentityInput[]) => (ways.length < 2 ? [...ways] : [...new Map(ways.map((w) => [identity(w).text, w]))].sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0)).map(([, w]) => w));
-  return { named: sorted(named), others: sorted(all.filter((w) => !named.includes(w))) };
+  // (the rest is seldom asked for)
+  let others: IdentityInput[] | null = null;
+  return { named: sorted(named), get others() { return (others ??= sorted(all.filter((w) => !named.includes(w)))); } };
 }
 /** Whether two structures are one but for the N on which such a charge is drawn. */
 export function sameButForCharge(p: IdentityInput, q: IdentityInput): boolean {

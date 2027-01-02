@@ -19,7 +19,7 @@ import { NUMBER_FIRST } from "./table/lipids";
 import { ofSeniorAcid } from "./writeEsters";
 import { hydrideUnsettled } from "./writeHydrides";
 import { aminoAcidWritten, endOfAminoAcid, peptideWritten, type Groups } from "./writePeptides";
-import { chargeElsewhereToo, drawingsOf, ringedOf, sameButForCharge } from "./amidinium";
+import { chargeElsewhereToo, drawingsOf, pickedHere, ringedOf, sameButForCharge } from "./amidinium";
 import { flavyliumPlain, flavyliumWritten } from "./writeFlavylium";
 import { TWO_ACIDS, forgetAsked, partsOf, wordOfCation, chargedFirst, discharged, ownHydrogen, drawnTwoWays, ionNamed, lettersUp, ionWritten, saltWritten, systemOf, type Charges, type Likeness } from "./writeSalts";
 import { hasRows, withRows } from "./writeRowsReplaced";
@@ -75,6 +75,24 @@ type Ending = { word: string; n: number; locants: string[] | null; added?: strin
 const ROWS = TABLE.filter((r) => r.status === "preferred");
 /** The prefixes, one that two drawings of an ion have ("carbothioato", P-72.6.1) for each of them. */
 const PREFIX_ROWS = ROWS.flatMap((r): Row[] => (r.kind !== "prefix" ? [] : [r, ...(r.swapped ?? []).map((s) => ({ ...r, ...s, swapped: undefined }))]));
+/** Of those the ones that a group held by an atom of this element can be, and that are the N of an amide or not, in their order. */
+const prefixesOn = new Map<string, readonly Row[]>();
+function prefixRows(el: string, amide: boolean): readonly Row[] {
+  const key = `${el} ${amide}`;
+  if (!prefixesOn.has(key)) prefixesOn.set(key, PREFIX_ROWS.filter((row) => { const f = fragmentOf(row); return /amido$/.test(row.word) === amide && f.atoms[f.joins[0].atom].el === el; }));
+  return prefixesOn.get(key)!;
+}
+/** How many atoms of each element there are. */
+const countsOf = (atoms: readonly { el: string }[]): ReadonlyMap<string, number> => { const n = new Map<string, number>(); for (const { el } of atoms) n.set(el, (n.get(el) ?? 0) + 1); return n; };
+const counted = new WeakMap<object, ReadonlyMap<string, number>>();
+/** Whether a row's atoms can be among those of a structure and hold those of its unit, by the numbers of each element: most can not, and need not be laid. */
+function canHold(f: { atoms: readonly { el: string }[] }, all: ReadonlyMap<string, number>, unit: ReadonlyMap<string, number>): boolean {
+  if (!counted.has(f)) counted.set(f, countsOf(f.atoms));
+  const own = counted.get(f)!;
+  for (const [el, n] of unit) if ((own.get(el) ?? 0) < n) return false;
+  for (const [el, n] of own) if ((all.get(el) ?? 0) < n) return false;
+  return true;
+}
 /** The same, an ester's word once for each of its structures: which O is S its letters say. */
 const PARENTS = ROWS.flatMap((r): Row[] => (r.kind === "functional" && r.ester && r.swapped ? [{ ...r, swapped: undefined }, ...r.swapped.map((s) => ({ ...r, ...s, swapped: undefined }))] : [r]));
 const word = (kind: Kind, value?: number) => ROWS.find((r) => r.kind === kind && r.value === value && !r.structure)!.word;
@@ -328,6 +346,7 @@ class Writer {
     return this.m.atoms[a].el === "C" && this.near[a].length > 1 && this.inRing(a, b);
   }
   private readonly ringBonds = new Map<string, boolean>();
+  private elements: ReadonlyMap<string, number> | null = null;
   private inRing(a: number, b: number): boolean {
     const key = a < b ? `${a} ${b}` : `${b} ${a}`;
     const known = this.ringBonds.get(key);
@@ -385,8 +404,7 @@ class Writer {
   private worded(x: number, from: number, ways: readonly Way[], amide = false): { size: number; named: Named[] } | null {
     let best: { size: number; named: Named[] } | null = null;
     const el0 = this.m.atoms[x].el;
-    for (const row of PREFIX_ROWS) {
-      if (/amido$/.test(row.word) !== amide) continue;
+    for (const row of prefixRows(el0, amide)) {
       const held = PHOSPHORUS_GROUPS[row.word];
       const on = this.near[x].filter((n) => n.to !== from && n.order === 1);
       if (held && ((row.filled ?? on.length) !== on.length || on.some((n) => this.m.atoms[n.to].el !== held))) continue;
@@ -934,10 +952,13 @@ class Writer {
     const mixed = fused || !!w.rings || cage || (w.kind === "ring" && hetero);
     // (a parent with a word of its own, its principal groups in it or not)
     let own: Own | null = null;
+    this.elements ??= countsOf(this.m.atoms);
+    const elements = countsOf(w.atoms.map((a) => this.m.atoms[a]));
     for (const row of (mixed && !(cage && !hetero)) || w.replaced ? [] : PARENTS) {
       if (row.late || !(row.kind === "parent" || (row.kind === "functional" && !end)) || (row.kind === "functional" && !!row.ester !== (groups[0]?.away != null))) continue;
       for (const structure of structuresOf(row)) {
         const f = fragmentOf(row, structure);
+        if ((own && own.at.length >= f.atoms.length) || !canHold(f, this.elements, elements)) continue;
         for (const seed of places(row) ? [undefined] : f.atoms.map((_, i) => i)) {
           const at = this.laid(row, null, w, undefined, structure, seed);
           if (!at || !w.atoms.every((a) => at.includes(a)) || (own && own.at.length >= at.length)) continue;
@@ -1783,18 +1804,25 @@ export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: L
   return light && smallNames(light.plain)?.name ? { none: say.noIsotopes } : made;
 }
 
+const drawingsFound = new WeakMap<IdentityInput, ReturnType<typeof drawingsOf>>();
+/** The drawings of a structure's ions, found once: its name by rows asks for them and the usual one again. */
+function drawingsIn(input: IdentityInput): ReturnType<typeof drawingsOf> {
+  const known = drawingsFound.get(input) ?? drawingsOf(doublesDrawn(hydrogensFolded(input)));
+  drawingsFound.set(input, known);
+  return known;
+}
 /** The same by rule alone, where the compound has a name of its own too. */
 function draftedByRule(input: IdentityInput, fourOnN: Charges = false, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean; way?: Way; bare?: boolean } | { none: string } {
   const alone = !fourOnN && !seen && !whole && !cage && input.atoms.some((a) => a.charge === 1);
-  const drawn = alone ? doublesDrawn(hydrogensFolded(input)) : input;
-  const { named: ways, others } = alone ? drawingsOf(drawn) : { named: [], others: [] };
+  const drawings = alone ? drawingsIn(input) : { named: [], others: [] };
+  const ways = drawings.named;
   const ofAll = (all: readonly IdentityInput[]) => ofDrawings(all.slice(0, all.length > MOST_DRAWINGS ? 1 : all.length).map((w) => draftedAsDrawn(w)));
   // (one charge outside rings is settled where the ion is named, writeSalts.ts)
   const made = ways.length ? ofAll(ways) : draftedAsDrawn(input, fourOnN, seen, whole, cage);
   // (an ion that has no name from the drawings it is to be named from has one from the others)
-  if ("none" in made && others.length) { const next = ofAll(others); return "none" in next ? made : { ...next, sure: false }; }
+  if ("none" in made && drawings.others.length) { const next = ofAll(drawings.others); return "none" in next ? made : { ...next, sure: false }; }
   if ("none" in made || !made.sure || !alone) return made;
-  return ways.length > MOST_DRAWINGS || chargeElsewhereToo(ways.length ? ways : [drawn]) ? { ...made, sure: false } : made;
+  return ways.length > MOST_DRAWINGS || chargeElsewhereToo(ways) || pickedHere(ways[0], drawings.others) ? { ...made, sure: false } : made;
 }
 
 /** How many drawings of one ion are named. */
@@ -2557,6 +2585,8 @@ function cationsInRow(m: IdentityInput, none: string | null): string | null {
   });
   if (none === say.noIons) return own(m);
   if (none !== say.noSeveral) return null;
+  // (only where one has such a name: the salt has its usual name of the other way)
+  if (!partsOf(m).some((ion) => ion.atoms.some((a) => a.charge === 1) && own(ion))) return null;
   const found: string[] = [];
   const salt = saltWritten(m, drafted, (n, grouped = false) => times(n, grouped), (ion) => { const name = own(ion); if (name) found.push(name); return name ? { name, sure: false } : null; });
   return "name" in salt && found.length ? salt.name : null;
@@ -2568,7 +2598,7 @@ const CATION = TABLE.find((r) => r.kind === "ion" && r.value === 1)!.word;
  * parts of it the rules leave open is not asked, and it is not said to be the preferred one.
  */
 function byRows(input: IdentityInput): string | null {
-  const ways = input.atoms.some((a) => a.charge === 1) ? drawingsOf(doublesDrawn(hydrogensFolded(input))).named : [];
+  const ways = input.atoms.some((a) => a.charge === 1) ? drawingsIn(input).named : [];
   if (ways.length < 2 || ways.length > MOST_DRAWINGS) return byRowsAsDrawn(ways[0] ?? input);
   const named = ofDrawings(ways.map((w) => { const name = byRowsAsDrawn(w); return name ? { name, sure: false } : { none: say.noName }; }));
   return "name" in named ? named.name : null;
@@ -2604,7 +2634,9 @@ function ionOfAminoAcid(m: IdentityInput): boolean {
   const el = (i: number, of: string) => m.atoms[i].el === of;
   const acid = (c: number) => el(c, "C") && near[c].some((n) => n.order === 2 && el(n.to, "O")) && near[c].some((n) => n.order === 1 && el(n.to, "O") && near[n.to].length === 1);
   if (!m.atoms.some((a) => a.charge) || !m.atoms.some((_, c) => acid(c) && near[c].some((a) => el(a.to, "C") && near[a.to].some((n) => el(n.to, "N"))))) return false;
-  return partsOf(m).some((p) => { const plain = p.atoms.some((a) => a.charge) && p.atoms.some((a) => a.el === "N") ? withoutCharge(p) : null; const made = plain && !unsaid(plain) ? bySystem(plain) : null; return !!made && "name" in made && !made.preferred; });
+  // (whichever N the charge is drawn on: on one with no hydrogen it does not go by itself)
+  const plainOf = (p: IdentityInput) => { const { named, others } = drawingsOf(p); return [p, ...named, ...others].map(withoutCharge).find((x) => !unsaid(x)); };
+  return partsOf(m).some((p) => { const plain = p.atoms.some((a) => a.charge) && p.atoms.some((a) => a.el === "N") ? plainOf(p) : null; const made = plain ? bySystem(plain) : null; return !!made && "name" in made && !made.preferred; });
 }
 
 function bySystem(input: IdentityInput): NameWritten {

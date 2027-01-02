@@ -28,7 +28,8 @@ const SUFFIX: typeof ONIUM = [
   ["benzene-1,4-bis(diazonium)", "N#[N+]c1ccc(cc1)[N+]#N", true],
   // (P-73.1.2.1, table 7.4; a charge that another N shares can be drawn on either)
   ["N,N-dimethylpropan-2-iminium", "CC(C)=[N+](C)C", true],
-  ["4-benzylidene-N,N-diethylcyclohexa-2,5-dien-1-iminium", "CC[N+](CC)=C1C=CC(=Cc2ccccc2)C=C1", true],
+  // (drawn with its charge on a carbon it would have one benzene ring more: which of the two is named is a rule of Meno's own)
+  ["4-benzylidene-N,N-diethylcyclohexa-2,5-dien-1-iminium", "CC[N+](CC)=C1C=CC(=Cc2ccccc2)C=C1", false],
   ["4-(dimethylamino)-N,N-dimethylcyclohexa-2,5-dien-1-iminium", "CN(C)C1C=CC(=[N+](C)C)C=C1", false],
 ];
 const SEVERAL: typeof ONIUM = [

@@ -32,7 +32,7 @@ describe("residues before an amine or an amino acid by another word are on its n
   });
   it("a salt with the amine twice has the residue on both", () => {
     only("glycyl-aniline sulfate (2:1)", "NCC(=O)Nc1ccccc1.NCC(=O)Nc1ccccc1.OS(=O)(=O)O");
-    refused("calcium glycyl-4-aminobenzoate");
+    only("calcium glycyl-4-aminobenzoate", "[Ca+2].NCC(=O)Nc1ccc(cc1)C(=O)[O-].NCC(=O)Nc1ccc(cc1)C(=O)[O-]");
   });
   it("two residues and diketopiperazine are their ring (P-103.3.5.4)", () => only("glycyl-alanyl-diketopiperazine", "O=C1CNC(=O)[C@H](C)N1"));
   it("an acyl group makes no alcohol", () => refused("glycyl alcohol"));

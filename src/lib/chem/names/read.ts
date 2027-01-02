@@ -347,7 +347,12 @@ function givenNow(typed: string, signed: boolean): NameRead {
     return ion && !("stopped" in ion) ? ion : read;
   };
   /** What a name of several words is of, or null where it is no such name. */
-  const salt = (text: string) => saltRead(text, (of, role, plain) => (role === "compound" || (role === "cation" && CATION_NAMED.test(of.replace(/ .*$/, ""))) ? sugar(of) ?? derived(of) : role === "anion" && !plain ? sugar(of, true) : null) ?? orSugar(part(of, role, plain), of, role));
+  const salt = (text: string) => saltRead(text, (of, role, plain) => (role === "compound" || (role === "cation" && CATION_NAMED.test(of.replace(/ .*$/, ""))) ? sugar(of) ?? derived(of) : role === "anion" && !plain ? sugar(of, true) ?? ofResidues(of) : null) ?? orSugar(part(of, role, plain), of, role));
+  /** The anion of a peptide, or of an amine with an amino acid on its nitrogen, in a salt as alone: "calcium glycyl-4-aminobenzoate" (P-103.3.1). */
+  const ofResidues = (text: string): ReturnType<typeof part> | null => {
+    const made = peptide(text);
+    return made && !("stopped" in made) && made.ways.every((w) => chargeOf(w) < 0) ? made : null;
+  };
   const several = (text: string): ReturnType<typeof derivedRead> => simpleNamed(text, salt) ?? derived(text) ?? salt(text);
   /** A salt's ion that bears a sugar's group, or has its charge in a group on a sugar: a reading of it without that charge is none. */
   const orSugar = (read: ReturnType<typeof part>, of: string, role: Role): ReturnType<typeof part> => {
