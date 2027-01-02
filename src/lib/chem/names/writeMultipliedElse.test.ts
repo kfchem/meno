@@ -19,8 +19,16 @@ it.each([
   ["Clc1ccc(CC(Cc2ccc(Cl)cc2)(Cc2ccc(Cl)cc2)Cc2ccc(Cl)cc2)cc1", "1,1',1'',1'''-[methanetetrayltetrakis(methylene)]tetrakis(4-chlorobenzene)"],
 ])("%s is not said to be preferred", (smiles, name) => expect(written(smiles)).toEqual([[name, false]]));
 
+it.each([
+  // (P-15.3.1.1 asks for identical parents and says nothing of hands; where both are alike the name is multiplied)
+  ["O=C(O)[C@@H](C)O[C@@H](C)C(=O)O", "(2R)-2-[(1S)-1-carboxyethoxy]propanoic acid"],
+  ["O=C(O)[C@@H](C)S[C@@H](C)C(=O)O", "(2R)-2-{[(1S)-1-carboxyethyl]sulfanyl}propanoic acid"],
+])("%s: two parents that only their hands tell apart, about one atom, carry no claim", (smiles, name) => expect(written(smiles)).toEqual([[name, false]]));
+
 describe("what keeps its claim", () => {
   it.each([
+    // like parents with like hands about one atom
+    ["O=C(O)[C@@H](C)O[C@H](C)C(=O)O", "(2R,2'R)-2,2'-oxydipropanoic acid"],
     // like parents about one group whose two places differ (P-15.3.3.1)
     ["CC(Cc1ccc(F)cc1)c1ccc(F)cc1", "1,1'-(propane-1,2-diyl)bis(4-fluorobenzene)"],
     ["OC(=O)CCCCc1cccnc1CCCCC(=O)O", "5,5'-(pyridine-2,3-diyl)di(pentanoic acid)"],

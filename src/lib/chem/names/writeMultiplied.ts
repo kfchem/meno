@@ -114,7 +114,12 @@ export function aboutOneGroup(whole: IdentityInput, parent: readonly number[], g
         const other = sideOf(near, p, q);
         if (other && other.size === side.size && identity(halfOf(m, other, p, mark)).text === text) return true;
       }
-    }
+    } else if (leaving.some(({ p, q }) => {
+      // (one atom between two parts alike but for their hands, R and S about an oxygen: no name of the text shows whether they are multiplied)
+      const other = sideOf(near, p, q);
+      const alike = (of: IdentityInput) => identity(halfOf(of, side, x, mark)).text === identity(halfOf(of, other!, p, mark)).text;
+      return other?.size === side.size && alike(m) && !alike(whole);
+    })) return true;
     return leaving.some(({ p, q }) => about(q, p));
   };
   return parent.some((x) => near[x].some(({ to: y, order }) => order === 1 && !own.has(y) && m.atoms[y].el !== "H" && about(x, y)));
