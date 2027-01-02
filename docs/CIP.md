@@ -345,6 +345,10 @@ docs/EDITOR-2D.md).
   which a mirror plane takes onto each other. The two of decalin and
   hydrindane, joined cis or trans, are open, and so are those of a cage
   with a bridge of four atoms or more, where in,out forms begin.
+  Where a bridgehead's fourth group leads to the other one as well, two sets
+  of bridges say the opposite: the pair is tied by the three of the fewest
+  atoms, and not at all where two arms are of one length
+  (lib/chem/perception/stereo/ties `byShortest`).
 - **The donors of a small ring on one side of its metal are tied too**
   (lib/chem/perception/stereo/ties `ringsOnMetals`): a ring that holds one
   metal by three or four of its atoms, each joined to the next round the
