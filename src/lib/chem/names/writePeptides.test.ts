@@ -117,3 +117,23 @@ describe("the alcohol and the nitrile of an amino acid, and nothing more, have b
     expect(all(smiles)).toEqual([[system, true]]);
   });
 });
+
+describe("a residue whose carbon 2 has two groups alike is no centre, and is read without a hand", () => {
+  it.each([
+    ["glycyl-2-(propan-2-yl)valylglycine", "NCC(=O)NC(C(C)C)(C(C)C)C(=O)NCC(=O)O"],
+    ["glycyl-2-(propan-2-yl)valine", "NCC(=O)NC(C(C)C)(C(C)C)C(=O)O"],
+    ["glycyl-2-(2-methylpropyl)leucyl-L-alanine", "NCC(=O)NC(CC(C)C)(CC(C)C)C(=O)N[C@@H](C)C(=O)O"],
+    ["glycyl-2-(hydroxymethyl)serylglycine", "NCC(=O)NC(CO)(CO)C(=O)NCC(=O)O"],
+  ])("%s", (name, smiles) => {
+    expect(reads(name)).toEqual([identity(input(smiles)).text]);
+  });
+  it.each(["glycyl-2-(propan-2-yl)-L-valylglycine", "glycyl-2-(propan-2-yl)-D-valylglycine", "glycyl-2-methyl-L-alanylglycine", "glycyl-2-(propan-2-yl)-L-valine"])("a hand written there is refused: %s", (name) => {
+    expect(typeof reads(name)).toBe("string");
+  });
+  it("and with two groups not alike it is a centre, L where no hand is said (P-103.3.4)", () => {
+    expect(reads("glycyl-2-ethylalanylglycine")).toEqual(reads("glycyl-2-ethyl-L-alanylglycine"));
+  });
+  it("nor is a hand that the word and a letter say against each other dropped", () => {
+    expect(typeof reads("glycyl-(2R)-2-methylvalylglycine")).toBe("string");
+  });
+});
