@@ -24,7 +24,7 @@ describe("sulfur with O in fused rings (P-25.6, P-64.4.2)", () => {
     ["O=C1NS(=O)(=O)c2ccccc21", "1H-1L6,2-benzothiazole-1,1,3(2H)-trione", true],
     ["O=S1(=O)Oc2cccc3cccc1c23", "2H-2L6-naphtho[1,8-cd][1,2]oxathiole-2,2-dione", true],
     ["CN1CCCOc2ccccc2S1(=O)=O", "2-methyl-2,3,4,5-tetrahydro-1H-6,1L6,2-benzoxathiazocine-1,1-dione", true],
-    ["O=C(O)c1ccc2c(c1)S(=O)(=O)NC2=O", "1,1,3-trioxo-2,3-dihydro-1H-1L6,2-benzothiazole-6-carboxylic acid", true],
+    ["O=C(O)c1ccc2c(c1)S(=O)(=O)NC2=O", "1,1,3-trioxo-2,3-dihydro-1H-1L6,2-benzothiazole-6-carboxylic acid", false],
     ["O=S1(=O)c2ccccc2Cc2ccccc21", "10L6-thioxanthene-10,10(9H)-dione", true],
     ["O=S1(=O)CCc2ncccc21", "2,3-dihydro-1H-1L6-thieno[3,2-b]pyridine-1,1-dione", true],
     ["O=S1(=O)c2ccccc2S(=O)c2ccccc21", "5L6,10L4-thianthrene-5,5,10-trione", false],

@@ -1037,7 +1037,7 @@ class Writer {
     // (trimethylsilanol, dimethylsilanediol, 1,1,1-trimethylsilanamine: P-63.1.3, P-68.2.5, P-62.2.1.2; of several N no name of the text shows both ways of the numbers)
     const onSilicon = w.kind === "atom" && this.m.atoms[w.atoms[0]].el === "Si" && (groups.every((g) => g.rank === CLASS.hydroxy) || (groups.length === 1 && groups[0].rank === CLASS.amine));
     const other = w.kind === "atom" && this.m.atoms[w.atoms[0]].el !== "C" && (!(groups.length === 0 || onSilicon) || hydrideUnsettled(this.m, w.atoms[0], true, () => true));
-    const kind = w.rings ? "rings in a row" : w.spiro ? "spiro" : w.kind === "atom" ? `atom ${this.m.atoms[w.atoms[0]].el}` : fused ? (w.open ? "bridged fused" : "fused") : cage ? "cage" : w.kind;
+    const kind = w.rings ? "rings in a row" : w.spiro ? "rings at one atom" : w.kind === "atom" ? `atom ${this.m.atoms[w.atoms[0]].el}` : fused ? (w.open ? "bridged fused" : "fused") : cage ? "cage" : w.kind;
     const road = (own?.row.rule ? true : onRoad("parent", `${kind}${hetero && w.kind !== "atom" ? " hetero" : ""}${w.kind === "ring" && !fused && !cage && !w.spiro && !w.rings && size > 10 ? " large" : ""}${ring && /hydro/.test(ring.before) ? " hydro" : ""}${ring?.added ? " added" : ""}`)) && groups.every((g) => onRoad("end", endKind(g.rank, w.kind === "ring")));
     return { ...made, sure: made.sure && road && !doubt && !other && !kept && !(alike && !onSilicon && (ring || (ends > 0 && !silent))) && (ring?.sure ?? true) && !(row && !hydrazine && this.rowUnsettled(w, diazene ? groups : [])) && !(lettered && (numbered.length > 0 || ends > 1)) && !(ring && even && silent && on.length + groups.length > 0) && !(ring?.added && silent) && !this.unsettled(groups, on.length) && !(w.kind === "chain" && w.atoms.some((x) => this.unread(x, from ?? undefined))) && !this.replaced(w, groups) };
   }
@@ -1743,8 +1743,8 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
   if (none === say.noIons && !fourOnN) return byRoad("ion", ionWritten(m, part, (n, grouped = false) => times(n, grouped)));
   if (none) return { none };
   const oxide = light || fourOnN || seen || whole ? null : oxideWritten(m, (rest, within, only) => draftedOnce(rest, apart, false, only != null ? { ...rest, only } : within && { ...rest, within, prefixed: true, ...(within.length === 2 ? { placed: within[0] } : {}) }), (n) => full(numeral(n)), byLocant);
-  if (oxide) return byRoad("oxide", oxide);
-  const acyls = light || fourOnN || seen || whole || m.groups?.length ? null : (byRoad("anhydride", anhydrideWritten(m, drafted, (p, q) => byLetters({ text: p } as Part, { text: q } as Part))) ?? byRoad("two halides", dihalideWritten(m, drafted)) ?? byRoad("pseudohalide", pseudohalideWritten(m, drafted)) ?? byRoad("imidoyl halide", imidoylHalideWritten(m, drafted)) ?? byRoad("oxime ester", oximeEsterWritten(m, drafted, bracketed)));
+  if (oxide) return byRoad("oxide of the whole", oxide);
+  const acyls = light || fourOnN || seen || whole || m.groups?.length ? null : (byRoad("anhydride of acids", anhydrideWritten(m, drafted, (p, q) => byLetters({ text: p } as Part, { text: q } as Part))) ?? byRoad("two halides", dihalideWritten(m, drafted)) ?? byRoad("pseudohalide", pseudohalideWritten(m, drafted)) ?? byRoad("imidoyl halide", imidoylHalideWritten(m, drafted)) ?? byRoad("oxime ester", oximeEsterWritten(m, drafted, bracketed)));
   if (acyls) return acyls;
   const hands = m.atoms.flatMap((a, i) => (a.tetra ? [i] : []));
   const groups = m.groups ?? [];

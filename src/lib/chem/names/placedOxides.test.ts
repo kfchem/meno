@@ -48,7 +48,7 @@ describe("thiomorpholine and its kin with oxygen on the chalcogen (P-64.4.2)", (
     ["CN1CCS(=O)CC1", "4-methyl-1\u03bb4-thiomorpholin-1-one"],
     ["OC(=O)C1CS(=O)(=O)CCN1", "1,1-dioxo-1\u03bb6-thiomorpholine-3-carboxylic acid"],
   ])("%s is written %s, and read", (smiles, name) => {
-    expect(writeName(fromSmiles(smiles) as never)).toMatchObject({ name, preferred: true });
+    expect(writeName(fromSmiles(smiles) as never)).toMatchObject({ name, preferred: !name.includes("dioxo") }); // (of "oxo" on a ring's sulfur, before a suffix, no example is marked)
     const r = readName(name);
     expect("stopped" in r ? null : r.readings.map((x) => x.identity)).toEqual([key(smiles)]);
   });

@@ -34,11 +34,11 @@ test.each([
   ["P-67.1.3.3", "CC(=O)OP(=O)(O)O", "acetyl dihydrogen phosphate", false],
   ["P-67.1.3.3", "O=C(c1ccccc1)OS(=O)(=O)O", "benzoyl hydrogen sulfate", false],
   ["P-67.1.2.4", "CCOP(=O)(OCC)NC(C)=O", "diethyl N-acetylphosphoramidate", false],
-  ["P-67.1.2.4.2", "COP(=O)(N1CC1)N1CC1", "methyl di(aziridin-1-yl)phosphinate", true],
+  ["P-67.1.2.4.2", "COP(=O)(N1CC1)N1CC1", "methyl di(aziridin-1-yl)phosphinate", false],
   ["P-67.1.1.2", "C[As](=O)(O)O", "methylarsonic acid", true],
   ["P-67.1.1.2", "C[As](O)O", "methylarsonous acid", true],
   ["P-67.1.1.2", "C[As](C)(=O)O", "dimethylarsinic acid", true],
-  ["P-74.2.1.4", "C[As](C)(C)=O", "trimethyl-\u03bb5-arsanone", true],
+  ["P-74.2.1.4", "C[As](C)(C)=O", "trimethyl-\u03bb5-arsanone", false],
   ["P-67.1.3.2", "COB(C)C", "methyl dimethylborinate", true],
 ])("%s: %s is %s", (_rule, s, name, preferred) => {
   expect(named(s)).toEqual({ name, preferred });
