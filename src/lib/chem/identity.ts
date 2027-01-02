@@ -245,7 +245,7 @@ export function identityBefore({ shaped: _shaped, ...input }: IdentityInput): Id
 /**
  * The identity versions to 0.1.39 gave a structure two of whose centres its rings tie to each other - a small cage's bridgeheads, a small
  * fused bicycle's junctions (perception/stereo/units `tiesWithin`) - and not both given: no hand was taken to say the other's then. What a
- * key kept in a file of theirs was made of, asked only where `identity`'s own is not that key. None for any other structure, whose
+ * key kept in a file of theirs was made of, asked once, as such a file is read (ui utils/tiesSettled). None for any other structure, whose
  * identity is as it was.
  */
 export function identityUntied(input: IdentityInput): Identity | undefined {
@@ -254,6 +254,12 @@ export function identityUntied(input: IdentityInput): Identity | undefined {
   if (!tiesWithin(g).some((t) => !g.atoms[t.a].tetra || !g.atoms[t.b].tetra)) return undefined;
   const untied: SymmetryInput = { ...g, untied: true };
   return oneQuestion(() => (input.groups?.length ? grouped(untied, input) : written(untied)));
+}
+
+/** The centres given in `input` that say the hand of one not given, its rings tying the two: by place, in order. */
+export function handsSaidForAnother(input: IdentityInput): number[] {
+  const given = (i: number) => !!input.atoms[i].tetra;
+  return [...new Set(tiesWithin(input).flatMap(({ a, b }) => (given(a) === given(b) ? [] : [given(a) ? a : b])))].sort((p, q) => p - q);
 }
 
 /** Whether a structure's composition is not stated: a repeat unit's count (`unstated`), or a metal's ligands (./ligandsNotStated `notStatedAt`). */
@@ -309,11 +315,9 @@ export type Place = GivenPlace | { kind: "axis" | "cumulated"; ends: readonly [n
  * was not complete two texts may be one structure, so a place is then taken to set something: never the other way. A place not given
  * is asked of `waysAt` - each sense of it written - as the page's menu asks it (chem/candidatesDrawn), off the drawing's thread. A
  * centre whose groups the constitution alone parts is not written at all (`groupsParted`): nearly every centre of a long chain, each
- * writing of which goes through the whole molecule. `untied`: as versions to 0.1.39 answered it, whose identity followed no tie
- * (`identityUntied`) - what a signature kept in a file of theirs was made by (ui utils/drawnLink).
+ * writing of which goes through the whole molecule.
  */
-export function unitsOf(input: IdentityInput, untied = false): (place: Place) => boolean {
-  const textOf = (x: IdentityInput) => ((untied && identityUntied(x)) || identity(x)).text;
+export function unitsOf(input: IdentityInput): (place: Place) => boolean {
   const of = ownPlace(input);
   const drawn = new Map<IdentityInput, string>();
   const parted = new Map<IdentityInput, (at: number) => boolean>();
@@ -323,14 +327,14 @@ export function unitsOf(input: IdentityInput, untied = false): (place: Place) =>
     const { own, place } = found;
     if (place.kind === "centre") {
       let known = parted.get(own);
-      if (!known) parted.set(own, (known = groupsParted(own, untied)));
+      if (!known) parted.set(own, (known = groupsParted(own)));
       if (known(place.at)) return true;
     }
     const ways = waysAt(own, place);
     if (ways.length !== 2 || ways[0] !== own) return false;
     let text = drawn.get(own);
-    if (text == null) drawn.set(own, (text = textOf(own)));
-    return textOf(ways[1]) !== text;
+    if (text == null) drawn.set(own, (text = identity(own).text));
+    return identity(ways[1]).text !== text;
   };
 }
 
@@ -344,7 +348,7 @@ export function unitsOf(input: IdentityInput, untied = false): (place: Place) =>
  * once, on the first ask. False says only that it is to be asked by writing: two groups of one class, a centre identity's form
  * holds otherwise than it was given, and any in a structure with AND or OR groups or with ligands not stated.
  */
-export function groupsParted(input: IdentityInput, untied = false): (at: number) => boolean {
+export function groupsParted(input: IdentityInput): (at: number) => boolean {
   let asked: ((at: number) => boolean) | null = null;
   const worked = (): ((at: number) => boolean) => {
     if (input.groups?.length || notStated(input)) return () => false;
@@ -358,7 +362,7 @@ export function groupsParted(input: IdentityInput, untied = false): (at: number)
     // (each atom's place once the plain hydrogens are folded in: they are none of identity's atoms)
     let k = 0;
     const place = plainHydrogenAtoms(input).map((h) => (h ? -1 : k++));
-    const ties = untied ? [] : tiesWithin(g);
+    const ties = tiesWithin(g);
     return (at) => {
       const a = place[at] ?? -1;
       const t = a < 0 ? undefined : g.atoms[a]?.tetra;

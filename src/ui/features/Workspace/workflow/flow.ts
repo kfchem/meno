@@ -7,12 +7,12 @@ import { amendedState, amendsOf } from "../../../../lib/doc/document";
 import type { PairsTaken } from "../../../../lib/fileForms";
 import type { WorkspaceDocument } from "../document";
 import type { DrawnModel, DrawnRecord, Member, Model, Molecule3D, RanAnew, RanOn, StepRan, Wire, WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
-import { compoundHash, compoundHashUntied } from "./compoundOf";
+import { compoundHash } from "./compoundOf";
 import { recordsWithRoles } from "./schemeRoles";
 import { partOf } from "../chem/structuresIn";
 import { readAnew } from "../chem/readSince";
 import { LANDING, THIS_PASS } from "./repeat";
-import { anewOf, compoundLetter, conformersOfOne, drawnHash, drawnKey, entryOfSet, framesOf, hash, holdsMolecules, holdsOf, ofThis, plainAmong, readingOrder, recordKey, setEntries, setMembers, setMolecules, type SetEntry } from "./entries";
+import { anewOf, compoundLetter, conformersOfOne, drawnHash, drawnKey, entryOfSet, framesOf, hash, holdsMolecules, holdsOf, plainAmong, readingOrder, recordKey, setEntries, setMembers, setMolecules, type SetEntry } from "./entries";
 import type { Property, ReadAnew } from "../../../../lib/entry";
 import type { OptionValues } from "../../../../lib/options";
 import type { HeldAnew } from "../utils/valuesReadAnew";
@@ -648,7 +648,7 @@ function asFiled(doc: Flow, electrons: ReadonlySet<number>, pairs: PairsTaken = 
   };
   const atoms = new Set([...electrons, ...doc.model.bonds.flatMap((b) => (plain.has(b.id) ? [b.a, b.b] : []))]);
   const member = (m: Member): Member =>
-    "structure" in m && m.record?.of && m.structure.some((id) => atoms.has(id)) && ofThis(m.record.of, drawnHash(doc.model, m.structure), doc.model, m.structure) ? { ...m, record: { ...m.record, of: drawnHash(model, m.structure) ?? m.record.of } } : m;
+    "structure" in m && m.record?.of && m.structure.some((id) => atoms.has(id)) && m.record.of === drawnHash(doc.model, m.structure) ? { ...m, record: { ...m.record, of: drawnHash(model, m.structure) ?? m.record.of } } : m;
   return { ...doc, model, sets: doc.sets?.map((s) => (s.members ? { ...s, members: s.members.map(member) } : s)) };
 }
 
@@ -871,7 +871,7 @@ function ranOnStill(doc: Flow, step: WorkflowStep, by: string, ran: StepRan): bo
   return !!redrawnInto(doc, step, by, ran)?.every(([ids, was]) => {
     const now = compoundHash(doc.model, ids);
     if (now === undefined) waitedOn.add(doc.model);
-    return now === was || (!!was && was === compoundHashUntied(doc.model, ids));
+    return now === was;
   });
 }
 

@@ -17,7 +17,7 @@ import { leftOut, readEach } from "../utils/readNotes";
 import { pageIndex, signedAlike, structureText } from "../utils/drawnLink";
 import { lowestKnown, lowestOf, type Lowest } from "../utils/lowest";
 import { motionsProperty } from "../utils/motions";
-import { identityCut, identityUntied, type Identity } from "../../../../lib/chem/identity";
+import { identityCut, type Identity } from "../../../../lib/chem/identity";
 import { structureInputOf } from "../chem/identityOf";
 import { unitsSaid } from "../chem/repeatUnits";
 import { identitiesAsked, identityKnown } from "../chem/identityOff";
@@ -220,11 +220,9 @@ export const keyText = (found: Identity, unread: readonly number[], drawing: () 
 
 /**
  * Whether a record that is `of` a structure is of the one `ids` draws, whose key is `now`: that key - or the one it had while its identity
- * was not worked out in full (`keyText`), made by a version whose search ran out of steps where this one's comes to its end - or the one
- * it had before a small cage's bridgeheads said each other's hand (`drawnHashUntied`).
+ * was not worked out in full (`keyText`), made by a version whose search ran out of steps where this one's comes to its end.
  */
-export const ofThis = (of: string, now: string | undefined, model: Model, ids: readonly number[]): boolean =>
-  of === now || (now != null && (of === keyWhenCut(model, ids) || of === drawnHashUntied(model, ids)));
+const ofThis = (of: string, now: string | undefined, model: Model, ids: readonly number[]): boolean => of === now || (now != null && of === keyWhenCut(model, ids));
 function keyWhenCut(model: Model, ids: readonly number[]): string | undefined {
   const drawn = drawingKey(model, ids);
   if (!whenCut.has(drawn)) {
@@ -236,25 +234,6 @@ function keyWhenCut(model: Model, ids: readonly number[]): string | undefined {
   return whenCut.get(drawn);
 }
 const whenCut = new Map<string, string | undefined>();
-
-/**
- * The key (`drawnHash`) a structure had in versions to 0.1.39 where its rings tie two of its centres and not both are drawn - a small cage
- * plain, or with one bridgehead marked (lib/chem/identity `identityUntied`); none for any other. Asked only of a key kept that is not the
- * structure's own now, and worked out once for each structure as drawn.
- */
-export function drawnHashUntied(model: Model, ids: readonly number[]): string | undefined {
-  const drawn = drawingKey(model, ids);
-  // (the drawing's key leaves out a bridgehead's hand that sets nothing now: as it was written then, or the cage plain and half drawn are one here)
-  const at = `${drawn}|${structureText(model, ids, true, true)}`;
-  if (!whenUntied.has(at)) {
-    const { input, unread, units } = recordInputOf(partOf(model, new Set(ids)));
-    const found = identityUntied(input);
-    if (whenUntied.size >= IDENTITIES_KEPT) whenUntied.clear();
-    whenUntied.set(at, found && hash(keyText(found, unread, () => drawn) + units).toString(36));
-  }
-  return whenUntied.get(at);
-}
-const whenUntied = new Map<string, string | undefined>();
 
 /** What a record is of where its structure's identity did not come: the drawing as it is, any change to it another structure. */
 const asDrawn = (model: Model, ids: readonly number[]): string => `${DRAWN}${hash(drawingKey(model, ids)).toString(36)}`;

@@ -87,9 +87,9 @@ const SAID_WHOLE = "2;";
  * holds signatures that do not, and of a structure without a radical those two would else be one text, so that a radical drawn since
  * could not be told from one that was there and not said. Two are compared by `signedAs`, never as texts.
  */
-export function signatureOf(model: Model, ids: Iterable<number>, untied = false): string {
+export function signatureOf(model: Model, ids: Iterable<number>): string {
   const of = [...ids];
-  return `${SAID_WHOLE}${moreSaid(model, of).join(",")};${structureText(model, of, true, untied)}`;
+  return `${SAID_WHOLE}${moreSaid(model, of).join(",")};${structureText(model, of)}`;
 }
 
 /** The part of a signature `structureText` writes: all of one written before Meno said more. */
@@ -100,8 +100,7 @@ export function signedAs(signature: string, model: Model, ids: Iterable<number>)
   const of = [...ids];
   // (one written before said nothing of a repeat unit, and what was made then was made of one unit)
   if (!signature.startsWith(SAID_WHOLE) && unitsSaid({ atoms: of.flatMap((id) => pageIndex(model).byId.get(id) ?? []) })) return false;
-  // (or as versions to 0.1.39 wrote it, which said a hand of a small cage that sets nothing since its bridgeheads say each other's: norbornene's)
-  return [false, true].some((untied) => (signature.startsWith(SAID_WHOLE) ? signatureOf(model, of, untied) : structureText(model, of, false, untied)) === signature);
+  return (signature.startsWith(SAID_WHOLE) ? signatureOf(model, of) : structureText(model, of, false)) === signature;
 }
 
 /** Whether the structures of `ids` are still what `signature` says, each of its atoms drawn: as they were, or another way (./drawnAlike) - what an atom map stands by, which numbers each. */
@@ -204,9 +203,8 @@ const moreKept = new WeakMap<Model, Map<string, string[]>>();
  * a signature says goes in `moreSaid`. A label that is a piece of a chain is
  * written as it runs from its one neighbour to the other (`linkerSaid`), but
  * as it stands (`linkersRead` false) in a signature written before Meno read one.
- * `untied`: as versions to 0.1.39 wrote it (lib/chem/identity `unitsOf`), asked only to compare with one of theirs.
  */
-export function structureText(model: Model, ids: Iterable<number>, linkersRead = true, untied = false): string {
+export function structureText(model: Model, ids: Iterable<number>, linkersRead = true): string {
   const { byId, bondsOf } = pageIndex(model);
   const of = signedAtoms(model, ids);
   const atoms = [...of]
@@ -223,7 +221,7 @@ export function structureText(model: Model, ids: Iterable<number>, linkersRead =
       if (of.has(h) || b.order !== 1 || b.hydrogen || atom?.el !== "H" || atom.charge || atom.isotope || (bondsOf.get(h) ?? []).length !== 1) continue;
       plainH.add(h);
     }
-  const read = configurationsOf(model, new Set([...of, ...plainH]), untied);
+  const read = configurationsOf(model, new Set([...of, ...plainH]));
   const touching = new Set<Bond>();
   for (const id of of)
     for (const b of bondsOf.get(id) ?? []) {
@@ -309,23 +307,16 @@ export function atomSaid(a: Pick<Atom, "el" | "charge" | "isotope">): string {
  * one configuration is one text however it is drawn (a wedge on another bond, the drawing turned) and another is another
  * ((Z)- and (E)-but-2-ene, a methyl moved; butan-2-ol's methyl and ethyl exchanged in place).
  */
-function configurationsOf(model: Model, of: ReadonlySet<number>, untied = false): ConfigurationsRead {
+function configurationsOf(model: Model, of: ReadonlySet<number>): { said: string[]; wedges: Set<number> } {
   const asked = [...of].sort((p, q) => p - q).join(",");
-  const known = configurations.get(model) ?? new Map<string, ConfigurationsRead>();
+  const known = configurations.get(model) ?? new Map<string, { said: string[]; wedges: Set<number> }>();
   configurations.set(model, known);
   if (!known.has(asked)) known.set(asked, configurationsRead(model, of));
-  const now = known.get(asked)!;
-  // (the two differ only by a centre said then and left out now)
-  if (!untied || !now.left) return now;
-  if (!known.has(`untied ${asked}`)) known.set(`untied ${asked}`, configurationsRead(model, of, true));
-  return known.get(`untied ${asked}`)!;
+  return known.get(asked)!;
 }
 
-/** What a structure's drawing states: each configuration in words, the wedges read for them, and whether one given at a centre was left out, as it sets nothing. */
-type ConfigurationsRead = { said: string[]; wedges: Set<number>; left: boolean };
-
 /** Each drawing's configurations read (`configurationsOf`), by the atoms asked of. */
-const configurations = new WeakMap<Model, Map<string, ConfigurationsRead>>();
+const configurations = new WeakMap<Model, Map<string, { said: string[]; wedges: Set<number> }>>();
 
 /**
  * Which configurations given in a structure's identity input set something (lib/chem/identity `unitsOf`), each answer kept by
@@ -335,11 +326,11 @@ const configurations = new WeakMap<Model, Map<string, ConfigurationsRead>>();
  * configuration, are most of what that reading costs (paclitaxel turned in a set: some 60 ms a step against 8 without them, measured),
  * and a structure moved or turned whole asks the same of them.
  */
-function unitsKnown(input: IdentityInput, untied: boolean): (place: GivenPlace) => boolean {
+function unitsKnown(input: IdentityInput): (place: GivenPlace) => boolean {
   const of = ownPlace(input);
   const read = new Map<IdentityInput, { answers: Map<string, boolean>; sets: ReturnType<typeof unitsOf> | null }>();
   const readOf = (own: IdentityInput) => {
-    const key = `${untied ? "untied " : ""}${JSON.stringify(own)}`;
+    const key = JSON.stringify(own);
     let answers = unitsAnswered.get(key);
     if (!answers) {
       if (unitsAnswered.size >= UNITS_KEPT) unitsAnswered.clear();
@@ -358,7 +349,7 @@ function unitsKnown(input: IdentityInput, untied: boolean): (place: GivenPlace) 
     const at = `${place.kind} ${place.at}`;
     let known = kept.answers.get(at);
     if (known == null) {
-      kept.sets ??= unitsOf(own, untied);
+      kept.sets ??= unitsOf(own);
       known = kept.sets(place);
       kept.answers.set(at, known);
     }
@@ -371,12 +362,12 @@ const unitsAnswered = new Map<string, Map<string, boolean>>();
 /** How many molecules' answers are kept; past them, all are let go and asked again as needed. */
 const UNITS_KEPT = 512;
 
-function configurationsRead(model: Model, of: ReadonlySet<number>, untied = false): ConfigurationsRead {
+function configurationsRead(model: Model, of: ReadonlySet<number>): { said: string[]; wedges: Set<number> } {
   const atoms = model.atoms.filter((a) => of.has(a.id));
   const bonds = model.bonds.filter((b) => of.has(b.a) && of.has(b.b) && !b.hydrogen);
   const part = { atoms, bonds } as Model;
   // (nothing to state: no wedge, no double bond, nothing drawn in perspective - a cage Clean-up draws so states its centres by depth)
-  if (!bonds.some((b) => b.order === 2 || (b.stereo && b.stereo !== "none")) && !atoms.some((a) => a.z != null || a.stereoCentre) && !keepsAny(part)) return { said: [], wedges: new Set(), left: false };
+  if (!bonds.some((b) => b.order === 2 || (b.stereo && b.stereo !== "none")) && !atoms.some((a) => a.z != null || a.stereoCentre) && !keepsAny(part)) return { said: [], wedges: new Set() };
   const drawing = drawingOf(part);
   // (what the marks say, and what the drawing states as identity takes it - kept, where it keeps any: configuration/kept `statedOf`)
   const marks = readStereo(drawing.atoms, drawing.bonds);
@@ -400,14 +391,10 @@ function configurationsRead(model: Model, of: ReadonlySet<number>, untied = fals
   // (a configuration that sets nothing - a wedge at an isopropyl's CH - states nothing: turned over, identity writes the same
   //  structure (lib/chem/identity `unitsOf`); its input holds the same configurations as `read`, by the same places)
   const { input, bondAt } = identityInputOf(part);
-  const sets = unitsKnown(input, untied);
+  const sets = unitsKnown(input);
   const out: string[] = [];
-  let left = false;
   for (const [c, t] of read.tetra) {
-    if (!sets({ kind: "centre", at: c })) {
-      left = true;
-      continue;
-    }
+    if (!sets({ kind: "centre", at: c })) continue;
     const ns = t.neighbours.map(id);
     // (the sense against the neighbours in id order: turned once for each swap that sorts them)
     let sign: number = t.volume;
@@ -437,7 +424,7 @@ function configurationsRead(model: Model, of: ReadonlySet<number>, untied = fals
   drawing.bonds.forEach((b, k) => {
     if (b.wedge && marks.tetra.has(b.wedge.narrow)) wedges.add(bonds[k].id);
   });
-  return { said: out.sort(), wedges, left };
+  return { said: out.sort(), wedges };
 }
 
 /**

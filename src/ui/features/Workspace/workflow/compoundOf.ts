@@ -13,7 +13,7 @@ import { smallestRings } from "../../../../lib/chem/perception/rings";
 import type { IdentityInput } from "../../../../lib/chem/identity";
 import { partOf } from "../chem/structuresIn";
 import type { Model } from "../store/types";
-import { drawingKey, drawnHash, drawnHashUntied, hash, structureInputOf } from "./entries";
+import { drawingKey, drawnHash, hash, structureInputOf } from "./entries";
 
 /** The most atoms of a ring whose double bonds may shift with no cis or trans of theirs lost. */
 const SMALL = 7;
@@ -35,9 +35,8 @@ function onlyKekule(input: IdentityInput): boolean {
 const besides = new Map<string, string | null>();
 const KEPT = 4096;
 
-/** The compound the structure `ids` is, as a short key: undefined while its identity is not known, null where the drawing does not say it for certain. */
-export function compoundHash(model: Model, ids: readonly number[]): string | null | undefined {
-  const is = drawnHash(model, ids);
+/** The compound the structure `ids` is, as a short key: undefined while its identity is not known, null where the drawing does not say it for certain. `is`: its key, where a file of an older version had another (utils/tiesSettled). */
+export function compoundHash(model: Model, ids: readonly number[], is = drawnHash(model, ids)): string | null | undefined {
   if (is == null) return undefined;
   const drawing = drawingKey(model, ids);
   let said = besides.get(drawing);
@@ -48,11 +47,4 @@ export function compoundHash(model: Model, ids: readonly number[]): string | nul
     besides.set(drawing, said);
   }
   return said == null ? null : hash(`${is}|${said}`).toString(36);
-}
-
-/** The key (`compoundHash`) versions to 0.1.39 gave the compound, where they gave it another (./entries `drawnHashUntied`): none where not. */
-export function compoundHashUntied(model: Model, ids: readonly number[]): string | undefined {
-  if (compoundHash(model, ids) == null) return undefined;
-  const was = drawnHashUntied(model, ids);
-  return was && hash(`${was}|${besides.get(drawingKey(model, ids))}`).toString(36);
 }

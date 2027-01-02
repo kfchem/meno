@@ -17,7 +17,7 @@ import type { WorkspaceDocument } from "../document";
 import { byItsAtoms, putInPlace, thingsGone, type PutInPlace } from "../presenting/slideSteps";
 import type { DrawnRecord, Model, Molecule3D, Thing, WorkflowSet } from "../store/types";
 import { refText } from "../../../../lib/chem/reference";
-import { drawnHash, drawnHashUntied, recordKey, setMembers } from "./entries";
+import { drawnHash, recordKey, setMembers } from "./entries";
 import { inputOf } from "./flow";
 import { isHeld } from "./onPage";
 import { framePlaces, moleculeTold, once } from "./sameEntry";
@@ -41,13 +41,9 @@ function moleculeResult(m: Omit<Molecule3D, "id" | "at">, exit: string, names: T
   return { names, like: `molecule ${of}`, says: { at, alike, from: none, made, is }, frames: { exit, places: once(() => framePlaces(m)) } };
 }
 
-/** What a result's record is of (`of`), as this version writes it where it is none of those `now` are of: the key a file of before has for the same structure (./entries `drawnHashUntied`). */
-const ofNow = (of: string, model: Model, ids: readonly number[], now: ReadonlySet<string> | undefined): string =>
-  !now || now.has(`structure ${of}`) || drawnHashUntied(model, ids) !== of ? of : (drawnHash(model, ids) ?? of);
-
 /** A structure drawn: `came`, the lasting ids of those that come into its step - an id given it here, by its place among the results, tells no two of one compound apart. */
-function drawnResult(model: Model, ids: readonly number[], record: DrawnRecord | undefined, came: () => ReadonlySet<string>, names: Thing[], now?: ReadonlySet<string>): Result {
-  const of = record?.of != null ? ofNow(record.of, model, ids, now) : drawnHash(model, ids);
+function drawnResult(model: Model, ids: readonly number[], record: DrawnRecord | undefined, came: () => ReadonlySet<string>, names: Thing[]): Result {
+  const of = record?.of ?? drawnHash(model, ids);
   const { id, ...rest } = record ?? {};
   const own = () => (id && came().has(id) ? id : "");
   const drawing = once(() => {
@@ -63,14 +59,14 @@ function drawnResult(model: Model, ids: readonly number[], record: DrawnRecord |
 }
 
 /** What a step's set holds, in its order: on the page, and off it (`WorkflowSet.collection`, `drawnCollection`). */
-function resultsIn(doc: WorkspaceDocument, set: WorkflowSet, came: () => ReadonlySet<string>, now?: ReadonlySet<string>): Result[] {
+function resultsIn(doc: WorkspaceDocument, set: WorkflowSet, came: () => ReadonlySet<string>): Result[] {
   const own = setMembers(doc, set);
   const exit = set.made?.exit ?? "";
   const molecules = new Map((doc.molecules3d ?? []).map((m) => [m.id, m]));
   const pictures = new Map((doc.pictures ?? []).map((p) => [p.id, p]));
   return [
-    ...own.structures.map((ids, i) => drawnResult(doc.model, ids, own.records[i], came, byItsAtoms(ids), now)),
-    ...(set.drawnCollection ?? []).map((m) => drawnResult(m, m.atoms.map((a) => a.id), m.record, came, [], now)),
+    ...own.structures.map((ids, i) => drawnResult(doc.model, ids, own.records[i], came, byItsAtoms(ids))),
+    ...(set.drawnCollection ?? []).map((m) => drawnResult(m, m.atoms.map((a) => a.id), m.record, came, [])),
     ...own.molecules.map((id) => moleculeResult(molecules.get(id)!, exit, [{ thing: "molecule" as const, id }])),
     ...(set.collection ?? []).map((m) => moleculeResult(m, exit, [])),
     ...own.pictures.map((id): Result => {
@@ -144,10 +140,9 @@ export function resultsInPlace(doc: WorkspaceDocument, before: WorkspaceDocument
         const input = inputOf(doc, step);
         return new Set([...(input?.records ?? []), ...(input?.held ?? []).map((m) => m.record)].flatMap((r) => r?.id ?? []));
       });
-      const gave = (d: WorkspaceDocument, now?: ReadonlySet<string>) => (d.sets ?? []).filter((b) => b.made?.step === step).flatMap((b) => resultsIn(d, b, came, now));
-      const gives = gave(doc);
+      const gave = (d: WorkspaceDocument) => (d.sets ?? []).filter((b) => b.made?.step === step).flatMap((b) => resultsIn(d, b, came));
       const wanted = (r: Result) => r.names.some((t) => lost.has(refText(t)));
-      for (const [r, one] of matched(gave(before, new Set(gives.map((r) => r.like))), gives, wanted)) if (wanted(r)) for (const t of r.names) pairs.set(refText(t), { was: r.names, now: one.names });
+      for (const [r, one] of matched(gave(before), gave(doc), wanted)) if (wanted(r)) for (const t of r.names) pairs.set(refText(t), { was: r.names, now: one.names });
     }
     // (what a step showed besides, gone with a result: words of its own under it, an arrow to it)
     return gone.map((t) => pairs.get(refText(t)) ?? { was: [t], now: [] });
