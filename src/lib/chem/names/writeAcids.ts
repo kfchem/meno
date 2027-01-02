@@ -205,7 +205,9 @@ function mononuclear(m: IdentityInput, near: Near, x: number, like: (change: Cha
   if (twice.length + once.length !== oxygens(x).length + thio.length || oxygens(x).some((n) => !plain(n.to))) return null;
   const esters = once.flatMap(({ to: o }) => near[o].filter((n) => n.to !== x).map((n) => ({ o, r: n.to })));
   // (an acyl group there makes an anhydride, and names with "acetyl ... phosphate" are for general use, P-67.1.3.3)
-  const unsure = esters.some(({ r }) => el(r) !== "C" || acyl(r)) || amides.some(({ to: n }) => near[n].some((c) => c.order > 1 || (c.to !== x && acyl(c.to))));
+  // (whether a group on the N of sulfamic acid has "N" before it in the preferred name no example shows: carbamic acid has none, sulfamoyl chloride has it)
+  const placed = el(x) === "S" && once.length > 0 && amides.some(({ to: n }) => near[n].length > 1);
+  const unsure = placed || esters.some(({ r }) => el(r) !== "C" || acyl(r)) || amides.some(({ to: n }) => near[n].some((c) => c.order > 1 || (c.to !== x && acyl(c.to))));
   if (esters.some(({ r }) => !/^[CN]$/.test(el(r)) || !plain(r) || (thio.length && (el(r) !== "C" || acyl(r)))) || (thio.length && (!once.length || twice.length !== 1 || esters.length !== once.length || cyanides.length))) return null;
   const bonds = (m.atoms[x].hs ?? 0) + near[x].length + twice.length;
   const key = `${el(x)} ${twice.length} ${once.length} ${amides.length} ${chlorides.length + cyanides.length}`;
