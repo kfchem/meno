@@ -47,4 +47,20 @@ describe("what is said of a name with many atoms other than carbon", () => {
   // (the rules show no assembly of a ring whose name begins with places)
   it.each([["2,2'-bi-1,3-thiazole", "c1csc(-c2nccs2)n1"], ["2,2'-bi-1,3-dioxolane", "C1COC(O1)C1OCCO1"]])("the form is not settled: %s", (name, smiles) =>
     expect(writeName(smilesInput(smiles))).toEqual({ name, preferred: false }));
+
+  // (8a has no hydrogen, so one place has the indicated hydrogen: 2 could have it too, and the lowest goes first, P-14.4 with P-14.7; with the hydrogen added at 5, "5(6H)-one", it has it)
+  it.each([
+    ["octahydro-5H-2,4a-epoxynaphthalen-5-one", "O=C1CCCC2CC3OC12CC3", false],
+    ["2,3,4,4a,5,6,7,9-octahydro-8H-4,8a-epoxynaphtho[2,3-b]furan-8-one", "O=C1CCCC2C3OC12CC1=C3CCO1", false],
+    ["hexahydro-1H-2,8a-epoxynaphthalen-5(6H)-one", "O=C1CCCC23CC(CCC12)O3", true],
+    ["2,3-dihydro-1H-inden-1-one", "O=C1CCc2ccccc12", true],
+  ])("the hydrogen a bridged ring has at the place of its ketone: %s", (name, smiles, preferred) => expect(writeName(smilesInput(smiles))).toEqual({ name, preferred }));
+
+  // (one place of adamantane taken: that part is its own mirror image, and is the same with no descriptor; both names are right, one is preferred, and no name of the text says which, P-93.5)
+  it.each([
+    ["(3s,5s,7s)-adamantan-1-amine", "N[C@]12C[C@@H]3C[C@H](C1)C[C@@H](C3)C2", false],
+    ["(1R)-1-[(3S,5S,7S)-adamantan-1-yl]ethan-1-amine", "C[C@@H](N)[C@]12C[C@@H]3C[C@H](C1)C[C@@H](C3)C2", false],
+    ["adamantan-1-amine", "NC12CC3CC(C1)CC(C3)C2", true],
+    ["(1R)-1-(adamantan-1-yl)ethan-1-amine", "C[C@@H](N)C12CC3CC(C1)CC(C3)C2", true],
+  ])("descriptors of adamantane with one group: %s", (name, smiles, preferred) => expect(writeName(smilesInput(smiles))).toEqual({ name, preferred }));
 });
