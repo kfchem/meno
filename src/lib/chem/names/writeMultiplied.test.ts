@@ -65,6 +65,9 @@ test.each([
   ["O=C(c1ccccc1)c1ccccc1", "diphenylmethanone"],
 ])("%s is not multiplied: %s", (s, name) => expect(named(s)).toHaveProperty("name", name));
 
+test("a group of the principal class in the middle too is not settled: no multiplied name is said to be preferred (P-51.3.2)", () =>
+  expect(named("OC(=O)CN(c1ccc(C(=O)O)cc1)c1ccc(C(=O)O)cc1")).toHaveProperty("preferred", false));
+
 test("every one of them is read back to its structure", () => {
   for (const s of ["OC(=O)COCCOCC(=O)O", "OCCN(CCO)CCO", "Nc1cc(Cc2ccc(Br)c(N)c2)ccc1Br"]) {
     const w = named(s), r = "name" in w ? readName(w.name) : null;
