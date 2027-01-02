@@ -89,7 +89,9 @@ const CARBONO = { stem: "carbono", on: "*C", doubles: 1, rule: "P-65.2.1.5" } as
 const BETWEEN: Row[] = [CARBONO, ...GROUPS.filter((g) => !g.at && g.stem !== "carbo")].flatMap((g) =>
   acylOf(g).map((r): Row => {
     const atoms = [...r.structure!.matchAll(/\[?([A-Z][a-z]?)H?\]?/g)].map((m) => m[1]);
-    return { ...r, kind: "prefix", rule: g.stem === "carbono" ? g.rule : "P-65.3.2.3", needs: "a group", also: { [atoms[0]]: "*" }, locants: ["*", ...atoms.slice(1).map(() => "")] };
+    // (the one that is written, where the group is on a parent: "hydroxycarbonothioyl", P-65.1.5.1, "(methylsulfanyl)carbonothioyl", P-65.6.3.3.7.1)
+    const written = r.structure === "*C(=S)" ? { status: "preferred" as const } : {};
+    return { ...r, ...written, kind: "prefix", rule: g.stem === "carbono" ? g.rule : "P-65.3.2.3", needs: "a group", also: { [atoms[0]]: "*" }, locants: ["*", ...atoms.slice(1).map(() => "")] };
   }));
 
 /** The acids as groups where the name leaves open on which atom the hydrogen is: "thiocarboxy", "trithiosulfo" (P-65.1.5.1, P-65.2.1.6, P-65.3.2.1). */
@@ -102,7 +104,7 @@ const UNPLACED: Row[] = ([["carboxy", "carbo"], ["sulfo", "sulfono"], ["sulfino"
   }
   return [...made].map(([affix, all]): Row => {
     const [first, ...rest] = [...all].sort((p, q) => rank(p.y) - rank(q.y));
-    return { word: affix + word, kind: "prefix", structure: first.structure, rule: word === "carboxy" ? "P-65.2.1.6" : "P-65.3.2.1", status: "read", source: "calculated", apart: true, ...(rest.length ? { swapped: rest.map(({ structure }) => ({ structure })) } : {}) };
+    return { word: affix + word, kind: "prefix", structure: first.structure, rule: word === "carboxy" ? "P-65.2.1.6" : "P-65.3.2.1", ...(first.structure === "*C(=S)S" ? { status: "preferred", enclosed: true } : { status: "read" }), source: "calculated", apart: true, ...(rest.length ? { swapped: rest.map(({ structure }) => ({ structure })) } : {}) };
   });
 });
 

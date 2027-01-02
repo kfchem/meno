@@ -20,6 +20,17 @@ const WRITTEN: [rule: string, smiles: string, name: string][] = [
   // (beside an acid with its oxygens both are groups: P-65.1.5.1, P-65.6.3.3.7.1)
   ["P-65.6.3.3.7.1", "CC(=O)SCCC(=O)O", "3-(acetylsulfanyl)propanoic acid"],
   ["P-65.6.3.3.7.1", "SC(=O)CCC(=O)SC", "4-(methylsulfanyl)-4-oxobutanethioic S-acid"],
+  // (on a ring, in the middle of a chain or on another atom the group has one word: P-65.2.1.5, P-65.2.1.6)
+  ["P-65.2.1.6", "OC(=O)c1cccc(c1)C(=S)S", "3-(dithiocarboxy)benzoic acid"],
+  ["P-65.2.1.6", "OC(=O)CC(CC(=O)O)C(=S)S", "3-(dithiocarboxy)pentanedioic acid"],
+  ["P-65.2.1.6", "OC(=O)c1cc(C(=S)S)cc(C(=S)S)c1", "3,5-bis(dithiocarboxy)benzoic acid"],
+  ["P-65.2.1.6", "OC(=O)c1ccc(cc1)NC(=S)S", "4-[(dithiocarboxy)amino]benzoic acid"],
+  ["P-65.2.1.6", "OC(=O)c1cccc(c1)C(=S)O", "3-(hydroxycarbonothioyl)benzoic acid"],
+  ["P-65.2.1.6", "OC(=O)c1ccc(cc1)C(=O)S", "4-(sulfanylcarbonyl)benzoic acid"],
+  ["P-65.6.3.3.7.1", "OC(=O)c1cccc(c1)C(=S)SCC", "3-[(ethylsulfanyl)carbonothioyl]benzoic acid"],
+  ["P-65.6.3.3.7.1", "OC(=O)CSC(=S)OCC", "[(ethoxycarbonothioyl)sulfanyl]acetic acid"],
+  // (at the end of a chain it is said by its two atoms: P-65.1.5.1)
+  ["P-65.1.5.1", "OC(=O)CCC(=S)O", "4-hydroxy-4-sulfanylidenebutanoic acid"],
 ];
 
 describe("acids with sulfur for oxygen, and their esters", () => {
