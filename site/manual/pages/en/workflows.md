@@ -21,7 +21,7 @@ A set holds what lay inside its frame when it was made, in the order they lie on
 
 A step is one kind of calculation, done by Meno or by a plugin. Double-click empty space and choose *Calculations*, the last icon in Quick Add's row, after a divider (pointed at, it says *Calculations*); then choose a step. Each line is a plugin you added, or Meno, with the kinds of step it does.
 
-- A step's card shows what it does and how, and what it is doing: *Ready*, *Waiting*, *Running*, *Done*, *Failed*, *Stopped*, or *Changed · run again*.
+- A step's card shows what it does and how, and what it is doing: *Ready*, *Waiting*, *Running*, *Done*, *Failed*, *Stopped*, or *Changed · run again*. Where a step lacks something it needs, its card says *Cannot run* in place of *Ready*: point at the small mark at its top right to read why.
 - Click a card to choose the step, and click it again - or press Enter - to open its options; or right-click it and choose *Options…*. A double-click on the card, *Close* or Escape closes them; a double-click on a closed card opens them.
 - Right-click a card for its menu. Its icons along the top, such as *Run*, *Run from here*, *Options…* and *Delete step*, say their names when pointed at.
 - A step starts with the defaults in Settings, *Calculations*. What you change on its card changes that step alone. A number a field does not take goes back to the one before, and what the field takes, such as *From 1 to 100*, is shown under it for a moment.
@@ -48,6 +48,7 @@ What a step gives is in its exits.
 
 - An exit wired on to another step shows no frame. Its results are held off the page, the wire runs from card to card, and the next step takes them from there.
 - An exit not wired on shows its results in a frame to the right of the card: molecules or structures to pick up and work on, as anything else on the page. Until its step runs, the frame says *Not run yet*.
+- A molecule in 3D worked out from another, such as an optimised one or a set of conformers, stands turned as the one it came from, so that the two can be compared at a glance.
 - An exit for what a step sets aside - *Failed*, *The rest* - is its port alone while it holds nothing, and shows its frame once it holds anything.
 - Point at the port of an exit wired on, and what its results hold is said beside it.
 - To see results held off the page, click the exit's port, or right-click it and choose *Show on the page*. On a wire, right-click and choose *Show its results on the page*. They are laid out where their frame was. Click the port again to hold them off the page.

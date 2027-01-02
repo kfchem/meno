@@ -26,6 +26,7 @@ Click the field at the foot of the card and type your question.
 
 - Enter asks. Shift+Enter starts another line. Escape leaves the field. Without a model plugin, Enter sends nothing and *Send* is greyed; the column says *Nothing is sent: no plugin for talking to a model is added. Add one in Settings, Plugins.*
 - To ask about *this structure*, choose it in the frame first: the model is told what you have chosen there, and never what is chosen outside the frame. What it can read is the same, whatever is chosen.
+- It can look through the structures in the frame for a compound, a part of one or a pattern. Ask in words: *Which of these have an N-H beside a carbonyl?*
 - The column has a field of its own at its foot, with *Send*.
 - While the model works, the field says *Working…*, the card says *Talking…*, and *Stop* is beside the field. *Stop* ends the turn: nothing more of the reply is done, and each thing not done says so, as *Not done: Stopped before this was put on the page*. What it said and changed before *Stop* is kept. A model that says nothing for 10 minutes is waited for no longer: the turn ends, the conversation says so, and what was said and done before is kept.
 - The card shows what was said in turn: your questions on the right, the replies under them, and each thing it looked at or did as a quiet line. A file's text or a table in a reply keeps its spacing, on the card and in the column, and when it is copied from the column. A thing it asked for that was not done says so, in the colour of attention: *Not done:* and why, as *Not done: There is no such object*. Where it holds more than it shows, *Earlier* and *Latest* at its top and foot scroll it.
@@ -34,7 +35,7 @@ Click the field at the foot of the card and type your question.
 
 ## What an answer may change {#changes}
 
-Where you let it propose changes, an answer may put structures, arrows, pluses and texts inside the frame, add a workflow's steps, wire a set to a step or take a wire away, move or delete steps and sets, put down a procedure you saved, and set a step's options. Nothing is put outside the frame, nor over a PDF that lies in it.
+Where you let it propose changes, an answer may put structures, whole reactions, arrows, pluses and texts inside the frame, add a workflow's steps, wire a set to a step or take a wire away, move or delete steps and sets, put down a procedure you saved, and set a step's options. Nothing is put outside the frame, nor over a PDF that lies in it.
 
 A structure it moves out of a set's frame leaves the set, and one it moves into a set's frame joins it, as when you drag it ([Workflows](workflows#sets)). The card says so, and says too where a set is left empty though a step runs on it.
 

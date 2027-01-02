@@ -83,7 +83,7 @@ On the right-click menu of a structure chosen whole - press and hold it - the ic
 - *Make one* makes one of them.
 - *Cancel*, or Escape, makes none: draw the configuration you mean, and make it again.
 
-A place whose two ways give one compound is not counted: the CH of methylcyclohexane is no stereocentre. Places that decide only together are: the two ring CH of 1,4-dimethylcyclohexane, cis or trans.
+A place whose two ways give one compound is not counted: the CH of methylcyclohexane is no stereocentre. Places that decide only together are: the two ring CH of 1,4-dimethylcyclohexane, cis or trans. Bridgeheads that a cage holds to each other count together: camphor drawn with no wedge stands for two stereoisomers, not four.
 
 ## Racemic and relative drawings {#groups}
 
