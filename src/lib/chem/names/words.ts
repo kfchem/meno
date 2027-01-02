@@ -3,20 +3,33 @@
  * terms put together (P-14.2.1.2), locants (P-14.3) and the letters of a configuration (P-91.2.1.1). Nothing is chosen here.
  */
 import { withSides } from "./stereoparents";
+import { caroteneAt } from "./carotenes";
+import { lignanAt } from "./lignans";
 import { skeletonNamed, skeletonsOf, type Cage } from "./cages";
+import { isotopesAt } from "./isotopes";
 import { finderOf, type Found, type Kind, type Row } from "./table";
 import { TABLE } from "./table/index";
 import { NITROGEN_LETTERS } from "./table/amino";
-import { GREEK } from "./table/conjunctive";
+import { SPELLED_PLACES } from "./table/conjunctive";
+import { IN_TURN } from "./table/others";
 import { LAMBDAS } from "./table/rings";
 import { SIGNS } from "./table/naturalNames";
+import { TIMES } from "./table/sugars";
 
 /** The text as it is read: one character for each written, so a place in it is a place in what was typed. `low` is it in lower case. */
 export type Text = { as: string; low: string };
 
 const SAME: Record<string, string> = { "[": "(", "{": "(", "]": ")", "}": ")", "\u00b9": "1", "\u00b2": "2", "\u00b3": "3", "\u2074": "4", "\u2075": "5", "\u2076": "6", "\u3000": " ", "\u00a0": " ", "\u3001": ",", "\u30fc": "-", "\u00ad": "-" };
 
+/** The prime of a fusion atom's place stands before its letter or after it (P-14.3.1): "4'a" is read as "4a'", as long as it. */
+const FUSED_PRIME = /(\d)('+)([a-g])(?=[,\-HRS)])/g;
+
 export function textOf(typed: string): Text {
+  // (a name in the plain letters of a keyboard is asked again and again in its parts: only its brackets and a fusion atom's primes are changed)
+  if (/^[ -_a-~]*$/.test(typed)) {
+    const as = typed.replace(/[[{]/g, "(").replace(/[\]}]/g, ")").replace(FUSED_PRIME, "$1$3$2");
+    return { as, low: as.toLowerCase() };
+  }
   const plain = Array.from({ length: typed.length }, (_, i) => {
     let c = typed[i];
     const code = c.charCodeAt(0);
@@ -26,8 +39,7 @@ export function textOf(typed: string): Text {
     return SAME[c] ?? c;
   }).join("");
   // (a letter whose lower case is two characters would move every place after it)
-  // (the prime of a fusion atom's place stands before its letter or after it, P-14.3.1: "4'a" is read as "4a'", as long as it)
-  const as = plain.replace(/(\d)('+)([a-g])(?=[,\-HRS)])/g, "$1$3$2");
+  const as = plain.replace(FUSED_PRIME, "$1$3$2");
   return { as, low: Array.from({ length: as.length }, (_, i) => (as[i].toLowerCase().length === 1 ? as[i].toLowerCase() : as[i])).join("") };
 }
 
@@ -40,35 +52,45 @@ for (const row of TABLE)
     for (const word of SIGNS[key] ?? [key.toLowerCase()]) SAID.set(word, (SAID.get(word) ?? new Map<Row, Row>()).set(row, { ...row, marks }));
 /** The configuration and its mirror image. */
 const bothOf = (hand: string) => [hand, hand.replace(/[RS]/g, (c) => (c === "R" ? "S" : "R"))];
-/** A place with a bonding number behind it: "1\u03bb6", "1lambda^6". */
-const BONDED = new RegExp(`(\\d+)(?:(?:${LAMBDAS.map((l) => l.replace("^", "\\^")).join("|")})(\\d))?([,-])`, "y");
+/** A word of two mirror images as each of them; any other as it is. */
+const bothHands = (f: Found): Found[] => (f.row.related ? bothOf(f.row.related).map((marks) => ({ ...f, row: { ...f.row, marks } })) : [f]);
+/** A place with a bonding number behind it: "1\u03bb6", "1lambda^6", "1lambda(6)". */
+const HIGH = `(?:${LAMBDAS.map((l) => l.replace("^", "\\^")).join("|")})(?:(\\d)|\\((\\d)\\))`;
+const BONDED = new RegExp(`(\\d+)(?:${HIGH})?([,-])`, "y");
+/** ... and one before the hydride of a single atom, which has no places: "\u03bb5-phosphane" (P-21.1.2.1). */
+const BONDED_ALONE = new RegExp(`${HIGH}-`, "y");
 
 /** A list of locants and the hyphen after it; the letters of a side chain may be spelled. */
-const SPELLED = `(?:${Object.keys(GREEK).join("|")})(?=[,-])`;
+const SPELLED = `(?:${Object.keys(SPELLED_PLACES).join("|")})(?=[,-])`;
 /** The letter of a nitrogen of an amino acid, by itself or spelled: "N-epsilon-", "N(alpha)-". */
 const LETTER = `(?:${Object.keys(NITROGEN_LETTERS).join("|")}|[\u03b1-\u03c9])`;
 const ON_NITROGEN = new RegExp(`^N[\\^(-]*(${LETTER})\\)?$`);
 const nitrogen = (l: string) => l.replace(ON_NITROGEN, (_, letter: string) => `N${NITROGEN_LETTERS[letter] ?? letter}`);
-const ON_OXYGEN = /(\d+'*(?:,\d+'*)*)-O-/y;
-const LOCANTS = new RegExp(/(?:(?:[omp](?=[,-])|(?:N\^?-?\(?NITROGEN\)?(?=[,-])|[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?)'*|[\u03b1-\u03b4]|\d+a?(?:-?(?:alpha|beta|xi)|[\u03b1\u03b2\u03be])(?=[,-])|SPELLED|\d+(?:\^\d+)?(?:[a-z](?=[,'(-]))?'*(?:\(\d+(?:\^\d)?\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/.source.replace("SPELLED", SPELLED).replace("NITROGEN", LETTER), "y");
+/** The letter of the atoms a group is on, after their places or after how often it is said: "3-O-", "6-C-", "3,7-di-O-" (P-102.5.6.1, P-102.5.3). */
+const ON_LETTER = /(\d+'*(?:,\d+'*)*)-([OC])-/y;
+const ON_LETTERS = new RegExp(`(\\d+'*(?:,\\d+'*)+)-(?=(?:${Object.keys(TIMES).join("|")})-?([OC])-)`, "y");
+const AFTER_TIMES = /-?[OC]-/y;
+const LOCANTS = new RegExp(/(?:(?:[NOSP](?:\(\d+\)|~\d+~)(?=[,-])|[omp](?=[,-])|(?:N\^?-?(?:\(NITROGEN\)|(?!beta-alan)NITROGEN)(?=[,-])|[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?)'*|N'+\^?\d+[a-z]?'*(?=[,-])|[\u03b1-\u03b4]|\d+a?(?:-?(?:alpha|beta|xi)|[\u03b1\u03b2\u03be])(?=[,-])|SPELLED|\d+(?:\^\d+)?(?:[a-z](?=[,'(-]))?'*(?:\(\d+(?:\^\d)?\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/.source.replace("SPELLED", SPELLED).split("NITROGEN").join(LETTER), "y");
 
-/** R, S, E and Z with their places, and the sides of a steroid: "(3beta,20R)-". */
-const MARK = "(?:(?:\\d+[a-z]?)?[RSrsEZ]|\\d+a?(?:alpha|beta|xi|[\u03b1\u03b2\u03be]))";
+/** R, S, E and Z with their places, RS and SR for a racemate (P-93.1.3), and the sides of a steroid: "(3beta,20R)-". */
+const MARK = "(?:(?:\\d+[a-z]?'*)?(?:RS|SR|[RSrsEZ])|\\d+a?(?:alpha|beta|xi|[\u03b1\u03b2\u03be]))";
 const MARKS = new RegExp(`\\(${MARK}(?:, ?${MARK})*\\)-?`, "y");
 /** The words found in one text, each place asked once; `far` is how far any word of it has reached. */
 export class Words {
   private readonly known = new Map<number, Found[]>();
   private readonly numbers = new Map<number, Numeral[]>();
+  /** Whether a "(2H)" is an isotope here: set where the name is nothing without one. */
+  isotopic = false;
   constructor(readonly text: Text) {}
 
   at(place: number, ...kinds: Kind[]): Found[] {
-    return this.found(place, kinds).flatMap((f) => (f.row.related ? bothOf(f.row.related).map((marks) => ({ ...f, row: { ...f.row, marks } })) : [f]));
+    return this.found(place, kinds).flatMap(bothHands);
   }
 
   /** ... as the table has them: a word of two mirror images is one row. */
   private found(place: number, kinds: readonly Kind[]): Found[] {
     let all = this.known.get(place);
-    if (!all) this.known.set(place, (all = finder(this.text.low, place)));
+    if (!all) this.known.set(place, (all = [...finder(this.text.low, place), ...lignanAt(this.text.low, place), ...caroteneAt(this.text.low, place)]));
     return all.filter((f) => kinds.includes(f.row.kind));
   }
 
@@ -102,6 +124,16 @@ export class Words {
 
   /** How many times what follows is there (P-14.2, P-16.3); a term that goes on as a larger number is that number only (P-16.3.6). */
   times(place: number): { n: number; end: number; compound: boolean }[] {
+    const said = this.timesSaid(place);
+    if (!/\d'*-$/.test(this.text.as.slice(0, place))) return said;
+    return said.map((t) => {
+      AFTER_TIMES.lastIndex = t.end;
+      const letter = AFTER_TIMES.exec(this.text.as);
+      return letter ? { ...t, end: t.end + letter[0].length } : t;
+    });
+  }
+
+  private timesSaid(place: number): { n: number; end: number; compound: boolean }[] {
     const alone = this.at(place, "times").flatMap((f) => (f.row.value ? [{ n: f.row.value, end: f.end, compound: true }] : []));
     const terms = this.numerals(place);
     const longest = Math.max(0, ...terms.map((t) => t.end));
@@ -118,17 +150,19 @@ export class Words {
 
   /** A list of locants and the hyphen after it (P-14.3.3). */
   locants(place: number): { locants: string[]; added: string[]; end: number } | null {
-    // (the oxygens at those places, "3-O-": as "O3-")
-    ON_OXYGEN.lastIndex = place;
-    const held = ON_OXYGEN.exec(this.text.as);
-    if (held) return { added: [], locants: held[1].split(",").map((l) => `O${l}`), end: place + held[0].length };
+    // (the oxygens at those places, "3-O-": as "O3-"; a carbon has no letter of its own)
+    for (const said of [ON_LETTER, ON_LETTERS]) {
+      said.lastIndex = place;
+      const held = said.exec(this.text.as);
+      if (held) return { added: [], locants: held[1].split(",").map((l) => (held[2] === "O" ? `O${l}` : l)), end: place + held[0].length };
+    }
     LOCANTS.lastIndex = place;
     const m = LOCANTS.exec(this.text.as);
     if (!m || /,-$/.test(m[0])) return null;
     // (hydrogen added for a suffix, P-14.7.2: "2(1H)-")
     const added: string[] = [];
     const plain = m[0].slice(0, -1).replace(/\((\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*)\)/g, (_, h: string) => (added.push(...h.replace(/[H ]/g, "").split(",")), ""));
-    return { added, locants: plain.split(/, ?/).map(withSides).map(nitrogen).map((l) => l.replace(/^(\D)\^/, "$1").replace(/^n/, "N")).map((l) => GREEK[l] ?? l), end: place + m[0].length };
+    return { added, locants: plain.split(/, ?/).map(withSides).map(nitrogen).map((l) => l.replace(/^([NOSP])[(~](\d+)[)~]$/, "$1$2")).map((l) => l.replace(/^(\D'*)\^/, "$1").replace(/^n/, "N")).map((l) => SPELLED_PLACES[l] ?? l), end: place + m[0].length };
   }
 
   /** Places of a ring's atoms of which one at least has a bonding number that is not the usual one (P-14.1.3): "1\u03bb6,2-". */
@@ -139,10 +173,33 @@ export class Words {
       const m = BONDED.exec(this.text.low);
       if (!m) return null;
       locants.push(m[1]);
-      if (m[2]) high.push([m[1], Number(m[2])]);
+      if (m[2] ?? m[3]) high.push([m[1], Number(m[2] ?? m[3])]);
       end += m[0].length;
-      if (m[3] === "-") return high.length ? { locants, high, end } : null;
+      if (m[4] === "-") return high.length ? { locants, high, end } : null;
     }
+  }
+
+  /** The bonding number before the hydride of a single atom (P-21.1.2.1). */
+  bondingAlone(place: number): { value: number; end: number } | null {
+    BONDED_ALONE.lastIndex = place;
+    const m = BONDED_ALONE.exec(this.text.low);
+    return m ? { value: Number(m[1] ?? m[2]), end: place + m[0].length } : null;
+  }
+
+  /** Chains of like atoms that are not carbon, or of two elements in turn, each atom's row in its order (P-21.2.2, P-21.2.3.1); `ring`: closed. */
+  hydrides(place: number, ring: boolean): { rows: Row[]; like: boolean; end: number }[] {
+    return this.numerals(place).flatMap((n) => {
+      if (n.value < 2) return [];
+      const like = this.at(n.end, "atom stem").map((f) => ({ rows: Array.from({ length: n.value }, () => f.row), like: true, end: f.end }));
+      const turn = this.at(n.end, "atom").flatMap((a) =>
+        this.at(a.end, "atom").flatMap((b) => {
+          const [ends, between] = [a.row, b.row].map((r) => r.structure!.replace(/[[\]]/g, ""));
+          if (!b.elided || !(IN_TURN.ends as readonly string[]).includes(ends) || !(IN_TURN.between as readonly string[]).includes(between)) return [];
+          return [{ rows: Array.from({ length: 2 * n.value - (ring ? 0 : 1) }, (_, i) => (i % 2 ? b.row : a.row)), like: false, end: b.end }];
+        }),
+      );
+      return [...like, ...turn];
+    });
   }
 
   /** Where the rings of an assembly are joined, each pair in its order along the row (P-28.2.1, P-28.3.1): "1,1'-", "1^1,2^1:2^4,3^1-", "1,1':4',1''-". */
@@ -174,19 +231,24 @@ export class Words {
     return m ? { locants: m[0].replace(/[H -]/g, "").split(","), end: place + m[0].length } : null;
   }
 
-  /** What says which isomer a word is: "1,2-", "o-". */
+  /** What says which isomer a word is: "1,2-", "o-", "ortho-". */
   isomer(place: number): { key: string; end: number } | null {
-    const list = /(\d+'?(?:,\d+'?)*|[omp])-/y;
+    const list = /(\d+'?(?:,\d+'?)*|ortho|meta|para|[omp])-/y;
     list.lastIndex = place;
     const m = list.exec(this.text.low);
-    return m ? { key: m[1], end: place + m[0].length } : null;
+    return m ? { key: /^[omp]/.test(m[1]) ? m[1][0] : m[1], end: place + m[0].length } : null;
   }
 
   /** A known compound or its group with a word before it that says its configuration: "(-)-menthol", "l-menthyl", "9-cis-retinal". */
   said(place: number): Found[] {
     return [...SAID].flatMap(([word, rows]) =>
-      this.text.low.startsWith(word, place) ? this.found(place + word.length, ["functional", "prefix"]).flatMap((f) => (rows.has(f.row) && !f.elided ? [{ ...f, row: rows.get(f.row)! }] : [])) : [],
+      this.text.low.startsWith(word, place) ? this.found(place + word.length, ["functional", "prefix"]).flatMap((f) => (!rows.has(f.row) || f.elided ? [] : this.ownSign(place, f) ? [{ ...f, row: rows.get(f.row)! }] : bothHands(f))) : [],
     );
+  }
+
+  /** Whether a sign before a group is the alcohol's: inside a name it is, at its front it is the sign of the whole, which is known for some. */
+  private ownSign(place: number, f: Found): boolean {
+    return !f.row.signedWith || place > 0 || f.row.signedWith.includes(this.text.low.slice(f.end).trim());
   }
 
   /** The hand of an amino acid (P-103.1.3.1), a capital: a small l or d is the sense light is turned in. */
@@ -195,13 +257,18 @@ export class Words {
     return m ? { hand: m[1].replace(",", "") as Hand, end: place + m[0].length } : null;
   }
 
+  /** Isotopes before a name (P-82.2.1): asked only where the name is nothing without them. */
+  isotopes(place: number): ReturnType<typeof isotopesAt> {
+    return this.isotopic ? isotopesAt(this.text.as, place) : null;
+  }
+
   /** Descriptors in brackets before a name: "(2R,3S)-", "(E)-". */
   marks(place: number): { marks: { label: string; locant: string }[]; end: number } | null {
     const list = MARKS;
     list.lastIndex = place;
     const m = list.exec(this.text.as);
     if (!m) return null;
-    return { marks: m[0].replace(/[()\- ]/g, "").split(",").map(withSides).map((d) => ({ label: d.slice(-1), locant: d.slice(0, -1) })), end: place + m[0].length };
+    return { marks: m[0].replace(/[()\- ]/g, "").split(",").map(withSides).map((d) => { const two = /RS$|SR$/.test(d) ? 2 : 1; return { label: d.slice(-two), locant: d.slice(0, -two) }; }), end: place + m[0].length };
   }
 }
 

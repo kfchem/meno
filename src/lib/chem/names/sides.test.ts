@@ -14,6 +14,9 @@ const none = (...names: string[]) => it.each(names)("refuses %s", (name) => expe
 describe("an ester of one of two carboxyl groups", () => {
   rows([
     ["L-aspartic acid 4-tert-butyl ester", "N[C@@H](CC(=O)OC(C)(C)C)C(=O)O"],
+    // (a place the acid does not have is the group's own)
+    ["propanoic acid, 1-methylethyl ester", "CC(C)OC(=O)CC"],
+    ["(3-chlorophenyl)carbamic acid 1-methylethyl ester", "CC(C)OC(=O)Nc1cccc(Cl)c1"],
     ["L-aspartic acid beta-tert-butyl ester", "N[C@@H](CC(=O)OC(C)(C)C)C(=O)O"],
     ["4-tert-butyl L-aspartate", "N[C@@H](CC(=O)OC(C)(C)C)C(=O)O"],
     ["L-aspartic acid 1-methyl ester", "N[C@@H](CC(=O)O)C(=O)OC"],

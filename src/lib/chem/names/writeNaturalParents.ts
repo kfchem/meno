@@ -44,13 +44,45 @@ function withoutOne(m: IdentityInput): Laid[] {
   return bare.flatMap((on) => laidOn(m, [{ on }], FIVE_RINGS)).sort((p, q) => p.unlike - q.unlike || Number(q.out[0]) - Number(p.out[0]));
 }
 
+/**
+ * A parent that can be numbered from either side, as tropane (1 and 5, 2 and 4, 6 and 7), laid the other way round where its groups have the
+ * same places so: hyoscyamine and scopolamine are no mirror images of anything because the first of the two ways came out so. Null where
+ * there is no such way, or the structure is the mirror image in every one.
+ */
+function otherWayRound(m: IdentityInput, l: Laid): { laid: Laid; s: Steroid } | null {
+  const { els, locants, bonds } = l.parent;
+  const near = els.map((_, i) => bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : [])));
+  const placesOf = (atoms: readonly number[]) => atoms.flatMap((a, i) => (m.bonds.some((b) => (b.a === a || b.b === a) && (b.order > 1 || !atoms.includes(b.a === a ? b.b : b.a))) ? [locants[i]] : [])).sort().join();
+  const own = placesOf(l.atoms);
+  const to: number[] = [];
+  const lay = (i: number): { laid: Laid; s: Steroid } | null => {
+    if (i === els.length) {
+      const atoms = to.map((k) => l.atoms[k]);
+      const s = placesOf(atoms) === own ? said(m, { ...l, atoms }, true) : null;
+      return s && !("none" in s) ? { laid: { ...l, atoms }, s } : null;
+    }
+    for (let k = 0; k < els.length; k++) {
+      if (els[k] !== els[i] || to.includes(k) || near[k].length !== near[i].length || near[i].some((n) => n < i && !near[k].includes(to[n]))) continue;
+      to[i] = k;
+      const found = lay(i + 1);
+      if (found) return found;
+      to.length = i;
+    }
+    return null;
+  };
+  return lay(0);
+}
+
 /** The parent, and the structure with its double bonds where the name has them; or why it has no such name. */
 export function naturalOf(m: IdentityInput): { m: IdentityInput; s: Steroid } | { none: string } {
   // (a bond more than the parent has would make one more ring: corynan is no parent of a yohimban)
   const whole = (l: Laid) => m.bonds.filter((b) => l.atoms.includes(b.a) && l.atoms.includes(b.b)).length === l.parent.bonds.length;
-  const laid = laidOn(m, [], WRITTEN).find(whole) ?? withoutOne(m).find(whole);
-  if (!laid) return { none: say.noSteroid };
-  const s = said(m, laid, true);
+  const first = laidOn(m, [], WRITTEN).find(whole) ?? withoutOne(m).find(whole);
+  if (!first) return { none: say.noSteroid };
+  const one = said(m, first, true);
+  const round = "none" in one && one.none === say.mirrored ? otherWayRound(m, first) : null;
+  const laid = round?.laid ?? first;
+  const s = round?.s ?? one;
   if ("none" in s) return s;
   if (laid.row.tail == null) return { m: placedDoubleBonds(m, s), s };
   const { parent, atoms } = laid;

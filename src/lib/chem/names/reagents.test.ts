@@ -38,9 +38,9 @@ describe("names of bottles and experimental parts", () => {
     expect(read("diphenylphosphoryl azide")).toEqual([key("O=P(N=[N+]=[N-])(Oc1ccccc1)Oc1ccccc1"), key("O=P(N=[N+]=[N-])(c1ccccc1)c1ccccc1")].sort());
   });
 
-  it("reads an ester with an OH left where two groups are named, and stops at one", () => {
+  it("reads an ester with an OH left where two groups are named, and one with one group as the anion and as the acid", () => {
     expect(read("diphenyl phosphate")).toEqual([key("O=P(O)(Oc1ccccc1)Oc1ccccc1")]);
-    expect(read("ethyl phosphate")[0]).toMatch(/^1 group is named for 3 places/);
+    expect(read("ethyl phosphate")).toEqual(["CCOP(=O)([O-])[O-]", "CCOP(=O)(O)O"].map(key).sort());
   });
 
   it("puts the hydrogens of cis-decalin on one side and those of trans-decalin on two", () => {
@@ -67,9 +67,11 @@ describe("an ester after its acid or its alcohol, an acetal, a hydrate", () => {
 });
 
 describe("what a sign or a hand before a name says", () => {
-  it("leaves the configuration unsaid after (+)-, (-)- and (\u00b1)-", () => {
-    for (const sign of ["(+)-", "(-)-", "(\u2212)-", "(\u00b1)-"]) expect(read(`${sign}butan-2-ol`)).toEqual([key("CCC(C)O")]);
-    expect(read("(+)-tartaric acid")).toEqual([key("OC(=O)C(O)C(O)C(=O)O")]);
+  it("leaves the configuration unsaid after (+)- and (-)-; (\u00b1)- of a compound with one centre is its racemate", () => {
+    expect(read("(\u00b1)-butan-2-ol")).toEqual(read("rac-(R)-butan-2-ol"));
+    for (const sign of ["(+)-", "(-)-", "(\u2212)-"]) expect(read(`${sign}butan-2-ol`)).toEqual([key("CCC(C)O")]);
+    // (leucine's sign in water is not its sign in acid)
+    expect(read("(-)-leucine")).toEqual([key("CC(C)CC(N)C(=O)O")]);
   });
 
   it("keeps what the letters beside the sign say, both hands of them after (\u00b1)-", () => {

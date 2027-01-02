@@ -32,12 +32,16 @@ export const BRIDGES: Readonly<Record<string, string>> = {
   methano: "*C*",
   methylene: "*C*",
   "(methylenebis(oxy))": "*OCO*",
+  methylenedioxy: "*OCO*",
+  "methylenebis(oxy)": "*OCO*",
   "(butylidenebis(oxy))": "*OC(CCC)O*",
   ...Object.fromEntries(["(isopropylidenedioxy)", "isopropylidenedioxy", "(propane-2,2-diyldioxy)", "((1-methylethylidene)bis(oxy))"].map((w) => [w, "*OC(C)(C)O*"])),
   ...Object.fromEntries(["(ethylenedioxy)", "ethylenedioxy", "(ethane-1,2-diyldioxy)"].map((w) => [w, "*OCCO*"])),
 };
-/** An atom in place of a carbon of the parent, which keeps its number (P-101.4.2). */
-export const IN_PLACE: Readonly<Record<string, string>> = { aza: "N", oxa: "O", thia: "S" };
+/** Those of them, two oxygen atoms and carbon between, that close a ring over two neighbouring places of any parent: "3,4-(methylenedioxy)phenyl" (P-31.1.4.2.4). */
+export const DIOXY: readonly string[] = Object.keys(BRIDGES).filter((w) => /^\*OC.*O\*$/.test(BRIDGES[w]));
+/** An atom in place of another of the parent, which keeps its number (P-101.4.2 to P-101.4.4). */
+export const IN_PLACE: Readonly<Record<string, string>> = { aza: "N", oxa: "O", thia: "S", carba: "C" };
 export const TAKEN_OUT = "nor";
 export const PUT_IN = "homo";
 /** A ring opened (3S-8.1), a ring at the end taken off (3S-7.2), and one more bond (3S-2.10). */
@@ -50,3 +54,12 @@ export const CLOSED = "cyclo";
 export const ANGULAR = ["18", "19"];
 /** Of two parents that differ in the hand at 24 alone, the one a name is made on where that carbon has none comes first: "ergosta-5,24(28)-diene" (3S-2.4). */
 export const LATER_AT_24 = ["ergostane", "stigmastane", "campestane", "poriferastane"];
+
+/** The places general use has a steroid's ketones at, where a name says "-one" of one of them and not which: testosterone's and estrone's, progesterone's, cholestenone's. */
+export const KETONES_IN_USE: readonly { of: RegExp; at: readonly string[] }[] = [
+  { of: /androst|estr/, at: ["3", "17"] },
+  { of: /pregn/, at: ["3", "20"] },
+  { of: /cholest|campest|ergost|stigmast/, at: ["3"] },
+];
+/** The ending of a ketone, where it has no place of its own. */
+export const KETONE = "one";

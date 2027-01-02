@@ -40,7 +40,7 @@ describe("names of salts as they are written", () => {
   it.each(PREFERRED)("%s", (name, smiles) => expect(writeName(input(smiles))).toEqual({ name, preferred: true }));
   it.each(SAID)("%s, not said to be preferred", (name, smiles) => expect(writeName(input(smiles))).toEqual({ name, preferred: false }));
   it("an amino acid's ion is not said to have its preferred name (P-103.2.4.2)", () => expect(writeName(input("[NH3+]CC(=O)O.[Cl-]"))).toMatchObject({ preferred: false }));
-  it.each(["C[N+](C)(C)CC(=O)[O-]", "[Na+].[BH-](OC(C)=O)(OC(C)=O)OC(C)=O"])("%s has no name", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
+  it.each(["[Na+].[BH-](OC(C)=O)(OC(C)=O)OC(C)=O"])("%s has no name", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
   it("an aminide is read", () => {
     const r = readName("sodium benzenaminide");
     expect("readings" in r && r.readings.map((x) => x.identity)).toEqual([identity(input("[NH-]c1ccccc1.[Na+]")).text]);

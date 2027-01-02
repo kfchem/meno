@@ -4,6 +4,7 @@ import { identity } from "../identity";
 import { peptideRead } from "../peptideLine";
 import { readName } from "./read";
 import { writeName } from "./write";
+import { measured } from "../../../testing/timeouts";
 
 /** Names and structures worked by hand, atom by atom (P-103.3). */
 const READ: [string, string][] = [
@@ -34,7 +35,8 @@ const READ: [string, string][] = [
   ["methyl L-aspartyl-L-phenylalaninate", "N[C@@H](CC(=O)O)C(=O)N[C@@H](Cc1ccccc1)C(=O)OC"],
   ["O-benzyl-L-seryl-O-tert-butyl-L-threonine", "N[C@@H](COCc9ccccc9)C(=O)N[C@@H]([C@@H](C)OC(C)(C)C)C(=O)O"],
   ["glycyl-N-methyl-L-alanine", "NCC(=O)N(C)[C@@H](C)C(=O)O"],
-  ["beta-alanyl-L-histidine", "NCCC(=O)N[C@@H](Cc1c[nH]cn1)C(=O)O"],
+  ["glycyl-\u03b2-alanine", "NCC(=O)NCCC(=O)O"],
+  ["\u03b2-alanyl-L-histidine", "NCCC(=O)N[C@@H](Cc1c[nH]cn1)C(=O)O"],
   ["O4-tert-butyl-L-aspartylglycine", "N[C@@H](CC(=O)OC(C)(C)C)C(=O)NCC(=O)O"],
   ["5-oxo-L-prolyl-L-alaninamide", "N1C(=O)CC[C@H]1C(=O)N[C@@H](C)C(=O)N"],
 ];
@@ -69,14 +71,24 @@ const written = (smiles: string) => {
 };
 
 describe("names of peptides", () => {
+  // (L-cysteinylglycine is N[C@@H](CS)C(=O)NCC(=O)O; on its S: E, the CH2S and the CH3 across, SC/C=C/C - and SC/C(C)=C/C, the CH2S before the methyl)
+  it.each([
+    ["S-[(2E)-but-2-en-1-yl]-L-cysteinylglycine", "N[C@@H](CSC/C=C/C)C(=O)NCC(=O)O"],
+    ["S-[(2Z)-but-2-en-1-yl]-L-cysteinylglycine", "N[C@@H](CSC/C=C\\C)C(=O)NCC(=O)O"],
+    ["S-[(2E)-2-methylbut-2-en-1-yl]-L-cysteinylglycine", "N[C@@H](CSC/C(C)=C/C)C(=O)NCC(=O)O"],
+    ["S-[(2E,4Z)-hexa-2,4-dien-1-yl]-L-cysteinylglycine", "N[C@@H](CSC/C=C/C=C\\C)C(=O)NCC(=O)O"],
+  ])("hands on the E or Z of a group on a residue: %s", (name, smiles) => {
+    const r = readName(name);
+    if ("stopped" in r) throw new Error(r.stopped.said);
+    expect(r.readings[0].identity).toBe(same(smiles));
+    expect(same(r.readings[0].smiles)).toBe(same(smiles));
+  });
   it.each(READ)("%s is read as the one compound", (name, smiles) => expect(ways(name)).toEqual([same(smiles)]));
   it.each(WRITTEN)("%s is written", (smiles, name) => expect(written(smiles)).toBe(name));
 
   it("is never said to be the preferred name", () => expect(writeName(fromSmiles("NCC(=O)NCC(=O)O") as never)).toEqual({ name: "glycylglycine", preferred: false }));
-  it("DL is refused, and a ring by cyclo", () => {
-    expect(ways("DL-alanylglycine")).toMatch(/^DL says/);
-    expect(typeof ways("cyclo(alanylglycyl)")).toBe("string");
-  });
+  it("DL is refused", () => expect(ways("DL-alanylglycine")).toMatch(/^DL says/));
+  it("a ring by cyclo has the L of its residues unsaid too", () => expect(ways("cyclo(alanylglycyl)")).toEqual([same("C[C@@H]1NC(=O)CNC1=O")]));
   it("an amino acid alone without a hand stays without one", () => expect(ways("alanine")).toEqual([same("NC(C)C(=O)O")]));
   it("a place a residue has not, or one already taken, is refused", () => {
     for (const name of ["N6-glycyl-L-alanine", "gamma-L-aspartylglycine", "L-alanyl-N-glycylglycine", "glycyl-N,N-dimethylglycine"]) expect(typeof ways(name)).toBe("string");
@@ -85,7 +97,7 @@ describe("names of peptides", () => {
   it("a chain of twelve residues is named, each residue once", () => {
     const line = peptideRead(Array(12).fill("Phe").join("-")) as { smiles: string };
     expect(written(line.smiles)).toBe(`${"L-phenylalanyl-".repeat(11)}L-phenylalanine`);
-  }, 4000);
+  }, measured(1_200));
   it("two nitrogens that may hold the group are two readings", () => expect(ways("Boc-L-lysylglycine")).toHaveLength(2));
   it("a ring, a disulfide and a centre not drawn get no peptide name", () => {
     for (const s of ["N1[C@@H](C)C(=O)NCC1=O", "NCC(=O)NC(C)C(=O)O", "NCC(=O)N[C@H]1CSSC[C@@H](C(=O)O)NC1=O"]) expect(written(s)).not.toMatch(/(?:glyc|alan|cystein)yl/);

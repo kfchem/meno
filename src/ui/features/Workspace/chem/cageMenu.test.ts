@@ -35,10 +35,10 @@ const OFFERED: [string, string][] = [
   ["O[C@@H]1[C@@H](O)[C@@H]2CC[C@@H]1CC2", "C1,C2"], // (in,out or joined trans: no R or S)
   ["O[C@H]1[C@H]2CCC[C@H]1CCC2", ""], // (in,out or joined trans: no R or S)
   ["O[C@@H]1[C@H]2CCC[C@H]1CCC2", ""], // (in,out or joined trans: no R or S)
-  ["O[C@H]1[C@@H]2CCC[C@H]1CCC2", "C2,C6"],
-  ["O[C@@H]1[C@@H]2CCC[C@H]1CCC2", "C2,C6"],
-  ["O[C@H]1[C@H]2CCC[C@@H]1CCC2", "C2,C6"],
-  ["O[C@@H]1[C@H]2CCC[C@@H]1CCC2", "C2,C6"],
+  ["O[C@H]1[C@@H]2CCC[C@H]1CCC2", ""], // (the side of the OH, which no drawing of this compound needs, turns R and S over)
+  ["O[C@@H]1[C@@H]2CCC[C@H]1CCC2", ""], // (the side of the OH, which no drawing of this compound needs, turns R and S over)
+  ["O[C@H]1[C@H]2CCC[C@@H]1CCC2", ""], // (the side of the OH, which no drawing of this compound needs, turns R and S over)
+  ["O[C@@H]1[C@H]2CCC[C@@H]1CCC2", ""], // (the side of the OH, which no drawing of this compound needs, turns R and S over)
   ["O[C@H]1[C@@H]2CCC[C@@H]1CCC2", ""], // (in,out or joined trans: no R or S)
   ["O[C@@H]1[C@@H]2CCC[C@@H]1CCC2", ""], // (in,out or joined trans: no R or S)
   ["O1C[C@H]2CC[C@H]1CC2", ""], // (in,out or joined trans: no R or S)

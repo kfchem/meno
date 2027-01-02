@@ -39,7 +39,7 @@ R・S、E・Zの表示を選んでも記号が決まらない原子や二重結�
 
 - 「No R or S: no configuration is drawn here.」（二重結合では「No E or Z: none is drawn here.」）
 - 「No R or S: two of its groups are the same.」（二重結合では「No E or Z: the two groups at one of its ends are the same.」）
-- 「No E or Z until the double bond it depends on is drawn E or Z.」：置換基を区別するのに、構造式で未指定の二重結合が必要な場合です。RやSでも同様です。
+- 「No R or S until every configuration it depends on is drawn.」：表示が、構造式で未指定の別の立体中心や二重結合に左右される場合です。EやZでも同様です。
 - 「No R or S: a group it depends on cannot be told from the drawing.」
 - 「No R or S: this N does not keep a configuration.」
 - 「No R or S: drawn the way round its rings cannot take (in,out, or joined trans).」
@@ -87,6 +87,6 @@ Menoが行う操作（「Clean up this structure」や裏返し）では、ど�
 
 ## ラセミ体と相対配置 {#groups}
 
-MOLファイルから読み込んだ構造式では、立体中心がグループにまとめられていることがあります。「and1」は描かれた立体配置とその鏡像の両方（ラセミ体）を、「or1」はそのどちらか一方で、どちらかは不明であることを表します。グループ名は各立体中心のそばに「and1」や「or1」と表示されます。構造式のすべての立体中心が同じ1つのグループに入っている場合は、構造式の下に一度だけ「and enantiomer」または「or enantiomer」と表示されます。
+MOLファイルから読み込んだ構造式や、ラセミ体または相対配置だけを示す名前から挿入した構造式では、立体中心がグループにまとめられていることがあります。「and1」は描かれた立体配置とその鏡像の両方（ラセミ体）を、「or1」はそのどちらか一方で、どちらかは不明であることを表します。グループ名は各立体中心のそばに「and1」や「or1」と表示されます。構造式のすべての立体中心が同じ1つのグループに入っている場合は、構造式の下に一度だけ「and enantiomer」または「or enantiomer」と表示されます。
 
 このような構造式から3D構造を生成するときも、立体配置が未指定の構造式と同じように、先にカードが表示されます。カードには、たとえば「and1 stands for both of its forms」と表示されます。「Make all 2」（数は立体異性体の数です）を選ぶと、それぞれの立体異性体が別の3D構造の分子として生成されます。描かれたとおりの立体異性体が先に生成され、どの分子にもどちらであるかが表示されます（「and1 as drawn」「and1 turned over」）。「Make one」を選ぶと、描かれたとおりの立体異性体が生成されます。

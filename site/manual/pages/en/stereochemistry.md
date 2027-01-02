@@ -39,7 +39,7 @@ An atom or a double bond whose R, S, E or Z you asked for, and which has none, s
 
 - "No R or S: no configuration is drawn here." - for a double bond, "No E or Z: none is drawn here."
 - "No R or S: two of its groups are the same." - for a double bond, "No E or Z: the two groups at one of its ends are the same."
-- "No E or Z until the double bond it depends on is drawn E or Z." - its groups can be told apart only by a double bond the drawing leaves open; the same for R or S.
+- "No R or S until every configuration it depends on is drawn." - its letter depends on another centre or double bond that the drawing leaves open; the same for E or Z.
 - "No R or S: a group it depends on cannot be told from the drawing."
 - "No R or S: this N does not keep a configuration."
 - "No R or S: drawn the way round its rings cannot take (in,out, or joined trans)."
@@ -87,6 +87,6 @@ A place whose two ways give one compound is not counted: the CH of methylcyclohe
 
 ## Racemic and relative drawings {#groups}
 
-A structure read from a MOL file can carry its centres in groups: "and1" - the configuration as drawn and its mirror image together, a racemate - or "or1" - one of the two, not known which. Meno writes the group by each centre, as "and1" or "or1", or, where every centre of a structure is in the one group, once beneath it: "and enantiomer" or "or enantiomer".
+A structure read from a MOL file, or put down by the name of a racemate or one that gives only a relative configuration, can carry its centres in groups: "and1" - the configuration as drawn and its mirror image together, a racemate - or "or1" - one of the two, not known which. Meno writes the group by each centre, as "and1" or "or1", or, where every centre of a structure is in the one group, once beneath it: "and enantiomer" or "or enantiomer".
 
 Made in 3D, such a structure is asked about first, as a drawing left open is, the card saying, for instance, "and1 stands for both of its forms". *Make all 2* - the number is how many forms - makes each form as a molecule in 3D of its own, the form as drawn first, each saying which it is: "and1 as drawn", "and1 turned over". *Make one* makes the form as drawn.

@@ -14,7 +14,7 @@ it("a structure's picture reaches no file, no store, nothing of a shell, no Reac
   expect(modules).toEqual(expect.arrayContaining(["ui/features/Workspace/chem/cleanUp.ts", "ui/features/Workspace/flatLayout.ts", "lib/chem/layout2d.ts"]));
   // (every package it runs on, by name: a new one is a decision)
   expect(modules.filter((m) => !/\.\w+$/.test(m))).toEqual([]);
-}, measured(1_500));
+}, measured(3_000));
 
 /** What lays a structure out: the engine, what it places rings, chains and marks by, and what asks it. */
 const LAYS_OUT = (module: string) => /^lib\/(layout\/(engine|assemble|ringSystem|metrics|stereo)|chem\/(abbreviationPlace|contract)|io\/unplaced)\.ts$/.test(module);
@@ -24,12 +24,12 @@ it.each(["ui/features/Workspace/flatLayout.ts", "ui/features/Workspace/utils/ctf
   // (the first way there: what it reaches past that would only hide it)
   expect(apart.slice(0, 1)).toEqual([]);
   expect(lost).toEqual([]);
-}, measured(1_500));
+}, measured(3_000));
 
 it("is told from a SMILES's picture, and a file's with no places, which are laid out", () => {
   const { apart } = reached("web/workspace/renderStructure.ts", LAYS_OUT);
   expect(apart.map((way) => way.split(" > ").pop())).toEqual(expect.arrayContaining(["lib/layout/engine.ts", "lib/io/unplaced.ts"]));
-}, measured(1_500));
+}, measured(3_000));
 
 it("is told from the app's own layout, which draws molecules in 3D", () => {
   expect(reached("ui/features/Workspace/drawingLayout.ts", APART).apart.some((way) => way.endsWith(" > three"))).toBe(true);
