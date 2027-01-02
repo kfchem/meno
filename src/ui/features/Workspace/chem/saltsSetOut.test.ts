@@ -122,7 +122,7 @@ describe("a salt whose finished drawing is kept", () => {
       if (!inOrder || !asFar) wrong.push(`${k.name}: ${charges.join(" ")}, ${gaps.map((g) => g.toFixed(2)).join(" ")}`);
     }
     expect(wrong).toEqual([]);
-    expect([salts, ofComplexes]).toEqual([20, 5]);
+    expect([salts, ofComplexes]).toEqual([28, 5]);
   });
 
   it.each([

@@ -88,7 +88,7 @@ const OXIDES_OF_TWO: readonly Named[] = [
 
 /** Ions by themselves that no salt has its word from, or that are named otherwise beside a metal (table IX of the nomenclature of inorganic compounds, IR-5.3.3); the first name is the one that is written. */
 const IONS_ALONE: readonly Named[] = [
-  ["[H+]", "hydron", "hydrogen(1+)"], ["[H-]", "hydride"], ["[O-2]", "oxide", "oxide(2-)"], ["[S-2]", "sulfide", "sulfide(2-)"], ["[N-3]", "nitride", "nitride(3-)"],
+  ["[H+]", "hydron", "hydrogen(1+)"], ["[H-]", "hydride"], ["[2H-]", "deuteride"], ["[3H-]", "tritide"], ["[2H+]", "deuteron"], ["[3H+]", "triton"], ["[O-2]", "oxide", "oxide(2-)"], ["[S-2]", "sulfide", "sulfide(2-)"], ["[N-3]", "nitride", "nitride(3-)"],
   ["[NH2-]", "azanide"], ["[SH-]", "sulfanide"], ["[BH4-]", "boranuide", "tetrahydridoborate(1-)"],
   ["[O][O-]", "superoxide", "dioxide(1-)"], ["[O-][O-]", "dioxide(2-)", "peroxide"], ["I[I-]I", "triiodide", "triiodide(1-)"], ["[N-]=[N+]=[N-]", "azide", "trinitride(1-)"], ["[C-]#N", "cyanide"],
 ];

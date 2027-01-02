@@ -1762,7 +1762,7 @@ Clean-up lays it, so that Clean-up after it moves nothing; one step to undo.
   first, FAD, FMN, NAD, PLP and SAM each the cofactor, as ATP is
   (lib/chem/reagents; TPP, which three compounds are called, is none); TIPS is the silyl group
   first. Where a plugin looks names up, that row is the one chosen at first
-  beside such a line alone: EDTA, DTT and TNT are names to nearly all who type
+  beside such a line alone: DTT, GSH and DDT are names to nearly all who type
   them, and the line is a click or an arrow key away (`fieldRows` `first`).
   Beside a SMILES it is offered from four letters on, so that no row
   comes and goes at the CC every SMILES begins with.
@@ -1936,7 +1936,7 @@ name - or, for a formula, its label - and formula are said under the
 field as it is typed (a label that is the formula itself, PdCl2, once). Where the text is that and a SMILES too, both are offered there, the compound
 first where chemists write it so (`lib/chem/compoundNames`
 `writtenForCompound`): CO and NO, the gases, before methanol and
-hydroxylamine; NBS, NCS, NIS, PCC, BOP, BOP-Cl and CBS, which the dictionary
+hydroxylamine; NBS, NCS, NIS, PCC, CSI, BPO, BOP, BOP-Cl and CBS, which the dictionary
 has; a cyanogen halide and two halogens (BrCN, ICl). NOCl, NOBr and NOF are
 the nitrosyl halides alone, the SMILES of their letters not offered
 (`lib/chem/labelOnBonds` `formulaAlone`). Any other formula

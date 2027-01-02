@@ -715,9 +715,9 @@ export class Grammar {
 }
 
 /** Whether an ending puts a positive charge on an atom of the parent: "ium", "ylium"; and a name with more after one. */
-export const onParent = ({ row }: Ending): boolean => row.kind === "ion" && !row.structure && row.value !== -1;
+export const onParent = ({ row }: Ending): boolean => row.kind === "ion" && !row.structure && row.value! >= 0;
 /** ... and a negative one, a hydron gone from an atom of the parent: "ide". */
-export const hydronGone = ({ row }: Ending): boolean => row.kind === "ion" && !row.structure && row.value === -1;
+export const hydronGone = ({ row }: Ending): boolean => row.kind === "ion" && !row.structure && row.value! < 0;
 const CHARGED_CHAIN = /^NN$/;
 /** One atom that is not carbon, a parent or a group. */
 const ONE_ATOM = /^\*?=?(?:[NPSOBI]|Cl|Br|\[(?!C\b|CH)[A-Z][a-z]?(?:H\d?)?\])$/;

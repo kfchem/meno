@@ -85,8 +85,10 @@ describe("a label's counts, each set low", () => {
 describe("a name split at its counts", () => {
   afterEach(() => setCustomAbbreviations([]));
 
-  it("of the names Meno knows, only those that are formulas: C6H5, C6F5 and C5Me5", () => {
-    expect(labelUnitNames().filter((n) => apartAtCounts(n).length > 1).sort()).toEqual(["C5Me5", "C6F5", "C6H5"]);
+  it("of the names Meno knows, only those that are formulas, C6H5, C6F5 and C5Me5, and a deuterated solvent's before its hyphen", () => {
+    const split = labelUnitNames().filter((n) => apartAtCounts(n).length > 1).sort();
+    expect(split.filter((n) => !/-d\d+$/.test(n))).toEqual(["C5Me5", "C6F5", "C6H5"]);
+    expect(split.filter((n) => /-d\d+$/.test(n)).map((n) => written(labelRuns(n)))).toEqual(["DCE-d_4", "DMF-d_7", "DMSO-d_6", "THF-d_8", "acetone-d_6", "dioxane-d_8"]);
   });
 
   it("of the ligands' names, these hold a count: every other digit in one is set as it is written", () => {

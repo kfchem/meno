@@ -230,14 +230,20 @@ const IONS: Row[] = [
   old("bitartrat(e)", "salt", "OC(=O)C(O)C(O)C(=O)[O-]", "P-65.6.2.3.2", undefined, { ion: "anion" }),
   ...["hydrogencarbonat(e)", "bicarbonat(e)"].map((w) => old(w, "salt", "[O-]C(=O)O", "P-65.6.2.3.2", undefined, { ion: "anion" })),
   old("hydrid(e)", "salt", "[H-]", "P-77.1.1", undefined, { ion: "anion", status: "general" }),
+  ...([["deuterid(e)", "[2H-]"], ["tritid(e)", "[3H-]"]] as const).map(([w, s]) => old(w, "salt", s, "P-81.3", undefined, { ion: "anion", status: "general" })),
   old("dodecyl sulfat(e)", "salt", "[O-]S(=O)(=O)OCCCCCCCCCCCC", "P-77.1.1", undefined, { ion: "anion" }),
-  old("azid(e)", "salt", "[N-]=[N+]=[N-]", "P-77.1.1", undefined, { ion: "anion", status: "general" }),
+  old("azid(e)", "salt", "[N-]=[N+]=[N-]", "P-77.1.1", ["1", "2", "3"], { ion: "anion", status: "general" }),
   old("cyanid(e)", "salt", "[C-]#N", "P-77.1.1", undefined, { ion: "anion", status: "general" }),
   old("thiocyanat(e)", "salt", "[S-]C#N", "P-77.1.1", undefined, { ion: "anion", apart: true, status: "general" }),
   // (a hydride added to the parent hydride, P-72.3, and the same by its ligands, IR-7.1.4)
   ...([["boranuid(e)", "[BH4-]", "general"], ["alumanuid(e)", "[AlH4-]", "general"], ["tetrahydridoborat(e)", "[BH4-]", "read"], ["tetrahydridoaluminat(e)", "[AlH4-]", "read"]] as const).map(([w, s, status]) => old(w, "salt", s, "P-72.3", undefined, { ion: "anion", status })),
   old("borohydrid(e)", "salt", "[BH4-]", "P-77.1.1", undefined, { ion: "anion" }),
   old("cyanoborohydrid(e)", "salt", "[BH3-]C#N", "P-77.1.1", undefined, { ion: "anion" }),
+  // (four groups on boron leave no ester of boric acid to be meant; "tetraphenylboranuide" by P-72.3)
+  ...([["tetraphenylborat(e)", "C1=CC=CC=C1"], ["tetrakis(pentafluorophenyl)borat(e)", "C1=C(F)C(F)=C(F)C(F)=C1F"]] as const).map(([w, ring]) => old(w, "salt", `[B-](${ring})(${ring})(${ring})${ring}`, "P-72.3", undefined, { ion: "anion" })),
+  ...["triflimid(e)", "bistriflimid(e)"].map((w) => old(w, "salt", "FC(F)(F)S(=O)(=O)[N-]S(=O)(=O)C(F)(F)F", "P-72.2.2.2.4", undefined, { ion: "anion" })),
+  old("phenylacetylid(e)", "salt", "[C-]#CC1=CC=CC=C1", "P-72.2.2.1", undefined, { ion: "anion" }),
+  ...([["ethyl", "CC"], ["isopropyl", "CC(C)"], ["butyl", "CCCC"], ["isobutyl", "CC(C)C"]] as const).flatMap(([w, s]) => [`${w} xanthat(e)`, `${w}xanthat(e)`].map((x) => old(x, "salt", `${s}OC(=S)[S-]`, "P-65.6.3.3.5", undefined, { ion: "anion" }))),
   old("triacetoxyborohydrid(e)", "salt", "[BH-](OC(C)=O)(OC(C)=O)OC(C)=O", "P-77.1.1", undefined, { ion: "anion" }),
   old("phthalimid(e)", "salt", "[N-]1C(=O)C2=CC=CC=C2C1=O", "P-72.2.2.2.3", undefined, { ion: "anion" }),
   old("amid(e)", "functional", "[NH2-]", "P-72.2.2.2.3", ["N"], { ion: "anion" }),
@@ -307,6 +313,11 @@ export const WORDS_MEANT_FIRST: readonly (readonly [written: RegExp, meant: stri
   [/^tiglyl (?=alcohol$|\S+ate$)/i, "(2E)-2-methylbut-2-en-1-yl "],
   [/^tropine (?=(?:benzo|mandel|trop|benzil|cinnam|tigl|phenylacet|diphenylacet)ate$)/i, "tropan-3alpha-yl "],
   [/^abiraterone (?=\S+anoate$)/i, "17-(pyridin-3-yl)androsta-5,16-dien-3beta-yl "],
+  // (made from a hydrazine and a 3-oxo ester, the aryl group is on the nitrogen beside the C=O, which bears no hydrogen)
+  [/^(?:1-)?((?:\([^\s()]+\)|(?!\d)[^\s()]*)phenyl\)?|\([^\s()]*phenyl\))-3-methyl-?(?:5-)?pyrazolone$/i, "1-$1-3-methyl-2-pyrazolin-5-one"],
+  [/^3-methyl-1-(\S*phenyl\)?)-?(?:5-)?pyrazolone$/i, "1-$1-3-methyl-2-pyrazolin-5-one"],
+  // (the NH2 group takes the acyl group)
+  [/^(acetyl|formyl|benzoyl|tosyl)phenylhydrazine$/i, "1-$1-2-phenylhydrazine"],
   [/^\(-\)-kaur-16-en/i, "ent-kaur-16-en"],
   [/^trichothecene$/i, "12,13-epoxytrichothec-9-ene"],
   [/(yl|oxy|hydroxy|oxo)trichothecene$/i, "$1-12,13-epoxytrichothec-9-ene"],
@@ -344,6 +355,8 @@ export const PINACOL_ESTER = { ends: " pinacol boronate", acid: "boronic acid" }
 /** Water beside a compound, as often as the number before the word says. */
 export const HYDRATE = old("hydrate", "derivative", "O", "P-14.8.2");
 export const MONOHYDRATE = old("monohydrate", "derivative", "O", "P-14.8.2");
+/** Water that two of the compound or salt share, and how many of it those two hold. */
+export const HALF_HYDRATES: readonly { row: Row; water: number }[] = [["hemihydrate", 1] as const, ["sesquihydrate", 3] as const].map(([word, water]) => ({ row: old(word, "derivative", "O", "P-14.8.2"), water }));
 export const OXIDE = old("oxide", "derivative", "*=O", "P-63.5");
 export const N_OXIDE = old("n-oxide", "derivative", "*[O-]", "P-62.5");
 export const ANHYDRIDE = old("anhydride", "derivative", "*O*", "P-65.7.1");
@@ -368,6 +381,7 @@ export const DERIVATIVES: Row[] = [
   ...ACETALS,
   HYDRATE,
   MONOHYDRATE,
+  ...HALF_HYDRATES.map((h) => h.row),
 ];
 
 /** The compound an oxime or a hydrazone with groups of its own is made with, by its name's end, and the atom those groups are on where none is said (P-68.3.1.1.2, P-68.3.1.2.2): "acetone O-methyloxime". */

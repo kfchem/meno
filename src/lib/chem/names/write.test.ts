@@ -223,7 +223,7 @@ describe("the name written", () => {
     expect(none("Cl[Pt]1(Cl)NCCN1")).toMatch(/^Meno does not name /);
     expect(none("NS(=O)(=O)N1CCCC1")).toBe("Meno does not name acids of sulfur and their kin yet.");
     expect(none("CC(=O)[O-].[Ca+2]")).toBe("Meno does not name salts and structures of several parts yet.");
-    expect(writeName({ atoms: [{ el: "C", hs: 3, isotope: 13 }, { el: "C", hs: 3 }], bonds: [{ a: 0, b: 1, order: 1 }] })).toEqual({ name: "(1-13C)ethane", preferred: false });
+    expect(writeName({ atoms: [{ el: "C", hs: 3, isotope: 13 }, { el: "C", hs: 3 }], bonds: [{ a: 0, b: 1, order: 1 }] })).toEqual({ name: "(13C)ethane", preferred: true });
   });
 });
 

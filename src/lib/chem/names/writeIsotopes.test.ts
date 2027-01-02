@@ -47,6 +47,12 @@ describe("isotopes written before the part that holds them", () => {
     ["CC(=O)Nc1ccc2c(c1)Cc1cc([131I])ccc12", "N-[7-(131I)iodo-9H-fluoren-2-yl]acetamide", "P-82.2.1"],
     ["CC(=O)N[2H]", "(N-2H1)acetamide", "P-82.2.5"],
     ["[2H]C([2H])([2H])C#N", "(2H3)acetonitrile", "P-82.6.1.1"],
+    // (as "chloroethane", "chlorobenzene": no place where the atoms are all alike, but on acetic acid, whose O can hold one)
+    ["[2H]CC", "(2H1)ethane", "P-82.6.1.1"],
+    ["[2H]c1ccccc1", "(2H)benzene", "P-82.6.1.1"],
+    ["[2H]C=C", "(2H1)ethene", "P-82.6.1.1"],
+    ["[2H]CC(=O)O", "(2-2H1)acetic acid", "P-82.2.4"],
+    ["[2H]C([2H])([2H])C([2H])([2H])O[2H]", "(2H5)ethan(2H)ol", "P-82.6.1.3"],
     ["OC(=O)CCCc1ccc(C[14CH3])cc1", "4-[4-(2-14C)ethylphenyl]butanoic acid", "P-82.2.4"],
   ])("%s: %s (%s)", (smiles, name) => expect(written(smiles)).toBe(name));
 
@@ -66,7 +72,9 @@ describe("isotopes written before the part that holds them", () => {
   ])("on the N of an ending it is not said to be the preferred name: the rules show two forms (P-82.2.5, P-45.2.2), %s", (smiles, name) => expect(writeName(input(smiles))).toEqual({ name, preferred: false }));
 
   it("is not called preferred where no rule decides the form", () => {
-    expect(writeName(input("[13CH3]C"))).toEqual({ name: "(1-13C)ethane", preferred: false });
+    expect(writeName(input("[13CH3]C"))).toEqual({ name: "(13C)ethane", preferred: true });
+    expect(writeName(input("[2H]C([2H])([2H])C(=O)C([2H])([2H])[2H]"))).toEqual({ name: "(1,1,1,3,3,3-2H6)propan-2-one", preferred: false });
+    expect(writeName(input("[2H]C([2H])(O)C([2H])([2H])O"))).toEqual({ name: "(1,1,2,2-2H4)ethane-1,2-diol", preferred: false });
     expect(writeName(input("[13CH3]CO"))).toEqual({ name: "(2-13C)ethan-1-ol", preferred: true });
   });
 
@@ -74,8 +82,56 @@ describe("isotopes written before the part that holds them", () => {
     expect(writeName(input("CN[13C](=O)[13CH3]"))).toEqual({ name: "N-methyl(13C2)acetamide", preferred: false }));
 
   it("is refused in words where the isotopes cannot be said", () =>
-    expect(written("CC(=O)O[2H]")).toBe("Meno does not yet know how to say in a name where the isotopes of this structure are."));
+    expect(written("CC(=O)[18OH]")).toBe("Meno does not yet know how to say in a name where the isotopes of this structure are."));
 
-  it("heavy water has no name, and not that of water", () =>
-    expect(writeNames(input("[2H]O[2H]"))).toEqual({ none: "Meno does not yet know how to say in a name where the isotopes of this structure are." }));
+  it("heavy water has the word of water with its isotopes (P-82.2.1), and hydroxylamine, of which a place would have to be said, has no name", () => {
+    expect(writeNames(input("[2H]O[2H]"))).toEqual({ names: [{ name: "(2H2)water", preferred: false, kind: "systematic" }] });
+    expect(writeNames(input("[2H]ON"))).toEqual({ none: "Meno does not yet know how to say in a name where the isotopes of this structure are." });
+  });
+});
+
+describe("ions and salts with isotopes, each ion by itself (P-82.2.1, P-65.6.2)", () => {
+  it.each([
+    ["[Na+].[2H]C(=O)[O-]", "sodium (2H)formate"],
+    ["C[13C](=O)[O-]", "(1-13C)acetate"],
+    ["[Na+].[2H]C([2H])([2H])C(=O)[O-]", "sodium (2H3)acetate"],
+    ["[I-].[2H]C([2H])([2H])[N+](C([2H])([2H])[2H])(C([2H])([2H])[2H])C([2H])([2H])[2H]", "N,N,N-tri[(2H3)methyl](2H3)methanaminium iodide"],
+    ["[Cl-].OCC[N+](C([2H])([2H])[2H])(C([2H])([2H])[2H])C([2H])([2H])[2H]", "2-hydroxy-N,N,N-tri[(2H3)methyl]ethan-1-aminium chloride"],
+  ])("%s", (smiles, name) => {
+    expect(written(smiles)).toBe(name);
+    expect(writeName(input(smiles))).toEqual({ name, preferred: false });
+    expect("names" in writeNames(input(smiles))).toBe(true);
+  });
+
+  it.each([
+    // (on the atom with the charge, before the ion's word, P-82.2.1)
+    ["[15NH4+].[Cl-]", "(15N)ammonium chloride"],
+    ["[2H][15N+]([2H])([2H])[2H].[Cl-]", "(2H4,15N)ammonium chloride"],
+    ["[15NH4+].[15NH4+].[O-]S(=O)(=O)[O-]", "di[(15N)ammonium] sulfate"],
+    ["[Na+].[2H][B-]([2H])([2H])[2H]", "sodium (2H4)boranuide"],
+    ["[Na+].[2H][C-]([2H])[2H]", "sodium (2H3)methanide"],
+    ["[13CH3-]", "(13C)methanide"],
+    ["[K+].[13C-]#[15N]", "potassium (13C,15N)cyanide"],
+    ["[Na+].[15N-]=[15N+]=[15N-]", "sodium (15N3)azide"],
+    // (before the word that holds them, P-82.2.4)
+    ["[Na+].O[13C](=O)[O-]", "sodium hydrogen (13C)carbonate"],
+    ["C[N+]([2H])([2H])[2H].[Cl-]", "(N,N,N-2H3)methanaminium chloride"],
+    ["[I-].[2H]C([2H])([2H])[S+](C)C", "(2H3)methyldi(methyl)sulfanium iodide"],
+    // (every hydrogen of the ion: no place, P-82.6.1.3)
+    ["[Cl-].[2H]C([2H])([2H])[N+]([2H])([2H])[2H]", "(2H6)methanaminium chloride"],
+    ["[Na+].[2H]C([2H])([2H])C([2H])([2H])C(=O)[O-]", "sodium (2H5)propanoate"],
+    ["[Na+].[Na+].[2H]C([2H])(C(=O)[O-])C([2H])([2H])C(=O)[O-]", "disodium (2H4)butanedioate"],
+    ["[Na+].[2H]C([2H])(Cl)C(=O)[O-]", "sodium chloro(2H2)acetate"],
+    // (one of two hydrogens that are not alike keeps its place: an isomer is possible, P-82.6.1.4)
+    ["[Na+].[2H]CCC(=O)[O-]", "sodium (3-2H1)propanoate"],
+    ["[Na+].[13CH3]C(=O)[O-]", "sodium (2-13C)acetate"],
+  ])("%s", (smiles, name) => {
+    const m = input(smiles), w = writeNames(m);
+    expect("names" in w && w.names.map((n) => n.name)).toContain(name);
+    const read = readName(name);
+    expect("readings" in read && read.readings.map((r) => r.identity)).toEqual([identity(m).text]);
+  });
+
+  it("one whose place the word cannot say has no name", () =>
+    expect("none" in writeNames(input("[Na+].[18O]=S(=O)([O-])O"))).toBe(true));
 });

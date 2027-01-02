@@ -455,6 +455,8 @@ describe("a label, written", () => {
     expect(labelRuns("p-TSA")).toEqual([{ text: "p", italic: true }, { text: "-TSA" }]);
     expect(labelRuns("n-hexane")).toEqual([{ text: "n", italic: true }, { text: "-hexane" }]);
     expect(labelRuns("T3P")).toEqual([{ text: "T3P" }]);
+    // (a deuterated solvent's last is one, whether its name is a reagent's, as here, or no one's, as toluene-d8)
+    for (const [name, n] of [["DMSO-d", "6"], ["THF-d", "8"], ["toluene-d", "8"]]) expect(labelRuns(name + n)).toEqual([{ text: name }, { text: n, sub: true }]);
     // a ring's positions are no counts
     expect(labelRuns("2,6-Me2C6H3")).toEqual([
       { text: "2,6-Me" },

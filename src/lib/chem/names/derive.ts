@@ -19,7 +19,7 @@ import { beside, structureOf } from "./salts";
 import { fragmentOf, type Row } from "./table";
 import { DIACYL } from "./table/acylWords";
 import { ACID_SIDES, AMIDE_OF, ENDS_IN_ACID, GREEK_LETTERS, HALIDE_OF, ON_GROUPS, TWO_SIDED } from "./table/amino";
-import { ALCOHOL, ANHYDRIDE, ANHYDRIDES, ENDS_TODAY, ESTER, HYDRATE, HYDROXAMIC, isAcetal, MADE_WITH, MONOHYDRATE, N_OXIDE, OXIDE, PINACOL_ESTER } from "./table/everyday";
+import { ALCOHOL, ANHYDRIDE, ANHYDRIDES, ENDS_TODAY, ESTER, HALF_HYDRATES, HYDRATE, HYDROXAMIC, isAcetal, MADE_WITH, MONOHYDRATE, N_OXIDE, OXIDE, PINACOL_ESTER } from "./table/everyday";
 import { MENTHANE_KETONES } from "./table/naturalNames";
 import { textOf, Words } from "./words";
 
@@ -393,6 +393,8 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
   if (oxygens) return "stopped" in oxygens ? oxygens : placed(before, oxygens);
   if (!row || row === HYDRATE) return numbered(words, last, before, read);
   if (row === MONOHYDRATE) return hydrated(read(before), 1);
+  const half = HALF_HYDRATES.find((h) => h.row === row);
+  if (half) return hydrated(read(before), half.water, 2);
   const stopped = (r: { stopped: Stop }, from = 0): Read => ({ stopped: { said: r.stopped.said, at: Math.min(r.stopped.at + from, last - 1), to: Math.min(r.stopped.to + from, last - 1) } });
   const none: Read = { stopped: { said: say.noDerivative(name.slice(last), before), at: last, to: name.length } };
   const given = (ways: (IdentityInput | null)[]): Read => {
@@ -447,7 +449,8 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
   return stopped(one);
 }
 
-const hydrated = (base: Read, n: number): Read => ("stopped" in base ? base : { ways: base.ways.map((m) => beside([m, ...Array.from({ length: n }, () => structureOf(HYDRATE))])) });
+/** `n` of water beside as many of the compound or salt as `per` says. */
+const hydrated = (base: Read, n: number, per = 1): Read => ("stopped" in base ? base : { ways: base.ways.map((m) => beside([...Array.from({ length: per }, () => m), ...Array.from({ length: n }, () => structureOf(HYDRATE))])) });
 
 /** "Pentahydrate" after a compound or a salt, and "diacetate" after an alcohol of two hydroxy groups; anything else with a number there is not of this kind. */
 function numbered(words: Words, last: number, before: string, read: (text: string) => Read): Read | null {

@@ -15,7 +15,7 @@ const WRITTEN: [name: string, preferred: boolean, ...drawings: string[]][] = [
   ["N-methylguanidinium", true, "CNC(N)=[NH2+]", "C[NH+]=C(N)N"],
   ["N-phenylguanidinium", true, "NC(=[NH2+])Nc1ccccc1", "NC(N)=[NH+]c1ccccc1"],
   // (senior to an acid, P-41)
-  ["N-(carboxymethyl)-N-methylguanidinium", true, "CN(CC(=O)O)C(N)=[NH2+]", "C[N+](CC(=O)O)=C(N)N"],
+  ["N-(carboxymethyl)-N-methylguanidinium", false, "CN(CC(=O)O)C(N)=[NH2+]", "C[N+](CC(=O)O)=C(N)N"],
   ["N,N'-dimethylguanidinium", false, "CNC(NC)=[NH2+]", "C[NH+]=C(NC)N"],
   // (the one with two groups is N twice; then the first cited is lower)
   ["N'-ethyl-N,N-dimethyl-N''-propylguanidinium", false, "CCC[NH+]=C(NCC)N(C)C", "CCNC(N(C)C)=[NH+]CCC", "CCNC(NCCC)=[N+](C)C"],

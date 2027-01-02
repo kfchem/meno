@@ -11,7 +11,7 @@ const input = (smiles: string) => fromSmiles(smiles) as unknown as IdentityInput
  */
 const BOTH: [name: string, smiles: string, kind: string][] = [
   ["N-propylpyridin-2-aminide", "CCC[N-]c1ccccn1", "P-72.2.2.2.3"],
-  ["2-(propylimino)-1,2-dihydropyridin-1-ide", "CCCN=C1C=CC=C[N-]1", "P-72.2.2.1"],
+  ["2-(propylimino)pyridin-1(2H)-ide", "CCCN=C1C=CC=C[N-]1", "P-72.2.2.1"],
   ["N-ethylbutanimidate", "CCCC([O-])=NCC", "P-72.2.2.2.1.1"],
   ["butanoyl(ethyl)azanide", "CCCC(=O)[N-]CC", "P-72.2.2.2.4"],
   ["4-propanoylphenoxide", "CCC(=O)c1ccc([O-])cc1", "P-72.2.2.2.2"],
@@ -63,8 +63,12 @@ describe("the place of a ring's negative charge", () => {
 });
 
 describe("two O- on one N+", () => {
-  // (an azinate, which is senior to a ketone and an alcohol, P-41, P-72.7: the name of the neutral parent would be wrong)
-  it.each(["CCC(C)=[N+]([O-])[O-]", "CC1=CC(=[N+]([O-])[O-])C(=O)C=C1", "OCCC(C)=[N+]([O-])[O-]"])("%s has no name as an uncharged compound", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
+  // (an azinate, which is senior to a ketone and an alcohol, P-41, P-72.7: never the name of the neutral parent)
+  it.each([
+    ["(butan-2-ylidene)azinate", "CCC(C)=[N+]([O-])[O-]"],
+    ["(3-methyl-6-oxocyclohexa-2,4-dien-1-ylidene)azinate", "CC1=CC(=[N+]([O-])[O-])C(=O)C=C1"],
+    ["(4-hydroxybutan-2-ylidene)azinate", "OCCC(C)=[N+]([O-])[O-]"],
+  ])("%s, %s", (name, smiles) => expect(writeName(input(smiles))).toEqual({ name, preferred: false }));
 });
 
 it("an acid's ion with a row of three O is only not named", () => expect(writeName(input("CC(=O)OO[O-]"))).toHaveProperty("none"));

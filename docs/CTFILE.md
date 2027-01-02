@@ -627,6 +627,19 @@ written with an apostrophe or a dash either way (Comins' or Comins’,
 Hoveyda-Grubbs or Hoveyda–Grubbs). A reagent's name is one unit of a label,
 its digits not counts (T3P, 9-BBN); a formula's are (NaBH4, B2pin2).
 
+**Short names** (`src/lib/chem/shortNames.ts`) are a part of that list too:
+the letters of journals' lists of standard abbreviations for a whole compound
+(EDTA, AIBN, CSI, HCTU), the solvents of spectra (DMSO-d6, (CD3)2SO, C6D6) and
+reagents by who made them (Meldrum's acid, Koser's reagent). Each has the
+structure the name beside it is read as, but for the few whose name Meno does
+not read, which the test lists; a salt is its ions, and a hand the name does
+not say is none (MTPA; (R)-MTPA has it). `SHORT_FOR` has the letters for a
+compound listed by another label, read where a name is and no label on the
+page (ACN; THP, a group there). `ALSO_MEANT` has the other compound of letters
+two are called by, offered second where they are typed: TEA is triethylamine,
+then triethanolamine. Letters of more compounds than that, or that leave an
+isomer open, are none: TPP, TBAC.
+
 **Common compounds** (`src/lib/chem/commonCompounds.ts`) are the last part
 of that list, and of Settings › Dictionary: a hundred and fifty known to
 every chemist by one name - the common fatty and dicarboxylic acids,

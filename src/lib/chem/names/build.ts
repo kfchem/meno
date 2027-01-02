@@ -307,9 +307,12 @@ const numberings = (row: Row, items: readonly Item[]): Row[] => {
 };
 
 /** Every way `n` alike go on places that hold `room` of them each, in order. */
-/** The carbon of an acid's group by its number, which takes no group and has no place of its own: 1 of acetic acid, 4 of succinic acid. */
+/** The carbon of an acid's group by its number, which takes no group and has no place of its own: 1 of acetic acid and of formic acid, 4 of succinic acid. */
 function numberedBeside(p: Piece, locant: string): number | undefined {
   const own = new Set(p.places.values());
+  // (and of formic acid and its amide the only one)
+  const carbons = p.atoms.flatMap((a, i) => (a.el === "C" ? [i] : []));
+  if (locant === "1" && carbons.length === 1 && !own.has(carbons[0])) return carbons[0];
   const next = [-1, 1].flatMap((d) => p.places.get(String(Number(locant) + d)) ?? []);
   const found = p.bonds.flatMap(({ a, b }) => (next.includes(a) ? [b] : next.includes(b) ? [a] : [])).filter((i) => p.atoms[i].el === "C" && !own.has(i));
   return found.length === 1 ? found[0] : undefined;
@@ -1193,7 +1196,8 @@ export class Builder {
     const leaving = (i: number) => (hydride && high.has(i) && (!hydride.locants || hydride.locants.includes(r.locants[i])) ? 1 : 0);
     const can = r.atoms.flatMap((a, i) => ((bondsOf(a.el) > 2 || high.has(i)) && a.h - leaving(i) > 0 && !row?.bridge?.includes(r.locants[i]) ? [i] : []));
     const { end } = core;
-    const need = !end ? 0 : end.row.kind === "valence" ? end.row.value! : end.row.structure ? fragmentOf(end.row).joins.reduce((n, j) => n + j.order, 0) + (end.row.at === "end" ? 1 : 0) : 0;
+    // ("pyridin-1(2H)-ide": the other of the two hydrogens added is at the charge, which takes it as a hydron, P-72.2.2.1.1)
+    const need = !end ? 0 : end.row.kind === "valence" ? end.row.value! : end.added?.length && end.row.kind === "ion" && end.row.value === -1 ? 1 : end.row.structure ? fragmentOf(end.row).joins.reduce((n, j) => n + j.order, 0) + (end.row.at === "end" ? 1 : 0) : 0;
     const said = [...(core.hydrogens ?? []), ...(row?.holds ?? []), ...(end?.added ?? [])];
     // (each place the suffix may be at, where its own is left out)
     const hydronated = !core.ium || core.high || hydronGone(core.ium) ? [] : (core.ium.locants?.map(at) ?? this.onlyOne(r, core.ium));

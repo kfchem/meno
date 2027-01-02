@@ -78,12 +78,17 @@ export const IONS: Row[] = [
   ion("ium", "cation", "ion", "", "P-73.1.1.2", { structure: undefined, value: 1 }),
   // (a hydron taken away from an atom of the parent, and a hydride)
   ion("id(e)", "anion", "ion", "", "P-72.2.2.1", { structure: undefined, value: -1 }),
+  // (a hydride ion added to an atom of the parent)
+  ion("uide", "anion", "ion", "", "P-72.3", { structure: undefined, value: -2 }),
   ion("ylium", "cation", "ion", "", "P-73.2.2.1.1", { structure: undefined, value: 0 }),
   ion("aminium", "cation", "ion", "*[NH3+]", "P-73.1.2.1"),
   ion("diazonium", "cation", "ion", "*[N+]#N", "P-73.2.2.3"),
   ion("aminide", "anion", "ion", "*[NH-]", "P-72.2.2.2.3"),
+  // (a nitrogen with two charges, on one group)
+  ion("aminediide", "anion", "ion", "*[N-2]", "P-72.2.2.2.3"),
   ion("olate", "anion", "ion", "*[O-]", "P-72.2.2.2.2"),
   ion("thiolate", "anion", "ion", "*[S-]", "P-72.2.2.2.2"),
+  ion("selenolate", "anion", "ion", "*[Se-]", "P-72.2.2.2.2"),
   // (table 7.4: the suffixes of amides, imines and amidines with a hydron)
   ion("iminium", "cation", "ion", "*=[NH2+]", "P-73.1.2.1"),
   ion("amidium", "cation", "ion", "*(=O)[NH3+]", "P-73.1.2.1", { at: "end" }),
@@ -123,7 +128,21 @@ export const IONS: Row[] = [
   ion("isopropoxide", "anion", "functional", "[O-]C(C)C", "P-72.2.2.2.2", { substitution: "none", status: "general" }),
   ion("phenoxide", "anion", "functional", "[O-]C1=CC=CC=C1", "P-72.2.2.2.2", { locants: ["", ...ACROSS] }),
   ion("phenolate", "anion", "functional", "[O-]C1=CC=CC=C1", "P-72.2.2.2.2", { locants: ["", ...ACROSS], status: "general" }),
+  // (the ring whose five atoms share the charge has no places said, P-76)
+  ion("cyclopentadienide", "anion", "functional", "[CH-]1C=CC=C1", "P-76", { locants: ACROSS.slice(0, 5), status: "general" }),
+  ion("aminoxide", "anion", "functional", "[O-]N", "P-72.2.2.2.2", { locants: ["O", "N"] }),
 ];
+/** The words that `writeAnions.ts` puts in place of a hydride's: for a hydride ion added, for a hydroxylamine without its hydron, and for an aci-nitro compound without its own (P-67.1.6). */
+export const UIDE = "uide";
+export const AMINOXIDE = "aminoxide";
+/** An amine's N with both hydrons gone (P-72.2.2.2.3), and the whole of ethyne (P-72.2.2.1). */
+export const AMINEDIIDE = "aminediide";
+export const ETHYNEDIIDE = "ethynediide";
+export const AZINATE = "azinate";
+/** The ending of an acid's ion with Se for S (P-65.1.5.1), and with S for O in a sulfonate (P-65.3.2.1). */
+export const SELENO_FOR_THIO = { thiolate: ["thiolate", "selenolate"], acid: ["thioate", "selenoate"], sulfonate: ["sulfonate", "sulfonothioate"] } as const;
+/** The acyl group of an imidic acid by the word of its amide (P-65.1.7.2.2, P-66.4.1.2.1.3). */
+export const ACYL_OF_AMIDINE = [{ amidine: "imidamide", acyl: "imidoyl" }, { amidine: "guanidine", acyl: "carbamimidoyl" }] as const;
 /** The alcohol that is a cation by itself, and its esters of acids with more than one OH. */
 export const CHOLINE = "choline";
 export const CHOLINE_ESTERS: Readonly<Record<string, string>> = { sulfate: "C[N+](C)(C)CCOS(=O)(=O)[O-]", sulphate: "C[N+](C)(C)CCOS(=O)(=O)[O-]", phosphate: "C[N+](C)(C)CCOP(=O)(O)[O-]" };
@@ -132,6 +151,8 @@ export const HYDROGEN = "hydrogen ";
 export const METAL_AMIDE = "amide";
 /** The charge of an ion in brackets at the end of its name: "(2-)". */
 export const CHARGE_NUMBER = /\((\d)([+-])\)$/;
+/** The word behind an amino acid's name for its form with a hydron moved from the acid to the amine (P-103.2.4.4). */
+export const ZWITTERION = "zwitterion";
 
 /** The acids with more than one OH whose esters are named with fewer groups too, and no hydrogen said: by the rule the anion (P-67.1.3.2), in general use the acid. */
 export const PARTIAL_ESTERS: readonly string[] = ["sulfate", "sulphate", "phosphate", "diphosphate", "triphosphate"];

@@ -33,6 +33,17 @@ export function numbered(name: string): { name: string; charge: number } | null 
   return m && { name: name.slice(0, m.index), charge: Number(m[1]) * (m[2] === "+" ? 1 : -1) };
 }
 
+/** A compound of one carboxyl group and one amine with the acid's hydron on that amine, or null: of two of either the word "zwitterion" does not say which (P-103.2.4.4, P-103.2.4.1). */
+export function asZwitterion(m: IdentityInput): IdentityInput | null {
+  const on = (i: number) => m.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : []));
+  const double = (i: number, els: RegExp) => on(i).some((n) => n.order > 1 && els.test(m.atoms[n.to].el));
+  const acids = m.atoms.flatMap((a, i) => (a.el === "O" && a.hs === 1 && on(i).some((n) => m.atoms[n.to].el === "C" && double(n.to, /^O$/)) ? [i] : []));
+  // (any other nitrogen that takes a hydron, as imidazole's or a guanidine's, is one too many; indole's takes none)
+  const bases = m.atoms.flatMap((a, i) => (a.el === "N" && !on(i).some((n) => double(n.to, /^[OS]$/)) && !(on(i).every((n) => n.order === 1) && on(i).filter((n) => double(n.to, /^C$/)).length > 1) ? [i] : []));
+  if (acids.length !== 1 || bases.length !== 1 || on(bases[0]).some((n) => n.order > 1 || m.atoms[n.to].el !== "C" || double(n.to, /./)) || m.atoms.some((a) => a.charge)) return null;
+  return { ...m, atoms: m.atoms.map((a, i) => (i === acids[0] ? { ...a, hs: 0, charge: -1 } : i === bases[0] ? { ...a, hs: (a.hs ?? 0) + 1, charge: 1 } : a)) };
+}
+
 /** The prefixes of an acid's group that say its charge: "carboxylato". */
 const CHARGED_PREFIXES = new RegExp(TABLE.filter((r) => r.kind === "prefix" && /\[[OS]-\]/.test(r.structure ?? "") && !/\+/.test(r.structure ?? "")).map((r) => r.word).join("|"));
 /** Whether a name says each of its charges in words, so that a number behind it can only repeat them: "4-carboxylatobutanoate" is the dianion. */
@@ -64,10 +75,15 @@ export function orIon<T extends object>(name: string, compound: Read<T>, charges
 
 /** The parent with a hydron gone ("ide") or a hydride ("ylium") at the places named, or at its one place. */
 export function recharged(p: Piece, { row, n, locants }: Ending, stop: (said: string) => never, on: string): Piece[] {
-  const charge = row.value === -1 ? -1 : 1;
-  const room = p.open.filter((a) => p.atoms[a].h > 0 && !p.atoms[a].charge);
-  const at = locants ? locants.map((l) => p.places.get(l) ?? stop(say.noPlace(l, on))) : n === 1 && (room.length === 1 || p.even) ? [room[0]] : [];
+  const charge = row.value! < 0 ? -1 : 1;
+  // (a hydride ion comes with its hydrogen, a hydron leaves one, and a hydride gone takes one)
+  const hydrogens = row.value === -2 ? 1 : -1;
+  // (and carbon, nitrogen, oxygen and fluorine have no place for one more)
+  const room = p.open.filter((a) => p.atoms[a].h > 0 && !p.atoms[a].charge && !(hydrogens > 0 && /^[CNOF]$/.test(p.atoms[a].el)));
+  // (the two places of ethyne, one hydrogen on each, are not said: "ethynediide")
+  const all = n === 2 && room.length === 2 && charge < 0 && room.every((a) => p.atoms[a].h === 1);
+  const at = locants ? locants.map((l) => p.places.get(l) ?? stop(say.noPlace(l, on))) : n === 1 && (room.length === 1 || p.even) ? [room[0]] : all ? room : [];
   if (!at.length || new Set(at).size < at.length || at.some((a) => !room.includes(a))) return stop(say.nowhere(row.word.replace(/[()]/g, ""), on));
-  const next = { ...p, atoms: p.atoms.map((a, i) => (at.includes(i) ? { ...a, charge, h: a.h - 1 } : { ...a })) };
+  const next = { ...p, atoms: p.atoms.map((a, i) => (at.includes(i) ? { ...a, charge, h: a.h + hydrogens } : { ...a })) };
   return [{ ...next, open: p.open.filter((a) => next.atoms[a].h > 0) }];
 }

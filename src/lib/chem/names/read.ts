@@ -13,20 +13,21 @@ import { derivedRead, oxidized, type Oxygens } from "./derive";
 import { estersOfWhole } from "./wholeSugars";
 import { Grammar, OverBudget, type Whole } from "./grammar";
 import { onOxygens, onlyEsters } from "./glycerides";
-import { chargesInWords, numbered, oneGroupOnly, orIon } from "./ions";
+import { asZwitterion, chargesInWords, numbered, oneGroupOnly, orIon } from "./ions";
 import { coenzymeNamed } from "./coenzymes";
 import { nucleosideNamed } from "./nucleosides";
 import { peptideNamed, residuesApart } from "./peptides";
 import * as say from "./refusals";
+import { AMINOXIDE, ZWITTERION } from "./table/ions";
 import { ADDUCT } from "./table/simple";
-import { beside, chargeOf, saltRead, withCharge, type Role } from "./salts";
+import { beside, chargeOf, onPlacesOfWord, saltRead, withCharge, type Role } from "./salts";
 import { signRead } from "./signs";
 import { simpleNamed } from "./simple";
 import { steroidSaid } from "./steroidNames";
-import { isotopesAt, onWhole, saidOfWhole } from "./isotopes";
+import { heavyWords, isotopesAt, onHydrides, onWhole, saidOfWhole } from "./isotopes";
 import { ketalized, type Ketals } from "./ketals";
 import { leastGroups } from "./leastGroups";
-import { lettersTurned, notAsSaid, settledInWhole, turnedAsSaid, type Lettered } from "./letters";
+import { asOximes, lettersTurned, notAsSaid, settledInWhole, turnedAsSaid, type Lettered } from "./letters";
 import { inRow, lettersMeant } from "./lettersInFront";
 import { onHydroxy, onPlaces, saysPlaces, type OnHydroxy } from "./onHydroxy";
 import { hasNoHand } from "./noHand";
@@ -42,6 +43,7 @@ import { sugarNucleotideNamed } from "./sugarNucleotides";
 import { AROMATIC_NAMES } from "./table/aromaticNames";
 import { ALKALOIDS } from "./table/alkaloids";
 import { otherwise, understood } from "./understood";
+import { onTheirNitrogen } from "./unplacedOnNitrogen";
 import { onEnds } from "./meantOnEnds";
 import { ANION_OF_ACID, MEANT_FIRST, THIO_EITHER_WAY, THIOL_OF_NOTHING, TOLUENE, UNCLEAR, WHOLE_ON_EACH, WORDS_MEANT_FIRST } from "./table/everyday";
 import { STEROID_NAMES } from "./table/steroidNames";
@@ -52,7 +54,7 @@ import { KEPT_CAPITALS } from "./table/nucleosides";
 import { HANDS_OF_ACIDS } from "./table/sugars";
 import { handOfSide } from "./stereoparents";
 import { MIRROR } from "./table/naturalParents";
-import { ENDS_IN_AMIDE, GLYCOSYL_ON, handAtWord, letterAtWord } from "./table/amino";
+import { ENDS_IN_ACID, ENDS_IN_AMIDE, GLYCOSYL_ON, handAtWord, letterAtWord } from "./table/amino";
 import { mayBeOne, skeletonOf } from "./skeleton";
 import { spaceLeftOut } from "./spaces";
 import { textOf, Words } from "./words";
@@ -190,11 +192,22 @@ function withIsotopes(typed: string): NameRead {
     return "stopped" in r ? read : r;
   }
   const words = new Words(textOf(text));
+  // (an ion of one word by itself, with the places of its isotopes: "(1-15N)azide")
+  const placed = isotopesAt(words.text.as, 0);
+  const ion = placed?.isotopes.some((i) => i.locants.length) ? words.at(placed.end, "salt").find((f) => f.end === text.length && f.row.ion) : null;
+  const onIon = ion ? onPlacesOfWord(ion.row, placed!.isotopes) : null;
+  if (onIon) return { readings: eachOnce(onIon) };
+  const heavy = heavyWords(words.text.low);
+  if (heavy) {
+    const of = readWhole(heavy.name);
+    const made = "stopped" in of ? [] : of.readings.map((r) => (heavy.hydrides ? [onHydrides(r.input, heavy.hydrides)] : heavy.each ? onWhole(r.input, heavy.each) : [r.input]));
+    return made.length && made.every((m) => m?.[0]) ? { readings: eachOnce(made.flatMap((m) => m as IdentityInput[])) } : read;
+  }
   const many = [{ n: 1, end: 0 }, ...words.times(0)].find((t) => DEUTERIO.test(words.text.low.slice(t.end)));
   const said: ReturnType<typeof saidOfWhole> = many
-    ? { from: many.end + DEUTERIO.exec(words.text.low.slice(many.end))![0].length, to: text.length, each: [[{ el: "H", mass: 2, n: many.n, locants: [] }]] }
+    ? { spans: [[many.end + DEUTERIO.exec(words.text.low.slice(many.end))![0].length, text.length]], each: [[{ el: "H", mass: 2, n: many.n, locants: [] }]] }
     : saidOfWhole(words.text.as);
-  const of = said ? readWhole(text.slice(said.from, said.to)) : read;
+  const of = said ? readWhole(said.spans.map(([a, b]) => text.slice(a, b)).join("")) : read;
   if (!said || "stopped" in of) return read;
   const made = said.each.flatMap((isotopes) => of.readings.map((r) => onWhole(r.input, isotopes)));
   return made.every((m) => m) && made.length ? { readings: eachOnce(made.flatMap((m) => m!)) } : read;
@@ -211,9 +224,12 @@ function wholeNow(typed: string): NameRead {
   const of = (r: NameRead) => ("stopped" in r ? [] : r.readings);
   const meant = [...(first === null ? [] : [first]), ...names].flatMap((name) => of(readWhole(name)));
   if (meant.length && !others) return { readings: eachOnce(meant.map((r) => r.input)) };
-  const all = glycosidesMeant(typed.trim(), wholeOnEach(typed, readGiven(typed)));
+  const given = glycosidesMeant(typed.trim(), wholeOnEach(typed, readGiven(typed)));
+  const placed = () => onTheirNitrogen(typed.trim(), given, readWhole, eachOnce);
+  const all = "stopped" in given ? given : placed();
   const older = "stopped" in all && !meant.length && !THIOL_OF_NOTHING.test(low) ? otherwise(typed.trim(), readWhole) : null;
   if (older) return older;
+  if ("stopped" in all && !meant.length) return placed();
   return meant.length ? { readings: eachOnce([...meant, ...of(all)].map((r) => r.input)) } : all;
 }
 
@@ -346,7 +362,12 @@ function givenNow(typed: string, signed: boolean): NameRead {
     return ion && !("stopped" in ion) ? ion : read;
   };
   /** What a name of several words is of, or null where it is no such name. */
-  const salt = (text: string) => saltRead(text, (of, role, plain) => (role === "compound" || (role === "cation" && CATION_NAMED.test(of.replace(/ .*$/, ""))) ? sugar(of) ?? derived(of) : role === "anion" && !plain ? sugar(of, true) : null) ?? orSugar(part(of, role, plain), of, role));
+  const salt = (text: string) => saltRead(text, (of, role, plain) => (role === "compound" || (role === "cation" && CATION_NAMED.test(of.replace(/ .*$/, ""))) ? sugar(of) ?? derived(of) : role === "anion" && !plain ? sugar(of, true) ?? ofResidues(of) : null) ?? orSugar(part(of, role, plain), of, role));
+  /** The anion of a peptide, or of an amine with an amino acid on its nitrogen, in a salt as alone: "calcium glycyl-4-aminobenzoate" (P-103.3.1). */
+  const ofResidues = (text: string): ReturnType<typeof part> | null => {
+    const made = peptide(text);
+    return made && !("stopped" in made) && made.ways.every((w) => chargeOf(w) < 0) ? made : null;
+  };
   const several = (text: string): ReturnType<typeof derivedRead> => simpleNamed(text, salt) ?? derived(text) ?? salt(text);
   /** A salt's ion that bears a sugar's group, or has its charge in a group on a sugar: a reading of it without that charge is none. */
   const orSugar = (read: ReturnType<typeof part>, of: string, role: Role): ReturnType<typeof part> => {
@@ -357,13 +378,28 @@ function givenNow(typed: string, signed: boolean): NameRead {
   const whole = (text: string) => peptide(text) ?? several(text) ?? part(text, "compound");
   /** A peptide, residue by residue: each is read as the amino acid's own name. */
   const peptide = (text: string): ReturnType<typeof peptideNamed> => peptideNamed(text, whole, compound);
+  if (name.toLowerCase().endsWith(` ${ZWITTERION}`)) {
+    const of = name.slice(0, -ZWITTERION.length - 1);
+    const acid = ENDS_IN_ACID.test(of) ? whole(of) : null;
+    const ways = !acid || "stopped" in acid ? [] : acid.ways.flatMap((w) => asZwitterion(w) ?? []);
+    if (ways.length) return { readings: eachOnce(ways) };
+  }
   const ofCharge = numbered(name);
   if (ofCharge) {
     const ion = (ofCharge.charge < 0 ? sugar(ofCharge.name, true) : null) ?? part(ofCharge.name, ofCharge.charge < 0 ? "anion" : "cation");
     const ways = "stopped" in ion ? [] : ion.ways.flatMap((w) => (chargesInWords(ofCharge.name) && chargeOf(w) !== ofCharge.charge ? [] : withCharge(w, ofCharge.charge)));
     if (ways.length) return { readings: eachOnce(ways) };
+    // (an amino acid's cation whose number is part of its word, "L-lysinium(2+)", P-103.2.4.3.2)
+    const numberedWord = ofCharge.charge > 0 ? part(name, "cation") : null;
+    if (numberedWord && !("stopped" in numberedWord) && numberedWord.ways.every((w) => chargeOf(w) === ofCharge.charge)) return { readings: eachOnce(numberedWord.ways) };
   }
-  const some = alone(sugar(name), () => sugar(name, true)) ?? peptide(name) ?? several(name);
+  // (a salt of a peptide begins with its cation, which no residue takes: "sodium glycyl-L-alaninate")
+  const ofPeptide = (): ReturnType<typeof peptide> => {
+    const made = peptide(name);
+    const asSalt = made && "stopped" in made && name.includes(" ") ? salt(name) : null;
+    return asSalt && !("stopped" in asSalt) ? asSalt : made;
+  };
+  const some = alone(sugar(name), () => sugar(name, true)) ?? ofPeptide() ?? several(name);
   const made = some && acidsNumber(name, some);
   const every = !made ? orIon(name, handedPart(name, "compound"), (r) => ({ net: r.readings.every((x) => chargeOf(x.input) !== 0), plus: r.readings.some((x) => x.input.atoms.some((a) => (a.charge ?? 0) > 0)) }), (role) => handedPart(name, role)) : "stopped" in made ? made : { readings: eachOnce(made.ways) };
   const read: typeof every = "stopped" in every ? every : { ...every, readings: onEnds(every.readings) };
@@ -501,11 +537,18 @@ function lettersPart(...[name, ...more]: Parameters<typeof readPart>): NameRead 
 function readPart(name: string, role: Role, plain = false, oxygens?: Oxygens | Ketals | OnHydroxy): NameRead {
   return oxygens ? partNow(name, role, plain, oxygens) : once(`part ${role} ${plain} ${name}`, () => partNow(name, role, plain));
 }
+/** Whether "aminoxide" is the older word for the oxide of an amine with three groups, "dimethylethylaminoxide" (P-62.5): as an ion of hydroxylamine the first group would be on the next one. */
+function oxideOfThree(name: string): boolean {
+  if (!(name.length > AMINOXIDE.length && name.toLowerCase().endsWith(AMINOXIDE))) return false;
+  const amine = readPart(`${name.slice(0, -AMINOXIDE.length)}amine`, "compound");
+  return "readings" in amine && amine.readings.some(({ input }) => input.atoms.every((a) => a.el !== "N" || !a.hs));
+}
 function partNow(name: string, role: Role, plain: boolean, oxygens?: Oxygens | Ketals | OnHydroxy): NameRead {
   const stopped = (said: string, at: number, to: number): NameRead => ({ stopped: { said, at, to } });
   const words = new Words(textOf(name));
   if (role === "compound" && UNCLEAR.has(words.text.low)) return stopped(say.unclear(name), 0, name.length);
   if (THIO_EITHER_WAY.test(words.text.low) || (role === "compound" && THIOL_OF_NOTHING.test(words.text.low))) return stopped(say.unclear(name), 0, name.length);
+  if (role !== "cation" && oxideOfThree(name)) return stopped(say.unclear(name), 0, name.length);
   const row = (words.text.low.match(TERPENYLS) ?? []).find((w) => !TABLE.some((r) => r.kind === "prefix" && r.word === w));
   if (row) return stopped(say.unclear(row), words.text.low.indexOf(row), words.text.low.indexOf(row) + row.length);
   let grammar = new Grammar(words);
@@ -700,7 +743,7 @@ function configured(p: Piece, name: string): Lettered {
   const says = (k: { atom: number } | { bond: number }): boolean => {
     if ("bond" in k) {
       draft.bonds[k.bond].cis = true;
-      const r = cipLabels(input(), { centres: [], bonds: [k.bond], anyWay: true }).bonds.get(k.bond);
+      const r = cipLabels(asOximes(input()), { centres: [], bonds: [k.bond], anyWay: true }).bonds.get(k.bond);
       delete draft.bonds[k.bond].cis;
       return !!r && "label" in r;
     }
@@ -839,7 +882,7 @@ function configured(p: Piece, name: string): Lettered {
     if (s.atom != null) draft.atoms[s.atom].volume = -draft.atoms[s.atom].volume! as 1 | -1;
     else draft.bonds[s.bond!].cis = !draft.bonds[s.bond!].cis;
   };
-  const wrong = turnedAsSaid(set, () => notAsSaid(input(), set, (x) => x.m.label), turn, () => notAsSaid(input(), set, (x) => x.m.label, true));
+  const wrong = turnedAsSaid(set, () => notAsSaid(asOximes(input()), set, (x) => x.m.label), turn, () => notAsSaid(asOximes(input()), set, (x) => x.m.label, true));
   if (wrong.length) {
     const hand = wrong.map((s) => fixed.get(s.atom ?? -1)).find((h) => h);
     const empty = set.find((s) => !says(s.atom != null ? { atom: s.atom } : { bond: s.bond! }));
