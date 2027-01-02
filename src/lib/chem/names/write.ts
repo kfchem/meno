@@ -289,7 +289,13 @@ class Writer {
     const f = fragmentOf(row as Row, structure);
     // (most rows begin with another element: told before any atom is laid)
     if (x != null && this.m.atoms[x].el !== f.atoms[f.joins[0].atom].el) return null;
-    const at = f.atoms.map((a) => (way && /^\d/.test(a.locant) ? (way.atoms[way.locants.indexOf(a.locant)] ?? -2) : -1));
+    const at: number[] = [];
+    for (let i = 0; i < f.atoms.length; i++) {
+      const l = f.atoms[i].locant;
+      at.push(way && l >= "0" && l < ":" ? (way.atoms[way.locants.indexOf(l)] ?? -2) : -1);
+      // (most rows of any size have a place the unit has not: no more of them is looked for)
+      if (at[i] === -2 && i !== seed && !(first != null && i === 0)) return null;
+    }
     if (x != null && at[f.joins[0].atom] === -1) at[f.joins[0].atom] = x;
     if (seed != null) at[seed] = way!.atoms[0];
     if (first != null) at[0] = first;
