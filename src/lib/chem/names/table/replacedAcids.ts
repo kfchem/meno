@@ -104,7 +104,7 @@ const UNPLACED: Row[] = ([["carboxy", "carbo"], ["sulfo", "sulfono"], ["sulfino"
   }
   return [...made].map(([affix, all]): Row => {
     const [first, ...rest] = [...all].sort((p, q) => rank(p.y) - rank(q.y));
-    return { word: affix + word, kind: "prefix", structure: first.structure, rule: word === "carboxy" ? "P-65.2.1.6" : "P-65.3.2.1", ...(first.structure === "*C(=S)S" ? { status: "preferred", enclosed: true } : { status: "read" }), source: "calculated", apart: true, ...(rest.length ? { swapped: rest.map(({ structure }) => ({ structure })) } : {}) };
+    return { word: affix + word, kind: "prefix", structure: first.structure, rule: word === "carboxy" ? "P-65.2.1.6" : "P-65.3.2.1", ...(first.structure === "*C(=S)S" ? { status: "preferred", enclosed: true } as const : { status: "read" } as const), source: "calculated", apart: true, ...(rest.length ? { swapped: rest.map(({ structure }) => ({ structure })) } : {}) };
   });
 });
 
