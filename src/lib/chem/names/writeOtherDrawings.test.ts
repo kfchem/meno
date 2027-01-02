@@ -36,4 +36,10 @@ describe("a name does not hang on which double bonds of an aromatic ring are dra
   it.each(["O=C(C1=CC=CC=N1)N(CC)C1(C(=O)NC)CCCCC1", "O=C(C=1C=CC=CN1)N(CC)C1(C(=O)NC)CCCCC1"])("nor whether it is said to be preferred: %s", (drawn) => {
     expect(writeName(of(drawn))).toEqual({ name: "N-ethyl-N-[1-(methylcarbamoyl)cyclohexyl]pyridine-2-carboxamide", preferred: true });
   });
+  it("P-31.1.4.2 (3): of two numberings as low without the places in parentheses, the lower with them", () => {
+    expect(name("C12CC3=CCCC(C3)CC(C1)CC1=CC(C2)CCC1")).toBe("tetracyclo[7.7.1.1^3,7.1^11,15]nonadeca-3,11(18)-diene");
+  });
+  it("but the two compounds that a cyclooctatetraene's ring is, its double bonds one way or the other, have each its name", () => {
+    expect(["C1CC2=C1C=CC=CC=C2", "C1CC2=CC=CC=CC=C12"].map(name)).toEqual(["bicyclo[6.2.0]deca-1(8),2,4,6-tetraene", "bicyclo[6.2.0]deca-1,3,5,7-tetraene"]);
+  });
 });
