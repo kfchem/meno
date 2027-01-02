@@ -19,5 +19,9 @@ export const HALIDES: Readonly<Record<string, string>> = { F: "fluoride", Cl: "c
 /** The class words of the pseudohalogens on an acyl group (P-65.5.2.1, Table 6.3), by their atoms from the acyl group on. */
 export const PSEUDOHALIDES: Readonly<Record<string, string>> = { "N=N+=N-": "azide", "C#N": "cyanide", "N+#C-": "isocyanide", "N=C=O": "isocyanate", "N=C=S": "isothiocyanate", "N=C=Se": "isoselenocyanate" };
 
-/** In front of the class word where both groups are alike. */
+/** In front of a word said of two alike, and of one in brackets (P-14.2). */
 export const TWO_ALIKE = "di";
+export const TWO_GROUPED = "bis";
+
+/** The ring's acid whose kept name has no group of its own (P-65.1.1.1). */
+export const BENZOIC = "benzoic";

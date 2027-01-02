@@ -32,7 +32,7 @@ describe("names written of acyl pseudohalides and their kin", () => {
     expect("readings" in readName(name)).toBe(true);
   });
   it("gives no such name beside a group senior to it, and says an ester of its carbonic acid is not the preferred one", () => {
-    for (const smiles of ["OC(=O)CCC(=O)N=[N+]=[N-]", "COC(=O)CCC(=O)N=C=O"]) expect(JSON.stringify(writeName(smilesInput(smiles)))).not.toMatch(/ (azide|isocyanate)"/);
+    for (const smiles of ["OC(=O)CCC(=O)N=[N+]=[N-]", "COC(=O)CCC(=O)N=C=O", "CC(=O)OC(=O)CCC(=O)N=[N+]=[N-]", "ClS(=O)(=O)c1ccc(cc1)C(=O)N=[N+]=[N-]", "OP(=O)(O)CCC(=O)N=[N+]=[N-]", "OB(O)CCC(=O)N=[N+]=[N-]"]) expect(JSON.stringify(writeName(smilesInput(smiles)))).not.toMatch(/ (azide|isocyanate)"/);
     expect(writeName(smilesInput("CCOC(=O)N=C=S"))).not.toMatchObject({ preferred: true });
   });
   it("gives no name of two halides where the acid's two groups are not alike, and none of a halogen and a pseudohalogen", () => {
