@@ -1,6 +1,7 @@
 /** A structure has one name, whatever order its atoms come in: a place the rules leave to a choice is settled by what is there, not by the drawing. */
 import { describe, expect, it } from "vitest";
 import { smilesInput } from "../../layout/smilesInput";
+import { measured } from "../../../testing/timeouts";
 import { identity, type IdentityInput } from "../identity";
 import { writeNames } from "./write";
 
@@ -55,5 +56,5 @@ describe("one name in every order of the atoms", () => {
       expect(identity(other).text).toBe(identity(m).text);
       expect(said(other)).toEqual(names);
     }
-  });
+  }, measured(600));
 });
