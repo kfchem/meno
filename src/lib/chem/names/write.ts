@@ -1088,7 +1088,9 @@ class Writer {
     const text = joined(inner, endings, false);
     const at = full(inner);
     const cut = text.startsWith(at) ? at : bare(inner);
-    return `${ring.before}[${cut}${close}${text.slice(cut.length)}`;
+    // (no hyphen between "hydro" and the bracket, as between a group and it: P-16.2.4.1)
+    const before = ring.before.endsWith(`${HYDRO}-`) ? ring.before.slice(0, -1) : ring.before;
+    return `${before}[${cut}${close}${text.slice(cut.length)}`;
   }
 
   /** A spiro name's endings: the vowel given up is the last one in its brackets, "spirobi[fluoren]-2-amine". */

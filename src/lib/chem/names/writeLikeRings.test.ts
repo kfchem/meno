@@ -20,6 +20,16 @@ describe("like rings joined in a row, hydrogenated in part (P-31.2.3.3.5, P-54.3
   ])("%s", (smiles, name) => expect(written(smiles)).toEqual({ name, preferred: true }));
 });
 
+describe("hydro before a row of rings in its brackets, with no hyphen between, as a group has none there (P-16.2.4.1, P-62.2.4.1.2)", () => {
+  it.each([
+    ["OC(=O)C1CC=CC=C1c1ccccc1", "2,3-dihydro[1,1'-biphenyl]-2-carboxylic acid"],
+    ["Nc1ccc(nc1)C1CCCNC1", "1',2',3',4',5',6'-hexahydro[2,3'-bipyridin]-5-amine"],
+    ["Cc1cc(N)ccc1-c1ccccc1", "2-methyl[1,1'-biphenyl]-4-amine"],
+    // (after an indicated hydrogen the hyphen stays)
+    ["NC1CCN(CC1)c1ncccc1", "3,4,5,6-tetrahydro-2H-[1,2'-bipyridin]-4-amine"],
+  ])("%s", (smiles, name) => expect(written(smiles)).toEqual({ name, preferred: true }));
+});
+
 describe("like rings with no name as a row, each by its own name, never said to be preferred (P-54.3)", () => {
   it.each([
     ["C1CCCC=C1C1CCCCC1", "1-cyclohexylcyclohex-1-ene"],
