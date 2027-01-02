@@ -81,6 +81,10 @@ const RAISED = new RegExp(`(?<=\\d)${LAMBDA}5`, "g");
  */
 const chargeAt = (name: string, k: number): string => (new RegExp(`(?:^|[^\\d'])${k}${LAMBDA}5`).test(name) ? YLIUM : HYDRON).word;
 /** A name whose rings share an N, and the same without its bonding number, "5-azaspiro[4.4]nonan-5-ium": in use, and where charges of both kinds stand on one parent the form that is read. */
+/** A row of like rings at the end of a name, with the places it is joined at: "4,4'-bipyridine", "2,2':6',2''-terpyridine", "2,3'-bi(1H-indole)". */
+const ROW_OF_RINGS = /(^|.)-?(\d+[a-z]?'*,\d+[a-z]?'+(?::\d+[a-z]?'*,\d+[a-z]?'+)*-(?:bi|ter|quater)(?:\([^()]+\)|[a-z]+))$/;
+/** The name with such a row in square brackets, as it is where an ending for the charge follows (P-16.5.2.1); no hyphen stands between a group and the bracket (P-16.2.4.1). */
+const beforeEnding = (name: string): string => name.replace(ROW_OF_RINGS, (_, before: string, row: string) => `${before}${/^$|[a-z)\]}]/.test(before) ? "" : "-"}[${row}]`);
 const withAndWithout = (name: string): string[] => (name.search(RAISED) < 0 ? [name] : [name, name.replace(RAISED, "")]);
 
 /** The prefix of each acid's group, and of a thiol's, and the ion's (P-72.6.1, P-72.6.2): "-" before the word where it is a part of other prefixes too. */
@@ -358,7 +362,7 @@ function ionBy(m: IdentityInput, draft: Draft, readsAs: ReadsAs, times: Times, t
   }
   for (const name of withAndWithout(made.name)) for (const at of charged.length === 2 && chargeOf(m) === 2 && charged.every((i) => ringed[i]) ? pairsOn(made.name) : []) {
     const shared = at.split(",").every((k) => chargeAt(name, parseInt(k, 10)) === YLIUM.word);
-    const word = `${name}-${at}-${shared ? `${times(2, true)}(${YLIUM.word})` : times(2) + HYDRON.word}`;
+    const word = `${beforeEnding(name)}-${at}-${shared ? `${times(2, true)}(${YLIUM.word})` : times(2) + HYDRON.word}`;
     if (reads(word)) return { word, sure: false };
   }
   if (charged.length > 1 && charged.every((i) => m.atoms[i].charge === 1 && m.atoms[i].el === "N")) for (const name of withAndWithout(made.name)) {
@@ -366,7 +370,7 @@ function ionBy(m: IdentityInput, draft: Draft, readsAs: ReadsAs, times: Times, t
     if (word) return { word, sure: false };
   }
   for (const name of withAndWithout(made.name)) for (let k = 1; chargeOf(m) === 1 && k <= m.atoms.length; k++) {
-    const word = `${name.replace(LAST_E, "")}-${k}-${chargeAt(name, k)}`;
+    const word = `${beforeEnding(name.replace(LAST_E, ""))}-${k}-${chargeAt(name, k)}`;
     if (!reads(word)) continue;
     const others = m.atoms.filter((a, i) => a.el === "N" && ringed[i] && !charged.includes(i)).length;
     // (a charge that two N of a ring share is drawn on one of them: the preferred name has it where the locants are lowest)
@@ -404,7 +408,7 @@ function cationsIn(name: string, charges: number, reads: (word: string) => boole
   for (const word of ends) for (const way of hydronated(word)) if (reads(way.word)) return way.word;
   let tried = 0;
   for (let k = 1; k <= 10; k++) {
-    const word = `${said.replace(LAST_E, "")}-${k}-${chargeAt(said, k)}`;
+    const word = `${beforeEnding(said.replace(LAST_E, ""))}-${k}-${chargeAt(said, k)}`;
     if (reads(word)) return word;
     for (const way of hydronated(word)) {
       if (way.k > 8 || ++tried > MOST_TRIED) break;

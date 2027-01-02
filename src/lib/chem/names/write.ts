@@ -77,7 +77,7 @@ type Own = { row: Row; at: number[]; word: string };
 const CYCLO = word("ring");
 const PHENYL = TABLE.find((r) => r.kind === "prefix" && r.structure === "*C1=CC=CC=C1")!.word;
 /** The word of a group that says its own place, used where the groups on it have theirs (P-14.3.4.4): "hydrazinyl", but "2-phenylhydrazin-1-yl". */
-const placedWord = (row: Row) => TABLE.find((r) => r.kind === "prefix" && r.structure === row.structure && /-1-yl$/.test(r.word))?.word;
+const placedWord = (row: Row) => TABLE.find((r) => r.kind === "prefix" && r.structure === row.structure && /-1-[a-z]*yl$/.test(r.word))?.word;
 /** Hydrazine, a parent numbered 1 and 2 (P-68.3.1.2.1). */
 const HYDRAZINE = TABLE.find((r) => r.structure === "NN" && r.rule === "P-68.3.1.2.1")!.word;
 /** What makes, with a number before it, a row of like atoms: "az" of "triazane" (P-21.2.2). */
@@ -406,14 +406,15 @@ class Writer {
         // (two atoms of it that could each hold the groups: then their places are said, but not of one group by a double bond alone, which only the last can hold)
         const held = at.filter((_, i) => /^\d/.test(row.locants?.[i] ?? "")).map((a) => ({ hs: this.m.atoms[a].hs ?? 0, on: this.near[a].filter((n) => !inside.has(n.to)) }));
         const open = placedWord(row);
-        const placed = !!open && held.some((h) => h.on.some((n) => n.order === 1)) && held.filter((h) => h.hs || h.on.length).length > 1;
+        // (the acid of a hydrazine has them for a double bond too, as its amide has: P-68.3.1.2.4)
+        const placed = !!open && held.some((h) => h.on.some((n) => n.order === 1 || row.enclosed)) && held.filter((h) => h.hs || h.on.length).length > 1;
         // (the two N of "carbamimidoyl" are N and N', said but where every hydrogen of both is the same group: P-66.4.1.3.1, P-14.3.4.5)
         const ns = at.flatMap((a, i) => (/^N'*$/.test(row.locants?.[i] ?? "") ? [a] : []));
         const onNs = ns.flatMap((a) => this.near[a].filter((n) => !inside.has(n.to)).map((n) => ({ a, to: n.to })));
         const lettered = ns.length > 1 && (ns.some((a) => this.m.atoms[a].hs) || new Set(onNs.map((o) => this.part(o.to, o.a).text)).size > 1);
         const named = this.named(at.flatMap((a, i) => (row.locants?.[i] ? [{ atom: a, locant: numbered || amide || placed || lettered ? row.locants[i] : "" }] : [])), inside, placed ? open : full(row.word), (l) => l !== "", way, from, true);
         if (!best || best.size < at.length) best = { size: at.length, named: [] };
-        best.named.push({ ...named, apart: row.apart });
+        best.named.push({ ...named, plain: named.plain && !row.enclosed, apart: row.apart });
       }
     }
     return best;
@@ -1063,10 +1064,12 @@ class Writer {
     const stem = ROW_STEMS.get(el);
     const four = /^(Si|Ge|Sn|Pb)$/.test(el);
     if (w.kind !== "chain" || w.atoms.length < 2 || !stem || !(four || /^(N|P|As|Sb)$/.test(el))) return null;
+    // (a sulfonyl group beside a carbonic acid's amide or ester: that is the senior one, and the hydrazine its parent, P-68.3.1.2.4)
+    const acid = el === "N" && this.principal?.carbon != null && this.principal.rank < CLASS.hydrazide;
     const plain = w.atoms.every((a) => {
       const { charge, hs } = this.m.atoms[a];
       const bonds = this.near[a].reduce((n, b) => n + b.order, 0) + (hs ?? 0);
-      return this.m.atoms[a].el === el && !charge && !this.four(a) && bonds === bondsOf(el) && this.near[a].every((n) => (w.atoms.includes(n.to) ? n.order === 1 || (el === "N" && n.order === 2) : this.m.atoms[n.to].el === "C" || (four && /^(F|Cl|Br|I)$/.test(this.m.atoms[n.to].el))));
+      return this.m.atoms[a].el === el && !charge && !this.four(a) && bonds === bondsOf(el) && this.near[a].every((n) => (w.atoms.includes(n.to) ? n.order === 1 || (el === "N" && n.order === 2) : this.m.atoms[n.to].el === "C" || (acid && this.m.atoms[n.to].el === "S") || (four && /^(F|Cl|Br|I)$/.test(this.m.atoms[n.to].el))));
     });
     if (!plain) return null;
     const single = this.near[w.atoms[0]].every((n) => n.to !== w.atoms[1] || n.order === 1);
@@ -1170,7 +1173,7 @@ class Writer {
       // (carbamic acid and urea with O, S or N on their N: the text has no such name)
       ((rank === CLASS.carbonicEster || rank === CLASS.carbonicAcid || rank === CLASS.urea) && ns.some((x) => this.near[x].some((n) => this.m.atoms[n.to].el !== "C" && this.m.atoms[n.to].el !== "H"))) ||
       // (the senior of two hydrazides on one N-N is not looked for: P-66.3.3.3)
-      (rank === CLASS.hydrazide && groups.some((g) => this.acyls(g.atoms[3]).length > 0)) ||
+      ((rank === CLASS.hydrazide || rank === CLASS.sulfonohydrazide || rank === CLASS.sulfinohydrazide) && groups.some((g) => this.acyls(g.atoms[g.atoms.length - 1]).some((x) => rank !== CLASS.hydrazide || this.m.atoms[x].el === "C"))) ||
       // (a double bond drawn to the N with a group, where hydrogen could have it the other way: P-66.4.1.2.1.2, P-66.4.1.4.1)
       (rank === CLASS.amidine && groups.some((g) => this.near[g.atoms[1]].length > 1 && g.atoms.slice(2).some((x) => (this.m.atoms[x].hs ?? 0) > (g.atoms.length > 3 ? 0 : 1)))) ||
       // (as groups of a larger compound these have words of their own that are not written: P-66.3.2.3, P-66.4.1.3.5; but not an amidine with

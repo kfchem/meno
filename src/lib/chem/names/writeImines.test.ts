@@ -51,3 +51,13 @@ describe("the places on hydrazinyl (P-14.3.4.4)", () => {
     });
   });
 });
+
+describe("an amidine", () => {
+  it("comes after an amide of a carboxylic acid and before those of sulfur acids and of carbonic acid (Table 4.4, 16 to 19; P-41)", () => {
+    all({
+      "CNS(=O)(=O)C1=CC=C(C=C1)C(=N)N": "4-(methylsulfamoyl)benzene-1-carboximidamide",
+      "NC(=O)NCCCCC(=N)N": "5-(carbamoylamino)pentanimidamide",
+      "NC(=O)CCCCC(=N)N": "6-amino-6-iminohexanamide",
+    });
+  });
+});

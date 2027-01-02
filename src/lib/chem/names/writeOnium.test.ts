@@ -38,7 +38,7 @@ const SEVERAL: typeof ONIUM = [
   ["ethane-1,2-bis(thiolate)", "[S-]CC[S-]", false],
   // (on one parent, the charges before the ending: P-73.1.1.2, P-73.5.1.3, P-73.5.3.1)
   ["piperazine-1,4-diium", "C1C[NH2+]CC[NH2+]1", false],
-  ["1,1'-dimethyl-4,4'-bipyridine-1,1'-diium", "C[n+]1ccc(cc1)-c1cc[n+](C)cc1", false],
+  ["1,1'-dimethyl[4,4'-bipyridine]-1,1'-diium", "C[n+]1ccc(cc1)-c1cc[n+](C)cc1", false],
   ["N,N,N,1-tetramethylpyridin-1-ium-3-aminium", "C[N+](C)(C)c1ccc[n+](C)c1", false],
   // (on several parents: the most on the parent, P-73.7 (a), the others as prefixes, P-73.6)
   ["N1-(3-azaniumylpropyl)butane-1,4-bis(aminium)", "[NH3+]CCCC[NH2+]CCC[NH3+]", false],
@@ -51,7 +51,7 @@ const RINGS: typeof ONIUM = [
   ["2,2-dimethyl-1,2,3,4-tetrahydroisoquinolin-2-ium", "C[N+]1(C)CCc2ccccc2C1", true],
   ["1-methyl-1-azabicyclo[2.2.2]octan-1-ium", "C[N+]12CCC(CC1)CC2", true],
   ["8,8-dimethyl-8-azaspiro[4.5]decan-8-ium", "C[N+]1(C)CCC2(CC1)CCCC2", true],
-  ["1-methyl-4,4'-bipyridin-1-ium", "C[n+]1ccc(cc1)-c1ccncc1", false],
+  ["1-methyl[4,4'-bipyridin]-1-ium", "C[n+]1ccc(cc1)-c1ccncc1", false],
 ];
 
 describe("names written of cations", () => {
