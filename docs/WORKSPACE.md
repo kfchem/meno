@@ -568,6 +568,17 @@ Taken on 2026-10-07:
     that is shown; case does not count, and a space finds a line's end as
     well. The places are marked on the text, the one gone to more strongly,
     and found again as the text changes. Esc closes it.
+  - **opened from outside Meno** - double-clicked, or opened with Meno
+    from the system: a Markdown text, `.md` or `.markdown` - it is opened
+    as a PDF is (docs/PDF.md, *Step 1*): on a canvas of its own, its sheet
+    on the page, read in the column, which fills the workspace from the
+    first drawing. The tab has the file's name and is not marked changed,
+    closing it asks nothing until something is changed, and Save suggests
+    the file's name with `.meno`. One a tab holds already brings that tab
+    forward: the same name and words, from the same place - its words as
+    they are in the tab, or as they were when the tab was opened for it, so
+    one written on in Meno since is that text still, and one whose file has
+    changed since is opened anew. One rule for both, `ui/views/documents.ts`.
   The small previews on the page, decided on 2026-10-04, are made: each
   text has a sheet on the page with its first lines and its name under it,
   coming as an icon (docs/PDF.md, *A text*).

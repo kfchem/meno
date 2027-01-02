@@ -47,9 +47,10 @@ enumerateWorkerMade(() => new Worker(new URL("./ui/features/Workspace/workflow/e
 noPageZoom(window);
 
 // Before the first draw (startUp): the plugins Meno knows of, Settings, and the files Meno was started with.
+const inApp = isTauri();
 void beforeFirstDraw(
-  () => (isTauri() ? refreshPlugins() : Promise.resolve()),
-  () => (isTauri() ? askOpenedFiles() : Promise.resolve([])),
+  () => (inApp ? refreshPlugins() : Promise.resolve()),
+  () => (inApp ? askOpenedFiles() : Promise.resolve([])),
 ).then((opened) =>
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <React.StrictMode>

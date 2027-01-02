@@ -69,6 +69,6 @@ export const textsAmong = (documents: readonly OpenedDocument[]): OpenedText[] =
  */
 export function openedDocuments(documents: readonly OpenedDocument[]): { kind: "workspace"; label: string; data: { pdfs: OpenedPdf[]; texts: OpenedText[]; filename: string; readFilled: "pdf" | "text" } } {
   const [first] = documents;
-  const { name } = first.pdf ?? first.text;
+  const name = first.pdf ? first.pdf.name : first.text.name;
   return { kind: "workspace", label: name, data: { pdfs: pdfsAmong(documents), texts: textsAmong(documents), filename: name, readFilled: first.pdf ? "pdf" : "text" } };
 }
