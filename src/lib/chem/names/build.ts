@@ -359,6 +359,9 @@ function bridgedToCarbon({ els, bonds, rings }: NonNullable<Cage["parent"]>, fro
 }
 const sided = (all: NonNullable<Piece["steroids"]>, more: NonNullable<Piece["steroids"]>[number]["sides"][number]) => all.map((s, i) => (i ? s : { ...s, sides: [...s.sides, more] }));
 
+/** What an acid's hydrogen, or its ester's group, can be on. */
+const ACID_ENDS: readonly string[] = ["O", "S", "Se", "Te"];
+
 export class Builder {
   private atoms = 0;
   constructor(private readonly name: string) {}
@@ -579,6 +582,9 @@ export class Builder {
     const filled = "row" in g.core.base ? g.core.base.row.filled : undefined;
     const count = g.items.reduce((n, i) => n + i.n, 0);
     if (filled && count !== filled) this.stop(say.groupsForPlaces(count, filled, this.said(g.core.from, g.core.to)), g.core);
+    // (a group between two others has one of them on its own atom, whatever is on its nitrogen: "N-methylcarbonimidoyl" alone is none, P-65.2.1.5)
+    const needy = "row" in g.core.base && g.core.base.row.needs ? Object.entries(g.core.base.row.also ?? {}).find(([, as]) => as === "*")?.[0] : undefined;
+    if (needy && g.items.length && g.items.every((i) => i.locants && !i.locants.includes(needy))) this.stop(say.groupsForPlaces(0, 1, this.said(g.core.from, g.core.to)), g.core);
     // (the one place of "acetyl" needs no number: in "2-bromoacetylpyridine" the 2 is the ring's)
     const unusual = g.loose === "bracket" || (g.loose === "row" && !this.meantOn(g.items[0], g));
     const inOrder = (p: Piece): Piece => {
@@ -1535,9 +1541,11 @@ export class Builder {
           return;
         }
         if (e.row.kind === "ester") {
-          const acid = f.atoms.findIndex((x) => (x.el === "O" || x.el === "S") && x.h > 0);
-          // (of an acid with S for O the place is the letter, with the chain's place where there are two: "S1", P-65.6.3.3.7.1)
-          out.esters.push({ atom: from + acid, ...(e.row.rule !== "P-65.6.3.3.7.1" ? { locant } : e.n > 1 ? { locant: f.atoms[acid].el + locant, letter: f.atoms[acid].el } : { locant: f.atoms[acid].el }) });
+          const acid = f.atoms.findIndex((x) => ACID_ENDS.includes(x.el) && x.h > 0);
+          // (of an acid with S for O the place is the letter, with the chain's place where there are two: "S1", P-65.6.3.3.7.1; of a peroxy group with S in it both letters, "OS")
+          const before = f.bonds.map((b) => (b.a === acid ? b.b : b.b === acid ? b.a : -1)).find((i) => i >= 0 && ACID_ENDS.includes(f.atoms[i].el) && f.bonds.filter((b) => b.a === i || b.b === i).length + f.joins.filter((j) => j.atom === i).length === 2);
+          const letter = before != null && !(f.atoms[before].el === "O" && f.atoms[acid].el === "O") ? f.atoms[before].el + f.atoms[acid].el : f.atoms[acid].el;
+          out.esters.push({ atom: from + acid, ...(e.row.rule !== "P-65.6.3.3.7.1" ? { locant } : e.n > 1 ? { locant: letter + locant, letter } : { locant: letter }) });
         }
         // (the suffix's own atoms have letter locants: N, N' for a second, and with the parent's locant, N1: P-62.2.4.1.2)
         f.atoms.forEach((x, i) => {
@@ -1625,11 +1633,11 @@ function eitherWay(p: Piece, atom: number, own: number): boolean {
 function acidOxygens(f: Fragment): Piece["esters"] {
   const near = (i: number) => f.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : []));
   return f.atoms.flatMap((a, i) => {
-    const letter = /^(?:[OS]|O\d)$/.test(a.locant) ? a.locant : null;
+    const letter = /^(?:[OS]|O\d|Se|Te|OS|SO)$/.test(a.locant) ? a.locant : null;
     if ((a.el !== "O" && !letter) || !a.h) return [];
     const on = near(i)[0].to;
     const carbon = f.atoms[on].el === "C";
-    if (carbon && !near(on).some((n) => n.order === 2 && (f.atoms[n.to].el === "O" || (letter && /^[NS]$/.test(f.atoms[n.to].el))))) return [];
+    if (carbon && !near(on).some((n) => n.order === 2 && (f.atoms[n.to].el === "O" || (letter && /^(?:N|S|Se|Te)$/.test(f.atoms[n.to].el))))) return [];
     return [{ atom: i, locant: letter ?? near(on).filter((n) => !carbon || ringBound(f, n.to)).map((n) => f.atoms[n.to].locant).find((l) => /^\d/.test(l)) ?? "" }];
   });
 }

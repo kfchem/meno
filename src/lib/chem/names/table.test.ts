@@ -24,6 +24,8 @@ function shown(row: Row): [string, string] | null {
   if (row.related) return null;
   const on = (left: string, right: string) => row.structure!.replace("*", left) + right;
   if (row.kind === "prefix" && row.isomers) return null;
+  // (an acid's hydrogen on S or O, which its word leaves open: ./replacedAcids.test.ts)
+  if (row.kind === "prefix" && row.swapped) return null;
   if (row.kind === "prefix" && row.needs) {
     const [, atom, rest] = /^\*(\[\w+\]|[A-Z])(.*)$/.exec(row.structure!)!;
     // (the group is on the second of two oxygens in a row)

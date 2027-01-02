@@ -349,6 +349,9 @@ export const N_OXIDE = old("n-oxide", "derivative", "*[O-]", "P-62.5");
 export const ANHYDRIDE = old("anhydride", "derivative", "*O*", "P-65.7.1");
 export const PEROXYANHYDRIDE = old("peroxyanhydride", "derivative", "*OO*", "P-65.7.4");
 export const THIOANHYDRIDE = old("thioanhydride", "derivative", "*S*", "P-65.7.3");
+/** The other anhydrides whose two acyl groups are held by one or two chalcogen atoms (P-65.7.3, P-65.7.4). */
+const OTHER_ANHYDRIDES = ([["selenoanhydride", "*[Se]*", "P-65.7.3"], ["telluroanhydride", "*[Te]*", "P-65.7.3"], ["thioperoxyanhydride", "*SO*", "P-65.7.4"], ["dithioperoxyanhydride", "*SS*", "P-65.7.4"]] as const).map(([w, s, rule]) => old(w, "derivative", s, rule));
+export const ANHYDRIDES: readonly Row[] = [ANHYDRIDE, PEROXYANHYDRIDE, THIOANHYDRIDE, ...OTHER_ANHYDRIDES];
 /** What is named after the compound it is made from, as a word of its own: `structure` takes the place of a ketone's or an aldehyde's oxygen. */
 export const DERIVATIVES: Row[] = [
   old("oxime", "derivative", "*=NO", "P-68.3.1.1.2"),
@@ -360,6 +363,7 @@ export const DERIVATIVES: Row[] = [
   ANHYDRIDE,
   PEROXYANHYDRIDE,
   THIOANHYDRIDE,
+  ...OTHER_ANHYDRIDES,
   ESTER,
   ...ACETALS,
   HYDRATE,
