@@ -3,7 +3,7 @@
  * same parent and the same places, and the word of that one's ending or parent is changed. Every name is read back before it is given.
  */
 import type { IdentityInput } from "../identity";
-import { alphabetical } from "./alphabet";
+import { inAlphabet } from "./alphabet";
 import { ringedOf } from "./amidinium";
 import { bracketed } from "./brackets";
 import { ACYL_OF_AMIDINE, AMINOXIDE, AZINATE, SELENO_FOR_THIO, UIDE } from "./table/ions";
@@ -97,7 +97,7 @@ function azanide(m: IdentityInput, at: number, parent: string, draft: Draft, rea
   const [p = [], q] = near.map((n) => heldBy(withAtom(m, at, { charge: 0 }), at, n.to, draft));
   const said = (g: Held, first: boolean) => (g.own || !first ? bracketed(g.text) : g.text);
   for (const a of p) for (const b of q ?? [null]) {
-    const both = b && [a, b].sort((u, v) => (alphabetical(u.text) < alphabetical(v.text) ? -1 : 1));
+    const both = b && [a, b].sort((u, v) => inAlphabet(u.text, v.text));
     const word = (!both ? said(a, true) : a.text === b!.text ? (a.own ? `bis${bracketed(a.text)}` : `di${a.text}`) : said(both[0], true) + said(both[1], false)) + parent;
     if (reads(word)) return { word, sure: false };
   }

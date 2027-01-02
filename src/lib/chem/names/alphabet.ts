@@ -12,3 +12,16 @@ export function alphabetical(word: string): string {
   const italic = (text.match(OF_FUSION) ?? []).join("").replace(/[^a-z]/g, "");
   return text.replace(OF_FUSION, "").replace(OF_PLACES, "$1").replace(/[^a-z]/g, "") + (italic && `\u0001${italic}`);
 }
+
+/** The places in a word, each by its number and its primes; a letter before any number (P-14.3.5). */
+const placesIn = (word: string): number[] =>
+  (word.replace(HANDS_BEFORE, "").match(/(?:\d+|(?<![A-Za-z])[A-Z](?![A-Za-z]))'*/g) ?? []).flatMap((l) => [Number(/\d+/.exec(l)?.[0] ?? 0), /'*$/.exec(l)![0].length]);
+
+/** Which of two words stands first: by their letters, and of the same letters the one with the lower place at the first difference (P-14.5.4). */
+export function inAlphabet(p: string, q: string): number {
+  const [a, b] = [alphabetical(p), alphabetical(q)];
+  if (a !== b) return a < b ? -1 : 1;
+  const [x, y] = [placesIn(p), placesIn(q)];
+  const at = x.findIndex((n, i) => n !== y[i]);
+  return at >= 0 && at < y.length ? x[at] - y[at] : x.length - y.length || (p < q ? -1 : Number(p > q));
+}

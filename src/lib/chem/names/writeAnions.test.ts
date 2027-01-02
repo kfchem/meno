@@ -94,6 +94,13 @@ describe("the words of an anion in the order of the alphabet (P-14.5)", () => {
   ])("%s", (name, smiles) => expect(writeName(input(smiles))).toEqual({ name, preferred: false }));
 });
 
+describe("words of an anion with the same letters: the lower places first (P-14.5.4), whichever is drawn first", () => {
+  it.each([
+    ["(N,N-dimethylcarbamimidoyl)(N,N'-dimethylcarbamimidoyl)azanide", "CN(C)C(=N)[N-]C(=NC)NC", "CNC(=NC)[N-]C(=N)N(C)C"],
+    ["calcium butan-1-aminide butan-2-aminide", "[Ca+2].CCCC[NH-].CCC(C)[NH-]", "[Ca+2].CCC(C)[NH-].CCCC[NH-]"],
+  ])("%s", (name, ...drawn) => expect(drawn.map((smiles) => writeName(input(smiles)))).toEqual(drawn.map(() => ({ name, preferred: false }))));
+});
+
 describe("their salts", () => {
   it.each([
     ["sodium O,O-dipropyl phosphorothioate", "[Na+].CCCOP(=O)([S-])OCCC", false],
