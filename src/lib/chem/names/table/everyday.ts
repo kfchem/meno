@@ -230,11 +230,13 @@ const CLASSES: Row[] = [
 const IONS: Row[] = [
   old("bitartrat(e)", "salt", "OC(=O)C(O)C(O)C(=O)[O-]", "P-65.6.2.3.2", undefined, { ion: "anion" }),
   ...["hydrogencarbonat(e)", "bicarbonat(e)"].map((w) => old(w, "salt", "[O-]C(=O)O", "P-65.6.2.3.2", undefined, { ion: "anion" })),
-  old("hydrid(e)", "salt", "[H-]", "P-77.1.1", undefined, { ion: "anion" }),
+  old("hydrid(e)", "salt", "[H-]", "P-77.1.1", undefined, { ion: "anion", status: "general" }),
   old("dodecyl sulfat(e)", "salt", "[O-]S(=O)(=O)OCCCCCCCCCCCC", "P-77.1.1", undefined, { ion: "anion" }),
   old("azid(e)", "salt", "[N-]=[N+]=[N-]", "P-77.1.1", undefined, { ion: "anion", status: "general" }),
   old("cyanid(e)", "salt", "[C-]#N", "P-77.1.1", undefined, { ion: "anion", status: "general" }),
-  old("thiocyanat(e)", "salt", "[S-]C#N", "P-77.1.1", undefined, { ion: "anion", status: "general" }),
+  old("thiocyanat(e)", "salt", "[S-]C#N", "P-77.1.1", undefined, { ion: "anion", apart: true, status: "general" }),
+  // (a hydride added to the parent hydride, P-72.3, and the same by its ligands, IR-7.1.4)
+  ...([["boranuid(e)", "[BH4-]", "general"], ["alumanuid(e)", "[AlH4-]", "general"], ["tetrahydridoborat(e)", "[BH4-]", "read"], ["tetrahydridoaluminat(e)", "[AlH4-]", "read"]] as const).map(([w, s, status]) => old(w, "salt", s, "P-72.3", undefined, { ion: "anion", status })),
   old("borohydrid(e)", "salt", "[BH4-]", "P-77.1.1", undefined, { ion: "anion" }),
   old("cyanoborohydrid(e)", "salt", "[BH3-]C#N", "P-77.1.1", undefined, { ion: "anion" }),
   old("triacetoxyborohydrid(e)", "salt", "[BH-](OC(C)=O)(OC(C)=O)OC(C)=O", "P-77.1.1", undefined, { ion: "anion" }),

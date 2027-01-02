@@ -10,7 +10,7 @@ import * as say from "./refusals";
 import { beside, chargeOf, structureOf } from "./salts";
 import { TABLE } from "./table/index";
 import { KEPT_HYDROGEN } from "./table/others";
-import { ADDUCT, BESIDE_ORGANIC, HYDRATES } from "./table/simple";
+import { ADDUCT, HYDRATES } from "./table/simple";
 import { ANOMERS, NEU5AC, SUGAR_ENDS } from "./table/sugarEnds";
 import { anionOf } from "./writeAcids";
 import { withoutHydrogens } from "./writeNucleosides";
@@ -64,11 +64,9 @@ const AMINIUM = TABLE.find((r) => r.kind === "ion" && r.structure === "*[NH3+]")
 const IDE = full(TABLE.find((r) => r.kind === "ion" && r.value === -1)!.word);
 const PHOSPHANE = full(TABLE.find((r) => r.kind === "parent" && !r.ion && r.status === "preferred" && r.structure === "P")!.word);
 const AZANE = full(TABLE.find((r) => r.kind === "parent" && !r.ion && r.structure === "N" && full(r.word).endsWith(PHOSPHANE.slice(-3)))!.word);
+const WATER = identity(structureOf(TABLE.find((r) => r.kind === "parent" && !r.ion && r.structure === "O")!)).text;
 const HYDRON = TABLE.find((r) => r.kind === "ion" && r.value === 1)!;
 
-let known: ReadonlyMap<string, string> | null = null;
-/** The name of each compound without carbon that stands beside an organic one, by its identity. */
-const inorganic = () => (known ??= new Map(BESIDE_ORGANIC.flatMap((word) => { const r = readName(word); return "readings" in r ? [[r.readings[0].identity, word] as const] : []; })));
 /** The prefix of each acid's group, and of a thiol's, and the ion's (P-72.6.1, P-72.6.2): "-" before the word where it is a part of other prefixes too. */
 const PREFIXES = TABLE.filter((r) => r.kind === "prefix" && r.status === "preferred" && r.structure !== "*[O-]" && /\[[OS]-\]/.test(r.structure ?? "")).flatMap((to) =>
   TABLE.filter((from) => from.kind === "prefix" && from.status === "preferred" && from.structure === neutral(to.structure)).map((from) => ({ at: new RegExp(`${from.apart ? "(^|[-([{])" : "()"}${from.word}(?!${to.word.startsWith(from.word) ? `${to.word[from.word.length]}|` : ""}idene)`, "g"), as: `$1${to.word}` })),
@@ -530,7 +528,7 @@ export function saltWritten(m: IdentityInput, draft: Draft, times: Times): { nam
   const all = [...kinds].map(([key, k]) => ({ ...k, key, charge: chargeOf(k.m) }));
   const organic = (k: { m: IdentityInput }) => k.m.atoms.some((a) => a.el === "C");
   // (water beside one compound or salt: its hydrate)
-  const water = all.find((k) => inorganic().get(k.key) === BESIDE_ORGANIC[0]);
+  const water = all.find((k) => k.key === WATER);
   const others = all.filter((k) => k !== water);
   if (water && others.length && (others.some((k) => k.charge) || others.filter((k) => !HALIDES.some((r) => identity(structureOf(r)).text === k.key)).length === 1) && others.some((k) => k.n === 1)) {
     const dry = others.length === 1 ? draft(others[0].m) : saltWritten(beside(others.flatMap((k) => Array.from({ length: k.n }, () => k.m))), draft, times);
@@ -539,13 +537,13 @@ export function saltWritten(m: IdentityInput, draft: Draft, times: Times): { nam
   if (all.length === 2 && all.every((k) => !k.charge)) {
     const acid = all.flatMap((k) => HALIDES.filter((r) => identity(structureOf(r)).text === k.key).map((r) => ({ k, r })))[0];
     const base = all.find((k) => k !== acid?.k)!;
-    const made = acid && base.n === 1 && base.m.atoms.some((a) => a.el === "N") ? draft(base.m) : null;
+    const made = acid && base.n === 1 && base.m.atoms.length > 1 && base.m.atoms.some((a) => a.el === "N") ? draft(base.m) : null;
     if (made && !("none" in made)) return { name: `${made.name} ${times(acid!.k.n, false)}${acid!.r.word}`, sure: false };
   }
   // (compounds whose hydrons are not said to have moved: an adduct, the senior class first and what is not organic last, P-14.8.1)
   if (all.every((k) => !k.charge)) {
     const named = all.map((k) => {
-      const made = organic(k) ? draft(k.m) : { name: inorganic().get(k.key) ?? "" };
+      const made = draft(k.m);
       const ranks = groupsOf(k.m.atoms.map((a) => ({ el: a.el, hs: a.hs ?? 0, charge: a.charge })), k.m.bonds, ringedOf(k.m)).map((g) => g.rank);
       return { name: "none" in made ? "" : made.name, n: k.n, rank: organic(k) ? Math.min(1e6, ...ranks) : Infinity };
     });

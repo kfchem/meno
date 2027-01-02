@@ -20,6 +20,7 @@ import { aminoAcidWritten, peptideWritten, type Groups } from "./writePeptides";
 import { drawnTwoWays, lettersUp, ionWritten, saltWritten, type Charges, type Likeness } from "./writeSalts";
 import { centreKey, likeParts, nearOf, stepInwards, type Link } from "./writeMultiplied";
 import { JOINING } from "./table/centres";
+import { smallNames } from "./writeSimple";
 import { handsMeant } from "./writeHandsMeant";
 import { inositolDrafted } from "./writeInositols";
 import { lipidNamed } from "./writeLipids";
@@ -1610,6 +1611,16 @@ function unsaid(m: IdentityInput, fourOnN: Charges = false): string | null {
 
 /** The name as it is put together, before it is read back: `written` is what there is to give. Where a row of like rings has none, each ring has its own. */
 export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean; bare?: boolean } | { none: string } {
+  const small = fourOnN || seen || whole || cage ? null : smallNames(input);
+  if (small?.name) return { name: small.name, sure: !!small.preferred };
+  const made = draftedByRule(input, fourOnN, seen, whole, cage);
+  // (heavy water: there is a name, and no way to say the isotopes in it)
+  const light = "none" in made && !fourOnN && !seen ? withoutIsotopes(hydrogensFolded(input)) : null;
+  return light && smallNames(light.plain)?.name ? { none: say.noIsotopes } : made;
+}
+
+/** The same by rule alone, where the compound has a name of its own too. */
+function draftedByRule(input: IdentityInput, fourOnN: Charges = false, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean; bare?: boolean } | { none: string } {
   const made = draftedOnce(input, false, fourOnN, seen, whole, cage);
   const apart = "none" in made ? draftedApart(input, fourOnN, seen, whole, cage) : null;
   if (apart && "name" in apart) return apart;
@@ -2086,7 +2097,22 @@ export function writeNames(input: IdentityInput): NamesWritten {
   return other && "names" in other ? other : made;
 }
 
+/** The names of a small compound that has one of its own and another beside it: "carbon dioxide" and the one by rule, the preferred one and "hydrogen cyanide". Null for every other. */
+function smallBeside(input: IdentityInput): NamesWritten | null {
+  const small = smallNames(input);
+  if (!small || (small.name && !small.second && !input.atoms.some((a) => a.el === "C"))) return null;
+  const first = bySystem(input);
+  const byRule = small.second || small.preferred ? null : draftedByRule(input);
+  const other = small.second ?? (byRule && "name" in byRule ? byRule.name : null);
+  if ("none" in first || !other || other === first.name || !readsBack(other, input)) return null;
+  // (the one that is no name by the rules for organic compounds is of the other kind, for two names are told apart by it)
+  const common = { preferred: false, kind: "class" as const };
+  return { names: small.second ? [{ ...first, kind: "systematic" }, { name: other, ...common }] : [{ name: first.name, ...common }, { name: other, preferred: false, kind: "systematic" }] };
+}
+
 function namesOf(input: IdentityInput): NamesWritten {
+  const small = smallBeside(input);
+  if (small) return small;
   const own = nameByClass(input);
   const made = bySystem(input);
   const system = "name" in made && made.name !== own?.name ? [{ ...made, preferred: made.preferred && !own, kind: "systematic" as const }] : [];
