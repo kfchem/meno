@@ -114,12 +114,14 @@ function chainWritten(m: IdentityInput, groups: Groups, alone: boolean): string 
     for (const { row, by, way } of lying) {
       if (best && way.size < best.size) break;
       const named = ofRow(row, by, way, from, above);
+      // (the OH of a side chain with an O on it is a hydroperoxide or a peroxide, no group of that acid or of a smaller one: P-63.4.1)
+      if (named === "stop") return best;
       if (named && (!best || named.rank < best.rank)) best = { ...named, size: way.size };
     }
     return best;
   };
 
-  const ofRow = (row: Row, by: string, way: Map<number, number>, from: number | null, above: ReadonlySet<number>): (Named & { rank: string }) | null => {
+  const ofRow = (row: Row, by: string, way: Map<number, number>, from: number | null, above: ReadonlySet<number>): (Named & { rank: string }) | "stop" | null => {
     const { atoms } = fragmentOf(row);
     const own = new Set(way.values());
     if ([...own].some((i) => above.has(i))) return null;
@@ -149,8 +151,8 @@ function chainWritten(m: IdentityInput, groups: Groups, alone: boolean): string 
         // (lidocaine is no more than an acetamide: without a hand only the plain amide goes by the amino acid)
         if (i === end && atoms[i].el === "N" && !fragmentOf(row).centres?.length) return null;
       }
-      // (a peroxy acid or its ester is not named on the amino acid: P-65.1.4.1)
-      if (row.ester && atoms[i].el === "O" && m.atoms[to].el === "O") return null;
+      // (a peroxy acid or its ester is not named on the amino acid, P-65.1.4.1, nor is a peroxide of a side chain)
+      if (atoms[i].el === "O" && m.atoms[to].el === "O") return row.ester && i === end ? null : "stop";
       if (from == null && i === end && row.ester) {
         head = `${groups.name(to, x)} `;
         heads.push({ side: "1", text: groups.name(to, x) });

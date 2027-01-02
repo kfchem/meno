@@ -1737,7 +1737,12 @@ const readsBack = (name: string, input: IdentityInput): boolean => {
 
 const groups = (of: IdentityInput) => {
   const w = new Writer(of, false, undefined, true);
-  return { part: (x: number, from: number) => w.part(x, from), times, bracketed, letters: (p: { text: string; plain: boolean; grouped: boolean }) => letters({ ...p, sure: false }), side: (a: number, b: number) => w.sideOf(a, b) };
+  // (an O on an OH of a class makes a peroxide, not that OH with a group: no name of the class says it, P-63.4.1)
+  const part = (x: number, from: number) => {
+    if (of.atoms[x].el === "O" && of.atoms[from].el === "O") throw new NoName(say.sugarGroup);
+    return w.part(x, from);
+  };
+  return { part, times, bracketed, letters: (p: { text: string; plain: boolean; grouped: boolean }) => letters({ ...p, sure: false }), side: (a: number, b: number) => w.sideOf(a, b) };
 };
 
 /** The names of a sugar cut out of a compound, or null where a group that the cut leaves on it has none. */
