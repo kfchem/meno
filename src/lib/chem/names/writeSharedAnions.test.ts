@@ -68,3 +68,12 @@ describe("two O- on one N+", () => {
 });
 
 it("an acid's ion with a row of three O is only not named", () => expect(writeName(input("CC(=O)OO[O-]"))).toHaveProperty("none"));
+
+describe("several ions whose names have brackets of their own (P-16.5.4)", () => {
+  it.each([
+    ["calcium bis[4-(3-carboxypropanoyl)benzoate]", "[Ca+2].OC(=O)CCC(=O)c1ccc(C(=O)[O-])cc1.OC(=O)CCC(=O)c1ccc(C(=O)[O-])cc1", true],
+    ["calcium bis[butanoyl(ethyl)azanide]", "[Ca+2].CCCC(=O)[N-]CC.CCCC(=O)[N-]CC", false],
+    ["bis[2-(dimethylamino)-N,N,N-trimethylethan-1-aminium] sulfate", "C[N+](C)(C)CCN(C)C.C[N+](C)(C)CCN(C)C.[O-]S(=O)(=O)[O-]", true],
+    ["calcium bis(3-carboxypropanoate)", "[Ca+2].OC(=O)CCC(=O)[O-].OC(=O)CCC(=O)[O-]", true],
+  ])("%s", (name, smiles, preferred) => expect(writeName(input(smiles))).toEqual({ name, preferred }));
+});

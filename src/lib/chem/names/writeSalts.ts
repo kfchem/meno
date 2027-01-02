@@ -708,7 +708,7 @@ function saltAsDrawn(m: IdentityInput, draft: Draft, times: Times, ofClass?: (io
     const plain = ion!.row ? !ion!.row.apart : TABLE.some((r) => r.ester && full(r.word) === ion!.word);
     // (bis(methanaminium), P-77.1.1, and tris(3-carboxypropanoate), P-65.6.2.3.1; a plain word of an acid would have "di", P-65.6.3.2.2)
     const brackets = /^\(*\d/.test(ion!.word) || (k.charge > 0 && ion!.word.endsWith(AMINIUM));
-    return { charge: k.charge, word: ion!.word, text: k.n === 1 ? ion!.word : plain ? times(k.n, false) + ion!.word : `${times(k.n, true)}(${ion!.word})`, sure: ion!.sure && (!!ion!.row || !anionElsewhereToo(k.m)) && (k.n === 1 || plain || brackets) };
+    return { charge: k.charge, word: ion!.word, text: k.n === 1 ? ion!.word : plain ? times(k.n, false) + ion!.word : times(k.n, true) + bracketed(ion!.word), sure: ion!.sure && (!!ion!.row || !anionElsewhereToo(k.m)) && (k.n === 1 || plain || brackets) };
   });
   // (several anions in the order of the alphabet, as P-65.6.2.1 has it for cations: of anions beside one cation the text has no example, and the name is not said to be preferred)
   const inOrder = said.sort((p, q) => Number(p.charge < 0) - Number(q.charge < 0) || (lettersOf(p.word) < lettersOf(q.word) ? -1 : 1));

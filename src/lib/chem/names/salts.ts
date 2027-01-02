@@ -15,6 +15,9 @@ import { LEAVES_ONE_ACID } from "./table/amino";
 import { MONO } from "./table/numbers";
 import { textOf, Words } from "./words";
 
+/** Whether what stands from `from` to `to` begins and ends with two marks of a kind: "bis(3-carboxypropanoate)", "bis[4-(methylcarbamoyl)benzoate]" (P-16.5.4). */
+const inMarks = (name: string, from: number, to: number): boolean => { const k = "([{".indexOf(name[from] ?? " "); return k >= 0 && name[to - 1] === ")]}"[k]; };
+
 export type Role = "compound" | "cation" | "anion";
 type Stop = { said: string; at: number; to: number };
 type Part = { n: number; counted: boolean; ways: IdentityInput[]; kind: string };
@@ -107,7 +110,7 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
   const rowAt = (from: number, to: number, kind: "salt" | "hydrohalide"): Part | null => {
     const words = new Words(textOf(name.slice(from, to)));
     for (const t of [{ n: 1, end: 0 }, ...counts(words)]) {
-      const held = t.n > 1 && name[from + t.end] === "(" && name[to - 1] === ")" ? 1 : 0;
+      const held = t.n > 1 && inMarks(name, from + t.end, to) ? 1 : 0;
       const f = words.at(t.end + held, kind).find((x) => x.end === to - from - held && !(x.row.apart && t.n > 1 && !held));
       if (f) return { n: t.n, counted: t.end > 0, ways: [structureOf(f.row)], kind: f.row.ion ?? kind };
     }
@@ -132,7 +135,7 @@ export function saltRead(name: string, read: (text: string, role: Role, whole?: 
     const one = read(name.slice(from, to), role);
     if (!("stopped" in one)) return { n: 1, counted: false, ways: one.ways, kind: role };
     for (const t of counts(new Words(textOf(name.slice(from, to))))) {
-      const held = name[from + t.end] === "(" && name[to - 1] === ")" ? 1 : 0;
+      const held = inMarks(name, from + t.end, to) ? 1 : 0;
       const many = read(name.slice(from + t.end + held, to - held), role, ...(held ? [] : [true as const]));
       if (!("stopped" in many)) return { n: t.n, counted: true, ways: many.ways, kind: role };
     }
