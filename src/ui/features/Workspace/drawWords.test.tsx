@@ -84,15 +84,15 @@ describe("the field opened with words", () => {
     expect(resolve(r.smiles[0], "molecule").readings[0]).toMatchObject({ as: "smiles", formula: "C5H10N2O3" });
   });
 
-  it("takes one-letter symbols alone, which may be a name, for no peptide by itself: EDTA waits for Enter", async () => {
-    const r = await opened("EDTA");
-    expect([r.smiles, r.named, r.field]).toEqual([[], [], "EDTA"]);
+  it("takes one-letter symbols alone, which may be a name, for no peptide by itself: DTT waits for Enter", async () => {
+    const r = await opened("DTT");
+    expect([r.smiles, r.named, r.field]).toEqual([[], [], "DTT"]);
   });
 
-  it("nor where a plugin looks names up: TNT waits, and is not sent", async () => {
-    online.takes = "TNT";
-    const name = await opened("TNT").finally(() => (online.takes = ""));
-    expect([name.smiles, name.named, name.field, online.sent]).toEqual([[], [], "TNT", []]);
+  it("nor where a plugin looks names up: DDT waits, and is not sent", async () => {
+    online.takes = "DDT";
+    const name = await opened("DDT").finally(() => (online.takes = ""));
+    expect([name.smiles, name.named, name.field, online.sent]).toEqual([[], [], "DDT", []]);
   });
 
   it("takes none of several readings by itself: NBS waits for the choice", async () => {

@@ -6,6 +6,7 @@ import { wedgeNarrowAtom } from "./layout2d";
 import { placedAbbreviation } from "./abbreviationPlace";
 import { structureFormula, type GroupStructure } from "./ligands";
 import { implicitHydrogens, valenceOrder } from "./molecule";
+import { SHORT_NAMES } from "./shortNames";
 import { REAGENTS } from "./reagents";
 import { readSmiles } from "./smiles";
 import { measured } from "../../testing/timeouts";
@@ -80,8 +81,8 @@ describe("the reagents", () => {
   };
 
   it("are each the molecule their names give, neutral as a whole", () => {
-    // (the common compounds: chem/commonCompounds.test, each read back from its drawing)
-    const listed = REAGENTS.filter((r) => r.use !== "compound");
+    // (the common compounds: chem/commonCompounds.test, each read back from its drawing; the short names: ./shortNames.test, each by its name too)
+    const listed = REAGENTS.filter((r) => r.use !== "compound" && !SHORT_NAMES.includes(r));
     expect(Object.keys(formulas).sort()).toEqual(listed.map((r) => r.label).sort());
     for (const r of listed) {
       expect(abbreviationOf(r.label)?.kind, r.label).toBe("reagent");

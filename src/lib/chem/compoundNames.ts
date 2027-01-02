@@ -12,6 +12,7 @@ import { isConditionWord } from "./conditionWords";
 import { ligandOf, LIGANDS } from "./ligands";
 import { metal, notMetal } from "./perception/elements";
 import { reagentOf, REAGENTS } from "./reagents";
+import { SHORT_FOR } from "./shortNames";
 
 /** A label the dictionary reads, and the names it is asked for by beside those the dictionary gives it. */
 export const COMPOUND_NAMES: readonly (readonly [label: string, ...names: string[]])[] = [
@@ -121,6 +122,7 @@ function names(): Map<string, { label: string; name: string }> {
     if (!known!.has(key(said))) known!.set(key(said), { label, name });
   };
   for (const [label, ...said] of COMPOUND_NAMES) for (const name of said) put(name, label, name);
+  for (const [label, name, ...letters] of SHORT_FOR) for (const said of [name, ...letters]) put(said, label, name);
   // (a reagent before a ligand, and names before labels: a label in another case only where it is no name)
   for (const r of [...REAGENTS, ...LIGANDS]) put(r.name, r.label, r.name);
   for (const r of [...REAGENTS, ...LIGANDS]) for (const l of [r.label, ...(r.also ?? [])]) if (l.length > 2) put(l, r.label, r.name);
