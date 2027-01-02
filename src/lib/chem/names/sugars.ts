@@ -322,14 +322,14 @@ function acids(text: string, of: Of, anion: boolean): string[] | null {
   // (the ester's group is the first word; the glycoside's own, and those of a row, stand in the brackets)
   const alone = /^(\(.+osid\))((?:ur)?on(?:ate|amide))$/.exec(text);
   const inside = alone && unwrapped(alone[1]);
-  const held = inside && inside !== alone[1] ? [text, undefined, inside, alone[2]] : /^(.+?) \((.+osid)\)((?:ur)?on(?:ate|amide))$/.exec(text);
+  const held = inside && inside !== alone[1] ? [text, "", inside, alone[2]] : /^(.+?) \((.+osid)\)((?:ur)?on(?:ate|amide))$/.exec(text);
   const s = parent(held ? held[2] + held[3] : text);
   if (!s || !(s.acids.length || s.lactone) || ACID_GROUP.test(s.end)) return null;
   const word = s.front.lastIndexOf(" ");
   const before = s.front.slice(0, Math.max(0, word));
   const glycoside = /^(?:osid|uronide)/.test(s.end);
   const salted = /ate$/.test(s.end);
-  const said = held ? held[1] ?? "" : glycoside ? "" : before;
+  const said = held ? held[1] : glycoside ? "" : before;
   if (salted ? !said !== anion : said || anion) return null;
   if (glycoside ? !before : held) return null;
   const ester = s.acids.length === 2 && said ? /^(?:di|bis)(.+)$/.exec(said)?.[1] : said;

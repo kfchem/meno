@@ -122,7 +122,7 @@ export function atomParents(m: IdentityInput): AtomParent[] {
   // (of several acids apart from each other one is the parent, and the others are groups, P-65.6.3.3.3.2, method (2): an acid before an ester
   // with no hydrogen left, then by P-42.3 and P-42.4, then the one with more groups of its own)
   const ways = rows.flatMap((row) => {
-    const others = new Map(rows.filter((r) => r !== row).flat().flatMap((c) => [[c, { el: "Ge", hs: 0 }] as const, ...near[c].filter((n) => /^[OS]$/.test(el(n.to)) && near[n.to].length === 1).map((n) => [n.to, { el: "F", hs: 0 }] as const)]));
+    const others = new Map(rows.filter((r) => r !== row).flat().flatMap((c) => [[c, { el: "Ge", hs: 0 }] as const, ...near[c].filter((n) => /^[OS]$/.test(el(n.to)) && near[n.to].length === 1).map((n) => [n.to, { el: "F", hs: 0 }] as const)] as [number, { el: string; hs: number }][]));
     const p = named(row, (change) => like(new Map([...others, ...change])));
     return p ? [{ p, key: [p.esters.length && !p.kept ? 1 : 0, orderOf(p, row.map(el)), -p.esters.length] }] : [];
   });
@@ -210,9 +210,9 @@ function polyphosphate(m: IdentityInput, near: Near, centres: readonly number[],
   const on = new Set(esters.map((e) => e.o));
   const hidden = centres.flatMap((p) => near[p].filter((n) => !on.has(n.to) && !bridges.includes(n.to)).map((n) => [n.to, { el: "F", hs: 0 }] as const));
   const as = (by: string) => centres.map((p) => [p, { el: by, hs: 0 }] as const);
-  const seen = like(new Map([...as("Si"), ...hidden, ...[...on, ...bridges].map((b) => [b, { el: "C", hs: 2 }] as const)]));
+  const seen = like(new Map<number, { el: string; hs: number }>([...as("Si"), ...hidden, ...[...on, ...bridges].map((b) => [b, { el: "C", hs: 2 }] as const)]));
   const before = kept ? CLASS.oxoacid : CLASS.carboxylicHalide;
-  return { word: words[1], esters, kept, on: [{ atom: end, groups: [] }], room: 0, seen, after: kept ? CLASS.oxoacid : CLASS.carbonicEster, group: { seen: like(new Map([...as("Ge"), ...hidden])), before }, ...(alone ? {} : { row: row.length }), ...(acyl ? { unsure: true as const } : {}) };
+  return { word: words[1], esters, kept, on: [{ atom: end, groups: [] }], room: 0, seen, after: kept ? CLASS.oxoacid : CLASS.carbonicEster, group: { seen: like(new Map<number, { el: string; hs: number }>([...as("Ge"), ...hidden])), before }, ...(alone ? {} : { row: row.length }), ...(acyl ? { unsure: true as const } : {}) };
 }
 
 /** A likeness of a part of a structure, and which atom of the whole each of its first ones is. */

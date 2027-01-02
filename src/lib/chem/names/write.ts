@@ -393,7 +393,7 @@ class Writer {
         if (at.some((a) => this.near[a].some((n) => n.to !== from && !at.includes(n.to) && this.inRing(a, n.to)))) continue;
         const inside = new Set([...at, from]);
         // (two atoms of it that could each hold the groups: then their places are said, but not of one group by a double bond alone, which only the last can hold)
-        const held = at.filter((a, i) => /^\d/.test(row.locants?.[i] ?? "")).map((a) => ({ hs: this.m.atoms[a].hs ?? 0, on: this.near[a].filter((n) => !inside.has(n.to)) }));
+        const held = at.filter((_, i) => /^\d/.test(row.locants?.[i] ?? "")).map((a) => ({ hs: this.m.atoms[a].hs ?? 0, on: this.near[a].filter((n) => !inside.has(n.to)) }));
         const open = placedWord(row);
         const placed = !!open && held.some((h) => h.on.some((n) => n.order === 1)) && held.filter((h) => h.hs || h.on.length).length > 1;
         // (the two N of "carbamimidoyl" are N and N', said but where every hydrogen of both is the same group: P-66.4.1.3.1, P-14.3.4.5)
@@ -1648,7 +1648,7 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
   const none = unsaid(m, fourOnN);
   // (von Baeyer's name of a bridged fused system is that of its ions and salts too)
   const part: typeof drafted = (of, four, like, all, caged = cage) => drafted(of, four, like, all, caged);
-  if (none === say.noSeveral) return saltWritten(m, part, times);
+  if (none === say.noSeveral) return saltWritten(m, part, (n, grouped = false) => times(n, grouped));
   if (none === say.noIons && !fourOnN) return ionWritten(m, part, (n, grouped = false) => times(n, grouped));
   if (none) return { none };
   const oxide = light || fourOnN || seen || whole ? null : oxideWritten(m, (rest, within, only) => draftedOnce(rest, apart, false, only != null ? { ...rest, only } : within && { ...rest, within, prefixed: true, ...(within.length === 2 ? { placed: within[0] } : {}) }), (n) => full(numeral(n)), byLocant);
@@ -1673,7 +1673,7 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
     // (of several acids none of which comes first each gives a name, and the shortest is written, then the first by the alphabet)
     const made = parents.length > 1 ? parents.flatMap((p) => { const w = onParent(p); return w ? [w] : []; }) : [];
     if (made.length) return made.sort((p, q) => p.name.length - q.name.length || (p.name < q.name ? -1 : 1))[0];
-    let own = parents[0] ?? null;
+    let own: AtomParent | null = parents[0] ?? null;
     let writer = new Writer(m, false, own ? beside(own.seen) : seen, false, whole, light?.heavy, apart, cage);
     if (own?.group && (writer.principal?.rank ?? Infinity) < own.group.before) {
       writer = new Writer(m, false, beside(own.group.seen), false, own.group.whole && whole, undefined, apart, cage);
@@ -1950,7 +1950,7 @@ function saltByClass(m: IdentityInput, own: (part: IdentityInput, fourOnN?: Char
     if ("none" in made) return made.none === without ? drafted(part, ...rest) : made;
     found.push(made);
     return made;
-  }, times);
+  }, (n, grouped = false) => times(n, grouped));
   if ("none" in salt) return salt;
   return found.length ? { ...salt, of: found[0].of, operations: Math.max(...found.map((f) => f.operations)) } : null;
 }

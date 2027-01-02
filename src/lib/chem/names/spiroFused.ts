@@ -59,7 +59,7 @@ export class Spiros {
   }
 
   /** The same with atoms in place of carbon before the whole, "3-thiaspiro[bicyclo[2.2.2]octane-2,9'-fluorene]" (P-24.3.4, P-24.5.2), each at a place of a ring that is named as a hydrocarbon. */
-  replaced(place: number, atoms: readonly { row: Row; n: number; locants?: string[] }[]): Found[] {
+  replaced(place: number, atoms: readonly { row: Row; n: number; locants?: string[] | null }[]): Found[] {
     const { low, as } = this.words().text;
     const put = new Map(atoms.flatMap((a) => (a.locants ?? []).map((l) => [l, fragmentOf(a.row).atoms[0].el] as const)));
     if (!put.size || put.size !== atoms.reduce((n, a) => n + a.n, 0)) return [];
