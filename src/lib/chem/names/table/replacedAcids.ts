@@ -16,7 +16,7 @@ const PEROXY = ["OO", "OS", "SO", "OSe", "SeO", "SS"];
 const bare = (affix: string) => affix.replace(/^\((?:di)?|\)$/g, "");
 
 /** The affixes of what replaces oxygen, joined: an "o" falls before "i", "hydrazonimidothio". */
-export function affixes(by: readonly string[]): string {
+function affixes(by: readonly string[]): string {
   const count = new Map<string, number>();
   for (const x of by) if (AFFIX[x]) count.set(AFFIX[x], (count.get(AFFIX[x]) ?? 0) + 1);
   return [...count].sort(([p], [q]) => (bare(p) < bare(q) ? -1 : 1)).map(([w, n]) => ["", "di", "tri"][n - 1] + w).join("").replace(/o(?=i)/g, "");
