@@ -274,7 +274,7 @@ class Writer {
     this.byIsotopes = new Set(without ? [...this.centres.keys()].filter((i) => !stated(without.get(i) ?? {})) : []);
     this.saidAt = seen.placed;
     if (seen.linked != null) this.mark = m.atoms.length - 1;
-    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, prefixed: seen.prefixed, only: seen.only, linked: seen.linked ?? seen.low, apart, ...(heavy ? { nuclides: heavy.at } : {}), orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: new Map([...this.centres].filter(([i]) => !this.byIsotopes.has(i))), bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants), cage ? undefined : (atoms, number) => this.bridgedPart(atoms, number), cage ? (atoms, locants) => this.fusedName(atoms, locants) : undefined);
+    const naming = namingOf({ atoms: seen.atoms, bonds: seen.bonds, within: seen.within, prefixed: seen.prefixed, only: seen.only, linked: seen.linked, charged: seen.low, apart, ...(heavy ? { nuclides: heavy.at } : {}), orbits: heavy ? symmetryOrbits(heavy.seen).orbit.slice(0, m.atoms.length) : symmetryOrbits(m).orbit, descriptors: { atoms: new Map([...this.centres].filter(([i]) => !this.byIsotopes.has(i))), bonds: this.sides } }, (atoms, locants) => this.spiroPart(atoms, locants), cage ? undefined : (atoms, number) => this.bridgedPart(atoms, number), cage ? (atoms, locants) => this.fusedName(atoms, locants) : undefined);
     const why = "stopped" in naming ? (typeof naming.stopped === "object" ? say.noClass(naming.stopped.name) : naming.stopped === "charge" ? say.noIons : naming.stopped === "not built" ? say.noRing : say.tooLarge) : null;
     // (on a parent of a class the rings need no name of their own, but a group's do)
     if (why && !parented) throw new NoName(why);
@@ -2162,7 +2162,7 @@ function multipliedBy(m: IdentityInput, writer: Writer, units: readonly Way[], {
   const [, hands = "", word] = /^(?:\((\d+[RSEZ](?:,\d+[RSEZ])*)\)-)?(.*)$/.exec(own.name)!;
   const arms = armsOf(middle, count);
   const group = arms ? (middle.bare ? middle.word : bracketed(middle.word)) + arms : middle.word;
-  const name = (hands && `(${primed(hands)})-`) + (place && `${primed(place)}-`) + (/^[a-z]+$/.test(group) && middle.bare ? group : bracketed(group)) + severalOf(word, count, !!own.bare);
+  const name = (hands && `(${primed(hands)})-`) + (place && `${primed(place)}-`) + (/^[a-z]+$/.test(group) && middle.bare && !(arms && middle.arms) ? group : bracketed(group)) + severalOf(word, count, !!own.bare);
   // (a parent's own groups without their places, or a like ring among the groups of the middle: not settled here)
   const settled = (own.bare || /\d/.test(word) || way.atoms.length === 1) && !way.open && (whole.principal.length > 0 || middle.bare || ![...between].some((a) => writer.ringAtom(a)));
   // (an acid with N beside its carboxy group is an amino acid, and those have names of their own, P-103.1)

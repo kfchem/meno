@@ -98,6 +98,9 @@ describe("a charge that an atom of another ring or of a chain can have as well: 
     // (O and S give it to N, and to one of their own kind, P-73.7 (c))
     ["CN(C)c1cc[o+]cc1", "4-(dimethylamino)pyrylium", false],
     ["CSc1cc[s+]cc1", "4-(methylsulfanyl)thiopyrylium", false],
+    // (where it meets that of an anion the compound can be drawn without charges)
+    ["C[n+]1ccc(cc1)-c1ccc([O-])cc1", "4-(1-methylpyridin-1-ium-4-yl)phenoxide", false],
+    ["C[n+]1ccc(cc1)-c1cccc([O-])c1", "3-(1-methylpyridin-1-ium-4-yl)phenoxide", true],
     // (where no double bonds lead to the other N)
     ["C[n+]1ccc(cc1)-c1cccc(N(C)C)c1", "4-[3-(dimethylamino)phenyl]-1-methylpyridin-1-ium", true],
     ["C[n+]1ccc(cc1)Cc1ccc(N(C)C)cc1", "4-{[4-(dimethylamino)phenyl]methyl}-1-methylpyridin-1-ium", true],
@@ -121,5 +124,12 @@ describe("the charge that two N of one ring share over its double bonds: one nam
   ])("%s, %s", (one, other, name) => {
     expect(sameButForCharge(input(one), input(other))).toBe(true);
     expect([written(one), written(other)]).toEqual([name, name]);
+  });
+});
+
+describe("whether such a name is said to be the preferred one", () => {
+  it("does not hang on where the double bonds of the rings are drawn", () => {
+    const both = ["C[N+]1=C2NC=CC2=CC=C1", "C[N+]1=CC=CC2=C1NC=C2"].map(named);
+    expect(both).toEqual([["7-methyl-1H-pyrrolo[2,3-b]pyridin-7-ium", false], ["7-methyl-1H-pyrrolo[2,3-b]pyridin-7-ium", false]]);
   });
 });

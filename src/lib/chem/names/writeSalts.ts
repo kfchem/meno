@@ -358,6 +358,9 @@ function chargeSettled(m: IdentityInput, charged: readonly number[], ringed: rea
   return charged.length === 1 && (at?.others ?? []).every((o) => o.free) && m.atoms.every((a, i) => a.el !== "N" || own.includes(i) || (at && near(i).every((x) => m.bonds.every((b) => b.order === 1 || (b.a !== x && b.b !== x)))));
 }
 
+/** The place of the indicated hydrogen, which comes before that of a charge (P-14.4 (b)). */
+const hydrogenAt = (name: string) => Number([...name.matchAll(/(\d+)[a-z]?'*H-/g)].pop()?.[1] ?? 0);
+
 function ionBy(m: IdentityInput, draft: Draft, readsAs: ReadsAs, times: Times, turned: boolean, within?: readonly number[]): Named | null {
   const reads = (word: string) => readsAs(m, word);
   const same = identity(m).text;
@@ -369,7 +372,11 @@ function ionBy(m: IdentityInput, draft: Draft, readsAs: ReadsAs, times: Times, t
   const plain = discharged(m, charged);
   const ofThio = ofThioAcid(plain, charged, ringed);
   const { seen, all: hidden } = chargedFirst(plain, charged, ringed);
-  const chosen = draft(plain, four, within ? { ...(seen ?? plain), within } : seen);
+  const usual = draft(plain, four, within ? { ...(seen ?? plain), within } : seen);
+  // (a ring's charge has the low place before that of an ending with one, P-73.5.3.2: "N,N,N,2-tetramethyl-2,6-naphthyridin-2-ium-5-aminium")
+  const inRings = charged.filter((i) => ringed[i]);
+  const first = charged.length > 1 && inRings.length === 1 && !("none" in usual) ? draft(plain, four, { ...(seen ?? plain), ...(within ? { within } : {}), low: inRings[0] }) : usual;
+  const chosen = "none" in first || "none" in usual || hydrogenAt(first.name) > hydrogenAt(usual.name) ? usual : first;
   // (an acid without carbon has its name whole, "diphosphoric acid", and no parent to choose)
   const made = "none" in chosen && !m.atoms.some((a) => a.el === "C") ? draft(plain) : chosen;
   // (rings of one kind joined in a row are one parent, P-28.2.1, which the one ring is not)
@@ -402,13 +409,11 @@ function ionBy(m: IdentityInput, draft: Draft, readsAs: ReadsAs, times: Times, t
     if (reads(word)) return { word, sure: false };
   }
   if (charged.length > 1 && charged.every((i) => m.atoms[i].charge === 1 && m.atoms[i].el === "N")) for (const name of withAndWithout(made.name)) {
-    const word = cationsIn(name, charged.length, reads, times);
+    const word = cationsIn(name, charged.length, charged.every((i) => ringed[i]), reads, times);
     if (word) return { word, sure: false };
   }
   // (the low place to the charge, and only then to the groups, P-73.5.3.2: "6-chloro-1-methylpyrimidin-1-ium")
   const low = charged.length === 1 && ringed[charged[0]] ? draft(plain, four, { ...(seen ?? plain), ...(within ? { within } : {}), low: charged[0] }) : made;
-  // (the indicated hydrogen comes before it, P-14.4 (b))
-  const hydrogenAt = (name: string) => Number([...name.matchAll(/(\d+)[a-z]?'*H-/g)].pop()?.[1] ?? 0);
   const names = [low, made].flatMap((d) => ("none" in d || hydrogenAt(d.name) > hydrogenAt(made.name) ? [] : withAndWithout(d.name)));
   // (a place that only the charge makes one of several: "methylpyrazine", and "1-methylpyrazin-1-ium")
   if (/^[a-z([{]/.test(made.name)) for (let k = 1; k <= 6; k++) names.push(`${k}-${made.name}`);
@@ -443,9 +448,9 @@ const AZANIUMYL = TABLE.find((r) => r.kind === "prefix" && r.status === "preferr
  * The name of a compound with several charges on nitrogen, not all on one parent (P-73.5.3, P-73.6): as many as there are of the senior ending
  * as its ion's, the others as prefixes, and one of a ring on that ring's name. Which of several ways is the preferred one is not settled here.
  */
-function cationsIn(name: string, charges: number, reads: (word: string) => boolean, times: Times): string | null {
-  // ("diamino" has no such word: two of them stand in brackets, which is not written)
-  const said = name.replace(new RegExp(`(${times(2)}|${times(3)})?${AMINO}`, "g"), (all, several) => (several ? all : AZANIUMYL));
+function cationsIn(name: string, charges: number, allInRings: boolean, reads: (word: string) => boolean, times: Times): string | null {
+  // (an amine beside rings with all the charges has none; "diamino" has no such word: two of them stand in brackets, which is not written)
+  const said = allInRings ? name : name.replace(new RegExp(`(${times(2)}|${times(3)})?${AMINO}`, "g"), (all, several) => (several ? all : AZANIUMYL));
   const ends = ENDINGS.flatMap(({ from, to }) => (to.ion === "cation" && said.endsWith(from) ? [endedAs(said.slice(0, -from.length), to, charges, times)] : []));
   for (const word of ends) if (reads(word)) return word;
   for (const word of ends) for (const way of hydronated(word)) if (reads(way.word)) return way.word;
@@ -497,21 +502,26 @@ function zwitterionNamed(m: IdentityInput, draft: Draft, reads: (word: string, e
   const cations = new Set(plus.filter((i) => !ringed[i]));
   const freed = (x: number) => seen.bonds.reduce((n, b) => n + ((b.a === x && cations.has(b.b)) || (b.b === x && cations.has(b.a)) ? b.order - 1 : 0), 0);
   const likeness = { atoms: seen.atoms.map((a, i) => (cations.has(i) ? { el: "F", hs: 0 } : { ...a, hs: (a.hs ?? 0) + freed(i) })), bonds: seen.bonds.map((b) => (cations.has(b.a) || cations.has(b.b) ? { ...b, order: 1 } : b)) };
-  const made = draft(plain, "cations", likeness);
-  if ("none" in made) return null;
-  const words: { word: string; to?: Row }[] = [anionOf(made.name, minus.length, times), withoutHydrogens(made.name, minus.length)].flatMap((word) => (word ? [{ word }] : []));
-  for (const { from, to } of ENDINGS) if (made.name.endsWith(from) && to.ion !== "cation") words.push({ word: made.name.slice(0, -from.length) + full(to.word), to });
-  const ended = new Set(endedAsAnions(made.name, minus.length, times));
+  const usual = draft(plain, "cations", likeness);
+  if ("none" in usual) return null;
+  // (the charge of a ring has the low place before the anions on that ring, P-74.1.2: "1-methylpyrimidin-1-ium-6-carboxylate")
+  const low = inRing.length ? draft(plain, "cations", { ...likeness, low: inRing[0] }) : usual;
   const near = nearOf(m), beside = (x: number) => near[x].map((n) => n.to);
   // (an amino acid has a name of its own, P-103.1; a cation with groups has two, P-73.6)
   const amino = minus.some((o) => beside(o).some((c) => beside(c).some((x) => beside(x).some((n) => plus.includes(n)) && !m.bonds.some((b) => b.order > 1 && (b.a === x || b.b === x)))));
   const simple = plus.every((i) => inRing.includes(i) || m.atoms[i].hs === 3);
-  const settled = (to?: Row) => made.sure && all && !amino && simple && (!to || to.kind !== "ion" || (minus.length === 1 && to.structure !== "*[O-]"));
-  for (const { word, to } of [...words, ...[...ended].map((word) => ({ word, to: undefined }))]) {
-    // (a number of charges behind the name would take one of a prefix's away again)
-    const exact = ended.has(word) || undefined;
-    if (!inRing.length) { if (reads(word, exact)) return { word, sure: !ended.has(word) && settled(to) }; continue; }
-    for (const said of withAndWithout(word)) for (const way of hydronated(said)) if (reads(way.word, exact)) return { word: way.word, sure: said === word && !ended.has(word) && settled(to) && way.k === 1 && !way.at };
+  const settled = (made: { sure: boolean }, to?: Row) => made.sure && all && !amino && simple && (!to || to.kind !== "ion" || (minus.length === 1 && to.structure !== "*[O-]"));
+  for (const made of new Set([low, usual])) {
+    if ("none" in made || hydrogenAt(made.name) > hydrogenAt(usual.name)) continue;
+    const words: { word: string; to?: Row }[] = [anionOf(made.name, minus.length, times), withoutHydrogens(made.name, minus.length)].flatMap((word) => (word ? [{ word }] : []));
+    for (const { from, to } of ENDINGS) if (made.name.endsWith(from) && to.ion !== "cation") words.push({ word: made.name.slice(0, -from.length) + full(to.word), to });
+    const ended = new Set(endedAsAnions(made.name, minus.length, times));
+    for (const { word, to } of [...words, ...[...ended].map((word) => ({ word, to: undefined }))]) {
+      // (a number of charges behind the name would take one of a prefix's away again)
+      const exact = ended.has(word) || undefined;
+      if (!inRing.length) { if (reads(word, exact)) return { word, sure: !ended.has(word) && settled(made, to) }; continue; }
+      for (const said of withAndWithout(word)) for (const way of hydronated(said)) if (reads(way.word, exact)) return { word: way.word, sure: said === word && !ended.has(word) && settled(made, to) && way.k === 1 && !way.at };
+    }
   }
   return null;
 }

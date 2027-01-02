@@ -1690,7 +1690,7 @@ function assemblyCandidates(c: Ctx, parts: readonly number[][], systems: readonl
  * `link`, for a multiplied parent: the atom the linking group hangs from, as low as its numbering allows (P-15.3.1.3) before A5; `primes`,
  * its primes.
  */
-function numberUnit(c: Ctx, unit: Unit, parent: ReadonlySet<number>, attach?: number, link?: number, primes = 0): { cand: Candidate; own: { atoms: number[]; why: OwnWhy } | null; left: readonly Candidate[]; as: NumberedAs; open?: true } {
+function numberUnit(c: Ctx, unit: Unit, parent: ReadonlySet<number>, attach?: number, link?: number, primes = 0, charge = false): { cand: Candidate; own: { atoms: number[]; why: OwnWhy } | null; left: readonly Candidate[]; as: NumberedAs; open?: true } {
   let cands: Candidate[];
   let mancude = false;
   let indicated = 0;
@@ -1720,9 +1720,9 @@ function numberUnit(c: Ctx, unit: Unit, parent: ReadonlySet<number>, attach?: nu
   }
   if (attach != null && cands.length > 1) cands = keepLeast(cands, (cd) => [keyIn(cd).get(attach)!], compareSets);
   // (the link low, unless the unit holds a principal group: that comes first - 4,4'-azanediyldibenzonitrile, P-14.4 (c) - and the link
-  //  then as a substituent)
+  //  then as a substituent; a ring's charge comes before the groups, P-73.5.3.2, P-74.1.2)
   const holdsPrincipal = !!c.principal?.some((g) => heldIn(c, g, new Set(unit.atoms)) != null);
-  if (link != null && cands.length > 1 && !holdsPrincipal) cands = keepLeast(cands, (cd) => [keyIn(cd).get(link)!], compareSets);
+  if (link != null && cands.length > 1 && (!holdsPrincipal || charge)) cands = keepLeast(cands, (cd) => [keyIn(cd).get(link)!], compareSets);
   const as: NumberedAs = { atoms: unit.atoms, mancude, indicated, parts, spiro: unit.kind === "ring" && !!parts };
   if (ownAll) return { cand: cands[0], own: { atoms: [...cands[0].atoms], why: ownAll }, left: cands, as };
   let r = a5(c, cands, as, parent, attach != null ? 3 : 1);
@@ -1929,9 +1929,10 @@ export type Naming = {
  * substituents have theirs all the same: a parent of a class is numbered elsewhere. `within`: the atoms of the ring that is the parent
  * whatever the others are, the one with a cation's charge (P-73.7 (a)); `prefixed`: no group of it has an ending, for a class that stands
  * before them all, and the parent is the row of like rings that `within` is in; `linked`: the atom of the parent that a middle between like
- * parents hangs from, its place the lowest after those of the principal groups (P-15.3.1.3).
+ * parents hangs from, its place the lowest after those of the principal groups (P-15.3.1.3); `charged`: the atom of the parent that holds a charge,
+ * its place the lowest before theirs (P-73.5.3.2, P-74.1.2).
  */
-export function namingOf(input: LocantsInput & { within?: readonly number[]; prefixed?: boolean; only?: number; linked?: number }, word?: WordOf, bridged?: BridgedOf, fusedName?: FusedName): Naming | { stopped: Group | "charge" | OwnWhy; substituent?: Naming["substituent"] } {
+export function namingOf(input: LocantsInput & { within?: readonly number[]; prefixed?: boolean; only?: number; linked?: number; charged?: number }, word?: WordOf, bridged?: BridgedOf, fusedName?: FusedName): Naming | { stopped: Group | "charge" | OwnWhy; substituent?: Naming["substituent"] } {
   const c: Ctx = { ...contextOf(input), laid: true, word, bridged, fusedName };
   const heavyAtoms = input.atoms.map((_, i) => i).filter((i) => c.heavy[i]);
   const stop = lead(c, true);
@@ -1949,7 +1950,8 @@ export function namingOf(input: LocantsInput & { within?: readonly number[]; pre
       // (three acids hung on a chain that holds none of their carbons, B2.3, or the groups that the unit holds)
       const inside = top.some((g) => g.carbon != null && set.has(g.carbon));
       c.principal = parent ? top.filter((g) => heldIn(c, g, set) != null && (u.kind === "ring" || !inside || g.carbon == null || set.has(g.carbon))) : undefined;
-      const n = numberUnit(c, u, set, attach, parent && input.linked != null && set.has(input.linked) ? input.linked : undefined);
+      const low = input.linked ?? input.charged;
+      const n = numberUnit(c, u, set, attach, parent && low != null && set.has(low) ? low : undefined, 0, input.linked == null);
       if (n.own && n.own.why !== "needs the name") return n.own.why;
       for (const cd of n.left) out.push({ kind: u.kind, atoms: cd.atoms, locants: cd.locants.map(written), principal: c.principal ?? [], ...(n.open ? { open: n.open } : {}), ...(cd.spiro ? { spiro: cd.spiro } : {}), ...(cd.bridge ? { bridge: cd.bridge } : {}), ...(u.parts ? { rings: u.parts.map((_, k) => cd.atoms.slice((k * cd.atoms.length) / u.parts!.length, ((k + 1) * cd.atoms.length) / u.parts!.length)) } : {}) });
     }

@@ -94,6 +94,8 @@ describe("parts in pairs on like N at the ends of the group between (P-15.3.2.1)
   test.each([
     ["OC(=O)CN(CC(=O)O)CCCN(CC(=O)O)CC(=O)O", "2,2',2'',2'''-(propane-1,3-diyldinitrilo)tetraacetic acid"],
     ["OC(=O)CN(CC(=O)O)c1ccccc1N(CC(=O)O)CC(=O)O", "2,2',2'',2'''-(1,2-phenylenedinitrilo)tetraacetic acid"],
+    // (a middle of two words is in brackets whatever they are)
+    ["OC(=O)CN(CC(=O)O)CN(CC(=O)O)CC(=O)O", "2,2',2'',2'''-(methylenedinitrilo)tetraacetic acid"],
     ["OCCCN(CCCO)CCN(CCCO)CCCO", "3,3',3'',3'''-(ethane-1,2-diyldinitrilo)tetra(propan-1-ol)"],
     // (the arms are counted, not the parts they hold)
     ["OC(=O)CN(CC(=O)O)CCOCCN(CC(=O)O)CC(=O)O", "2,2',2'',2'''-[oxybis(ethane-2,1-diylnitrilo)]tetraacetic acid"],
