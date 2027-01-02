@@ -57,7 +57,7 @@ const keptUntied = ({ input }: Named): string | undefined => {
   return was?.complete ? hashed(was.text) : undefined;
 };
 
-/** Whether it has an unpaired electron, which belongs to its pi system (lib/chem/perception/openShell): one on a ligand bound face-on stays that ligand's, and no structure here has one. */
+/** Whether it has an unpaired electron, which belongs to its pi system (lib/chem/perception/openShell): one on a ligand bound face-on stays that ligand's, and of the structures here DPPH alone has one. */
 const openShell = ({ input }: Named): boolean => input.atoms.some((a) => a.radical);
 
 describe("the texts identity writes", () => {
@@ -71,7 +71,7 @@ describe("the texts identity writes", () => {
     }
     const { [FACE_ON]: faceOn, ...before }: Record<string, string> = JSON.parse(readFileSync(KEPT, "utf8"));
     expect(others.length).toBe(25);
-    expect(Object.values(all).flat().filter(openShell)).toEqual([]);
+    expect(Object.values(all).flat().filter(openShell).map((s) => s.name)).toEqual(["DPPH"]);
     expect(others.flatMap((s, i) => (faceOn.split(" ")[i] === kept(s) ? [] : [s.name]))).toEqual([]);
     expect(Object.keys(before)).toEqual(Object.keys(all));
     expect(Object.values(before).join(" ")).not.toContain("-");
