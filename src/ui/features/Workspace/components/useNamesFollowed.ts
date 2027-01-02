@@ -12,7 +12,7 @@ import type { WorkspaceDocument } from "../document";
 import { documentOf, type EditorStore } from "../store";
 import { lookedAt } from "../store/lookedAt";
 import type { Model } from "../store/types";
-import { followed, following, namesFollowed, type Followed } from "../utils/nameFollows";
+import { followed, following, nameOf, namesFollowed, type Followed } from "../utils/nameFollows";
 import { pressHeld } from "./pressHeld";
 
 /** How long the page is as it is before a name is asked, in ms: one drawing bond after bond sees one change, as they stop. */
@@ -40,7 +40,7 @@ export function followNames(doc: Doc, { ask = namesOfParts, busy = () => false, 
   const behind = (): Followed[] => {
     const page = doc.getState();
     known = followed(page, known);
-    const late = following(page.captions).flatMap((c) => (c.name.of === known.get(c.id)!.key ? [] : [known.get(c.id)!]));
+    const late = following(page.captions).flatMap((c) => (nameOf(c.name.of, known.get(c.id)!) ? [] : [known.get(c.id)!]));
     write(late.filter((f) => had.has(f.key)));
     return late.filter((f) => !had.has(f.key));
   };

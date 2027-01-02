@@ -405,8 +405,8 @@ export function filledIn(asGiven: SymmetryInput): Filled {
 type Filled = { input: SymmetryInput; complete: boolean; text?: string; searches: number; settledMetals: number[] };
 
 function filledNow(asGiven: SymmetryInput): Filled {
-  // (what a file of an older version says of a structure followed no tie, and is read as that version wrote it: identity `identityBefore`)
-  const ties = asGiven.atomByAtom ? [] : tiesWithin(asGiven);
+  // (what a file of an older version says of a structure followed no tie, and is read as that version wrote it: identity `identityBefore`, `identityUntied`)
+  const ties = asGiven.atomByAtom || asGiven.untied ? [] : tiesWithin(asGiven);
   // (one bridgehead of a cage given says the other: half given is the same as wholly given from here on)
   const input = tiesFollowed(shapesRead(asGiven), ties);
   // (a cis or trans or an allene's sense given where it sets nothing, the rest as given - a cyclohexylidene's with its ring's

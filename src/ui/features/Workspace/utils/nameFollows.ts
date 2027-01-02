@@ -13,7 +13,7 @@ import { anchorOf, numberPlace } from "./compoundNumbers";
 import { following, isFollowing, type Follows } from "./nameKeys";
 import { drawnStructureBox, neighbours, structureOf, tiedOpened, writtenPlace } from "./tiedCaptions";
 
-export { followed, following, keyOf, keyOfPart, namesSaid, partOf, type Followed } from "./nameKeys";
+export { followed, following, keyOf, keyOfPart, nameOf, namesSaid, partOf, type Followed } from "./nameKeys";
 
 /** A name for the structure of the atom `atom`, which has the key `key`; `kind`, where it is not the one given first. */
 export type NamedHere = { atom: number; name: string; key: string; kind?: NameKind };

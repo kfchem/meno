@@ -9,7 +9,7 @@
  * when the chair was drawn, every atom and bond that kept the drawing still there, and the chair still a chair, moved or turned only whole.
  * Pure: the drawing in, what changes out.
  */
-import { hashed, identityBefore, identityKey } from "../../../../lib/chem/identity";
+import { hashed, identityBefore, identityText, identityUntied } from "../../../../lib/chem/identity";
 import { CHAIR_PLACE_TOLERANCE } from "../../../../lib/chem/perception/projection/chairDrawn";
 import { chair, flipped } from "../../../../lib/chem/perception/projection/solids";
 import { drawn } from "../../../../lib/chem/perception/projection/views";
@@ -101,13 +101,18 @@ function carried(from: Frame, to: Frame, shift = { x: 0, y: 0 }): (p: { x: numbe
  * A structure's key as a drawing kept is checked against: its identity - atoms, bonds, orders, charges, configuration (lib/chem/identity
  * `identityKey`) - with how many atoms and bonds are drawn and each label as written, counted: "OMe" for "OCH3" is a change too.
  */
-function structureKey(part: Model, before = false): string {
+function structureKey(part: Model, as: "now" | "untied" | "before" = "now"): string | undefined {
   const { input } = identityInputOf(part);
   const labels = new Map<string, number>();
   for (const a of part.atoms) labels.set(a.el, (labels.get(a.el) ?? 0) + 1);
   const written = [...labels].sort(([p], [q]) => (p < q ? -1 : p > q ? 1 : 0)).map(([el, n]) => `${el}${n}`);
-  const key = before ? hashed(identityBefore(withGroups(readBefore(input, part), part, false)).text) : identityKey(withGroups(input, part));
-  return `${key}/${part.atoms.length}/${part.bonds.length}/${written.join(",")}`;
+  const text =
+    as === "before"
+      ? identityBefore(withGroups(readBefore(input, part), part, false)).text
+      : as === "untied"
+        ? identityUntied(withGroups(input, part))?.text
+        : identityText(withGroups(input, part));
+  return text == null ? undefined : `${hashed(text)}/${part.atoms.length}/${part.bonds.length}/${written.join(",")}`;
 }
 
 /** What `o` holds of drawings kept, those of number `of` let go. */
@@ -151,7 +156,7 @@ export function withFlatKept(part: Model, ring: readonly number[], made: FromFla
       if (held.has(id)) entry.still = { x: now.x, y: now.y };
     } else entry.still = { x: was.x, y: was.y };
     if (i != null) entry.ring = i;
-    if (i === 0) entry.chair = { structure: structureKey(part), ...count, ...frame };
+    if (i === 0) entry.chair = { structure: structureKey(part)!, ...count, ...frame };
     atomsOut.set(id, { ...now, flatKept: [...(now.flatKept ?? []), entry] });
   }
   for (const b of part.bonds) {
@@ -163,8 +168,8 @@ export function withFlatKept(part: Model, ring: readonly number[], made: FromFla
   return { atoms: [...atomsOut.values()], bonds: [...bondsOut.values()] };
 }
 
-/** Whether `part` is the structure a drawing was kept of, by its key there: this Meno's, or the one version 0.1.37 gave it, which had a complex by how its ligands are drawn, and a radical by the atom its electron is drawn on. */
-export const sameAsKept = (part: Model, kept: string): boolean => structureKey(part) === kept || structureKey(part, true) === kept;
+/** Whether `part` is the structure a drawing was kept of, by its key there: this Meno's, or the one version 0.1.37 gave it, which had a complex by how its ligands are drawn, and a radical by the atom its electron is drawn on; or 0.1.39, to which a small cage's bridgeheads did not say each other's hand. */
+export const sameAsKept = (part: Model, kept: string): boolean => structureKey(part) === kept || structureKey(part, "untied") === kept || structureKey(part, "before") === kept;
 
 /**
  * The flat drawing kept of `ring` (its atoms, in a structure `part` - its atoms and bonds alone), given back: its atoms and bonds as they

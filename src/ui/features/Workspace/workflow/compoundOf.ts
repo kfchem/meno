@@ -13,7 +13,7 @@ import { smallestRings } from "../../../../lib/chem/perception/rings";
 import type { IdentityInput } from "../../../../lib/chem/identity";
 import { partOf } from "../chem/structuresIn";
 import type { Model } from "../store/types";
-import { drawingKey, drawnHash, hash, structureInputOf } from "./entries";
+import { drawingKey, drawnHash, drawnHashUntied, hash, structureInputOf } from "./entries";
 
 /** The most atoms of a ring whose double bonds may shift with no cis or trans of theirs lost. */
 const SMALL = 7;
@@ -48,4 +48,11 @@ export function compoundHash(model: Model, ids: readonly number[]): string | nul
     besides.set(drawing, said);
   }
   return said == null ? null : hash(`${is}|${said}`).toString(36);
+}
+
+/** The key (`compoundHash`) versions to 0.1.39 gave the compound, where they gave it another (./entries `drawnHashUntied`): none where not. */
+export function compoundHashUntied(model: Model, ids: readonly number[]): string | undefined {
+  if (compoundHash(model, ids) == null) return undefined;
+  const was = drawnHashUntied(model, ids);
+  return was && hash(`${was}|${besides.get(drawingKey(model, ids))}`).toString(36);
 }

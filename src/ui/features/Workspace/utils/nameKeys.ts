@@ -4,7 +4,7 @@
  * out by it (drawingLayoutReach.test.ts). What puts names down and writes them anew: ./nameFollows.
  */
 import { structureInputOf } from "../chem/identityOf";
-import { identity } from "../../../../lib/chem/identity";
+import { identity, identityUntied } from "../../../../lib/chem/identity";
 import type { Caption, Model } from "../store/types";
 import { neighbours, structureOf } from "./tiedCaptions";
 
@@ -23,6 +23,14 @@ export function partOf(model: Model, atom: number, by?: Map<number, number[]>): 
 export function keyOfPart(part: Model): string {
   const { input, unread } = structureInputOf(part);
   return (unread.length ? "? " : "") + identity(input).text;
+}
+
+/** Whether a name `of` a structure is that of `part`, whose key is `key`: that one, or the one versions to 0.1.39 gave it, where they gave it another (lib/chem/identity `identityUntied`). */
+export function nameOf(of: string, { part, key }: Pick<Followed, "part" | "key">): boolean {
+  if (of === key) return true;
+  const { input, unread } = structureInputOf(part);
+  const was = identityUntied(input);
+  return !!was && of === (unread.length ? "? " : "") + was.text;
 }
 
 /** The key of the structure the atom `atom` is in. */
@@ -57,6 +65,6 @@ export function followed(page: { captions?: readonly Caption[]; model: Model }, 
 /** `page` as it goes out - into a picture, another program, onto paper: without a name that is empty, or not that of its structure as it is now. `page` itself where there is none. */
 export function namesSaid<D extends { captions?: Caption[]; model: Model }>(page: D): D {
   const now = followed(page);
-  const not = new Set(following(page.captions).flatMap((c) => (c.text && c.name.of === now.get(c.id)!.key ? [] : [c.id])));
+  const not = new Set(following(page.captions).flatMap((c) => (c.text && nameOf(c.name.of, now.get(c.id)!) ? [] : [c.id])));
   return not.size ? { ...page, captions: page.captions!.filter((c) => !not.has(c.id)) } : page;
 }

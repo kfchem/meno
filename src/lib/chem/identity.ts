@@ -242,6 +242,20 @@ export function identityBefore({ shaped: _shaped, ...input }: IdentityInput): Id
   return oneQuestion(() => (input.groups?.length ? grouped(g, input) : written(g)));
 }
 
+/**
+ * The identity versions to 0.1.39 gave a structure two of whose centres its rings tie to each other - a small cage's bridgeheads, a small
+ * fused bicycle's junctions (perception/stereo/units `tiesWithin`) - and not both given: no hand was taken to say the other's then. What a
+ * key kept in a file of theirs was made of, asked only where `identity`'s own is not that key. None for any other structure, whose
+ * identity is as it was.
+ */
+export function identityUntied(input: IdentityInput): Identity | undefined {
+  if (notStated(input)) return undefined;
+  const g = compared(input);
+  if (!tiesWithin(g).some((t) => !g.atoms[t.a].tetra || !g.atoms[t.b].tetra)) return undefined;
+  const untied: SymmetryInput = { ...g, untied: true };
+  return oneQuestion(() => (input.groups?.length ? grouped(untied, input) : written(untied)));
+}
+
 /** Whether a structure's composition is not stated: a repeat unit's count (`unstated`), or a metal's ligands (./ligandsNotStated `notStatedAt`). */
 export const notStated = (input: Pick<IdentityInput, "atoms" | "bonds" | "unstated">): boolean =>
   !!input.unstated ||
