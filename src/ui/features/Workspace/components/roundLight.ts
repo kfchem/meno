@@ -127,7 +127,7 @@ export function roundLight<M extends THREE.MeshBasicMaterial | THREE.LineBasicMa
   // (only what is put in by its own hand: a plain material's are its class's)
   const own = Object.prototype.hasOwnProperty.call(material, "onBeforeCompile");
   const [before, key] = [material.onBeforeCompile, own ? material.customProgramCacheKey() : ""];
-  return menoShader(
+  return menoShader<M>(
     material,
     "roundLight",
     (shader, renderer) => {
