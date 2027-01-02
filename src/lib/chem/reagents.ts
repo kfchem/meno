@@ -3,6 +3,7 @@ import type { Enantiomers } from "./enantiomers";
 import { axesWith, splitDescriptor, withConfiguration } from "./enantiomers";
 import { kekuleOrders } from "./kekulize";
 import { complexStructure, LIGANDS, type GroupStructure, type Ligand, type StructureBond } from "./ligands";
+import { SHORT_NAMES } from "./shortNames";
 import { readSmiles } from "./smiles";
 
 /**
@@ -555,6 +556,7 @@ export const REAGENTS: Reagent[] = [
   { label: "TBAF", also: ["Bu4NF"], use: "other", smiles: `${TBA}.[F-]`, name: "tetrabutylammonium fluoride" },
   { label: "TBAI", also: ["Bu4NI"], use: "other", smiles: `${TBA}.[I-]`, name: "tetrabutylammonium iodide" },
   { label: "TBAB", also: ["Bu4NBr"], use: "other", smiles: `${TBA}.[Br-]`, name: "tetrabutylammonium bromide" },
+  ...SHORT_NAMES,
   ...COMMON_COMPOUNDS,
 ];
 

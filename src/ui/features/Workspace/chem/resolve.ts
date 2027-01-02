@@ -39,6 +39,7 @@ import { isCommonCompound } from "../../../../lib/chem/reagents";
 import { residueAfterGroup, residueByLetter, residueRead, residueWays } from "../../../../lib/chem/residueTable";
 import { readSmiles, type Smiles } from "../../../../lib/chem/smiles";
 import { withBlock } from "../../../../lib/chem/smilesBlock";
+import { ALSO_MEANT } from "../../../../lib/chem/shortNames";
 import { keptLabel } from "../../../../lib/chem/smartLabel";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { labelReading, readLabel } from "../utils/labelTyping";
@@ -320,6 +321,10 @@ function asMolecule(typed: string): Resolved {
   else if (compound) readings.push(compound);
   const named = compound || residue ? null : nameTyped(typed, isOwnLabel(label));
   if (named) readings.push(named);
+  // (letters two compounds are called by: the other right after the one they are first)
+  const first = residue ? null : (compound ?? named);
+  const also = first ? alsoMeant(typed, text) : null;
+  if (also) readings.splice(readings.indexOf(first!) + 1, 0, also);
   const letter = residueByLetter(text);
   if (letter) readings.push(compoundOf(typed, letter.residue.symbol, letter.name));
   const line = peptideRead(text, (l) => keptLabel(l, labelReading));
@@ -357,6 +362,16 @@ function nameTyped(typed: string, own: boolean): Reading | null {
   const label = keptLabel(text.toLowerCase(), labelReading);
   return writtenSmall(text, label) ? wholeLabel(typed, label) : null;
 }
+
+/** The other compound letters in use for two are, in the case they are typed in (lib/chem/shortNames `ALSO_MEANT`): TEA's triethanolamine. Null for any other text, and for letters that are a label of the chemist's own. */
+function alsoMeant(typed: string, text: string): Reading | null {
+  const letters = text.toUpperCase();
+  if (!Object.prototype.hasOwnProperty.call(ALSO_MEANT, letters) || isOwnLabel(text)) return null;
+  const other = wholeLabel(typed, ALSO_MEANT[letters]);
+  return other?.as === "label" ? { ...other, name: other.name ?? OTHER_BY_RULE[other.label] } : null;
+}
+/** What those read by rule are called, whose label says the formula alone. */
+const OTHER_BY_RULE: Readonly<Record<string, string>> = { PhNMe2: "N,N-dimethylaniline", Me2O: "dimethyl ether" };
 
 /** A small molecule by its formula, which is a group or nothing on a bond (lib/chem/labelOnBonds `moleculeAlone`): CO2, N2, SO2. Null for any other text. */
 function aloneReading(typed: string, text: string): Reading | null {
