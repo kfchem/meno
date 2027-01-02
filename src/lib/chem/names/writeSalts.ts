@@ -521,7 +521,7 @@ export function ionWritten(m: IdentityInput, draft: Draft, times: Times, ofClass
   return same(ion.word) ? { name: ion.word, sure: ion.sure } : same(ion.word + number) ? { name: ion.word + number, sure: false } : { none: say.noIons };
 }
 
-export function saltWritten(m: IdentityInput, draft: Draft, times: Times): { name: string; sure: boolean } | { none: string } {
+export function saltWritten(m: IdentityInput, draft: Draft, times: Times, ofClass?: (ion: IdentityInput) => string | null): { name: string; sure: boolean } | { none: string } {
   if (m.groups?.length) return { none: say.noConfiguration };
   const kinds = new Map<string, { m: IdentityInput; n: number }>();
   for (const p of partsOf(m)) {
@@ -534,7 +534,7 @@ export function saltWritten(m: IdentityInput, draft: Draft, times: Times): { nam
   const water = all.find((k) => k.key === WATER);
   const others = all.filter((k) => k !== water);
   if (water && others.length && (others.some((k) => k.charge) || others.filter((k) => !HALIDES.some((r) => identity(structureOf(r)).text === k.key)).length === 1) && others.some((k) => k.n === 1)) {
-    const dry = others.length === 1 ? draft(others[0].m) : saltWritten(beside(others.flatMap((k) => Array.from({ length: k.n }, () => k.m))), draft, times);
+    const dry = others.length === 1 ? draft(others[0].m) : saltWritten(beside(others.flatMap((k) => Array.from({ length: k.n }, () => k.m))), draft, times, ofClass);
     return "none" in dry ? dry : { name: `${dry.name} ${water.n === 1 ? HYDRATES[0] : times(water.n, false)}${HYDRATES[1]}`, sure: false };
   }
   if (all.length === 2 && all.every((k) => !k.charge)) {
@@ -568,7 +568,8 @@ export function saltWritten(m: IdentityInput, draft: Draft, times: Times): { nam
       const ions = r.readings.flatMap((x) => partsOf(x.input).filter((p) => chargeOf(p) === k.charge).slice(0, 1)).map((input) => ({ input, identity: identity(input).text }));
       return drawnTwoWays(ions, ion);
     };
-    return { k, ion: organic(k) ? anyIon(k.m, draft, (word) => reads(k.m, word), reads, times, false) : ionNamed(k.m, draft, reads, times) };
+    const own = k.charge > 0 ? ofClass?.(k.m) : null;
+    return { k, ion: own && reads(k.m, own) ? { word: own, sure: false } : organic(k) ? anyIon(k.m, draft, (word) => reads(k.m, word), reads, times, false) : ionNamed(k.m, draft, reads, times) };
   });
   if (named.some((x) => !x.ion)) return { none: say.noIons };
   const said = named.map(({ k, ion }) => {
