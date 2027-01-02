@@ -6,7 +6,7 @@
  * says which, and neither name is said to be the preferred one. So it is along a chain of double bonds and across rings joined or fused to one another, as in the cations of dyes: every
  * drawing of the ion is found (`moved`), and the name is taken from the one or the few that one rule picks (`plainest`).
  */
-import { hydrogensFolded, identity, type IdentityInput } from "../identity";
+import { canonicalPlaces, hydrogensFolded, identity, type IdentityInput } from "../identity";
 import { PARENT_ELEMENTS, ringFactsOf } from "../perception/locants";
 import { mostPairs } from "../perception/matching";
 import { smallestRings } from "../perception/rings";
@@ -191,9 +191,19 @@ function likeBenzene(m: IdentityInput, ring: readonly number[]): boolean {
   return ring.every((x) => all.has(x)) && paired(own) && paired(new Set([...all].filter((x) => !own.has(x))));
 }
 
+/** One drawing of an ion with very many: each charge on the atom, of those the rule leaves it, that comes first in the order the atoms have without charges and double bonds, which no drawing changes. */
+function eachByItself(m: IdentityInput, from: (w: IdentityInput) => number[], within: readonly boolean[]): IdentityInput {
+  const order = canonicalPlaces({ atoms: m.atoms.map(({ el, hs }) => ({ el, hs })), bonds: m.bonds.map(({ a, b }) => ({ a, b, order: 1 })) })?.places;
+  if (!order) return m;
+  return from(m).reduce((w, n) => {
+    const ways = [{ way: w, to: n }, ...moved(w, n, within).map((way) => ({ way, to: way.atoms.findIndex((a, i) => a.charge === 1 && !w.atoms[i].charge) }))];
+    const left = plainest(ways.map((x) => x.way), within);
+    return ways.filter((x) => left.includes(x.way)).reduce((p, q) => (order[q.to] < order[p.to] ? q : p)).way;
+  }, m);
+}
 /** How many drawings of one ion are compared. */
-const MOST = 128;
-/** Every drawing of an ion with such charges, the same ones in the same order whichever it is drawn as: `named` those that its name is taken from, `others` the rest. One with very many only as it is drawn. */
+const MOST = 64;
+/** Every drawing of an ion with such charges, the same ones in the same order whichever it is drawn as: `named` those that its name is taken from, `others` the rest. Of one with very many only one, each of its charges placed by itself. */
 export function drawingsOf(m: IdentityInput): { named: IdentityInput[]; others: IdentityInput[] } {
   const asDrawn = { named: [m], others: [] };
   if (!m.atoms.some((a) => a.charge === 1)) return asDrawn;
@@ -207,7 +217,7 @@ export function drawingsOf(m: IdentityInput): { named: IdentityInput[]; others: 
   const found = new Map([[places(first), first]]);
   for (const w of found.values()) {
     for (const n of from(w)) for (const o of moved(w, n, within)) if (!found.has(places(o))) found.set(places(o), o);
-    if (found.size > MOST) return asDrawn;
+    if (found.size > MOST) return { named: [eachByItself(first, from, within)], others: [] };
   }
   const all = [...found.values()], named = plainest(all, within);
   const sorted = (ways: readonly IdentityInput[]) => (ways.length < 2 ? [...ways] : [...new Map(ways.map((w) => [identity(w).text, w]))].sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0)).map(([, w]) => w));

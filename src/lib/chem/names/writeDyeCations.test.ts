@@ -75,6 +75,17 @@ describe("a charge shared along a chain or across rings: one name from each draw
   }, 30_000);
 });
 
+describe("an ion with very many drawings", () => {
+  it("has the same one in every order of its atoms, each charge placed by itself", () => {
+    // (seven imidazolium rings: more than a hundred drawings)
+    const drawn = ["Cn1cc[n+](CC(C[n+]2ccn(CC)c2)(C[n+]2ccn(CC)c2)C(C[n+]2ccn(CC)c2)(C[n+]2ccn(CC)c2)CC(C[n+]2ccn(C)c2)CC[n+]2ccn(CC)c2)c1", "C[n+]1ccn(CC(Cn2cc[n+](CC)c2)(C[n+]2ccn(CC)c2)C(C[n+]2ccn(CC)c2)(Cn2cc[n+](CC)c2)CC(C[n+]2ccn(C)c2)CCn2cc[n+](CC)c2)c1"];
+    const of = (m: IdentityInput) => drawingsOf(hydrogensFolded(m)).named.map((w) => identity(w).text);
+    const first = of(input(drawn[0]));
+    expect(first).toHaveLength(1);
+    for (const s of drawn) for (const [step, from] of ORDERS) expect(of(reordered(input(s), step, from))).toEqual(first);
+  }, 30_000);
+});
+
 describe("what has a name of its own by each drawing still", () => {
   it.each([
     // (a charge that no double bonds lead to another atom)
