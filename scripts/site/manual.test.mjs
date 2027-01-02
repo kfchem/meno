@@ -53,6 +53,15 @@ describe("a page of the manual", () => {
     expect(page.html).toBe('<p class="lead">The file <code>Meno_&lt;version&gt;_x64-setup.exe</code> <i>is</i> <b>it</b> &amp; more.</p>');
   });
 
+  it("shows an example as it is, its blank lines and all, with where the script is put in, and a picture with its size", () => {
+    const words = "# One\n\nWhat it is.\n\n## Two {#two}\n\n```html\n<b a=\"{{script}}\">\n\n\tx\n</b>\n```\n\n![A page](a.webp)\n";
+    const page = parsePage(words, "p.md", undefined, { script: "meno/m.js", picture: (name) => ({ src: `../${name}`, width: 1760, height: 900 }) });
+    expect(page.html).toContain('<pre class="example" tabindex="0"><code>&lt;b a=&quot;meno/m.js&quot;&gt;\n\n\tx\n&lt;/b&gt;</code></pre>');
+    expect(page.html).toContain('<img src="../a.webp" width="1760" height="900" alt="A page" loading="lazy">');
+    expect(page.examples).toEqual([{ kind: "html", text: '<b a="meno/m.js">\n\n\tx\n</b>', section: "two", at: "p.md:7" }]);
+    expect(() => parsePage("# One\n\nWhat it is.\n\n```html\n<b>\n", "p.md")).toThrow(/p\.md:5: an example with no ``` to end it/);
+  });
+
   it("refuses what is not in the manual's Markdown, saying where", () => {
     const refused = [
       ["About.\n\nSome <b>bold</b>.", /x\.md:5: HTML/],
@@ -124,6 +133,17 @@ describe("the manual, built", () => {
     expect(() => buildManual(manual({ sources: { ...manual().sources, xx: { ...xx, three: "# Trois\n" } } }))).toThrow(/pages\/xx\/three\.md: not in contents\.json/);
     const swapped = "# Deux\n\nTout.\n\n## Deux {#two}\n\n## Un {#one}\n";
     expect(() => buildManual(manual({ sources: { ...manual().sources, xx: { ...xx, two: swapped } } }))).toThrow(/pages\/xx\/two\.md: its sections are not those of pages\/en\/two\.md/);
+  });
+
+  it("refuses examples that differ between languages, a picture that is not there, and one on no page", () => {
+    const of = (en, xx, pictures) => () => buildManual({ contents: { ...manual().contents, pages: ["one"], howTo: [] }, sources: { en: { index: "# I\n\nx.", one: en }, xx: { index: "# I\n\nx.", one: xx } }, pictures });
+    const example = (text) => `# One\n\nWhat it is.\n\n\`\`\`html\n${text}\n\`\`\``;
+    const pictured = "# One\n\nWhat it is.\n\n![A page](a.webp)";
+    expect(of(example("<b>"), example("<b>"))).not.toThrow();
+    expect(of(example("<b>"), example("<i>"))).toThrow(/its examples are not those of/);
+    expect(of(pictured, pictured)).toThrow(/no picture pictures\/one\/a\.webp/);
+    expect(of(pictured, pictured, { one: { "a.webp": { width: 2, height: 1 } } })).not.toThrow();
+    expect(of(example("<b>"), example("<b>"), { one: { "a.webp": { width: 2, height: 1 } } })).toThrow(/on no page/);
   });
 
   it("refuses words for the frame that one language lacks", () => {

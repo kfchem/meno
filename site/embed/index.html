@@ -1,0 +1,113 @@
+<!doctype html>
+<!-- Made by scripts/site/embedPage.mjs: change the words there. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Meno in a web page</title>
+<meta name="description" content="Structures, molecules in 3D and whole workspaces from Meno in any web page, to be looked at or edited there: five at work, each with the lines that make it.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f6fafc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1217" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://kfchem.github.io/meno/embed/">
+<link rel="stylesheet" href="../style.css">
+<script type="module" src="../meno/meno-workspace.js"></script>
+</head>
+<body>
+<div class="honeycomb" aria-hidden="true"></div>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../" aria-label="Meno">
+      <svg viewBox="0 0 2464 399" aria-hidden="true"><use href="../assets/wordmark.svg#mark"/></svg>
+    </a>
+    <nav aria-label="Site">
+      <a href="../manual/">Manual</a>
+      <a href="../#download">Download</a>
+      <a href="https://github.com/kfchem/meno">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap doc">
+  <span class="eyebrow">For your own page</span>
+  <h1>Meno in a web page.</h1>
+  <p class="lead">Structures, molecules in 3D and whole workspaces from Meno in any web page, to be looked at or edited there: five at work, each with the lines that make it.</p>
+  <p>Each needs Meno's script, once in the page. How to get it, and all that can be written: <a href="../manual/#web-pages">the manual's page</a>.</p>
+  <pre class="lines" tabindex="0"><code>&lt;script type=&quot;module&quot; src=&quot;meno/meno-workspace.js&quot;&gt;&lt;/script&gt;</code></pre>
+
+  <section aria-labelledby="look-h">
+    <h2 id="look-h">A structure to look at</h2>
+    <p>Point at it: it can be moved, zoomed, selected and copied. What you do here changes nothing on the page.</p>
+    <div class="shown">
+<meno-workspace smiles="CC(=O)Oc1ccccc1C(=O)O" label="Aspirin"></meno-workspace>
+    </div>
+    <pre class="lines" tabindex="0"><code>&lt;meno-workspace smiles=&quot;CC(=O)Oc1ccccc1C(=O)O&quot; label=&quot;Aspirin&quot;&gt;&lt;/meno-workspace&gt;</code></pre>
+  </section>
+
+  <section aria-labelledby="edit-h">
+    <h2 id="edit-h">One to edit, its SMILES under it</h2>
+    <p>Rest the pointer on an atom and type an element, or double-click the atom for a bond out of it. The page is told of each step.</p>
+    <div class="shown">
+<meno-workspace id="drawing" edit="on" smiles="COc1cc(C=O)ccc1O" style="width: 100%; height: 300px"></meno-workspace>
+<p>SMILES: <output id="smiles"></output></p>
+<script>
+  const say = async () => {
+    smiles.textContent = await drawing.get("smiles");
+  };
+  drawing.addEventListener("ready", say);
+  drawing.addEventListener("change", say);
+</script>
+    </div>
+    <pre class="lines" tabindex="0"><code>&lt;meno-workspace id=&quot;drawing&quot; edit=&quot;on&quot; smiles=&quot;COc1cc(C=O)ccc1O&quot; style=&quot;width: 100%; height: 300px&quot;&gt;&lt;/meno-workspace&gt;
+&lt;p&gt;SMILES: &lt;output id=&quot;smiles&quot;&gt;&lt;/output&gt;&lt;/p&gt;
+&lt;script&gt;
+  const say = async () =&gt; {
+    smiles.textContent = await drawing.get(&quot;smiles&quot;);
+  };
+  drawing.addEventListener(&quot;ready&quot;, say);
+  drawing.addEventListener(&quot;change&quot;, say);
+&lt;/script&gt;</code></pre>
+  </section>
+
+  <section aria-labelledby="molecule-h">
+    <h2 id="molecule-h">A molecule in 3D</h2>
+    <p>Adamantane, from an SD file. It turns until you press it; then turn it by a drag. Click two atoms and right-click to measure their distance.</p>
+    <div class="shown">
+<meno-workspace src="adamantane.sdf" label="Adamantane" turning="on" style="width: 100%; height: 320px"></meno-workspace>
+    </div>
+    <pre class="lines" tabindex="0"><code>&lt;meno-workspace src=&quot;adamantane.sdf&quot; label=&quot;Adamantane&quot; turning=&quot;on&quot; style=&quot;width: 100%; height: 320px&quot;&gt;&lt;/meno-workspace&gt;</code></pre>
+  </section>
+
+  <section aria-labelledby="scheme-h">
+    <h2 id="scheme-h">A scheme, with its words and a table</h2>
+    <p>A workspace saved in Meno, put on the page as it is. The yields are made up.</p>
+    <div class="shown">
+<meno-workspace src="scheme.meno" label="Methyl benzoate from benzoic acid" style="width: 100%; height: 420px"></meno-workspace>
+    </div>
+    <pre class="lines" tabindex="0"><code>&lt;meno-workspace src=&quot;scheme.meno&quot; label=&quot;Methyl benzoate from benzoic acid&quot; style=&quot;width: 100%; height: 420px&quot;&gt;&lt;/meno-workspace&gt;</code></pre>
+  </section>
+
+  <section aria-labelledby="ground-h">
+    <h2 id="ground-h">On the page's own colour</h2>
+    <p>Without the white ground, a structure lies on whatever is behind it.</p>
+    <div class="shown">
+<div style="background: #dcefe9; border-radius: 10px; padding: 24px; text-align: center">
+  <meno-workspace ground="transparent" smiles="CN1C=NC2=C1C(=O)N(C)C(=O)N2C" label="Caffeine"></meno-workspace>
+</div>
+    </div>
+    <pre class="lines" tabindex="0"><code>&lt;div style=&quot;background: #dcefe9; border-radius: 10px; padding: 24px; text-align: center&quot;&gt;
+  &lt;meno-workspace ground=&quot;transparent&quot; smiles=&quot;CN1C=NC2=C1C(=O)N(C)C(=O)N2C&quot; label=&quot;Caffeine&quot;&gt;&lt;/meno-workspace&gt;
+&lt;/div&gt;</code></pre>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <svg class="foot-mark" viewBox="0 0 2464 399" role="img" aria-label="Meno"><use href="../assets/wordmark.svg#mark"/></svg>
+    <p>Meno is pre-alpha: its interface and the files it saves may change without notice. It is free and open source under the Apache License 2.0, at <a href="https://github.com/kfchem/meno">github.com/kfchem/meno</a>.</p>
+  </div>
+</footer>
+</body>
+</html>

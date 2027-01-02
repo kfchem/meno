@@ -28,8 +28,8 @@ export function buildSitemap(manual) {
     const m = file.match(/^([^/]+)\/(.*)index\.html$/);
     if (m && languages.includes(m[1])) places.add(m[2]);
   }
-  // (the website's own two pages: its home page, and the page for agents, agentsSite.ts)
-  const entries = ["", "agents/"].map((page) => `  <url>\n    <loc>${escape(`${SITE_URL}${page}`)}</loc>\n  </url>`);
+  // (the website's own pages: its home page, the page for agents, agentsSite.ts, and the page of elements, embedPage.mjs)
+  const entries = ["", "agents/", "embed/"].map((page) => `  <url>\n    <loc>${escape(`${SITE_URL}${page}`)}</loc>\n  </url>`);
   for (const place of [...places].sort((a, b) => (a === "" ? -1 : b === "" ? 1 : 0))) {
     for (const language of languages) {
       const links = languages.map((l) => `    <xhtml:link rel="alternate" hreflang="${l}" href="${escape(`${SITE_URL}manual/${l}/${place}`)}"/>`);

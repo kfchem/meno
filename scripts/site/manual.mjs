@@ -79,11 +79,18 @@ export function inline(text, at, link = (target) => target) {
   return parts.map((p, i) => (i % 2 ? `<code>${escape(p)}</code>` : prose(p, at, link))).join("");
 }
 
-/** The lines between blank lines, each run with the number of its first line. */
+/** The lines between blank lines, each run with the number of its first line; an example's, from its ``` to the next, whole, with its blank lines and with `code`, the word after the first. */
 function blocks(source, where) {
   const out = [];
   let run = null;
   source.split("\n").forEach((text, i) => {
+    if (run?.open) {
+      if (text === "```") run = null;
+      else run.lines.push(text);
+      return;
+    }
+    const fence = /^```([a-z]+)$/.exec(text);
+    if (fence && !run) return void out.push((run = { line: i + 1, lines: [], code: fence[1], open: true }));
     if (text.includes("\t")) fail(`${where}:${i + 1}`, "a tab: indent with spaces");
     if (text.trim() === "") {
       run = null;
@@ -92,6 +99,7 @@ function blocks(source, where) {
     if (!run) out.push((run = { line: i + 1, lines: [] }));
     run.lines.push(text.trimEnd());
   });
+  if (run?.open) fail(`${where}:${run.line}`, "an example with no ``` to end it");
   return out;
 }
 
@@ -137,6 +145,11 @@ function list(block, where, link, steps) {
  *   block between blank lines;
  * - an item of a list may begin with its `{#id}`: a how-to page's steps,
  *   each the step of its recording with that id;
+ * - examples, from a line "```html" (or another word for what it is) to a
+ *   line "```", shown as they are, but that `{{script}}` in one is where
+ *   Meno's script for web pages is (contents.json, `script`);
+ * - pictures, `![what it shows](name.webp)`, a line of its own: a file of
+ *   the page's own folder, pictures/<page>/;
  * - within them, `code`, *italic* for the names of things on screen,
  *   **bold**, and links: `[words](https://...)`, to another page of the
  *   manual by its name and a section if wanted (`installing#mac`), to a
@@ -144,9 +157,10 @@ function list(block, where, link, steps) {
  *
  * The first paragraph says what the page is about: it stands out under the
  * title and is the page's description. `link(target, at)` gives a link's
- * href, refusing it where it leads nowhere.
+ * href, refusing it where it leads nowhere; `picture(name, at)` a picture's
+ * address and size.
  */
-export function parsePage(source, where, link = (target) => target) {
+export function parsePage(source, where, link = (target) => target, { script = "{{script}}", picture = (name) => ({ src: name, width: 0, height: 0 }) } = {}) {
   const unstable = source.split("\n").findIndex((line) => UNSTABLE.test(line));
   if (unstable >= 0) {
     const c = source.split("\n")[unstable].match(UNSTABLE)[0];
@@ -156,11 +170,27 @@ export function parsePage(source, where, link = (target) => target) {
   let description = "";
   const headings = [];
   const steps = [];
+  const examples = [];
+  const pictures = [];
   const html = [];
   for (const block of blocks(source, where)) {
     const first = block.lines[0];
     const at = `${where}:${block.line}`;
     let m;
+    if (block.code) {
+      if (title === undefined || !description) fail(at, "a page begins with its title and what it is about");
+      const text = block.lines.join("\n").replaceAll("{{script}}", script);
+      examples.push({ kind: block.code, text, section: headings.at(-1)?.id ?? "", at });
+      html.push(`<pre class="example" tabindex="0"><code>${escape(text)}</code></pre>`);
+      continue;
+    }
+    if ((m = /^!\[([^\]]+)\]\(([\w-]+\.webp)\)$/.exec(first))) {
+      if (block.lines.length > 1) fail(at, "a picture is a line of its own");
+      const { src, width, height } = picture(m[2], at);
+      pictures.push(m[2]);
+      html.push(`<figure class="shot"><img src="${escape(src)}" width="${width}" height="${height}" alt="${escape(m[1])}" loading="lazy"></figure>`);
+      continue;
+    }
     if (first.startsWith("# ")) {
       if (title !== undefined || html.length) fail(at, "a page has one title, first");
       if (block.lines.length > 1) fail(at, "a title is a line of its own");
@@ -201,7 +231,7 @@ export function parsePage(source, where, link = (target) => target) {
   if (title === undefined) fail(`${where}:1`, "a page begins with its title: # ...");
   // (an id once on the page: an item's is not a section's)
   for (const st of steps) if (headings.some((h) => h.id === st.id)) fail(st.at, `{#${st.id}} is a section's id on this page too`);
-  return { title, description, headings, steps, html: html.join("\n") };
+  return { title, description, headings, steps, examples, pictures, html: html.join("\n") };
 }
 
 /** Which language to open the manual in: the one chosen before, else the first of the browser's the manual has, else the first the manual has. */
@@ -214,6 +244,16 @@ export function pickLanguage(chosen, preferred, languages) {
   return languages[0];
 }
 
+/** The size of a WebP picture, in pixels, from its first bytes. */
+export function webpSize(bytes, where) {
+  const kind = bytes.toString("latin1", 12, 16);
+  if (bytes.toString("latin1", 0, 4) !== "RIFF" || bytes.toString("latin1", 8, 12) !== "WEBP") fail(where, "no WebP picture");
+  if (kind === "VP8X") return { width: 1 + bytes.readUIntLE(24, 3), height: 1 + bytes.readUIntLE(27, 3) };
+  if (kind === "VP8 ") return { width: bytes.readUInt16LE(26) & 0x3fff, height: bytes.readUInt16LE(28) & 0x3fff };
+  const bits = bytes.readUInt32LE(21);
+  return { width: 1 + (bits & 0x3fff), height: 1 + ((bits >> 14) & 0x3fff) };
+}
+
 /** The ids of a page's elements, for links to the website. */
 function idsOf(html) {
   return new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
@@ -224,7 +264,8 @@ function idsOf(html) {
  * its pages in order, and the words of the pages' frame in each language -
  * and pages/<language>/<page>.md, with index.md for the contents; and each
  * how-to page's folder, how-to/<page>/: its words in each language
- * (<language>.md), and what its recording wrote (steps.json, shots/). The
+ * (<language>.md), and what its recording wrote (steps.json, shots/); and
+ * the pictures of the other pages, pictures/<page>/, with their sizes. The
  * website's own page beside them, if there, for the links into it.
  */
 export function readManual(dir) {
@@ -246,8 +287,13 @@ export function readManual(dir) {
       shots: existsSync(join(folder, "shots")) ? readdirSync(join(folder, "shots")).filter((f) => f.endsWith(".webp")) : [],
     };
   }
+  const pictures = {};
+  for (const page of contents.pages) {
+    const folder = join(dir, "pictures", page);
+    if (existsSync(folder)) pictures[page] = Object.fromEntries(readdirSync(folder).filter((f) => f.endsWith(".webp")).map((f) => [f, webpSize(readFileSync(join(folder, f)), `pictures/${page}/${f}`)]));
+  }
   const landing = join(dir, "..", "index.html");
-  return { contents, sources, howTo, landing: existsSync(landing) ? idsOf(readFileSync(landing, "utf8")) : null };
+  return { contents, sources, howTo, pictures, landing: existsSync(landing) ? idsOf(readFileSync(landing, "utf8")) : null };
 }
 
 /**
@@ -255,7 +301,7 @@ export function readManual(dir) {
  * `contents` and `sources` as `readManual` gives them; `landing`, the ids of
  * the website's own page (null not to check links into it).
  */
-export function buildManual({ contents, sources, howTo = {}, landing = null }) {
+export function buildManual({ contents, sources, howTo = {}, pictures = {}, landing = null }) {
   const { languages, pages, words } = contents;
   const tutorials = contents.howTo ?? [];
   if (!languages?.length || !Array.isArray(pages) || !words) fail("contents.json", "it names the languages, the pages in order, and the words in each language");
@@ -281,6 +327,14 @@ export function buildManual({ contents, sources, howTo = {}, landing = null }) {
         fail(`pages/${language}/${page}.md`, `its sections are not those of pages/${languages[0]}/${page}.md, in the same order with the same ids:\n${outline(languages[0])}\n- against -\n${outline(language)}`);
       }
     }
+  }
+  // the examples and the pictures of a page: the same in every language, and each picture there is on it
+  for (const page of all) {
+    for (const what of ["examples", "pictures"]) {
+      const of = (language) => JSON.stringify(read[language][page][what].map((e) => e.text ?? e));
+      for (const language of languages) if (of(language) !== of(languages[0])) fail(`pages/${language}/${page}.md`, `its ${what} are not those of pages/${languages[0]}/${page}.md, in the same order`);
+    }
+    for (const name of Object.keys(pictures[page] ?? {})) if (!read[languages[0]][page].pictures.includes(name)) fail(`pictures/${page}/${name}`, "on no page");
   }
   const sections = (language, page) => new Set(read[language][page].headings.map((h) => h.id));
 
@@ -336,13 +390,20 @@ export function buildManual({ contents, sources, howTo = {}, landing = null }) {
       let parsed;
       if (page === "how-to") parsed = gallery({ contents, language, howTo, link });
       else if (page.startsWith("how-to/")) parsed = tutorial({ contents, language, page: page.slice(7), t: howTo[page.slice(7)], link, toSite });
-      else parsed = parsePage(sources[language][page], `pages/${language}/${page}.md`, link);
+      else parsed = parsePage(sources[language][page], `pages/${language}/${page}.md`, link, {
+          script: contents.script,
+          picture: (name, at) => {
+            if (!pictures[page]?.[name]) fail(at, `no picture pictures/${page}/${name}`);
+            return { src: `${up(toSite - 1)}pictures/${page}/${name}`, ...pictures[page][name] };
+          },
+        });
       const html = pageHtml({ contents, language, page, parsed, titles: read, howToTitles: tutorialTitles(howTo, language), footer, toSite });
       files.set(page === "index" ? `${language}/index.html` : `${language}/${page}/index.html`, html);
     }
   }
   // the pictures, the same for every language
   for (const page of tutorials) for (const shot of howTo[page].shots) files.set(`pictures/${page}/${shot}`, { copy: `how-to/${page}/shots/${shot}` });
+  for (const [page, there] of Object.entries(pictures)) for (const name of Object.keys(there)) files.set(`pictures/${page}/${name}`, { copy: `pictures/${page}/${name}` });
   files.set("index.html", frontDoor(contents));
   return files;
 }

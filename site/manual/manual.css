@@ -117,6 +117,10 @@ article ol, article ul { padding-left: 1.4em; display: grid; gap: 10px; }
 article ol li::marker { font-family: var(--font-mono); color: var(--teal); }
 article ul li::marker { color: var(--teal); }
 article code { font: 0.86em/1.4 var(--font-mono); padding: 0.1em 0.36em; border: 1px solid var(--line); border-radius: 6px; background: var(--sheet); overflow-wrap: anywhere; }
+.example { margin: 0 0 22px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--sheet); overflow-x: auto; }
+.example code { padding: 0; border: 0; border-radius: 0; background: none; font-size: 13px; line-height: 1.6; overflow-wrap: normal; }
+.example:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
+article:not(.how) .shot { margin: 8px 0 28px; }
 article b { font-weight: 600; }
 .note { margin: 20px 0 24px; padding: 16px 20px; border-radius: 12px; background: var(--teal-soft); }
 .note p { margin: 0; font-size: 16px; }

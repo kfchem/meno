@@ -38,6 +38,12 @@ lies on the screen, and the SVG by Export's writer. Export itself asks where
 to write through the desktop shell's dialog, which a browser page does not
 have, so the check does not go through it.
 
+`npm run browser-examples` opens each example of the manual's page on Meno in one's
+own web page (`site/manual/pages/en/web-pages.md`), taken out of its text, and the
+website's page of elements, and holds each to what the manual says of it
+(`examplesHeld.ts`); those with no script of their own under the content policy the
+manual gives as well. With a folder after `--` it takes the manual's pictures there.
+
 `npm run browser-element` does the same for the elements that show a structure
 in a page that is not Meno's (docs/ARCHITECTURE.md, *A structure shown in any
 page*): a tall page with a field, a key handler and styles of its own is given

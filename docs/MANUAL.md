@@ -12,6 +12,7 @@ after: a page goes up in both languages or not at all.
 |---|---|
 | `site/manual/contents.json` | the languages; the pages, in order; the words of the frame around them (the bar, the column of pages, the footer) in each language |
 | `site/manual/pages/<language>/<page>.md` | the pages, `index.md` the contents' own words |
+| `site/manual/pictures/<page>/` | the pictures of a page, WebP, the same in every language |
 | `site/manual/manual.css`, `manual.js` | the look, and the language switch |
 | `scripts/site/manual.mjs` | the build |
 | `scripts/site/manual.test.mjs` | its tests, and the build of the real pages |
@@ -47,6 +48,12 @@ What the manual's Markdown is - anything else is refused, saying where:
 - paragraphs, lists (`- ` or `1. ` at each item, numbered in order, a line
   carried on indented by two spaces or more) and notes (`> ` at each line),
   each block between blank lines;
+- examples, from a line ```` ```html ```` to a line ```` ``` ````, shown as they are, the same in
+  every language; `{{script}}` in one is where Meno's script for web pages is,
+  said once, as `script` in `contents.json`;
+- pictures, `![what it shows](name.webp)`, a line of its own: a file of
+  `site/manual/pictures/<page>/`, 1760 pixels wide as the others; one on no page
+  is refused;
 - within them, `` `code` ``, `*italic*`, `**bold**`, and links: to
   `https://...`, to another page by its name and a section if wanted
   (`installing#mac`), to a section of the same page (`#mac`), and to the
@@ -125,6 +132,24 @@ never does* from the English manual's page for agents. The same
 fails until it has been run: a tool added or taken away, a line without its
 tool, the manual's list changed, or a file edited by hand. The page is in
 English, as the website's front page is, which links to it from its foot.
+
+## The page on Meno in one's own web page
+
+What `web-pages` says of `<meno-workspace>` is held to the element itself: its
+examples are taken out of the page's text, opened in a browser and worked in
+(`npm run browser-examples`, [scripts/browser](../scripts/browser/README.md)), and
+the list at its end is compared with the element's source (`webPages.test.ts`). An
+example added there needs what is held of it in `scripts/browser/examplesHeld.ts`.
+With a folder after `--`, the same command takes the page's pictures again.
+
+## The website's page of elements
+
+`embed/` on the website (`site/embed/index.html`) shows five elements at work, each
+with its lines. It is made by `scripts/site/embedPage.mjs`, the element and the
+lines from one text, and committed as made; its files by `scripts/site/shownFiles.ts`.
+It takes the element's script from `meno/` on the website: the package's folder as
+`npm run build-web` builds it, put there by the website's build. Without that folder
+the page has its words and lines, and nothing in the elements' places.
 
 ## Finding it
 
