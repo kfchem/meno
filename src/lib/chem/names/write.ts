@@ -1194,10 +1194,12 @@ class Writer {
       // (the senior of two hydrazides on one N-N is not looked for: P-66.3.3.3)
       ((rank === CLASS.hydrazide || rank === CLASS.sulfonohydrazide || rank === CLASS.sulfinohydrazide) && groups.some((g) => this.acyls(g.atoms[g.atoms.length - 1]).some((x) => rank !== CLASS.hydrazide || this.m.atoms[x].el === "C"))) ||
       // (a double bond drawn to the N with a group, where hydrogen could have it the other way: P-66.4.1.2.1.2, P-66.4.1.4.1)
-      (rank === CLASS.amidine && groups.some((g) => this.near[g.atoms[1]].length > 1 && g.atoms.slice(2).some((x) => (this.m.atoms[x].hs ?? 0) > (g.atoms.length > 3 ? 0 : 1)))) ||
+      ((rank === CLASS.amidine || rank === CLASS.guanidine) && groups.some((g) => this.near[g.atoms[1]].length > 1 && g.atoms.slice(2).some((x) => (this.m.atoms[x].hs ?? 0) > (g.atoms.length > 3 ? 0 : 1)))) ||
       // (as groups of a larger compound these have words of their own that are not written: P-66.3.2.3, P-66.4.1.3.5; but not an amidine with
       // nothing on its N, nor a guanidine held by one N, "carbamimidoyl", "carbamimidoylamino", P-66.4.1.3.1, P-66.4.1.2.1.3)
-      this.everyGroup.some((g) => !groups.some((h) => h.carbon === g.carbon) && !g.built && g.carbon != null && (g.rank === CLASS.hydrazide || (g.rank === CLASS.amidine && !free(g))))
+      this.everyGroup.some((g) => !groups.some((h) => h.carbon === g.carbon) && !g.built && g.carbon != null && (g.rank === CLASS.hydrazide || ((g.rank === CLASS.amidine || g.rank === CLASS.guanidine) && !free(g)))) ||
+      // (two guanidines on one N are a diamide of a condensed acid, "imidodicarbonimidic diamide": P-66.4.1.2.2)
+      (rank === CLASS.guanidine && this.everyGroup.some((g) => g.rank === CLASS.guanidine && !groups.some((h) => h.carbon === g.carbon) && g.atoms.some((x) => ns.includes(x))))
     );
   }
 
@@ -1351,6 +1353,9 @@ class Writer {
     // (an isocyanate or isothiocyanate on the C=O of an ester or amide is a carbonic acid's, P-65.6.3.3.7.2, and no amine's group)
     const cumulated = (x: number) => this.m.atoms[x].el === "N" && this.near[x].some((n) => n.order === 2 && this.near[n.to].filter((y) => y.order === 2).length > 1) && this.near[x].some((n) => n.order === 1 && oxo(n.to));
     if (this.m.atoms.some((_, x) => cumulated(x))) return true;
+    // (an N with two of O, S, Se and Te on it is azonous acid's, before every ester and amine: P-67.1.1.1)
+    const azonous = (x: number) => this.m.atoms[x].el === "N" && !this.m.atoms[x].charge && !this.ringAtom(x) && this.near[x].filter((n) => chalcogen(n.to)).length > 1;
+    if (this.m.atoms.some((_, x) => azonous(x))) return true;
     // (an acyl or sulfonyl group on the O of N-O outside a ring is no ester's, P-65.6.3.4.1, and where its class stands beside the others is not said)
     const onNO = (x: number) => this.m.atoms[x].el === "O" && this.near[x].some((n) => /^[CS]$/.test(this.m.atoms[n.to].el) && oxo(n.to)) && this.near[x].some((n) => this.m.atoms[n.to].el === "N" && !this.near[n.to].some((y) => this.inRing(n.to, y.to)));
     if (this.m.atoms.some((_, x) => onNO(x))) return true;

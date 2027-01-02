@@ -47,10 +47,11 @@ export const CLASS = {
   sulfinamide: 44,
   urea: 45,
   thioUrea: 46,
-  hydrazide: 47,
-  sulfonohydrazide: 48,
-  sulfinohydrazide: 49,
-  nitrile: 50,
+  guanidine: 47,
+  hydrazide: 48,
+  sulfonohydrazide: 49,
+  sulfinohydrazide: 50,
+  nitrile: 51,
   aldehyde: 60,
   ketone: 70,
   thioketone: 71,
@@ -359,16 +360,16 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
         const both = [imino, ...amid];
         if (amid.length === 1 && hetero.length === 1 && !inRing[c] && both.every((x) => el(x) === "N" && !atoms[x].charge && singles(x).every((y) => /^[CHO]$/.test(el(y)))))
           add({ rank: CLASS.amidine, name: "amidine", built: false, at: carbons[0] ?? c, carbon: c, atoms: [c, imino, amid[0]] });
-        // (guanidine, a parent of its own: P-66.4.1.2.1.1)
+        // (guanidine, a parent of its own, after urea as the imidic acid of carbonic acid is after that: P-66.4.1.2.1.1, P-66.4.1.2.1.3)
         else if (!inRing[c] && amid.length === 2 && both.every((x) => el(x) === "N" && !inRing[x] && !atoms[x].charge && singles(x).every((y) => /^[CHO]$/.test(el(y)))))
-          add({ rank: CLASS.amidine, name: "amidine", built: false, at: c, carbon: c, atoms: [c, ...both] });
+          add({ rank: CLASS.guanidine, name: "amidine", built: false, at: c, carbon: c, atoms: [c, ...both] });
         // (on hydrazine the amidine of that, hydrazinecarboximidamide: P-68.3.1.2.4, P-66.4.1.1)
         else if (!inRing[c] && !atoms[imino].charge && singles(imino).every((y) => /^[CH]$/.test(el(y))) && onHydrazine(c, hetero)) {
           const { at, beside } = onHydrazine(c, hetero)!;
           add({ rank: CLASS.amidine, name: "amidine", built: false, at, carbon: c, atoms: [c, imino, beside] });
         } else if (imidicAmide(c, imino, hetero) && carbonicEster(c, imino, hetero)) continue;
         else if (imidicOn != null && thioic(c, imino, hetero.find((x) => /^[OS]$/.test(el(x))), imidicOn, true)) continue;
-        else if (amid.length) add({ rank: CLASS.amidine, name: "amidine", built: false, at: c, atoms: [c, imino, ...amid] });
+        else if (amid.length) add({ rank: !carbons.length && hetero.length === 2 && hetero.every((x) => el(x) === "N") ? CLASS.guanidine : CLASS.amidine, name: "amidine", built: false, at: c, atoms: [c, imino, ...amid] });
         else if (!onN) add({ rank: CLASS.imine, name: "imine", built: true, at: c, atoms: [c, imino] });
         continue;
       }

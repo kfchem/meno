@@ -24,6 +24,13 @@ describe("names built on hydrazides, amidines, guanidine and carbamic acid", () 
     ["CNC(=N)NC", "N,N'-dimethylguanidine", false],
     ["CNC(=N)N(C)C", "N,N,N'-trimethylguanidine", false],
     ["CN=C(N)N", "N''-methylguanidine", false],
+    // (urea before guanidine, and guanidine before a hydrazide: P-66.4.1.2.1.3, P-41)
+    ["CNC(=O)NC(=N)N", "N-carbamimidoyl-N'-methylurea", true],
+    ["NC(=N)NCCCC(=O)NN", "N-(4-hydrazinyl-4-oxobutyl)guanidine", false],
+    // (two guanidines on one N, P-66.4.1.2.2, and an N with two of O and S on it, P-67.1.1.1, are of acids whose names are not built)
+    ["CCNC(=N)NC(=N)NC(=N)N", "N-(N-carbamimidoylcarbamimidoyl)-N'-ethylguanidine", false],
+    ["CCN(O)O", "N,N-dihydroxyethanamine", false],
+    ["CCN(S)OC", "N-methoxy-N-sulfanylethanamine", false],
     // (P-65.2.1.1, P-65.6.3.2.1)
     ["CCOC(N)=O", "ethyl carbamate", true],
     ["CCOC(=O)NCCN", "ethyl (2-aminoethyl)carbamate", true],
