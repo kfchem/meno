@@ -16,6 +16,7 @@ import { TABLE } from "./table/index";
 import { KEPT_HYDROGEN } from "./table/others";
 import { LAMBDA } from "./table/rings";
 import { ADDUCT, namedAsMetal, HYDRATES } from "./table/simple";
+import { HALF_HYDRATES } from "./table/everyday";
 import { ANOMERS, NEU5AC, SUGAR_ENDS } from "./table/sugarEnds";
 import { anionOf } from "./writeAcids";
 import { anionNamed } from "./writeAnions";
@@ -708,6 +709,21 @@ const chargesBeside = (m: IdentityInput): number[][] => m.atoms.map((_, i) => m.
 /** A charge beside another that it does not cancel, as on a metal and what it holds, or in a peroxide: no one atom has it. */
 const chargeShared = (m: IdentityInput): boolean => { const near = chargesBeside(m); return m.atoms.some((a, i) => a.charge && !near[i].includes(-a.charge) && near[i].some((c) => c !== 0)); };
 
+/**
+ * What is left of an acid that keeps some of its hydrons, where the free acid has no prefix on the anion: the word of the ion without any, and how many are left
+ * before it, "hydrogen oxalate" (P-65.6.2.3.1, method (2)).
+ */
+function withHydrogens(m: IdentityInput, draft: Draft, reads: (word: string, exact?: true) => boolean, times: Times): Named | null {
+  const lost = holders(m);
+  const left = m.atoms.filter((a, i) => a.el === "O" && a.hs === 1 && m.bonds.some((b) => (b.a === i || b.b === i) && m.bonds.some((d) => d.order === 2 && [d.a, d.b].includes(b.a === i ? b.b : b.a) && [d.a, d.b].some((x) => m.atoms[x].el === "O")))).length;
+  if (!lost.length || !left || lost.some((i) => m.atoms[i].el !== "O" || m.atoms[i].charge !== -1)) return null;
+  const made = draft(discharged(m, lost));
+  if ("none" in made) return null;
+  const whole = ENDINGS.filter(({ from }) => made.name.endsWith(from)).map(({ from, to }) => `${left > 1 ? times(left) : ""}${KEPT_HYDROGEN} ${made.name.slice(0, -from.length)}${full(to.word)}`);
+  const word = whole.find((w) => reads(w, true));
+  return word ? { word, sure: false } : null;
+}
+
 /** An ion by every way there is, in the order in which they are tried; `reads` with "exact" takes no number of the charge behind the word. */
 function anyIon(m: IdentityInput, draft: Draft, reads: (word: string, exact?: true) => boolean, readsAs: ReadsAs, times: Times, ofClass: boolean): Named | null {
   if (chargeShared(m)) return null;
@@ -717,7 +733,7 @@ function anyIon(m: IdentityInput, draft: Draft, reads: (word: string, exact?: tr
   if (charge !== holders(m).reduce((n, i) => n + m.atoms[i].charge!, 0)) return anionNamed(m, draft, reads);
   const signs = new Set(m.atoms.map((a, i) => (near[i].some((c) => c !== 0) ? 0 : Math.sign(a.charge ?? 0))));
   const nitride = m.atoms.findIndex((a, i) => a.el === "N" && a.charge === -1 && near[i].every((c) => !c));
-  return (signs.has(1) && signs.has(-1) ? zwitterionNamed(m, draft, reads, times) : ionNamed(m, draft, readsAs, times)) ?? (near.every((_, i) => !m.atoms[i].charge || i === nitride || near[i].includes(-m.atoms[i].charge!)) && nitride >= 0 ? onNitride(m, nitride, draft, (word) => reads(word, true)) : null) ?? severalKinds(m, draft, reads, times, ofClass) ?? anionNamed(m, draft, reads);
+  return (signs.has(1) && signs.has(-1) ? zwitterionNamed(m, draft, reads, times) : ionNamed(m, draft, readsAs, times)) ?? (near.every((_, i) => !m.atoms[i].charge || i === nitride || near[i].includes(-m.atoms[i].charge!)) && nitride >= 0 ? onNitride(m, nitride, draft, (word) => reads(word, true)) : null) ?? severalKinds(m, draft, reads, times, ofClass) ?? anionNamed(m, draft, reads) ?? withHydrogens(m, draft, reads, times);
 }
 
 type Written = { name: string; sure: boolean } | { none: string };
@@ -778,9 +794,15 @@ function saltAsDrawn(m: IdentityInput, draft: Draft, times: Times, ofClass?: OfC
   // (water beside one compound or salt: its hydrate)
   const water = all.find((k) => k.key === WATER);
   const others = all.filter((k) => k !== water);
-  if (water && others.length && (others.some((k) => k.charge) || others.filter((k) => !HALIDES.some((r) => identity(structureOf(r)).text === k.key)).length === 1) && others.some((k) => k.n === 1)) {
-    const dry = others.length === 1 ? draft(others[0].m) : saltWritten(beside(others.flatMap((k) => Array.from({ length: k.n }, () => k.m))), draft, times, ofClass, ofIon);
-    return "none" in dry ? dry : { name: `${dry.name} ${water.n === 1 ? HYDRATES[0] : times(water.n, false)}${HYDRATES[1]}`, sure: false };
+  if (water && others.length && (others.some((k) => k.charge) || others.filter((k) => !HALIDES.some((r) => identity(structureOf(r)).text === k.key)).length === 1)) {
+    // (as many of the compound or salt as there are: one, or two that share the water, "hemihydrate", "sesquihydrate")
+    const units = [1, 2, 3, 4, 5, 6].reduce((most, d) => (others.every((k) => k.n % d === 0) ? d : most), 1);
+    const said = units === 1 ? (water.n === 1 ? HYDRATES[0] : times(water.n, false)) + HYDRATES[1] : units === 2 ? HALF_HYDRATES.find((h) => h.water === water.n)?.row.word : null;
+    if (said) {
+      const one = others.flatMap((k) => Array.from({ length: k.n / units }, () => k.m));
+      const dry = one.length === 1 ? draft(one[0]) : saltWritten(beside(one), draft, times, ofClass, ofIon);
+      return "none" in dry ? dry : { name: `${dry.name} ${said}`, sure: false };
+    }
   }
   if (all.length === 2 && all.every((k) => !k.charge)) {
     const acid = all.flatMap((k) => HALIDES.filter((r) => identity(structureOf(r)).text === k.key).map((r) => ({ k, r })))[0];

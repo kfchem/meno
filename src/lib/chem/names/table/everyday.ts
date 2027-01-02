@@ -349,6 +349,8 @@ export const PINACOL_ESTER = { ends: " pinacol boronate", acid: "boronic acid" }
 /** Water beside a compound, as often as the number before the word says. */
 export const HYDRATE = old("hydrate", "derivative", "O", "P-14.8.2");
 export const MONOHYDRATE = old("monohydrate", "derivative", "O", "P-14.8.2");
+/** Water that two of the compound or salt share, and how many of it those two hold. */
+export const HALF_HYDRATES: readonly { row: Row; water: number }[] = [["hemihydrate", 1] as const, ["sesquihydrate", 3] as const].map(([word, water]) => ({ row: old(word, "derivative", "O", "P-14.8.2"), water }));
 export const OXIDE = old("oxide", "derivative", "*=O", "P-63.5");
 export const N_OXIDE = old("n-oxide", "derivative", "*[O-]", "P-62.5");
 export const ANHYDRIDE = old("anhydride", "derivative", "*O*", "P-65.7.1");
@@ -373,6 +375,7 @@ export const DERIVATIVES: Row[] = [
   ...ACETALS,
   HYDRATE,
   MONOHYDRATE,
+  ...HALF_HYDRATES.map((h) => h.row),
 ];
 
 /** The compound an oxime or a hydrazone with groups of its own is made with, by its name's end, and the atom those groups are on where none is said (P-68.3.1.1.2, P-68.3.1.2.2): "acetone O-methyloxime". */
