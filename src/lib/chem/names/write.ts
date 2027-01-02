@@ -17,6 +17,7 @@ import { NUMBER_FIRST } from "./table/lipids";
 import { ofSeniorAcid } from "./writeEsters";
 import { hydrideUnsettled } from "./writeHydrides";
 import { aminoAcidWritten, peptideWritten, type Groups } from "./writePeptides";
+import { flavyliumPlain, flavyliumWritten } from "./writeFlavylium";
 import { drawnTwoWays, lettersUp, ionWritten, saltWritten, type Charges, type Likeness } from "./writeSalts";
 import { centreKey, likeParts, nearOf, stepInwards, type Link } from "./writeMultiplied";
 import { JOINING } from "./table/centres";
@@ -1941,18 +1942,33 @@ const carbohydrateDrafted = (m: IdentityInput) => {
   }
 };
 
-/** A name of a structure's class: on the parent of a steroid, or of a terpene or an alkaloid, with how many changes of its skeleton; of a sugar or nucleoside; of an amino acid or peptide; or of a phospholipid or an ester of coenzyme A. */
-type ByClass = { name: string; sure: boolean; of: "steroid" | "terpene or alkaloid" | "sugar" | "amino acid" | "lipid or coenzyme"; operations: number };
+/** A name of a structure's class: on the parent of a steroid, or of a terpene or an alkaloid, with how many changes of its skeleton; of a sugar or nucleoside; of an amino acid or peptide; of an anthocyanidin or its glycoside; or of a phospholipid or an ester of coenzyme A. */
+type ByClass = { name: string; sure: boolean; of: "steroid" | "terpene or alkaloid" | "sugar" | "amino acid" | "anthocyanidin or its glycoside" | "lipid or coenzyme"; operations: number };
 
-/** A salt's name with the class's names of its parts, `own` giving these and `none` where a part has none of its class; null where no part has one. */
-function saltByClass(m: IdentityInput, own: (part: IdentityInput, fourOnN?: Charges) => ByClass | { none: string }, without: string): ByClass | { none: string } | null {
+/** The name of an anthocyanidin or its glycoside before it is read back, or null where the structure is none. */
+function flavyliumDrafted(m: IdentityInput): string | null {
+  const plain = flavyliumPlain(m);
+  if (!plain) return null;
+  const onSugars = orNull(() => glycosylDrafted(plain, sugarAlone, (rest, whole) => {
+    const name = peptideDrafted(rest, flavyliumWritten, whole);
+    return name ? { names: [name] } : { none: say.noName };
+  }));
+  return onSugars && "names" in onSugars ? onSugars.names[0] : peptideDrafted(plain, flavyliumWritten);
+}
+
+/** A salt's name with the class's names of its parts, `cation` giving that of a cation which has one as it is, `own` giving these and `none` where a part has none of its class; null where no part has one. */
+function saltByClass(m: IdentityInput, own: (part: IdentityInput, fourOnN?: Charges) => ByClass | { none: string }, without: string, cation?: (ion: IdentityInput) => ByClass | null): ByClass | { none: string } | null {
   const found: ByClass[] = [];
   const salt = saltWritten(m, (part, ...rest) => {
     const made = own(part, rest[0]);
     if ("none" in made) return made.none === without ? drafted(part, ...rest) : made;
     found.push(made);
     return made;
-  }, times);
+  }, times, (ion) => {
+    const made = cation?.(ion);
+    if (made) found.push(made);
+    return made?.name ?? null;
+  });
   if ("none" in salt) return salt;
   return found.length ? { ...salt, of: found[0].of, operations: Math.max(...found.map((f) => f.operations)) } : null;
 }
@@ -2001,6 +2017,11 @@ function lipidDrafted(input: IdentityInput): ByClass | { none: string } {
   return { none: say.noName };
 }
 
+const flavyliumByClass = (m: IdentityInput): ByClass | null => {
+  const name = flavyliumDrafted(m);
+  return name ? { name, sure: false, of: "anthocyanidin or its glycoside", operations: 0 } : null;
+};
+
 /** A steroid's name before it is read back, or a sugar's or a nucleoside's. */
 function steroidDrafted(input: IdentityInput, fourOnN: Charges = false): ByClass | { none: string } {
   const folded = hydrogensFolded(input);
@@ -2008,9 +2029,9 @@ function steroidDrafted(input: IdentityInput, fourOnN: Charges = false): ByClass
   const m: IdentityInput = orders ? { ...folded, bonds: folded.bonds.map((b, i) => ({ ...b, order: orders[i] })) } : folded;
   const none = unsaid(m, fourOnN);
   if (none === say.noSeveral) {
-    return saltByClass(m, steroidDrafted, say.noSteroid) ?? { none: say.noSteroid };
+    return saltByClass(m, steroidDrafted, say.noSteroid, flavyliumByClass) ?? { none: say.noSteroid };
   }
-  if (none === say.noIons && !fourOnN) return ionByClass(m, steroidDrafted);
+  if (none === say.noIons && !fourOnN) return flavyliumByClass(m) ?? ionByClass(m, steroidDrafted);
   if (none) return { none };
   if (m.groups?.length) return { none: say.noConfiguration };
   const s = steroidOf(m);
@@ -2095,8 +2116,8 @@ export const nameByClass = (input: IdentityInput): ByClass | null =>
     return made && "name" in made && readsBack(made.name, input) ? made : found;
   }, null);
 
-/** Whether the name of its class is given before the systematic one: for sugars, nucleosides, amino acids and peptides always, on a parent of Table 10.1 or Appendix 3 with one change of its skeleton at most. */
-export const classFirst = ({ of, operations }: Pick<ByClass, "of" | "operations">): boolean => of === "sugar" || of === "amino acid" || of === "lipid or coenzyme" || operations <= 1;
+/** Whether the name of its class is given before the systematic one: for sugars, nucleosides, amino acids, peptides and anthocyanidins always, on a parent of Table 10.1 or Appendix 3 with one change of its skeleton at most. */
+export const classFirst = ({ of, operations }: Pick<ByClass, "of" | "operations">): boolean => of === "sugar" || of === "amino acid" || of === "anthocyanidin or its glycoside" || of === "lipid or coenzyme" || operations <= 1;
 
 /**
  * The names of a structure, that of its class and the systematic one, the one to be given first at the head. Neither is said to be the
