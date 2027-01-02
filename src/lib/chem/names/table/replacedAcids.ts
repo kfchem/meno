@@ -146,7 +146,13 @@ const OF_CARBONIC: Row[] = (() => {
   })];
 })();
 
-const ALL: readonly Row[] = [...GROUPS.flatMap((g) => [...endingsOf(g), ...acylOf(g)]), ...BETWEEN, ...UNPLACED, ...OF_CARBONIC];
+/** Cyanic acid's groups and peroxy acids, named by prefixes (P-65.2.2), and the carbonic acids of three and four carbons (P-65.2.3). */
+const OTHERS: Row[] = ([
+  ["cyanato", "*OC#N"], ["thiocyanato", "*SC#N"], ["selenocyanato", "*[Se]C#N"], ["tellurocyanato", "*[Te]C#N"],
+  ["peroxycyanic acid", "N#COO"], ["dithioperoxycyanic acid", "N#CSS"], ["tricarbonic acid", "OC(=O)OC(=O)OC(=O)O"], ["tetracarbonic acid", "OC(=O)OC(=O)OC(=O)OC(=O)O"],
+] as const).map(([word, structure]): Row => ({ word, kind: structure.startsWith("*") ? "prefix" : "functional", structure, rule: word.endsWith("carbonic acid") ? "P-65.2.3" : "P-65.2.2", status: "read", source: "read" }));
+
+const ALL: readonly Row[] = [...GROUPS.flatMap((g) => [...endingsOf(g), ...acylOf(g)]), ...BETWEEN, ...UNPLACED, ...OF_CARBONIC, ...OTHERS];
 /** Those whose word is not among `known`, of the same kind. */
 export const replacedAcids = (known: readonly Row[]): Row[] => {
   const has = new Set(known.map((r) => `${r.kind} ${r.word}`));

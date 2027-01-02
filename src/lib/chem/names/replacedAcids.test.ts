@@ -103,12 +103,48 @@ describe("carbonic and carbamic acid with their oxygens replaced", () => {
   });
 });
 
+describe("anhydrides with other chalcogens in them", () => {
+  // the class name says what holds the two acyl groups, the acids' names what their =O is: P-65.7.3, P-65.7.4; cyanic and phosphinous acid as in P-65.7.2
+  all([
+    ["butanethioic anhydride", "CCCC(=S)OC(=S)CCC"],
+    ["acetic butanethioic anhydride", "CC(=O)OC(=S)CCC"],
+    ["butanethioic propanethioic thioanhydride", "CCCC(=S)SC(=S)CC"],
+    ["propanoic selenoanhydride", "CCC(=O)[Se]C(=O)CC"],
+    ["benzoic butanethioic telluroanhydride", "C1=CC=CC=C1C(=O)[Te]C(=S)CCC"],
+    ["propanoic dithioperoxyanhydride", "CCC(=O)SSC(=O)CC"],
+    ["propanoic thioperoxyanhydride", "CCC(=O)SOC(=O)CC"],
+    ["cyanic propanoic anhydride", "CCC(=O)OC#N"],
+    ["benzoic diethylphosphinous anhydride", "C1=CC=CC=C1C(=O)OP(CC)CC"],
+  ]);
+  it("does not choose which of two acids is on the sulfur of a thioperoxyanhydride, nor take a hydrogen of sulfur", () => {
+    expect(read("benzoic propanoic thioperoxyanhydride")).toMatch(/^refused/);
+    expect(read("propanedithioic anhydride")).toMatch(/^refused/);
+  });
+});
+
+describe("groups and acids of cyanic acid, and longer carbonic acids", () => {
+  // P-65.2.2, P-65.2.3
+  all([
+    ["4-(thiocyanato)butanoic acid", "OC(=O)CCCSC#N"],
+    ["4-cyanatotoluene", "CC1=CC=C(C=C1)OC#N"],
+    ["(selenocyanato)acetic acid", "OC(=O)C[Se]C#N"],
+    ["peroxycyanic acid", "N#COO"],
+    ["dithioperoxycyanic acid", "N#CSS"],
+    ["tricarbonic acid", "OC(=O)OC(=O)OC(=O)O"],
+    ["tetracarbonic acid", "OC(=O)OC(=O)OC(=O)OC(=O)O"],
+  ]);
+});
+
 describe("words the new endings could be taken into", () => {
   all([
     ["hexanedithioic acid", "CCCCCC(=S)S"],
     ["Se-methylselenocysteine", "C[Se]CC(N)C(=O)O"],
     ["S-methyl N,N-dimethylcarbamothioate", "CSC(=O)N(C)C"],
     ["methyl benzenecarboperoxoate", "COOC(=O)C1=CC=CC=C1"],
+    ["4-isothiocyanatobenzoic acid", "OC(=O)C1=CC=C(C=C1)N=C=S"],
+    ["methyl thiocyanate", "CSC#N"],
+    ["acetic propanoic anhydride", "CC(=O)OC(=O)CC"],
+    ["benzoic peroxyanhydride", "C1=CC=CC=C1C(=O)OOC(=O)C1=CC=CC=C1"],
     ["4-(N-hydroxypropanimidoyl)benzoic acid", "OC(=O)C1=CC=C(C=C1)C(CC)=NO"],
     ["4-(N,S-dimethylsulfonimidoyl)benzoic acid", "OC(=O)C1=CC=C(C=C1)S(C)(=O)=NC"],
   ]);

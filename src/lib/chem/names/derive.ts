@@ -19,7 +19,7 @@ import { beside, structureOf } from "./salts";
 import { fragmentOf, type Row } from "./table";
 import { DIACYL } from "./table/acylWords";
 import { ACID_SIDES, AMIDE_OF, ENDS_IN_ACID, GREEK_LETTERS, HALIDE_OF, ON_GROUPS, TWO_SIDED } from "./table/amino";
-import { ALCOHOL, ANHYDRIDE, PEROXYANHYDRIDE, THIOANHYDRIDE, ENDS_TODAY, ESTER, HYDRATE, HYDROXAMIC, isAcetal, MADE_WITH, MONOHYDRATE, N_OXIDE, OXIDE, PINACOL_ESTER } from "./table/everyday";
+import { ALCOHOL, ANHYDRIDE, ANHYDRIDES, ENDS_TODAY, ESTER, HYDRATE, HYDROXAMIC, isAcetal, MADE_WITH, MONOHYDRATE, N_OXIDE, OXIDE, PINACOL_ESTER } from "./table/everyday";
 import { MENTHANE_KETONES } from "./table/naturalNames";
 import { textOf, Words } from "./words";
 
@@ -277,6 +277,15 @@ export function oxidized(p: Piece, { locants, at, to }: Oxygens, name: string): 
 /** The hydroxy groups of the carboxylic and sulfonic acids in it. */
 export const acidic = (m: IdentityInput) => all(m, (i) => m.atoms[i].el === "O" && m.atoms[i].hs === 1 && near(m, i).some((n) => /^[CS]$/.test(m.atoms[n.to].el) && near(m, n.to).some((x) => x.order === 2 && m.atoms[x.to].el === "O")));
 
+/**
+ * The hydroxy group an anhydride is made with (P-65.7.2, P-65.7.3): a carboxylic or sulfonic acid's, and where there is none that of its kin with S, Se or Te for
+ * the =O, of cyanic acid, or of an acid of phosphorus. What holds the two acyl groups is said by the class name, so that of a thioic acid is its O-acid's.
+ */
+const forAnhydride = (m: IdentityInput): number[] => {
+  const own = acidic(m);
+  return own.length ? own : all(m, (i) => m.atoms[i].el === "O" && m.atoms[i].hs === 1 && near(m, i).some(({ to }) => m.atoms[to].el === "P" || (/^(?:C|S|Se|Te)$/.test(m.atoms[to].el) && near(m, to).some((x) => (x.order === 2 && /^(?:O|S|Se|Te)$/.test(m.atoms[x.to].el)) || (x.order === 3 && m.atoms[x.to].el === "N")))));
+};
+
 /** Whether a compound is a base only: a nitrogen that is not an amide's, a nitro group's or a nitrile's, and no hydroxy group an acid could be on or that is an acid's. */
 export const onlyBase = (m: IdentityInput): boolean =>
   !m.atoms.some((a, i) => a.charge || (a.el === "O" && !!a.hs) || (a.el === "S" && !!a.hs) || (a.el === "N" && near(m, i).some((n) => n.order === 3))) &&
@@ -420,7 +429,7 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
     }
     return none;
   }
-  if (row !== ANHYDRIDE && row !== PEROXYANHYDRIDE && row !== THIOANHYDRIDE) {
+  if (!ANHYDRIDES.includes(row)) {
     const base = read(before);
     const front = "stopped" in base && row.structure?.startsWith("*=N") ? bondMade(before, read) : null;
     if (front) return given(front.ways.map((m) => onCarbonyl(m, row)).map((m) => m && onMadeBond(m, front.label)));
@@ -430,7 +439,7 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
   }
   const acid = (word: string) => read(`${word} acid`);
   const one = acid(before);
-  if (!("stopped" in one)) return given(one.ways.map((m) => (acidic(m).length === 1 ? joined(m, m, row) : row === ANHYDRIDE ? within(m) : null)));
+  if (!("stopped" in one)) return given(one.ways.map((m) => (forAnhydride(m).length === 1 ? joined(m, m, row) : row === ANHYDRIDE ? within(m) : null)));
   for (let k = before.indexOf(" "); k > 0; k = before.indexOf(" ", k + 1)) {
     const [p, q] = [acid(before.slice(0, k)), acid(before.slice(k + 1))];
     if (!("stopped" in p) && !("stopped" in q)) return given(p.ways.flatMap((m) => q.ways.map((n) => joined(m, n, row))));
@@ -618,20 +627,23 @@ function acetalOf(m: IdentityInput, alcohol: IdentityInput, n: number): Identity
   return added(both, [], [{ a: c, b: one.atoms.length + lost, order: 1 }]);
 }
 
-function joined(m: IdentityInput, n: IdentityInput, row: Row, p: number | null = only(acidic(m))): IdentityInput | null {
-  const q = only(acidic(n));
-  if (p == null || q == null) return null;
+function joined(m: IdentityInput, n: IdentityInput, row: Row, p: number | null = only(forAnhydride(m))): IdentityInput | null {
+  const q = only(forAnhydride(n));
+  // (S and O between two acids: which is on which, letters before each would say, P-65.7.4)
+  const [first, last] = [...row.structure!.matchAll(/[A-Z][a-z]?/g)].map((x) => x[0]);
+  if (p == null || q == null || (last && first !== last && m !== n)) return null;
   const size = m.atoms.length;
   const one = condensed(beside([m, n]), [p, size + q]);
   const second = one.atoms.length;
   const theirs = (i: number) => i >= size;
   // (the second oxygen of a peroxyanhydride takes the first one's place on the second acid)
-  const made = row === ANHYDRIDE ? one : row === THIOANHYDRIDE ? { ...one, atoms: one.atoms.map((a, i) => (i === p ? { ...a, el: "S" } : a)) } : {
-    ...one,
-    atoms: [...one.atoms.map((a, i) => (theirs(i) && a.tetra ? { ...a, tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map((x) => (x === p ? second : x)) } } : a)), { ...one.atoms[p] }],
+  const held = first === "O" ? one : { ...one, atoms: one.atoms.map((a, i) => (i === p ? { ...a, el: first } : a)) };
+  const made = !last ? held : {
+    ...held,
+    atoms: [...held.atoms.map((a, i) => (theirs(i) && a.tetra ? { ...a, tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map((x) => (x === p ? second : x)) } } : a)), { ...one.atoms[p], el: last }],
     bonds: [...one.bonds.map((b) => (b.a === p && theirs(b.b) ? { ...b, a: second } : b.b === p && theirs(b.a) ? { ...b, b: second } : b)), { a: p, b: second, order: 1 }],
   };
   // (the letters of a name are the whole compound's: where one would be another in the acid, the name is not read from it)
-  const own = (i: number) => (i === q ? (row === PEROXYANHYDRIDE ? second : p) : size + i - (i > q ? 1 : 0));
+  const own = (i: number) => (i === q ? (last ? second : p) : size + i - (i > q ? 1 : 0));
   return sameLetters(made, m, m.atoms.map((_, i) => i)) && sameLetters(made, n, n.atoms.map((_, i) => own(i))) ? made : null;
 }
