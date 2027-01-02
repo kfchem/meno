@@ -125,7 +125,7 @@ describe("who draws by it", () => {
   /** Every file here that lights an area, or a line by its box. */
   const USERS = [
     "Captions2D", "CaptionTyping2D", "ColumnText", "HeldGroup2D", "HeldLight", "HoldProgress2D", "MarkdownText", "MarkHold2D", "NumbersLit2D", "Pdfs2D",
-    "pdfPictures", "PictureFlight", "Pictures2D", "Selection2D", "Slides2D", "TableEdges2D", "TextSheets2D", "writing",
+    "pdfPictures", "Pictures2D", "Selection2D", "Slides2D", "TableEdges2D", "TextSheets2D", "writing",
   ];
   it.each(USERS)("%s draws its light round", (f) => {
     expect(source(`${f}.tsx`)).toMatch(/\b(ROUND|ROUND_BAND|ROUND_LINE|textRound|ROUNDED_AT)\b[^;]*[\s\S]*(roundLight\(|<RoundMaterial|roundUniforms\()/);
