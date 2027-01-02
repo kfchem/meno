@@ -63,7 +63,7 @@ export type MenuTarget = {
   measure?: number;
   /** A molecule's frames chip's: what its Copy items put on the clipboard. */
   copy?: ChipCopy;
-  /** A chip of a structure's properties: it hidden; unset on a page only looked at, and on any other chip. */
+  /** A chip of a structure's properties or of a molecule in 3D: it hidden; unset on any other chip, and on a page only looked at. */
   onHideChip?: () => void;
   /** A chip of a structure's properties: which of `lines` is the row under the pointer (-1, none), and what all of it copies. */
   properties?: { at: number; all: string };
@@ -244,6 +244,8 @@ export type MenuMolecule3D = {
   overlay?: { on: boolean; conformers: boolean; set: (on: boolean) => void };
   /** *Paleness by share*, while its conformers are shown together: ticked where each of the others is as strong as its share; unset, where they are not shown so or have no shares. */
   overlayByShare?: { on: boolean; set: (on: boolean) => void } | { why: string };
+  /** *Show chip*: the chip under it, hidden, shown again - of each molecule selected with it, too; unset, where none is hidden. */
+  onShowChip?: () => void;
   /** *Frames are conformers*, ticked where they are marked so: unset, where its frames are not each alike (utils/asConformers `conformersOffered`). */
   framesConformers?: { on: boolean; set: (on: boolean) => void };
   /** *Join as conformers*: the molecules selected with it, one compound, made one set; unset, where they are not (utils/asConformers `joinable`). */
@@ -1191,6 +1193,7 @@ export default function PartMenu({
           ...(molecule3d.overlayByShare
             ? [byShareItem(molecule3d.overlayByShare)]
             : []),
+          ...(molecule3d.onShowChip ? [{ name: "Show chip", keys: "", run: molecule3d.onShowChip }] : []),
           ...(molecule3d.framesConformers
             ? [{ name: "Frames are conformers", keys: "", run: () => molecule3d.framesConformers!.set(!molecule3d.framesConformers!.on), checked: molecule3d.framesConformers.on }]
             : []),
@@ -1742,6 +1745,7 @@ export default function PartMenu({
           ...(target.copy ? [{ name: "Copy", changes: false, keys: "", run: () => void copyText(target.copy!.all) }] : []),
           ...(target.copy?.energies ? [{ name: "Copy energies", changes: false, keys: "", run: () => void copyText(target.copy!.energies!) }] : []),
           ...(target.properties ? propertyItems(target.lines ?? [], target.properties) : []),
+          // (shown again from the menu of its structure, *Show properties*, or its molecule, *Show chip*)
           ...(target.onHideChip ? [{ name: "Hide", keys: "", run: target.onHideChip, divider: !!target.copy || !!target.properties }] : []),
         ]
       : target.kind === "push" && orbital

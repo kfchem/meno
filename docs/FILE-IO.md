@@ -2561,6 +2561,12 @@ opens: it is converted to the form this build saves as it is read, once.
   itself, and nothing is said; two or more copied without the one they
   are laid on are written with their moves in place of the pairs.
 
+  A molecule in 3D whose chip is hidden says so (`chipHidden: true`,
+  docs/WORKSPACE.md, *Hidden chips*), in a workspace and in a record; one
+  whose chip is shown says nothing, as every file saved before. The form
+  stays here too: a molecule is read by the fields Meno knows, so an
+  earlier Meno opens the file and shows the chip.
+
   A record's aromatic circles (`aromaticRings`, by the ring's atoms, as its
   fills are) are such a field too: a copy or a picture made before a record
   held them is read as it is, without. A circle of a ring the record does

@@ -841,6 +841,8 @@ export type Molecule3D = Levelled & {
    * `solidOf`, about its own place - its ångströms stay true.
    */
   magnified?: number;
+  /** The chip under it hidden from its menu (docs/WORKSPACE.md, *Hidden chips*): neither drawn nor given room where things are put; unset, shown as ever. */
+  chipHidden?: true;
   /** Its atoms' names and residues and its secondary structure, where it is a PDB entry's chains: drawn as ribbons (lib/chem/biopolymer). */
   biopolymer?: Biopolymer;
   /** The same of a PDB file that holds no chain (lib/io/structures `FileMolecule3D`): what a PDB file written of it is written by, and nothing else. */
@@ -2099,6 +2101,8 @@ export type EditorState = {
   setLook3d: (ids: number[], look: Look3D) => void;
   /** Molecules in 3D shown `k` times as large as they are, each about its own place (docs/WORKSPACE.md, *Magnified display*): one step - a drag's run of them in one `gesture`. */
   setMagnified3d: (ids: number[], k: number, gesture?: string) => void;
+  /** The chips under molecules in 3D hidden, or shown again (document `setChipHidden3d`): one step, and nothing else on the page moves. */
+  setChipHidden3d: (ids: readonly number[], hidden: boolean) => void;
   /** What is seen of PDB entries' chains chosen, in the look each is drawn in (lib/chem/biopolymer `chainsChanged`): one step - a colour's run of them in one `gesture`. */
   setChainsDrawn: (ids: number[], change: ChainsChange, gesture?: string) => void;
   /**
@@ -2618,7 +2622,7 @@ export type EditorState = {
    * (its molecule's id, and what its Copy items put on the clipboard): its
    * menu asked for, there (Workspace opens it).
    */
-  workflowMenu: { kind: "set" | "step" | "chip"; id: number | null; clientX: number; clientY: number; copy?: ChipCopy; lines?: CopyLine[]; /** The row of a chip of properties under the pointer, of `lines`; what all of it copies; and the atom that says it, where it can be hidden. */ properties?: { at: number; all: string; atom?: number } } | null;
+  workflowMenu: { kind: "set" | "step" | "chip"; id: number | null; clientX: number; clientY: number; copy?: ChipCopy; /** The molecules in 3D whose chip it is, hidden from here. */ hides?: readonly number[]; lines?: CopyLine[]; /** The row of a chip of properties under the pointer, of `lines`; what all of it copies; and the atom that says it, where it can be hidden. */ properties?: { at: number; all: string; atom?: number } } | null;
   /** Where a molecule's frames chip lies opened, in the page's units: the workflow's ports under it not drawn, as under an opened card - it is over them (components/useFramesChip). */
   chipOver: { x0: number; y0: number; x1: number; y1: number } | null;
   /**

@@ -318,7 +318,7 @@ import { orbitalsTurned, orbitalsWith, type OrbitalPatch } from "./utils/orbital
 import { isScopedKind, menuScope, pageScope, partsScope, reachedOf, structuresSelected, unitScope, unselectedScope } from "./utils/menuScope";
 import { chainRows, ribbonToColour } from "./utils/chainRows";
 import { selectRow } from "./utils/selectRow";
-import { atomsSelected, completedAt, entryPartSelected, menuOn3d, partsTaken, wholeOn3d } from "./utils/menuOn3d";
+import { atomsSelected, chipsHiddenWith, completedAt, entryPartSelected, menuOn3d, partsTaken, wholeOn3d } from "./utils/menuOn3d";
 import { ownWord } from "./utils/bracketsRound";
 import { bracketsAround } from "./bracketsAround";
 import { viewPanning } from "./components/viewGoal";
@@ -1739,6 +1739,7 @@ function WorkspaceContent({
   const styleNames3d = useStyleNames3D();
   const menuMolecule = menu?.kind === "molecule3d" ? molecules3d.find((m) => m.id === menu.id) : undefined;
   const menuLists = menuMolecule ? listsAt(menuMolecule, store.getState().frames3d[menuMolecule.id] ?? 0) : [];
+  const chipsHidden = menuMolecule ? chipsHiddenWith(store.getState(), menuMolecule.id) : [];
   const byShareCannot = menuMolecule && byShareWhy(menuMolecule, !!store.getState().overlay3d[menuMolecule.id]);
   // a molecule's output shown in the column of texts, held in the
   // workspace: held this session or in its workspace, read again where it
@@ -2038,6 +2039,7 @@ function WorkspaceContent({
         // (the molecules selected with it, one compound: joined as one set of conformers)
         ...(onJoinConformers ? { onJoinConformers } : {}),
         ...superposeRows,
+        ...(chipsHidden.length ? { onShowChip: () => store.getState().setChipHidden3d(chipsHidden, false) } : {}),
         ...((menuMolecule.frames?.length ?? 0) > 0
           ? {
               overlay: {
@@ -2081,6 +2083,7 @@ function WorkspaceContent({
       kind: workflowMenu.kind,
       id: workflowMenu.id,
       ...(workflowMenu.copy ? { copy: workflowMenu.copy } : {}),
+      ...(workflowMenu.hides ? { onHideChip: () => store.getState().setChipHidden3d(workflowMenu.hides!, true) } : {}),
       ...(workflowMenu.lines ? { lines: workflowMenu.lines } : {}),
       ...(workflowMenu.properties ? { properties: workflowMenu.properties } : {}),
       ...(workflowMenu.properties?.atom != null ? { onHideChip: () => store.getState().setPropertiesShown([workflowMenu.properties!.atom!], false) } : {}),

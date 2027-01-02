@@ -42,6 +42,8 @@ const SHUTTING_MS = SHOW_MS + GROW_MS + 100;
 export function useFramesChip({
   chipKey: key,
   id,
+  hides,
+  hidden = false,
   facts,
   frame,
   open,
@@ -55,6 +57,10 @@ export function useFramesChip({
   chipKey: string;
   /** Its molecule's id, where it is one's: its menu's, shut as the molecule goes. */
   id: number | null;
+  /** The molecules whose chip it is, where it is not `id`'s alone - a superposition's: hidden for them all. */
+  hides?: readonly number[];
+  /** Hidden from its menu, until its molecule's shows it again: nothing is drawn, in use or not. It fades out and in as it comes and goes (pageGl/PagePlaced). */
+  hidden?: boolean;
   facts: ChipFacts;
   frame: number;
   /** Its molecule pointed at or selected: a single geometry's chip is seen then, and stays a moment after. */
@@ -134,6 +140,13 @@ export function useFramesChip({
       host.removeEventListener("keydown", onKey, true);
     };
   }, [opened, key, host]);
+  // (hidden: shut, and no longer under the pointer, for when it is shown again)
+  useEffect(() => {
+    if (!hidden) return;
+    setExpanded(false);
+    setPinned(false);
+    setPart(null);
+  }, [hidden]);
   useEffect(() => {
     onOpened?.(opened);
   }, [opened, onOpened]);
@@ -171,7 +184,7 @@ export function useFramesChip({
   const active = hovered || opened || read.grown > 0 || (single && lingering);
   const measures = useMemo(() => chipMeasures(facts, told), [facts, told]);
   const hasMore = single && (!!facts.about || measures.details.groups.length > 0);
-  const shown = chipSeen(facts, { inUse: open || hovered || lingering || pinned, namedElsewhere, more: hasMore }) && ready;
+  const shown = chipSeen(facts, { inUse: open || hovered || lingering || pinned, namedElsewhere, more: hasMore }) && ready && !(single && hidden);
   const tones = useBarTones(facts.count, frame, pointed, opened);
   // (where it has anything to say at all: a single geometry neither read from a calculation nor named says nothing - only what goes under it)
   const says = !single || !!facts.about || !!facts.title;
@@ -248,8 +261,8 @@ export function useFramesChip({
     window.addEventListener("pointercancel", up, true);
   };
   // (what the page's regions tell it read as it is now: they are taken up a frame after it renders)
-  const now = useRef({ single, expanded, pinned, hasMore, facts, told });
-  now.current = { single, expanded, pinned, hasMore, facts, told };
+  const now = useRef({ single, expanded, pinned, hasMore, facts, told, of: hides });
+  now.current = { single, expanded, pinned, hasMore, facts, told, of: hides };
   const on: HitHandlers = {
     hover: (_k, p, isOn) => {
       setPart((was) => (isOn ? p : was === p ? null : was));
@@ -269,9 +282,11 @@ export function useFramesChip({
       if (next.fold) setMadeOpen((o) => !o);
     },
     menu: (_k, _p, e) => {
-      const { facts: f, told: t } = now.current;
+      const { facts: f, told: t, of = id == null ? [] : [id] } = now.current;
+      // (those on the page alone: one a set holds elsewhere has nowhere to keep it)
+      const there = store ? of.filter((k) => store.getState().molecules3d.some((m) => m.id === k)) : [];
       store?.getState().setWorkflowView({
-        workflowMenu: { kind: "chip", id, clientX: e.screen.x, clientY: e.screen.y, copy: { all: chipCopy(f, t), energies: chipEnergies(f) } },
+        workflowMenu: { kind: "chip", id, clientX: e.screen.x, clientY: e.screen.y, copy: { all: chipCopy(f, t), energies: chipEnergies(f) }, ...(there.length ? { hides: there } : {}) },
       });
     },
   };
@@ -287,7 +302,7 @@ export function useFramesChip({
       if (now && now.x0 === b.x0 && now.y1 === b.y1) store.getState().setWorkflowView({ chipOver: null });
     };
   }, [opened, read.grown, madeSettled, store]);
-  return { drawn: says && (shown || active), draw, on, raised, zoomed: !single && read.grown > 0, eased: single ? "going" : "whole", heightPx, active };
+  return { drawn: says && !hidden && (shown || active), draw, on, raised, zoomed: !single && read.grown > 0, eased: single ? "going" : "whole", heightPx, active };
 }
 
 /** How long a bar takes to go from one tone to the next, in milliseconds: as its HTML eased its fill (150 ms). */
