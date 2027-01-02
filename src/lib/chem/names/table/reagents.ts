@@ -102,7 +102,7 @@ export const CHARGES: readonly (readonly [string, readonly number[]])[] = [
 ];
 
 /** Metals whose bonds in their simple compounds are to the atoms beside them ("mercury(II) chloride"): an ion is there only where the name says its charge. */
-const ONLY_CHARGED: typeof CHARGES = [
+export const ONLY_CHARGED: typeof CHARGES = [
   ["mercury:Hg palladium:Pd platinum:Pt", [2]],
   ["rhodium:Rh ruthenium:Ru", [3]],
   ["gold:Au", [1, 3]],

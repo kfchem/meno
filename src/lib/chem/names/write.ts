@@ -24,6 +24,7 @@ import { drawnTwoWays, lettersUp, ionWritten, saltWritten, type Charges, type Li
 import { centreKey, likeParts, nearOf, stepInwards, type Link } from "./writeMultiplied";
 import { JOINING } from "./table/centres";
 import { smallNames } from "./writeSimple";
+import { HALIDES } from "./table/simple";
 import { handsMeant } from "./writeHandsMeant";
 import { inositolDrafted } from "./writeInositols";
 import { lipidNamed } from "./writeLipids";
@@ -1654,6 +1655,13 @@ function natural(m: IdentityInput): boolean {
 
 /** The bonds of an atom whose charge is said at the end of the name and left off while the rest is written. */
 const ONE_MORE: Readonly<Record<string, number>> = { N: 4, P: 4, O: 3, S: 3, Se: 3 };
+const HALOGENS = Object.values(HALIDES);
+/** A silane or a germane with halogens and no carbon, "trichlorosilane" (P-61.3.1), its atoms of silicon or of germanium in a row without a charge. */
+const haloHydride = (m: IdentityInput): boolean => {
+  const own = m.atoms.filter((a) => !HALOGENS.includes(a.el));
+  return own.length > 0 && own.length < m.atoms.length && /^(?:Si|Ge)$/.test(own[0].el) && own.every((a) => a.el === own[0].el) && m.bonds.length === m.atoms.length - 1 && m.bonds.every((b) => b.order === 1) && m.atoms.every((a) => !a.charge);
+};
+
 /** What a name cannot say here, told before any is sought. */
 function unsaid(m: IdentityInput, fourOnN: Charges = false): string | null {
   if (!m.atoms.length) return say.noStructure;
@@ -1665,7 +1673,7 @@ function unsaid(m: IdentityInput, fourOnN: Charges = false): string | null {
   if (m.atoms.some((a) => !/^[A-Z][a-z]?$/.test(a.el) || a.el === "R")) return say.noOpen;
   // (a charge and its opposite side by side are one neutral group: nitro)
   if (fourOnN !== "cations" && m.atoms.some((a, i) => a.charge && !m.bonds.some((b) => (b.a === i || b.b === i) && m.atoms[b.a === i ? b.b : b.a].charge === -a.charge!))) return say.noIons;
-  if (!m.atoms.some((a) => a.el === "C")) return say.noParent(m.atoms[0].el);
+  if (!m.atoms.some((a) => a.el === "C") && !haloHydride(m)) return say.noParent(m.atoms[0].el);
   const bonds = m.atoms.map((a) => a.hs ?? 0);
   for (const b of m.bonds) for (const x of [b.a, b.b]) bonds[x] += b.order;
   const wide = (i: number) => /^(S|Se|Te)$/.test(m.atoms[i].el) && !m.atoms[i].charge && bonds[i] === 4;
@@ -1680,6 +1688,8 @@ export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: L
   const made = draftedByRule(input, fourOnN, seen, whole, cage);
   // (heavy water: there is a name, and no way to say the isotopes in it)
   const light = "none" in made && !fourOnN && !seen ? withoutIsotopes(hydrogensFolded(input)) : null;
+  // (no name of a compound without carbon is said to be the preferred one, P-12.2)
+  if ("name" in made && haloHydride(hydrogensFolded(input))) return { ...made, sure: false };
   return light && smallNames(light.plain)?.name ? { none: say.noIsotopes } : made;
 }
 
