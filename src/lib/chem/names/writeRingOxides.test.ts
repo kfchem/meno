@@ -61,3 +61,15 @@ describe("boron, silicon and phosphorus beside benzene and nitrogen (P-25.2.2.4,
     ["C[Si]1(C)C=Cc2ncccc21", "1,1-dimethyl-1H-silolo[3,2-b]pyridine", false],
   ]);
 });
+
+describe("two oxides on nitrogens that are alike without them have the lowest places together (P-14.4), however the ring is drawn", () => {
+  it.each([
+    ["pyrazino[2,3-b]pyrazine 1,5-dioxide", "c1cnc2c([n+]1[O-])ncc[n+]2[O-]", "n1c2[n+]([O-])ccnc2[n+]([O-])cc1", "[O-][n+]1ccnc2[n+]([O-])ccnc12"],
+    ["pyrazino[2,3-b]pyrazine 1,4-dioxide", "c1cnc2c(n1)[n+]([O-])cc[n+]2[O-]", "[O-][n+]1cc[n+]([O-])c2nccnc12"],
+    ["1,2,4,5-tetrazine 1,5-dioxide", "c1n[n+]([O-])c[n+]([O-])n1", "[O-][n+]1ncn[n+]([O-])c1"],
+    ["1,2,4,5-tetrazine 1,4-dioxide", "n1c[n+]([O-])nc[n+]1[O-]", "c1[n+]([O-])nc[n+]([O-])n1"],
+  ])("%s", (name, ...drawn) => {
+    for (const smiles of drawn) expect([smiles, writeName(smilesInput(smiles) as never)]).toMatchObject([smiles, { name, preferred: false }]);
+    expect(read(name)).toContain(key(drawn[0]));
+  });
+});
