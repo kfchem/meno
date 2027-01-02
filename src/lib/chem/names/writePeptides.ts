@@ -2,7 +2,8 @@
  * The name of a chain of amino acids written (P-103.3): each residue as the acyl group of its amino acid, from the N end, with its hand, and the last
  * as the acid, its ester, its amide, its alcohol or its aldehyde (P-103.2.8). Null where a part is no amino acid of the table, a residue has one centre
  * stated and another not, or the chain closes on itself.
- * One amino acid alone is written by the same residues (P-103.1, P-103.2): `aminoAcidWritten`.
+ * One amino acid alone is written by the same residues (P-103.1, P-103.2): `aminoAcidWritten`. Its word without a hand is taken for the L form by many, so
+ * an acid that leaves the hand of one of its own carbons open has none here, nor has anything named on it: its systematic name alone is given.
  *
  * The hand is said of every residue, L too, as the rule's own example has it in full, and ξ of one whose hand is not known (P-103.3.4); and the acid group
  * that acylates where it is not the first.
@@ -11,12 +12,13 @@ import type { IdentityInput } from "../identity";
 import { fragmentOf, type Row } from "./table";
 import { ACID_SIDES, AMINO_ACIDS, AMINO_ACYLS, BOTH_HANDS, NO_ACID_END, UNKNOWN_HAND } from "./table/amino";
 
-/** What the writer of names gives for a group: its name as a prefix, and several of them cited with their places, and whether such places are the lower ones in the order they are cited; the R or S of a centre, and the word for so many alike. */
+/** What the writer of names gives for a group: its name as a prefix, and several of them cited with their places, and whether such places are the lower ones in the order they are cited; the R or S of a centre, whether an atom is a centre that the drawing leaves open, and the word for so many alike. */
 export type Groups = {
   name: (x: number, from: number) => string;
   cited: (items: { locant: string; x: number; from: number; text?: string }[]) => { text: string; order: string[] };
   lower: (p: readonly string[], q: readonly string[]) => number;
   centre: (x: number) => string | undefined;
+  open: (x: number) => boolean;
   times: (n: number) => string;
 };
 type Named = { text: string; residues: number; size?: number };
@@ -40,8 +42,6 @@ function chainWritten(m: IdentityInput, groups: Groups, alone: boolean): string 
   const leaf = (i: number, el: string, order: number) => near[i].filter((n) => n.order === order && m.atoms[n.to].el === el && near[n.to].length === 1);
   /** Whether a carbon ends a chain as an alcohol or an aldehyde: one O and one carbon on it. */
   const ending = (i: number) => m.atoms[i].el === "C" && near[i].length === 2 && leaf(i, "O", 1).length + leaf(i, "O", 2).length === 1 && near[i].some((n) => m.atoms[n.to].el === "C");
-  /** Whether two methyl groups on a carbon leave it no centre: 2-methylalanine. */
-  const alike = (i: number) => leaf(i, "C", 1).length > 1;
   const mixed = m.groups?.[0];
   if (mixed && (mixed.kind !== "and" || m.groups!.length > 1 || m.atoms.some((a, i) => a.tetra && !mixed.atoms.includes(i)))) return null;
 
@@ -79,17 +79,17 @@ function chainWritten(m: IdentityInput, groups: Groups, alone: boolean): string 
   const handOf = (row: Row, way: Map<number, number>): string | null => {
     const hands = (fragmentOf(row).centres ?? []).flatMap((c): number | [] => {
       const is = m.atoms[way.get(c.atom)!].tetra;
-      if (!is) return !alone && alike(way.get(c.atom)!) ? [] : 0;
+      // (a carbon with two groups alike is no centre: 2-methylalanine)
+      if (!is) return groups.open(way.get(c.atom)!) ? 0 : [];
       const mine = c.neighbours.map((n) => way.get(n) ?? -1);
       const now = is.neighbours.map((n) => mine.indexOf(mine.includes(n) ? n : -1));
       return now.reduce((v, a, i) => now.slice(i + 1).reduce((w, b) => (b < a ? -w : w), v), is.volume * c.volume);
     });
-    // (alone, an amino acid whose hands are all left open is said without one)
-    if (alone && hands.every((h) => h === 0)) return "";
+    if (!hands.length) return "";
     if (mixed && hands.every((h) => h === hands[0])) return BOTH_HANDS;
     // (of two centres the word alone says how one stands to the other: isoleucine, threonine)
     if (hands.length === 1 && hands[0] === 0) return UNKNOWN_HAND;
-    return !hands.length ? "" : hands.every((h) => h === 1) ? "L-" : hands.every((h) => h === -1) ? "D-" : null;
+    return hands.every((h) => h === 1) ? "L-" : hands.every((h) => h === -1) ? "D-" : null;
   };
 
   /** The residue whose carboxyl carbon is `c`: an acyl group on `from`, or (`from` null) the last of the chain with its end. */
@@ -130,6 +130,8 @@ function chainWritten(m: IdentityInput, groups: Groups, alone: boolean): string 
     const { atoms } = fragmentOf(row);
     const own = new Set(way.values());
     if ([...own].some((i) => above.has(i))) return null;
+    // (P-103.1.3: the word alone says no hand, and is read as the L form's; no smaller acid's word is taken for it either)
+    if (alone && [...own].some((x) => m.atoms[x].el === "C" && !m.atoms[x].tetra && groups.open(x))) return "stop";
     const hand = handOf(row, way);
     if (hand == null) return null;
     const seen = new Set([...above, ...own]);
