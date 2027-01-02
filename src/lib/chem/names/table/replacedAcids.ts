@@ -74,10 +74,15 @@ function endingsOf(g: Group): Row[] {
 /** The hydrogen is on sulfur first, then on selenium or tellurium, where the name leaves it open, as in the names the table has for one sulfur. */
 const rank = (letters: string) => ["S", "Se", "Te", "O"].indexOf(letters);
 
+/** What is written in place of an acid's O. */
+const WRITTEN: ReadonlySet<string> = new Set(["S", "Se"]);
+
 /** The acyl groups: what is left of each without its OH (P-65.1.7.2.2, P-65.1.7.4.1, P-65.3.2.2.2). */
 function acylOf(g: Group): Row[] {
   return ways(g.doubles).filter((by) => by.some((x) => x !== "O") && !mixed(by)).map((by): Row => ({
-    word: closed(joinedTo(g.stem, affixes(by)), "yl").replace(/(id|hydrazon)yl$/, "$1oyl"), kind: "acyl", structure: drawn(g, by, "").replace(/^\*\[(\w+)\]/, "*[$1H]"), rule: g.at || g.stem === "carbo" ? "P-65.1.7.2.2" : "P-65.3.2.2.2", status: "read", source: "calculated", ...(g.at ? { at: g.at } : {}),
+    word: closed(joinedTo(g.stem, affixes(by)), "yl").replace(/(id|hydrazon)yl$/, "$1oyl"), kind: "acyl", structure: drawn(g, by, "").replace(/^\*\[(\w+)\]/, "*[$1H]"), rule: g.at || g.stem === "carbo" ? "P-65.1.7.2.2" : "P-65.3.2.2.2",
+    // (written of carbon with S or Se for its one O: "ethanethioyl", "benzenecarbothioyl")
+    status: (g.at || g.stem === "carbo") && by.length === 1 && WRITTEN.has(by[0]) ? "preferred" : "read", source: "calculated", ...(g.at ? { at: g.at } : {}),
   }));
 }
 
@@ -90,7 +95,7 @@ const BETWEEN: Row[] = [CARBONO, ...GROUPS.filter((g) => !g.at && g.stem !== "ca
   acylOf(g).map((r): Row => {
     const atoms = [...r.structure!.matchAll(/\[?([A-Z][a-z]?)H?\]?/g)].map((m) => m[1]);
     // (the one that is written, where the group is on a parent: "hydroxycarbonothioyl", P-65.1.5.1, "(methylsulfanyl)carbonothioyl", P-65.6.3.3.7.1)
-    const written = r.structure === "*C(=S)" ? { status: "preferred" as const } : {};
+    const written = /^\*C\(=(?:S|\[Se\])\)$/.test(r.structure!) ? { status: "preferred" as const } : {};
     return { ...r, ...written, kind: "prefix", rule: g.stem === "carbono" ? g.rule : "P-65.3.2.3", needs: "a group", also: { [atoms[0]]: "*" }, locants: ["*", ...atoms.slice(1).map(() => "")] };
   }));
 
@@ -104,7 +109,7 @@ const UNPLACED: Row[] = ([["carboxy", "carbo"], ["sulfo", "sulfono"], ["sulfino"
   }
   return [...made].map(([affix, all]): Row => {
     const [first, ...rest] = [...all].sort((p, q) => rank(p.y) - rank(q.y));
-    return { word: affix + word, kind: "prefix", structure: first.structure, rule: word === "carboxy" ? "P-65.2.1.6" : "P-65.3.2.1", ...(first.structure === "*C(=S)S" ? { status: "preferred", enclosed: true } as const : { status: "read" } as const), source: "calculated", apart: true, ...(rest.length ? { swapped: rest.map(({ structure }) => ({ structure })) } : {}) };
+    return { word: affix + word, kind: "prefix", structure: first.structure, rule: word === "carboxy" ? "P-65.2.1.6" : "P-65.3.2.1", ...(/^\*C\(=(?:S\)S|\[Se\]\)\[SeH\])$/.test(first.structure) ? { status: "preferred", enclosed: true } as const : { status: "read" } as const), source: "calculated", apart: true, ...(rest.length ? { swapped: rest.map(({ structure }) => ({ structure })) } : {}) };
   });
 });
 
@@ -122,7 +127,7 @@ const OF_CARBONIC: Row[] = (() => {
     const amide = z === "NH2", held = HELD.includes(z), stem = amide ? "carbamo" : "carbono";
     // (the place of what is taken is on the last atom of each, that of the acid's hydrogen: for two oxygens "O"; of an amide's two nitrogens the double bond's is N')
     const double = x === "N" ? [amide ? "N'" : "N"] : blank(DOUBLE[x]), placed = (w: string) => [...blank(SINGLE[w]).slice(1), w === "OO" ? "O" : w], other = amide ? ["N"] : held ? blank(SINGLE[z]) : placed(z);
-    if (held && !mixed([x, z])) groups.push({ word: closed(joinedTo(stem, affixes([x, z])), "yl").replace(/(id|hydrazon)yl$/, "$1oyl"), kind: "prefix", structure: `*C(=${DOUBLE[x]})${SINGLE[z]}`, rule: "P-65.2.1.5", status: "read", source: "calculated", locants: ["", ...double, ...other] });
+    if (held && !mixed([x, z])) groups.push({ word: closed(joinedTo(stem, affixes([x, z])), "yl").replace(/(id|hydrazon)yl$/, "$1oyl"), kind: "prefix", structure: `*C(=${DOUBLE[x]})${SINGLE[z]}`, rule: "P-65.2.1.5", status: ((/^(?:F|Cl|Br|I)$/.test(z) ? x === "O" || WRITTEN.has(x) : z === "NH2" && WRITTEN.has(x)) ? "preferred" : "read") as Row["status"], source: "calculated", locants: ["", ...double, ...other] });
     for (const y of ends) {
       const by = [z, x, y], peroxy = by.filter((w) => PEROXY.includes(w));
       if (mixed(by) || (!held && ends.indexOf(z) > ends.indexOf(y)) || !affixes(by)) continue;

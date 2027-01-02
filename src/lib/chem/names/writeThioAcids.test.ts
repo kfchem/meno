@@ -38,3 +38,18 @@ describe("acids with sulfur for oxygen, and their esters", () => {
     expect(writeName(smilesInput(smiles))).toMatchObject({ name });
   });
 });
+
+describe("the acyl groups of acids with sulfur or selenium as prefixes (P-65.1.7.2, P-65.2.1.5)", () => {
+  it.each([
+    ["CCC(=S)c1ccc(cc1)C(=O)O", "4-(propanethioyl)benzoic acid"],
+    ["S=Cc1cccc(c1)C(=O)O", "3-(methanethioyl)benzoic acid"],
+    ["OC(=O)c1cccc(c1)C(=S)C1CCCC1", "3-(cyclopentanecarbothioyl)benzoic acid"],
+    ["OC(=O)c1cccc(c1)C(=[Se])c1ccccc1", "3-(benzenecarboselenoyl)benzoic acid"],
+    ["OC(=O)c1cccc(c1)C(=S)Br", "3-carbonobromidothioylbenzoic acid"],
+    ["OC(=O)c1cccc(c1)C(=O)Cl", "3-carbonochloridoylbenzoic acid"],
+    ["OC(=O)c1cccc(c1)C(=[Se])O", "3-(hydroxycarbonoselenoyl)benzoic acid"],
+    ["OC(=O)c1cccc(c1)C(=[Se])N", "3-carbamoselenoylbenzoic acid"],
+    // (in the chain of the parent =S is a group of its own)
+    ["S=C(c1ccccc1)CC(=O)O", "3-phenyl-3-sulfanylidenepropanoic acid"],
+  ])("%s", (smiles, name) => { const w = writeName(smilesInput(smiles) as never); expect("name" in w && w.name).toBe(name); });
+});

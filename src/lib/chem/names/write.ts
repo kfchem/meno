@@ -471,9 +471,13 @@ class Writer {
       const on = imidic ? all.filter((n) => !(n.order === 2 && this.m.atoms[n.to].el === "N" && this.near[n.to].length === 1 && !this.m.atoms[n.to].charge)) : all;
       if (imidic ? amide != null || all.length - on.length !== 1 || (this.principal?.rank ?? Infinity) >= CLASS.ketone : f.atoms.some((a) => a.el === "N") !== (amide != null)) continue;
       const rest = on.filter((n) => n.order === 1);
-      const oxygens = on.filter((n) => n.order === 2 && this.m.atoms[n.to].el === "O").length;
-      if (rest.length !== 1 || oxygens !== on.length - 1 || oxygens !== f.atoms.filter((a) => a.el === "O").length || !/^[CN]$/.test(this.m.atoms[rest[0].to].el)) continue;
-      const r = rest[0].to;
+      // (on carbon the acid may have S or Se for its O: "ethanethioyl", "benzenecarbothioyl", P-65.1.7.2.2)
+      const twice = (this.m.atoms[x].el === "C" && f.atoms.find((a) => a.el === "S" || a.el === "Se")?.el) || "O";
+      const oxygens = on.filter((n) => n.order === 2 && this.m.atoms[n.to].el === twice && this.near[n.to].length === 1).length;
+      // (the group of one carbon, "methanethioyl", is the chain itself, as formyl has a word of its own)
+      const alone = !rest.length && row.at === "end" && twice !== "O";
+      if ((rest.length !== 1 && !alone) || oxygens !== on.length - rest.length || oxygens !== f.atoms.filter((a) => a.el === twice).length || (!alone && !/^[CN]$/.test(this.m.atoms[rest[0].to].el))) continue;
+      const r = alone ? x : rest[0].to;
       const inRing = this.near[r].some((n) => this.inRing(r, n.to));
       // (the acid of a ring's N: "piperidine-1-sulfonyl")
       if (this.m.atoms[r].el === "N" && !(inRing && this.m.atoms[x].el === "S" && amide == null)) continue;
@@ -483,7 +487,8 @@ class Writer {
       if (!units.length) throw new NoName(say.noRing);
       const named = this.best(units.map((w) => this.unit(w, end ? from : x, row, amide == null ? null : { n: from, acyl: x, on: amide })));
       const l = end ? undefined : this.centres.get(x);
-      if (!l) return { ...named, plain: named.plain && end, sure: named.sure && !imidic };
+      // (in brackets, "4-(ethanethioyl)benzoic acid", P-65.1.5.1)
+      if (!l) return { ...named, plain: named.plain && end && twice === "O", sure: named.sure && !imidic };
       // (the letter of the sulfur stands before its group, P-91.3; beside one of the group's own chain no rule shows the order)
       if (named.marks) throw new NoName(say.noConfiguration);
       return { ...named, text: `(${l})-${named.text}`, plain: false, sure: named.sure && !imidic, hand: { l, bare: named.text } };
@@ -977,7 +982,7 @@ class Writer {
     if (amide) for (const a of [amide.n, amide.acyl, amide.on]) inside.add(a);
     if (amide) spots.push({ atom: amide.n, locant: "N" });
     // (the double bonded oxygen of an acyl group is in its ending)
-    if (acyl && end.at === "end") for (const n of this.near[w.atoms[0]]) if (n.order === 2 && this.m.atoms[n.to].el === "O") inside.add(n.to);
+    if (acyl && end.at === "end") for (const n of this.near[w.atoms[0]]) if (n.order === 2 && /^(?:O|S|Se)$/.test(this.m.atoms[n.to].el)) inside.add(n.to);
     const hung = (a: number) => (from != null ? this.near[a].find((n) => n.to === from) : groups.length ? this.near[a].find((n) => principal.has(n.to) && !w.atoms.includes(n.to)) : undefined);
     const held = new Set(w.atoms.filter((a) => { const n = hung(a); return !!n && (n.order > 1 || this.m.atoms[a].el !== "C" || (fused && this.near[a].filter((o) => w.atoms.includes(o.to)).length > 2)); }));
     const ring = mixed && !own ? this.ringOf(w, held, !end && !groups.length && !w.atoms.some((a) => this.near[a].some((n) => !w.atoms.includes(n.to))) && !this.unsaturated(w).length) : null;
