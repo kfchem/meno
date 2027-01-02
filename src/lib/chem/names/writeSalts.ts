@@ -69,6 +69,8 @@ const PHOSPHANE = full(TABLE.find((r) => r.kind === "parent" && !r.ion && r.stat
 const AZANE = full(TABLE.find((r) => r.kind === "parent" && !r.ion && r.structure === "N" && full(r.word).endsWith(PHOSPHANE.slice(-3)))!.word);
 const WATER = identity(structureOf(TABLE.find((r) => r.kind === "parent" && !r.ion && r.structure === "O")!)).text;
 const HYDRON = TABLE.find((r) => r.kind === "ion" && r.value === 1)!;
+/** The e that an ending which begins with a vowel or y takes away (P-16.7.1), in a spiro name inside its bracket: "...-1'-pyrrolidin]-8-ylium". */
+const LAST_E = /e(?=\]?$)/;
 const YLIUM = TABLE.find((r) => r.kind === "ion" && r.value === 0)!;
 const RAISED = new RegExp(`(?<=\\d)${LAMBDA}5`, "g");
 /**
@@ -355,7 +357,7 @@ function ionBy(m: IdentityInput, draft: Draft, readsAs: ReadsAs, times: Times, t
     if (word) return { word, sure: false };
   }
   for (const name of withAndWithout(made.name)) for (let k = 1; chargeOf(m) === 1 && k <= m.atoms.length; k++) {
-    const word = `${name.replace(/e$/, "")}-${k}-${chargeAt(name, k)}`;
+    const word = `${name.replace(LAST_E, "")}-${k}-${chargeAt(name, k)}`;
     if (!reads(word)) continue;
     const others = m.atoms.filter((a, i) => a.el === "N" && ringed[i] && !held[i]).length;
     // (a charge that two N of a ring share is drawn on one of them: the preferred name has it where the locants are lowest)
@@ -393,7 +395,7 @@ function cationsIn(name: string, charges: number, reads: (word: string) => boole
   for (const word of ends) for (const way of hydronated(word)) if (reads(way.word)) return way.word;
   let tried = 0;
   for (let k = 1; k <= 10; k++) {
-    const word = `${said.replace(/e$/, "")}-${k}-${chargeAt(said, k)}`;
+    const word = `${said.replace(LAST_E, "")}-${k}-${chargeAt(said, k)}`;
     if (reads(word)) return word;
     for (const way of hydronated(word)) {
       if (way.k > 8 || ++tried > MOST_TRIED) break;
@@ -418,7 +420,7 @@ function* hydronated(word: string): Generator<{ word: string; k: number; at: num
   const ends = [...word.matchAll(/[a-z]-\d+(?:,\d+)*-(?=[a-z])/g)].map((x) => x.index! + 1).reverse();
   for (let k = 1, n = 0; n < MOST_TRIED; k++) for (const at of ends.length ? ends : [0]) {
     if (!at || ++n > MOST_TRIED) return;
-    yield { word: `${word.slice(0, at).replace(/e$/, "")}-${k}-${chargeAt(word.slice(0, at), k)}${word.slice(at)}`, k, at: ends[0] - at };
+    yield { word: `${word.slice(0, at).replace(LAST_E, "")}-${k}-${chargeAt(word.slice(0, at), k)}${word.slice(at)}`, k, at: ends[0] - at };
   }
 }
 
@@ -513,7 +515,7 @@ function onNitride(m: IdentityInput, at: number, draft: Draft, reads: (word: str
     return word && reads(word) ? { word, sure: false } : null;
   }
   for (let k = 1; k <= m.atoms.length; k++) {
-    const word = `${made.name.replace(/e$/, "")}-${k}-${IDE}`;
+    const word = `${made.name.replace(LAST_E, "")}-${k}-${IDE}`;
     if (reads(word)) return { word, sure: false };
   }
   return null;

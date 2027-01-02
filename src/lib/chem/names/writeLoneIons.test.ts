@@ -64,12 +64,18 @@ describe("a silane or a germane with halogens and no carbon", () => {
     ["Cl[SiH](Cl)Cl", "trichlorosilane"], ["Cl[SiH2]Cl", "dichlorosilane"], ["I[SiH3]", "iodosilane"], ["Br[SiH](Cl)F", "bromo(chloro)(fluoro)silane"], ["Cl[GeH](Cl)Cl", "trichlorogermane"],
     ["Cl[SiH2][SiH3]", "chlorodisilane"], ["Cl[SiH](Cl)[SiH3]", "1,1-dichlorodisilane"], ["Cl[SiH2][SiH2]Cl", "1,2-dichlorodisilane"], ["[SiH3][SiH](Cl)[SiH3]", "2-chlorotrisilane"],
     ["Cl[Si](Cl)(Cl)[Si](Cl)(Cl)Cl", "hexachlorodisilane"],
+    // (P-14.3.4.3 has the first, P-21.2.3.1 the word)
+    ["[SiH3]O[SiH2]Cl", "chlorodisiloxane"], ["Cl[Si](Cl)(Cl)O[Si](Cl)(Cl)Cl", "hexachlorodisiloxane"], ["Br[SiH2]O[SiH2]Cl", "1-bromo-3-chlorodisiloxane"], ["Cl[SiH](Cl)O[SiH2]Br", "3-bromo-1,1-dichlorodisiloxane"],
+    ["[SiH3]O[SiH3]", "disiloxane"],
   ])("%s is %s, not said to be preferred", (smiles, name) => {
     expect(written(smiles)).toEqual([[name, false]]);
     expect(reads(name)).toEqual([identity(smilesInput(smiles)).text]);
   });
   it("one with carbon is said to be preferred as before", () => expect(written("C[SiH](Cl)Cl")).toEqual([["dichloro(methyl)silane", true]]));
   it("two kinds of atoms in the row, or another atom on it, have no name", () => {
-    for (const s of ["Cl[SiH2][GeH3]", "FB(F)[SiH3]", "Cl[SiH2]O"]) expect(written(s), s).toMatch(/does not name/);
+    for (const s of ["Cl[SiH2][GeH3]", "FB(F)[SiH3]", "Cl[SiH2]O", "Cl[SiH2]O[SiH2]O", "Cl[SiH2]O[GeH3]"]) expect(written(s), s).toMatch(/does not name/);
+  });
+  it("the refusal says the atom the compound is built on, not a halogen or an O that the structure begins with", () => {
+    for (const [s, el] of [["ClO[SiH3]", "Si"], ["ClP(Cl)P(Cl)Cl", "P"], ["O[Si](Cl)(Cl)Cl", "Si"], ["ClOOCl", "oxygen"]]) expect(written(s), s).toMatch(new RegExp(`built on ${el} yet`));
   });
 });
