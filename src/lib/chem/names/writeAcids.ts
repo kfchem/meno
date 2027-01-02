@@ -189,7 +189,9 @@ function mononuclear(m: IdentityInput, near: Near, x: number, like: (change: Cha
   // (phosphorus with N, Cl or S on it has no word as a group here: beside a senior class it stays what it is without one. Of boron only
   // the acid's own group is built, P-67.1.4.2)
   const own = el(x) !== "B" || (groups.length === 1 && !esters.length);
-  const group = amides.length || chlorides.length || cyanides.length || thio.length ? { seen: m, before: after + 1 } : own ? { seen: like(new Map([[x, { el: "Ge", hs: 0 }], ...hidden])), before } : undefined;
+  // (an ester of an amide of phosphorus beside one of a carboxylic acid: that acid's is the parent, P-41, and the phosphorus is in a group on its nitrogen)
+  const amidic = el(x) === "P" && amides.length > 0 && esters.length > 0 && !kept;
+  const group = chlorides.length || cyanides.length || thio.length || (amides.length && !amidic) ? { seen: m, before: after + 1 } : own ? { seen: like(new Map([[x, { el: "Ge", hs: 0 }], ...hidden])), before } : undefined;
   return { ...(unsure ? { unsure: true as const } : {}), word: oxide ? (el(x) === "P" ? PHOSPHANE_OXIDE : ARSANE_OXIDE) : word, esters, kept, on: [{ atom: x, groups: groups.map((n) => n.to) }, ...amides.map(({ to: atom }) => ({ atom, groups: near[atom].filter((n) => n.to !== x).map((n) => n.to) }))], room: amides.length > 2 ? 6 : 0, seen, after, group, ...(amides.length ? { letters: true as const } : {}), ...(thio.length ? { onOxygen: true as const } : {}) };
 }
 

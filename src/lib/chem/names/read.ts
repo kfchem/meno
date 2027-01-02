@@ -98,6 +98,12 @@ function insideWhole(typed: string): string | null {
   for (const c of m[3]) if ((deep += /[([{]/.test(c) ? 1 : /[)\]}]/.test(c) ? -1 : 0) === 0) return null;
   return deep === 1 ? m[1] + m[3] : null;
 }
+/** A letter before brackets round all the words of an ester with its places on O and S, moved to the acid's own word, which it is of: "sodium (R)-(O-methyl O-phenyl phosphorothioate)" (P-93.2.4). Null for any other. */
+function beforeAcid(typed: string): string | null {
+  const inside = insideWhole(typed);
+  const m = inside === null ? null : /^((?:.* )?)(\([RS]\)-)((?:[OS]-[^ ]+ )+)([^ ]+)$/.exec(inside);
+  return m && m[1] + m[3] + m[2] + m[4];
+}
 function readAsked(typed: string): NameRead {
   // (each table, as any object of the language, answers to these)
   const own = /constructor|__proto__/i.exec(typed);
@@ -110,6 +116,9 @@ function readAsked(typed: string): NameRead {
   const inside = "stopped" in first ? insideWhole(typed) : null;
   const opened = inside === null ? null : readAsked(inside);
   if (opened && "readings" in opened) return opened;
+  const moved = "stopped" in first ? beforeAcid(typed) : null;
+  const placed = moved === null ? null : readAsked(moved);
+  if (placed && "readings" in placed) return placed;
   const plain = withoutStops(typed);
   const low = "stopped" in first ? fromCapitals(plain) ?? (plain === typed ? null : plain) : null;
   const again = low === null ? first : inWords(low);

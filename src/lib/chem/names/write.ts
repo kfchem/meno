@@ -13,7 +13,7 @@ import { CLASS, groupsOf, type Group } from "../perception/locantGroups";
 import { readName } from "./read";
 import { PHOSPHORUS_GROUPS } from "./table/others";
 import { alikeAcids, alikeEsters, atomParents, withSulfonic, type Alike, type AtomParent } from "./writeAcids";
-import { HELD_TWICE, KEPT_HYDROGEN, METHYLENE_WITH_GROUPS, SULFONIC_ENDING } from "./table/others";
+import { HELD_TWICE, KEPT_HYDROGEN, METHYLENE_WITH_GROUPS, PHOSPHANE_OXIDE, SULFONIC_ENDING } from "./table/others";
 import { NUMBER_FIRST } from "./table/lipids";
 import { ofSeniorAcid } from "./writeEsters";
 import { hydrideUnsettled } from "./writeHydrides";
@@ -1559,7 +1559,13 @@ class Writer {
       .map((its) => ({ its, set: its.map((i) => Number(i.locant.slice(1))).sort((a, b) => a - b), order: [...its].sort((a, b) => byLetters(a.part, b.part) || byLocant(a.locant, b.locant)).map((i) => Number(i.locant.slice(1))) }))
       .sort((a, b) => (row ? compare(a.set, b.set) || compare(a.order, b.order) : 0)).map((w) => w.its);
     const placed = p.onOxygen || (row > 0 && !(p.kept === 0 && esters.every((e) => e.part.text === esters[0].part.text)));
-    return { name: (esters.length ? `${apart(esters, placed ? "always" : false)} ` : "") + (p.kept ? `${times(p.kept, false)}${KEPT_HYDROGEN} ` : "") + text + (text && /^\W/.test(p.word) ? "-" : "") + p.word, sure: !p.unsure && !rowed && [...items, ...esters].every((i) => i.part.sure) };
+    const own = text + (text && /^\W/.test(p.word) ? "-" : "") + p.word;
+    // (the letter of phosphorus: before the oxide's name, P-93.2.3, and before the whole of an acid's own words, which are in brackets, P-93.2.4)
+    const letter = row || this.m.atoms[p.on[0].atom].el !== "P" ? undefined : this.centres.get(p.on[0].atom);
+    const said = !letter ? own : `(${letter})-${p.word === PHOSPHANE_OXIDE ? own : bracketed(own)}`;
+    // (the rules show it of an ester whose acid has groups of carbon alone)
+    const shown = !letter || p.word === PHOSPHANE_OXIDE || (esters.length > 0 && items.length > 0 && !p.letters && !p.onOxygen);
+    return { name: (esters.length ? `${apart(esters, placed ? "always" : false)} ` : "") + (p.kept ? `${times(p.kept, false)}${KEPT_HYDROGEN} ` : "") + said, sure: !p.unsure && !rowed && shown && [...items, ...esters].every((i) => i.part.sure) };
   }
 }
 
