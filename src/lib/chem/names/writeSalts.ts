@@ -130,10 +130,17 @@ function chargedFirst(m: IdentityInput, charged: readonly number[], ringed: read
   const own = new Set(every.flatMap((g) => (g.rank === CLASS.carbonicAcid && g.atoms.some((x) => charged.includes(x)) ? g.atoms : [])));
   const others = every.filter((g) => !g.atoms.some((x) => charged.includes(x) || own.has(x)));
   const out = new Set(others.flatMap((g) => g.atoms.filter((x) => !ringed[x] && (m.atoms[x].el !== "C" || (x === g.carbon && (g.rank === CLASS.carboxylicAcid || g.rank === CLASS.nitrile))))));
+  let unsettled = false;
+  // (the hydroxy of an oxime goes with its N: "(hydroxyimino)methyl", P-68.3.1.1.2)
+  for (const b of m.bonds) for (const [n, o] of [[b.a, b.b], [b.b, b.a]]) if (out.has(n) && m.atoms[n].el === "N" && m.atoms[o].el === "O" && !ringed[o] && !charged.includes(o)) {
+    out.add(o);
+    // (of an amide with a hydroxy on its N the prefix, "hydroxycarbamoyl", is not settled here)
+    if (!m.bonds.some((d) => d.order === 2 && (d.a === n || d.b === n))) unsettled = true;
+  }
   const more = m.atoms.map(() => 0);
   // (carboxy and cyano are groups with their carbon, P-65.1.2.2.3: that one is out of the chain too)
   // (a =O on a ring changes where the ring has its hydrogen, which the likeness does not show)
-  let all = others.every((g) => g.rank > CLASS.imine || g.atoms.some((x) => out.has(x)));
+  let all = !unsettled && others.every((g) => g.rank > CLASS.imine || g.atoms.some((x) => out.has(x)));
   for (const b of m.bonds) for (const [x, c] of [[b.a, b.b], [b.b, b.a]]) if (out.has(x) && !out.has(c)) { more[c] += b.order - 1; if (b.order > 1 && ringed[c]) all = false; }
   // (an amino acid's ion has a name of its own, P-103.2.4.2, which is not written)
   const beside = (x: number) => m.bonds.flatMap((b) => (b.a === x ? [b.b] : b.b === x ? [b.a] : []));
@@ -282,7 +289,7 @@ function ionBy(m: IdentityInput, draft: Draft, readsAs: ReadsAs, times: Times, t
   const reads = (word: string) => readsAs(m, word);
   const same = identity(m).text;
   const row = SALT.find((r) => identity(structureOf(r)).text === same) ?? TABLE.find((r) => r.ion && r.kind === "functional" && r.status === "preferred" && identity(structureOf(r)).text === same);
-  if (row) return { word: row.word, row, sure: row.status === "preferred" };
+  if (row) return { word: full(row.word), row, sure: row.status === "preferred" };
   const held = m.atoms.map((a, i) => !!a.charge && !m.bonds.some((b) => (b.a === i && m.atoms[b.b].charge) || (b.b === i && m.atoms[b.a].charge)));
   const four = m.atoms.some((a, i) => held[i] && a.charge === 1 && !a.hs);
   const charged = m.atoms.flatMap((_, i) => (held[i] ? [i] : []));
@@ -483,21 +490,32 @@ function onNitride(m: IdentityInput, at: number, draft: Draft, reads: (word: str
   return null;
 }
 
+/** The charges beside each atom. */
+const chargesBeside = (m: IdentityInput): number[][] => m.atoms.map((_, i) => m.bonds.flatMap((b) => (b.a === i ? [m.atoms[b.b].charge ?? 0] : b.b === i ? [m.atoms[b.a].charge ?? 0] : [])));
+/** A charge beside another that it does not cancel, as on a metal and what it holds, or in a peroxide: no one atom has it. */
+const chargeShared = (m: IdentityInput): boolean => { const near = chargesBeside(m); return m.atoms.some((a, i) => a.charge && !near[i].includes(-a.charge) && near[i].some((c) => c !== 0)); };
+
+/** An ion by every way there is, in the order in which they are tried; `reads` with "exact" takes no number of the charge behind the word. */
+function anyIon(m: IdentityInput, draft: Draft, reads: (word: string, exact?: true) => boolean, readsAs: ReadsAs, times: Times, ofClass: boolean): Named | null {
+  if (chargeShared(m)) return null;
+  const near = chargesBeside(m);
+  const charge = chargeOf(m);
+  const signs = new Set(m.atoms.map((a, i) => (near[i].some((c) => c !== 0) ? 0 : Math.sign(a.charge ?? 0))));
+  const nitride = m.atoms.findIndex((a, i) => a.el === "N" && a.charge === -1 && near[i].every((c) => !c));
+  return (signs.has(1) && signs.has(-1) ? (charge > 0 ? null : zwitterionNamed(m, draft, reads, times)) : ionNamed(m, draft, readsAs, times)) ?? (near.every((_, i) => !m.atoms[i].charge || i === nitride || near[i].includes(-m.atoms[i].charge!)) && nitride >= 0 ? onNitride(m, nitride, draft, (word) => reads(word, true)) : null) ?? severalKinds(m, draft, reads, times, ofClass);
+}
+
 /** An ion alone, or a zwitterion, by a name that is read back as it. */
 export function ionWritten(m: IdentityInput, draft: Draft, times: Times, ofClass = false): { name: string; sure: boolean } | { none: string } {
   if (m.groups?.length) return { none: say.noConfiguration };
-  // (a charge beside another that it does not cancel, as on a metal and what it holds, or in a peroxide: no one atom has it)
-  const near = m.atoms.map((_, i) => m.bonds.flatMap((b) => (b.a === i ? [m.atoms[b.b].charge ?? 0] : b.b === i ? [m.atoms[b.a].charge ?? 0] : [])));
-  if (m.atoms.some((a, i) => a.charge && !near[i].includes(-a.charge) && near[i].some((c) => c !== 0))) return { none: say.noIons };
+  if (chargeShared(m)) return { none: say.noIons };
   const key = identity(m).text;
   const same = (word: string) => { const r = readName(word); return "readings" in r && ((r.readings.length === 1 && r.readings[0].identity === key) || drawnTwoWays(r.readings, m)); };
   const charge = chargeOf(m);
-  const signs = new Set(m.atoms.map((a, i) => (near[i].some((c) => c !== 0) ? 0 : Math.sign(a.charge ?? 0))));
   // (the word for an ester's anion is a part of many names: the charge is said behind it, P-65.6.2.3.2)
   const number = charge && `(${Math.abs(charge)}${charge < 0 ? "-" : "+"})`;
   const reads = (word: string, exact?: true) => same(word) || (!exact && charge < 0 && same(word + number));
-  const nitride = m.atoms.findIndex((a, i) => a.el === "N" && a.charge === -1 && near[i].every((c) => !c));
-  const ion = (signs.has(1) && signs.has(-1) ? (charge > 0 ? null : zwitterionNamed(m, draft, reads, times)) : ionNamed(m, draft, (_, word, exact) => reads(word, exact), times)) ?? (near.every((_, i) => !m.atoms[i].charge || i === nitride) && nitride >= 0 ? onNitride(m, nitride, draft, (word) => reads(word, true)) : null) ?? severalKinds(m, draft, reads, times, ofClass);
+  const ion = anyIon(m, draft, reads, (_, word, exact) => reads(word, exact), times, ofClass);
   if (!ion) return { none: say.noIons };
   return same(ion.word) ? { name: ion.word, sure: ion.sure } : same(ion.word + number) ? { name: ion.word + number, sure: false } : { none: say.noIons };
 }
@@ -549,7 +567,7 @@ export function saltWritten(m: IdentityInput, draft: Draft, times: Times): { nam
       const ions = r.readings.flatMap((x) => partsOf(x.input).filter((p) => chargeOf(p) === k.charge).slice(0, 1)).map((input) => ({ input, identity: identity(input).text }));
       return drawnTwoWays(ions, ion);
     };
-    return { k, ion: ionNamed(k.m, draft, reads, times) };
+    return { k, ion: organic(k) ? anyIon(k.m, draft, (word) => reads(k.m, word), reads, times, false) : ionNamed(k.m, draft, reads, times) };
   });
   if (named.some((x) => !x.ion)) return { none: say.noIons };
   const said = named.map(({ k, ion }) => {

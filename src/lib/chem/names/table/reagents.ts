@@ -108,26 +108,35 @@ const ONLY_CHARGED: typeof CHARGES = [
   ["gold:Au", [1, 3]],
 ];
 
+/** What is written too, and not said to be preferred. */
+const general = { status: "general" } as const;
+/** Metals whose ion has one charge only, which the name of a salt then leaves out: first in the list, as the first word is the one written. Of every other the charge is written, "iron(3+)" (IR-5.4.2.2). */
+const ONE_CHARGE: ReadonlyMap<string, string> = new Map([["rubidium", "[Rb+]"], ["silver", "[Ag+]"], ["barium", "[Ba+2]"], ["strontium", "[Sr+2]"], ["cadmium", "[Cd+2]"], ["zinc", "[Zn+2]"], ["aluminium", "[Al+3]"]]);
+
 const IONS: Row[] = [
-  ...([["silver", "[Ag+]"], ["barium", "[Ba+2]"], ["strontium", "[Sr+2]"], ["cadmium", "[Cd+2]"], ["zinc", "[Zn+2]"], ["ferrous", "[Fe+2]"], ["ferric", "[Fe+3]"], ["cuprous", "[Cu+]"], ["cupric", "[Cu+2]"]] as const).map(([w, s]) =>
+  ...[...ONE_CHARGE].map(([w, s]) => old(w, "salt", s, "P-65.6.2.1", undefined, { ion: "cation", ...general })),
+  ...([["aluminum", "[Al+3]"], ["ferrous", "[Fe+2]"], ["ferric", "[Fe+3]"], ["cuprous", "[Cu+]"], ["cupric", "[Cu+2]"]] as const).map(([w, s]) =>
     old(w, "salt", s, "P-77.1.1", undefined, { ion: "cation" }),
   ),
   // (a metal with its charge, or with the oxidation number that is the same for an ion of one atom: "iron(3+)", "iron(iii)")
   ...[...CHARGES, ...ONLY_CHARGED].flatMap(([metals, charges], row) => metals.split(" ").flatMap((m) => {
     const [word, el] = m.split(":");
-    return charges.flatMap((n) => [...(row < CHARGES.length ? [`${word}(${"i".repeat(n)})`] : []), `${word}(${n}+)`].map((w) => old(w, "salt", `[${el}+${n > 1 ? n : ""}]`, "P-77.1.1", undefined, { ion: "cation" })));
+    return charges.flatMap((n) => [...(row < CHARGES.length ? [`${word}(${"i".repeat(n)})`] : []), `${word}(${n}+)`].map((w) => old(w, "salt", `[${el}+${n > 1 ? n : ""}]`, "P-77.1.1", undefined, { ion: "cation", ...(w.endsWith("+)") ? general : {}) })));
   })),
-  old("thiosulfat(e)", "salt", "[O-]S(=O)(=S)[O-]", "P-77.1.1", undefined, { ion: "anion", apart: true }),
+  ...([["thiosulfat(e)", "[O-]S(=O)(=S)[O-]"], ["sulfit(e)", "[O-]S(=O)[O-]"], ["hydrogen sulfit(e)", "OS(=O)[O-]"], ["selenat(e)", "[O-][Se](=O)(=O)[O-]"], ["selenit(e)", "[O-][Se](=O)[O-]"], ["nitrit(e)", "[O-]N=O"], ["sulfid(e)", "[S-2]"],
+    ["arsenat(e)", "[O-][As](=O)([O-])[O-]"], ["hydrogen arsenat(e)", "O[As](=O)([O-])[O-]"], ["dihydrogen arsenat(e)", "O[As](=O)(O)[O-]"]] as const).map(([w, s]) =>
+    old(w, "salt", s, "P-77.1.1", undefined, { ion: "anion", apart: true, ...general }),
+  ),
   // ("bisulfite" and the like are in the nomenclature of inorganic compounds "hydrogen sulfite", IR-8.5; "pyro" and "meta" are older words for the acid less water)
-  ...([["sulfit(e)", "[O-]S(=O)[O-]"], ["hydrogen sulfit(e)", "OS(=O)[O-]"], ["bisulfit(e)", "OS(=O)[O-]"], ["disulfit(e)", "[O-]S(=O)S(=O)(=O)[O-]"], ["metabisulfit(e)", "[O-]S(=O)S(=O)(=O)[O-]"], ["pyrosulfit(e)", "[O-]S(=O)S(=O)(=O)[O-]"],
+  ...([["bisulfit(e)", "OS(=O)[O-]"], ["disulfit(e)", "[O-]S(=O)S(=O)(=O)[O-]"], ["metabisulfit(e)", "[O-]S(=O)S(=O)(=O)[O-]"], ["pyrosulfit(e)", "[O-]S(=O)S(=O)(=O)[O-]"],
     ["dithionit(e)", "[O-]S(=O)S(=O)[O-]"], ["hydrosulfit(e)", "[O-]S(=O)S(=O)[O-]"], ["persulfat(e)", "[O-]S(=O)(=O)OOS(=O)(=O)[O-]"], ["peroxydisulfat(e)", "[O-]S(=O)(=O)OOS(=O)(=O)[O-]"], ["chromat(e)", "[O-][Cr](=O)(=O)[O-]"], ["permanganat(e)", "[O-][Mn](=O)(=O)=O"],
     ["hypochlorit(e)", "[O-]Cl"], ["chlorit(e)", "[O-]Cl=O"], ["chlorat(e)", "[O-]Cl(=O)=O"], ["bromat(e)", "[O-]Br(=O)=O"], ["iodat(e)", "[O-]I(=O)=O"], ["periodat(e)", "[O-]I(=O)(=O)=O"], ["cyanat(e)", "[O-]C#N"],
     ["orthophosphat(e)", "[O-]P(=O)([O-])[O-]"], ["pyrophosphat(e)", "[O-]P(=O)([O-])OP(=O)([O-])[O-]"], ["edetat(e)", "[O-]C(=O)CN(CCN(CC(=O)[O-])CC(=O)[O-])CC(=O)[O-]"]] as const).map(([w, s]) =>
     old(w, "salt", s, "P-77.1.1", undefined, { ion: "anion", apart: true }),
   ),
-  old("phosphat(e)", "salt", "[O-]P(=O)([O-])[O-]", "P-67.1.3.1", undefined, { ion: "anion", apart: true }),
-  old("hydrogen phosphat(e)", "salt", "OP(=O)([O-])[O-]", "P-67.1.3.1", undefined, { ion: "anion", apart: true }),
-  old("dihydrogen phosphat(e)", "salt", "OP(=O)(O)[O-]", "P-67.1.3.1", undefined, { ion: "anion", apart: true }),
+  old("phosphat(e)", "salt", "[O-]P(=O)([O-])[O-]", "P-67.1.3.1", undefined, { ion: "anion", apart: true, ...general }),
+  old("hydrogen phosphat(e)", "salt", "OP(=O)([O-])[O-]", "P-67.1.3.1", undefined, { ion: "anion", apart: true, ...general }),
+  old("dihydrogen phosphat(e)", "salt", "OP(=O)(O)[O-]", "P-67.1.3.1", undefined, { ion: "anion", apart: true, ...general }),
 ];
 
 export const REAGENTS: Row[] = [...HALIDES, ...SILICON_BORON, ...RINGS, ...AZAINDOLES, ...OTHERS, ...GROUPS, ...SULFONATES, ...IONS];
