@@ -1609,6 +1609,24 @@ export function setMagnified3d(doc: WorkspaceDocument, ids: readonly number[], k
   );
 }
 
+/** The chips under molecules in 3D hidden, or shown again - of one of a stack, whose chip is the stack's, for all of the stack: it stays as it is whichever the stack shows. */
+export function setChipHidden3d(doc: WorkspaceDocument, ids: readonly number[], hidden: boolean): WorkspaceDocument {
+  const all = doc.molecules3d ?? [];
+  const given = new Set(ids);
+  const stacks = new Set(all.flatMap((m) => (given.has(m.id) && m.stack && !m.stack.spread ? [m.stack.id] : [])));
+  return all
+    .filter((m) => given.has(m.id) || (m.stack && !m.stack.spread && stacks.has(m.stack.id)))
+    .reduce(
+      (d, { id }) =>
+        withMolecule3d(d, id, (m) => {
+          if (!!m.chipHidden === hidden) return m;
+          const { chipHidden: _was, ...rest } = m;
+          return hidden ? { ...rest, chipHidden: true as const } : rest;
+        }),
+      doc,
+    );
+}
+
 /** Molecules in 3D drawn in the 3D style's primary look, or its secondary. */
 export function setLook3d(doc: WorkspaceDocument, ids: readonly number[], look: Look3D): WorkspaceDocument {
   return ids.reduce(

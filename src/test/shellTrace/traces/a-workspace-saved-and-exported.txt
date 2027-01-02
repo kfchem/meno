@@ -3,14 +3,14 @@ plugin:dialog|save {"options":{"title":"Save workspace","defaultPath":"workspace
 page_saving {"name":"ethane.meno"}
 file_now {"path":"/work/ethane.meno"}
 true_path_of {"path":"/work/ethane.meno"}
-write_document {"bytes":1768,"sha256":"124b3ec68e6b2a8147ff1f37f8d125f8061dfddca7429c5dc153cfcd16b6fa0f"} {"headers":{"path":"%2Fwork%2Fethane.meno"}}
+write_document {"bytes":1788,"sha256":"766f017adf90bb4ee3629c8634512f158107272d32d61bda3a05405a850fc36f"} {"headers":{"path":"%2Fwork%2Fethane.meno"}}
 true_path_of {"path":"/work/ethane.meno"}
 page_files {"paths":[],"tried":[],"told":1,"page":"k4ujaio0-i"}
 # Save again
 page_saving {"name":"ethane.meno"}
 file_now {"path":"/work/ethane.meno"}
 true_path_of {"path":"/work/ethane.meno"}
-write_document {"bytes":1768,"sha256":"124b3ec68e6b2a8147ff1f37f8d125f8061dfddca7429c5dc153cfcd16b6fa0f"} {"headers":{"path":"%2Fwork%2Fethane.meno"}}
+write_document {"bytes":1788,"sha256":"766f017adf90bb4ee3629c8634512f158107272d32d61bda3a05405a850fc36f"} {"headers":{"path":"%2Fwork%2Fethane.meno"}}
 true_path_of {"path":"/work/ethane.meno"}
 # Export as SVG
 plugin:dialog|save {"options":{"title":"Export","defaultPath":"/work/ethane.svg","filters":[{"name":"SVG picture","extensions":["svg"]}]}}

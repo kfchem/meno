@@ -61,6 +61,8 @@ export type SymmetryInput = ChemGraph & {
    * holds, so it has to stop where it did then.
    */
   atomByAtom?: true;
+  /** No centre's hand taken to say another's that its rings tie to it, as versions to 0.1.39 took none (../identity `identityUntied`). */
+  untied?: true;
 };
 
 const adjacency = (input: SymmetryInput) => {

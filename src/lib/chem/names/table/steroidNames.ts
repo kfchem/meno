@@ -45,6 +45,15 @@ export const STEROID_NAMES: Readonly<Record<string, SteroidName>> = {
   campesterol: s("campest-5-en", "3beta"),
   "7-dehydrocholesterol": s("cholesta-5,7-dien", "3beta"),
   cholestanol: s("cholestan", "3beta", "", A),
+  // (the sterols hydrogenated, 5alpha, and the one of 5beta; without its places the ending alone would say any carbon)
+  campestanol: s("campestan", "3beta", "", A),
+  ...Object.fromEntries(["stigmastanol", "sitostanol", "beta-sitostanol"].map((w) => [w, s("stigmastan", "3beta", "", A)])),
+  ergostanol: s("ergostan", "3beta", "", A),
+  coprostanol: s("cholestan", "3beta", "", B),
+  // (the 16-enes by the names they are known by)
+  androstenone: s("androst-16-en", "", "3", A),
+  androstenol: s("androst-16-en", "3alpha", "", A),
+  androstadienone: s("androsta-4,16-dien", "", "3"),
   // (the lactol, as the table has it: not the aldehyde it opens to)
   aldosterone: s("pregn-4-en", "18 21", "3 20", { before: "11beta,18-epoxy-" }),
   androsterone: s("androstan", "3alpha", "17", A),
@@ -87,6 +96,7 @@ export const STEROID_ACIDS: Readonly<Record<string, SteroidName>> = {
   deoxychol: s("cholan-24-o", "3alpha 12alpha", "", B),
   ursodeoxychol: s("cholan-24-o", "3alpha 7beta", "", B),
   chenodeoxychol: s("cholan-24-o", "3alpha 7alpha", "", B),
+  hyodeoxychol: s("cholan-24-o", "3alpha 6alpha", "", B),
   lithochol: s("cholan-24-o", "3alpha", "", B),
 };
 /** The group a sterol's name makes (note 2 of 3S-4.3), and the sterol. */
@@ -97,7 +107,7 @@ export const ESTER_WORDS: Readonly<Record<string, string>> = { enanthate: "hepta
 export const CHANGES_PARENT = /hydro(?!xy|per)|deoxy|homo|seco|cyclo(?!prop|but|pent|hex|hept|oct)|abeo|keto|iso(?!prop|but|pent|hex)|ent-|des-|retro/;
 /** The words the semisystematic name is put together with: how many, the groups, and the ester whose place the table has. */
 export const MANY = ["", "", "di", "tri", "tetra", "penta"];
-export const GROUPS = { oh: "hydroxy", o: "oxo" };
+export const GROUPS = { oh: "hydroxy", o: "oxo", acid: "sulfo" };
 export const PLACED_ESTER = "acetate";
 export const OLDER_SPELLING: [RegExp, string] = [/oestr(?=adiol|iol|one)/g, "estr"];
 export const INVERTED = "epi";

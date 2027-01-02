@@ -6,6 +6,8 @@ import type { Row } from "../table";
 
 /** The letters of a side chain's carbons from its principal group to the ring, a carbon of that group itself without one (P-15.6.1.2), and as they are typed. */
 export const GREEK: Record<string, string> = { alpha: "\u03b1", beta: "\u03b2", gamma: "\u03b3", delta: "\u03b4" };
+/** The places of a name that may be spelled: the letters of a chain, and the three of a benzene ring (P-14.3.1). */
+export const SPELLED_PLACES: Readonly<Record<string, string>> = { ...GREEK, ortho: "o", meta: "m", para: "p" };
 const lettered = (structure: string): string[] => {
   const chain = Object.values(GREEK).slice(0, /^C*(?![(#])/.exec(structure)![0].length).reverse();
   return structure.match(/Cl|Br|[CNOS]/g)!.map((_, i) => chain[i] ?? "");

@@ -46,12 +46,11 @@ describe("names as labels have them", () => {
   it.each([
     ["L-(-)-tartaric acid", 'Hand and sign do not go together: "L-tartaric acid" is the (+) one.'],
     ["D-(-)-glucose", 'Hand and sign do not go together: "D-glucose" is the (+) one.'],
-    ["morphine 6-sulfate", '"morphine" is a name'],
     ["diacetylmorphine", '"morphine" is a name'],
     ["N-methylmorphine", '"morphine" is a name'],
-    ["1-methyladenosine", "The nitrogen at 1"],
-    ["7-methylguanosine", "The nitrogen at 7"],
-    ["deoxyadenosine", "which oxygen of the sugar"],
+    ["3-methyladenosine", "The nitrogen at 3"],
+    ["3-methylguanosine", "The nitrogen at 3"],
+    ["trideoxyadenosine", "which oxygen of the sugar"],
   ])("%s is not read, and why is said", (name, why) => expect(read(name)).toContain(why));
 
   it("an ester of an OH that the name puts on a steroid", () => {

@@ -359,7 +359,7 @@ model could ask the person instead.
 - `ask`: a question put to the person by one structure in scope, answered by the atom they pick in it, by the name `read` and `put` give it - or none. The person picks, never the tool.
 
 **To change**
-- Put a structure, from SMILES, inside the frame and clear of what is there; put an arrow, a plus or a text sheet (`put`).
+- Put a structure, from SMILES - with the block after it that says both hands, or one or the other (docs/FILE-IO.md, *The block between bars after a SMILES*) -, inside the frame and clear of what is there; put an arrow, a plus or a text sheet (`put`).
 - Delete atoms, bonds, structures, reaction arrows, "+" signs, words, arrows between atoms and orbitals, and a workflow's steps, sets and wires (`change`'s `delete`); move structures or atoms, orbitals on none of them, steps and sets (`move`); turn a structure, or turn it over (`turn`); bring things to the front or send them to the back (`layer`) - each as the person's own key, drag or menu does it (*To delete, move and turn*, as built).
 - Clean up structures, or a part of one (`change`'s `clean_up`): drawn anew by the call the person's Clean-up key and *Clean up with options* run, with the options that screen takes, read from the same table (*To clean up*, as built).
 - Answer the questions of a step the person handed to it (`change`'s `answer`), each a proposal the person keeps or discards

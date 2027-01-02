@@ -253,7 +253,7 @@ export function cipSaid(why: CipNone, unit: "centre" | "bond" | "axis"): string 
     case "alike":
       return unit === "centre" ? "No R or S: two of its groups are the same." : `No ${what}: the two groups at one of its ends are the same.`;
     case "open":
-      return `No ${what} until the double bond it depends on is drawn E or Z.`;
+      return `No ${what} until every configuration it depends on is drawn.`;
     case "unsure":
       return `No ${what}: a group it depends on cannot be told from the drawing.`;
     case "large":

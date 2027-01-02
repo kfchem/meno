@@ -72,9 +72,9 @@ export const RINGS: Row[] = [
   mancude("thiophen(e)", "S1C=CC=C1"),
   mancude("selenophen(e)", "[Se]1C=CC=C1"),
   mancude("tellurophen(e)", "[Te]1C=CC=C1"),
-  mancude("pyrrol(e)", "N1C=CC=C1", { hydrogen: "1" }),
-  mancude("imidazol(e)", "N1C=NC=C1", { hydrogen: "1" }),
-  mancude("pyrazol(e)", "N1N=CC=C1", { hydrogen: "1" }),
+  mancude("pyrrol(e)", "N1C=CC=C1", { hydrogen: "1", heldBy: "2" }),
+  mancude("imidazol(e)", "N1C=NC=C1", { hydrogen: "1", heldBy: "1" }),
+  mancude("pyrazol(e)", "N1N=CC=C1", { hydrogen: "1", heldBy: "1" }),
   ...CHALCOGENS.flatMap(([w, el]) => [mancude(`${w}azol(e)`, `${el}1C=NC=C1`, general), mancude(`${iso(w)}azol(e)`, `${el}1N=CC=C1`, general)]),
   ...CHALCOGENS.flatMap(([w, el]) => [ring(`${w}azolidin(e)`, `${el}1CNCC1`, general), ring(`${iso(w)}azolidin(e)`, `${el}1NCCC1`, general)]),
   ...CHALCOGENS.map(([w, el], i) => mancude(i ? `${w}opyran` : "pyran", `${el}1CC=CC=C1`)),
@@ -87,9 +87,16 @@ export const RINGS: Row[] = [
   ring("imidazolidin(e)", "N1CNCC1"),
   ring("piperidin(e)", "N1CCCCC1"),
   ring("piperazin(e)", "N1CCNCC1"),
-  ...CHALCOGENS.map(([w, el], i) => ring(i ? `${w}omorpholin(e)` : "morpholin(e)", `${el}1CCNCC1`)),
+  ...CHALCOGENS.map(([w, el], i) => ring(i ? `${w}omorpholin(e)` : "morpholin(e)", `${el}1CCNCC1`, { heldBy: "4" })),
   // (attached by the place that stands before them)
   ...([["furyl", "O1C=CC=C1"], ["thienyl", "S1C=CC=C1"], ["pyridyl", "N1=CC=CC=C1"]] as const).map(([w, s]) => mancude(w, s, { attached: true, rule: "P-29.6.2.3", ...general })),
+  mancude("pyrimidyl", "N1=CN=CC=C1", { attached: true, rule: "P-29.6.2.3", status: "read" }),
   ring("piperidyl", "N1CCCCC1", { attached: true, rule: "P-29.6.2.3", ...general }),
   { word: "hydro", kind: "hydrogenation", rule: "P-31.2.2", status: "preferred", source: "read" },
+];
+
+/** Rings with many atoms other than carbon that are in general use for one of the ways those can stand, though the name does not say it (P-22.2.2.1.7). */
+export const RINGS_MEANT: readonly { size: number; atoms: string; places: readonly number[] }[] = [
+  // ("tetrazine", as the reagents for click reactions and the dyes have it)
+  { size: 6, atoms: "NNNN", places: [1, 2, 4, 5] },
 ];

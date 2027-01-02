@@ -59,7 +59,9 @@
  * What cannot be told gives `Unknown`, never a guess: a double bond the
  * drawing leaves open, an unsure atom (lib/chem/cip/prepare) that would have
  * to be looked past, a tie only an axis's M or P could break (not worked out
- * yet).
+ * yet). A centre, an axis or an odd cumulene with no configuration given is
+ * read for none, and kept (`Prepared.unset`): whether the answer hangs on it
+ * is index.ts's to ask (`whicheverWay`).
  */
 import { HYDROGEN, PHANTOM, rootwardOf, TooLarge, type Budget, type CipNode } from "./digraph";
 import type { Prepared } from "./prepare";
@@ -408,10 +410,19 @@ export class Ranker {
    */
   private rule3(n: CipNode): number | Unknown {
     const at = this.runAt(n, "cumulated") ?? this.doubleAt(n);
+    // (a run with no configuration given: read for none, and said so)
+    if (!at && !n.dup && n.atom >= 0 && this.p.around[n.atom].some((b) => this.p.order.get(pair(n.atom, b)) === 2 && this.cumulated(b))) this.p.unset.add(n.atom);
     if (!at || at instanceof Unknown) return at ?? 0;
     const d = this.aux(at.near);
     if (d instanceof Unknown) return d;
     return !d || d.chiral ? 0 : d.up ? 2 : 1;
+  }
+
+  /** Whether a node with no configuration given would have no descriptor whichever way it were set: two of its ligands alike here by every rule, an isopropyl's CH's. */
+  private toldNone(n: CipNode): boolean {
+    if (this.p.hs[n.atom] > 1) return true;
+    const kids = n.graph.children(n);
+    return kids.some((a, i) => kids.slice(i + 1).some((b) => this.ranked(a, b) === 0));
   }
 
   /** The descriptor a node carries for rules 4a to 5: its centre's, or its double bond's, axis's or odd cumulene's where it is the near end. */
@@ -420,6 +431,7 @@ export class Ranker {
     if (this.p.input.atoms[n.atom].tetra) return this.aux(n);
     const at = this.runAt(n, "axis") ?? this.runAt(n, "cumulated") ?? this.doubleAt(n);
     if (at instanceof Unknown) return at;
+    if (!at && !this.toldNone(n)) this.p.unset.add(n.atom);
     return at && at.near === n ? this.aux(n) : null;
   }
 

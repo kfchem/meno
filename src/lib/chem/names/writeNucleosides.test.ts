@@ -37,6 +37,8 @@ const WRITTEN: readonly (readonly [string, string])[] = [
   ["2'-O-methyluridine", U(sugar("O", "O", "OC"))],
   ["3'-azido-3'-deoxythymidine", U(sugar("O", "N=[N+]=[N-]", ""), "(C)")],
   ["2'-deoxy-2'-fluorocytidine", C(sugar("O", "O", "F"))],
+  // (gemcitabine; the carbon with two fluorine atoms is no centre)
+  ["2'-deoxy-2',2'-difluorocytidine", "C1=CC(N)=NC(=O)N1[C@@H]2O[C@H](CO)[C@@H](O)C2(F)F"],
   ["2'-deoxy-2',5-difluorouridine", U(sugar("O", "O", "F"), "(F)")],
   ["2',3',5'-tri-O-acetyladenosine", A(sugar("OC(C)=O", "OC(C)=O", "OC(C)=O"))],
   ["5-ethyl-4-thiouridine", `C1=C(CC)C(=S)NC(=O)N1${sugar()}`],

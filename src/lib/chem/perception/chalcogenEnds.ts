@@ -70,6 +70,17 @@ export function endElement(el: string): string {
   return (mark < 0 ? el : el.slice(0, mark)).replace(/\^#\d+$/, "");
 }
 
+/** Whether two ends of the centre `at` are alike, so that it is none: a phosphate diester's =O and O-H (see the file's header). */
+export function endsAlike(g: { atoms: readonly ChemAtom[]; bonds: readonly ChemBond[] }, at: number): boolean {
+  if (!endsCentre(g.atoms[at].el)) return false;
+  const degree = (i: number) => g.bonds.filter((b) => b.a === i || b.b === i).length;
+  const ends = g.bonds.flatMap((b) => {
+    const i = b.a === at ? b.b : b.b === at ? b.a : null;
+    return i != null && sharingEnd(g.atoms[i], b.order, degree(i)) ? [endElement(g.atoms[i].el)] : [];
+  });
+  return new Set(ends).size < ends.length;
+}
+
 type Graph<A extends ChemAtom, B extends ChemBond> = { atoms: readonly A[]; bonds: readonly B[] };
 
 /**

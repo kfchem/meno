@@ -12,6 +12,9 @@ const whole = (word: string, structure: string, rule: string, more: Partial<Row>
 const ion = (word: string, charge: "cation" | "anion", structure: string, rule: string, more: Partial<Row> = {}) => old(word, "salt", structure, rule, undefined, { ion: charge, apart: true, ...more });
 
 const COMPOUNDS: Row[] = [
+  // (two atoms of the element, IR-3.4.3 of the inorganic names, with the numerical word of P-14.2.1: "-ium" is the element's and no cation's)
+  whole("diselenium", "[Se]=[Se]", "P-14.2.1"),
+  whole("ditellurium", "[Te]=[Te]", "P-14.2.1"),
   whole("triphosgen(e)", "O=C(OC(Cl)(Cl)Cl)OC(Cl)(Cl)Cl", "P-65.6.3.2.3"),
   whole("diphosgen(e)", "O=C(Cl)OC(Cl)(Cl)Cl", "P-65.6.3.2.3"),
   whole("chloral", "O=CC(Cl)(Cl)Cl", "P-66.6.1.2.1"),

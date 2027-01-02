@@ -72,12 +72,14 @@ describe("salts read by their names", () => {
 
   it("reads an ion of a ring without the place of its hydron", () => expect(read("pyridinium chloride")).toEqual([identity(input("c1cc[nH+]cc1.[Cl-]")).text]));
 
+  it("reads a ring with its hydron on oxygen", () => expect(read("oxolan-1-ium chloride")).toEqual([identity(input("C1CC[OH+]C1.[Cl-]")).text]));
+
   it("says of a word that it is not the ion that stands there", () => expect(read("sodium potassium")).toMatch(/"potassium"/));
 
-  // (a number before groups is "bis", and "disulfate" is another ion: P-16.3.6; a place has one hydron, and nitrogen takes it)
-  it.each(["tetraammonium disulfate", "calcium ditrichloroacetate", "sodium methyl ketone", "pyrazine-1,1-diium chloride", "oxolan-1-ium chloride"])("refuses %s too", (name) => expect(typeof read(name)).toBe("string"));
+  // (a number before groups is "bis", and "disulfate" is another ion: P-16.3.6; a place has one hydron)
+  it.each(["tetraammonium disulfate", "calcium ditrichloroacetate", "sodium methyl ketone", "pyrazine-1,1-diium chloride"])("refuses %s too", (name) => expect(typeof read(name)).toBe("string"));
 
-  it.each(["sodium diacetate", "triethylammonium sodium chloride", "calcium dichloride chloride", "gold acetate", "sodium methyl acetate", "sodium chloride sodium", "sodium ethanol", "methyl ethanolate", "sodium dimethyl sulfide", "ammonium disulfate", "sodium triethylammonium", "triethylammonium"])("refuses %s", (name) =>
+  it.each(["sodium diacetate", "triethylammonium sodium chloride", "calcium dichloride chloride", "gold acetate", "sodium methyl acetate", "sodium chloride sodium", "sodium ethanol", "methyl ethanolate", "sodium dimethyl sulfide", "ammonium disulfate", "sodium triethylammonium"])("refuses %s", (name) =>
     expect(typeof read(name)).toBe("string"));
 });
 
@@ -102,4 +104,33 @@ describe("salts written", () => {
   it.each(["CCO.Cl", "CCN.CCN.Cl", "[Na+].[Na+].[Cl-].CC(=O)[O-]"])("has no name for %s either", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
 
   it.each(["[Na+].[Cl-]", "CCO.O", "CC(=O)[O-].[Ca+2]", "NCCC(=O)[O-].[Ag+]"])("has no name for %s", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
+});
+
+describe("salts and esters by older words", () => {
+  const first = (name: string) => { const r = readName(name); return "stopped" in r ? r.stopped.said : r.readings[0].identity; };
+  const same = (smiles: string) => identity(input(smiles)).text;
+  it.each([
+    ["barium acetate", "[Ba+2].CC(=O)[O-].CC(=O)[O-]"],
+    ["cadmium chloride", "[Cd+2].[Cl-].[Cl-]"],
+    ["ferric chloride", "[Fe+3].[Cl-].[Cl-].[Cl-]"],
+    ["ferrous sulfate", "[Fe+2].[O-]S(=O)(=O)[O-]"],
+    ["sodium sulfite", "[Na+].[Na+].[O-]S(=O)[O-]"],
+    ["sodium bisulphite", "[Na+].OS(=O)[O-]"],
+    ["potassium metabisulfite", "[K+].[K+].[O-]S(=O)S(=O)(=O)[O-]"],
+    ["ammonium persulfate", "[NH4+].[NH4+].[O-]S(=O)(=O)OOS(=O)(=O)[O-]"],
+    ["potassium chromate", "[K+].[K+].[O-][Cr](=O)(=O)[O-]"],
+    ["potassium permanganate", "[K+].[O-][Mn](=O)(=O)=O"],
+    ["calcium hypochlorite", "[Ca+2].[O-]Cl.[O-]Cl"],
+    ["tetrasodium edetate", "[Na+].[Na+].[Na+].[Na+].[O-]C(=O)CN(CC(=O)[O-])CCN(CC(=O)[O-])CC(=O)[O-]"],
+    ["diethyl sulfite", "CCOS(=O)OCC"],
+    ["benzyl thiocyanate", "N#CSCc1ccccc1"],
+    ["phenyl cyanate", "N#COc1ccccc1"],
+    // (an alcohol's name and an acid's: the ester; a base's: the salt)
+    ["cyclohexanol acetate", "CC(=O)OC1CCCCC1"],
+    ["4-nitrophenol benzoate", "O=C(Oc1ccc(cc1)[N+](=O)[O-])c1ccccc1"],
+    ["guanidine acetate", "NC(N)=N.CC(=O)O"],
+    ["benzylamine benzoate", "NCc1ccccc1.OC(=O)c1ccccc1"],
+  ])("%s", (name, smiles) => expect(first(name)).toBe(same(smiles)));
+  // (an ester or a salt, which oxygen, no base; the structure of "perborate" is not one thing)
+  it.each(["2-aminoethanol acetate", "ethane-1,2-diol acetate", "urea acetate", "sodium perborate"])("%s is refused", (name) => expect(readName(name)).toHaveProperty("stopped"));
 });

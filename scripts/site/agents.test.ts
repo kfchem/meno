@@ -90,6 +90,7 @@ describe("words a program is given, as the manual shows them", () => {
     expect(asWords('By its name ({"id": "molecule:3"}); a group [*:9], H [H:15].', "t")).toBe('By its name (`{"id": "molecule:3"}`); a group `[*:9]`, H `[H:15]`.');
     expect(asWords("regions (pdf:<SHA-256>/<page>/<left>,<top>). Then", "t")).toBe("regions (`pdf:<SHA-256>/<page>/<left>,<top>`). Then");
     expect(asWords('{"smiles": "[CH3:1]C(C)=O", "how": "same" | "holds"}', "t")).toBe('`{"smiles": "[CH3:1]C(C)=O", "how": "same" | "holds"}`');
+    expect(asWords('a racemate "C[C@H](O)CC |&1:1|", or "|o1:1|"', "t")).toBe('a racemate "`C[C@H](O)CC |&1:1|`", or "|o1:1|"');
     expect(asWords('"plain" | "wedge", #rrggbb', "t")).toBe('"plain" | "wedge", #rrggbb');
   });
 

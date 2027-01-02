@@ -34,8 +34,9 @@ const { ChemRefusal, ChemTimeout } = await import("../../../../lib/roles/errors"
 const { chosenFailed, chosenWorker } = await import("../../../../lib/roles/chosen");
 const { filledByMeno } = await import("../../../../lib/roles/worker");
 const { useAppSettings } = await import("../../../../lib/settings/appSettings");
-const { emptyWorkspaceDocument } = await import("../document");
-const { planStructure } = await import("../conversation/change");
+const { createWorkspaceDocument, emptyWorkspaceDocument } = await import("../document");
+const { connectStoreToDocument, createEditorStore } = await import("../store");
+const { makeStructure, planStructure } = await import("../conversation/change");
 const { formulaOf } = await import("./make3d");
 const { structureFromSmiles, smilesBlock, smilesMadeDrawn, NOT_LAID_OUT } = await import("./fromSmiles");
 
@@ -113,6 +114,16 @@ describe("the plugin chosen for it reads and draws, first and alone", () => {
     expect(drawn.unshown).toEqual([expect.stringContaining("AND and OR groups")]);
     expect((await structureFromSmiles("CC(C |&1:1|")).unshown).toEqual(["What the text says after the SMILES, between bars, is not drawn."]);
     expect((await structureFromSmiles("CCO")).unshown).toBeUndefined();
+  });
+
+  it("nor sent from a conversation, and said there too", async () => {
+    const doc = createWorkspaceDocument();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const put = await planStructure(doc.getState(), ROOMY, "C[C@H](F)Cl |&1:1|");
+    expect(there.asked).toEqual(["from_smiles C[C@H](F)Cl"]);
+    const made = put.ok ? makeStructure(() => doc.getState(), store.getState(), put.plan) : put;
+    expect(JSON.stringify(made)).toContain("AND and OR groups");
   });
 
   it("a SMILES's block, and a molecule in 3D, its orders with it", async () => {
