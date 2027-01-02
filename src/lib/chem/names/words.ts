@@ -72,7 +72,8 @@ const nitrogen = (l: string) => l.replace(ON_NITROGEN, (_, letter: string) => `N
 const ON_LETTER = /(\d+'*(?:,\d+'*)*)-([OC])-/y;
 const ON_LETTERS = new RegExp(`(\\d+'*(?:,\\d+'*)+)-(?=(?:${Object.keys(TIMES).join("|")})-?([OC])-)`, "y");
 const AFTER_TIMES = /-?[OC]-/y;
-const LOCANTS = new RegExp(/(?:(?:[NOSP](?:\(\d+\)|~\d+~)(?=[,-])|[omp](?=[,-])|(?:N\^?-?(?:\(NITROGEN\)|(?!beta-alan)NITROGEN)(?=[,-])|[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?)'*|N'+\^?\d+[a-z]?'*(?=[,-])|[\u03b1-\u03b4]|\d+a?(?:-?(?:alpha|beta|xi)|[\u03b1\u03b2\u03be])(?=[,-])|SPELLED|\d+(?:\^\d+)?(?:[a-z](?=[,'(^-])(?:\^\d+)?)?'*(?:\(\d+(?:\^\d)?'*\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/.source.replace("SPELLED", SPELLED).split("NITROGEN").join(LETTER), "y");
+// (the two letters of a peroxy group with S or Se in it, P-65.6.3.3.7.1: "OS-"; selenium and tellurium; the carbon of a group of carbonic acid, first in its brackets: "(C-hydroxycarbonimidoyl)", P-65.1.3.1.2)
+const LOCANTS = new RegExp(/(?:(?:(?:OSe?|SeO|SO)(?=-)|(?:Se|Te)(?=[,-])|(?<=[([{])C(?=[,-])|[NOSP](?:\(\d+\)|~\d+~)(?=[,-])|[omp](?=[,-])|(?:N\^?-?(?:\(NITROGEN\)|(?!beta-alan)NITROGEN)(?=[,-])|[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?)'*|N'+\^?\d+[a-z]?'*(?=[,-])|[\u03b1-\u03b4]|\d+a?(?:-?(?:alpha|beta|xi)|[\u03b1\u03b2\u03be])(?=[,-])|SPELLED|\d+(?:\^\d+)?(?:[a-z](?=[,'(^-])(?:\^\d+)?)?'*(?:\(\d+(?:\^\d)?'*\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/.source.replace("SPELLED", SPELLED).split("NITROGEN").join(LETTER), "y");
 
 /** R, S, E and Z with their places, RS and SR for a racemate (P-93.1.3), and the sides of a steroid: "(3beta,20R)-". */
 const MARK = "(?:(?:\\d+[a-z]?(?:\\^\\d+)?'*)?(?:RS|SR|[RSrsEZ])|\\d+a?(?:alpha|beta|xi|[\u03b1\u03b2\u03be]))";
