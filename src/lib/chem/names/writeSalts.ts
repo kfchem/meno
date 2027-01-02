@@ -174,7 +174,7 @@ export function chargedFirst(m: IdentityInput, charged: readonly number[], ringe
   for (const b of m.bonds) for (const [x, c] of [[b.a, b.b], [b.b, b.a]]) if (out.has(x) && !out.has(c)) { more[c] += b.order - 1; if (b.order > 1 && ringed[c]) all = false; }
   // (an amino acid's ion has a name of its own, P-103.2.4.2, which is not written)
   const near = nearOf(m), beside = (x: number) => near[x].map((n) => n.to);
-  if (others.some((g) => g.rank === CLASS.carboxylicAcid && beside(g.carbon!).some((c) => beside(c).some((n) => charged.includes(n) && m.atoms[n].el === "N")))) all = false;
+  if (others.some((g) => g.rank === CLASS.carboxylicAcid && g.carbon != null && beside(g.carbon).some((c) => beside(c).some((n) => charged.includes(n) && m.atoms[n].el === "N")))) all = false;
   if (!out.size) return { all };
   return { all, seen: { atoms: m.atoms.map((a, i) => (out.has(i) ? { el: "F", hs: 0 } : { ...a, hs: (a.hs ?? 0) + more[i] })), bonds: m.bonds.map((b) => (out.has(b.a) || out.has(b.b) ? { ...b, order: 1 } : b)) } };
 }

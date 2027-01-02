@@ -66,3 +66,5 @@ describe("two O- on one N+", () => {
   // (an azinate, which is senior to a ketone and an alcohol, P-41, P-72.7: the name of the neutral parent would be wrong)
   it.each(["CCC(C)=[N+]([O-])[O-]", "CC1=CC(=[N+]([O-])[O-])C(=O)C=C1", "OCCC(C)=[N+]([O-])[O-]"])("%s has no name as an uncharged compound", (smiles) => expect(writeName(input(smiles))).toHaveProperty("none"));
 });
+
+it("an acid's ion with a row of three O is only not named", () => expect(writeName(input("CC(=O)OO[O-]"))).toHaveProperty("none"));
