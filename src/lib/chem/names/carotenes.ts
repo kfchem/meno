@@ -119,7 +119,9 @@ function parentOf(word: string, cis: readonly string[], said: string, first?: st
   return row;
 }
 
+/** The parents of the words read last, the oldest let go first: a word holds its places, so that there is no end of them. */
 const rows = new Map<string, Row | null>();
+const ROWS_KEPT = 256;
 const withHydrogen = new WeakMap<Row, (at: readonly string[]) => Row | null>();
 
 /** The parent with hydrogen at these places, or null where it is no carotenoid's or has no such double bonds. */
@@ -132,6 +134,7 @@ export function caroteneAt(low: string, place: number): Found[] {
   if (!m || (!m[2] && !m[3])) return [];
   const [word, bonds, said, first, second] = m;
   if (!rows.has(word)) rows.set(word, parentOf(word, bonds?.includes(CIS.slice(0, -1)) ? bonds.match(/\d+'*/g) ?? [] : [], said, first, second));
+  if (rows.size > ROWS_KEPT) rows.delete(rows.keys().next().value!);
   const row = rows.get(word);
   if (!row) return [];
   const end = place + word.length;
