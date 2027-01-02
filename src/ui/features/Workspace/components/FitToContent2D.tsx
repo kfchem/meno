@@ -33,7 +33,7 @@ import { schemeExtent } from "../utils/schemeExtent";
 import { partsBounds } from "../workflow/parts";
 import { fitSpace, joined, notesOnPage, screenToPage, wiresExtent, type PageBox } from "../utils/fitExtent";
 import { valueChipsOn } from "../pageGl/valueChips";
-import { backBeforeRoom, columnAhead, usePageHtmlLayer } from "./coverLayer";
+import { backBeforeRoom, columnAhead, fitCover, usePageHtmlLayer } from "./coverLayer";
 import { chipsUnder, labelReach } from "../workflow/selectionSet";
 import { usePlacedBoxes } from "../pageGl/PagePlaced";
 import { selectionHandlesBox } from "./selectionHandles";
@@ -244,7 +244,8 @@ export default function FitToContent2D({
       eyeHeight,
     }, atomsTaken(model, sel));
     // (what can be seen: the column, over the canvas's right side, left out)
-    const cover = Math.min(store.getState().cover, size.width * 0.8);
+    // (the column filling the workspace: what it leaves once it is back beside the canvas)
+    const { cover, along } = fitCover(store.getState(), size.width);
     const w = size.width - cover;
     const h = size.height;
     const pad = Math.max(0, Math.min(paddingPx, Math.min(w, h) * 0.45));
@@ -289,7 +290,8 @@ export default function FitToContent2D({
     const canvas = { w: size.width, h, cover, lift: space.lift };
     // (a drawing's file: the middle of all it holds, its words however far to one side - not of the handles round it, as it is selected)
     const middle = () => (({ cx, cy }) => ({ x: cx, y: cy }))(fitFrom(undefined, null, null));
-    const whole = came ? openedView(came.at ?? middle(), seen, canvas, pad) : middled(seen, canvas);
+    const inRoom = came ? openedView(came.at ?? middle(), seen, canvas, pad) : middled(seen, canvas);
+    const whole = along ? { ...inRoom, x: inRoom.x + along / inRoom.zoom } : inRoom;
     if (fitted.current || (trigger !== lastTriggerRef.current && store.getState().fitByHand === trigger)) {
       fitted.current = true;
       went("fit", viewGoalOf(cam) ?? now, whole);
