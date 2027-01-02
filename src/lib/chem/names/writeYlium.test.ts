@@ -25,6 +25,19 @@ const WRITTEN: [name: string, smiles: string, preferred: boolean][] = [
   [`5${L}-quinolizin-5-ylium`, "c1cc[n+]2ccccc2c1", true],
   [`1,2,3,4-tetrahydro-5${L}-quinolizin-5-ylium`, "c1cc[n+]2CCCCc2c1", true],
   [`1H-4${L}-indolizin-4-ylium`, "C1C=C[N+]2=CC=CC=C12", true],
+  // (a bridged or fused ring and another that share the atom, which the part's own word says: P-73.4)
+  [`8${L}-spiro[8-azabicyclo[3.2.1]octane-8,1'-pyrrolidin]-8-ylium`, "C1CC2CCC(C1)[N+]21CCCC1", true],
+  [`8${L}-spiro[8-azabicyclo[3.2.1]octane-8,4'-morpholin]-8-ylium`, "C1CC2CCC(C1)[N+]23CCOCC3", true],
+  [`3-hydroxy-8${L}-spiro[8-azabicyclo[3.2.1]octane-8,1'-pyrrolidin]-8-ylium`, "OC1CC2CCC(C1)[N+]23CCCC3", true],
+  [`2${L}-spiro[2-azabicyclo[2.2.2]octane-2,1'-pyrrolidin]-2-ylium`, "C1CC2CCC1C[N+]23CCCC3", true],
+  [`8${L}-spiro[8-phosphabicyclo[3.2.1]octane-8,1'-phospholan]-8-ylium`, "C1CC2CCC(C1)[P+]23CCCC3", true],
+  [`1,3-dihydro-2${L}-spiro[isoindole-2,1'-pyrrolidin]-2-ylium`, "C1c2ccccc2C[N+]12CCCC2", true],
+  [`3,4-dihydro-1H-2${L}-spiro[isoquinoline-2,4'-morpholin]-2-ylium`, "C1Cc2ccccc2C[N+]12CCOCC2", true],
+  // (arsenic: P-73.4 has the first)
+  [`5${L}-arsaspiro[4.4]nonan-5-ylium`, "C1CC[As+]2(C1)CCCC2", true],
+  [`1',3'-dihydro-1${L}-spiro[arsolane-1,2'-isoarsindol]-1-ylium`, "C1c2ccccc2C[As+]12CCCC2", true],
+  ["1,1-dimethylarsolan-1-ium", "C[As+]1(C)CCCC1", true],
+  ["1-methyl-1-arsabicyclo[2.2.2]octan-1-ium", "C[As+]12CCC(CC1)CC2", true],
   // (not these)
   ["1,1-dimethylpiperidin-1-ium", "C[N+]1(C)CCCCC1", true],
   ["1-methylpyridin-1-ium", "C[n+]1ccccc1", true],
@@ -35,6 +48,10 @@ describe("a cation whose atom has one bond more in its rings", () => {
   it.each(WRITTEN)("is written %s, and read", (name, smiles, preferred) => {
     expect(writeNames(smilesInput(smiles) as never)).toEqual({ names: [{ name, preferred, kind: "systematic" }] });
     expect(read(name)).toEqual([key(smiles)]);
+  });
+
+  it("has no name where a bridged part has another atom than the shared one that is not carbon", () => {
+    expect(writeNames(smilesInput("C1CC2CCC(O1)[N+]23CCCC3") as never)).toHaveProperty("none");
   });
 
   it("is named in a salt and as a zwitterion", () => {

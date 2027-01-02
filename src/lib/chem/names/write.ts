@@ -555,9 +555,9 @@ class Writer {
   private raised(a: number): number {
     return oxoBonding(this.m.atoms, a, this.near[a]) || (this.shared(a) ? bondsOf(this.m.atoms[a].el) + 2 : 0);
   }
-  /** An N or P, drawn here without its charge, whose four bonds are all in rings: one more there than it has in the ring of a neutral compound (P-73.3.1). */
+  /** An N, P or As, drawn here without its charge, whose four bonds are all in rings: one more there than it has in the ring of a neutral compound (P-73.3.1). */
   private shared(a: number): boolean {
-    return /^(N|P)$/.test(this.m.atoms[a].el) && this.four(a) && !this.m.atoms[a].hs && this.near[a].every((n) => this.inRing(a, n.to));
+    return /^(N|P|As)$/.test(this.m.atoms[a].el) && this.four(a) && !this.m.atoms[a].hs && this.near[a].every((n) => this.inRing(a, n.to));
   }
 
   /** The word of a ring with atoms that are not carbon, its hydrogen with it, by ./rings. `held`: the ring's atoms with a suffix or free valence that a double bond has no room beside. */
@@ -729,6 +729,9 @@ class Writer {
         const kept = carbon && TABLE.find((r) => r.rule === "P-23.7" && r.status === "preferred" && !r.attached && cageWord({ size: fragmentOf(r).atoms.length, bonds: byLocants(r) }) === cage);
         // (as in `cageOf`: three rings or more with other atoms than carbon are not said to be preferred)
         const sure = carbon || bonds.length === atoms.length + 1;
+        // (an N that is the spiro atom is its part's own, whose word says it: "8-azabicyclo[3.2.1]octane-8", P-73.4)
+        const others = atoms.filter((a) => this.m.atoms[a].el !== "C");
+        if (cage && others.length === 1 && this.shared(others[0])) return { word: replacing(els, numeral, false) + cage + stem(atoms.length) + word("saturated"), mancude: false, sure };
         return cage ? { ...said(kept ? kept.word : cage + stem(atoms.length) + word("saturated"), false, sure), ...(carbon ? {} : { replaced: true as const }) } : null;
       }
       const own = fusedWordOf(els, bonds);
@@ -757,7 +760,10 @@ class Writer {
     const filled = new Set([p, q].flatMap((x) => (x.mancude ? x.atoms : [])));
     const able = w.atoms.flatMap((a, i) => (filled.has(a) && bondsOf(this.m.atoms[a].el) > own(a).length ? [i] : []));
     const single = able.filter((i) => !own(w.atoms[i]).some((n) => n.order === 2));
-    const made = usual ? hydrogenOf({ word: name, able, single, held: single.filter((i) => held.has(w.atoms[i])), many: numeral, locants: w.locants, bonds: this.inside(w), fused: true }) : null;
+    // (the bonding number of a shared N before the whole: "8lambda5-spiro[...]", P-73.4)
+    const high = new Map(this.raised(shared) ? [[w.locants[w.atoms.indexOf(shared)], this.raised(shared)]] : []);
+    if (high.size && front) throw new NoName(say.noRing);
+    const made = usual ? hydrogenOf({ word: high.size ? withNumbers(name, high) : name, able, single, held: single.filter((i) => held.has(w.atoms[i])), many: numeral, locants: w.locants, bonds: this.inside(w), fused: true }) : null;
     // (an atom inside a fused system, its place a superscript: not built; the superscripts of a descriptor are its own)
     if (!made || /\^/.test(made.before + (made.added ?? []).join())) throw new NoName(say.noRing);
     // (every place with hydrogen, whose places go away, hydrogen that is added beside hydro, and hydrogen beside atoms in place of carbon: not settled here)
@@ -1661,7 +1667,7 @@ function natural(m: IdentityInput): boolean {
 }
 
 /** The bonds of an atom whose charge is said at the end of the name and left off while the rest is written. */
-const ONE_MORE: Readonly<Record<string, number>> = { N: 4, P: 4, O: 3, S: 3, Se: 3 };
+const ONE_MORE: Readonly<Record<string, number>> = { N: 4, P: 4, As: 4, O: 3, S: 3, Se: 3 };
 const HALOGENS = Object.values(HALIDES);
 /** A silane or a germane with halogens and no carbon, "trichlorosilane" (P-61.3.1), its atoms of silicon or of germanium in a row without a charge. */
 const haloHydride = (m: IdentityInput): boolean => {
