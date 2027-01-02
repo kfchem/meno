@@ -36,6 +36,20 @@ export const endKind = (rank: number, ring: boolean): string => `${NAMES.get(ran
 type Roads = Readonly<Record<string, readonly string[]>>;
 /** (see `prefixKind`) */
 const PREFIX: Roads = {
+  "P-44.1.2.1": ["Si-O(C)"],
+  "P-61.3.2.1": ["B-Cl()"],
+  "P-15.2.1.1": ["F-C(=O)", "Cl-C(=O)", "Br-C(=O)", "I-C(=O)"],
+  "P-61.8": ["F-S(=O,=O,C)", "Cl-S(=O,=O,C)"],
+  "P-15.2.2": ["N-O()"],
+  "P-62.4": ["N-O(C)"],
+  "P-51.2.1": ["N-Cl()"],
+  "P-35.2.1": ["C-N(=C)"],
+  "P-59.1.9": ["C-N(=O)"],
+  "P-61.4": ["C-Si(C,C,C)", "O-Si(C,C,C)"],
+  "P-68.1.5.2.3": ["C-B(OH,OH)"],
+  "P-14.3.4.4": ["Si-Cl()"],
+  "P-67.1.2.4.1.1": ["B-C()", "B-C ring"],
+  "P-63.2.2.1.1": ["C-O(Si)"],
   "P-61.3.1": ["C-F()", "C-Cl()", "C-Br()", "C-I()"],
   "P-29.3.2.1": ["C-C()", "C=C()"],
   "P-29.3.4": ["C-C ring", "C=C ring"],
@@ -76,6 +90,7 @@ const PREFIX: Roads = {
 };
 /** A retained parent stands on the rule of its own row in ./table. */
 const PARENT: Roads = {
+  "P-13.2.1.1": ["ring large"],
   "P-31.1.4": ["chain"],
   "P-51.4.1": ["chain hetero"],
   "P-22.1": ["ring"],
@@ -122,13 +137,16 @@ const END: Roads = {
 };
 /** (see `chargeKind`) */
 const CHARGE: Roads = {
+  "P-16.2.5": ["Na+()"],
+  "P-62.6.1 ": ["Cl-()", "Br-()", "I-()"],
+  "P-67.1.3.2": ["N+(=O,O,O-)"],
   "P-73.1.1.1": ["N+()", "N+(C)", "N+(C,C)", "N+(C,C,C)", "N+(C,C,C,C)", "P+(C,C,C,C)", "S+(C,C,C)"],
   "P-73.1.2.1": ["N+(=C,C)"],
-  "P-62.6.1": ["N+(=C)"],
+  "P-62.6.1": ["N+(=C)", "Cl-()", "Br-()", "I-()"],
   "P-65.1.2.2.3": ["N+(=C,C,C)"],
   "P-61.5.1": ["N+(=O,C,O-)", "O-(N+=O)"],
   "P-62.5": ["N+(C,C,C,O-)", "O-(N+)"],
-  "P-63.8.1": ["O-(C)", "S-(C)"],
+  "P-63.8.1": ["O-(C)", "S-(C)", "K+()", "Li+()", "Ca+2()", "Mg+2()"],
   "P-72.2.2.2": ["O-(C=O)", "O-(S=O)", "O-(P=O)", "S-(C=S)"],
 };
 /** Centres by their atom, double bonds by their two. */
@@ -142,6 +160,17 @@ const HAND: Roads = {
 };
 /** How the whole name is put together; a parent of P, S and their kin stands by its word. */
 const WHOLE: Roads = {
+  "P-12.2": ["atom parent phosphate"],
+  "P-13.2.2.1": ["atom parent phosphinate", "atom parent phosphonic acid"],
+  "P-16.5.1.3.1": ["atom parent phosphinic acid"],
+  "P-65.6.2.3.2": ["atom parent phosphonate"],
+  "P-12.1": ["atom parent phosphite"],
+  "P-67.1.1.1": ["atom parent boronic acid"],
+  "P-21.2.3.1": ["atom parent disiloxane"],
+  "P-67.1.2.6.1": ["atom parent phosphoric triamide", "atom parent sulfuric diamide"],
+  "P-93.2.4": ["atom parent phosphorothioate"],
+  "P-67.1.3.2": ["atom parent sulfate"],
+  "P-14.8.1": ["atom parent λ5-phosphanone"],
   "P-65.7.1": ["anhydride"],
   "P-65.5.1": ["two halides", "halide"],
   "P-65.5.2.1": ["pseudohalide"],
@@ -152,7 +181,7 @@ const WHOLE: Roads = {
   "P-62.5": ["oxide"],
   "P-31.1.4.1": ["no suffix"],
   "P-31.1.3": ["suffix"],
-  "P-65.6.3.2.1": ["ester ester"],
+  "P-65.6.3.2.1": ["ester ester", "ester sulfur acid"],
   "P-65.6.3.3.7.1": ["ester thio"],
   "P-65.6.3.3.7.2.1": ["ester carbonic"],
   "P-73.1": ["ion"],
@@ -165,4 +194,4 @@ export const ROADS = { prefix: PREFIX, parent: PARENT, end: END, charge: CHARGE,
 const RULES: Readonly<Record<keyof typeof ROADS, ReadonlyMap<string, string>>> = Object.fromEntries(Object.entries(ROADS).map(([table, roads]) => [table, new Map(Object.entries(roads).flatMap(([rule, kinds]) => kinds.map((k) => [k, rule])))])) as never;
 
 /** The rule a part of this kind stands on, or none: then the name is not said to be the preferred one. */
-export const onRoad = (table: keyof typeof ROADS, kind: string): boolean => { (globalThis as { asked?: Set<string> }).asked?.add(`${RULES[table].has(kind) ? "+" : "MISS"} ${table}: ${kind}`); return RULES[table].has(kind); };
+export const onRoad = (table: keyof typeof ROADS, kind: string): boolean => RULES[table].has(kind);
