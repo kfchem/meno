@@ -245,7 +245,7 @@ class Writer {
   readonly naming: Naming;
   /** The atoms in place of carbon of a chain by replacement in the name, "tetraoxa"; null where it has none. */
   rowed: string | null = null;
-  constructor(private readonly m: IdentityInput, turned = false, seen: Likeness = m, parented = false, private readonly whole?: Whole, private readonly heavy?: Heavy, apart = false, cage = false, rows = false) {
+  constructor(private readonly m: IdentityInput, turned = false, seen: Likeness = m, parented = false, private readonly whole?: Whole, private readonly heavy?: Heavy, apart = false, cage = false, rows: boolean | "cations" = false) {
     if (m.atoms.length > MOST_ATOMS) throw new NoName(say.tooLarge);
     this.near = m.atoms.map(() => []);
     m.bonds.forEach((b, i) => {
@@ -279,7 +279,7 @@ class Writer {
     // (an N of three bonds outside rings turns over by itself; a letter that no part of the name says is found where the name is read back)
     if ([...this.centres.keys()].some((i) => !LETTERED.test(m.atoms[i].el) || (m.atoms[i].el === "N" && !m.atoms[i].charge && this.near[i].length < 4 && !this.near[i].some((n) => this.inRing(i, n.to))))) throw new NoName(say.noConfiguration);
     this.naming = "stopped" in naming ? { parents: [], multiplied: false, top: 0, acids: 0, substituent: naming.substituent ?? (() => { throw new NoName(why!); }) } : naming;
-    const rowed = rows ? withRows(m, this.near, m.atoms.map((_, i) => this.near[i].some((n) => this.inRing(i, n.to))), this.naming) : null;
+    const rowed = rows ? withRows(m, this.near, m.atoms.map((_, i) => this.near[i].some((n) => this.inRing(i, n.to))), this.naming, rows === "cations") : null;
     if (rows && !rowed) throw new NoName(say.noName);
     if (rowed) this.naming = rowed;
   }
@@ -2479,11 +2479,37 @@ function chargesAndHands(m: IdentityInput): boolean {
     m.bonds.every((b) => !b.stereo || onRoad("hand", [m.atoms[b.a].el, m.atoms[b.b].el].sort().join("=")));
 }
 
+/** The name of a cation of sulfur, phosphorus or their kin whose atom is in a chain by replacement, or of its salt: "3,12-dimethyl-6,9-dioxa-3,12-dithiatetradecane-3,12-diium" (P-73.4). Null where no chain has one. */
+function cationsInRow(m: IdentityInput, none: string | null): string | null {
+  const own = (ion: IdentityInput): string | null => orNull(() => {
+    const charged = ion.atoms.flatMap((a, i) => (a.charge ? [i] : []));
+    // (a cation on nitrogen comes before these, P-73.7 (c))
+    if (!charged.length || charged.some((i) => ion.atoms[i].charge !== 1 || ion.atoms[i].el === "N") || !hasRows(ion, nearOf(ion), ringedOf(ion), true)) return null;
+    // (the parent is the one that the compound has without the charges, until the chain is found)
+    const { name, way } = new Writer(ion, false, discharged(ion, charged), true, undefined, undefined, false, false, "cations").name();
+    const at = charged.flatMap((i) => { const k = way ? way.atoms.indexOf(i) : -1; return k < 0 ? [] : [way!.locants[k]]; }).sort(byLocant);
+    return at.length ? `${at.length > 1 ? name : name.replace(/e$/, "")}-${at.join()}-${at.length > 1 ? times(at.length, false) : ""}${CATION}` : null;
+  });
+  if (none === say.noIons) return own(m);
+  if (none !== say.noSeveral) return null;
+  const found: string[] = [];
+  const salt = saltWritten(m, drafted, (n, grouped = false) => times(n, grouped), (ion) => { const name = own(ion); if (name) found.push(name); return name ? { name, sure: false } : null; });
+  return "name" in salt && found.length ? salt.name : null;
+}
+const CATION = TABLE.find((r) => r.kind === "ion" && r.value === 1)!.word;
+
 /**
  * A name with a chain by replacement, its parent's or a group's, where four units or more of other atoms than carbon are in one (P-51.4.1.1). Which
  * parts of it the rules leave open is not asked, and it is not said to be the preferred one.
  */
 function byRows(input: IdentityInput): string | null {
+  const ways = input.atoms.some((a) => a.el === "N" && a.charge === 1) ? drawingsOf(doublesDrawn(hydrogensFolded(input))) : [];
+  if (ways.length < 2 || ways.length > MOST_DRAWINGS) return byRowsAsDrawn(ways[0] ?? input);
+  const named = ofDrawings(ways.map((w) => { const name = byRowsAsDrawn(w); return name ? { name, sure: false } : { none: say.noName }; }));
+  return "name" in named ? named.name : null;
+}
+
+function byRowsAsDrawn(input: IdentityInput): string | null {
   const m = doublesDrawn(hydrogensFolded(input));
   const none = m.groups?.length || withoutIsotopes(m) ? say.noName : unsaid(m);
   const draft = (of: IdentityInput, seen?: Likeness) => orNull(() => {
@@ -2491,8 +2517,8 @@ function byRows(input: IdentityInput): string | null {
     const { name, way } = writer.name();
     return writer.rowed ? { name, way, sure: false, rowed: writer.rowed } : null;
   });
-  let made = none ? null : draft(m)?.name ?? null;
-  if ((none === say.noIons || none === say.noSeveral) && hasRows(m, nearOf(m), ringedOf(m))) {
+  let made = none ? cationsInRow(m, none) : draft(m)?.name ?? null;
+  if (!made && (none === say.noIons || none === say.noSeveral) && hasRows(m, nearOf(m), ringedOf(m))) {
     // (an ion has the name of the compound without its charge, P-73.4, and a salt those of its ions)
     const rows: string[] = [];
     const named = none === say.noIons ? ionWritten : saltWritten;

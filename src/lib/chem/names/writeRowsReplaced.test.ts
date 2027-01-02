@@ -52,6 +52,14 @@ describe("a chain with four units of other atoms than carbon or more (P-51.4.1.1
   // (the name of an ion is made from that of the amine or acid, chain and all: P-73.4, P-51.4.1.3)
   test.each([
     ["COCCOCCOCCOCC[N+](C)(C)C", "N,N,N-trimethyl-2,5,8,11-tetraoxatridecan-13-aminium"],
+    // (a cation of sulfur or phosphorus stands in the chain, as many as can be, with its place before that of any group: P-73.4, P-73.7 (a))
+    ["CCCOCCOCCOCC[S+](C)CC", "3-methyl-6,9,12-trioxa-3-thiapentadecan-3-ium"],
+    ["CCC[S+](C)CCOCCOCC[S+](C)CCC", "4,13-dimethyl-7,10-dioxa-4,13-dithiahexadecane-4,13-diium"],
+    ["COCCOCCOCC[P+](C)(C)CCO.[Br-]", "13-hydroxy-11,11-dimethyl-2,5,8-trioxa-11-phosphatridecan-11-ium bromide"],
+    // (one on nitrogen comes before it, P-73.7 (c))
+    ["C[S+](C)CCOCCOCCOCC[N+](C)(C)C", "2-(2-{2-[2-(dimethylsulfaniumyl)ethoxy]ethoxy}ethoxy)-N,N,N-trimethylethan-1-aminium"],
+    // (and the charge of an imidazolium ion is on either N: one name)
+    ["CCn1cc[n+](CCOCCOCCOCCOC)c1", "1-ethyl-3-(2,5,8,11-tetraoxatridecan-13-yl)-1H-imidazol-3-ium"],
     ["COCCOCCOCCOCC[N+](C)(C)Cc1ccccc1.[Cl-]", "N-benzyl-N,N-dimethyl-2,5,8,11-tetraoxatridecan-13-aminium chloride"],
     ["C[N+](C)(C)CCOCCOCCOCCOCC[N+](C)(C)C", "N1,N1,N1,N14,N14,N14-hexamethyl-3,6,9,12-tetraoxatetradecane-1,14-bis(aminium)"],
     ["COCCOCCOCCOCC[n+]1ccccc1", "1-(2,5,8,11-tetraoxatridecan-13-yl)pyridin-1-ium"],
