@@ -48,8 +48,8 @@ export function propertyRows(part: Model): PropertyRow[] {
     { ...row("formula", "Formula", "formula", { text: plain }), value: formulaRuns(m.formula) },
     row("weight", "Mol. wt.", "molecular weight", m.weight),
     row("exactMass", "Exact mass", "exact mass", m.exactMass),
-    // (as an experimental part has it: Anal. Calcd: C, 52.14; H, 13.13)
-    "why" in m.analysis ? row("analysis", "Anal.", "", m.analysis) : { ...row("analysis", "Anal.", "elemental analysis", { text: `Calcd: ${m.analysis.text}` }), line: `Anal. Calcd: ${m.analysis.text}` },
+    // (as an experimental part has it: Anal. Calcd: C, 52.14; H, 13.13 - and none of an ion alone, which is not analysed without its counterion)
+    ...(m.charge ? [] : ["why" in m.analysis ? row("analysis", "Anal.", "", m.analysis) : { ...row("analysis", "Anal.", "elemental analysis", { text: `Calcd: ${m.analysis.text}` }), line: `Anal. Calcd: ${m.analysis.text}` }]),
     ...m.ions.map((i): PropertyRow => {
       const ion = minus(i.ion);
       const of = i.of ? ` (M = ${minus(i.of)})` : "";

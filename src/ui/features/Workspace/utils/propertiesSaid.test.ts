@@ -38,6 +38,15 @@ describe("what a structure's chip says", () => {
     expect(said(formulaRuns("Ca+2"))).toBe("Cahigh(2+)");
     expect(said(formulaRuns("CO3-2"))).toBe("COlow(3)high(2\u2212)");
   });
+  it("has no analysis of an ion alone, and has it of a salt that is one structure, for the whole", () => {
+    const sodium = atom(5, "Na", 9, { charge: 1 });
+    const acetate = [atom(1, "C", 0), atom(2, "C", 1), atom(3, "O", 2), atom(4, "O", 3, { charge: -1 })];
+    const bonds = [{ id: 1, a: 1, b: 2, order: 1 }, { id: 2, a: 2, b: 3, order: 2 }, { id: 3, a: 2, b: 4, order: 1 }];
+    const rows = (atoms: object[], of: object[]) => propertyRows({ atoms, bonds: of } as unknown as Model).map((r) => r.line);
+    expect(rows(acetate, bonds)).toEqual(["Formula: C2H3O2\u2212", "Mol. wt.: 59.04", "Exact mass: 59.0139", "m/z M\u2212: 59.0139"]);
+    expect(rows([sodium], [])).toEqual(["Formula: Na+", "Mol. wt.: 22.99", "Exact mass: 22.9892", "m/z M+: 22.9892"]);
+    expect(rows([...acetate, sodium], bonds).slice(0, 4)).toEqual(["Formula: C2H3NaO2", "Mol. wt.: 82.03", "Exact mass: 82.0031", "Anal. Calcd: C, 29.28; H, 3.69; Na, 28.02; O, 39.01"]);
+  });
   it("is one row with the reason where the structure has no numbers, and nothing of it is copied as a value", () => {
     const rows = propertyRows({ atoms: [atom(1, "C", 0), atom(2, "R#", 1)], bonds: [{ id: 1, a: 1, b: 2, order: 1 }] } as unknown as Model);
     expect(rows).toHaveLength(1);

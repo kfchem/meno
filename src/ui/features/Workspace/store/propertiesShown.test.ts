@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from ".";
 import { createWorkspaceDocument } from "../document";
 import { partToCopy } from "../utils/copyPaste";
+import { propertiesReader } from "../utils/propertiesSaid";
 import { propertiesOf } from "../utils/propertiesShown";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import type { Model } from "./types";
@@ -63,6 +64,16 @@ describe("a structure's properties shown", () => {
     expect(said()).toEqual([1, 5]);
     state().setPropertiesShown([2], false);
     expect(said()).toEqual([]);
+  });
+  it("is each ion's own where a salt's are drawn apart, and one with the whole formula once they are made one structure", () => {
+    const { doc, state } = editor();
+    const salt = { atoms: [atom(1, "C", 0), atom(2, "C", 1), atom(3, "O", 2), { ...atom(4, "O", 3), charge: -1 }, { ...atom(5, "Na", 9), charge: 1 }], bonds: [bond(1, 1, 2), { ...bond(2, 2, 3), order: 2 }, bond(3, 2, 4)] };
+    doc.edit("draw", (d) => ({ ...d, model: salt as unknown as Model }));
+    state().setPropertiesShown([1, 5], true);
+    const chips = () => propertiesReader()(state().model).map((c) => c.rows.filter((r) => r.key === "formula" || r.key === "analysis").map((r) => r.line));
+    expect(chips()).toEqual([["Formula: C2H3O2\u2212"], ["Formula: Na+"]]);
+    state().joinStructures([1, 2, 3, 4, 5]);
+    expect(chips()).toEqual([["Formula: C2H3NaO2", "Anal. Calcd: C, 29.28; H, 3.69; Na, 28.02; O, 39.01"]]);
   });
   it("is asked of whole structures only", () => {
     const { state } = editor();
