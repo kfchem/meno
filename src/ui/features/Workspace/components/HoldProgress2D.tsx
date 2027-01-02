@@ -6,7 +6,7 @@ import { ALPHA, COLORS } from "../../../theme/colors";
 import { levelStep, restingAt, type Level } from "./ringTiming";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ATOM_HOVER_RING_RADIUS_RATIO } from "../constants";
-import { holdProgress } from "./held";
+import { holdProgress } from "../longPress";
 import { SELECTION_SHADE } from "./selectionShade";
 import { UNDER_INK } from "../pageGl/levels";
 
