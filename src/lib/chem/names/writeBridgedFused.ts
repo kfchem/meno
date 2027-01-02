@@ -4,6 +4,7 @@
  * these, from the end at the higher place (P-25.4.4). One bridge of this kind always leaves the most rings (a), so that bridges that are
  * rings or held at three places need no comparison; where no single one leaves a fused system there is no name here.
  */
+import { inOrder, order, sorted } from "./ordered";
 import { FUSED_BRIDGES } from "./table/fusion";
 import type { BridgedSystem, SystemAlone } from "../perception/locants";
 
@@ -14,12 +15,6 @@ type Found = { rank: number[][]; /** Null where it has no name here. */ said: { 
 /** The order of P-25.4.2.3.1 (a), and that of P-44.2.1 (c) and (g). */
 const ELEMENTS = ["O", "S", "Se", "Te", "N", "P", "As", "Sb", "Bi", "Si", "Ge", "Sn", "Pb", "B", "Al", "Ga", "In", "Tl"];
 const key = (l: string) => parseInt(l, 10) * 100 + (/[a-z]$/.test(l) ? l.charCodeAt(l.length - 1) - 96 : 0);
-function order(p: readonly number[], q: readonly number[]): number {
-  for (let i = 0; i < Math.min(p.length, q.length); i++) if (p[i] !== q[i]) return p[i] - q[i];
-  return p.length - q.length;
-}
-const inOrder = (p: readonly number[][], q: readonly number[][]) => p.reduce((n, x, i) => n || order(x, q[i]), 0);
-const sorted = (p: readonly number[]) => p.slice().sort((a, b) => a - b);
 
 /** `number`: a part of the system numbered alone, null where it is no fused system; `wordOf`: the word of one, its atoms in the order of their places. */
 export function bridgedOver(atoms: readonly number[], el: (a: number) => string, bonds: readonly Bond[], number: (atoms: readonly number[]) => SystemAlone | null, wordOf: (atoms: readonly number[]) => Word | null): BridgedSystem | null {

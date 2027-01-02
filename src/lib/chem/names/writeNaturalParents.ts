@@ -5,15 +5,13 @@
  * (P-101.8.1).
  */
 import type { IdentityInput } from "../identity";
+import { mirrored } from "./noHand";
 import { drawings, earlier, handsChanged, inLists, laidOn, ofOne, placedDoubleBonds, said, type Laid, type Way } from "./writeStereoparents";
 import { DEHYDRO, NATURAL_PARENTS, TRITERPENES } from "./table/naturalParents";
 import * as say from "./refusals";
 
 const WRITTEN = NATURAL_PARENTS;
 const FIVE_RINGS = WRITTEN.filter((r) => TRITERPENES.includes(r.stereoparent!));
-
-/** The mirror image: every centre the other way, the double bonds as they are. */
-export const mirrorOf = (m: IdentityInput): IdentityInput => ({ ...m, atoms: m.atoms.map((a) => (a.tetra ? { ...a, tetra: { ...a.tetra, volume: -a.tetra.volume as 1 | -1 } } : a)) });
 
 /** The triterpenes of five rings this is but for one methyl: the parent's "nor" (P-101.3.1.1), the one with the fewest sides to say first, then the one of the highest locant. */
 function withoutOne(m: IdentityInput): Laid[] {
@@ -38,7 +36,7 @@ export function naturalOf(m: IdentityInput, either: boolean): Way[][] | { none: 
   const first = ofOne([...all].sort((p, q) => changed(p).n - changed(q).n));
   return inLists(first, (l) => changed(l).n, (l) => {
     if (!changed(l).turned) return laidSo(m, l);
-    const way = laidSo(mirrorOf(m), l);
+    const way = laidSo(mirrored(m), l);
     return "none" in way ? way : { ...way, turned: true };
   });
 }

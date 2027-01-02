@@ -10,7 +10,8 @@ const SHAPE_KNOWN = new Set(["H", "B", "C", "N", "O", "F", "Si", "P", "S", "Cl",
 /** Rings so large that the way one stands in space may be a hand, and rings fused so many that they may wind. */
 const [LARGE, WINDING] = [8, 5];
 
-const mirrored = (m: IdentityInput): IdentityInput => ({ ...m, atoms: m.atoms.map((a) => (a.tetra ? { ...a, tetra: { ...a.tetra, volume: -a.tetra.volume as 1 | -1 } } : a)) });
+/** The mirror image: every centre the other way, the double bonds as they are. */
+export const mirrored = (m: IdentityInput): IdentityInput => ({ ...m, atoms: m.atoms.map((a) => (a.tetra ? { ...a, tetra: { ...a.tetra, volume: -a.tetra.volume as 1 | -1 } } : a)) });
 
 export function hasNoHand(m: IdentityInput): boolean {
   if (m.axes?.length || m.shaped?.length || m.groups?.length || m.arrangements?.length) return false;

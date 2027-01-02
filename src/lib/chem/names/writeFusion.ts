@@ -6,6 +6,7 @@
 import { factsOf } from "../perception/facts";
 import { longestRow, outlineOf } from "../perception/locantFusion";
 import { fusedNumberings } from "../perception/locants";
+import { inOrder, order, sorted } from "./ordered";
 import { monocycleWord } from "./rings";
 import { CONTRACTED, CONTRACTED_ELSE, HYDROCARBONS } from "./table/fusion";
 import { TABLE } from "./table/index";
@@ -28,14 +29,8 @@ const PROVED = ["C", "N", "O", "S", "Se"];
 /** More rings than this are not tried. */
 const MOST_RINGS = 7;
 
-function order(p: readonly number[], q: readonly number[]): number {
-  for (let i = 0; i < Math.min(p.length, q.length); i++) if (p[i] !== q[i]) return p[i] - q[i];
-  return p.length - q.length;
-}
-const sorted = (p: readonly number[]) => p.slice().sort((a, b) => a - b);
 const key = (l: string) => Number(/^\d+/.exec(l)![0]) * 100 + (/[a-z]/.test(l) ? l.charCodeAt(l.length - 1) - 96 : 0);
 const whole = (word: string) => word.replace(/[()]/g, "");
-const inOrder = (p: readonly number[][], q: readonly number[][]) => p.reduce((n, x, i) => n || order(x, q[i]), 0);
 /** "Bis" and "tris", before a name that begins with its places (P-25.3.4.1.3). */
 const timesOf = (n: number) => TABLE.find((r) => r.kind === "times" && r.value === n)?.word;
 

@@ -45,6 +45,7 @@ import { chargeKind, endKind, onRoad, prefixKind } from "./writeRoads";
 import { SYMBOLS, placesNeeded, placesOf, symbols, withoutIsotopes, type Heavy, type Spot } from "./writeIsotopes";
 import { oxideWritten } from "./writeOxides";
 import { anhydrideWritten, dihalideWritten, oximeEsterWritten, imidoylHalideWritten, pseudohalideWritten } from "./acylPairs";
+import { order as compare } from "./ordered";
 import * as say from "./refusals";
 import { fusedNumberings } from "../perception/locants";
 import { openIn, type Places } from "../perception/stereo/open";
@@ -149,10 +150,6 @@ const numbers = (p: Part) => (p.text.replace(HANDS_BEFORE, "").match(/\d+/g) ?? 
 
 /** A letter before any number, N before N' and N1 before N2 (P-14.3.5). */
 const rank = (l: string): number[] => (/^[A-Z]/.test(l) ? [0, l.charCodeAt(0), Number(/\d+/.exec(l)?.[0] ?? 0), l.length] : [1, ...(/^\d+(?:\^\d+)?/.exec(l)?.[0] ?? "0").split("^").map(Number), /[a-z]/.exec(l)?.[0].charCodeAt(0) ?? 0, /'*$/.exec(l)![0].length]);
-function compare(p: readonly number[], q: readonly number[]): number {
-  for (let i = 0; i < Math.min(p.length, q.length); i++) if (p[i] !== q[i]) return p[i] - q[i];
-  return p.length - q.length;
-}
 /** The numbers of many, those of a group over two places ("4,5-epoxy") each for itself. */
 const ranks = (locants: readonly string[]): number[][] => locants.flatMap((l) => l.split(",")).map(rank);
 /** Of two lists of places the lower at the first difference, a list that ends before the other first. */
