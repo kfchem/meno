@@ -1,4 +1,5 @@
 import { AMINO_ACYLS } from "./amino";
+import { ON_AMINO_PREFIX } from "./asWritten";
 import { KNOWN_NAMES } from "./knownNames";
 import { OLDER_WAYS } from "./olderSpellings";
 import { RING_ENDS } from "./others";
@@ -212,6 +213,7 @@ const PARTED_TWICE: readonly Understood[] = [
 ];
 
 export const UNDERSTOOD: readonly Understood[] = [
+  ...ON_AMINO_PREFIX,
   ...ACIDS_IN_USE,
   ...PARTED_TWICE,
   // (the document on lipids gives vaccenic acid no side, Lip-1 appendix A: by itself the word is the trans acid, on glycerol the cis one of membranes first)

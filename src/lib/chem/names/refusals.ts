@@ -120,6 +120,7 @@ export const sugarGroup = "A group on this sugar has no place in a sugar's name 
 export const whichKetone = (of: string) => `${quoted(of)} does not say where its ketone is, and general use has no one place for it.`;
 /** A sugar on a thiophenol or its like, whose place is not said. */
 export const noHydroxyFor = (name: string) => `${quoted(name)} does not say what the sugar is on: the compound has no OH group.`;
+export const whereOn = (group: string, of: string) => `The name does not say where ${quoted(group)} is on ${quoted(of)}, and there are many places for it: give the number of its place, or "N-" if it is on the nitrogen.`;
 export const whichHydroxy = (of: string) => `${quoted(of)} does not say which of several hydroxy groups it is on, and general use has no one place for it.`;
 export const noLactone = (of: string) => `${quoted(of)} does not have one acid and one hydroxy group on the third carbon from it, as a gamma-lactone is made of.`;
 export const noLactoneThere = (of: string) => `The two places do not both have a hydrogen on ${quoted(of)} and one atom between them, as the lactone of a ring of five needs.`;

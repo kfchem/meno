@@ -2,6 +2,7 @@
  * Words of the older rules and of everyday use that other names are made with ("4-methylumbelliferyl acetate", "n-amyl alcohol", "triphenylcarbinol"):
  * read, and never written.
  */
+import { AS_WRITTEN } from "./asWritten";
 import { ESTERS_APART } from "./estersApart";
 import type { Row } from "../table";
 import { none, old } from "./everyday";
@@ -109,7 +110,7 @@ const SPACES: Understood[] = [
 ];
 
 /** What an acid's or an ion's name ends with, or a word for a class: after a group and a space it has the group on its oxygen, or is a second part. */
-const SECOND_WORD = "\\S*(?:ate|ite|ide|ium|ether|ester|ketone|alcohol|acid|glycol|salt)(?:\\s|$)";
+const SECOND_WORD = "\\S*(?:ate|ite|(?<![ai]m)ide|ium|ether|ester|ketone|alcohol|acid|glycol|salt)(?:\\s|$)";
 /** Parents that take a group as one word and make no ester with it. */
 const TAKES_A_GROUP = "(?:benzen|toluen|xylen|naphthalen|biphenyl|anthracen|pyridin|piperidin|piperazin|pyrrolidin|morpholin|quinolin|indol|imidazol|pyrazol|pyrrol|thiazol|furan|thiophen|silan|hydrazin|guanidin|acetylen|(?:cyclo)?(?:meth|eth|prop|but|pent|hex|hept|oct)an)(?:e|ol|one|amine)?|phenol|aniline|urea|amine";
 
@@ -196,4 +197,5 @@ export const WHERE_UNREAD: readonly Understood[] = [
   { at: /^(?:O-)?(.*(?:oyl|acetyl|butyryl|valeryl|propionyl))choline?$/i, as: ["2-($1oxy)-N,N,N-trimethylethan-1-aminium"] },
   { at: /^(?:S-)?(.*(?:oyl|acetyl|butyryl|valeryl|propionyl))thiocholine?$/i, as: ["2-($1sulfanyl)-N,N,N-trimethylethan-1-aminium"] },
   ...WORDS_OF_USE,
+  ...AS_WRITTEN,
 ];

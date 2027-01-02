@@ -14,6 +14,8 @@ const COMPOUND = "P-35.2.1";
 
 /** Read in any name: no other word is written so. */
 const ANYWHERE = [["Boc", CARBAMATE], ["Cbz", CARBAMATE], ["Fmoc", CARBAMATE], ["Alloc", CARBAMATE], ["Troc", CARBAMATE], ["Teoc", CARBAMATE]] as const;
+/** ... and, where no place is said, on nitrogen or oxygen only: each is the short name of a group that protects one. */
+export const ONLY_ON_HETERO = new RegExp(`^\\(?(?:${ANYWHERE.map(([label]) => label).join("|")})\\)?$`, "i");
 /** Read on an amino acid only, where such letters are in use. */
 const ON_AMINO = [
   ...([["Ac", ACYL], ["Bz", ACYL], ["Ms", SULFONYL], ["Ts", SULFONYL], ["Tos", SULFONYL], ["Pbf", SULFONYL], ["Pmc", SULFONYL], ["Mtr", SULFONYL]] as const),
