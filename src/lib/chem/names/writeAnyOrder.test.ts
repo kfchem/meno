@@ -35,6 +35,15 @@ function inEveryOrder(smiles: string, named: (m: IdentityInput) => string[], nam
   }
 }
 
+describe("a residue with two alkyl groups on its carbon 2 (P-45.2.1)", () => {
+  // (on the chain that leaves two groups, whatever is on its nitrogen, so that mirror images differ in their letter alone)
+  it.each([
+    ["CC[C@](C)(NC(=O)CN)C(=O)NCC(=O)O", "glycyl-2,3-dimethyl-L-alanylglycine"], ["CC[C@@](C)(NC(=O)CN)C(=O)NCC(=O)O", "glycyl-2,3-dimethyl-D-alanylglycine"],
+    ["CC[C@](C)(NC(C)=O)C(=O)NC", "N2-acetyl-N1,2,3-trimethyl-L-alaninamide"], ["CC[C@@](C)(NC(C)=O)C(=O)NC", "N2-acetyl-N1,2,3-trimethyl-D-alaninamide"],
+    ["CC[C@](N)(CCC)C(=O)NCC(=O)O", "2,3-diethyl-L-alanylglycine"], ["CC[C@@](N)(CCC)C(=O)NCC(=O)O", "2,3-diethyl-D-alanylglycine"],
+  ])("%s", (smiles, name) => expect(said(input(smiles))[0]).toBe(name));
+});
+
 describe("one name in every order of the atoms", () => {
   it.each([
     // (the places are alike in the acid: P-15.2.1.2)
