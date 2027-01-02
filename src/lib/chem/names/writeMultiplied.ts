@@ -48,8 +48,9 @@ export type Split = { half: Half; links: Link[]; middle: Set<number> };
 /**
  * Every way to cut like parts from a structure, each with a parent of `units` and its groups (P-15.3.1.1): the parts are alike by themselves, whatever the middle is (P-15.3.3.1),
  * and the more of them come first (P-15.3.3.2.1, P-51.3.2.1). Of parts that are not all at one place of the middle those that are make a way of their own.
+ * `charged`: the parts are ions.
  */
-export function likeParts(m: IdentityInput, units: readonly { atoms: readonly number[]; groups: readonly number[] }[]): Split[] {
+export function likeParts(m: IdentityInput, units: readonly { atoms: readonly number[]; groups: readonly number[] }[], charged = false): Split[] {
   if (m.axes?.length || m.cumulated?.length || m.arrangements?.length || m.shaped?.length || m.groups?.length) return [];
   const near = nearOf(m);
   const kindOf = (side: ReadonlySet<number>) => [...side].map((a) => m.atoms[a].el + m.atoms[a].hs).sort().join();
@@ -61,7 +62,7 @@ export function likeParts(m: IdentityInput, units: readonly { atoms: readonly nu
       const side = sideOf(near, x, y);
       const amine = m.atoms[x].el === "N" && !unit.atoms.includes(x) && near[x].every((n) => n.order === 1 && near[n.to].every((o) => o.order === 1 || m.atoms[o.to].el === "C"));
       const mark = side && (amine ? MARK_ON_AMINE : MARKS.find((el) => ![...side].some((a) => m.atoms[a].el === el)));
-      if (!side || !mark || ![...own].every((a) => side.has(a)) || [...side].some((a) => m.atoms[a].charge && near[a].every((n) => !m.atoms[n.to].charge))) continue;
+      if (!side || !mark || ![...own].every((a) => side.has(a)) || !charged && [...side].some((a) => m.atoms[a].charge && near[a].every((n) => !m.atoms[n.to].charge))) continue;
       const half = halfOf(m, side, x, mark), { text } = identity(half), kind = kindOf(side);
       const links: Link[] = [{ x, y }], sides = [side];
       for (const b of m.bonds) for (const [p, q] of [[b.a, b.b], [b.b, b.a]]) {

@@ -136,7 +136,7 @@ function firstLower(a: readonly number[], b: readonly number[]): boolean | null 
 /** The atoms that hold a charge by themselves, none beside another's: a nitro group's two cancel each other. */
 const holders = (m: IdentityInput): number[] => { const near = nearOf(m); return m.atoms.flatMap((a, i) => (a.charge && !near[i].some((n) => m.atoms[n.to].charge) ? [i] : [])); };
 /** The structure with the charges of these atoms gone, each by the hydrons that it takes or gives. */
-const discharged = (m: IdentityInput, off: readonly number[]): IdentityInput => ({ ...m, atoms: m.atoms.map((a, i) => (off.includes(i) ? { ...a, charge: 0, hs: Math.max(0, (a.hs ?? 0) - a.charge!) } : a)) });
+export const discharged = (m: IdentityInput, off: readonly number[]): IdentityInput => ({ ...m, atoms: m.atoms.map((a, i) => (off.includes(i) ? { ...a, charge: 0, hs: Math.max(0, (a.hs ?? 0) - a.charge!) } : a)) });
 /** Of two names of one ion, whether the first has the lower places on N (P-14.4 (f), (g)). */
 function lowerOnN(p: string, q: string): boolean {
   const [a, b] = [p, q].map((w) => (w.match(/(?<![A-Za-z])N'*(?=[,-])/g) ?? []).map((x) => x.length));
@@ -213,7 +213,7 @@ function sugarAnions(name: string): string[] {
 }
 
 /** The atoms of the ring system that `at` is in, or null. */
-function systemOf(m: IdentityInput, at: number): number[] | null {
+export function systemOf(m: IdentityInput, at: number): number[] | null {
   const inRing = m.bonds.map((b, i) => {
     const seen = new Set([b.a]);
     for (const x of seen) m.bonds.forEach((d, k) => { if (k !== i && (d.a === x || d.b === x)) seen.add(d.a === x ? d.b : d.a); });
@@ -226,7 +226,7 @@ function systemOf(m: IdentityInput, at: number): number[] | null {
 
 type ReadsAs = (ion: IdentityInput, word: string, exact?: true) => boolean;
 /** An ion's name, and whether it is the preferred one. `readsAs`: whether a name is that of an ion. */
-function ionNamed(m: IdentityInput, draft: Draft, readsAs: ReadsAs, times: Times, turned = false): Named | null {
+export function ionNamed(m: IdentityInput, draft: Draft, readsAs: ReadsAs, times: Times, turned = false): Named | null {
   const only = m.atoms.flatMap((a, i) => (a.charge ? [i] : []));
   const ways = only.length === 1 && !turned ? chargeWays(m, only[0]) : [m];
   if (ways.length > 1) {

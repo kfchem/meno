@@ -56,3 +56,19 @@ describe("ions with charges on groups of several kinds", () => {
     expect("names" in w && w.names!.map((n) => [n.name, n.preferred])).toContainEqual(["1,6-di-O-phosphonato-D-fructofuranose", false]);
   });
 });
+
+describe("like rings with a charge each about one group (P-73.5.1.1)", () => {
+  it.each([
+    ["C[n+]1ccccc1CCc1cccc[n+]1C", "2,2'-(ethane-1,2-diyl)bis(1-methylpyridin-1-ium)"],
+    ["CC[n+]1cc(C)ccc1CCCc1ccc(C)c[n+]1CC", "2,2'-(propane-1,3-diyl)bis(1-ethyl-5-methylpyridin-1-ium)"],
+    ["c1cc[n+](cc1)CCC[n+]1ccccc1.[Br-].[Br-]", "1,1'-(propane-1,3-diyl)bis(pyridin-1-ium) dibromide"],
+    ["C[N+]1(CCCC[N+]2(C)CCOCC2)CCOCC1", "4,4'-(butane-1,4-diyl)bis(4-methylmorpholin-4-ium)"],
+    ["c1cc[n+](cc1)Cc1cc(C[n+]2ccccc2)cc(C[n+]2ccccc2)c1", "1,1',1''-[benzene-1,3,5-triyltris(methylene)]tris(pyridin-1-ium)"],
+    ["C[n+]1ccn(c1)CCCn1cc[n+](C)c1", "1,1'-(propane-1,3-diyl)bis(3-methyl-1H-imidazol-3-ium)"],
+    // (drawn with the charge beside the middle, indicated hydrogen would not have its lowest place)
+    ["Cn1cc[n+](c1)CCC[n+]1ccn(C)c1", "1-methyl-3-[3-(1-methyl-1H-imidazol-3-ium-3-yl)propyl]-1H-imidazol-3-ium"],
+    // (parts that are not alike, and a ring with no charge)
+    ["C[n+]1ccc(CCc2cc[n+](CC)cc2)cc1", "1-ethyl-4-[2-(1-methylpyridin-1-ium-4-yl)ethyl]pyridin-1-ium"],
+    ["C[n+]1ccccc1CCc1ccncc1", "1-methyl-2-[2-(pyridin-4-yl)ethyl]pyridin-1-ium"],
+  ])("%s", (smiles, name) => expect(written(smiles)).toEqual([name, false]));
+});

@@ -20,7 +20,7 @@ import { hydrideUnsettled } from "./writeHydrides";
 import { aminoAcidWritten, endOfAminoAcid, peptideWritten, type Groups } from "./writePeptides";
 import { ringedOf, sameButForCharge } from "./amidinium";
 import { flavyliumPlain, flavyliumWritten } from "./writeFlavylium";
-import { drawnTwoWays, lettersUp, ionWritten, saltWritten, type Charges, type Likeness } from "./writeSalts";
+import { discharged, drawnTwoWays, ionNamed, lettersUp, ionWritten, saltWritten, systemOf, type Charges, type Likeness } from "./writeSalts";
 import { hasRows, withRows } from "./writeRowsReplaced";
 import { aboutOneGroup, centreKey, likeParts, nearOf, stepInwards, type Link, type Split } from "./writeMultiplied";
 import { JOINING } from "./table/centres";
@@ -1799,7 +1799,10 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
   const none = unsaid(m, fourOnN);
   // (von Baeyer's name of a bridged fused system is that of its ions and salts too)
   const part: typeof drafted = (of, four, like, all, caged = cage) => drafted(of, four, like, all, caged);
-  if (none === say.noSeveral) return byRoad("salt", saltWritten(m, part, (n, grouped = false) => times(n, grouped)));
+  const alike = (ion: IdentityInput) => (light || fourOnN || cage ? null : cationsAlike(ion));
+  if (none === say.noSeveral) return byRoad("salt", saltWritten(m, part, (n, grouped = false) => times(n, grouped), alike));
+  const ions = none === say.noIons ? alike(m) : null;
+  if (ions) return byRoad("ion", { name: ions, sure: false });
   if (none === say.noIons && !fourOnN) return byRoad("ion", ionWritten(m, part, (n, grouped = false) => times(n, grouped)));
   if (none) return { none };
   const oxide = light || fourOnN || seen || whole ? null : oxideWritten(m, (rest, within, only) => draftedOnce(rest, apart, false, only != null ? { ...rest, only } : within && { ...rest, within, prefixed: true, ...(within.length === 2 ? { placed: within[0] } : {}) }), (n) => full(numeral(n)), byLocant);
@@ -2114,6 +2117,51 @@ function multipliedBy(m: IdentityInput, writer: Writer, units: readonly Way[], {
   return { name, place, sure: !asParts && !/^\(?methanetetrayl\w+kis/.test(group) && own.sure && middle.sure && !/[EZ]\)-ethene-/.test(group) && settled && !amino && !(hands && !own.bare) && writer.naming.top === count * whole.principal.length && !writer.otherKind(whole.principal) };
 }
 
+/**
+ * The name of an ion with like rings about one group, a charge on each: "4,4'-(ethane-1,2-diyl)bis(1-methylpyridin-1-ium)" (P-73.5.1.1). Null where
+ * there is another charge, or the parts are not alike. That it is the preferred one is not said: which cation is senior is not asked here (P-73.7).
+ */
+function cationsAlike(m: IdentityInput): string | null {
+  const charged = m.atoms.flatMap((a, i) => (a.charge ? [i] : []));
+  const ringed = ringedOf(m);
+  if (charged.length < 2 || m.groups?.length || !charged.every((i) => m.atoms[i].charge === 1 && ringed[i])) return null;
+  const ring = systemOf(m, charged[0]);
+  if (!ring || charged.slice(1).some((i) => ring.includes(i))) return null;
+  for (const split of likeParts(m, [{ atoms: ring, groups: [] }], true)) {
+    if (split.links.length !== charged.length || charged.some((i) => split.middle.has(i))) continue;
+    const made = orNull(() => {
+      const plain = discharged(m, charged);
+      const middle = middleWord(plain, new Writer(plain, false, undefined, true), split.middle, split.links);
+      if (!middle) return null;
+      const arms = middle.outer.length ? armsWord(middle.outer, split.links.length) : "";
+      const group = arms ? (middle.bare ? middle.word : bracketed(middle.word)) + arms : middle.word;
+      const half = { ...split.half, ...lettered(m, split.half) };
+      let place = "";
+      const read = new Map<string, string>();
+      const primed = (places: string) => split.links.map((_, k) => places.split(",").map((p) => p.replace(/^\d+/, `$&${"'".repeat(k)}`)).join()).join();
+      // (its groups and their places are those of the one ring, held where the middle is)
+      const own = ionNamed(half, (of, _four, seen) => {
+        const one = orNull(() => new Writer(of, false, { ...(seen ?? of), linked: half.linked }).name());
+        const held = one?.way ? one.way.atoms.indexOf(half.linked) : -1;
+        if (held < 0 || !/^\d+$/.test(one!.way!.locants[held])) return { none: say.noIons };
+        place = one!.way!.locants[held];
+        return one!;
+      }, (_, word) => {
+        // (indicated hydrogen has the lowest place before the middle does, P-14.4 (b): a numbering for the middle alone is not taken)
+        if (Number(/(\d+)H-/.exec(word)?.[1] ?? 0) > Number(place)) return false;
+        const [, hands = "", bare] = /^(?:\((\d+[RSEZ](?:,\d+[RSEZ])*)\)-)?(.*)$/.exec(word)!;
+        const name = (hands && `(${primed(hands)})-`) + `${primed(place)}-${/^[a-z]+$/.test(group) && middle.bare ? group : bracketed(group)}${severalOf(bare, split.links.length, false)}`;
+        if (!readsBack(name, m)) return false;
+        read.set(word, name);
+        return true;
+      }, (n, grouped = false) => times(n, grouped));
+      return own && (read.get(own.word) ?? null);
+    });
+    if (made) return made;
+  }
+  return null;
+}
+
 /** A structure with the double bonds of its aromatic rings drawn. */
 function doublesDrawn(folded: IdentityInput): IdentityInput {
   const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;
@@ -2376,18 +2424,18 @@ function byRows(input: IdentityInput): string | null {
   const none = m.groups?.length || withoutIsotopes(m) ? say.noName : unsaid(m);
   const draft = (of: IdentityInput, seen?: Likeness) => orNull(() => {
     const writer = new Writer(of, false, seen, true, undefined, undefined, false, false, true);
-    const { name } = writer.name();
-    return writer.rowed ? name : null;
+    const { name, way } = writer.name();
+    return writer.rowed ? { name, way, sure: false } : null;
   });
-  let made = none ? null : draft(m);
+  let made = none ? null : draft(m)?.name ?? null;
   if ((none === say.noIons || none === say.noSeveral) && hasRows(m, nearOf(m), ringedOf(m))) {
     // (an ion has the name of the compound without its charge, P-73.4, and a salt those of its ions)
     let rowed = false;
     const named = none === say.noIons ? ionWritten : saltWritten;
     const ion = named(m, (of, four, seen) => {
-      const name = unsaid(doublesDrawn(of), four) ? null : draft(doublesDrawn(of), seen);
-      rowed ||= !!name;
-      return name ? { name, sure: false } : drafted(of, four, seen);
+      const own = unsaid(doublesDrawn(of), four) ? null : draft(doublesDrawn(of), seen);
+      rowed ||= !!own;
+      return own ?? drafted(of, four, seen);
     }, (n, grouped = false) => times(n, grouped));
     made = rowed && "name" in ion ? ion.name : null;
   }
