@@ -12,7 +12,7 @@ import { TABLE } from "./table/index";
 import { NITROGEN_LETTERS } from "./table/amino";
 import { SPELLED_PLACES } from "./table/conjunctive";
 import { IN_TURN } from "./table/others";
-import { LAMBDAS } from "./table/rings";
+import { ATOMS, LAMBDAS } from "./table/rings";
 import { SIGNS } from "./table/naturalNames";
 import { TIMES } from "./table/sugars";
 
@@ -197,6 +197,8 @@ export class Words {
         this.at(a.end, "atom").flatMap((b) => {
           const [ends, between] = [a.row, b.row].map((r) => r.structure!.replace(/[[\]]/g, ""));
           if (!b.elided || !(IN_TURN.ends as readonly string[]).includes(ends) || !(IN_TURN.between as readonly string[]).includes(between)) return [];
+          // (the ends are the element that comes later, P-21.2.3.1)
+          if (ATOMS.indexOf(a.row) < ATOMS.indexOf(b.row)) return [];
           return [{ rows: Array.from({ length: 2 * n.value - (ring ? 0 : 1) }, (_, i) => (i % 2 ? b.row : a.row)), like: false, end: b.end }];
         }),
       );
