@@ -23,6 +23,7 @@ import { flavyliumPlain, flavyliumWritten } from "./writeFlavylium";
 import { drawnTwoWays, lettersUp, ionWritten, saltWritten, type Charges, type Likeness } from "./writeSalts";
 import { centreKey, likeParts, nearOf, stepInwards, type Link } from "./writeMultiplied";
 import { JOINING } from "./table/centres";
+import { numberAtHead, saidBis } from "./writeSeveral";
 import { smallNames } from "./writeSimple";
 import { HALIDES } from "./table/simple";
 import { handsMeant, withTied } from "./writeHandsMeant";
@@ -171,8 +172,9 @@ function cited(items: readonly Item[], told: (locant: string) => boolean): { tex
     order.push(...at);
     const locants = told(at[0]) ? `${at.join(",")}-` : "";
     // (a simple group right after another is told apart by its brackets, P-16.5.1)
-    const body = part.plain && (locants || !text) && !((part.apart || part.heavy) && g.length > 1) ? part.text : bracketed(part.text);
-    const many = times(g.length, part.grouped || !!part.apart);
+    const apart = !!part.apart || saidBis(part.text);
+    const body = part.plain && (locants || !text) && !((apart || part.heavy || numberAtHead(part.text)) && g.length > 1) ? part.text : bracketed(part.text);
+    const many = times(g.length, part.grouped || apart);
     text += (text && locants ? "-" : "") + locants + many + (many && /^tert-/.test(body) ? "-" : "") + body;
   }
   return { text, order };
@@ -184,8 +186,9 @@ function apart(items: readonly Item[], placed: boolean | "always"): string {
   for (const i of items) alike.set(i.part.text, [...(alike.get(i.part.text) ?? []), i]);
   const told = placed === "always" || (alike.size > 1 && placed);
   return [...alike.values()].sort((p, q) => byLetters(p[0].part, q[0].part)).map((g) => {
-    const many = times(g.length, g[0].part.grouped);
-    return (told ? `${g.map((i) => i.locant).sort(byLocant).join(",")}-` : "") + many + ((many && !g[0].part.plain) || (told && (placed === "always" ? g[0].part.grouped || (g[0].lettered && !g[0].part.plain) : !g[0].part.plain)) ? bracketed(g[0].part.text) : (many && /^tert-/.test(g[0].part.text) ? "-" : "") + g[0].part.text);
+    const apart = saidBis(g[0].part.text);
+    const many = times(g.length, g[0].part.grouped || apart);
+    return (told ? `${g.map((i) => i.locant).sort(byLocant).join(",")}-` : "") + many + ((many && (!g[0].part.plain || apart || numberAtHead(g[0].part.text))) || (told && (placed === "always" ? g[0].part.grouped || (g[0].lettered && !g[0].part.plain) : !g[0].part.plain)) ? bracketed(g[0].part.text) : (many && /^tert-/.test(g[0].part.text) ? "-" : "") + g[0].part.text);
   }).join(" ");
 }
 
@@ -1898,7 +1901,7 @@ function handsOfGroup(m: IdentityInput, seen: Alike, middle: string): string[] {
 
 /** A word so often: with groups of its own "bis"; with places, brackets or a number at its head "di" and brackets (P-16.3.4, P-16.3.5). */
 function severalOf(text: string, count: number, bare: boolean): string {
-  if (!bare || ROW_WORDS.test(text) || REPLACED_RING.test(text)) return times(count, true) + bracketed(text);
+  if (!bare || ROW_WORDS.test(text) || REPLACED_RING.test(text) || saidBis(text)) return times(count, true) + bracketed(text);
   return times(count, false) + (/^[a-z]+( acid)?$/.test(text) && !NUMBER_FIRST.test(text) ? text : bracketed(text));
 }
 

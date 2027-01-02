@@ -36,6 +36,15 @@ const NAMES: [string, string, string][] = [
   // two elements in turn
   ["P-21.2.3.1", "1,5-dimethyltrisiloxane", "C[SiH2]O[SiH2]O[SiH2]C"],
   ["P-21.2.3.1", "1,3-dimethyldistannathiane", "C[SnH2]S[SnH2]C"],
+  // (chalcogens at the ends, the later element of table 2.4: no ring, whose senior atom is said first)
+  ["P-21.2.3.1", "ethyldithioxane", "CCSOS"],
+  ["P-21.2.3.1", "1-ethyl-3-phenyldithioxane", "CCSOSc1ccccc1"],
+  ["P-21.2.3.1", "diethyldiselenathiane", "CC[Se]S[Se]CC"],
+  ["P-21.2.3.1", "1,5-dimethyltrithioxane", "CSOSOSC"],
+  ["P-21.2.3.1", "4-(ditelluroxan-1-yl)benzoic acid", "[TeH]O[Te]c1ccc(cc1)C(=O)O"],
+  ["P-15.3.2.1", "3,3'-dithioxanediyldibenzoic acid", "OC(=O)c1cccc(c1)SOSc1cccc(c1)C(=O)O"],
+  ["P-22.2.2.1.3", "2-ethyl-1,3,5-oxadithiane", "CCC1OCSCS1"],
+  ["P-22.2.2.1.3", "5,5-dimethyl-1,2,4-dithiaselenane", "CC1(C)CSSC[Se]1"],
   ["P-22.2.5", "hexamethylcyclotrisiloxane", "C[Si]1(C)O[Si](C)(C)O[Si](C)(C)O1"],
   // bonding numbers
   ["P-21.1.2.1", "pentaphenyl-\u03bb5-phosphane", "c1ccccc1P(c1ccccc1)(c1ccccc1)(c1ccccc1)c1ccccc1"],
@@ -77,4 +86,14 @@ describe("not read", () => {
     expect(first("1,3,5-trioxane")).toBe(key("C1OCOCO1"));
     expect(first("1,3-dithiane")).toBe(key("C1SCCCS1"));
   });
+});
+
+test("two elements in turn: the later one at both ends is the chain and no ring, the senior one said first a ring and no chain (P-21.2.3.1, P-22.2.2.1.3)", () => {
+  const all = (name: string) => {
+    const r = readName(name);
+    return "stopped" in r ? [] : r.readings.map((x) => x.identity);
+  };
+  expect(all("propyldithioxane")).toEqual([key("CCCSOS")]);
+  expect(all("dithiaselenane").length).toBeGreaterThan(1);
+  expect(all("dithiaselenane")).not.toContain(key("S[Se]S"));
 });
