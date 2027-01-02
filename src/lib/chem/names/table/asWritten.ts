@@ -23,14 +23,22 @@ const xylylenes = (Object.keys(PLACES) as (keyof typeof PLACES)[]).flatMap((lett
 /** What two phenyl groups stand on in one word, or in two. */
 const ON_TWO_PHENYLS = "(methane|methanol|amine|ether|sulfide|disulfide|sulfoxide|sulfone|ketone)";
 
+/** What stands on silicon, or tin, three times. */
+const ON_SILICON = "(?:tri(?:meth|eth|-?n-?prop|prop|-?n-?but|but|hex|phen|benz|isoprop)yl|tert-butyldi(?:meth|phen)yl|(?:eth|isoprop|phen|benz|vin|all)yldimethyl|dimethyl(?:eth|isoprop|phen|benz|vin|all)yl|methyldiphenyl|diphenylmethyl|diethylisopropyl|trifluoro|trichloro|trimethoxy|triethoxy)";
+
 /** A protecting group's short name right before "amino", after a place: the two are one group, as in "4-(Boc-amino)piperidine", since it has no place of its own. */
 const PROTECTED = "(Boc|Cbz|Fmoc|Alloc|Troc|Teoc)-?amino";
 export const ON_AMINO_PREFIX: readonly Understood[] = [
+  // (three groups and the silicon they are on, before a parent without a place, are one group: no compound is named so that has a SiH3 group and three others)
+  { at: new RegExp(`^(${ON_SILICON}(?:silyl|germyl|stannyl|plumbyl))(?=[a-z]|-[DL]-)(?!(?:idene|ene|ium|ate|ite))`, "i"), as: ["($1)"] },
   { at: new RegExp(`\\((?:N-)?${PROTECTED}-?methyl\\)`, "i"), as: ["(($1-amino)methyl)"] },
   { at: new RegExp(`(^|[^a-z\\d,])(\\d+[a-z]?-)(?:N-)?${PROTECTED}-?methyl-?(?=[a-z(])`, "i"), as: ["$1$2(($3-amino)methyl)"] },
-  { at: new RegExp(`(^|[^a-z\\d,])(\\d+[a-z]?-)(?:N-)?${PROTECTED}-?(?=[a-z(])`, "i"), as: ["$1$2($3-amino)"] },
-  // (a hyphen parts a place from a word and no two words: "4-acetyl-amino-benzoic acid" is the one with "4-acetylamino")
-  { at: /((?:^|[-([ ])\d+-(?:[a-z]*oyl|acetyl|formyl|propionyl|butyryl|tosyl|mesyl|[a-z]+sulfonyl))-amino-?(?=[a-z])/i, as: ["$1amino"] },
+  { at: new RegExp(`(^|[^a-z\\d,])(\\d+[a-z]?-)(?:N-)?${PROTECTED}(?:-?(?=[a-z(])|(?=-\\d))`, "i"), as: ["$1$2($3-amino)"] },
+  // (a hyphen parts a place from a word and no two words: "4-acetyl-amino-benzoic acid" is the one with "4-acetylamino", "4-methyl-amino-phenol" that with "4-(methylamino)")
+  { at: /((?:^|[-([ ])\d+-)((?:di)?(?:[a-z]*oyl|acetyl|formyl|propionyl|butyryl|tosyl|mesyl|[a-z]+sulfonyl))-amino(?:-?(?=[a-z])|(?=-\d))/i, as: ["$1$2amino"] },
+  { at: /((?:^|[-([ ])\d+-)([a-z]+yl)-amino(?:-(?=[a-z])|(?=-\d))/i, as: ["$1($2amino)"], others: true },
+  // (the same of a methyl group and what it bears; before an ester's word it is the ester's own)
+  { at: /((?:^|[-([ ])\d+-)(hydroxy|amino|mercapto|cyano|fluoro|chloro|bromo|iodo)-methyl-(?=[a-z])(?!\S*(?:ate|ite)(?:\s|$))/i, as: ["$1($2methyl)"], others: true },
   // (the amine of sulfanilamide first, then the amide: the medicines are named so for either)
   { at: /^(?:N-)?((?:acet|benzo|propion|form)yl)sulfanilamide$/i, as: ["N4-$1sulfanilamide", "N1-$1sulfanilamide"] },
 ];

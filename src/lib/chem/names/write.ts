@@ -2350,10 +2350,12 @@ function peptideDrafted(input: IdentityInput, written = peptideWritten, whole?: 
 
 /** The name read last: one that is put together only where it reads back is read again at the end. */
 let lastRead: { name: string; read: ReturnType<typeof readName> } | null = null;
+const N_OF_HYDRAZIDE = /^N-\S*hydrazide$/;
 const readsBack = (name: string, input: IdentityInput): boolean => {
   if (lastRead?.name !== name) lastRead = { name, read: readName(name) };
   const { read } = lastRead;
-  return !("stopped" in read) && ((read.readings.length === 1 && read.readings[0].identity === identity(input).text) || drawnTwoWays(read.readings, input) || (read.readings.length === 1 && sameButForCharge(read.readings[0].input, input)));
+  // (of an N-acyl hydrazide the rule's own compound is read first, and after it the one with the prime left out)
+  return !("stopped" in read) && (((read.readings.length === 1 || N_OF_HYDRAZIDE.test(name)) && read.readings[0].identity === identity(input).text) || drawnTwoWays(read.readings, input) || (read.readings.length === 1 && sameButForCharge(read.readings[0].input, input)));
 };
 
 const groups = (of: IdentityInput) => {

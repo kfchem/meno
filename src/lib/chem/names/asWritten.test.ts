@@ -41,6 +41,10 @@ describe("the one a name is used for comes first", () => it.each([
   ["1-phenyl-3-methyl-5-pyrazolone", "CC1=NN(C(=O)C1)c1ccccc1"],
   ["acetylphenylhydrazine", "CC(=O)NNc1ccccc1"],
   ["4-acetyl-amino-benzoic acid", "CC(=O)Nc1ccc(cc1)C(=O)O"],
+  ["4-methyl-amino-phenol", "CNc1ccc(O)cc1"],
+  ["4-benzyl-amino-piperidine", "C1CC(CCN1)NCc1ccccc1"],
+  ["4-hydroxy-methyl-phenol", "OCc1ccc(O)cc1"],
+  ["4-chloro-methyl-benzoic acid", "OC(=O)c1ccc(CCl)cc1"],
   ["acetylsulfanilamide", "CC(=O)Nc1ccc(cc1)S(N)(=O)=O"],
 ])("%s", (name, smiles) => expect(ways(name)[0]).toBe(id(smiles))));
 
