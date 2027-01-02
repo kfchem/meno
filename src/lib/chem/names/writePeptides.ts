@@ -25,7 +25,7 @@ type Ranked = Named & { rank: string; order: string[] };
 type Item = { locant: string; x: number; from: number; text?: string };
 
 /** The alcohols and aldehydes that are written, each with a centre: what is on the nitrogen of a 2-hydroxyethyl amide is no residue. */
-const ENDINGS: ReadonlySet<string> = new Set(AMINO_ACIDS.filter((r) => NO_ACID_END.test(r.word) && fragmentOf(r).centres?.length && AMINO_ACIDS.some((a) => a.status !== "read" && a.word === r.word.replace(/(?:ol|al)$/, "e"))).map((r) => r.word));
+const ENDINGS: ReadonlySet<string> = new Set(AMINO_ACIDS.filter((r) => NO_ACID_END.test(r.word) && fragmentOf(r).centres?.length && AMINO_ACIDS.some((a) => a.status !== "read" && a.word.replace(/e$/, "") === r.word.slice(0, -2))).map((r) => r.word));
 const OXO = /^prolin/;
 
 export const peptideWritten = (m: IdentityInput, groups: Groups): string | null => (m.groups?.length ? null : chainWritten(m, groups, false));

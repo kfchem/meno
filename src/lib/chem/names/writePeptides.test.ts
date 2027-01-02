@@ -47,6 +47,19 @@ describe("peptides with groups on them (P-103.2.1, P-103.3)", () => {
     expect(byClass(smiles)).toEqual([[name, false]]);
     expect(reads(name)).toEqual([identity(input(smiles)).text]);
   });
+  it.each([
+    ["NCC(=O)N[C@@H](Cc1c[nH]c2ccccc12)CO", "glycyl-L-tryptophanol"],
+    ["NCC(=O)N[C@H](Cc1c[nH]c2ccccc12)CO", "glycyl-D-tryptophanol"],
+    ["NCC(=O)N[C@@H](Cc1c[nH]c2ccccc12)C=O", "glycyl-L-tryptophanal"],
+    ["NCC(=O)N[C@@H](Cc1ccccc1)CO", "glycyl-L-phenylalaninol"],
+    ["NCC(=O)N[C@@H](Cc1ccc(O)cc1)CO", "glycyl-L-tyrosinol"],
+    ["NCC(=O)N[C@@H]([C@@H](C)O)CO", "glycyl-L-threoninol"],
+    ["NCC(=O)N1CCC[C@H]1CO", "glycyl-L-prolinol"],
+  ])("the alcohol and the aldehyde of an amino acid at the end keep its name, tryptophan's too (P-103.2.8): %s", (smiles, name) => {
+    expect((byClass(smiles) as unknown[][]).map(([n]) => n)).toContain(name);
+    expect(reads(name)).toEqual([identity(input(smiles)).text]);
+  });
+
   it("a long chain is named residue by residue, whatever its parent's numbers would be", () => {
     const name = `${"L-leucyl-".repeat(39)}L-leucine`;
     expect(byClass(`${"N[C@@H](CC(C)C)C(=O)".repeat(40)}O`)).toEqual([[name, false]]);
