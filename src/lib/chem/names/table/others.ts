@@ -157,11 +157,24 @@ const DERIVED: Row[] = [
   row("borono", "prefix", "*B(O)O", "P-67.1.4.2", "preferred"),
 ];
 
+/** Groups of acids of arsenic, antimony and the halogens (P-67.1.4.1.1, P-67.1.4.5), and esters of acids of silicon, nitrogen and the halogens (P-67.1.3.2), S for an O said before the acid's name (P-67.1.2.4.1.2). */
+const MORE_OF_ATOMS: Row[] = [
+  row("arsono", "prefix", "*[As](=O)(O)O", "P-67.1.4.1.1", "read"),
+  row("stibono", "prefix", "*[Sb](=O)(O)O", "P-67.1.4.1.1", "read"),
+  row("arsoryl", "prefix", "*[AsH2]=O", "P-67.1.4.1.1", "read", ["As", ""], { filled: 2 }),
+  row("stiboryl", "prefix", "*[SbH2]=O", "P-67.1.4.1.1", "read", ["Sb", ""], { filled: 2 }),
+  ...(["Cl", "Br", "I"] as const).flatMap((x, i) => [["osyl", "=O"], ["yl", "(=O)=O"]].map(([w, s]) => row(["chlor", "brom", "iod"][i] + w, "prefix", `*${x}${s}`, "P-67.1.4.5", "read"))).filter((r) => r.word !== "iodosyl"),
+  row("silicic acid", "functional", "O[Si](O)(O)O", "P-67.1.1", "read"),
+  row("thionitrat(e)", "functional", "S[N+](=O)[O-]", "P-67.1.3.2", "read", ["S", "", "", ""], { ester: true }),
+  row("thionitrit(e)", "functional", "SN=O", "P-67.1.3.2", "read", ["S", "", ""], { ester: true }),
+  ...(["F", "Cl", "Br", "I"] as const).map((x, i) => row(`hypo${["fluor", "chlor", "brom", "iod"][i]}it(e)`, "functional", `O${x}`, "P-67.1.3.2", "read", undefined, { ester: true })),
+];
+
 /** Parents, groups and acids built on an atom that is not carbon. */
 /** The elements of hydrogen's isotopes (P-82.2.1). */
 const HEAVY_HYDROGEN: Row[] = [["deuterium", "[2H][2H]"], ["tritium", "[3H][3H]"]].map(([word, structure]) => row(word, "functional", structure, "P-82.2.1", "read", undefined, { substitution: "none" }));
 
-export const OTHERS: Row[] = [...HYDRIDES, ...HEAVY_HYDROGEN, ...CHAINED, ...PHOSPHAZENES, ...OLDER_METAL_NAMES, ...ACIDS, ...THIO_ESTERS, ...CARBON_THIOIC, ...DERIVED];
+export const OTHERS: Row[] = [...HYDRIDES, ...HEAVY_HYDROGEN, ...CHAINED, ...PHOSPHAZENES, ...OLDER_METAL_NAMES, ...ACIDS, ...THIO_ESTERS, ...CARBON_THIOIC, ...DERIVED, ...MORE_OF_ATOMS];
 
 /** The words a name of one such atom is written with, by the atom, its =O, its -O-, its N and its Cl: the acid, and its esters' (P-67.1.1, P-67.1.2.4, P-67.1.3.2, P-68.1.4.1). */
 export const ATOM_ACIDS: Record<string, readonly [string, string]> = {

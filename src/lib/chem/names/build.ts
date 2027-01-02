@@ -1524,8 +1524,12 @@ export class Builder {
           // (an amide's group is held by its N, which may have a group more: P-66.1.1.4.3; an imidic acid's by its carbon, P-65.1.7.2.2, and a sulfonimidic acid's by its sulfur, P-65.3.2.2.2)
           const n = f.atoms.findIndex((x) => x.el === "N");
           const double = f.joins.some((j) => j.atom === n && j.order === 2) || f.bonds.some((b) => b.order === 2 && (b.a === n || b.b === n));
-          const atom = n >= 0 && !double ? from + n : e.row.at === "end" ? a : from + f.joins[0].atom;
+          // (a hydrazide's by its outer nitrogen, P-66.3.2.3)
+          const outer = f.atoms[n]?.h === 1 ? f.bonds.flatMap((b) => (b.order === 1 && (b.a === n || b.b === n) ? [b.a === n ? b.b : b.a] : [])).find((i) => f.atoms[i].el === "N" && f.atoms[i].h === 2) : undefined;
+          const atom = n >= 0 && !double ? from + (outer ?? n) : e.row.at === "end" ? a : from + f.joins[0].atom;
           if (n >= 0) out.places.set("N", from + n);
+          // (the others of the amides of more kinds are N' and N'', as in the amide itself: P-66.4.1.4.1)
+          if (!double) f.atoms.flatMap((x, i) => (x.el === "N" && x.h > 0 && i !== n ? [i] : [])).forEach((i, k) => out.places.set(`N${"'".repeat(k + 1)}`, from + i));
           this.take(out, atom, 1, core, locant);
           out.join = { atom, order: 1 };
           return;
@@ -1539,8 +1543,8 @@ export class Builder {
         f.atoms.forEach((x, i) => {
           if (x.el === "C" || x.h === 0) return;
           // (an amidine's nitrogen of its double bond, and the outer one of a hydrazide: N', P-66.4.1.3.1, P-66.3.2.1)
-          const second = e.n === 1 && f.atoms.some((y, j) => j < i && y.el === x.el && y.h > 0);
-          const key = x.el + "'".repeat(second ? 1 : k);
+          const earlier = e.n === 1 ? f.atoms.filter((y, j) => j < i && y.el === x.el && y.h > 0).length : 0;
+          const key = x.el + "'".repeat(earlier || k);
           if (!out.places.has(key)) out.places.set(key, from + i);
           // (the second on one and the same place: N'3)
           let own = x.el;

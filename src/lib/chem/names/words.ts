@@ -7,6 +7,8 @@ import { caroteneAt } from "./carotenes";
 import { lignanAt } from "./lignans";
 import { skeletonNamed, skeletonsOf, type Cage } from "./cages";
 import { isotopesAt } from "./isotopes";
+import { carbonicChainAt } from "./table/amideKinds";
+import { atomAcidAt } from "./table/atomAcids";
 import { finderOf, type Found, type Kind, type Row } from "./table";
 import { TABLE } from "./table/index";
 import { NITROGEN_LETTERS } from "./table/amino";
@@ -46,6 +48,8 @@ export function textOf(typed: string): Text {
 }
 
 const finder = finderOf(TABLE);
+/** What the table has there, and an acid of phosphorus and its kin made from its word where the table has no row as long. */
+const withAtomAcids = (found: Found[], text: string, at: number): Found[] => [...found, ...[...atomAcidAt(text, at), ...carbonicChainAt(text, at)].filter((a) => !found.some((f) => f.end >= a.end))];
 
 /** By a word that says a known compound's configuration, the rows it may stand before, each with the configuration it says there. */
 const SAID = new Map<string, Map<Row, Row>>();
@@ -72,7 +76,7 @@ const nitrogen = (l: string) => l.replace(ON_NITROGEN, (_, letter: string) => `N
 const ON_LETTER = /(\d+'*(?:,\d+'*)*)-([OC])-/y;
 const ON_LETTERS = new RegExp(`(\\d+'*(?:,\\d+'*)+)-(?=(?:${Object.keys(TIMES).join("|")})-?([OC])-)`, "y");
 const AFTER_TIMES = /-?[OC]-/y;
-const LOCANTS = new RegExp(/(?:(?:[NOSP](?:\(\d+\)|~\d+~)(?=[,-])|[omp](?=[,-])|(?:N\^?-?(?:\(NITROGEN\)|(?!beta-alan)NITROGEN)(?=[,-])|[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?)'*|N'+\^?\d+[a-z]?'*(?=[,-])|[\u03b1-\u03b4]|\d+a?(?:-?(?:alpha|beta|xi)|[\u03b1\u03b2\u03be])(?=[,-])|SPELLED|\d+(?:\^\d+)?(?:[a-z](?=[,'(^-])(?:\^\d+)?)?'*(?:\(\d+(?:\^\d)?'*\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/.source.replace("SPELLED", SPELLED).split("NITROGEN").join(LETTER), "y");
+const LOCANTS = new RegExp(/(?:(?:(?:As|Sb|B)(?=[,-])|[NOSP](?:\(\d+\)|~\d+~)(?=[,-])|[omp](?=[,-])|(?:N\^?-?(?:\(NITROGEN\)|(?!beta-alan)NITROGEN)(?=[,-])|[NOSPn](?:\^?(?:\d+|[\u03b1-\u03c9]))?)'*|N'+\^?\d+[a-z]?'*(?=[,-])|[\u03b1-\u03b4]|\d+a?(?:-?(?:alpha|beta|xi)|[\u03b1\u03b2\u03be])(?=[,-])|SPELLED|\d+(?:\^\d+)?(?:[a-z](?=[,'(^-])(?:\^\d+)?)?'*(?:\(\d+(?:\^\d)?'*\)|\(\d+(?:\^\d+)?[a-z]?'*H(?:, ?\d+(?:\^\d+)?[a-z]?'*H)*\))?)(?:, ?|(?=-)))+-/.source.replace("SPELLED", SPELLED).split("NITROGEN").join(LETTER), "y");
 
 /** R, S, E and Z with their places, RS and SR for a racemate (P-93.1.3), and the sides of a steroid: "(3beta,20R)-". */
 const MARK = "(?:(?:\\d+[a-z]?(?:\\^\\d+)?'*)?(?:RS|SR|[RSrsEZ])|\\d+a?(?:alpha|beta|xi|[\u03b1\u03b2\u03be]))";
@@ -92,7 +96,7 @@ export class Words {
   /** ... as the table has them: a word of two mirror images is one row. */
   private found(place: number, kinds: readonly Kind[]): Found[] {
     let all = this.known.get(place);
-    if (!all) this.known.set(place, (all = [...finder(this.text.low, place), ...lignanAt(this.text.low, place), ...caroteneAt(this.text.low, place)]));
+    if (!all) this.known.set(place, (all = [...withAtomAcids(finder(this.text.low, place), this.text.low, place), ...lignanAt(this.text.low, place), ...caroteneAt(this.text.low, place)]));
     return all.filter((f) => kinds.includes(f.row.kind));
   }
 
