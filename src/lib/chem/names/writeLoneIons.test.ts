@@ -1,6 +1,6 @@
 /**
  * Ions by themselves, and a metal as an atom or an ion: the words of the nomenclature of inorganic compounds (table IX; IR-3.1, IR-5.3.2.2,
- * IR-5.3.3). None is said to be the preferred name, for the rules leave that open where there is no carbon (P-12.2).
+ * IR-5.3.3), and silanes and germanes with halogens and no carbon (P-61.3.1, P-67.1.2.5.2). None is said to be the preferred name, for the rules leave that open where there is no carbon (P-12.2).
  */
 import { describe, expect, it } from "vitest";
 import { smilesInput } from "../../layout/smilesInput";
@@ -56,5 +56,20 @@ describe("a metal alone", () => {
   });
   it("a metal beside other compounds is the middle of a complex and has no name", () => {
     for (const s of ["[Pd].CP(C)C", "[Fe].O", "[Fe+3].O", "[Cl-].O"]) expect(written(s), s).toBe(SEVERAL);
+  });
+});
+
+describe("a silane or a germane with halogens and no carbon", () => {
+  it.each([
+    ["Cl[SiH](Cl)Cl", "trichlorosilane"], ["Cl[SiH2]Cl", "dichlorosilane"], ["I[SiH3]", "iodosilane"], ["Br[SiH](Cl)F", "bromo(chloro)(fluoro)silane"], ["Cl[GeH](Cl)Cl", "trichlorogermane"],
+    ["Cl[SiH2][SiH3]", "chlorodisilane"], ["Cl[SiH](Cl)[SiH3]", "1,1-dichlorodisilane"], ["Cl[SiH2][SiH2]Cl", "1,2-dichlorodisilane"], ["[SiH3][SiH](Cl)[SiH3]", "2-chlorotrisilane"],
+    ["Cl[Si](Cl)(Cl)[Si](Cl)(Cl)Cl", "hexachlorodisilane"],
+  ])("%s is %s, not said to be preferred", (smiles, name) => {
+    expect(written(smiles)).toEqual([[name, false]]);
+    expect(reads(name)).toEqual([identity(smilesInput(smiles)).text]);
+  });
+  it("one with carbon is said to be preferred as before", () => expect(written("C[SiH](Cl)Cl")).toEqual([["dichloro(methyl)silane", true]]));
+  it("two kinds of atoms in the row, or another atom on it, have no name", () => {
+    for (const s of ["Cl[SiH2][GeH3]", "FB(F)[SiH3]", "Cl[SiH2]O"]) expect(written(s), s).toMatch(/does not name/);
   });
 });
