@@ -1301,8 +1301,12 @@ dragged - on a bond as on an atom or empty space (until 2026-10-13 a
 bond's second press began one: `pressOnBond`). It is counted while the button is held.
 As it is held, the selection's shade spreads out from the atom along the
 bonds, reaching the whole structure as it is selected; on empty space a
-ring opens where the box will begin (`HoldProgress2D`). Let go early, it
-goes again. Let go where it was held, the long press has selected and
+ring opens where the box will begin (`HoldProgress2D`). Nothing shows
+for the first 0.18 s (`holdShowsAfterMs`; 0.12 s until 2027-01-02): a
+click shows nothing, nor the first tap of two on a touchpad, which is held
+longer than a mouse's click; where Settings makes the press shorter it
+begins at 0.14 s, so that the light always has 0.08 s to spread in. Let go
+early, it goes again. Let go where it was held, the long press has selected and
 that is all: the click its release makes selects nothing more, being
 held off as it comes (`suppressDoubleClick`). On a bond it is the same
 as on an atom (BondsPick2D, Atoms2D): the structure is selected and not

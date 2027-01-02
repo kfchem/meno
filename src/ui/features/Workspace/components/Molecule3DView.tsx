@@ -1,7 +1,7 @@
 import { stereoSaidRows } from "../utils/stereoSaid";
 import { useNoPaper } from "../pageParts";
 import { lowestElsewhere } from "../utils/lowest";
-import { longPressMs } from "../longPress";
+import { holdProgress } from "../longPress";
 import PageHtml from "./PageHtml";
 import MeasureField from "./MeasureField";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -20,7 +20,6 @@ import { PAGE_PX, pagePx, pageScale, pageSized } from "../utils/pageScale";
 import { bentStickGeometry, stickBends, withStickBend } from "../utils/stickBend";
 import { ORDERS_MARK } from "../utils/completeness";
 import { FRAMES_CHIP_GAP, imaginaryShown, towardEye, drawnBonds, drawnLines, formingKey, isForming, fadeStep, bentLinesOf, bondLines, bondReach, linesOf, frameBondsOf, linesBetween, moleculeSays, frameOf, framesChipAt, magnifiedOf, seenShare, sharesOf, sharesWithheld, solidOf, spotFollowed, stereoMarks3d, stereoSpotsShown, valueSpots, WORLD_PER_ANGSTROM, type BondLine, type LabelBox, type LabelFade, type Solid, type SpotAbout, type StereoMark3D, type Stick } from "../utils/molecule3d";
-import { LONG_PRESS_SHOW_MS } from "../constants";
 import { besideStick, kindOf, MEASURE_FAN_OPACITY, MEASURE_RADIUS, measureMarks, measureText, measureValue, piecesOf } from "../utils/measure3d";
 import { eyeOf, FRAME_ORDER, seenAt } from "../utils/page";
 import { useFramesChip } from "./useFramesChip";
@@ -1479,8 +1478,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
     const h = held.current;
     let holdTo = 0;
     if (holding && spread) {
-      const t = performance.now() - holding.start;
-      const u = Math.min(1, Math.max(0, (t - LONG_PRESS_SHOW_MS) / (longPressMs() - LONG_PRESS_SHOW_MS)));
+      const u = holdProgress(holding.start, performance.now());
       for (let i = 0; i < n; i++) h[i] = Math.min(1, Math.max(0, u * (spread.deepest + 1) - spread.level[i]));
       holdTo = 1;
       moving = true;

@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useThree } from "@react-three/fiber";
 import { ALPHA, COLORS } from "../../../theme/colors";
 import { SHADE } from "./selectionShade";
-import { HELD_FADE_MS, heldShows, holdProgress, type Held } from "./held";
+import { HELD_FADE_MS, heldShows, type Held } from "./held";
+import { holdProgress } from "../longPress";
 import { NO_RAYCAST, usePartFrame } from "./partFrames";
 
 // language=GLSL
