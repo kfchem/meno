@@ -91,7 +91,7 @@ export function onNamedSkeleton(m: IdentityInput): boolean {
   });
 }
 
-/** An amide, hydrazide, halide, lactone, nitrile or aldehyde of an amino acid with its N beside the acid's carbon, or of beta-alanine; not where an acid or ester of another part is the senior one. */
+/** An amide, hydrazide, halide, lactone, nitrile or aldehyde of an amino acid with its N beside the acid's carbon, or of beta-alanine, or an ester of aspartic or glutamic acid; not where an acid or ester of another part is the senior one. */
 export function ofAminoAcid(m: IdentityInput): boolean {
   const near = nearOf(m);
   const el = (i: number) => m.atoms[i].el;
@@ -101,9 +101,13 @@ export function ofAminoAcid(m: IdentityInput): boolean {
   const amine = (i: number) => el(i) === "N" && !m.atoms[i].charge && near[i].every((n) => n.order === 1 && el(n.to) !== "N");
   return m.atoms.some((_, c) => {
     if (carbons(c).length !== 1 || !(acyl(c) || (el(c) === "C" && near[c].some((n) => n.order === 3 && el(n.to) === "N")))) return false;
-    // (the acid itself and its open esters have names of their own, said where these are built)
-    if (near[c].some((n) => n.order === 1 && el(n.to) === "O" && !ringBond(near, c, n.to))) return false;
     const a = carbons(c)[0].to;
+    // (the acid itself and its open esters have names of their own, said where these are built; but the esters of aspartic and glutamic acid, P-103.2.6)
+    if (near[c].some((n) => n.order === 1 && el(n.to) === "O" && !ringBond(near, c, n.to))) {
+      const chain = (x: number, from: number) => (near[x].every((n) => n.order === 1) ? carbons(x).map((n) => n.to).filter((y) => y !== from) : []);
+      const acid = (x: number) => acyl(x) && near[x].some((n) => n.order === 1 && el(n.to) === "O");
+      return !looped(a) && near[a].some((n) => amine(n.to)) && chain(a, c).some((b) => chain(b, a).some((g) => acid(g) || chain(g, b).some(acid)));
+    }
     if (near[a].some((n) => n.order !== 1)) return false;
     // (proline's ring and homoserine's lactone are the rings with a name of their own, Tables 10.4 and 10.5)
     const five = (from: number, without: number) => near[from].some((n) => n.to !== without && near[n.to].some((o) => o.to !== from && carbons(o.to).some((p) => p.to !== n.to && near[p.to].some((q) => q.to === a && p.to !== from))));

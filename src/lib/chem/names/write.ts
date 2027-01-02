@@ -44,6 +44,7 @@ import { oxideWritten } from "./writeOxides";
 import { anhydrideWritten, dihalideWritten, oximeEsterWritten, imidoylHalideWritten, pseudohalideWritten } from "./acylPairs";
 import * as say from "./refusals";
 import { fusedNumberings } from "../perception/locants";
+import { openIn, type Places } from "../perception/stereo/open";
 import { HYDRO, bondsOf, hydrogenOf, paired, replacing, ringWord, withNumbers } from "./rings";
 import { fragmentOf, structuresOf, type Kind, type Row } from "./table";
 import { cageWord } from "./cages";
@@ -2001,6 +2002,7 @@ function peptideDrafted(input: IdentityInput, written = peptideWritten, whole?: 
   const m: IdentityInput = orders ? { ...folded, bonds: folded.bonds.map((b, i) => ({ ...b, order: orders[i] })) } : folded;
   if (unsaid(m)) return null;
   let writer: Writer;
+  let places: Places | undefined;
   // (a group of one atom has one name wherever it is: a long chain of N-methyl residues asks for it at each)
   const lone = new Map<string, ReturnType<Writer["part"]>>();
   const part = (x: number, from: number) => {
@@ -2015,7 +2017,7 @@ function peptideDrafted(input: IdentityInput, written = peptideWritten, whole?: 
   try {
     // (the parent of the whole needs no name here, so a long chain is no matter of its numbers)
     writer = new Writer(m, false, undefined, true, whole);
-    return written(m, { name: (x, from) => writer.part(x, from).text, cited: placed, centre: (x) => writer.centres.get(x), times: (n) => times(n, false), lower: (p, q) => lower(ranks(p), ranks(q)) });
+    return written(m, { name: (x, from) => writer.part(x, from).text, cited: placed, centre: (x) => writer.centres.get(x), open: (x) => (places ??= openIn(m)).centre(x) === "open", times: (n) => times(n, false), lower: (p, q) => lower(ranks(p), ranks(q)) });
   } catch (e) {
     if (e instanceof NoName) return null;
     throw e;

@@ -12,7 +12,6 @@ import { classFirst, nameByClass, writeName, writeNames } from "./write";
 const AMINO_FIRST: readonly (readonly [smiles: string, name: string])[] = [
   ["N[C@@H](C)C(=O)O", "L-alanine"],
   ["N[C@H](C)C(=O)O", "D-alanine"],
-  ["NC(C)C(=O)O", "alanine"],
   ["NCC(=O)O", "glycine"],
   ["N[C@@H](CS)C(=O)O", "L-cysteine"],
   ["N[C@@H]([C@@H](C)CC)C(=O)O", "L-isoleucine"],
@@ -49,6 +48,8 @@ const AMINO_FIRST: readonly (readonly [smiles: string, name: string])[] = [
 
 /** What holds an amino acid and is not named by it: lidocaine, an acid with two alike beside nitrogen, a ring the nitrogen is part of, no acid of the table. */
 const AMINO_NOT: readonly string[] = [
+  // (its hand is not drawn: the word alone is taken for the L form's)
+  "NC(C)C(=O)O",
   "CCN(CC)CC(=O)NC1=C(C)C=CC=C1C",
   "OC(=O)CNCC(=O)O",
   "OC(=O)CN1C(=O)CCC1=O",

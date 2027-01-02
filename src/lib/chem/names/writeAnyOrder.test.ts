@@ -56,7 +56,8 @@ describe("one name in every order of the atoms", () => {
     ["CN1[C@H]2C[C@H](O)[C@@H]1CC(=O)C2", ["ent-6α-hydroxytropan-3-one", "(1S,5S,6S)-6-hydroxy-8-methyl-8-azabicyclo[3.2.1]octan-3-one"]],
     // (an amino acid laid in two ways: the ring of tyrosine, either of two nitrogens on one carbon; low places to the group cited first, P-45.2.3; two chains of as many residues)
     ["N[C@@H](Cc1cc(Br)c(O)c(F)c1)C(=O)O", ["3-bromo-5-fluoro-L-tyrosine", "(2S)-2-amino-3-(3-bromo-5-fluoro-4-hydroxyphenyl)propanoic acid"]],
-    ["COC(=O)C(C)(NC(C)=O)NC(=O)CC", ["methyl N-acetyl-2-propanamidoalaninate", "methyl 2-acetamido-2-propanamidopropanoate"]],
+    // (its hand is said: without one it has no name by the amino acid's word)
+    ["COC(=O)[C@](C)(NC(C)=O)NC(=O)CC", ["methyl N-acetyl-2-propanamido-L-alaninate", "methyl (2R)-2-acetamido-2-propanamidopropanoate"]],
     ["C[C@H](N)C(=O)NCC(=O)NCCNC(=O)[C@H](C)NC(=O)CN", ["L-alanyl-N1-{2-[(2S)-2-(2-aminoacetamido)propanamido]ethyl}glycinamide", "(2S)-2-(2-aminoacetamido)-N-(2-{2-[(2S)-2-aminopropanamido]acetamido}ethyl)propanamide"]],
     // (more small rings than a smallest set has)
     ["C12CC3CCC1CC3CC2", ["tricyclo[4.4.0.0^3,8]decane (preferred)"]],
