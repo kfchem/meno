@@ -37,7 +37,7 @@ describe("salts of anions with their charge on nitrogen, or on groups of two kin
     ["[Na+].CC(=O)[N-]S(=O)(=O)C", "sodium acetyl(methanesulfonyl)azanide"],
     // (P-72.6.1: the senior anion is the ending, the other a prefix)
     ["[Na+].[Na+].[O-]c1ccc(cc1)C(=O)[O-]", "disodium 4-oxidobenzoate"],
-    // (P-74.2: an anion with a cation of its own; one place only for it, P-31.1.4.3.4)
+    // (P-74.2: an anion with a cation of its own; one place only for it, P-14.3.4)
     ["[Na+].[O-]C(=O)CC([NH3+])C(=O)[O-]", "sodium azaniumylbutanedioate"],
   ])("%s: %s", (smiles, name) => expect(written(smiles)).toEqual([name, false]));
 });

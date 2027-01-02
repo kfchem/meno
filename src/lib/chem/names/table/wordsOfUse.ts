@@ -12,7 +12,7 @@ const CHAIN = "(?:prop|but|pent|hex|hept|oct|non|dec|undec|dodec|tridec|tetradec
 const ACYLOXY = "((?:acet|benzo|propion|butyr|(?:prop|but|pent|hex|hept|oct|dec|dodec|tetradec|hexadec|octadec)ano)yloxy)";
 const SEVERAL = ([["di", "bis", 2], ["tri", "tris", 3], ["tetra", "tetrakis", 4], ["penta", "pentakis", 5]] as const).map(([said, as, n]) =>
   word(new RegExp(`((?:^|[^\\d,'])\\d+[a-z]?'*(?:,\\d+[a-z]?'*){${n - 1}}-)${said}${ACYLOXY}`, "i"), `$1${as}($2)`));
-/** The sides of double bonds said at their places: "deca-2E,4Z-dien-1-ol" (P-31.1.4.3.4 has them before the name). */
+/** The sides of double bonds said at their places: "deca-2E,4Z-dien-1-ol" (P-93.4.2.1.1 has them before the name). */
 const SIDES: Understood[] = [
   word(/^([a-zA-Z]+)-(\d+)([EZ])-en/, "($2$3)-$1-$2-en"),
   word(/^([a-zA-Z]+)-(\d+)([EZ]),(\d+)([EZ])-dien/, "($2$3,$4$5)-$1-$2,$4-dien"),

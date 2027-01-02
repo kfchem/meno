@@ -17,7 +17,7 @@ const WRITTEN: [rule: string, smiles: string, name: string][] = [
   ["P-65.6.3.3.7.1", "CCCCOC=NC", "butyl N-methylmethanimidate"],
   ["P-65.6.3.3.7.1", "CCOC(=N)CCCC(=N)OCC", "diethyl pentanediimidate"],
   ["P-65.6.3.3.7.1", "CCOC(=N)N1CCCCC1", "ethyl piperidine-1-carboximidate"],
-  // (the double bond to N has a side as an oxime's has: P-31.1.4.3.4, P-93.4.2)
+  // (the double bond to N has a side as an oxime's has: P-93.4.2.1.1)
   ["P-93.4.2", "CCO/C(CC)=N/OC", "ethyl (1E)-N-methoxypropanimidate"],
   ["P-93.4.2", "CCO/C(CC)=N\\OC", "ethyl (1Z)-N-methoxypropanimidate"],
   ["P-93.4.2", "CCS/C(CC)=N\\OC(=O)NC", "ethyl (1Z)-N-[(methylcarbamoyl)oxy]propanimidothioate"],

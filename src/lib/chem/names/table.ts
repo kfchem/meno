@@ -103,7 +103,7 @@ export type Row = {
   holds?: readonly string[];
   /** The atoms of its bridges that have no double bond (P-25.4.2). */
   bridge?: readonly string[];
-  /** The places held by "epoxy" alone, which is on no atom with a double bond (P-31.1.4.2.4). */
+  /** The places held by "epoxy" alone, which is on no atom with a double bond (P-31.2.2). */
   epoxy?: readonly string[];
   /** The nitrogens that hold hydrogen where the name does not say, each way there is, the one meant first before the others. */
   tautomers?: readonly (readonly string[])[];

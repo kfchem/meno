@@ -226,7 +226,7 @@ export const SULFONIC_ENDING = "sulfonic acid";
 export const HELD_TWICE: readonly (readonly [RegExp, string])[] = [[/^methanediyl$/, "methylene"], [/^benzene-(1,[234])-diyl$/, "$1-phenylene"], [/benzene-(1,[234])-diyl$/, "-$1-phenylene"]];
 /** ... and methylene with groups on it, "phenylmethylene". */
 export const METHYLENE_WITH_GROUPS: readonly [RegExp, string] = [/methanediyl$/, "methylene"];
-/** What joins two places of any parent (P-31.1.4.2.4, P-63.2.4.2), or is one more bond between them (P-31.1.4.3.4). */
+/** What joins two places of any parent (P-63.5 (4), P-63.2.2.1.3), or is one more bond between them (P-31.2.4.1). */
 export const ON_ANY_PARENT: readonly string[] = ["epoxy", "didehydro"];
 /** The numbers a ring's own word takes right before it (P-29.6.2.3), which are then no places of what it stands on: "2-naphthylmyristate". */
 export const RING_ENDS: Readonly<Record<string, readonly string[]>> = { naphthyl: ["1", "2"], pyridyl: ["2", "3", "4"], furyl: ["2", "3"], thienyl: ["2", "3"], quinolyl: ["2", "3", "4", "5", "6", "7", "8"], isoquinolyl: ["1", "3", "4", "5", "6", "7", "8"] };

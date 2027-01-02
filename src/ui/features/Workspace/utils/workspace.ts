@@ -42,6 +42,7 @@ import { placesRead, readDrawn } from "./copyPaste";
 import { arrangementsSettled } from "./arrangementsSettled";
 import { valuesReadAnew, type HeldAnew } from "./valuesReadAnew";
 import { handsSettled } from "./handsSettled";
+import { tiesSettled } from "./tiesSettled";
 import { calcShowing, heldOutput, outputBytes, sha256Of } from "../../../../lib/calc/asks";
 import { writeMenoFile } from "../../../../lib/doc/menoFileWriter";
 import { ENTRY_BYTES, MOST_FILES, MOST_WORKSPACE_FILE, type KeptFile, type KeptName } from "../../../../lib/doc/menoFile";
@@ -55,7 +56,7 @@ import { keptAs, picturesKept, runMolecules } from "../workflow/runGave";
 import { JOB, readWorkflow, type SavedWorkflow } from "../workflow/saved";
 import { inRoom, jobFilesNamed, jobFilesNotHadUnsaved, goneOf, withKeptJobs, type JobsKept, type Piece } from "../workflow/keptJobs";
 import { withEnding } from "../../../../lib/io/beside";
-import { currentForm, electronsSaid, inCurrentForm, pairsSaid, WORKSPACE, type PairsTaken } from "../../../../lib/fileForms";
+import { currentForm, electronsSaid, inCurrentForm, pairsSaid, TIES_FOLLOWED, WORKSPACE, type PairsTaken } from "../../../../lib/fileForms";
 import { levelRead, type Levelled } from "../../../../lib/doc/level";
 
 export { WORKSPACE };
@@ -251,6 +252,7 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
     JSON.stringify({
       format: WORKSPACE,
       version: WORKSPACE_VERSION,
+      ...TIES_FOLLOWED,
       // (the page's counter of ids: an id it has given - to what was taken away since, too - is not given again once it is opened)
       ...(state.nextId ? { nextId: state.nextId } : {}),
       // (each atom's number as shown, not: it is written again from the kind it shows - utils/drawnNumbers)
@@ -600,7 +602,8 @@ function readWorkspaceNoting(text: string): Workspace | null {
   const { data: valued, held: readBefore } = valuesReadAnew(current.data, readDrawn);
   const { data: unmarked, taken: electronsTaken } = electronsSaid(arrangementsSettled(valued, readDrawn));
   const { data: said, lent: pairsTaken } = pairsSaid(unmarked);
-  const data = handsSettled(said, readDrawn);
+  // (and last, its keys of small cages made those this Meno gives them: utils/tiesSettled)
+  const data = tiesSettled(handsSettled(said, readDrawn), readDrawn);
   const r = data as {
     nextId?: unknown;
     style?: unknown;

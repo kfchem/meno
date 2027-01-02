@@ -10,7 +10,7 @@ import { closedRings, ownRing } from "./ringNumbers";
 import { branch, fault, group, NoSugar, type Of, type Read } from "./sugars";
 import { CYCLIC_PHOSPHATE, INOSITOL, INOSITOLS, ON_OXYGENS, PHYTIC, PLAIN_INOSITOL } from "./table/cyclitols";
 import { KETONES } from "./table/sphingoids";
-import { WITHOUT_O } from "./table/sugars";
+import { TOO_MANY_HYDROGENS, WITHOUT_O } from "./table/sugars";
 import { textOf } from "./words";
 
 const NAME = new RegExp(`^(.*?)(?:(${Object.keys(INOSITOLS).join("|")})-?)?${INOSITOL}(?:$|[- ](?=[a-z\\d(])(.*)$)`, "i");
@@ -91,6 +91,7 @@ function placesOf(front: string, rest: string, of: Of, anion: boolean, name: str
       put([places[1]], "O", [ring], word);
       continue;
     }
+    if (TOO_MANY_HYDROGENS.test(m[2])) return null;
     const once = m[1] || /^hexa/.test(m[2]) ? asOften(m[2], places.length) : null;
     const acid = once === null ? undefined : ON_OXYGENS[inner(once).replace(/^(?:(?:di|tri|tetra)?hydrogen )/, "")];
     const diester = once === null || acid ? null : /^(.+) hydrogen phosphate$/.exec(inner(once));

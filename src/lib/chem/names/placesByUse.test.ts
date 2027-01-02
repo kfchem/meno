@@ -20,7 +20,7 @@ describe("cis and trans are not said of cumulated double bonds", () => {
   it("of a pentadiene only the one with its double bonds apart has it", () => expect(read("trans-pentadiene")).toEqual([of("C=C/C=C/C")]));
 });
 
-// P-16.5.1.1, P-31.1.4.2.4
+// P-16.5.1.1, P-14.3.4
 describe("places general use leaves out, on nitrogen", () => {
   it.each([
     ["N,N-dihydroxyethyl-1-dodecanamine", "CCCCCCCCCCCCN(CCO)CCO"],

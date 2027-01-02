@@ -8,7 +8,7 @@ import { withLinkGroups } from "../../../../lib/chem/linkSgroups";
 import { writeMolfile } from "../../../../lib/chem/molWriter";
 import { freeOrbitals } from "../../../../lib/chem/relation";
 import { levelRead } from "../../../../lib/doc/level";
-import { currentForm, RECORD } from "../../../../lib/fileForms";
+import { currentForm, RECORD, TIES_FOLLOWED } from "../../../../lib/fileForms";
 import { forFlatReaders } from "../chem/drawing";
 import { notOneReaction, reactionFileText } from "../chem/reactionFile";
 import type { Drawn } from "../store/types";
@@ -33,6 +33,7 @@ export function recordText(given: Drawn): string {
   return JSON.stringify({
     format: RECORD,
     version: VERSION,
+    ...TIES_FOLLOWED,
     ...(part.bondPt ? { bondPt: part.bondPt } : {}),
     ...(part.labelPt ? { labelPt: part.labelPt } : {}),
     // (each atom's number as shown, not: it is written again from the kind it shows - utils/drawnNumbers)

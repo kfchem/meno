@@ -79,13 +79,25 @@ const ESTER_CATION = /ium.*ate$/;
 const MOST_WAYS = 64;
 /** "Aniline maleate (1:1)", "calcium citrate (3:2)": how many there are of each, the base or the metal first. */
 const RATIO = / \(([1-9])[:/]([1-9])\)$/;
+/** How many parts no bond joins. */
+function partsOf(m: IdentityInput): number {
+  const of = m.atoms.map((_, i) => i);
+  for (const { a, b } of m.bonds) if (of[a] !== of[b]) { const [to, from] = [of[a], of[b]]; of.forEach((x, i) => { if (x === from) of[i] = to; }); }
+  return new Set(of).size;
+}
+
 const across = (parts: readonly Part[]): IdentityInput[] =>
   parts.reduce<IdentityInput[][]>((all, p) => all.flatMap((a) => p.ways.map((w) => [...a, ...Array.from({ length: p.n }, () => w)])).slice(0, MOST_WAYS), [[]]).map(beside);
 
 /** The salt a name is of, or null where it is no salt's name. `read`: a name on its own, with the structures it can be of. */
 export function saltRead(name: string, read: (text: string, role: Role, whole?: true) => { ways: IdentityInput[] } | { stopped: Stop }, ratio?: readonly [number, number]): Salt | null {
   const after = ratio ? null : RATIO.exec(name);
-  if (after) return saltRead(name.slice(0, after.index), read, [+after[1], +after[2]]);
+  if (after) {
+    const [bases, acids] = [+after[1], +after[2]];
+    const made = saltRead(name.slice(0, after.index), read, [bases, acids]);
+    // (the numbers in the words may say another ratio: "disodium oxalate (1:3)")
+    return made && "ways" in made && made.ways.some((w) => partsOf(w) !== bases + acids) ? null : made;
+  }
   const text = textOf(name).as;
   const last = text.lastIndexOf(" ") + 1;
   if (!last) return null;

@@ -31,10 +31,10 @@ const ONE: readonly (readonly [rule: string, name: string, smiles: string])[] = 
   ["3AA-17.2", "L-methionine sulfone", "N[C@@H](CCS(=O)(=O)C)C(=O)O"],
   ["P-103.2.5", "3-(gamma-L-glutamylamino)propanoic acid", "N[C@@H](CCC(=O)NCCC(=O)O)C(=O)O"],
   ["P-66.1.1.3.4", "L-valine-2-naphthylamide", "N[C@@H](C(C)C)C(=O)Nc1ccc2ccccc2c1"],
-  ["P-31.1.4.3.4", "N-L-valyl-2-aminonaphthalene", "N[C@@H](C(C)C)C(=O)Nc1ccc2ccccc2c1"],
+  ["P-14.4", "N-L-valyl-2-aminonaphthalene", "N[C@@H](C(C)C)C(=O)Nc1ccc2ccccc2c1"],
   ["P-65.2.1.5", "carbobenzoxy-L-valine", "C(=O)(OCc1ccccc1)N[C@@H](C(C)C)C(=O)O"],
   ["P-66.4.1.3.1", "N(5)-(N-ethylcarbamimidoyl)-L-ornithine", "N[C@@H](CCCNC(=N)NCC)C(=O)O"],
-  ["P-31.1.4.3.4, 2S,4R", "N-propanoyl-trans-4-hydroxy-L-proline", "CCC(=O)N1C[C@H](O)C[C@H]1C(=O)O"],
+  ["P-103.1.3.2, 2S,4R", "N-propanoyl-trans-4-hydroxy-L-proline", "CCC(=O)N1C[C@H](O)C[C@H]1C(=O)O"],
   ["general use, the amine on the letter's carbon", "(3S)-beta-phenylalanine", "N[C@@H](CC(=O)O)c1ccccc1"],
 ];
 

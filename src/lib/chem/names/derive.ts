@@ -123,7 +123,7 @@ function withGroups(name: string, read: (text: string) => Read): Read | null {
     if (!groups) break;
     const whole = read(name.slice(0, k));
     // ("(E)-benzaldehyde O-methyloxime": the letter is the bond's that is made)
-    const front = "stopped" in whole ? MADE_BOND.exec(name.slice(0, k)) : null;
+    const front = "stopped" in whole ? bondMade(name.slice(0, k)) : null;
     const base = front ? read(front[2]) : whole;
     if ("stopped" in base) continue;
     const reagent = read(`${on && !groups.startsWith(on) ? on : ""}${groups}${of}`);
@@ -142,6 +142,11 @@ function withGroups(name: string, read: (text: string) => Read): Read | null {
 
 /** The letter in front of an oxime's or a hydrazone's name, of the double bond made: "(E)-butanal oxime", "(1Z)-ethanal oxime" (P-68.3.1.1.2, P-93.4.2.1). */
 const MADE_BOND = /^\(\d*([EZ])\)-(.+)$/;
+/** ... where its number, if it has one, is the ketone's: "(2E)-butan-2-one"; 1 where the name gives the ketone or aldehyde none. */
+function bondMade(text: string): RegExpExecArray | null {
+  const of = /(?:^|[^\d,])(\d+)-(?:one|(?![a-z]*cyclo)[a-z]*anone)$/.exec(text)?.[1] ?? "1";
+  return [undefined, of].includes(/^\((\d+)/.exec(text)?.[1]) ? MADE_BOND.exec(text) : null;
+}
 function onMadeBond(m: IdentityInput, label: string): IdentityInput | null {
   const at = m.bonds.findIndex((b) => b.order === 2 && !b.stereo && [b.a, b.b].some((i) => m.atoms[i].el === "N" && near(m, i).length === 2) && [b.a, b.b].some((i) => m.atoms[i].el === "C"));
   const k = m.bonds[at];
@@ -395,7 +400,7 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
   }
   if (row !== ANHYDRIDE && row !== PEROXYANHYDRIDE && row !== THIOANHYDRIDE) {
     const base = read(before);
-    const front = "stopped" in base && row.structure?.startsWith("*=N") ? MADE_BOND.exec(before) : null;
+    const front = "stopped" in base && row.structure?.startsWith("*=N") ? bondMade(before) : null;
     const bare = front && read(front[2]);
     if (bare && "ways" in bare) return given(bare.ways.map((m) => onCarbonyl(m, row)).map((m) => m && onMadeBond(m, front![1])));
     // ("acetone O-methyl oxime": the groups stand as a word of their own)

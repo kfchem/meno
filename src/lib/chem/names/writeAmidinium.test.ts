@@ -1,6 +1,6 @@
 /**
  * The cation of a guanidine or an amidine has one name whichever N its charge is drawn on, with the lowest places that any drawing gives
- * (P-73.1.2.1, P-31.1.4.2.4).
+ * (P-73.1.2.1, P-14.4).
  */
 import { describe, expect, it } from "vitest";
 import { smilesInput } from "../../layout/smilesInput";

@@ -5,7 +5,7 @@
  * not built. Outside rings one oxide is written, of an amine, an imine or a diazene.
  */
 import { cipLabels } from "../cip";
-import { symmetryOrbits, type IdentityInput } from "../identity";
+import { identity, symmetryOrbits, type IdentityInput } from "../identity";
 import type { Way } from "../perception/locants";
 import { ringParts } from "../perception/rings";
 import { OXIDE } from "./table/everyday";
@@ -87,8 +87,8 @@ export function oxideWritten(m: IdentityInput, draft: Draft, many: (n: number) =
   if (!rest || m.groups?.length || m.atoms.some((a, i) => a.tetra && oxides.some((x) => x.n === i))) return { none: say.noConfiguration };
   // (a centre whose letter is another without the oxygen: the name would say the wrong one)
   const letters = (x: IdentityInput) => cipLabels({ ...x, groups: undefined });
-  const [all, own] = [letters(m), letters(rest)];
-  if (kept.some((a, i) => label(all.centres.get(a)) !== label(own.centres.get(i)))) return { none: say.noConfiguration };
+  const [all, left] = [letters(m), letters(rest)];
+  if (kept.some((a, i) => label(all.centres.get(a)) !== label(left.centres.get(i)))) return { none: say.noConfiguration };
   const first = draft(rest);
   const has = (d: typeof first) => "name" in d && !!d.way && held.every((i) => d.way!.atoms.includes(i));
   const plain = has(first) && "way" in first && !first.way!.principal.length;
@@ -98,9 +98,20 @@ export function oxideWritten(m: IdentityInput, draft: Draft, many: (n: number) =
   if (!has(made)) return { none: say.noRing };
   const way = made.way!;
   const at = (i: number) => way.locants[way.atoms.indexOf(i)];
-  // (of two places that are alike without the oxygen the lower is said)
+  // (of places that are alike without the oxygens the lowest are said, all together: those that give this compound, for 1,5 and 1,8 of four like nitrogens are two, P-14.4)
   const { orbit } = symmetryOrbits(rest);
-  const lowest = way.atoms.filter((a) => orbit[a] === orbit[held[0]]).map(at).sort(byLocant)[0];
-  const places = held.length === 1 ? [lowest] : held.map(at).sort(byLocant);
+  const rows = held.reduce<number[][]>((all, h) => all.flatMap((row) => way.atoms.filter((a) => orbit[a] === orbit[h] && !row.includes(a)).map((a) => [...row, a])), [[]]);
+  const sorted = (row: readonly number[]) => row.map(at).sort(byLocant);
+  const moved = (row: readonly number[]): IdentityInput => {
+    const on = new Map(oxides.map((x, k) => [x.o, kept[row[k]]])), charged = new Set(on.values());
+    return {
+      ...m,
+      atoms: m.atoms.map((a, i) => (charged.has(i) ? { ...a, charge: 1 } : oxides.some((x) => x.n === i) ? { ...a, charge: 0 } : a)),
+      bonds: m.bonds.map((b) => (on.has(b.a) ? { ...b, b: on.get(b.a)! } : on.has(b.b) ? { ...b, a: on.get(b.b)! } : b)),
+    };
+  };
+  const own = rows.length > 1 ? identity(m).text : "";
+  const ways = rows.map((row) => ({ row, places: sorted(row) })).sort((p, q) => p.places.map((x, i) => byLocant(x, q.places[i])).find((d) => d) ?? 0);
+  const places = (ways.find(({ row }) => !own || identity(moved(row)).text === own) ?? { places: sorted(held) }).places;
   return { name: `${made.name} ${places.join(",")}-${held.length === 1 ? "" : many(held.length)}${OXIDE.word}`, sure: false };
 }
