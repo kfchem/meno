@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { smilesInput } from "../../layout/smilesInput";
 import { chargeWays, sameButForCharge } from "./amidinium";
-import { writeNames } from "./write";
+import { writeName, writeNames } from "./write";
 
 const input = (smiles: string) => smilesInput(smiles) as never;
 const named = (smiles: string) => { const w = writeNames(input(smiles)); return "names" in w ? [w.names[0].name, w.names[0].preferred] : [w.none]; };
@@ -37,4 +37,26 @@ describe("the cation of a guanidine or an amidine", () => {
     expect(chargeWays(input("NC(=[NH2+])N1CCCCC1"), 2)).toHaveLength(2);
     expect(chargeWays(input("NC(=[NH2+])N=CC"), 2)).toHaveLength(2);
   });
+});
+
+describe("the charge that two N of one ring share, or one of a ring and one outside (P-73.1.2.1): one name however it is drawn", () => {
+  const written = (smiles: string) => { const w = writeName(input(smiles)); return "name" in w ? [w.name, w.preferred] : w; };
+  it.each([
+    // (indicated hydrogen, then the cation, then the groups together and as they are cited, P-14.4 (c), (d), (f), (g))
+    ["CCC[n+]1ccn(C)c1", "CCCn1cc[n+](C)c1", "1-methyl-3-propyl-1H-imidazol-3-ium", true],
+    ["CCC[n+]1cn(C)c2cc(F)ccc12", "CCCn1c[n+](C)c2cc(F)ccc12", "5-fluoro-3-methyl-1-propyl-1H-1,3-benzimidazol-3-ium", true],
+    ["C[N+]1=CN(CC)CC1", "CN1C=[N+](CC)CC1", "1-ethyl-3-methyl-4,5-dihydro-1H-imidazol-3-ium", true],
+    ["CCC[n+]1cnn(C)c1", "CCCn1cn[n+](C)c1", "1-methyl-4-propyl-1H-1,2,4-triazol-4-ium", false],
+    // (the parent with the ending of an imine, P-73.7 (d), or the one that has a name: which is preferred is not said)
+    ["CCN(CC)C=[N+]1CCOCC1", "CC[N+](CC)=CN1CCOCC1", "N,N-diethyl-1-(morpholin-4-yl)methaniminium", false],
+    ["CN(C)C(=[N+]1CCCCC1)N(C)C", "C[N+](C)=C(N1CCCCC1)N(C)C", "1-[bis(dimethylamino)methylidene]piperidin-1-ium", false],
+    // (two such charges: the like rings are found however each is drawn)
+    ["CC[n+]1ccn(c1)CCCC[n+]1ccn(CC)c1.[Br-].[Br-]", "CCn1cc[n+](c1)CCCC[n+]1ccn(CC)c1.[Br-].[Br-]", "1,1'-(butane-1,4-diyl)bis(3-ethyl-1H-imidazol-3-ium) dibromide", false],
+    ["OC(=O)CC[n+]1ccn(C)c1", "OC(=O)CCn1cc[n+](C)c1", "1-(2-carboxyethyl)-3-methyl-1H-imidazol-3-ium", true],
+  ])("%s, %s", (one, other, name, preferred) => {
+    expect(sameButForCharge(input(one), input(other))).toBe(true);
+    expect([written(one), written(other)]).toEqual([[name, preferred], [name, preferred]]);
+  });
+  // (between a ring's N and one on the ring another ring of double bonds would be drawn)
+  it("leaves the charge where it is between a ring and an N on it", () => expect(sameButForCharge(input("C[n+]1ccccc1N"), input("CN1C=CC=CC1=[NH2+]"))).toBe(false));
 });

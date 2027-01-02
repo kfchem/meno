@@ -18,7 +18,7 @@ import { NUMBER_FIRST } from "./table/lipids";
 import { ofSeniorAcid } from "./writeEsters";
 import { hydrideUnsettled } from "./writeHydrides";
 import { aminoAcidWritten, endOfAminoAcid, peptideWritten, type Groups } from "./writePeptides";
-import { ringedOf, sameButForCharge } from "./amidinium";
+import { drawingsOf, ringedOf, sameButForCharge } from "./amidinium";
 import { flavyliumPlain, flavyliumWritten } from "./writeFlavylium";
 import { chargedFirst, discharged, drawnTwoWays, ionNamed, lettersUp, ionWritten, saltWritten, systemOf, type Charges, type Likeness } from "./writeSalts";
 import { hasRows, withRows } from "./writeRowsReplaced";
@@ -1777,6 +1777,42 @@ export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: L
 
 /** The same by rule alone, where the compound has a name of its own too. */
 function draftedByRule(input: IdentityInput, fourOnN: Charges = false, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean; way?: Way; bare?: boolean } | { none: string } {
+  const ways = fourOnN || seen || whole || cage || !input.atoms.some((a) => a.el === "N" && a.charge === 1) ? [] : drawingsOf(doublesDrawn(hydrogensFolded(input)));
+  // (one charge outside rings is settled where the ion is named, writeSalts.ts)
+  if (ways.length > 1 && ways.length <= MOST_DRAWINGS) return ofDrawings(ways.map((w) => draftedAsDrawn(w)));
+  return draftedAsDrawn(ways.length > 1 ? ways[0] : input, fourOnN, seen, whole, cage);
+}
+
+/** How many drawings of one ion are named. */
+const MOST_DRAWINGS = 8;
+/** The places of a name outside its brackets in the order in which they are to be low (P-14.4): indicated hydrogen, the cation, "hydro", all together, then as they are cited; behind them those of free valences and of all. */
+function outerPlaces(name: string): number[][] {
+  let depth = 0;
+  const outer = [...name].map((c) => { if (/[([{]/.test(c)) depth++; const at = depth; if (/[)\]}]/.test(c)) depth--; return at ? "" : c; }).join("");
+  const numbers = (w: string) => (w.match(/\d+/g) ?? []).map(Number);
+  const before = (ending: string, w = outer) => [...w.matchAll(new RegExp(`((?:\\d+[a-z]?'*,)*\\d+[a-z]?'*)-?${ending}`, "g"))].flatMap((x) => numbers(x[1]));
+  const all = numbers(outer);
+  return [before("H-"), before("(?:di|bis\\()?(?:yl)?ium"), before("(?:di|tetra|hexa|octa|deca)hydro"), [...all].sort((a, b) => a - b), all, before("yl(?![a-z])", name), numbers(name)];
+}
+/**
+ * Of the names that the drawings of one ion have, the one with the lowest places (P-14.4). Where the drawings have parents of several kinds, one with the ending of an imine or amidine
+ * comes before a ring (P-73.7 (d)), then the shortest name, as that with like parents multiplied is; which of them is the preferred one is not said.
+ */
+function ofDrawings(all: readonly ReturnType<typeof draftedOnce>[]): ReturnType<typeof draftedOnce> {
+  const made = all.flatMap((d) => ("name" in d ? [{ ...d, words: d.name.replace(/[^a-z]/g, ""), places: outerPlaces(d.name) }] : []));
+  if (!made.length) return all[0];
+  const rank = (d: (typeof made)[number]) => [/(?:imin|amidin|guanidin)ium\)*(?: |$)/.test(d.name) ? 0 : 1, d.words.length];
+  const [first] = [...made].sort((p, q) => lowest([rank(p)], [rank(q)]) || (p.words < q.words ? -1 : p.words > q.words ? 1 : 0) || lowest(p.places, q.places));
+  const { words: _words, places: _places, ...own } = first;
+  return { ...own, sure: own.sure && made.length === all.length && made.every((d) => d.words === first.words) };
+}
+/** Which of two lists of rows of numbers is the lower, at the first place where they differ. */
+function lowest(p: readonly number[][], q: readonly number[][]): number {
+  for (const [k, row] of p.entries()) { const i = row.findIndex((x, n) => x !== q[k][n]); if (i >= 0) return row[i] - (q[k][i] ?? 0); }
+  return 0;
+}
+
+function draftedAsDrawn(input: IdentityInput, fourOnN: Charges = false, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean; way?: Way; bare?: boolean } | { none: string } {
   const made = draftedOnce(input, false, fourOnN, seen, whole, cage);
   const apart = "none" in made ? draftedApart(input, fourOnN, seen, whole, cage) : null;
   if (apart && "name" in apart) return apart;
