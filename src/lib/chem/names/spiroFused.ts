@@ -165,7 +165,7 @@ function partsOf(core: Core): Part[] {
     if (row.kind !== "parent" || row.attached || row.stereoparent) return [];
     return (isomer ? [row.isomers![isomer]] : row.mancude && row.structure ? [row.structure] : structuresOf(row)).flatMap((s) => {
       const f = fragmentOf(row, s);
-      if (f.joins.length || f.atoms.some((a) => a.charge || !/^\d+[a-z]?$/.test(a.locant))) return [];
+      if (f.joins.length || f.atoms.some((a) => a.charge || !/^\d+[a-z]?(?:\^\d+)?$/.test(a.locant))) return [];
       const single = f.atoms.flatMap((a, i) => (f.bonds.some((b) => b.order !== 1 && (b.a === i || b.b === i)) ? [] : [a.locant]));
       return [{ els: f.atoms.map((a) => a.el), locants: f.atoms.map((a) => a.locant), bonds: f.bonds, holds: [...stated, ...(row.mancude ? (row.holds ?? []) : single)] }];
     });

@@ -50,9 +50,9 @@ describe("from its parts", () => {
   ])("%s", (smiles, name) => named(smiles, name));
 
   // benzene and a ring of five: the upright axis may cut the one and not the other, and the one it does not cut is then on top
-  it("gives no name where the two rings on the large one differ in size", () => expect(written("C1OCCCNCc2ccccc2C2CCCC12")).toEqual(["Meno does not name this ring system yet."]));
+  it("gives the descriptor's name where the two rings on the large one differ in size", () => expect(written("C1OCCCNCc2ccccc2C2CCCC12")).toEqual(["8-oxa-12-azatricyclo[12.4.0.0^2,6]octadeca-1(18),14,16-triene (not said to be preferred)"]));
   // oxygen at 5 and 16 both ways round, and the lower fusion places only where the two are no row of three, or are one: that hangs on the shape
-  it("gives no name where the numbers hang on the shape of the large ring", () => expect(written("c1ccc2c(c1)OCc1ccccc1CCCCCO2")).toEqual(["Meno does not name this ring system yet."]));
+  it("gives the descriptor's name where the numbers hang on the shape of the large ring", () => expect(written("c1ccc2c(c1)OCc1ccccc1CCCCCO2")).toEqual(["2,15-dioxatricyclo[14.4.0.0^4,9]icosa-1(20),4,6,8,16,18-hexaene (not said to be preferred)"]));
 });
 
 // P-25.2.2.1.2: the word is that of the saturated ring with "ine" for "ane"

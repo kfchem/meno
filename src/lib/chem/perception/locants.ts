@@ -125,6 +125,8 @@ export type SystemAlone = { ways: readonly { atoms: readonly number[]; locants: 
 export type BridgedPart = { word: string; of: readonly number[] };
 /** `ways`: each a numbering of the fused system and the atoms of the bridge in the order of their numbers, which go on from its highest (P-25.4.4). */
 export type BridgedSystem = BridgedPart & { ways: readonly { way: SystemAlone["ways"][number]; bridge: readonly number[] }[]; sure: boolean };
+/** `locants`: of the atoms, in their order. */
+type FusedName = (atoms: readonly number[], locants: readonly string[]) => boolean;
 type BridgedOf = (atoms: readonly number[], number: (atoms: readonly number[]) => SystemAlone | null) => BridgedSystem | null;
 
 type Ctx = {
@@ -133,6 +135,8 @@ type Ctx = {
   bridged?: BridgedOf;
   /** Names alone: the word of a part of a spiro system, whose order is that of the words (P-24.5.1). */
   word?: WordOf;
+  /** Names alone: whether a fused system so numbered has a name as one; where it has none, von Baeyer's descriptor says its rings. */
+  fusedName?: FusedName;
   /** Fused systems without a row are laid out to be numbered: for names, not for the numbers on the page. */
   laid?: boolean;
   heavy: boolean[];
@@ -483,7 +487,7 @@ function spiroParts(c: Ctx, sys: { atoms: number[]; rings: number[] }, word: Wor
     const atoms = [s, ...side];
     const bonds = c.input.bonds.flatMap((b, i) => (atoms.includes(b.a) && atoms.includes(b.b) ? [{ a: atoms.indexOf(b.a), b: atoms.indexOf(b.b), order: c.orders[i] }] : []));
     const number = (carbon: boolean): (Candidate & { said: PartWord })[] => {
-      const own: Ctx = { ...contextOf({ atoms: atoms.map((a) => (carbon ? { ...c.input.atoms[a], el: "C" } : c.input.atoms[a])), bonds }), laid: true };
+      const own: Ctx = { ...contextOf({ atoms: atoms.map((a) => (carbon ? { ...c.input.atoms[a], el: "C" } : c.input.atoms[a])), bonds }), laid: true, fusedName: c.fusedName && ((of, locants) => c.fusedName!(of.map((a) => atoms[a]), locants)) };
       if (own.systems.length !== 1 || own.systems[0].atoms.length !== atoms.length) return [];
       const n = systemNumbering(own, 0);
       if (n.ownAll) return [];
@@ -1325,16 +1329,32 @@ function numberedAlone(c: Ctx, atoms: readonly number[]): SystemAlone | null {
   return { ways, sizes: sys.rings.map((r) => own.rings[r].length), open: !!n.open };
 }
 
-/** A ring system's candidates by its kind's own rules (A4.1 to A4.6), whether it is mancude-named, and its count of indicated hydrogen. */
+/** A ring system's candidates, where names are asked for with a fused one that has no name as such numbered by von Baeyer's descriptor: a name, not the preferred one. */
 function systemNumbering(c: Ctx, k: number): SystemNumbering {
+  const n = numberedByKind(c, k);
+  const sys = c.systems[k];
+  const none = n.ownAll === "not built" || (!!c.fusedName && n.mancude && !n.hold && sys.rings.length > 1 && !c.fusedName(n.cands[0].atoms, n.cands[0].locants.map(written)));
+  if (!c.laid || !none) return n;
+  const plainly = vonBaeyer(sys.atoms, (a) => c.around[a]);
+  return plainly?.length ? { cands: byDescriptor(c, sys.atoms, plainly), mancude: false, indicated: 0, ownAll: null, open: true } : n;
+}
+
+/** The atoms in the order of a descriptor: the heteroatoms after the hydrocarbon's numbering, the set, then by seniority (P-23.3.2.1, .2). */
+function byDescriptor(c: Ctx, atoms: readonly number[], found: readonly { order: number[] }[]): Candidate[] {
+  return heteroLow(c, atoms, found.map((f) => ({ atoms: f.order, keys: f.order.map((_, i) => plain(i + 1).key), locants: f.order.map((_, i) => plain(i + 1).locant) })));
+}
+
+function heteroLow(c: Ctx, atoms: readonly number[], cands: Candidate[]): Candidate[] {
+  const hetero = atoms.filter((a) => c.input.atoms[a].el !== "C");
+  return bySeniorityOrder(c, keepLeast(cands, (cd) => { const key = keyIn(cd); return hetero.map((a) => key.get(a)!); }, compareSets), hetero);
+}
+
+/** By its kind's own rules (A4.1 to A4.6): its candidates, whether it is mancude-named, and its count of indicated hydrogen. */
+function numberedByKind(c: Ctx, k: number): SystemNumbering {
   const sys = c.systems[k];
   const inOrder = (): Candidate[] => {
     const atoms = [...sys.atoms].sort((p, q) => p - q);
     return [{ atoms, keys: atoms.map((_, i) => plain(i + 1).key), locants: atoms.map((_, i) => plain(i + 1).locant) }];
-  };
-  const heteroFirst = (cands: Candidate[]) => {
-    const hetero = sys.atoms.filter((a) => c.input.atoms[a].el !== "C");
-    return bySeniorityOrder(c, keepLeast(cands, (cd) => { const key = keyIn(cd); return hetero.map((a) => key.get(a)!); }, compareSets), hetero);
   };
   if (sys.rings.length === 1) {
     const ring = c.rings[sys.rings[0]];
@@ -1366,19 +1386,17 @@ function systemNumbering(c: Ctx, k: number): SystemNumbering {
     });
     return { cands, mancude: true, indicated: indicatedCount(c, of), ownAll: null, hold: [...of], ...(sure ? {} : { open: true }) };
   }
-  // (the heteroatoms after the hydrocarbon's numbering: the set, then by seniority - P-23.3.2.1, .2)
-  const descriptorWays = (found: readonly { order: number[] }[]) => heteroFirst(found.map((f) => ({ atoms: f.order, keys: f.order.map((_, i) => plain(i + 1).key), locants: f.order.map((_, i) => plain(i + 1).locant) })));
   if (bridged) {
     const found = vonBaeyer(sys.atoms, (a) => c.around[a]);
     if (!found || !found.length) return { cands: inOrder(), mancude: false, indicated: 0, ownAll: found ? "not built" : "over the budget" };
-    const cands = descriptorWays(found);
+    const cands = byDescriptor(c, sys.atoms, found);
     // (the page's numbers of a bridged fused system are those of its preferred name; its von Baeyer name is a name all the same)
     const fusedToo = bridged === "bridged fused";
     return { cands, mancude: false, indicated: 0, ownAll: fusedToo && !c.laid ? "not built" : null, ...(fusedToo ? { open: true } : {}) };
   }
   const spiro = spiroCandidates(c, sys);
   if (spiro === "over the budget") return { cands: inOrder(), mancude: false, indicated: 0, ownAll: spiro };
-  if (spiro && spiro.length) return { cands: heteroFirst(spiro), mancude: false, indicated: 0, ownAll: null };
+  if (spiro && spiro.length) return { cands: heteroLow(c, sys.atoms, spiro), mancude: false, indicated: 0, ownAll: null };
   const own = c.laid ? laidOut(c, sys) : null;
   if (own && !inDoubt(c, own.cands[0], sys)) {
     // (the rules at hand show no figure with a carbon that three rings share by four bonds: a name, not said to be the preferred one)
@@ -1387,7 +1405,7 @@ function systemNumbering(c: Ctx, k: number): SystemNumbering {
   }
   // (fused, its numbers in doubt: by von Baeyer's descriptor, which says the rings without them)
   const plainly = own && vonBaeyer(sys.atoms, (a) => c.around[a]);
-  if (plainly?.length) return { cands: descriptorWays(plainly), mancude: false, indicated: 0, ownAll: null, open: true };
+  if (plainly?.length) return { cands: byDescriptor(c, sys.atoms, plainly), mancude: false, indicated: 0, ownAll: null, open: true };
   // (with a ring that the figure of the shapes does not show: a name, not said to be the preferred one)
   const large = c.laid ? threeLarge(c, sys) : null;
   if (large) return { cands: large, mancude: true, indicated: indicatedCount(c, sys.atoms), ownAll: null, open: true };
@@ -1817,8 +1835,8 @@ export type Naming = {
  * whatever the others are, the one with a cation's charge (P-73.7 (a)); `prefixed`: no group of it has an ending, for a class that stands
  * before them all, and the parent is the row of like rings that `within` is in.
  */
-export function namingOf(input: LocantsInput & { within?: readonly number[]; prefixed?: boolean; only?: number }, word?: WordOf, bridged?: BridgedOf): Naming | { stopped: Group | "charge" | OwnWhy; substituent?: Naming["substituent"] } {
-  const c: Ctx = { ...contextOf(input), laid: true, word, bridged };
+export function namingOf(input: LocantsInput & { within?: readonly number[]; prefixed?: boolean; only?: number }, word?: WordOf, bridged?: BridgedOf, fusedName?: FusedName): Naming | { stopped: Group | "charge" | OwnWhy; substituent?: Naming["substituent"] } {
+  const c: Ctx = { ...contextOf(input), laid: true, word, bridged, fusedName };
   const heavyAtoms = input.atoms.map((_, i) => i).filter((i) => c.heavy[i]);
   const stop = lead(c, true);
   if (stop) return { stopped: stop };
