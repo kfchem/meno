@@ -125,7 +125,7 @@ export type SystemAlone = { ways: readonly { atoms: readonly number[]; locants: 
 /** A fused system with a bridge (P-25.4): its word, and the atoms of the fused system (`of`), which has all the double bonds it can have. */
 export type BridgedPart = { word: string; of: readonly number[] };
 /** `ways`: each a numbering of the fused system and the atoms of the bridge in the order of their numbers, which go on from its highest (P-25.4.4). */
-export type BridgedSystem = BridgedPart & { ways: readonly { way: SystemAlone["ways"][number]; bridge: readonly number[] }[]; sure: boolean };
+export type BridgedSystem = BridgedPart & { /** `of`: the system under the bridge, where either of two rows alike can be the bridge not the same atoms in each way. */ ways: readonly { way: SystemAlone["ways"][number]; bridge: readonly number[]; of: readonly number[] }[]; sure: boolean };
 /** `locants`: of the atoms, in their order. */
 type FusedName = (atoms: readonly number[], locants: readonly string[]) => boolean;
 type BridgedOf = (atoms: readonly number[], number: (atoms: readonly number[]) => SystemAlone | null) => BridgedSystem | null;
@@ -788,13 +788,15 @@ function a5(
   const set = new Set(unit.atoms);
   // (an assembly's rings each its own system: their double bonds and saturated positions are each ring's)
   const parts = unit.parts ?? [unit.atoms];
+  // (of a bridged fused system the one the numbers are for: two rows alike can each be its bridge)
+  const partsOf = (cd: Candidate) => (cd.bridge ? [cd.bridge.of] : parts);
   if (from <= 1 && unit.mancude) {
     const counts = unit.parts ? parts.map((p) => indicatedCount(c, p)) : [unit.indicated];
     if (counts.some((k) => k)) {
       const sets = (cd: Candidate) => {
         const all: Key[] = [];
         for (let i = 0; i < parts.length; i++) {
-          const one = indicatedSet(c, parts[i], cd, counts[i]);
+          const one = indicatedSet(c, partsOf(cd)[i], cd, counts[i]);
           if (!one) return null;
           all.push(...one);
         }
@@ -809,10 +811,12 @@ function a5(
     if (held.length) left = keepLeast(left, (cd) => { const k = keyIn(cd); return held.map((a) => k.get(a)!); }, compareSets);
   }
   if (from <= 3) {
-    const apart = new Set(unit.spiro ? unit.atoms.filter((a) => !parts[0].includes(a)) : []);
-    const enes = c.input.bonds.flatMap((b, i) => (c.orders[i] > 1 && set.has(b.a) && set.has(b.b) && (apart.has(b.a) || apart.has(b.b)) ? [[b.a, b.b]] : []));
+    const enesOf = (cd: Candidate) => {
+      const apart = new Set(unit.spiro ? unit.atoms.filter((a) => !partsOf(cd)[0].includes(a)) : []);
+      return c.input.bonds.flatMap((b, i) => (c.orders[i] > 1 && set.has(b.a) && set.has(b.b) && (apart.has(b.a) || apart.has(b.b)) ? [[b.a, b.b]] : []));
+    };
     left = unit.mancude
-      ? keepLeast(left, (cd) => { const k = keyIn(cd); return [...parts.flatMap((p) => saturatedPositions(c, p)).map((a) => k.get(a)!), ...enes.map((e) => e.map((a) => k.get(a)!).sort(compareKeys)[0])]; }, compareSets)
+      ? keepLeast(left, (cd) => { const k = keyIn(cd); return [...partsOf(cd).flatMap((p) => saturatedPositions(c, p)).map((a) => k.get(a)!), ...enesOf(cd).map((e) => e.map((a) => k.get(a)!).sort(compareKeys)[0])]; }, compareSets)
       : keepLeast(left, (cd) => multipleBonds(c, cd, set), compareMultiple);
   }
   // (what hangs from this unit's atoms: a multiplied parent's twin and what hangs from it are not its own)
@@ -1351,11 +1355,11 @@ function numberedByKind(c: Ctx, k: number): SystemNumbering {
   const over = bridged === "bridged fused" && c.bridged ? c.bridged(sys.atoms, (atoms) => numberedAlone(c, atoms)) : null;
   if (over) {
     const { word, of, sure } = over;
-    const cands = over.ways.map(({ way, bridge }): Candidate => {
+    const cands = over.ways.map(({ way, bridge, of: under }): Candidate => {
       const locants = way.locants.map((l): Locant => ((p) => (p[1] ? { base: p[0], sup: p[1] } : { base: p[0] }))(l.split("^")));
       const next = Math.max(...way.locants.map((l) => parseInt(l, 10))) + 1;
       const own = bridge.map((_, i) => plain(next + i));
-      return { atoms: [...way.atoms, ...bridge], keys: [...locants.map((l) => keyOfText(l.base, l.sup)), ...own.map((p) => p.key)], locants: [...locants, ...own.map((p) => p.locant)], bridge: { word, of } };
+      return { atoms: [...way.atoms, ...bridge], keys: [...locants.map((l) => keyOfText(l.base, l.sup)), ...own.map((p) => p.key)], locants: [...locants, ...own.map((p) => p.locant)], bridge: { word, of: under } };
     });
     return { cands, mancude: true, indicated: indicatedCount(c, of), ownAll: null, hold: [...of], ...(sure ? {} : { open: true }) };
   }
@@ -1611,7 +1615,7 @@ function numberUnit(c: Ctx, unit: Unit, parent: ReadonlySet<number>, attach?: nu
   cands = primed(cands, primes);
   // (a ring's indicated hydrogen goes before its free valence, P-14.4: 1H-pyrazol-5-yl, not 2H-pyrazol-3-yl)
   if (attach != null && mancude && indicated && unit.kind === "ring") {
-    cands = keepLeast(cands, (cd) => indicatedSet(c, parts?.[0] ?? unit.atoms, cd, indicated), (p, q) => (p && q ? compareSets(p, q) : p ? -1 : q ? 1 : 0));
+    cands = keepLeast(cands, (cd) => indicatedSet(c, cd.bridge?.of ?? parts?.[0] ?? unit.atoms, cd, indicated), (p, q) => (p && q ? compareSets(p, q) : p ? -1 : q ? 1 : 0));
   }
   if (attach != null && cands.length > 1) cands = keepLeast(cands, (cd) => [keyIn(cd).get(attach)!], compareSets);
   // (the link low, unless the unit holds a principal group: that comes first - 4,4'-azanediyldibenzonitrile, P-14.4 (c) - and the link
