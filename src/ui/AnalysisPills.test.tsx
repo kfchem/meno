@@ -24,7 +24,8 @@ describe("a PDF being analyzed, in its pill", () => {
 
   it("gives way in the middle of a long name alone: its end, the percent and Stop never narrower, in a pill no wider than the stack", () => {
     const s = html(<AnalysisPill pdf={pdf("a", 5, "a very long name of a paper and its supporting information.pdf")} />);
-    expect(s).toMatch(/role="status" class="[^"]*\bmax-w-full\b/);
+    // (as wide as the stack, a length of its own: a share of what holds it would be one of the whole name's width, which that takes)
+    expect(s).toMatch(/role="status" class="[^"]*\bmax-w-80\b/);
     expect(s).toContain('<span class="min-w-0 truncate whitespace-pre">a very long name of a paper and its supporting infor</span><span class="shrink-0 whitespace-pre">mation.pdf</span>');
     expect(s.match(/\btruncate\b/g)).toHaveLength(1);
     expect(s).toMatch(/<button class="shrink-0 /);

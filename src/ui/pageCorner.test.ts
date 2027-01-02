@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { CORNER_GAP, cornerRight, NOTICES_WIDTH, usePageCorner } from "./pageCorner";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CORNER_GAP, cornerEased, cornerRight, NOTICES_WIDTH, usePageCorner } from "./pageCorner";
 
 describe("the page's bottom-right corner", () => {
   beforeEach(() => usePageCorner.setState({ right: CORNER_GAP, of: null }));
@@ -41,5 +41,50 @@ describe("the page's bottom-right corner", () => {
     say("tab-b", 422);
     letGo("tab-b");
     expect(usePageCorner.getState()).toMatchObject({ right: 12, of: null });
+  });
+});
+
+describe("the stack as its place changes", () => {
+  afterEach(() => void vi.unstubAllGlobals());
+  type Way = { id: string; from: string; to: string; ms: number; cancel: () => void };
+  /** The stack, seen `translate` from its place, and the ways it is going. */
+  const stack = () => {
+    const at = { translate: "none" };
+    let ways: Way[] = [];
+    vi.stubGlobal("getComputedStyle", () => at);
+    const el = {
+      animate: ([from, to]: { translate: string }[], { duration }: { duration: number }) => {
+        const way: Way = { id: "", from: from.translate, to: to.translate, ms: duration, cancel: () => void (ways = ways.filter((w) => w !== way)) };
+        ways.push(way);
+        return way;
+      },
+      getAnimations: () => [...ways],
+    } as unknown as HTMLElement;
+    return { el, at, ways: () => ways.map(({ from, to, ms }) => [from, to, Math.round(ms)]) };
+  };
+
+  it("goes over a move's time from where it was seen, where it changes sides", () => {
+    const { el, at, ways } = stack();
+    // (its right edge 936 px further in: seen from 936 px to the right of its new place)
+    cornerEased(el, 936, 1280);
+    expect(ways()).toEqual([["936px 0", "0 0", 220]]);
+    // (and back, still on its way: from where it is seen, the one way left)
+    at.translate = "400px";
+    cornerEased(el, -936, 1280);
+    expect(ways()).toEqual([["-536px 0", "0 0", 220]]);
+  });
+
+  it("is at its place at once as it goes along with a panel, and does so in a narrow window too", () => {
+    const { el, ways } = stack();
+    for (const by of [0, 90, -200, 320]) cornerEased(el, by, 1280);
+    for (const by of [90, -140]) cornerEased(el, by, 640);
+    expect(ways()).toEqual([]);
+    // (the narrowest window: from beside the widest panel it stands beside, to the window's corner)
+    cornerEased(el, CORNER_GAP - cornerRight(640 - NOTICES_WIDTH - 2 * CORNER_GAP, 640), 640);
+    expect(ways()).toEqual([["-296px 0", "0 0", 220]]);
+  });
+
+  it("is at its place at once where the window's engine has no such easing", () => {
+    expect(() => cornerEased({} as HTMLElement, 936, 1280)).not.toThrow();
   });
 });

@@ -10,10 +10,10 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { NOTICES_WIDTH, usePageCorner } from "./pageCorner";
+import { cornerEased, usePageCorner } from "./pageCorner";
 import { DURATION, EASE, FADE, LEAVE, RISE } from "./theme/motion";
 
-/** The stack, its right edge `right` from the window's (./pageCorner `cornerRight`): `children` its cards; with `talk`, a talk given in the window, nothing under way is said. It goes along with a panel as that slides; where its place changes at once by more than its own width - a panel come to have no room beside it, or to have it again - it goes there over a move's time, from where it is seen. */
+/** The stack, its right edge `right` from the window's (./pageCorner `cornerRight`): `children` its cards; with `talk`, a talk given in the window, nothing under way is said. It goes along with a panel as that slides, and eases where it changes sides (./pageCorner `cornerEased`) - not for one who wants less motion. */
 export function CornerStack({ right, talk = false, children }: { right: number; talk?: boolean; children?: ReactNode }) {
   const stands = usePageCorner((s) => s.stands);
   const less = useReducedMotion();
@@ -22,12 +22,7 @@ export function CornerStack({ right, talk = false, children }: { right: number; 
   useLayoutEffect(() => {
     const by = right - was.current;
     was.current = right;
-    const el = stack.current;
-    if (less || !el?.animate || Math.abs(by) <= NOTICES_WIDTH) return;
-    const seen = by + (Number.parseFloat(getComputedStyle(el).translate) || 0);
-    const way = el.animate([{ translate: `${seen}px 0` }, { translate: "0 0" }], { duration: DURATION.move * 1000, easing: `cubic-bezier(${EASE.join(",")})` });
-    way.id = "corner";
-    for (const a of el.getAnimations()) if (a !== way && a.id === "corner") a.cancel();
+    if (stack.current && !less) cornerEased(stack.current, by, window.innerWidth);
   }, [right, less]);
   return (
     <div ref={stack} className="absolute bottom-3 z-[90] flex flex-col w-80 pointer-events-none" style={{ right }}>

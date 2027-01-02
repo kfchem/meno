@@ -20,7 +20,7 @@ function CutName({ name }: { name: string }) {
 /** A PDF being analyzed: its name, how much of it has been, in percent, and *Stop*. The percent keeps the room of two figures, so that the pill stays as wide as it came. */
 export function AnalysisPill({ pdf }: { pdf: PdfAnalysis }) {
   return (
-    <CornerPill said={pdf.name} className="max-w-full pl-3 pr-1.5 py-1">
+    <CornerPill said={pdf.name} className="max-w-80 pl-3 pr-1.5 py-1">
       <span className="shrink-0">Analyzing</span>
       <CutName name={pdf.name} />
       <span className="grid shrink-0 text-right tabular-nums">
