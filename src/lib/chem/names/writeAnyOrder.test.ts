@@ -35,6 +35,15 @@ function inEveryOrder(smiles: string, named: (m: IdentityInput) => string[], nam
   }
 }
 
+describe("a residue with two alkyl groups on its carbon 2 (P-45.2.1)", () => {
+  // (on the chain that leaves two groups, whatever is on its nitrogen, so that mirror images differ in their letter alone)
+  it.each([
+    ["CC[C@](C)(NC(=O)CN)C(=O)NCC(=O)O", "glycyl-2,3-dimethyl-L-alanylglycine"], ["CC[C@@](C)(NC(=O)CN)C(=O)NCC(=O)O", "glycyl-2,3-dimethyl-D-alanylglycine"],
+    ["CC[C@](C)(NC(C)=O)C(=O)NC", "N2-acetyl-N1,2,3-trimethyl-L-alaninamide"], ["CC[C@@](C)(NC(C)=O)C(=O)NC", "N2-acetyl-N1,2,3-trimethyl-D-alaninamide"],
+    ["CC[C@](N)(CCC)C(=O)NCC(=O)O", "2,3-diethyl-L-alanylglycine"], ["CC[C@@](N)(CCC)C(=O)NCC(=O)O", "2,3-diethyl-D-alanylglycine"],
+  ])("%s", (smiles, name) => expect(said(input(smiles))[0]).toBe(name));
+});
+
 describe("one name in every order of the atoms", () => {
   it.each([
     // (the places are alike in the acid: P-15.2.1.2)
@@ -77,6 +86,13 @@ describe("one name in every order of the atoms", () => {
     ["CC1CC2CCC13CCCCC3C2", ["4-methyloctahydro-2H-2,4a-ethanonaphthalene"]],
     ["C=C1CC23CCC(=O)C(C)C2CC1CC3", ["8-methyl-3-methylideneoctahydro-7H-2,4a-ethanonaphthalen-7-one"]],
     ["FC1CC23CCC1CC2c1ccccc1C3", ["2-fluoro-1,2,3,4,4a,9-hexahydro-3,9a-ethanofluorene"]],
+    // (a cage with one of its hands drawn: the others follow from it one after the other, each by its short bridges)
+    ["C[C@]12CC3OC1CC3C2", ["(1S,3S,5S,7S)-5-methyl-2-oxatricyclo[3.3.0.0^3,7]octane"]],
+    ["O[C@]12CC3CC1C(C2)C3", ["(1S,3S,5S,6S)-tricyclo[3.2.1.0^3,6]octan-3-ol (preferred)"]],
+    // (two rings can be the bridge between the same two places, and they say the opposite: nothing follows, and a hand alone has no letter)
+    ["C[C@@]12CCC3(CC1)CC2CO3", []],
+    // (rings of six, seven and eight about one atom: where the third is drawn hangs on which of the others it is put down against, and every way is asked, P-25.3.2.3.3)
+    ["c1ccc2c(c1)OC1OCCCOc3cccc(c31)C2", ["6,7,8a,14-tetrahydro-5H-[1]benzoxepino[2,3,4-fg][1,5]benzodioxocine"]],
   ])("%s", (smiles, names) => inEveryOrder(smiles, said, names), 60_000);
 
   // (a parent of a class that can be laid in several ways: the lowest numbers, of the principal group, of the double bonds, of all groups, of the one cited first: P-31.1.4.2, P-31.1.4.3, P-14.4)

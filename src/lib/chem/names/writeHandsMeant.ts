@@ -7,7 +7,7 @@
  */
 import { cipLabels } from "../cip";
 import { hydrogensFolded, identity, type IdentityInput } from "../identity";
-import { tiesOf } from "../perception/stereo/ties";
+import { TIE_BRIDGE_MOST, TIE_FUSED_MOST, tiesOf, type Tie } from "../perception/stereo/ties";
 
 type Hand = { neighbours: readonly number[]; volume: 1 | -1 };
 /** The sense of `hand` with its neighbours in the order `order`, a hydrogen or a fourth group not named there first. */
@@ -16,28 +16,70 @@ function sense(hand: Hand, order: readonly number[]): 1 | -1 {
   return at.reduce((v, a, i) => at.slice(i + 1).reduce((w, b) => (b < a ? -w : w), v), hand.volume as number) as 1 | -1;
 }
 
-/** The hands at the other ends of its cages and small fused rings, each where only one end has its hand. */
+/**
+ * The ties between its centres that say one thing only. Where a bridgehead's fourth group leads to the other one as well, as short a way as a
+ * bridge (bicyclo[2.2.2]octane with -CH2-O- from 2 to 4), the three bridges can be chosen in more than one way, and two of them may make the one
+ * bridgehead stand both ways to the other: such a pair says nothing by itself, and which way was found first hangs on the order of the atoms.
+ */
+function sureTies(m: IdentityInput): Tie[] {
+  const near: number[][] = m.atoms.map(() => []);
+  for (const b of m.bonds) {
+    near[b.a].push(b.b);
+    near[b.b].push(b.a);
+  }
+  return tiesOf(m).filter(({ a, b, ta, tb, metal }) => {
+    if (metal != null) return false;
+    if (near[a].length > 4 || near[b].length > 4) return true;
+    const ways: number[][] = [];
+    const from = (way: number[]) => {
+      for (const y of near[way.length ? way[way.length - 1] : a]) {
+        if (y === b && way.length) ways.push(way);
+        else if (y !== a && y !== b && !way.includes(y) && way.length < TIE_BRIDGE_MOST) from([...way, y]);
+      }
+    };
+    from([]);
+    const fused = ta.includes(b);
+    const way = (firsts: readonly number[], lasts: readonly number[]) => sense({ neighbours: near[a], volume: 1 }, firsts) * sense({ neighbours: near[b], volume: 1 }, lasts);
+    const said = way(ta, tb);
+    const apart = (p: readonly number[], q: readonly number[]) => !p.some((x) => q.includes(x));
+    return ways.every((p, i) => ways.slice(i + 1).every((q, j) => {
+      if (!apart(p, q)) return true;
+      if (fused) return p.length + q.length > TIE_FUSED_MOST || way([b, p[0], q[0]], [a, p[p.length - 1], q[q.length - 1]]) === said;
+      return ways.slice(i + j + 2).every((r) => !apart(p, r) || !apart(q, r) || way([p[0], q[0], r[0]], [p, q, r].map((x) => x[x.length - 1])) === said);
+    }));
+  });
+}
+
+/**
+ * The hands at the other ends of its cages and small fused rings, each where only one end has its hand, and from there on to the next. Found
+ * in rounds, each from the hands that stand before it, so that the order of the atoms has no part in it: an end that two others make one way
+ * and the other stays open.
+ */
 function withTied(m: IdentityInput): IdentityInput {
-  const atoms = m.atoms.slice();
-  const near: number[][] = atoms.map(() => []);
-  const single = atoms.map(() => true);
+  const near: number[][] = m.atoms.map(() => []);
+  const single = m.atoms.map(() => true);
   for (const b of m.bonds) {
     near[b.a].push(b.b);
     near[b.b].push(b.a);
     if (b.order !== 1) single[b.a] = single[b.b] = false;
   }
   const grouped = new Set((m.groups ?? []).flatMap((g) => g.atoms));
-  const open = (i: number) => atoms[i].el === "C" && !atoms[i].charge && !atoms[i].tetra && single[i] && (atoms[i].hs ?? 0) < 2 && near[i].length + (atoms[i].hs ?? 0) === 4;
-  for (const t of tiesOf(m)) {
-    if (t.metal != null) continue;
-    for (const [a, b, ta, tb] of [[t.a, t.b, t.ta, t.tb], [t.b, t.a, t.tb, t.ta]] as const) {
-      const hand = atoms[a].tetra;
-      if (!hand || grouped.has(a) || !open(b)) continue;
-      const neighbours = [...near[b], ...(atoms[b].hs ? [-1] : [])];
-      atoms[b] = { ...atoms[b], tetra: { neighbours, volume: (-sense(hand, ta) * sense({ neighbours, volume: 1 }, tb)) as 1 | -1 } };
+  const ways = sureTies(m).flatMap((t) => [{ from: t.a, to: t.b, tf: t.ta, tt: t.tb }, { from: t.b, to: t.a, tf: t.tb, tt: t.ta }]);
+  const unsure = new Set<number>();
+  const open = ({ el, charge, tetra, hs }: IdentityInput["atoms"][number], i: number) => el === "C" && !charge && !tetra && !unsure.has(i) && single[i] && (hs ?? 0) < 2 && near[i].length + (hs ?? 0) === 4;
+  let atoms = m.atoms;
+  for (;;) {
+    const found = new Map<number, Set<1 | -1>>();
+    const around = (i: number) => [...near[i], ...(atoms[i].hs ? [-1] : [])];
+    for (const { from, to, tf, tt } of ways) {
+      const hand = atoms[from].tetra;
+      if (!hand || grouped.has(from) || !open(atoms[to], to)) continue;
+      found.set(to, (found.get(to) ?? new Set()).add((-sense(hand, tf) * sense({ neighbours: around(to), volume: 1 }, tt)) as 1 | -1));
     }
+    if (!found.size) return atoms === m.atoms ? m : { ...m, atoms };
+    for (const [to, volumes] of found) if (volumes.size > 1) unsure.add(to);
+    atoms = atoms.map((atom, i) => (found.get(i)?.size === 1 ? { ...atom, tetra: { neighbours: around(i), volume: [...found.get(i)!][0] } } : atom));
   }
-  return atoms.some((a, i) => a !== m.atoms[i]) ? { ...m, atoms } : m;
 }
 
 /**
@@ -45,7 +87,7 @@ function withTied(m: IdentityInput): IdentityInput {
  * let it, so that all of them have two ways only, and the two are one compound.
  */
 function withoutCaged(m: IdentityInput): IdentityInput {
-  const ties = tiesOf(m).filter((t) => t.metal == null);
+  const ties = sureTies(m);
   const grouped = new Set((m.groups ?? []).flatMap((g) => g.atoms));
   const done = new Set<number>();
   let now = m;

@@ -330,10 +330,10 @@ export function volumeOfThree(neighbours: readonly number[], volume: 1 | -1, thr
 
 
 /** The most atoms a cage's bridge has between its bridgeheads for their senses to be tied: with four, in,out isomers begin. */
-const TIE_BRIDGE_MOST = 3;
+export const TIE_BRIDGE_MOST = 3;
 
 /** The most atoms a small fused bicycle's two rings have between its junctions: six atoms in all, with the junctions - joined only cis. */
-const TIE_FUSED_MOST = 4;
+export const TIE_FUSED_MOST = 4;
 
 /** The most atoms between a donor and the next round a ring that sits on one side of its metal: a chelate ring of five atoms. */
 const LINK_MOST = 2;

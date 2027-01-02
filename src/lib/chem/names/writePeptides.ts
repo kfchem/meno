@@ -23,7 +23,7 @@ export type Groups = {
 };
 type Named = { text: string; residues: number; size?: number };
 /** With the places of its groups: all together, and as they are cited. */
-type Ranked = Named & { rank: string; order: string[] };
+type Ranked = Named & { rank: string; order: string[]; groups: number };
 type Item = { locant: string; x: number; from: number; text?: string };
 
 /** The alcohols and aldehydes that are written, each with a centre: what is on the nitrogen of a 2-hydroxyethyl amide is no residue. */
@@ -120,7 +120,9 @@ function chainWritten(m: IdentityInput, groups: Groups, alone: boolean): string 
       // (the OH of a side chain with an O on it is a hydroperoxide or a peroxide, no group of that acid or of a smaller one: P-63.4.1)
       if (named === "stop") return best;
       // (the ring of tyrosine, or of two nitrogens on one carbon either as the acid's own: all places low, then those of the group cited first, P-45.2.3)
-      const first = !best || (named && (named.rank < best.rank || (named.rank === best.rank && row === best.row && (groups.lower(named.order, best.order) || (named.text < best.text ? -1 : 0)) < 0)));
+      // (alanine with two alkyl groups on its carbon 2 either way round: on the one that leaves more groups, P-45.2.1, whatever is on its nitrogen)
+      const more = named && best && row === best.row ? named.groups - best.groups : 0;
+      const first = !best || more > 0 || (named && more === 0 && (named.rank < best.rank || (named.rank === best.rank && row === best.row && (groups.lower(named.order, best.order) || (named.text < best.text ? -1 : 0)) < 0)));
       if (named && first) best = { ...named, size: way.size, row };
     }
     return best;
@@ -202,7 +204,7 @@ function chainWritten(m: IdentityInput, groups: Groups, alone: boolean): string 
     const word = from == null ? row.word.replace("(e)", "e") : AMINO_ACYLS.find((a) => a.acid === row.word && !a.front && !a.by)!.word;
     const whole = `${text}${text && /^(?:[LD]+-|[\u03b1-\u03c9])/.test(hand + letter + word) ? "-" : ""}${hand}${letter}${word}`;
     const rank = (AMINO_ACYLS.some((a) => a.common && a.acid === row.word) ? "" : "~") + items.map((i) => i.locant).sort().join(" ");
-    return { text: `${head}${before}${before && /^(?:[A-Z\d(]|[\u03b1-\u03c9])/.test(whole) ? "-" : ""}${whole}`, residues, rank, order };
+    return { text: `${head}${before}${before && /^(?:[A-Z\d(]|[\u03b1-\u03c9])/.test(whole) ? "-" : ""}${whole}`, residues, rank, order, groups: items.length };
   };
 
   if (alone) {
