@@ -195,6 +195,6 @@ describe("metals with their charge", () => {
     ["mercury(2+) acetate", "[Hg+2].CC(=O)[O-].CC(=O)[O-]"],
     ["chromium(III) sulfate", "[Cr+3].[Cr+3].[O-]S(=O)(=O)[O-].[O-]S(=O)(=O)[O-].[O-]S(=O)(=O)[O-]"],
   ]);
-  // (an oxidation number says no charge, and an ion alone is none of these words; mercury(II) chloride, whose chlorine is bonded, is read by ./simple)
-  it.each(["iron(3+)", "copper(II)", "sodium(1+)", "iron(5+) chloride"])("%s is not read", (name) => expect(read(name)[0]).toMatch(/no part of a name/));
+  // (an oxidation number alone says no charge; an ion alone, "iron(3+)", and mercury(II) chloride, whose chlorine is bonded, are read by ./simple)
+  it.each(["copper(II)", "iron(5+) chloride"])("%s is not read", (name) => expect(read(name)[0]).toMatch(/reads by itself, but not with what stands beside it/));
 });

@@ -15,10 +15,10 @@ const readAs = (name: string): string[] => { const r = readName(name); return "r
 
 describe("ions of bridged fused systems", () => {
   const ion = "CCOC1=CC=C2[C@H]3Cc4ccc(O)c5c4[C@@]2(CC[NH+]3C)[C@H]1O5";
-  // (the neutral compound is "...octadeca-7,9,11(18),14,16-pentaen-10-ol"; the charge is senior to the hydroxy group, P-41)
+  // (the neutral compound is "...octadeca-7(18),8,10,14,16-pentaen-10-ol"; the charge is senior to the hydroxy group, P-41)
   it("have von Baeyer's name where the neutral compound has it, and so have their salts", () => {
     const said = names(`${ion}.[Br-]`);
-    expect(said).toEqual(["(1S,5R,13R)-14-ethoxy-10-hydroxy-4-methyl-12-oxa-4-azapentacyclo[9.6.1.0^1,13.0^5,17.0^7,18]octadeca-7,9,11(18),14,16-pentaen-4-ium bromide"]);
+    expect(said).toEqual(["(1S,5R,13R)-14-ethoxy-10-hydroxy-4-methyl-12-oxa-4-azapentacyclo[9.6.1.0^1,13.0^5,17.0^7,18]octadeca-7(18),8,10,14,16-pentaen-4-ium bromide"]);
     expect(readAs(said[0].replace(/ bromide$/, ""))).toEqual([key(ion)]);
   }, 60_000);
 });
@@ -33,9 +33,12 @@ describe("hands that a cage gives its bridgeheads anyway", () => {
     expect(names("F[C@]12CC[C@@](Cl)(CC1)CC2")).toEqual([]);
   }, 60_000);
   it("and a hand that another centre makes one of two is kept", () => {
-    expect(names("C[N@@+]12CC[C@@H](CC1)[C@@H](O)C2")[0]).toBe("(3R)-3-hydroxy-1-methyl-1-azabicyclo[2.2.2]octan-1-ium");
-    // (three unlike bridges: the N is a centre of its own, whose letter is not written, and there is no name without it)
-    expect(names("C[N@@+]12CCC[C@@H](C1)CC2")).toEqual([]);
+    // (said as on carbon, where all are drawn: "(1S,2S,4R)-4-methylbicyclo[2.2.2]octan-2-ol")
+    expect(names("C[N@@+]12CC[C@@H](CC1)[C@@H](O)C2")[0]).toBe("(1S,3R,4S)-3-hydroxy-1-methyl-1-azabicyclo[2.2.2]octan-1-ium");
+    expect(names("C[N+]12CCC(CC1)[C@@H](O)C2")[0]).toBe("(3R)-3-hydroxy-1-methyl-1-azabicyclo[2.2.2]octan-1-ium");
+    // (three unlike bridges: the N is a centre of its own - and its other hand is no such cage)
+    expect(names("C[N@@+]12CCC[C@@H](C1)CC2")).toEqual(["(1S,5R)-1-methyl-1-azabicyclo[3.2.1]octan-1-ium"]);
+    expect(names("C[N@+]12CCC[C@@H](C1)CC2")).toEqual([]);
   }, 60_000);
 });
 

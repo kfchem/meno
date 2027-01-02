@@ -107,7 +107,11 @@ function dianhydrideWritten(m: IdentityInput, links: readonly number[][], draft:
   const plain = first === BENZOIC || (/^[a-z]+$/.test(first) && acid.atoms.filter((a) => a.el !== "C").length === 2 && acid.atoms.every((_, i) => near(acid, i).filter((n) => acid.atoms[n.to].el === "C").length < 3));
   const [open, close] = first.includes("[") ? "{}" : first.includes("(") ? "[]" : "()";
   const row = first !== last ? [first, names[0], last] : [plain ? `${TWO_ALIKE}${first}` : `${TWO_GROUPED}${open}${first}${close}`, names[0]];
-  return { name: `${row.join(" ")} ${TWO_ALIKE}${ANHYDRIDE.word}`, sure: made.every((n) => "sure" in n && n.sure) && !row[0].startsWith(TWO_GROUPED) };
+  // (chlorobutanedioic acid needs no place, P-14.3.4.3; the rules' example of such an anhydride has one all the same)
+  const inside = parts[0].acid;
+  const bare = inside.atoms.every((a, i) => "CO".includes(a.el) && near(inside, i).filter((n) => inside.atoms[n.to].el === "C").length < 3) && inside.atoms.filter((a) => a.el === "O").length === 4;
+  const unplaced = names[0].endsWith("dioic") && !/\d/.test(names[0]) && !bare;
+  return { name: `${row.join(" ")} ${TWO_ALIKE}${ANHYDRIDE.word}`, sure: made.every((n) => "sure" in n && n.sure) && !row[0].startsWith(TWO_GROUPED) && !unplaced };
 }
 
 /** The acids of the name of a dianhydride in their order in the chain: "diacetic butanedioic dianhydride" has acetic acid at both ends. */

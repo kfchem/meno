@@ -1695,8 +1695,6 @@ export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: L
   const made = draftedByRule(input, fourOnN, seen, whole, cage);
   // (heavy water: there is a name, and no way to say the isotopes in it)
   const light = "none" in made && !fourOnN && !seen ? withoutIsotopes(hydrogensFolded(input)) : null;
-  // (no name of a compound without carbon is said to be the preferred one, P-12.2)
-  if ("name" in made && haloHydride(hydrogensFolded(input))) return { ...made, sure: false };
   return light && smallNames(light.plain)?.name ? { none: say.noIsotopes } : made;
 }
 
@@ -2194,7 +2192,8 @@ function bySystem(input: IdentityInput): NameWritten {
     if (next && "name" in next && next.name !== first.name && readsBack(next.name, input)) made = { ...next, sure: false };
   }
   if (!made) return { none: light ? say.noIsotopes : say.noName };
-  return { name: made.name, preferred: made.sure && !oxideBeside(input, made.name) && !("name" in lipidDrafted(input)) && ![natural, ofAminoAcid, onNamedSkeleton].some((of) => of(hydrogensFolded(light?.plain ?? input))) };
+  // (no name of a compound without carbon is said to be the preferred one, P-12.2)
+  return { name: made.name, preferred: made.sure && input.atoms.some((a) => a.el === "C") && !oxideBeside(input, made.name) && !("name" in lipidDrafted(input)) && ![natural, ofAminoAcid, onNamedSkeleton].some((of) => of(hydrogensFolded(light?.plain ?? input))) };
 }
 
 /** Of the names of a structure, which way it is made: by the systematic rules, or by those of its class (steroids, sugars, peptides and the others of P-100). */
