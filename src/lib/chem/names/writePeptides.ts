@@ -149,6 +149,8 @@ function chainWritten(m: IdentityInput, groups: Groups, alone: boolean): string 
         // (lidocaine is no more than an acetamide: without a hand only the plain amide goes by the amino acid)
         if (i === end && atoms[i].el === "N" && !fragmentOf(row).centres?.length) return null;
       }
+      // (a peroxy acid or its ester is not named on the amino acid: P-65.1.4.1)
+      if (row.ester && atoms[i].el === "O" && m.atoms[to].el === "O") return null;
       if (from == null && i === end && row.ester) {
         head = `${groups.name(to, x)} `;
         heads.push({ side: "1", text: groups.name(to, x) });

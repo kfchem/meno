@@ -337,8 +337,8 @@ class Writer {
     const doubt = KEPT_PREFIXES.some((k) => this.laid(k, from, null, x)) || this.unread(x, from) ||
       // (an acyl group of a ring's N has a word of its own that is not written, "piperidine-1-carbonyl": P-65.1.7.4.2)
       (this.m.atoms[x].el === "C" && this.near[x].some((n) => n.order === 2 && this.m.atoms[n.to].el === "O") && this.near[x].some((n) => n.to !== from && this.m.atoms[n.to].el === "N" && this.near[n.to].some((r) => this.inRing(n.to, r.to))));
-    // (two alike heteroatoms in a row, not in a ring, are a parent of their own, P-68, or joined as a centre: not built, but for a peroxide or disulfide of a hydrocarbon chain)
-    const row = !this.peroxyOfChain(x, from) && this.m.atoms[x].el !== "C" && this.near[x].some((n) => this.m.atoms[n.to].el === this.m.atoms[x].el && !this.inRing(x, n.to) && !this.m.atoms[x].charge && !this.m.atoms[n.to].charge);
+    // (two alike heteroatoms in a row, not in a ring, are a parent of their own, P-68, or joined as a centre: not built, but for a peroxide or disulfide of a hydrocarbon chain and a hydroperoxy group)
+    const row = !this.peroxyOfChain(x, from) && this.m.atoms[x].el !== "C" && this.near[x].some((n) => this.m.atoms[n.to].el === this.m.atoms[x].el && !this.inRing(x, n.to) && !this.m.atoms[x].charge && !this.m.atoms[n.to].charge && !this.hydroperoxy(n.to, x));
     const twin = this.near[x].some((n) => n.to !== from && this.inRing(x, n.to)) && !this.inRing(x, from) && this.naming.substituent(x, from).some((w) => this.assembled(w, from));
     // (an ester of nitric, nitrous or a hypohalous acid has its acid's name, P-67.1.3: as a prefix not the preferred one)
     const ester = this.m.atoms[x].el === "O" && this.near[x].some((n) => /^(F|Cl|Br|I)$/.test(this.m.atoms[n.to].el) || (this.m.atoms[n.to].el === "N" && this.near[n.to].some((o) => o.order === 2 && this.m.atoms[o.to].el === "O")));
@@ -475,6 +475,13 @@ class Writer {
     const kept = chain.some((w) => w.atoms.length !== 2) ? null : this.worded(x, from, ring ? this.naming.substituent(r, c) : chain, true);
     const named = kept && kept.size > 2 ? this.best(kept.named) : this.acyl(c, x, from);
     return named && { ...named, sure: named.sure && acids.length === 1 };
+  }
+
+  /** Whether `x` is the outer and `y` the inner oxygen of a group -OOH on carbon or on a ring's nitrogen: it has an ending and a prefix of its own (P-63.4.1, P-65.1.4). */
+  private hydroperoxy(x: number, y: number): boolean {
+    const [outer, inner] = [this.m.atoms[x], this.m.atoms[y]];
+    if (outer.el !== "O" || inner.el !== "O" || outer.hs !== 1 || this.near[x].length !== 1) return false;
+    return this.near[y].some((n) => this.m.atoms[n.to].el === "C" || (this.m.atoms[n.to].el === "N" && this.near[n.to].some((o) => this.inRing(n.to, o.to))));
   }
 
   /** Whether the group at `x` is -OO-R or -SS-R on carbon, R a chain of carbon and hydrogen alone: then no multiplied name is there to be preferred (P-63.3.1). */
@@ -1183,7 +1190,7 @@ class Writer {
     return found.length === 1 ? { row: found[0].row, part: this.part(found[0].c, found[0].o) } : null;
   }
 
-  /** Whether the name rests on what is not built: O and S in a row in a chain (P-68.4.2) but a peroxide or disulfide of a hydrocarbon chain, an amide of nitric or nitrous acid, which is senior to amines and imines (P-67.1.2.6.3), a double bond of a ring stated E or Z that has no descriptor, or a centre whose two like branches are told apart only by one being stated and the other not. */
+  /** Whether the name rests on what is not built: O and S in a row in a chain (P-68.4.2) but a peroxide or disulfide of a hydrocarbon chain and a hydroperoxy group, an amide of nitric or nitrous acid, which is senior to amines and imines (P-67.1.2.6.3), a double bond of a ring stated E or Z that has no descriptor, or a centre whose two like branches are told apart only by one being stated and the other not. */
   unranked(): boolean {
     const chalcogen = (x: number) => /^(O|S|Se|Te)$/.test(this.m.atoms[x].el) && !this.near[x].some((n) => n.order > 1);
     const pair = (x: number, y: number) => this.near[x].some((n) => n.to !== y && this.peroxyOfChain(x, n.to));
@@ -1192,7 +1199,7 @@ class Writer {
       for (const [x, d] of far) for (const n of this.near[x]) if (!(x === a && n.to === b) && !far.has(n.to)) far.set(n.to, d + 1);
       return (far.get(b) ?? 0) > 6;
     };
-    if (this.m.bonds.some((b, i) => (chalcogen(b.a) && chalcogen(b.b) && !this.inRing(b.a, b.b) && !pair(b.a, b.b) && !pair(b.b, b.a)) || (b.order === 2 && b.stereo && !this.sides.has(i) && large(b.a, b.b)))) return true;
+    if (this.m.bonds.some((b, i) => (chalcogen(b.a) && chalcogen(b.b) && !this.inRing(b.a, b.b) && !pair(b.a, b.b) && !pair(b.b, b.a) && !this.hydroperoxy(b.a, b.b) && !this.hydroperoxy(b.b, b.a)) || (b.order === 2 && b.stereo && !this.sides.has(i) && large(b.a, b.b)))) return true;
     const oxo = (x: number) => this.near[x].some((n) => n.order === 2 && this.m.atoms[n.to].el === "O");
     const nitramide = (x: number) => this.m.atoms[x].el === "N" && !oxo(x) && this.near[x].every((n) => !this.inRing(x, n.to)) && this.near[x].some((n) => this.m.atoms[n.to].el === "N" && oxo(n.to));
     if (this.m.atoms.some((_, x) => nitramide(x))) return true;

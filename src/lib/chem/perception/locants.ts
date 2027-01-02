@@ -1727,7 +1727,7 @@ function lead(c: Ctx, naming = false): Group | "charge" | null {
   // (a name can be built on urea and its kin, whose atoms have no numbers of their own, P-66.1.6.1.1, and on hydrazides and amidines)
   const named = (g: Group) => g.built || (naming && g.carbon != null);
   // (below another class these are groups with names of their own, "hydrazinecarbonyl", "carbamimidoyl", P-66.3.2.1, P-66.4.1.3.1, or an end of a chain)
-  const asGroup = (g: Group) => naming && g.carbon != null && [CLASS.hydrazide, CLASS.amidine, CLASS.thioAcid, CLASS.thioEster].some((k) => k === g.rank);
+  const asGroup = (g: Group) => naming && g.carbon != null && [CLASS.hydrazide, CLASS.amidine, CLASS.peroxyAcid, CLASS.peroxyEster, CLASS.thioAcid, CLASS.thioEster].some((k) => k === g.rank);
   const below = top.find((g) => !named(g)) ?? groups.find((g) => !g.built && g.rank > first && endsChain(g) && !asGroup(g));
   // (B7: a cation or an anion that is not of the principal class - the aminium beside an ester - stands above it: not built)
   if (c.input.atoms.some((a, i) => (a.charge ?? 0) !== 0 && !groups.some((g) => g.rank === first && (g.atoms.includes(i) || g.at === i)) && !neutralInside(c, i))) return "charge";
@@ -1860,5 +1860,5 @@ export function namingOf(input: LocantsInput & { within?: readonly number[]; pre
   const tied = (c.tied ?? []).some((u) => u.atoms === pick.unit.atoms) ? c.tied! : [pick.unit];
   const parents = waysOf(tied, true);
   if (typeof parents === "string") return { stopped: parents, substituent };
-  return { parents, multiplied: !!pick.multiplied || !!c.someAlike, acids: top.filter((g) => g.rank === CLASS.carboxylicEster).length, substituent };
+  return { parents, multiplied: !!pick.multiplied || !!c.someAlike, acids: top.filter((g) => g.rank === CLASS.carboxylicEster || g.rank === CLASS.peroxyEster).length, substituent };
 }

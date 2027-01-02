@@ -187,6 +187,8 @@ const ACIDS: Row[] = (
 const OTHER_ACIDS: Row[] = [
   ...["peroxybenzoic acid", "perbenzoic acid"].map((w) => old(w, "functional", `OOC(=O)${RING}`, "P-65.1.4", ["", "", "", "", ...SIX])),
   ...["peroxyacetic acid", "peracetic acid"].map((w) => old(w, "functional", "OOC(=O)C", "P-65.1.4", ["", "", "", "", "2"])),
+  ...["peroxyformic acid", "performic acid"].map((w) => old(w, "functional", "OOC=O", "P-65.1.4.1")),
+  old("monoperoxyphthalic acid", "functional", "OOC(=O)C1=CC=CC=C1C(=O)O", "P-65.1.4.2"),
 ];
 
 /** Parents whose atom is not carbon (P-21.1.1), and the metal a group is on (P-69.3). */
