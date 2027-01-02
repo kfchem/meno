@@ -13,16 +13,16 @@ import { ONLY_ON_HETERO } from "./table/protecting";
 
 type Read = (name: string) => NameRead;
 type Said = { /** A word before it, an ester's or a salt's: "methyl N-acetyl-4-aminobenzoate". */ front: string; letter: string; n: number; word: string; rest: string };
-type Group = { of: IdentityInput; lost: number; kind: "acyl" | "benzyl" | "other" };
+type Group = { of: IdentityInput; lost: number; /** "residue": of an amino acid, which the reader has on nitrogen itself (P-103.3.1); "held": a silyl group or one of toluene, which hold on to N and O as an acyl group does. */ kind: "acyl" | "residue" | "held" | "other" };
 type Place = { atom: number; rank: number };
 
 /** More ways than these are not offered: the place is asked for. */
 const MOST_OFFERED = 8;
 
 const LETTERED = /^((?:[a-z][a-z-]* )?)([NOS])(,\2)?-(.+)$/;
-const UNLETTERED = /^((?:[a-z][a-z-]* )?)(\S.*)$/i;
-/** What a part begins with that is a compound by itself: its first place or hand. */
-const A_PART = /^(?:\((?:\d*[RS],?)+\)-|[DL]-|DL-)?(?:\d|[omp]-)/;
+const FRONT = /^[a-z][a-z-]* /i;
+/** What a part begins with that is a compound by itself: its first place or hand, or its own amino group. */
+const A_PART = /^(?:\((?:\d*[RS],?)+\)-|[DL]-|DL-)?(?:\d|[omp]-|amino)/;
 const TWICE = /^(?:di-?|bis(?=[([]))/;
 
 /** Each way to part a name after a hyphen outside brackets. */
@@ -40,9 +40,9 @@ function parted(text: string): [word: string, rest: string][] {
 
 function saidOf(name: string): Said[] {
   const m = LETTERED.exec(name);
-  if (m) return parted(m[4]).flatMap(([word, rest]) => (!m[3] ? [{ front: m[1], letter: m[2], n: 1, word, rest }] : TWICE.test(word) ? [{ front: m[1], letter: m[2], n: 2, word: word.replace(TWICE, ""), rest }] : []));
-  const u = UNLETTERED.exec(name);
-  return u ? parted(u[2]).filter(([, rest]) => A_PART.test(rest)).map(([word, rest]) => ({ front: u[1], letter: "", n: 1, word, rest })) : [];
+  if (m) return parted(m[4]).flatMap(([word, rest]) => (!m[3] ? [{ front: m[1], letter: m[2], n: 1, word, rest }] : m[2] === "N" && TWICE.test(word) ? [{ front: m[1], letter: m[2], n: 2, word: word.replace(TWICE, ""), rest }] : []));
+  const first = FRONT.exec(name)?.[0] ?? "";
+  return (first ? ["", first] : [""]).flatMap((front) => parted(name.slice(front.length)).filter(([, rest]) => A_PART.test(rest)).map(([word, rest]) => ({ front, letter: "", n: 1, word, rest })));
 }
 
 const near = (m: IdentityInput, i: number) => m.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : []));
@@ -62,14 +62,20 @@ function inRing(m: IdentityInput, i: number, to?: number): boolean {
 /** The group of a word: what it is on phosphane, which no word of these has in itself. */
 function groupOf(word: string, read: Read): Group | null {
   const bare = word.replace(/^\((.*)\)$/, "$1");
-  const r = read(`(${bare})phosphane`);
-  if ("stopped" in r || r.readings.length !== 1) return null;
-  const of = r.readings[0].input;
+  if (!/[a-z]{3}/i.test(bare)) return null;
+  const alone = (text: string) => { const r = read(`(${text})phosphane`); return "stopped" in r || r.readings.length !== 1 ? null : r.readings[0]; };
+  const r = alone(bare);
+  if (!r) return null;
+  // (a number that says nothing of the group itself is a place on what follows: "1-hexadecanoyl-")
+  const unnumbered = bare.replace(/^\d+[a-z]?'*-/, "");
+  if (unnumbered !== bare && alone(unnumbered)?.identity === r.identity) return null;
+  const of = r.input;
   const held = of.atoms.flatMap((a, i) => (a.el === "P" && hs(of, i) === 2 && near(of, i).length === 1 ? [i] : []));
   if (held.length !== 1 || of.atoms.filter((a) => a.el === "P").length !== 1) return null;
   const on = near(of, held[0])[0].to;
   const ringed = near(of, on).some((n) => n.to !== held[0] && double(of, n.to) && inRing(of, n.to));
-  return { of, lost: held[0], kind: oxo(of, on) ? "acyl" : el(of, on) === "Si" || (!double(of, on) && ringed) ? "benzyl" : "other" };
+  const residue = el(of, on) === "C" && near(of, on).some((n) => el(of, n.to) === "C" && !double(of, n.to) && near(of, n.to).some((x) => el(of, x.to) === "N"));
+  return { of, lost: held[0], kind: oxo(of, on) ? (residue ? "residue" : "acyl") : el(of, on) === "Si" || (!double(of, on) && ringed) ? "held" : "other" };
 }
 
 /** The nitrogens a group can be on, the one that is acylated first before the others: of a saturated ring, of an amine, the inner one of a hydrazine, of an aromatic ring. An amide's or an amidine's are the parent's to say. */
@@ -106,6 +112,7 @@ export function onTheirNitrogen(name: string, all: NameRead, read: Read, once: (
     const group = groupOf(word, read);
     const r = group && read(front + rest);
     if (!group || !r || "stopped" in r) continue;
+    if (group.kind === "residue" && has.length) continue;
     const bases = r.readings.map((x) => x.input);
     const on = (places: (m: IdentityInput) => Place[]) => once(bases.flatMap((m) => byRank(places(m)).map((atom) => put(m, atom, group, n))));
     const known = (made: typeof has) => made.length > 0 && made.every((x) => has.some((y) => y.identity === x.identity));
@@ -132,8 +139,8 @@ export function onTheirNitrogen(name: string, all: NameRead, read: Read, once: (
     }
     const onO = on((m) => hydroxys(m, "O"));
     const first = onN.length ? onN : onO;
-    if (!first.length || (known(first) && first.some((x) => x.identity === has[0].identity))) continue;
-    if (group.kind === "benzyl" && /(?:ate|ite)$/i.test(rest)) continue;
+    if (!first.length || (group.kind === "held" && /(?:ate|ite)$/i.test(rest))) continue;
+    if (known(first)) return first[0].identity === has[0].identity ? all : { readings: once([...first, ...has].map((x) => x.input)) };
     const ways = once([...onN, ...onO, ...(ONLY_ON_HETERO.test(word) ? [] : has)].map((x) => x.input));
     return ways.length > MOST_OFFERED ? { stopped: { said: say.whereOn(word, rest), at: 0, to: name.length } } : { readings: ways };
   }

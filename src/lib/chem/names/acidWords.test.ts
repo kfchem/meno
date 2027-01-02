@@ -84,5 +84,6 @@ describe("acids, amides and amines by their names in use", () => {
     expect(read("beta-methylphenylethylamine")).toEqual([key("CC(CN)c1ccccc1")]);
     expect(read("phenylethylamine")).toEqual(["NCCc1ccccc1", "CC(N)c1ccccc1", "CCNc1ccccc1"].map(key));
   });
-  it.each(["beta-nitrobutane", "beta-aminopropan-2-ol", "alpha-chlorohexanedioic acid", "N-acetylsulfanilamide", "caproyl-", "naphthoquinone"])("%s does not say which, and is refused", (name) => expect("stopped" in readName(name)).toBe(true));
+  it("N-acetylsulfanilamide may be either, its amine first", () => expect(read("N-acetylsulfanilamide")).toEqual(["CC(=O)Nc1ccc(cc1)S(N)(=O)=O", "CC(=O)NS(=O)(=O)c1ccc(N)cc1"].map(key)));
+  it.each(["beta-nitrobutane", "beta-aminopropan-2-ol", "alpha-chlorohexanedioic acid", "caproyl-", "naphthoquinone"])("%s does not say which, and is refused", (name) => expect("stopped" in readName(name)).toBe(true));
 });

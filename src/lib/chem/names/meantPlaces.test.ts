@@ -39,7 +39,7 @@ describe("a group without a place on ethyl or propyl that N, O or S holds (P-14.
     ["N-(aminoethyl)piperazine", "NCCN1CCNCC1"],
     ["N-methyl-N'-phenylpiperazine", "CN1CCN(CC1)c1ccccc1"],
   ]));
-  it("on a piperazine with a group on carbon N alone says too little", () => expect(ways("N-benzyl-2-methylpiperazine")).toMatch(/Locant N is not on/));
+  it("on a piperazine with a group on carbon N is either of the two", () => expect(ways("N-benzyl-2-methylpiperazine")).toEqual([id("CC1CNCCN1Cc1ccccc1"), id("CC1CN(CCN1)Cc1ccccc1")]));
   it("two alkyl groups in brackets and one more are an amine's three", () => expect(ways("bis(2-hydroxyethyl)butylamine")).toEqual([id("CCCCN(CCO)CCO")]));
 });
 

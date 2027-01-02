@@ -312,6 +312,11 @@ export const WORDS_MEANT_FIRST: readonly (readonly [written: RegExp, meant: stri
   [/^tiglyl (?=alcohol$|\S+ate$)/i, "(2E)-2-methylbut-2-en-1-yl "],
   [/^tropine (?=(?:benzo|mandel|trop|benzil|cinnam|tigl|phenylacet|diphenylacet)ate$)/i, "tropan-3alpha-yl "],
   [/^abiraterone (?=\S+anoate$)/i, "17-(pyridin-3-yl)androsta-5,16-dien-3beta-yl "],
+  // (made from a hydrazine and a 3-oxo ester, the aryl group is on the nitrogen beside the C=O, which bears no hydrogen)
+  [/^(?:1-)?((?:\([^\s()]+\)|(?!\d)[^\s()]*)phenyl\)?|\([^\s()]*phenyl\))-3-methyl-?(?:5-)?pyrazolone$/i, "1-$1-3-methyl-2-pyrazolin-5-one"],
+  [/^3-methyl-1-(\S*phenyl\)?)-?(?:5-)?pyrazolone$/i, "1-$1-3-methyl-2-pyrazolin-5-one"],
+  // (the NH2 group takes the acyl group)
+  [/^(acetyl|formyl|benzoyl|tosyl)phenylhydrazine$/i, "1-$1-2-phenylhydrazine"],
   [/^\(-\)-kaur-16-en/i, "ent-kaur-16-en"],
   [/^trichothecene$/i, "12,13-epoxytrichothec-9-ene"],
   [/(yl|oxy|hydroxy|oxo)trichothecene$/i, "$1-12,13-epoxytrichothec-9-ene"],
