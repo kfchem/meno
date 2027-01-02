@@ -62,6 +62,20 @@ describe("one name in every order of the atoms", () => {
     ["C12CC3CCC1CC3CC2", ["tricyclo[4.4.0.0^3,8]decane (preferred)"]],
     ["C12C3C1C4C2C5C3C45", ["pentacyclo[3.3.0.0^2,4.0^3,7.0^6,8]octane (preferred)"]],
     ["C1CC2(CC3)CCC3(CC2)CCCCCCCCC1", ["tricyclo[11.2.2.2^1,13]nonadecane (preferred)"]],
+    // (ions: the acid of carbon is the ending and those of phosphorus and sulfur are prefixes, P-41, P-72.6.1; the charge of an ester of phosphorus with phosphonato on it is said behind, P-65.6.2.3.2)
+    ["O=C([O-])CC(F)C(=O)OP(=O)([O-])[O-]", ["3-fluoro-4-oxo-4-(phosphonatooxy)butanoate"]],
+    ["O=C([O-])C(F)COP(=O)([O-])OP(=O)([O-])OC", ["2-fluoro-3-[({[methoxy(oxido)phosphoryl]oxy}(oxido)phosphoryl)oxy]propanoate"]],
+    ["FC(OP(=O)([O-])[O-])CCOP(=O)([O-])[O-]", ["1-fluoro-3-(phosphonatooxy)propyl phosphate(4-)"]],
+    // (some acids of a kind with their hydrons and some without: the ion on the senior parent has the ending, the longer chain or the ring, P-44.3.2, P-44.1.2.2)
+    ["O=C([O-])CCN(CC(=O)[O-])CC(=O)O", ["3-[(carboxylatomethyl)(carboxymethyl)amino]propanoate"]],
+    ["O=C([O-])CN(CC(=O)O)c1ccc(cc1)C(=O)[O-]", ["4-[(carboxylatomethyl)(carboxymethyl)amino]benzoate"]],
+    // (a bridged fused system where either of two rows alike can be the bridge: what is on them has the lowest places, P-25.4.3.3, P-31.1.4)
+    ["ClC1CC2CCC1c1ccccc12", ["2-chloro-1,2,3,4-tetrahydro-1,4-ethanonaphthalene (preferred)"]],
+    ["ClC1=CC2C=CC1c1ccccc12", ["2-chloro-1,4-dihydro-1,4-ethenonaphthalene (preferred)"]],
+    ["ClC1=CC2CCC1c1ccccc12", ["2-chloro-1,4-dihydro-1,4-ethanonaphthalene (preferred)"]],
+    ["CC1CC2CCC13CCCCC3C2", ["4-methyloctahydro-2H-2,4a-ethanonaphthalene"]],
+    ["C=C1CC23CCC(=O)C(C)C2CC1CC3", ["8-methyl-3-methylideneoctahydro-7H-2,4a-ethanonaphthalen-7-one"]],
+    ["FC1CC23CCC1CC2c1ccccc1C3", ["2-fluoro-1,2,3,4,4a,9-hexahydro-3,9a-ethanofluorene"]],
   ])("%s", (smiles, names) => inEveryOrder(smiles, said, names), 60_000);
 
   // (a parent of a class that can be laid in several ways: the lowest numbers, of the principal group, of the double bonds, of all groups, of the one cited first: P-31.1.4.2, P-31.1.4.3, P-14.4)

@@ -493,5 +493,7 @@ export function groupsOf(atoms: readonly GroupAtom[], bonds: readonly GroupBond[
       if (onCarbon.length || ringN || s1.some((y) => /^(Si|Ge|Sn|Pb|B)$/.test(el(y)))) add({ rank: CLASS.amine, name: "amine", built: true, at: c, atoms: [c] });
     }
   }
-  return out;
+  // (an OH is met before the acid it is of where its atom is drawn first: the acid has it, in whatever order the atoms are)
+  const ofAnother = (g: Group) => (g.rank === CLASS.hydroxy || g.rank === CLASS.hydroperoxide) && out.some((o) => o !== g && o.atoms.some((x) => x === g.at || x === g.atoms[0]));
+  return out.filter((g) => !ofAnother(g));
 }

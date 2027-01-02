@@ -41,8 +41,10 @@ export function bridgedOver(atoms: readonly number[], el: (a: number) => string,
   const level = named.filter((f) => inOrder(f.rank, named[0].rank) === 0);
   // (between systems that differ in more than what is compared here, and beside one that has no name here, the choice is not settled)
   const settled = !found.some((f) => !f.said && inOrder(f.rank, named[0].rank) <= 0) && level.every((f) => f.said!.system === level[0].said!.system);
-  const { made, sure } = level.sort((p, q) => inOrder(p.said!.order, q.said!.order))[0].said!;
-  return { ...made, sure: sure && settled };
+  const { made, sure, order: lowest } = level.sort((p, q) => inOrder(p.said!.order, q.said!.order))[0].said!;
+  // (two rows alike, as in bicyclo[2.2.2]octane: either is the bridge, and which one it is hangs on the lowest places of all that is on the system, P-31.1.4)
+  const ways = level.flatMap(({ said }) => (said!.made.word === made.word && inOrder(said!.order, lowest) === 0 ? said!.made.ways : []));
+  return { ...made, ways, sure: sure && settled };
 
   function candidate(row: readonly number[]): Found | null {
     const inside = row.slice(1, -1);
@@ -58,7 +60,7 @@ export function bridgedOver(atoms: readonly number[], el: (a: number) => string,
     const all = alone.ways.flatMap((way) => bridge.rows.map((r) => {
       const ends = [r[0], r[r.length - 1]].map((a) => way.locants[way.atoms.indexOf(a)]);
       const at = ends.map(key);
-      return { way, ends, order: [sorted(at), at], bridge: at[1] > at[0] ? r.slice(1, -1).reverse() : r.slice(1, -1) };
+      return { way, of, ends, order: [sorted(at), at], bridge: at[1] > at[0] ? r.slice(1, -1).reverse() : r.slice(1, -1) };
     })).sort((p, q) => inOrder(p.order, q.order));
     const first = all.filter((w) => inOrder(w.order, all[0].order) === 0);
     // (P-44.4.1 for the system's own atoms, then (i) and (j): the lowest places of the bridge, the most double bonds in the system)
