@@ -20,6 +20,12 @@ const KINDS: Case[] = [
   // (an acid of phosphorus as the parent, the charge said behind it where "phosphate" leaves it open)
   ["4-oxidophenyl phosphate(3-)", "[O-]c1ccc(OP(=O)([O-])[O-])cc1"],
   ["(2-carboxylatoethyl)(methyl)phosphinate", "CP(=O)([O-])CCC(=O)[O-]"],
+  // P-72.6.1: the prefix is the ending of the anion with "ato"
+  ["4-(carbodithioato)-3-chlorobenzoate", "[S-]C(=S)c1ccc(cc1Cl)C(=O)[O-]"],
+  ["{2-[(carbodithioato)amino]ethyl}carbamodithioate", "[S-]C(=S)NCCNC(=S)[S-]"],
+  // P-14.5: "sulfanylidene" before "sulfido", though "sulfanyl" is before it
+  ["2-methyl-4-sulfanylidene-6-sulfidoheptanoate", "[S-]C(C)CC(=S)CC(C)C(=O)[O-]"],
+  ["4-sulfanylidene-4-sulfidobutanoate", "[S-]C(=S)CCC(=O)[O-]"],
   ["3-[(2-azaniumylethoxy)(oxido)phosphoryl]propanoate", "[O-]C(=O)CCP(=O)([O-])OCC[NH3+]"],
 ];
 const CATIONS: Case[] = [
@@ -72,3 +78,6 @@ describe("like rings with a charge each about one group (P-73.5.1.1)", () => {
     ["C[n+]1ccccc1CCc1ccncc1", "1-methyl-2-[2-(pyridin-4-yl)ethyl]pyridin-1-ium"],
   ])("%s", (smiles, name) => expect(written(smiles)).toEqual([name, false]));
 });
+
+it.each(["[S-]C(=O)c1ccc(cc1Cl)C(=O)[O-]", "[O-]C(=S)c1ccc(cc1Cl)C(=O)[O-]"])("%s: a monothio acid's ion is one, whichever atom has the charge (P-72.6.1, P-72.2.2.2.1.1)", (smiles) =>
+  expect(written(smiles)).toEqual(["4-(carbothioato)-3-chlorobenzoate", false]));
