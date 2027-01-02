@@ -308,6 +308,8 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
     const made = ways.filter((w): w is IdentityInput => !!w);
     return made.length ? { ways: once(made) } : none;
   };
+  // (an R or S said before the acid is the whole compound's, or the acid's own: where the two are not one letter, neither is taken)
+  const asSaid = (acid: IdentityInput, made: IdentityInput | null) => (made && /\([^()]*[RS][^()]*\)-/.test(before) && !sameLetters(made, acid, acid.atoms.map((_, i) => i)) ? null : made);
   if (row === ESTER || isAcetal(row)) {
     // (the alcohol's group is the last word or words before it: "tert-butyl", "9H-fluoren-9-ylmethyl")
     for (let k = before.indexOf(" "); k > 0; k = before.indexOf(" ", k + 1)) {
@@ -321,12 +323,12 @@ export function derivedRead(name: string, read: (text: string) => Read, placed: 
       const groups = sides?.map((s) => read(`${s.group} ${ALCOHOL}`)) ?? [];
       const onSides =
         sides && groups.every((g) => "ways" in g && g.ways.length === 1)
-          ? (acids: IdentityInput[]): Read => given(acids.map((m) => sides.reduce<IdentityInput | null>((made, s, i) => made && onSide(made, sideOf(m, s.place), (groups[i] as { ways: IdentityInput[] }).ways[0]), m)))
+          ? (acids: IdentityInput[]): Read => given(acids.map((m) => asSaid(m, sides.reduce<IdentityInput | null>((made, s, i) => made && onSide(made, sideOf(m, s.place), (groups[i] as { ways: IdentityInput[] }).ways[0]), m))))
           : null;
       for (const t of [{ n: 1, end: 0 }, ...new Words(textOf(group)).times(0)]) {
         const alcohol = read(`${group.slice(t.end)} ${ALCOHOL}`);
         if ("stopped" in alcohol) continue;
-        const whole = () => given(base.ways.flatMap((m) => alcohol.ways.map((a) => (row === ESTER ? esterOf(m, a, t.n) : acetalOf(m, a, t.n)))));
+        const whole = () => given(base.ways.flatMap((m) => alcohol.ways.map((a) => (row === ESTER ? asSaid(m, esterOf(m, a, t.n)) : acetalOf(m, a, t.n)))));
         if (!(sides && t.n === 1 && sameOne(alcohol, groups[0]))) return whole();
         // (the place may be the acid's, "4-tert-butyl", or the group's own, "1-methylethyl": the acid's where it has such a place)
         const side = onSides?.(base.ways);
