@@ -11,8 +11,9 @@ import { joinedAlike, namingOf, type BridgedSystem, type Naming, type PartWord, 
 import { CLASS, groupsOf, type Group } from "../perception/locantGroups";
 import { readName } from "./read";
 import { PHOSPHORUS_GROUPS } from "./table/others";
-import { alikeAcids, atomParents, type AtomParent } from "./writeAcids";
-import { HELD_TWICE, KEPT_HYDROGEN, SULFONIC_ENDING } from "./table/others";
+import { alikeAcids, alikeEsters, atomParents, type Alike, type AtomParent } from "./writeAcids";
+import { HELD_TWICE, KEPT_HYDROGEN, METHYLENE_WITH_GROUPS, SULFONIC_ENDING } from "./table/others";
+import { NUMBER_FIRST } from "./table/lipids";
 import { ofSeniorAcid } from "./writeEsters";
 import { hydrideUnsettled } from "./writeHydrides";
 import { aminoAcidWritten, peptideWritten, type Groups } from "./writePeptides";
@@ -1190,7 +1191,8 @@ class Writer {
     });
   }
 
-  name(): { name: string; sure: boolean; way?: Way } {
+  /** `bare`: with no group before the parent. */
+  name(): { name: string; sure: boolean; way?: Way; bare?: boolean } {
     const { parents, multiplied } = this.naming;
     const halides = parents[0].principal.filter((g) => g.atoms.some((x) => /^(F|Cl|Br|I)$/.test(this.m.atoms[x].el)));
     if (halides.length) {
@@ -1217,7 +1219,7 @@ class Writer {
     // (which of a row of like rings and another ring is the parent is not settled here: P-44.2.2.2.7)
     const inRings = this.m.atoms.some((_, a) => !w.atoms.includes(a) && this.near[a].some((n) => this.inRing(a, n.to)));
     const sure = best.sure && !((w.rings && inRings) || (this.hung && w.kind === "ring")) && !multiplied && links < 4 && !this.phaneLike() && !(acids > 1 && w.principal.length < acids) && !(this.sulfonylOnRing() && (w.principal[0]?.rank ?? CLASS.ketone) >= CLASS.ketone);
-    if (!w.principal.some((g) => g.away != null)) return { name: best.text, sure, way: w };
+    if (!w.principal.some((g) => g.away != null)) return { name: best.text, sure, way: w, bare: !best.count };
     // (an ester's groups are words of their own before the acid's, in alphanumerical order: P-65.6.3.3)
     const itemsOf = (way: Way) => way.principal.flatMap((g): Item[] => {
       if (g.away == null) return [];
@@ -1245,7 +1247,7 @@ class Writer {
     const placed = (best.count > 0 || w.kind === "ring" || /\d/.test(best.text)) && alike !== true;
     // (one hydrogen of carbonic acid left is a word of its own, P-65.6.3.3.5; not said to be preferred)
     const kept = esters.some((g) => g.rank === CLASS.carbonicAcid && g.atoms.some((x) => /^[OS]$/.test(this.m.atoms[x].el) && !!this.m.atoms[x].hs));
-    return { name: `${apart(items, lettered ? "always" : placed)} ${kept ? `${KEPT_HYDROGEN} ` : ""}${best.text}`, sure: sure && !unlike && alike !== "open" && !kept && items.every((i) => i.part.sure), way: w };
+    return { name: `${apart(items, lettered ? "always" : placed)} ${kept ? `${KEPT_HYDROGEN} ` : ""}${best.text}`, sure: sure && !unlike && alike !== "open" && !kept && items.every((i) => i.part.sure), way: w, bare: !best.count };
   }
 
   /** Whether two esters of an acid stand in places that are alike: the acid with one of them marked is the acid with the other marked. With centres in the acid that is not settled here. */
@@ -1483,7 +1485,7 @@ function unsaid(m: IdentityInput, fourOnN: Charges = false): string | null {
 }
 
 /** The name as it is put together, before it is read back: `written` is what there is to give. Where a row of like rings has none, each ring has its own. */
-export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean } | { none: string } {
+export function drafted(input: IdentityInput, fourOnN: Charges = false, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean; bare?: boolean } | { none: string } {
   const made = draftedOnce(input, false, fourOnN, seen, whole, cage);
   const apart = "none" in made ? draftedApart(input, fourOnN, seen, whole, cage) : null;
   if (apart && "name" in apart) return apart;
@@ -1499,7 +1501,7 @@ function draftedApart(input: IdentityInput, fourOnN: Charges = false, seen?: Lik
   return "name" in made ? { ...made, sure: false } : made;
 }
 
-function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean; way?: Way } | { none: string } {
+function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, seen?: Likeness, whole?: Whole, cage = false): { name: string; sure: boolean; way?: Way; bare?: boolean } | { none: string } {
   const light = withoutIsotopes(hydrogensFolded(input));
   const folded = light?.plain ?? hydrogensFolded(input);
   const orders = folded.bonds.some((b) => b.order === AROMATIC_BOND) ? kekuleOrders(folded.atoms, folded.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order }))) : null;
@@ -1534,11 +1536,14 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
       writer = new Writer(m, false, beside(own.group.seen), false, own.group.whole && whole, undefined, apart, cage);
       own = null;
     }
-    let { name, sure, way }: { name: string; sure: boolean; way?: Way } = own ? writer.onAtoms(own) : writer.name();
+    const first = parents.length || groups.length || light || fourOnN || seen || whole ? undefined : writer.principal;
+    const many = first?.away != null && ESTERS.includes(first.rank) ? estersAlike(m) : null;
+    if (many) return many;
+    let { name, sure, way, bare }: { name: string; sure: boolean; way?: Way; bare?: boolean } = own ? writer.onAtoms(own) : writer.name();
     // (of its two hands the one whose first centre is R is written, P-93.1.3)
-    if (groups.length && /[RS]/.exec(name.replace(/\b[A-QT-Z]\w*/g, ""))?.[0] === "S") ({ name, sure, way } = new Writer(m, true, undefined, false, undefined, light?.heavy, apart, cage).name());
+    if (groups.length && /[RS]/.exec(name.replace(/\b[A-QT-Z]\w*/g, ""))?.[0] === "S") ({ name, sure, way, bare } = new Writer(m, true, undefined, false, undefined, light?.heavy, apart, cage).name());
     const kind = groups[0] && ROWS.filter((r) => r.kind === "stereo")[groups[0].kind === "and" ? 0 : 1].word;
-    return { name: (kind ?? "") + name, sure: sure && !writer.unranked(), way };
+    return { name: (kind ?? "") + name, sure: sure && !writer.unranked(), way, bare };
   } catch (e) {
     if (e instanceof NoName) return { none: e.message };
     throw e;
@@ -1548,14 +1553,66 @@ function draftedOnce(input: IdentityInput, apart: boolean, fourOnN: Charges, see
 /** The name of a structure with several acids all alike on one group: that group's word is the start of the name its likeness with sulfonic acids has. Null where that is no name of one parent with all of them. */
 function severalAlike(m: IdentityInput): { name: string; sure: boolean } | null {
   const alike = alikeAcids(m);
-  const made = alike && drafted(alike.seen);
+  const made = alike && drafted(lettered(m, alike.seen));
   if (!alike || !made || "none" in made) return null;
-  const many = times(alike.count, false);
-  if (!made.name.endsWith(many + SULFONIC_ENDING)) return null;
-  const held = HELD_TWICE.reduce((text, [at, as]) => text.replace(at, as), `${made.name.slice(0, -SULFONIC_ENDING.length)}yl`);
+  const held = heldWord(made.name, alike.count);
+  if (!held) return null;
   const name = `${alike.ester ? `${held} ` : held === HELD_TWICE[0][1] ? held : bracketed(held)}${times(alike.count, true)}(${alike.word})`;
-  // (a centre's letter may be another one beside sulfur)
   return m.atoms.some((a) => a.tetra) && !readsBack(name, m) ? null : { name, sure: made.sure && alike.ester };
+}
+
+/** A likeness whose centres have the letters they have in the whole: beside sulfur one may be R that is S beside oxygen, and is then turned over. */
+function lettered(m: IdentityInput, seen: Alike): IdentityInput {
+  if (!seen.atoms.some((a) => a.tetra)) return seen;
+  const letterOf = (of: IdentityInput) => { const { centres } = cipLabels(of); return (i: number) => { const c = centres.get(i); return c && "label" in c ? c.label : undefined; }; };
+  const whole = letterOf(m), here = letterOf(seen);
+  return { ...seen, atoms: seen.atoms.map((a, i) => {
+    if (!a.tetra || [whole(seen.from[i]), here(i)].sort().join("") !== "RS") return a;
+    const [p, q, ...others] = a.tetra.neighbours;
+    return { ...a, tetra: { ...a.tetra, neighbours: [q, p, ...others] } };
+  }) };
+}
+
+/** The word of a group held `count` times, by the name its likeness with sulfonic acids has; null where that is no name of one parent with all of them. */
+function heldWord(name: string, count: number): string | null {
+  if (!name.endsWith(times(count, false) + SULFONIC_ENDING)) return null;
+  return HELD_TWICE.reduce((text, [at, as]) => text.replace(at, as), `${name.slice(0, -SULFONIC_ENDING.length)}yl`);
+}
+
+/** The classes of the esters that are multiplied. */
+const ESTERS: readonly number[] = [CLASS.carboxylicEster, CLASS.sulfonateEster, CLASS.carbonicEster];
+
+/** The name of an ester of one alcohol with several acids that are all the same (P-65.6.3.3.3.1): the alcohol's group, and the anion as often as it is there. Null where the alcohol's group has no word for all its places. */
+function estersAlike(m: IdentityInput): { name: string; sure: boolean } | null {
+  const alike = alikeEsters(m);
+  const acid = alike && drafted(alike.acid);
+  const methyl = `${stemOf(1)}${word("valence", 1)} `;
+  if (!alike || !acid || "none" in acid || !acid.name.startsWith(methyl)) return null;
+  const anion = acid.name.slice(methyl.length);
+  if (/ /.test(anion)) return null;
+  // (with groups of its own "bis"; with places, brackets or a number at its head "di" and brackets, P-16.3.4, P-16.3.5)
+  const acids = !acid.bare ? times(alike.count, true) + bracketed(anion) : times(alike.count, false) + (/^[a-z]+$/.test(anion) && !NUMBER_FIRST.test(anion) ? anion : bracketed(anion));
+  for (const { seen, arms, hub } of alike.ways) {
+    const made = seen && drafted(lettered(m, seen));
+    if (made && "none" in made) continue;
+    const middle = made ? heldWord(made.name, alike.count)?.replace(...METHYLENE_WITH_GROUPS) : TABLE.find((r) => r.rule === "P-15.3.1.2.1" && r.structure === `*${hub}*`)?.word;
+    if (!middle) continue;
+    const held = arms ? (made && !made.bare ? bracketed(middle) : middle) + armWord(arms, alike.count) : middle;
+    const name = `${held} ${acids}`;
+    // (on arms: the middle a ring by itself or one atom, as in the rule's examples; of others it is not settled here)
+    const settled = !arms || !made || (!!made.bare && rings(seen!) > 0);
+    return readsBack(name, m) ? { name, sure: acid.sure && (made ? made.sure : true) && settled } : null;
+  }
+  return null;
+}
+
+/** "bis(methylene)", "di(propane-3,1-diyl)": a chain of CH2 so often, numbered from the acid's end (P-15.3.1.2.2, P-65.6.3.3.3.1). */
+function armWord(length: number, count: number): string {
+  if (length === 1) return `${times(count, true)}(${HELD_TWICE[0][1]})`;
+  const acid = { el: "S", hs: 0 }, chain = Array.from({ length }, () => ({ el: "C", hs: 2 }));
+  const ends = [0, length + 1].flatMap((a, k) => [2, 2, 1].map((order, i) => ({ a, b: length + 2 + k * 3 + i, order })));
+  const made = drafted({ atoms: [acid, ...chain, acid, ...ends.map((b) => ({ el: "O", hs: b.order === 1 ? 1 : 0 }))], bonds: [...Array.from({ length: length + 1 }, (_, i) => ({ a: i, b: i + 1, order: 1 })), ...ends] });
+  return "none" in made ? "" : `${times(count, false)}(${heldWord(made.name, 2)!.replace(`1,${length}`, `${length},1`)})`;
 }
 
 /** A peptide's name, or by `aminoAcidWritten` that of an amino acid alone, before it is read back; null where the structure is none, or a group on it has no name. */
