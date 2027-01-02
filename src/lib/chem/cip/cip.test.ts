@@ -486,6 +486,11 @@ describe("a letter that hangs on a place left open", () => {
     expect(set.map((l) => l.join("")).sort()).toEqual(["alikealike", expect.stringMatching(/^(rr|ss)$/)]);
   });
 
+  it("is given beside a phosphate diester's P, whose =O and O-H share a hydrogen and make it no centre; not beside a triester's", () => {
+    for (const r of ["OP(=O)(O)O", "OC", "[O-]"].map((x) => `C[C@H]1CC[C@@H](CC1)OP(=O)(O)${x}`)) expect(cipOf(r)).toEqual(["C1:r", "C4:r"]);
+    expect(cipOf("C[C@H]1CC[C@@H](CC1)OP(=O)(OC)OCC")).toEqual(["C1:open", "C4:r"]);
+  });
+
   it("is not given at the phosphate's carbon of an inositol with four centres open, and stays at the one the phosphate tells the ring's two ways apart for", () => {
     const l = cipOf("COP(=O)(O)O[C@H]1C(O)C(O)C(O)[C@@H](O)C1O");
     expect(l[0]).toBe("C6:open");

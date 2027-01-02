@@ -31,3 +31,17 @@ describe("letters beside a sugar", () => {
     expect(turned.letters!.map((l) => l.label)).toEqual(["S", "s", "Z"]);
   });
 });
+
+describe("r and s beside a place the name leaves open", () => {
+  it.each([
+    ["(1r,4r)-4-(butan-2-yl)cyclohexan-1-ol", "O[C@H]1CC[C@@H](CC1)C(C)CC"],
+    ["(1s,4s)-4-(butan-2-yl)cyclohexan-1-ol", "O[C@@H]1CC[C@@H](CC1)C(C)CC"],
+  ])("%s is read, the open place left open", (name, smiles) => {
+    const read = readName(name);
+    expect("stopped" in read ? read.stopped.said : read.readings.map((r) => r.identity)).toEqual([identity(smilesInput(smiles)).text]);
+  });
+  it("where the letters hang on the open place they are refused, and the refusal says so", () => {
+    const read = readName("(1s,3s)-cyclohexane-1,3,5-triol");
+    expect("stopped" in read && read.stopped.said).toMatch(/hang on a place the name leaves open/);
+  });
+});

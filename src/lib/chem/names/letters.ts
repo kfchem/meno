@@ -104,9 +104,13 @@ export function turnedAsSaid<T>(set: readonly T[], wrongNow: () => T[], turn: (s
 export function notAsSaid<T extends { atom?: number; bond?: number }>(m: IdentityInput, said: readonly T[], label: (s: T) => string, anyWay = false): T[] {
   // (R of a centre in a group is that of the hand written)
   const { groups: _, ...drawn } = m;
-  const l = cipLabels(drawn, { centres: said.flatMap((s) => (s.atom != null ? [s.atom] : [])), bonds: said.flatMap((s) => (s.bond != null ? [s.bond] : [])), anyWay });
+  const labels = (ignoring: boolean) => cipLabels(drawn, { centres: said.flatMap((s) => (s.atom != null ? [s.atom] : [])), bonds: said.flatMap((s) => (s.bond != null ? [s.bond] : [])), anyWay: ignoring });
+  const l = labels(anyWay);
+  let without: typeof l | undefined;
   return said.filter((s) => {
-    const r = s.atom != null ? l.centres.get(s.atom) : l.bonds.get(s.bond!);
+    let r = s.atom != null ? l.centres.get(s.atom) : l.bonds.get(s.bond!);
+    // (r or s where the letter hangs on a place the name leaves open is said of the rest alone: "(1r,4r)-4-(butan-2-yl)cyclohexan-1-ol")
+    if (s.atom != null && r && "why" in r && r.why === "open" && /^[rs]$/.test(label(s))) r = (without ??= labels(true)).centres.get(s.atom);
     return !r || !("label" in r) || r.label !== label(s);
   });
 }
