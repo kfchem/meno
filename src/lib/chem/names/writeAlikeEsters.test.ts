@@ -56,19 +56,18 @@ test.each([
 });
 
 test.each([
-  ["two acids", "CC(=O)OCCOC(=O)CC", "2-(acetyloxy)ethyl propanoate"],
   ["another ester beside them", "COC(=O)C(OC(C)=O)COC(C)=O", "methyl 2,3-bis(acetyloxy)propanoate"],
   ["esters within the acids", "CC(=O)Oc1ccccc1C(=O)OCCOC(=O)c1ccccc1OC(C)=O", "2-{[2-(acetyloxy)benzoyl]oxy}ethyl 2-(acetyloxy)benzoate"],
   ["no one group for both", "CC(=O)OCc1ccccc1OC(C)=O", "2-[(acetyloxy)methyl]phenyl acetate"],
   ["an ester of sulfur beside them", "CC(=O)OCC(SC(C)=O)COC(C)=O", "3-(acetyloxy)-2-(acetylsulfanyl)propyl acetate"],
 ])("the name stays one of an ester with groups: %s", (_, s, name) => expect(named(s)).toEqual({ name, preferred: false }));
 
-// (the number before the alcohol's group is that group's own: an acid with one acid group has no places to tell apart, P-65.6.3.3.2.1)
+// (two acids: method (1), writeMixedDiolEsters.test.ts; the number before the alcohol's group is that group's own: an acid with one acid group has no places to tell apart, P-65.6.3.3.2.1)
 test.each([
-  ["CC(=O)OC(C)OC(=O)CC", "1-(acetyloxy)ethyl propanoate", false],
-  ["CC(=O)O[C@@H](C)OC(=O)CC", "(1R)-1-(acetyloxy)ethyl propanoate", false],
-  ["CC(=O)OC(CC)OC(=O)c1ccccc1", "1-(acetyloxy)propyl benzoate", false],
-  ["CC(=O)OC(C)OC(=O)CCc1ccccc1", "1-(acetyloxy)ethyl 3-phenylpropanoate", false],
+  ["CC(=O)OC(C)OC(=O)CC", "ethane-1,1-diyl acetate propanoate", true],
+  ["CC(=O)O[C@@H](C)OC(=O)CC", "(1R)-ethane-1,1-diyl acetate propanoate", true],
+  ["CC(=O)OC(CC)OC(=O)c1ccccc1", "propane-1,1-diyl acetate benzoate", true],
+  ["CC(=O)OC(C)OC(=O)CCc1ccccc1", "ethane-1,1-diyl acetate 3-phenylpropanoate", true],
   ["CC(OC(=O)OCC)OC(=O)CC", "1-[(ethoxycarbonyl)oxy]ethyl propanoate", true],
   ["CC(OC(=O)OC(C)C)OC(=O)c1ccccc1", "1-({[(propan-2-yl)oxy]carbonyl}oxy)ethyl benzoate", true],
   ["CC(Cl)OC(=O)CC", "1-chloroethyl propanoate", true],

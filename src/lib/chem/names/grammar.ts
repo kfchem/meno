@@ -72,8 +72,11 @@ export type Centre = { from: number; to: number; of: Joint; /** What is on each 
 export type Joint = Group | { row: Row; isomer?: string };
 /** A word for an acid's esters that loses every hydrogen in a salt (P-67.1.3.2): "phosphate" and "sulfate". "Phosphite" is read with one hydrogen kept, on P and on O. */
 const partial = (row: Row) => row.rule === "P-67.1.3.2" && !row.fewer?.some((s) => s.includes("[PH]"));
-/** `many`: `name` is there as often as the centre asks, joined to it at `locants`, or, of an ester, by its acid's oxygen. */
-export type Whole = { groups: Item[]; name: Group; free?: true; many?: { centre: Centre; n: number; locants: string[] | null; /** Said before the whole: each parent's own letters have as many primes as its place. */ stereo?: Stereo[]; ester?: true; /** The acid's hydrogens the name says stay. */ hydrogens?: number } };
+/** One anion of several on one alcohol's group: how often, and at which of the group's places. */
+export type Anion = { n: number; locants: string[] | null; group: Group };
+
+/** `many`: `name` is there as often as the centre asks, joined to it at `locants`, or, of an ester, by its acid's oxygen; `mixed`: acids that differ on the centre. */
+export type Whole = { groups: Item[]; name: Group; free?: true; mixed?: { centre: Centre; anions: readonly Anion[] }; many?: { centre: Centre; n: number; locants: string[] | null; /** Said before the whole: each parent's own letters have as many primes as its place. */ stereo?: Stereo[]; ester?: true; /** The acid's hydrogens the name says stay. */ hydrogens?: number } };
 
 /** What ends a core makes of it: something attached to another, an acid that needs its groups named, or a compound. */
 export const roleOf = (c: Core): "substituent" | "ester" | "compound" | "cation" | "anion" => {
@@ -115,7 +118,28 @@ export class Grammar {
     const end = this.low.length;
     const named = this.group(0).filter((g) => g.end === end && roleOf(g.group.core) === "compound");
     const out = [...named.map((g) => ({ groups: [], name: g.group })), ...this.esters(0, [])];
-    return out.length ? out : this.multiplied("compound");
+    if (out.length) return out;
+    const alike = this.multiplied("compound");
+    return alike.length ? alike : this.centres(0).flatMap(({ centre, end: to }) => (this.low[to] === " " ? this.anions(centre, to + 1, []) : []));
+  }
+
+  /** The anions of an ester of one alcohol, each a word of its own, with the places of the alcohol's group or without (P-65.6.3.3.3.2, method (1)): "propane-1,2,3-triyl 1,2-diacetate 3-propanoate". */
+  private anions(centre: Centre, at: number, before: readonly Anion[]): Whole[] {
+    const list = this.words.locants(at);
+    return [...(list ? [{ locants: list.locants, from: list.end }] : []), { locants: null, from: at }].flatMap(({ locants, from }) =>
+      [{ n: 1, end: from }, ...this.words.times(from)].flatMap((t) => {
+        if (locants && locants.length !== t.n) return [];
+        const open = this.low[t.end] === "(" && !this.words.marks(t.end) ? 1 : 0;
+        this.reach(t.end + open);
+        return this.group(t.end + open).flatMap((g): Whole[] => {
+          const to = g.end + open;
+          if (roleOf(g.group.core) !== "ester" || (open && this.low[g.end] !== ")")) return [];
+          const anions = [...before, { n: t.n, locants, group: g.group }];
+          if (this.low[to] === " ") return this.anions(centre, to + 1, anions);
+          return to === this.low.length && before.length ? [{ groups: [], name: g.group, mixed: { centre, anions } }] : [];
+        });
+      }),
+    );
   }
 
   /** Like parents, or like ester groups, about one centre (P-15.3.2.1, P-65.6.3): "4,4'-oxydianiline", "ethane-1,2-diyl diacetate". */
