@@ -45,6 +45,8 @@ describe("the amides of nitrous and nitric acid (P-67.1.2.6.3)", () => {
   });
 
   it("is no parent beside an amide or an acid of carbon, which come first (P-41), nor with its nitrogen in a ring", () => {
-    for (const smiles of ["CC(=O)N(C)N=O", "NC(=O)N(C)N=O", "CN(N=O)CC(=O)O", "O=NN1CCCCC1", "CN(N=O)CCN(C)N=O"]) expect(JSON.stringify(named(smiles))).not.toMatch(/nitrous|nitramide/);
+    expect(named("NC(=O)N(C)N=O")).toMatchObject({ name: "N-methyl-N-nitrosourea" });
+    expect(named("CN(N=O)CCC(=O)O")).toMatchObject({ name: expect.stringMatching(/propanoic acid$/) });
+    for (const smiles of ["CC(=O)N(C)N=O", "O=NN1CCCCC1", "CN(N=O)CCN(C)N=O"]) expect(JSON.stringify(named(smiles))).not.toMatch(/nitrous|nitramide/);
   });
 });
