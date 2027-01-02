@@ -31,3 +31,10 @@ describe("a number that can be the group's own is not how many groups there are 
     ["pentaerythritol tetraacetate", "CC(=O)OCC(COC(=O)C)(COC(=O)C)COC(=O)C"],
   ])("%s is as many", (name, smiles) => expect(all(name)).toEqual([by(smiles)]));
 });
+
+describe("a thiophenol is no hydroxythiophene", () => {
+  it.each(["thiophenol glucoside", "4-chlorothiophenol beta-D-glucopyranoside", "glucosylthiophenol", "selenophenol galactoside"])("%s says no place for the sugar", (name) =>
+    expect(all(name)).toEqual([`"${name}" does not say what the sugar is on: the compound has no OH group.`]));
+  it("has no ester of a hydroxy group of selenophene", () => expect("stopped" in readName("tellurophenol carbamate") && "stopped" in readName("selenophenol carbamate")).toBe(true));
+  it.each(["4-mercaptophenol glucoside", "phenol glucoside", "4-glucosylthiophenol"])("%s is read", (name) => expect("readings" in readName(name)).toBe(true));
+});

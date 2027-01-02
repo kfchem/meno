@@ -134,6 +134,8 @@ const PURINES: Understood[] = ([
 export const GLYCOSYL = /^[([]*(?:(?:alpha|beta|[\u03b1\u03b2])-)?(?:[DL]-)?(?:gluc|galact|mann|xyl|rhamn|fuc|arabin|rib)(?:opyran|ofuran)?(?:uron)?osyl(?=[-)\]]*[a-z\d(])/i;
 /** "...glucoside" after a compound's own name, without a place. */
 export const GLYCOSIDE = /^(\S*[a-z]) ((?:(?:alpha|beta|[\u03b1\u03b2])-)?(?:[DL]-)?(?:gluc|galact|mann|xyl|rhamn|fuc|arabin|rib)(?:opyran|ofuran)?os)ide$/i;
+/** A phenol with its OH group's oxygen replaced, which has no hydroxy group for a sugar; "thiophenol" is no hydroxythiophene there. */
+export const NO_HYDROXY = /(?:thio|seleno|telluro)phenol/i;
 /** Esters of a compound with several hydroxy groups, none of which the name says. */
 export const ESTER_OF_SEVERAL = /^(riboflavine?) (?!(?:di|tri|tetra))[a-z]+ate$/i;
 
