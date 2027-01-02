@@ -86,3 +86,6 @@ describe("like parents about any group with a place for each (P-15.3.3.1, P-51.3
     ["P-45.6.2, a hand in each part", "CC[C@@H](C)c1ccc(Cc2ccc([C@H](C)CC)cc2)cc1", null],
   ] as [string, string, string | null][])("%s: %s is %s", (_, s, name) => expect(named(s)).toMatchObject({ name: name ?? expect.stringMatching(/^1,1'-methylenebis\{4-\[\(2[RS]\)-butan-2-yl\]benzene\}$/) }));
 });
+
+test("an acyl group and its chain said as two parts of an arm are not said to be preferred (P-65.1.7)", () =>
+  expect(named("OC(=O)c1ccc(CC(=O)OCCOC(=O)Cc2ccc(C(=O)O)cc2)cc1")).toHaveProperty("preferred", false));

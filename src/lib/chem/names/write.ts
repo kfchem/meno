@@ -2049,7 +2049,9 @@ function multipliedBy(m: IdentityInput, writer: Writer, units: readonly Way[], {
   const amino = m.atoms[links[0].y].el === "N" && units[0].principal.some((g) => g.rank === CLASS.carboxylicAcid && g.carbon != null && whole.atoms.includes(g.carbon) && writer.beside(g.carbon, links));
   // (a group of the principal class left among those of the middle, or a parent with hands and groups both, is not settled either;
   // no name of the text shows whether a double bond of ethene between two parts has its place beside E or Z)
-  return { name, place, sure: own.sure && middle.sure && !/[EZ]\)-ethene-/.test(group) && settled && !amino && !(hands && !own.bare) && writer.naming.top === count * whole.principal.length && !writer.otherKind(whole.principal) };
+  // (nor one where a hand of the parent has no place to take a prime, or where an acyl group and the chain it ends are said as two parts, P-65.1.7)
+  const asParts = /carbonyl(?:methylene|[a-z]+ane-)/.test(arms) || /^\([RSEZ]\)-/.test(word);
+  return { name, place, sure: !asParts && own.sure && middle.sure && !/[EZ]\)-ethene-/.test(group) && settled && !amino && !(hands && !own.bare) && writer.naming.top === count * whole.principal.length && !writer.otherKind(whole.principal) };
 }
 
 /** A structure with the double bonds of its aromatic rings drawn. */
