@@ -23,6 +23,7 @@ import { nearOf } from "./writeMultiplied";
 import { withoutHydrogens } from "./writeNucleosides";
 import { PARENT_ELEMENTS } from "../perception/locants";
 import type { Row } from "./table";
+import { ACID_SIDES, AMINO_ACIDS } from "./table/amino";
 
 /** What an ion is named by: nitrogen with four bonds and no charge on it, and beside that cations as they are. */
 export type Charges = boolean | "cations";
@@ -67,6 +68,8 @@ const HALIDES = TABLE.filter((r) => r.kind === "hydrohalide");
 const ENDINGS = TABLE.filter((r) => r.status === "preferred" && (r.kind === "ester" || r.ester || (r.ion && r.kind !== "salt" && r.structure))).flatMap((to) =>
   TABLE.filter((from) => (from.kind === "suffix" || from.kind === "functional") && from !== to && !from.ester && !from.ion && (from.structure === neutral(to.structure) || (to.kind === "ester" && to.swapped?.some((s) => from.structure === neutral(s.structure))))).flatMap((from) => [{ from: lettersUp(full(from.word)), to }, ...(from.apart ? [{ from: `(${lettersUp(full(from.word))})`, to: { ...to, word: `(${to.word})` } }] : [])]),
 ).sort((p, q) => q.from.length - p.from.length);
+/** An amino acid with two acids and the word of its dianion, and what stands before the ending of an amino acid's cation. */
+export const TWO_ACIDS = AMINO_ACIDS.filter((r) => ACID_SIDES[r.word]).flatMap((from) => AMINO_ACIDS.filter((to) => to.ester && to.structure === from.structure).map((to) => ({ from: from.word, to: full(to.word) })));
 const PROBE = (charge: number) => SALT.find((r) => chargeOf(structureOf(r)) === charge)!.word;
 const AMINIUM = TABLE.find((r) => r.kind === "ion" && r.structure === "*[NH3+]")!.word;
 const IDE = full(TABLE.find((r) => r.kind === "ion" && r.value === -1)!.word);
@@ -74,6 +77,7 @@ const PHOSPHANE = full(TABLE.find((r) => r.kind === "parent" && !r.ion && r.stat
 const AZANE = full(TABLE.find((r) => r.kind === "parent" && !r.ion && r.structure === "N" && full(r.word).endsWith(PHOSPHANE.slice(-3)))!.word);
 const WATER = identity(structureOf(TABLE.find((r) => r.kind === "parent" && !r.ion && r.structure === "O")!)).text;
 const HYDRON = TABLE.find((r) => r.kind === "ion" && r.value === 1)!;
+const AMINO_CATIONS = AMINO_ACIDS.filter((r) => r.ion === "cation").map((r) => r.word.replace(/\(\d\+\)$/, "").slice(0, -HYDRON.word.length));
 /** The e that an ending which begins with a vowel or y takes away (P-16.7.1), in a spiro name inside its bracket: "...-1'-pyrrolidin]-8-ylium". */
 const LAST_E = /e(?=\]?$)/;
 const YLIUM = TABLE.find((r) => r.kind === "ion" && r.value === 0)!;
@@ -174,7 +178,7 @@ export function chargedFirst(m: IdentityInput, charged: readonly number[], ringe
   // (a =O on a ring changes where the ring has its hydrogen, which the likeness does not show)
   let all = !unsettled && others.every((g) => g.rank > CLASS.imine || g.atoms.some((x) => out.has(x) || fellows.has(x)));
   for (const b of m.bonds) for (const [x, c] of [[b.a, b.b], [b.b, b.a]]) if (out.has(x) && !out.has(c)) { more[c] += b.order - 1; if (b.order > 1 && ringed[c]) all = false; }
-  // (an amino acid's ion has a name of its own, P-103.2.4.2, which is not written)
+  // (an amino acid's ion has a name of its own, P-103.2.4.2)
   const near = nearOf(m), beside = (x: number) => near[x].map((n) => n.to);
   if (others.some((g) => g.rank === CLASS.carboxylicAcid && g.carbon != null && beside(g.carbon).some((c) => beside(c).some((n) => charged.includes(n) && m.atoms[n].el === "N")))) all = false;
   if (!out.size) return { all };
@@ -213,6 +217,13 @@ function sugarAnions(name: string): string[] {
   const ended = (w: string) => [w.replace(/^(.+osid)uronic acid$/, (_, glycoside: string) => bracketed(glycoside) + SUGAR_ENDS.uronateAfter).replace(/onic acid$/, SUGAR_ENDS.onate)];
   const made = [inRow, name].flatMap((w) => [...ended(w), w]);
   return [...new Set([...made.map(withAnions), ...made])].filter((w) => w !== name);
+}
+
+/** An amino acid's own word as its cation's or, of one with two acids, as its dianion's, which without a number means both (P-103.2.4.2, P-103.2.4.3): "glycinium", "L-lysinium(2+)", "L-glutamate". */
+function ofAmino(name: string, charges: number, net: number): string[] {
+  if (net === -2) return TWO_ACIDS.flatMap(({ from, to }) => (name.endsWith(from) ? [name.slice(0, -from.length) + to] : []));
+  const one = net === charges ? name.replace(LAST_E, "") : "";
+  return AMINO_CATIONS.some((w) => one.endsWith(w)) ? [one + HYDRON.word, `${one}${HYDRON.word}(${net}+)`] : [];
 }
 
 /** The atoms of the ring system that `at` is in, or null. */
@@ -392,6 +403,7 @@ function ionBy(m: IdentityInput, draft: Draft, readsAs: ReadsAs, times: Times, t
   if (charged.length === 1 && half.length === 2 && reads(half.join(" "))) return { word: half.join(" "), sure: false };
   // (where acids of two kinds have lost their hydrons, those on the parent are prefixes, P-72.6.1)
   for (const word of ofThio ? [] : endedAsAnions(made.name, charged.length, times)) if (readsAs(m, word, true)) return { word, sure: false };
+  for (const word of ofAmino(made.name, charged.length, chargeOf(m))) if (readsAs(m, word, true)) return { word, sure: false };
   if (made.of === "sugar") for (const word of sugarAnions(made.name)) if (readsAs(m, word, true)) return { word, sure: false };
   for (const { from, to } of ENDINGS) {
     // (the ion of a thio acid has its acid's word only, never that of a thiol or a hydroxy compound beside =S)
@@ -649,8 +661,13 @@ function ionAsDrawn(m: IdentityInput, draft: Draft, times: Times, ofClass: boole
   return same(ion.word) ? { name: ion.word, sure: ion.sure && (!!ion.row || !anionElsewhereToo(m)) } : same(ion.word + number) ? { name: ion.word + number, sure: false } : { none: say.noIons };
 }
 
-export const saltWritten = (m: IdentityInput, draft: Draft, times: Times, ofClass?: (ion: IdentityInput) => { name: string; sure: boolean } | null): Written => asOneIon(m, (of) => saltAsDrawn(of, draft, times, ofClass));
-function saltAsDrawn(m: IdentityInput, draft: Draft, times: Times, ofClass?: (ion: IdentityInput) => { name: string; sure: boolean } | null): Written {
+type OfClass = (ion: IdentityInput) => { name: string; sure: boolean } | null;
+/** How an ion of a salt is named, `by` giving its name from the drafts it is handed: by one way of naming throughout, for two in one ion say a parent that neither has. */
+export type OfIon = (by: (draft: Draft) => Named | null) => Named | null;
+/** The word of a cation that has one of its own, "sodium", "ammonium". */
+export const wordOfCation = (ion: IdentityInput): string | null => { const key = identity(ion).text; return SALT.find((r) => chargeOf(structureOf(r)) > 0 && identity(structureOf(r)).text === key)?.word ?? null; };
+export const saltWritten = (m: IdentityInput, draft: Draft, times: Times, ofClass?: OfClass, ofIon?: OfIon): Written => asOneIon(m, (of) => saltAsDrawn(of, draft, times, ofClass, ofIon));
+function saltAsDrawn(m: IdentityInput, draft: Draft, times: Times, ofClass?: OfClass, ofIon?: OfIon): Written {
   if (m.groups?.length) return { none: say.noConfiguration };
   const kinds = new Map<string, { m: IdentityInput; n: number }>();
   for (const p of partsOf(m)) {
@@ -666,7 +683,7 @@ function saltAsDrawn(m: IdentityInput, draft: Draft, times: Times, ofClass?: (io
   const water = all.find((k) => k.key === WATER);
   const others = all.filter((k) => k !== water);
   if (water && others.length && (others.some((k) => k.charge) || others.filter((k) => !HALIDES.some((r) => identity(structureOf(r)).text === k.key)).length === 1) && others.some((k) => k.n === 1)) {
-    const dry = others.length === 1 ? draft(others[0].m) : saltWritten(beside(others.flatMap((k) => Array.from({ length: k.n }, () => k.m))), draft, times, ofClass);
+    const dry = others.length === 1 ? draft(others[0].m) : saltWritten(beside(others.flatMap((k) => Array.from({ length: k.n }, () => k.m))), draft, times, ofClass, ofIon);
     return "none" in dry ? dry : { name: `${dry.name} ${water.n === 1 ? HYDRATES[0] : times(water.n, false)}${HYDRATES[1]}`, sure: false };
   }
   if (all.length === 2 && all.every((k) => !k.charge)) {
@@ -695,14 +712,17 @@ function saltAsDrawn(m: IdentityInput, draft: Draft, times: Times, ofClass?: (io
     const reads = (ion: IdentityInput, word: string) => {
       const key = identity(ion).text;
       const [c, a] = k.charge > 0 ? [word, PROBE(-1)] : [PROBE(1), word];
-      const r = readName(`${c} ${a}`);
+      let r = readName(`${c} ${a}`);
+      // (an amino acid's with two acids beside one sodium ion has lost one hydron, P-103.2.4.3.1: as many are said as cancel it)
+      if (k.charge < -1 && (!("readings" in r) || r.readings.length > 1)) r = readName(`${times(-k.charge, false)}${c} ${a}`);
       if (!("readings" in r)) return false;
       if (r.readings.length === 1) return partsOf(r.readings[0].input).some((p) => identity(p).text === key || sameButForCharge(p, ion));
       const ions = r.readings.flatMap((x) => partsOf(x.input).filter((p) => chargeOf(p) === k.charge).slice(0, 1)).map((input) => ({ input, identity: identity(input).text }));
       return drawnTwoWays(ions, ion);
     };
     const own = k.charge > 0 ? ofClass?.(k.m) : null;
-    return { k, ion: own && reads(k.m, own.name) ? { word: own.name, sure: own.sure } : organic(k) ? anyIon(k.m, draft, (word) => reads(k.m, word), reads, times, false) : ionNamed(k.m, draft, reads, times) };
+    const by = (of: Draft) => (organic(k) ? anyIon(k.m, of, (word) => reads(k.m, word), reads, times, false) : ionNamed(k.m, of, reads, times));
+    return { k, ion: own && reads(k.m, own.name) ? { word: own.name, sure: own.sure } : ofIon ? ofIon(by) : by(draft) };
   });
   if (named.some((x) => !x.ion)) return { none: say.noIons };
   const said = named.map(({ k, ion }) => {

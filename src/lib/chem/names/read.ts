@@ -13,12 +13,12 @@ import { derivedRead, oxidized, type Oxygens } from "./derive";
 import { estersOfWhole } from "./wholeSugars";
 import { Grammar, OverBudget, type Whole } from "./grammar";
 import { onOxygens, onlyEsters } from "./glycerides";
-import { chargesInWords, numbered, oneGroupOnly, orIon } from "./ions";
+import { asZwitterion, chargesInWords, numbered, oneGroupOnly, orIon } from "./ions";
 import { coenzymeNamed } from "./coenzymes";
 import { nucleosideNamed } from "./nucleosides";
 import { peptideNamed, residuesApart } from "./peptides";
 import * as say from "./refusals";
-import { AMINOXIDE } from "./table/ions";
+import { AMINOXIDE, ZWITTERION } from "./table/ions";
 import { ADDUCT } from "./table/simple";
 import { beside, chargeOf, saltRead, withCharge, type Role } from "./salts";
 import { signRead } from "./signs";
@@ -53,7 +53,7 @@ import { KEPT_CAPITALS } from "./table/nucleosides";
 import { HANDS_OF_ACIDS } from "./table/sugars";
 import { handOfSide } from "./stereoparents";
 import { MIRROR } from "./table/naturalParents";
-import { ENDS_IN_AMIDE, GLYCOSYL_ON, handAtWord, letterAtWord } from "./table/amino";
+import { ENDS_IN_ACID, ENDS_IN_AMIDE, GLYCOSYL_ON, handAtWord, letterAtWord } from "./table/amino";
 import { mayBeOne, skeletonOf } from "./skeleton";
 import { spaceLeftOut } from "./spaces";
 import { textOf, Words } from "./words";
@@ -358,13 +358,28 @@ function givenNow(typed: string, signed: boolean): NameRead {
   const whole = (text: string) => peptide(text) ?? several(text) ?? part(text, "compound");
   /** A peptide, residue by residue: each is read as the amino acid's own name. */
   const peptide = (text: string): ReturnType<typeof peptideNamed> => peptideNamed(text, whole, compound);
+  if (name.toLowerCase().endsWith(` ${ZWITTERION}`)) {
+    const of = name.slice(0, -ZWITTERION.length - 1);
+    const acid = ENDS_IN_ACID.test(of) ? whole(of) : null;
+    const ways = !acid || "stopped" in acid ? [] : acid.ways.flatMap((w) => asZwitterion(w) ?? []);
+    if (ways.length) return { readings: eachOnce(ways) };
+  }
   const ofCharge = numbered(name);
   if (ofCharge) {
     const ion = (ofCharge.charge < 0 ? sugar(ofCharge.name, true) : null) ?? part(ofCharge.name, ofCharge.charge < 0 ? "anion" : "cation");
     const ways = "stopped" in ion ? [] : ion.ways.flatMap((w) => (chargesInWords(ofCharge.name) && chargeOf(w) !== ofCharge.charge ? [] : withCharge(w, ofCharge.charge)));
     if (ways.length) return { readings: eachOnce(ways) };
+    // (an amino acid's cation whose number is part of its word, "L-lysinium(2+)", P-103.2.4.3.2)
+    const numberedWord = ofCharge.charge > 0 ? part(name, "cation") : null;
+    if (numberedWord && !("stopped" in numberedWord) && numberedWord.ways.every((w) => chargeOf(w) === ofCharge.charge)) return { readings: eachOnce(numberedWord.ways) };
   }
-  const some = alone(sugar(name), () => sugar(name, true)) ?? peptide(name) ?? several(name);
+  // (a salt of a peptide begins with its cation, which no residue takes: "sodium glycyl-L-alaninate")
+  const ofPeptide = (): ReturnType<typeof peptide> => {
+    const made = peptide(name);
+    const asSalt = made && "stopped" in made && name.includes(" ") ? salt(name) : null;
+    return asSalt && !("stopped" in asSalt) ? asSalt : made;
+  };
+  const some = alone(sugar(name), () => sugar(name, true)) ?? ofPeptide() ?? several(name);
   const made = some && acidsNumber(name, some);
   const every = !made ? orIon(name, handedPart(name, "compound"), (r) => ({ net: r.readings.every((x) => chargeOf(x.input) !== 0), plus: r.readings.some((x) => x.input.atoms.some((a) => (a.charge ?? 0) > 0)) }), (role) => handedPart(name, role)) : "stopped" in made ? made : { readings: eachOnce(made.ways) };
   const read: typeof every = "stopped" in every ? every : { ...every, readings: onEnds(every.readings) };

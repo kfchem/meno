@@ -33,6 +33,17 @@ export function numbered(name: string): { name: string; charge: number } | null 
   return m && { name: name.slice(0, m.index), charge: Number(m[1]) * (m[2] === "+" ? 1 : -1) };
 }
 
+/** A compound of one carboxyl group and one amine with the acid's hydron on that amine, or null: of two of either the word "zwitterion" does not say which (P-103.2.4.4, P-103.2.4.1). */
+export function asZwitterion(m: IdentityInput): IdentityInput | null {
+  const on = (i: number) => m.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, order: b.order }] : b.b === i ? [{ to: b.a, order: b.order }] : []));
+  const double = (i: number, els: RegExp) => on(i).some((n) => n.order > 1 && els.test(m.atoms[n.to].el));
+  const acids = m.atoms.flatMap((a, i) => (a.el === "O" && a.hs === 1 && on(i).some((n) => m.atoms[n.to].el === "C" && double(n.to, /^O$/)) ? [i] : []));
+  // (any other nitrogen that takes a hydron, as imidazole's or a guanidine's, is one too many; indole's takes none)
+  const bases = m.atoms.flatMap((a, i) => (a.el === "N" && !on(i).some((n) => double(n.to, /^[OS]$/)) && !(on(i).every((n) => n.order === 1) && on(i).filter((n) => double(n.to, /^C$/)).length > 1) ? [i] : []));
+  if (acids.length !== 1 || bases.length !== 1 || on(bases[0]).some((n) => n.order > 1 || m.atoms[n.to].el !== "C" || double(n.to, /./)) || m.atoms.some((a) => a.charge)) return null;
+  return { ...m, atoms: m.atoms.map((a, i) => (i === acids[0] ? { ...a, hs: 0, charge: -1 } : i === bases[0] ? { ...a, hs: (a.hs ?? 0) + 1, charge: 1 } : a)) };
+}
+
 /** The prefixes of an acid's group that say its charge: "carboxylato". */
 const CHARGED_PREFIXES = new RegExp(TABLE.filter((r) => r.kind === "prefix" && /\[[OS]-\]/.test(r.structure ?? "") && !/\+/.test(r.structure ?? "")).map((r) => r.word).join("|"));
 /** Whether a name says each of its charges in words, so that a number behind it can only repeat them: "4-carboxylatobutanoate" is the dianion. */

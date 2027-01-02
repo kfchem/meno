@@ -21,7 +21,7 @@ import { hydrideUnsettled } from "./writeHydrides";
 import { aminoAcidWritten, endOfAminoAcid, peptideWritten, type Groups } from "./writePeptides";
 import { chargeElsewhereToo, drawingsOf, ringedOf, sameButForCharge } from "./amidinium";
 import { flavyliumPlain, flavyliumWritten } from "./writeFlavylium";
-import { chargedFirst, discharged, drawnTwoWays, ionNamed, lettersUp, ionWritten, saltWritten, systemOf, type Charges, type Likeness } from "./writeSalts";
+import { TWO_ACIDS, partsOf, wordOfCation, chargedFirst, discharged, drawnTwoWays, ionNamed, lettersUp, ionWritten, saltWritten, systemOf, type Charges, type Likeness } from "./writeSalts";
 import { hasRows, withRows } from "./writeRowsReplaced";
 import { aboutOneGroup, centreKey, likeParts, nearOf, stepInwards, type Link, type Split } from "./writeMultiplied";
 import { JOINING } from "./table/centres";
@@ -37,6 +37,8 @@ import { glycosylDrafted, type Whole } from "./writeGlycosyls";
 import { nucleosideDrafted } from "./writeNucleosides";
 import { naturalOf } from "./writeNaturalParents";
 import { ofAminoAcid, onNamedSkeleton } from "./onNamedSkeleton";
+import { MONO } from "./table/numbers";
+import { ZWITTERION } from "./table/ions";
 import { MIRROR } from "./table/naturalParents";
 import { bracketed } from "./brackets";
 import { SPIROBI } from "./table/fusion";
@@ -2340,6 +2342,16 @@ function saltByClass(m: IdentityInput, own: (part: IdentityInput, fourOnN?: Char
     const made = cation?.(ion);
     if (made) found.push(made);
     return made ? { name: made.name, sure: false } : null;
+  }, (by) => {
+    const asked: ByClass[] = [];
+    const ion = by((part, ...rest) => {
+      const made = own(part, rest[0]);
+      if (!("none" in made)) asked.push(made);
+      return made;
+    });
+    if (!ion || !asked.length) return by(drafted);
+    found.push(asked[asked.length - 1]);
+    return ion;
   });
   if ("none" in salt) return salt;
   return found.length ? { ...salt, of: found[0].of, operations: Math.max(...found.map((f) => f.operations)) } : null;
@@ -2357,13 +2369,33 @@ function ionByClass(m: IdentityInput, own: (part: IdentityInput, fourOnN?: Charg
   return "none" in ion || !of ? { none: say.noIons } : { ...of, name: ion.name };
 }
 
+/** An ion or a zwitterion with no charge: what the hydrons of its acids and amines do not change. */
+const withoutCharge = (m: IdentityInput): IdentityInput => discharged(m, m.atoms.flatMap((a, i) => (a.charge && (a.hs ?? 0) >= a.charge && !m.bonds.some((b) => (b.a === i && m.atoms[b.b].charge) || (b.b === i && m.atoms[b.a].charge)) ? [i] : [])));
+
+/** An amino acid of two acids with one hydron gone beside one cation, which says by its number that one acid is left: "monosodium L-glutamate" (P-103.2.4.3.1). */
+function oneAcidLeft(m: IdentityInput): string | null {
+  const parts = partsOf(m), [anion] = parts.filter((p) => p.atoms.some((a) => a.charge === -1));
+  const cation = parts.length === 2 && anion ? wordOfCation(parts.find((p) => p !== anion)!) : null;
+  const acid = cation ? peptideDrafted(withoutCharge(anion), aminoAcidWritten) : null;
+  const ends = acid && TWO_ACIDS.find(({ from }) => acid.endsWith(from));
+  return ends ? `${MONO}${cation} ${acid.slice(0, -ends.from.length)}${ends.to}` : null;
+}
+
 /** The name of a peptide or of one amino acid, or of a salt of either, before it is read back. */
 function aminoDrafted(input: IdentityInput, fourOnN: Charges = false): ByClass | { none: string } {
   const m = hydrogensFolded(input);
-  if (unsaid(m) === say.noSeveral) return saltByClass(m, aminoDrafted, say.noName) ?? { none: say.noName };
-  if (unsaid(m) === say.noIons && !fourOnN) return ionByClass(m, aminoDrafted);
+  const named = (name: string): ByClass => ({ name, sure: false, of: "amino acid", operations: 0 });
+  if (unsaid(m) === say.noSeveral) {
+    const half = oneAcidLeft(m);
+    return saltByClass(m, aminoDrafted, say.noName) ?? (half ? named(half) : { none: say.noName });
+  }
+  if (unsaid(m) === say.noIons && !fourOnN) {
+    const plain = withoutCharge(m);
+    const acid = m.atoms.reduce((n, a) => n + (a.charge ?? 0), 0) === 0 && !unsaid(plain) ? peptideDrafted(plain, aminoAcidWritten) : null;
+    return acid ? named(`${acid} ${ZWITTERION}`) : ionByClass(m, aminoDrafted);
+  }
   const name = peptideDrafted(input) ?? peptideDrafted(input, aminoAcidWritten);
-  return name ? { name, sure: false, of: "amino acid", operations: 0 } : { none: say.noName };
+  return name ? named(name) : { none: say.noName };
 }
 
 /** The name of a phospholipid, or of coenzyme A with what is on its sulfur, or of an ion or a salt of one, before it is read back. */
@@ -2540,6 +2572,15 @@ function byRowsAsDrawn(input: IdentityInput): string | null {
   return made && readsBack(made, input) ? made : null;
 }
 
+/** An ion of an amino acid, alone or in a salt, where the acid itself has no name said to be the preferred one (P-100): then neither has its ion. */
+function ionOfAminoAcid(m: IdentityInput): boolean {
+  const near = nearOf(m);
+  const el = (i: number, of: string) => m.atoms[i].el === of;
+  const acid = (c: number) => el(c, "C") && near[c].some((n) => n.order === 2 && el(n.to, "O")) && near[c].some((n) => n.order === 1 && el(n.to, "O") && near[n.to].length === 1);
+  if (!m.atoms.some((a) => a.charge) || !m.atoms.some((_, c) => acid(c) && near[c].some((a) => el(a.to, "C") && near[a.to].some((n) => el(n.to, "N"))))) return false;
+  return partsOf(m).some((p) => { const plain = p.atoms.some((a) => a.charge) && p.atoms.some((a) => a.el === "N") ? withoutCharge(p) : null; const made = plain && !unsaid(plain) ? bySystem(plain) : null; return !!made && "name" in made && !made.preferred; });
+}
+
 function bySystem(input: IdentityInput): NameWritten {
   const rowed = byRows(input);
   if (rowed) return { name: rowed, preferred: false };
@@ -2556,7 +2597,7 @@ function bySystem(input: IdentityInput): NameWritten {
   }
   if (!made) return { none: light ? say.noIsotopes : say.noName };
   // (no name of a compound without carbon is said to be the preferred one, P-12.2)
-  return { name: made.name, preferred: made.sure && chargesAndHands(doublesDrawn(hydrogensFolded(light?.plain ?? input))) && (!light || onRoad("whole", "isotopes")) && input.atoms.some((a) => a.el === "C") && !oxideBeside(input, made.name) && !("name" in lipidDrafted(input)) && ![natural, ofAminoAcid, onNamedSkeleton, (m: IdentityInput) => endOfAminoAcid(doublesDrawn(m))].some((of) => of(hydrogensFolded(light?.plain ?? input))) };
+  return { name: made.name, preferred: made.sure && chargesAndHands(doublesDrawn(hydrogensFolded(light?.plain ?? input))) && (!light || onRoad("whole", "isotopes")) && input.atoms.some((a) => a.el === "C") && !oxideBeside(input, made.name) && !("name" in lipidDrafted(input)) && ![natural, ofAminoAcid, onNamedSkeleton, (m: IdentityInput) => endOfAminoAcid(doublesDrawn(m))].some((of) => of(hydrogensFolded(light?.plain ?? input))) && !ionOfAminoAcid(hydrogensFolded(light?.plain ?? input)) };
 }
 
 /** Of the names of a structure, which way it is made: by the systematic rules, or by those of its class (steroids, sugars, peptides and the others of P-100). */

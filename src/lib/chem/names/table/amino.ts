@@ -118,7 +118,7 @@ const changed = (stem: string, from: string, before: readonly string[], more: Pa
   // (serinol has no centre, its two arms alike; of proline the centre closes the ring)
   // (1 is the nitrogen of proline and an atom of the ring of phenylalanine, never the last carbon as well: P-103.1.1)
   ENDS.filter(([end]) => !(stem === "serin" && end === "ol") && !(/^seleno/.test(stem) && / /.test(end))).map(([end, carbon, last]) => ({ word: `${stem}${end}`, kind: "functional", structure: from + carbon, locants: [...before, ...last.map((l) => (before.includes(l) ? "" : l))], amino: true, rule: "P-103.2.8", status: "read", source: "read", ...more }));
-const cation = (word: string, structure: string, locants: readonly string[]): Row => ({ word, kind: "functional", structure, locants, amino: true, rule: "P-103.2.4", status: "read", source: "read" });
+const cation = (word: string, structure: string, locants: readonly string[]): Row => ({ word, kind: "functional", structure, locants, ion: "cation", amino: true, rule: "P-103.2.4", status: "read", source: "read" });
 /** Those with a second basic nitrogen say how many charges they have (P-103.2.4.3.2). */
 const TWO_BASES = /^(?:lys|argin|ornith|homoargin)in$/;
 const CHANGED: Row[] = [
@@ -133,6 +133,9 @@ const CHANGED: Row[] = [
   cation("prolinium", "[NH2+]1CCC[C@H]1C(=O)O", ["1", "5", "4", "3", "2", "", "", ""]),
   cation("lysinium(1+)", "[NH3+][C@@H](CCCCN)C(=O)O", ["N2", "2", "3", "4", "5", "6", "N6", "", "", ""]),
   cation("lysinium(2+)", "[NH3+][C@@H](CCCC[NH3+])C(=O)O", ["N2", "2", "3", "4", "5", "6", "N6", "", "", ""]),
+  cation("ornithinium(2+)", "[NH3+][C@@H](CCC[NH3+])C(=O)O", ["N2", "2", "3", "4", "5", "N5", "", "", ""]),
+  cation("argininium(2+)", "[NH3+][C@@H](CCCNC(=[NH2+])N)C(=O)O", ["N2", "2", "3", "4", "5", "N5", "", "", "", "", "", ""]),
+  cation("histidinium(2+)", "[NH3+][C@@H](CC1=CNC=[NH+]1)C(=O)O", ["N\u03b1", "2", "\u03b2", "4", "5", "N\u03c4", "2", "", "", "", ""]),
 ];
 
 /** The amino acids by their own names, their esters and amides (P-103). No word here is said to be a preferred one: the rules say none (P-100). */

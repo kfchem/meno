@@ -146,6 +146,8 @@ export const HYDROGEN = "hydrogen ";
 export const METAL_AMIDE = "amide";
 /** The charge of an ion in brackets at the end of its name: "(2-)". */
 export const CHARGE_NUMBER = /\((\d)([+-])\)$/;
+/** The word behind an amino acid's name for its form with a hydron moved from the acid to the amine (P-103.2.4.4). */
+export const ZWITTERION = "zwitterion";
 
 /** The acids with more than one OH whose esters are named with fewer groups too, and no hydrogen said: by the rule the anion (P-67.1.3.2), in general use the acid. */
 export const PARTIAL_ESTERS: readonly string[] = ["sulfate", "sulphate", "phosphate", "diphosphate", "triphosphate"];
