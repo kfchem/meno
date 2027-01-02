@@ -19,7 +19,7 @@ describe("names as bottles have them, each structure written by hand before the 
     ["triphenyl phosphine", "P(c1ccccc1)(c1ccccc1)c1ccccc1"], ["benzyl triethyl ammonium chloride", "CC[N+](CC)(CC)Cc1ccccc1.[Cl-]"],
     ["tert-butyl dimethyl silyl chloride", "CC(C)(C)[Si](C)(C)Cl"], ["benzoyl hydrazine", "NNC(=O)c1ccccc1"],
     ["N-phenyl maleimide", "O=C1C=CC(=O)N1c1ccccc1"], ["N-benzyl acetamide", "CC(=O)NCc1ccccc1"],
-    ["2-(4-chloro-phenyl)-ethylamine", "NCCc1ccc(Cl)cc1"], ["tri-sodium citrate", "[Na+].[Na+].[Na+].[O-]C(=O)CC(O)(CC(=O)[O-])C(=O)[O-]"],
+    ["2-(4-chloro-phenyl)-ethylamine", "NCCc1ccc(Cl)cc1"], ["N-acetyl p-aminophenol", "CC(=O)Nc1ccc(O)cc1"], ["N-Boc ethanolamine", "OCCNC(=O)OC(C)(C)C"], ["tri-sodium citrate", "[Na+].[Na+].[Na+].[O-]C(=O)CC(O)(CC(=O)[O-])C(=O)[O-]"],
   ]));
   describe("one letter for a Greek one", () => one([["b-alanine", "NCCC(=O)O"], ["g-butyrolactone", "O=C1CCCO1"], ["a-methylstyrene", "C=C(C)c1ccccc1"], ["e-caprolactam", "O=C1CCCCCN1"]]));
   describe("places said of the whole compound", () => one([

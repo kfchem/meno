@@ -140,7 +140,9 @@ export function onTheirNitrogen(name: string, all: NameRead, read: Read, once: (
     const onO = on((m) => hydroxys(m, "O"));
     const first = onN.length ? onN : onO;
     if (!first.length || (group.kind === "held" && /(?:ate|ite)$/i.test(rest))) continue;
-    if (known(first)) return first[0].identity === has[0].identity ? all : { readings: once([...first, ...has].map((x) => x.input)) };
+    if (known(first) && has.length === 1) return all;
+    // (a short name that stands on nitrogen or oxygen only has no place on carbon to offer)
+    if (known(first) && !ONLY_ON_HETERO.test(word)) return first[0].identity === has[0].identity ? all : { readings: once([...first, ...has].map((x) => x.input)) };
     const ways = once([...onN, ...onO, ...(ONLY_ON_HETERO.test(word) ? [] : has)].map((x) => x.input));
     return ways.length > MOST_OFFERED ? { stopped: { said: say.whereOn(word, rest), at: 0, to: name.length } } : { readings: ways };
   }

@@ -47,6 +47,7 @@ describe("a protecting group's short name is on nitrogen or oxygen only", () => 
   ["Cbz-2-aminoethanol", "OCCNC(=O)OCc1ccccc1", "NCCOC(=O)OCc1ccccc1"],
   ["Boc-3-aminopyrrolidine", "CC(C)(C)OC(=O)N1CCC(N)C1", "CC(C)(C)OC(=O)NC1CCNC1"],
   ["Boc-aminooxyacetic acid", "CC(C)(C)OC(=O)NOCC(=O)O"],
+  ["Fmoc-4-piperidone", "O=C1CCN(CC1)C(=O)OCC1c2ccccc2-c2ccccc12"],
   ["4-Boc-aminopiperidine", "CC(C)(C)OC(=O)NC1CCNCC1"],
   ["4-(Boc-aminomethyl)benzoic acid", "CC(C)(C)OC(=O)NCc1ccc(cc1)C(=O)O"],
 ]));

@@ -45,6 +45,8 @@ export const AS_WRITTEN: readonly Understood[] = [
   // (spaces inside one word)
   { at: new RegExp(`(${ALKYL}) (?=(?:(?:di|tri)?${ALKYL} ?)?${CENTRE}(?:\\s|$))`, "i"), as: ["$1"] },
   { at: new RegExp(`((?:^|-)${ACYL}) (?=${AFTER_ACYL}(?: hydrochloride)?$)`, "i"), as: ["$1"] },
+  { at: /^((?:N|N,N)-(?:[a-z][a-z-]*yl|Boc|Cbz|Fmoc|Alloc)) (?!\S*(?:ate|ite)(?:\s|$))(?=\d|[omp]-)/i, as: ["$1-"] },
+  { at: /^(N-(?:Boc|Cbz|Fmoc|Alloc)) (?=[a-z]{4})/i, as: ["$1-"] },
   // (phthalic acid is the ortho one by its name, P-65.1.1.2.1)
   { at: /^o-(?=phthal)/i, as: [""] },
   { at: /^m-(?=phthal)/i, as: ["iso"] },
